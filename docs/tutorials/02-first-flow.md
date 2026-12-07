@@ -1,13 +1,19 @@
 # Tutorial 2: run your first flow locally
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-06 23:13 MST
 
 In this tutorial we turn the gather of tutorial 1 into a flow: a
 python file that declares what to make and from what, which the
 engine then brings up to date and keeps up to date. We plan it, run
 it, see that a second run does nothing, change one parameter and ask
 the engine why it wants to rebuild, and clean up. It takes about
-fifteen minutes and needs nothing beyond tutorial 1's setup.
+twenty minutes and needs nothing beyond tutorial 1's setup.
+
+A reader who has written build files for Madagascar will find each
+of their habits (the dry run, the clean, one rule per shot, a rule
+with two targets, forcing a rebuild) beside what replaces it in the
+table of `docs/m8r-differences.md`, "The flow engine replaces
+SConstruct".
 
 The flow is the reason to use the engine rather than a shell script:
 the engine records what every output was made from, so it reruns

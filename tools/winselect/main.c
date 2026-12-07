@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -28,12 +28,30 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "winselect: %s\n", msg);
+    return 1;
+}
+
+/* segment writes its windows on a new axis 2 labelled Window and
+ * shifts the receivers up; this tool reads receivers on axis 2 and
+ * windows last (qc-chain-v1.md sect. 2), so that layout would be read
+ * with the two swapped. only the exact label segment writes is
+ * matched (issue #366). */
+static int window_on_axis2(const gb_file *in, const char *path)
+{
+    const char *lab = gb_axis_get(in, 2).label;
+
+    if (lab == NULL || strcmp(lab, "Window") != 0) return 0;
+    fprintf(stderr, "winselect: %s has axis 2 labelled Window, as segment "
+            "writes it, but the QC chain reads receivers on axis 2 and "
+            "windows last; run transp plane=23 first\n",
+            path != NULL ? path : "stdin");
     return 1;
 }
 
@@ -87,6 +105,16 @@ static double window_rms(const float *win, int64_t per)
     return sqrt(ss / (double)per);
 }
 
+/* the same of a double input's window */
+static double window_rms_d(const double *win, int64_t per)
+{
+    double  ss = 0.0;
+    int64_t i;
+
+    for (i = 0; i < per; i++) ss += win[i] * win[i];
+    return sqrt(ss / (double)per);
+}
+
 static int cmp_double(const void *pa, const void *pb)
 {
     double a = *(const double *)pa, b = *(const double *)pb;
@@ -119,6 +147,7 @@ int gb_tool_winselect(int argc, char **argv)
     int32_t    *dropi = NULL;
     int        *drop  = NULL;
     float      *data  = NULL;
+    double     *ddat  = NULL;   /* a double input's windows */
     float      *rmsf  = NULL;
     double     *rms   = NULL;
     double     *srt   = NULL;
@@ -127,8 +156,8 @@ int gb_tool_winselect(int argc, char **argv)
     double     *stt   = NULL;
     double      keep, level;
     int         nd, ax, nwin, kept, w, lta, stalta, whole, stream;
-    int         nthr, nblk;
-    int64_t     total, per, budget;
+    int         nthr, nblk, dbl;
+    int64_t     total, per, budget, esz;
     ssize_t     got;
     int         rc = 0;
 
@@ -204,12 +233,18 @@ int gb_tool_winselect(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("winselect", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    if (window_on_axis2(in, gbcli_input(&a, 0))) {
+        rc = 1;
+        goto done;
+    }
+    /* a float input is held as float, a double one as double: the
+     * bytes of one sample, in memory and in the scratch file */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
+    esz = dbl ? (int64_t)sizeof(double) : (int64_t)sizeof(float);
 
     nd = gb_ndim(in);
     for (ax = 4; ax <= nd; ax++) {
@@ -224,7 +259,7 @@ int gb_tool_winselect(int argc, char **argv)
     nwin = nd >= 3 ? gb_axis_get(in, 3).n : 1;
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / (uint64_t)esz) {
         rc = fail_msg("the input holds nothing to select from");
         goto done;
     }
@@ -235,7 +270,7 @@ int gb_tool_winselect(int argc, char **argv)
      * reads the survivors back from there. */
     per    = total / nwin;
     stream = gb_format_get(in) == GB_ASCII_FLOAT || gb_binary_bytes(in) < 0;
-    whole  = stream && total <= budget / (int64_t)sizeof(float);
+    whole  = stream && total <= budget / esz;
     if (stream && !whole) {
         spill = spill_open();
         if (spill == NULL) {
@@ -253,18 +288,20 @@ int gb_tool_winselect(int argc, char **argv)
 #endif
     nblk = nthr;
     if (nblk > nwin) nblk = nwin;
-    if (nblk > budget / (per * (int64_t)sizeof *data))
-        nblk = (int)(budget / (per * (int64_t)sizeof *data));
+    if (nblk > budget / (per * esz))
+        nblk = (int)(budget / (per * esz));
     if (nblk < 1) nblk = 1;
     if (whole) nblk = nwin;
-    data = malloc((size_t)(whole ? total : nblk * per) * sizeof *data);
+    if (dbl) ddat = malloc((size_t)(whole ? total : nblk * per) * sizeof *ddat);
+    else     data = malloc((size_t)(whole ? total : nblk * per) * sizeof *data);
     rms  = malloc((size_t)nwin * sizeof *rms);
     srt  = malloc((size_t)nwin * sizeof *srt);
     rmsf = malloc((size_t)nwin * sizeof *rmsf);
     stt  = malloc((size_t)nwin * sizeof *stt);
     idx  = malloc((size_t)nwin * sizeof *idx);
     drop = calloc((size_t)nwin, sizeof *drop);
-    if (data == NULL || rms == NULL || srt == NULL || rmsf == NULL ||
+    if ((data == NULL && ddat == NULL) || rms == NULL || srt == NULL ||
+        rmsf == NULL ||
         stt == NULL || idx == NULL || drop == NULL) {
         rc = fail_msg("out of memory");
         goto done;
@@ -296,18 +333,22 @@ int gb_tool_winselect(int argc, char **argv)
     }
 
     for (w = 0; w < nwin; w += nblk) {
-        const int nb   = nwin - w < nblk ? nwin - w : nblk;
-        float    *base = whole ? data + (int64_t)w * per : data;
-        int       b;
+        const int     nb    = nwin - w < nblk ? nwin - w : nblk;
+        const int64_t off   = whole ? (int64_t)w * per : 0;
+        float        *base  = dbl ? NULL : data + off;
+        double       *dbase = dbl ? ddat + off : NULL;
+        int           b;
 
-        got = gb_read_floats(in, base, (size_t)nb * (size_t)per, &e);
+        got = dbl ? gb_read_reals(in, dbase, (size_t)nb * (size_t)per, &e)
+                  : gb_read_floats(in, base, (size_t)nb * (size_t)per, &e);
         if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
         if (got < (ssize_t)(nb * per)) {
             rc = fail_msg("the input ended early");
             goto done;
         }
         if (spill != NULL &&
-            fwrite(base, sizeof *data, (size_t)nb * (size_t)per, spill) !=
+            fwrite(dbl ? (const void *)dbase : (const void *)base,
+                   (size_t)esz, (size_t)nb * (size_t)per, spill) !=
             (size_t)nb * (size_t)per) {
             rc = fail_msg("cannot write the scratch file");
             goto done;
@@ -316,7 +357,9 @@ int gb_tool_winselect(int argc, char **argv)
 #pragma omp parallel for schedule(static)
 #endif
         for (b = 0; b < nb; b++)
-            rms[w + b] = window_rms(base + (size_t)b * (size_t)per, per);
+            rms[w + b] = dbl
+                ? window_rms_d(dbase + (size_t)b * (size_t)per, per)
+                : window_rms(base + (size_t)b * (size_t)per, per);
     }
 
     /* the statistic ranked: the rms itself, or the rms over the mean
@@ -349,9 +392,12 @@ int gb_tool_winselect(int argc, char **argv)
         axw.n = nwin;
         rout = gb_open_write(rpath, &e);
         if (rout == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
+        /* the statistic is of the samples, so it takes their type */
         if (gbcli_stamp(rout, gb_tool_find("winselect"), &a, 1, &e) != 0 ||
             gb_axis_set(rout, 1, axw, &e) != 0 ||
-            gb_write_floats(rout, rmsf, (size_t)nwin, &e) < 0) {
+            (dbl && gb_format_set(rout, GB_NATIVE_DOUBLE, &e) != 0) ||
+            (dbl ? gb_write_reals(rout, stt, (size_t)nwin, &e)
+                 : gb_write_floats(rout, rmsf, (size_t)nwin, &e)) < 0) {
             rc = gbcli_fail("winselect", &e);
             goto done;
         }
@@ -409,12 +455,13 @@ int gb_tool_winselect(int argc, char **argv)
         }
     }
     for (w = 0; w < kept; w++) {
-        const float *win = whole ? data + (int64_t)idx[w] * per : data;
+        const int64_t off = whole ? (int64_t)idx[w] * per : 0;
 
         if (spill != NULL) {
-            if (fseeko(spill, (off_t)((int64_t)idx[w] * per *
-                                      (int64_t)sizeof *data), SEEK_SET) != 0 ||
-                fread(data, sizeof *data, (size_t)per, spill) != (size_t)per) {
+            if (fseeko(spill, (off_t)((int64_t)idx[w] * per * esz),
+                       SEEK_SET) != 0 ||
+                fread(dbl ? (void *)ddat : (void *)data, (size_t)esz,
+                      (size_t)per, spill) != (size_t)per) {
                 rc = fail_msg("cannot read the scratch file back");
                 goto done;
             }
@@ -423,14 +470,16 @@ int gb_tool_winselect(int argc, char **argv)
                 rc = gbcli_fail("winselect", &e);
                 goto done;
             }
-            got = gb_read_floats(in, data, (size_t)per, &e);
+            got = dbl ? gb_read_reals(in, ddat, (size_t)per, &e)
+                      : gb_read_floats(in, data, (size_t)per, &e);
             if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
             if (got < (ssize_t)per) {
                 rc = fail_msg("the input ended early");
                 goto done;
             }
         }
-        if (gb_write_floats(out, win, (size_t)per, &e) < 0) {
+        if ((dbl ? gb_write_reals(out, ddat + off, (size_t)per, &e)
+                 : gb_write_floats(out, data + off, (size_t)per, &e)) < 0) {
             rc = gbcli_fail("winselect", &e);
             goto done;
         }
@@ -454,6 +503,7 @@ int gb_tool_winselect(int argc, char **argv)
 
 done:
     free(data);
+    free(ddat);
     free(rms);
     free(srt);
     free(rmsf);

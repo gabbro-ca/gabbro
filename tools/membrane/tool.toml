@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -80,24 +81,37 @@ doc    = "phase velocity in m/s: x and y on axes 1 and 2 in metres, frequency on
 
 [[example]]
 title   = "A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)"
-cmd     = "{gb}spike n1=2 n2=1 > recs.rsf; {gb}spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf; {gb}math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 | {gb}put n3=1 o3=1 > c.rsf; {gb}membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null && {gb}dd type=float < g.rsf | {gb}math result='floor(1000*input+0.5)' | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=1 > recs.rsf
+{gb}spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf
+{gb}math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 |
+{gb}put n3=1 o3=1 > c.rsf
+{gb}membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf &&
+{gb}dd type=float < g.rsf |
+{gb}math result='floor(1000*input+0.5)' |
+{gb}disfil'''
 expect  = "0:            40"
 needs   = ["scipy"]
 
 [[example]]
 title   = "The stations must be said"
-cmd     = "{gb}math n1=3 n2=3 result=1000 | {gb}put n3=1 o3=1 > c.rsf; {gb}membrane srcs=c.rsf c.rsf g.rsf"
+cmd     = '''
+{gb}math n1=3 n2=3 result=1000 |
+{gb}put n3=1 o3=1 > c.rsf
+{gb}membrane srcs=c.rsf c.rsf g.rsf'''
 expect  = "membrane: recs= must be given"
 refuses = true
 
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = stations; must be given"
 
 [[param]]
 name = "srcs"
 type = "string"
+file = "in"
 doc  = "the targets: float, n1 >= 2 (x, y in metres, as noisesrc writes them), n2 = targets; must be given"
 
 [[param]]

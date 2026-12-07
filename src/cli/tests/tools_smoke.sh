@@ -30,6 +30,36 @@
 set -u
 
 PY=$(command -v python3 || true)
+## a stage whose reader has gone (the tool after it refused, or head
+## had its line) is ended by SIGPIPE without a word while the signal
+## has its default action. slurm starts its tasks with SIGPIPE
+## ignored, the linux ci legs ran make test so, and a shell cannot
+## restore a signal ignored when it started (posix): a stage that is
+## not a tool of the launcher (printf, sed, cat) then says "Broken
+## pipe" on stderr, which the guard below counts against the check
+## (issue #312); the launcher's own tools give the signal its default
+## action back themselves (issue #418). so the script runs itself once
+## more with SIGPIPE at its default action and unblocked, through
+## python3 when there is one; python ignores SIGPIPE and SIGXFSZ as it
+## starts, so both go back to their default before the exec. without
+## python3 the guard names the line such a stage printed.
+if [ -z "${TOOLS_SMOKE_SIGPIPE:-}" ] && [ -n "$PY" ] && [ -f "$0" ] \
+    && "$PY" -c '' > /dev/null 2>&1; then
+    TOOLS_SMOKE_SIGPIPE=default
+    export TOOLS_SMOKE_SIGPIPE
+    exec "$PY" -c 'import os, signal, sys
+for sig in (signal.SIGPIPE, signal.SIGXFSZ):
+    signal.signal(sig, signal.SIG_DFL)
+signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGPIPE])
+os.execvp(sys.argv[1], sys.argv[1:])' sh "$0" "$@"
+fi
+## the standard input this script was started with is a terminal at a
+## prompt, a pipe under ci and /dev/null in a batch job, and a tool
+## that reads no stdin still looks at it: cat, add and interleave say
+## when a pipe or a file is there and no - names it (issue #248). so
+## every tool below starts on /dev/null, as a flow starts its first
+## stage, unless its check gives it an input.
+exec < /dev/null
 ## the python-backed tools need numpy; a python without it skips
 ## their checks out loud, so that `make test` stays true to the
 ## readme's "no python needed".
@@ -66,11 +96,24 @@ fail=0
 checks=0
 skips=0
 
+# a stage of a check's pipe that refuses prints on a stderr the check
+# does not redirect, while the exit status the check holds may still
+# match (issue #312). so the script's stderr goes to a file, its own
+# lines to fd 3, and a check after which the file is not empty fails,
+# naming what was printed.
+exec 3>&2 2>> "$WORK/stray.err"
+
 check() {
     # check <name> <expected> <actual>
     checks=$((checks + 1))
     if [ "$2" != "$3" ]; then
-        printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3" >&2
+        printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3" >&3
+        fail=$((fail + 1))
+    fi
+    if [ -s "$WORK/stray.err" ]; then
+        printf 'FAIL %s\n  a stage printed on a stderr no check reads:\n' "$1" >&3
+        sed 's/^/    /' "$WORK/stray.err" >&3
+        : > "$WORK/stray.err"
         fail=$((fail + 1))
     fi
 }
@@ -89,6 +132,25 @@ refuses() {
     check "$_name" "1 absent $_words" \
         "$_rc $_left $(head -n 1 "$WORK/refused.err" | cut -c 1-${#_words})"
 }
+
+## what the guard stands on: a writer whose reader has gone ends
+## without a word. spike writes 4 MB, more than a pipe holds, to a
+## reader that reads nothing, so every run meets the case.
+check "a writer whose reader has gone ends without a word" "" \
+    "$( ("$GB"spike n1=1000000 | true) 2>&1)"
+
+## the same pipe started with SIGPIPE ignored, as every task of a
+## slurm job is: the launcher gives the signal its default action
+## back as a tool starts, so the writer is ended by it there too,
+## by link and by name, and says nothing (issue #418).
+check "a writer started with SIGPIPE ignored ends without a word" "" \
+    "$( (trap '' PIPE; "$GB"spike n1=1000000 | true) 2>&1)"
+check "and is ended by the signal, by link and by name" "141 141" \
+    "$( (trap '' PIPE
+         { "$GB"spike  n1=1000000; echo $? > "$WORK/sigpipe_link.rc"; } | true
+         { "$GB" spike n1=1000000; echo $? > "$WORK/sigpipe_name.rc"; } | true
+        ) > /dev/null 2>&1
+        echo "$(cat "$WORK/sigpipe_link.rc") $(cat "$WORK/sigpipe_name.rc")")"
 
 
 # a 3x2 file of known values, written by hand so the expectations below
@@ -156,18 +218,25 @@ printf 'n1=3\nd1=-0\no1=inf\nn2=2\nd2=abc\no2=0\nesize=4\ndata_format="native_fl
     > "$WORK/tokens.rsf"
 if [ -n "$PY" ]; then
 check "in --json keeps the sign of a negative zero" "True" \
-    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+    "$("$GB"in --json "$WORK/tokens.rsf" 2> /dev/null | python3 -c \
        'import json,math,sys
 print(math.copysign(1.0, json.load(sys.stdin)["axes"][0]["d"]) < 0)')"
 check "in --json emits a non-finite token as a string" "inf" \
-    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+    "$("$GB"in --json "$WORK/tokens.rsf" 2> /dev/null | python3 -c \
        'import json,sys; print(json.load(sys.stdin)["axes"][0]["o"])')"
 check "in --json emits a bare token as a string" "abc" \
-    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+    "$("$GB"in --json "$WORK/tokens.rsf" 2> /dev/null | python3 -c \
        'import json,sys; print(json.load(sys.stdin)["axes"][1]["d"])')"
 else
     skips=$((skips + 3))
 fi
+# the bare token reads as the default, d2=1, and the reader says so in
+# one line on stderr: the file, the key, the token, the default (issue
+# #373). -0 and inf are numbers and earn no line; the exit is still 0.
+check "in says that d2=abc reads as the default, once, at exit 0" \
+    "in: note: '$WORK/tokens.rsf' has d2=abc, which is not a number, so it reads as the default, d2=1; 0" \
+    "$("$GB"in "$WORK/tokens.rsf" 2>&1 > /dev/null | sed 's/; a number is written.*/;/' | tr '\n' ' '
+       "$GB"in "$WORK/tokens.rsf" > /dev/null 2>&1; echo $?)"
 
 # a file whose binary is missing is described, not merely refused: the
 # report goes to stdout, the complaint to stderr, and the status still
@@ -422,14 +491,14 @@ if [ -n "$PY" ]; then
 check "a flow verb imports nothing lying in the working directory" "0 1" \
     "$(cd "$WORK/planted" && "$GB" status > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'no flow file at flow.py' "$WORK/planted.out")"
 else
-    printf 'tools_smoke: skipping 1 working-directory check (python3 not found)\n' >&2
+    printf 'tools_smoke: skipping 1 working-directory check (python3 not found)\n' >&3
     skips=$((skips + 1))
 fi
 if [ -n "$PYNP" ]; then
 check "a python-backed tool imports nothing lying in the working directory" "0 1" \
     "$(cd "$WORK/planted" && "$GB"spike n1=4 n2=2 | "$GB"raytomo > "$WORK/planted.out" 2>&1; grep -c PLANTED "$WORK/planted.out") $(grep -c 'raytomo: pairs= must be given' "$WORK/planted.out")"
 else
-    printf 'tools_smoke: skipping 1 working-directory check (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 1 working-directory check (python3 with numpy not found)\n' >&3
     skips=$((skips + 1))
 fi
 # an output that is the file on standard input (the 2026-10-10 review,
@@ -485,7 +554,7 @@ if [ "$(id -u)" -ne 0 ]; then
 check "a header that cannot be created leaves no empty mirror directory" "1 absent" \
     "$("$GB"window n1=2 out="$WORK/ro_dir/x.rsf" < "$WORK/a.rsf" >/dev/null 2>&1; echo $?) $(find "$GB_DATAPATH" -type d -name ro_dir | grep -q . && echo present || echo absent)"
 else
-    printf 'tools_smoke: skipping 1 check (root writes through a read-only directory)\n' >&2
+    printf 'tools_smoke: skipping 1 check (root writes through a read-only directory)\n' >&3
     skips=$((skips + 1))
 fi
 chmod 700 "$WORK/ro_dir"
@@ -680,8 +749,8 @@ check "neither wrote anything" "absent" \
 # and a file whose name starts with two dashes could not be named.
 check "help=y prints the help like --help" "0" \
     "$("$GB"spike n1=5 help=y >/dev/null 2>&1; echo $?)"
-check "and it is the help" "1" \
-    "$("$GB"spike n1=5 help=y 2>&1 >/dev/null | grep -c '^usage:')"
+check "and it is the help, on stdout" "1" \
+    "$("$GB"spike n1=5 help=y 2>/dev/null | grep -c '^usage:')"
 check "verbose=y is not stamped into provenance" "0" \
     "$("$GB"spike n1=5 verbose=y | grep -a '^# spike' | grep -c 'verbose')"
 check "--pack y is pack=y" 'in="stdin"' \
@@ -1596,9 +1665,25 @@ check "declared option still works, --key form" "3.5" \
 # ---- the launcher's help and verb order ----------------------------
 # `gb help` is the usage, as --help and -h are (U2); an option typed
 # before the verb is told the order instead of being taken for a tool
-# name (P7).
-check "gb help prints the usage and exits 0" "0 1" \
-    "$("$BUILD/$PREFIX" help >/dev/null 2>"$WORK/help.err"; echo $?) $(grep -c '^usage:' "$WORK/help.err")"
+# name (P7). a usage that was asked for is output, as a tool's --help
+# is (issue #257): on stdout at exit 0 with nothing on stderr, so a
+# pipe to a pager pages it. a bare call, and a word the launcher does
+# not know, keep the usage or their message on stderr at exit 1 with
+# nothing on stdout.
+check "gb help, --help and -h print the usage on stdout, exit 0, nothing on stderr" "" \
+    "$(for ask in help --help -h; do
+           "$BUILD/$PREFIX" "$ask" > "$WORK/help.out" 2> "$WORK/help.err" \
+               || echo "$PREFIX $ask exits $?"
+           [ "$(grep -c '^usage:' "$WORK/help.out")" = 1 ] \
+               || echo "$PREFIX $ask prints no usage on stdout"
+           [ -s "$WORK/help.err" ] && echo "$PREFIX $ask writes on stderr"
+       done)"
+check "gb help through a pipe is the usage" "1" \
+    "$("$BUILD/$PREFIX" help | grep -c "^usage: $PREFIX <tool> \[args\]$")"
+check "a bare gb keeps the usage on stderr, exit 1, nothing on stdout" "1 0 1" \
+    "$("$BUILD/$PREFIX" > "$WORK/help.out" 2> "$WORK/help.err"; echo $?) $(wc -c < "$WORK/help.out" | tr -d ' ') $(grep -c '^usage:' "$WORK/help.err")"
+check "a word gb does not know keeps its message on stderr, exit 1, nothing on stdout" "1 0 1 1 0 1" \
+    "$("$BUILD/$PREFIX" nosuchword > "$WORK/help.out" 2> "$WORK/help.err"; echo $?) $(wc -c < "$WORK/help.out" | tr -d ' ') $(grep -c "no tool named 'nosuchword'" "$WORK/help.err") $("$BUILD/$PREFIX" --nosuchword > "$WORK/help.out" 2> "$WORK/help.err"; echo $?) $(wc -c < "$WORK/help.out" | tr -d ' ') $(grep -c "no verb or tool named '--nosuchword'" "$WORK/help.err")"
 check "an option before the verb is told the order" "1" \
     "$("$BUILD/$PREFIX" -f flow.py plan 2>&1 >/dev/null | grep -c 'options follow the verb: '"$PREFIX"' plan -f flow.py')"
 
@@ -1608,14 +1693,54 @@ check "doc shows a parameter and its default" "1" \
     "$("$GB" doc smooth | grep -c 'rect\[1-9\]=1')"
 check "doc names an unknown tool" "1" \
     "$("$GB" doc nosuchtool >/dev/null 2>&1; echo $?)"
+# a name as gb list prints it, with the prefix, is a name doc and find
+# take: gb list says gbwindow, and gb doc gbwindow was refused (#251).
+check "doc takes a tool's name with the prefix" "0" \
+    "$("$GB" doc "${PREFIX}window" > "$WORK/doc_pre.txt" 2>/dev/null; "$GB" doc window > "$WORK/doc_bare.txt"; cmp -s "$WORK/doc_pre.txt" "$WORK/doc_bare.txt"; echo $?)"
+check "doc takes every name that list prints" "0" \
+    "$("$GB" list | while read -r name rest; do "$GB" doc "$name" >/dev/null 2>&1 || echo "$name"; done | wc -l | tr -d ' ')"
+check "find takes a tool's name with the prefix" "1" \
+    "$("$GB" find "${PREFIX}window" | grep -c "^${PREFIX}window ")"
 check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
+# the examples write named files, so they need GB_DATAPATH; the line
+# above them says so, in gb doc and on the page (issue #252).
+check "doc says its examples run with GB_DATAPATH set" "1" \
+    "$("$GB" doc add | grep -c '^examples (each one runs in ci with GB_DATAPATH set, ')"
+check "the tool page says its examples run with GB_DATAPATH set" "1" \
+    "$(grep -c '^Every example below runs in ci with `GB_DATAPATH` set, ' \
+        "$(dirname "$0")/../../../docs/tools/add.md")"
+# an example that needs an optional python module says so wherever it
+# is shown, with the extra that brings it (issue #258).
+check "doc shows what an example needs" "1" \
+    "$("$GB" doc noisecorr | grep -c '^    needs: scipy (pip install scipy, or the sim extra: pip install '"$NAME"'\[sim\])$')"
+check "describe carries what an example needs" "1" \
+    "$("$GB"membrane --describe | grep -c '"expect":"[^"]*","refuses":false,"needs":\["scipy"\]')"
+check "describe carries an empty needs" "1" \
+    "$("$GB"cp --describe | grep -c '"refuses":false,"needs":\[\]')"
+check "the tool page shows what an example needs" "1" \
+    "$(grep -c '^Needs scipy (pip install scipy, or the sim extra: ' \
+        "$(dirname "$0")/../../../docs/tools/noisecorr.md")"
 check "find matches a summary" "0" \
     "$("$GB" find triangle >/dev/null; echo $?)"
-check "find reaches parameter names" "3" \
-    "$("$GB" find 'rect1' | grep -c 'rect1=')"
+check "find reaches parameter names, an axis family as one row" "3 2" \
+    "$("$GB" find 'rect1' | grep -c -e '^  rect1=' -e '^  rect\[1-9\]=') $("$GB" find 'rect1' | grep -c '^  rect\[1-9\]=')"
 check "find with no match exits one" "1" \
     "$("$GB" find zzznevermatches >/dev/null 2>&1; echo $?)"
+# gb find reads all its words as one pattern, lists a tool named by it
+# first, prints the line of a description that matched, an axis family
+# once, and says so on a miss (issue #253).
+check "find joins its words into one pattern" "1 ${PREFIX}agc" \
+    "$("$GB" find automatic gain | grep -c "^${PREFIX}") $("$GB" find automatic gain | cut -d' ' -f1)"
+check "find lists the tool its pattern names first" "${PREFIX}window ${PREFIX}gain" \
+    "$("$GB" find window | head -n 1 | cut -d' ' -f1) $("$GB" find gain | head -n 1 | cut -d' ' -f1)"
+check "find prints the line of a description that matched" "yes 0" \
+    "$("$GB" find gain | grep -q '^  in the description: ' && echo yes) $("$GB" find gain | grep '^  in the description: ' | grep -vic gain)"
+check "find prints smooth's rect1 to rect9 as one row" "1" \
+    "$("$GB" find triangle | awk -v t="${PREFIX}smooth" '$1 == t {on = 1; next} /^[^ ]/ {on = 0} on && /^  rect/ {n++} END {print n + 0}')"
+check "find says on stderr that nothing matched, and where" \
+    "$PREFIX: no tool matches 'zzz never'; the programs $NAME does not have are listed in docs/migrating/from-madagascar.md" \
+    "$("$GB" find zzz never 2>&1 >/dev/null)"
 check "find rejects a broken pattern" "2" \
     "$("$GB" find '(' >/dev/null 2>&1; echo $?)"
 
@@ -1625,10 +1750,254 @@ check "tool --version exits 0" "0" \
 check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 # --help carries the full generated reference, PLAN sect. 5.2.
-check "help ends with the generated reference" "1" \
-    "$("$GB"window --help 2>&1 | grep -c 'squeeze=true')"
+check "help carries the generated reference" "1" \
+    "$("$GB"window --help 2>/dev/null | grep -c 'squeeze=true')"
 check "help shows the universal options too" "1" \
-    "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
+    "$("$GB"cp --help 2>/dev/null | grep -c 'universal options:')"
+# a help that was asked for is output: --help, -h and help=y print on
+# stdout the bytes gb doc prints, for every tool of gb list, and
+# nothing on stderr, so the sentence under the universal options is
+# true through either door (issue #257).
+check "--help is gb doc on stdout for every tool, by link and by name" "" \
+    "$("$GB" list | while read -r name rest; do
+           tool=${name#"$PREFIX"}
+           "$GB" doc "$tool" > "$WORK/doc.out"
+           "$BUILD/$name" --help > "$WORK/help.out" 2> "$WORK/help.err" \
+               || echo "$name --help exits $?"
+           cmp -s "$WORK/doc.out" "$WORK/help.out" \
+               || echo "$name --help is not $PREFIX doc $tool"
+           [ -s "$WORK/help.err" ] && echo "$name --help writes on stderr"
+           "$GB" "$tool" help=y 2>> "$WORK/help.err" | cmp -s - "$WORK/doc.out" \
+               || echo "$PREFIX $tool help=y is not $PREFIX doc $tool"
+           [ -s "$WORK/help.err" ] && echo "$PREFIX $tool help=y writes on stderr"
+       done)"
+check "-h is --help" "0" \
+    "$("$GB"window -h 2>&1 | cmp -s - "$WORK/doc_bare.txt"; echo $?)"
+both="\`${PREFIX}window --help\` and \`$PREFIX doc window\` print this text; "
+check "the sentence under the universal options names both doors" "1 1" \
+    "$("$GB"window --help | grep -c "^$both") $("$GB" doc window | grep -c "^$both")"
+check "the launcher's help says doc and --help are one manual" "1 1" \
+    "$("$BUILD/$PREFIX" help 2>&1 | grep -c "^  $PREFIX doc <tool>  *a tool's manual, on stdout") $("$BUILD/$PREFIX" help 2>&1 | grep -c "^  $PREFIX <tool> --help  *the same manual")"
+# the short usage answers a slip, a bare call at a terminal, and stays
+# on stderr at exit 1 with nothing on stdout.
+onpty() {
+    # onpty <seconds> <tool> [args...]: the tool with its standard
+    # input on a pseudo-terminal nobody types at, its stdout in
+    # pty.out and its stderr in pty.err. prints the exit status, or
+    # "waits" when the tool was still reading after the seconds given
+    # (it is stopped then), or "nopty" where the machine has no
+    # pseudo-terminal. with eof for the seconds, the end of input
+    # (ctrl-d) is typed at the terminal, and the tool has 10 seconds.
+    _wait=$1
+    shift
+    "$PY" -c '
+import os, subprocess, sys
+wait, work, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
+try:
+    m, s = os.openpty()
+except (AttributeError, OSError):
+    print("nopty")
+    sys.exit(0)
+with open(work + "/pty.out", "wb") as out, open(work + "/pty.err", "wb") as err:
+    p = subprocess.Popen(argv, stdin=s, stdout=out, stderr=err)
+    os.close(s)
+    if wait == "eof":
+        os.write(m, b"\x04")
+        wait = 10
+    wait = float(wait)
+    try:
+        print(p.wait(timeout=wait))
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        print("waits")
+os.close(m)
+' "$_wait" "$WORK" "$@"
+}
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+check "a bare call at a terminal keeps the short usage on stderr, exit 1" "1 0 1 0" \
+    "$(onpty 10 "$GB"window) $(wc -c < "$WORK/pty.out" | tr -d ' ') $(grep -c '^usage:' "$WORK/pty.err") $(grep -c '^universal options:' "$WORK/pty.err")"
+else
+    printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 1))
+fi
+# ---- an input on stdin that no - names -------------------------------
+# cat, add and interleave read their positionals alone, so a call
+# ported without the - never reads what was piped in. the result has a
+# plausible shape and the exit is 0, so the tool says it in one line,
+# for a pipe and for a file; the output and the exit status do not
+# change, and nothing is said for /dev/null (what a flow gives a first
+# stage), a closed descriptor, a terminal, or a - that reads the input
+# (issue #248).
+for t in cat add interleave; do
+    "$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" < /dev/null \
+        > "$WORK/unread_null.rsf" 2> "$WORK/unread_null.err"
+    check "$t with /dev/null on stdin says nothing" "0 0" \
+        "$? $(wc -c < "$WORK/unread_null.err" | tr -d ' ')"
+    check "$t says a pipe on stdin that no - names is not read" \
+        "0 $t: the standard input is a pipe and no - names it, so it is not read" \
+        "$(cat "$WORK/a.rsf" | "$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" 2> "$WORK/unread.err" > "$WORK/unread_pipe.rsf"; echo $?) $(cat "$WORK/unread.err")"
+    check "$t says a file on stdin that no - names is not read" \
+        "0 $t: the standard input is a file and no - names it, so it is not read" \
+        "$("$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" < "$WORK/a.rsf" 2> "$WORK/unread.err" > "$WORK/unread_file.rsf"; echo $?) $(cat "$WORK/unread.err")"
+    check "$t writes the same bytes whatever is on stdin" "0 0" \
+        "$(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_pipe.rsf"; echo $?) $(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_file.rsf"; echo $?)"
+    check "$t with a closed stdin says nothing" "0 0 0" \
+        "$("$GB$t" pack=y "$WORK/a.rsf" "$WORK/a.rsf" <&- 2> "$WORK/unread.err" > "$WORK/unread_shut.rsf"; echo $?) $(wc -c < "$WORK/unread.err" | tr -d ' ') $(cmp -s "$WORK/unread_null.rsf" "$WORK/unread_shut.rsf"; echo $?)"
+    check "$t says nothing where a - names the pipe" "0 0" \
+        "$("$GB"cp < "$WORK/a.rsf" | "$GB$t" pack=y - "$WORK/a.rsf" 2> "$WORK/unread.err" > /dev/null; echo $?) $(wc -c < "$WORK/unread.err" | tr -d ' ')"
+done
+check "interleave, one file short, says first that the pipe is not read" \
+    "1 interleave: the standard input is a pipe and no - names it, so it is not read interleave: between 2 and 64 inputs" \
+    "$("$GB"cp < "$WORK/a.rsf" | "$GB"interleave "$WORK/a.rsf" 2> "$WORK/unread.err" > /dev/null; echo $?) $(tr '\n' ' ' < "$WORK/unread.err" | sed 's/ $//')"
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+check "cat with a terminal on stdin says nothing" "0 0" \
+    "$(onpty 10 "$GB"cat pack=y "$WORK/a.rsf" "$WORK/a.rsf") $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+else
+    printf 'tools_smoke: skipping 1 terminal check (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 1))
+fi
+# ---- parameters, no input, and a terminal on stdin ------------------
+# a tool given parameters and no input, at a terminal, read the
+# keyboard without a word. it now says so in one line and then reads
+# as before: the end of input typed at the terminal is refused as an
+# empty input is. a tool that reads no input (spike, math when it
+# generates), one whose input is named, and one that wants two files
+# (correlate, interleave) and so refuses the call say nothing more
+# than they did; a python-backed tool keeps its own refusal, and the
+# launcher adds no line to it (issue #266).
+if [ -n "$PY" ] && [ "$(onpty 5 true)" = "0" ]; then
+tty_line() {
+    printf '%s: no input is named and the standard input is a terminal: name an rsf file or pipe one in, or type it here\n' "$1"
+}
+for t in "window n1=2" "cat axis=2" "attr want=max" "in --json" "nmo v=2000"; do
+    "$GB"${t%% *} ${t#* } < /dev/null > /dev/null 2> "$WORK/tty_null.err"
+    check "$t at a terminal says its one line, and then reads" "1 0" \
+        "$(onpty eof "$GB"${t%% *} ${t#* }) $( (tty_line "${t%% *}"; cat "$WORK/tty_null.err") | cmp -s - "$WORK/pty.err"; echo $?)"
+done
+check "window n1=2 at a terminal says its line before it waits" "waits 0 0" \
+    "$(onpty 2 "$GB"window n1=2) $(tty_line window | cmp -s - "$WORK/pty.err"; echo $?) $(wc -c < "$WORK/pty.out" | tr -d ' ')"
+check "spike n1=5 at a terminal says nothing" "0 0" \
+    "$(onpty 10 "$GB"spike n1=5 pack=y) $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+check "math generating at a terminal says nothing" "0 0" \
+    "$(onpty 10 "$GB"math n1=5 result=x1 pack=y) $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+check "window with its input named says nothing at a terminal" "0 0 0" \
+    "$(onpty 10 "$GB"window n1=2 pack=y "$WORK/a.rsf") $(wc -c < "$WORK/pty.err" | tr -d ' ') $(onpty 10 "$GB"window n1=2 pack=y -i "$WORK/a.rsf")"
+"$GB"correlate maxlag=3 < /dev/null > /dev/null 2> "$WORK/tty_null.err"
+check "correlate with no file keeps its refusal alone at a terminal" "1 0" \
+    "$(onpty 10 "$GB"correlate maxlag=3) $(cmp -s "$WORK/tty_null.err" "$WORK/pty.err"; echo $?)"
+"$GB"interleave axis=1 < /dev/null > /dev/null 2> "$WORK/tty_null.err"
+check "interleave with no file keeps its refusal alone at a terminal" "1 0" \
+    "$(onpty 10 "$GB"interleave axis=1) $(cmp -s "$WORK/tty_null.err" "$WORK/pty.err"; echo $?)"
+check "the launcher adds no line to a python-backed tool at a terminal" "0" \
+    "$(onpty 10 "$GB"grey out="$WORK/tty.png" > /dev/null; grep -c 'the standard input is a terminal' "$WORK/pty.err")"
+check "a tool with parameters and a pipe on stdin says nothing" "0" \
+    "$("$GB"cp < "$WORK/a.rsf" | "$GB"window n1=2 2>&1 > /dev/null | wc -c | tr -d ' ')"
+else
+    printf 'tools_smoke: skipping 13 terminal checks (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 13))
+fi
+# ---- an output that is a terminal -----------------------------------
+# a tool whose output is a terminal (the redirect forgotten, or a
+# pipeline that ends without one) wrote its header and then the
+# binary there, bytes that are not text. it now writes the header
+# alone, with no blank line and no separator after it, holds the
+# binary back, and says so in one line on stderr that counts the
+# bytes, at exit 0. an ascii output is text and is written as a pipe
+# receives it; a named output is whole, with nothing on the terminal;
+# a refusal stays alone; and a terminal named as the output
+# (out=/dev/stdout) is a terminal too (issue #266).
+ontty() {
+    # ontty <command line>: the line, run by sh -c with $GB and $WORK
+    # set, its standard output on a pseudo-terminal that passes bytes
+    # as they are, its standard input on /dev/null. what the terminal
+    # received goes to tty.out and stderr to pty.err; prints the exit
+    # status of the line, or "waits" after 30 seconds.
+    GB="$GB" WORK="$WORK" "$PY" -c '
+import os, select, subprocess, sys, termios, time
+work, line = sys.argv[1], sys.argv[2]
+m, s = os.openpty()
+attr = termios.tcgetattr(s)
+attr[1] &= ~termios.OPOST
+termios.tcsetattr(s, termios.TCSANOW, attr)
+with open(work + "/pty.err", "wb") as err:
+    p = subprocess.Popen(["sh", "-c", line], stdin=subprocess.DEVNULL,
+                         stdout=s, stderr=err)
+os.close(s)
+got, done, t0 = b"", False, time.time()
+while time.time() - t0 < 30:
+    ready, _, _ = select.select([m], [], [], 0.05)
+    if ready:
+        try:
+            chunk = os.read(m, 65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        got += chunk
+    elif done:
+        break
+    elif p.poll() is not None:
+        done = True
+try:
+    print(p.wait(timeout=max(1.0, 30 - (time.time() - t0))))
+except subprocess.TimeoutExpired:
+    p.kill()
+    p.wait()
+    print("waits")
+os.close(m)
+with open(work + "/tty.out", "wb") as out:
+    out.write(got)
+' "$WORK" "$1"
+}
+if [ -n "$PY" ] && [ "$(ontty true)" = "0" ]; then
+held_line() {
+    printf '%s: the output is a terminal, so the header alone is written and %s bytes of binary are held back: redirect it (> out.rsf) or name the output (out=out.rsf) to keep them\n' "$1" "$2"
+}
+header_of() {
+    # the header text of a packed stream: its lines before the blank
+    # line that closes it.
+    LC_ALL=C sed -n '/^$/q;p' "$1"
+}
+"$GB"spike n1=1000 n2=100 | cat > "$WORK/tty_pipe.rsf"
+check "spike at a terminal writes its header alone and counts the bytes held back, exit 0" "0 0 0" \
+    "$(ontty '"$GB"spike n1=1000 n2=100') $(header_of "$WORK/tty_pipe.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line spike 400000 | cmp -s - "$WORK/pty.err"; echo $?)"
+check "and no byte that is not text reaches the terminal" "0" \
+    "$(LC_ALL=C tr -d '\11\12\40-\176' < "$WORK/tty.out" | wc -c | tr -d ' ')"
+"$GB"spike n1=1000 n2=100 | "$GB"bandpass fhi=20 | cat > "$WORK/tty_pipe2.rsf"
+check "a pipeline that ends at a terminal: the last stage holds its binary back and says so" "0 0 0" \
+    "$(ontty '"$GB"spike n1=1000 n2=100 | "$GB"bandpass fhi=20') $(header_of "$WORK/tty_pipe2.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line bandpass 400000 | cmp -s - "$WORK/pty.err"; echo $?)"
+"$GB"spike n1=4 | "$GB"cp | cat > "$WORK/tty_pipe3.rsf"
+check "a tool that copies bytes holds them back at a terminal too" "0 0 0" \
+    "$(ontty '"$GB"spike n1=4 | "$GB"cp') $(header_of "$WORK/tty_pipe3.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line cp 16 | cmp -s - "$WORK/pty.err"; echo $?)"
+"$GB"spike n1=4 | "$GB"dd form=ascii | cat > "$WORK/tty_ascii.rsf"
+check "an ascii output is written to a terminal as a pipe receives it, without a line" "0 0 0" \
+    "$(ontty '"$GB"spike n1=4 | "$GB"dd form=ascii') $(cmp -s "$WORK/tty_ascii.rsf" "$WORK/tty.out"; echo $?) $(wc -c < "$WORK/pty.err" | tr -d ' ')"
+check "a named output is whole, with nothing on the terminal and no line" "0 0 0 0" \
+    "$(ontty '"$GB"spike n1=1000 n2=100 pack=y out="$WORK/tty_named.rsf"') $(wc -c < "$WORK/tty.out" | tr -d ' ') $(wc -c < "$WORK/pty.err" | tr -d ' ') $(cmp -s "$WORK/tty_pipe.rsf" "$WORK/tty_named.rsf"; echo $?)"
+check "a refusal at a terminal stays alone" "1 0 0" \
+    "$(ontty '"$GB"spike n1=4 | "$GB"window n1=9') $(grep -c 'held back' "$WORK/pty.err") $(wc -c < "$WORK/tty.out" | tr -d ' ')"
+"$GB"spike n1=4 | cat > "$WORK/tty_pipe4.rsf"
+check "a terminal named as the output holds the binary back as well" "0 0 0" \
+    "$(ontty '"$GB"spike n1=4 out=/dev/stdout') $(header_of "$WORK/tty_pipe4.rsf" | cmp -s - "$WORK/tty.out"; echo $?) $(held_line spike 16 | cmp -s - "$WORK/pty.err"; echo $?)"
+else
+    printf 'tools_smoke: skipping 8 terminal checks (python3 or a pseudo-terminal not found)\n' >&3
+    skips=$((skips + 8))
+fi
+# ---- a name that begins with the prefix and names no tool -----------
+# the launcher reads such a name as a tool's link. it is a link left
+# behind by a tool that is gone, or the launcher of a tool tree
+# outside the checkout that was given a name with the prefix, which
+# then answers every call this way; the message names both (issue
+# #308).
+ln -s "$BUILD/$PREFIX" "$WORK/${PREFIX}gonetool"
+cp "$BUILD/$PREFIX" "$WORK/${PREFIX}mine"
+check "a stale link says what it may be, and exits 1" \
+    "1 $PREFIX: no tool named 'gonetool': ${PREFIX}gonetool is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
+    "$("$WORK/${PREFIX}gonetool" n1=3 > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
+check "a launcher named with the prefix is told so, whatever it is asked" \
+    "1 $PREFIX: no tool named 'mine': ${PREFIX}mine is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
+    "$("$WORK/${PREFIX}mine" list > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 # the registry's own count, from the tool list codegen writes beside
@@ -1648,6 +2017,17 @@ long_name=$(awk 'BEGIN { for (i = 0; i < 104; i++) printf "o"; printf ".rsf" }')
 check "the refusal without GB_DATAPATH is printed whole" \
     "spike: no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or pack=y for one self-contained file (binary=beside puts it beside '$long_name')" \
     "$(cd "$WORK" && env -u GB_DATAPATH "$GB"spike n1=4 "$long_name" 2>&1 >/dev/null)"
+# a GB_DATAPATH that cannot be written is refused in one line that
+# names the variable and its value, not only a directory below it
+# (issue #249). mode 555 binds no one running as root: then skipped.
+mkdir -p "$WORK/dp_ro" && chmod 555 "$WORK/dp_ro"
+if [ -w "$WORK/dp_ro" ]; then
+    echo "  SKIP an unwritable GB_DATAPATH: this user writes every directory"
+else
+    check "an unwritable GB_DATAPATH is named, with its value, in one line" "1 1 1" \
+        "$(cd "$WORK" && GB_DATAPATH="$WORK/dp_ro" "$GB"spike n1=4 ro.rsf 2>"$WORK/dp_ro.err" >/dev/null; echo $?) $(wc -l < "$WORK/dp_ro.err" | tr -d ' ') $(grep -c "under GB_DATAPATH=$WORK/dp_ro for the binary of 'ro.rsf'" "$WORK/dp_ro.err")"
+fi
+chmod 755 "$WORK/dp_ro"
 
 # an open-parameter tool says so in --describe: the flow engine's
 # plan-time validation reads this to defer undeclared keys to the
@@ -2116,7 +2496,7 @@ check "convolve with a filter at a lag of 1e20 samples gives zeros" \
     "$("$GB"spike n1=4 d1=1 o1=1e20 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=1 o1=2147483648.5 > "$WORK/cnv_faroff.rsf"
 refuses "convolve refuses a filter off the grid past an int" \
-    "convolve: the filter's o1=2147483648.5 does not land on the data's grid of d1=1" \
+    "convolve: the filter's o1=2147483648.5 is not on the data's grid of d1=1" \
     "$WORK/cnv_faroff.rsf" convolve "$WORK/cnv_in.rsf" -
 # two kinds of whole lag past an int were still refused as off the
 # grid: an odd lag between 2^52 and 2^53, where lag + 0.5 is a tie that
@@ -2139,7 +2519,7 @@ check "convolve at d1=0.004 with a filter 1e10 samples away gives zeros" \
     "$("$GB"spike n1=4 d1=0.004 o1=40000000.024 | "$GB"convolve "$WORK/cnv_in4.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=0.004 o1=40000000.026 > "$WORK/cnv_faroff4.rsf"
 refuses "convolve at d1=0.004 refuses a filter half a sample off 1e10 samples away" \
-    "convolve: the filter's o1=40000000.026 does not land on the data's grid of d1=0.004" \
+    "convolve: the filter's o1=40000000.026 is not on the data's grid of d1=0.004" \
     "$WORK/cnv_faroff4.rsf" convolve "$WORK/cnv_in4.rsf" -
 "$GB"spike n1=5 d1=0.1 k1=3 > "$WORK/cnv_in01.rsf"
 check "convolve at d1=0.1 with a filter 2^33 + 1 samples away gives zeros" \
@@ -2147,7 +2527,7 @@ check "convolve at d1=0.1 with a filter 2^33 + 1 samples away gives zeros" \
     "$("$GB"spike n1=4 d1=0.1 o1=858993459.3 | "$GB"convolve "$WORK/cnv_in01.rsf" - | "$GB"disfil)"
 "$GB"spike n1=4 d1=1 o1=2147483647.00001 > "$WORK/cnv_nearoff.rsf"
 refuses "convolve refuses a filter 1e-5 of a sample off the grid at 2^31" \
-    "convolve: the filter's o1=2147483647.00001 does not land on the data's grid of d1=1" \
+    "convolve: the filter's o1=2147483647.00001 is not on the data's grid of d1=1" \
     "$WORK/cnv_nearoff.rsf" convolve "$WORK/cnv_in.rsf" -
 "$GB"spike n1=5 d1=0.0000000001 k1=3 > "$WORK/cnv_in10.rsf"
 check "convolve with a filter whose o1 over d1 passes a double gives zeros" \
@@ -2346,10 +2726,26 @@ check "inmo refuses a gather with no velocity" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"inmo > /dev/null 2>&1; echo $?)"
 check "inmo refuses two velocities" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"inmo v=1 vel=x.rsf > /dev/null 2>&1; echo $?)"
-# v = 1 + 10t rises so fast the far hyperbolas cross: no inverse.
+# v = 1 + 10t rises from zero time, so the map of the x=4 trace
+# falls from 4 to 1.06 before it rises: the sample before the turn
+# is zeroed and counted, and the output is zero before the turn's
+# moveout time (issue 259).
 "$GB"math n1=8 d1=1 o1=0 result='1+10*x1' > "$WORK/inm_v.rsf"
-check "inmo refuses a non-monotone moveout" "1" \
-    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" > /dev/null 2>&1; echo $?)"
+check "inmo zeroes and counts the fold of a velocity that rises from zero time" \
+    "0 inmo: zeroed 1 sample before the turn of the moveout map, which folds at 1 of 2 offsets, up to zero-offset time 1 at offset 4" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" 2> "$WORK/inm_fold.err" > /dev/null; echo "$? $(cat "$WORK/inm_fold.err")")"
+check "inmo inverts the map from its turn on" \
+    "   0:             0            0            1            1            1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" 2> /dev/null | "$GB"window f2=1 | "$GB"disfil | sed -n 1p)"
+check "inmo says nothing of a map that rises everywhere" "" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo v=1 2>&1 > /dev/null)"
+# a velocity that jumps from 10 to 30 at t0=5 makes the x=40 map
+# turn back there, past its minimum: that branch has no inverse.
+"$GB"math n1=8 d1=1 o1=0 result='10+20*floor(x1/5)' > "$WORK/inm_vj.rsf"
+"$GB"spike n1=8 n2=2 d1=1 o1=0 d2=40 o2=0 > "$WORK/inm_far.rsf"
+refuses "inmo refuses a map that turns back past its minimum" \
+    "inmo: the velocity makes the moveout non-monotone past its minimum at offset 40: it turns back at zero-offset time 5; that cannot be inverted" \
+    "$WORK/inm_far.rsf" inmo vel="$WORK/inm_vj.rsf"
 refuses "inmo refuses a nan time origin in the header" "inmo: o1=nan is not finite" \
     "$WORK/mo_onan.rsf" inmo v=1
 
@@ -2665,8 +3061,9 @@ check "dispersion aligns the moveout at c = 1" \
     "$("$GB"spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | "$GB"disfil)"
 check "dispersion refuses a missing nv=" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 > /dev/null 2>&1; echo $?)"
-check "dispersion refuses two traces at one offset" "1" \
-    "$("$GB"spike n1=8 n2=2 d1=1 d2=0 | "$GB"dispersion vmin=1 vmax=2 nv=2 > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=8 n2=2 d1=1 d2=1 | "$GB"put d2=0 > "$WORK/disp_same.rsf"
+refuses "dispersion refuses two traces at one offset" "dispersion: traces 0 and 1" \
+    "$WORK/disp_same.rsf" dispersion vmin=1 vmax=2 nv=2
 # a two-sided lag gather puts its time axis before zero, and the
 # transform would read the acausal lags as arrivals (the first
 # review's 3.10); the refusal names the window that fixes it.
@@ -2748,7 +3145,7 @@ check "pickdisp refuses RR read with the vertical kernel" \
     "pickdisp: block RR reads with kernel=dj1, not kernel=j0" \
     "$("$GB"spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | "$GB"put xcorr_blocks=ZZ,RR | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 block=RR out="$WORK/pd_curves.rsf" 2>&1 >/dev/null)"
 else
-    printf 'tools_smoke: skipping 5 pickdisp checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 5 pickdisp checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 5))
 fi
 
@@ -2765,7 +3162,7 @@ check "raytomo refuses a missing grid" "1" \
 check "raytomo refuses a station outside the grid" "1" \
     "$("$GB"spike n1=1 n2=1 mag=1000 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" nx=1 ny=1 dx=500 dy=100 ox=0 oy=-50 out="$WORK/rt_map.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 3 raytomo checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 3 raytomo checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 3))
 fi
 # ---- pairasym, srclocate, backproject ------------------------------
@@ -2792,7 +3189,7 @@ check "backproject peaks at station 0 for 1000 m/s" \
 check "backproject refuses missing velocities" "1" \
     "$("$GB"spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | "$GB"backproject recs="$WORK/sl_recs.rsf" flo=0.5 fhi=4 vlo=500 dx=500 out="$WORK/bp_maps.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 5 source-location checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 5 source-location checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 5))
 fi
 
@@ -2823,7 +3220,7 @@ check "ddreloc brings two events back to their depths" \
     "   0:           500          400" \
     "$("$GB"ddreloc ttp="$WORK/eq_tt.rsf" ground="$WORK/eq_vel.rsf" hypo="$WORK/eq_ddstart.rsf" minlnk=5 mindt=1 "$WORK/eq_ddpicks.rsf" "$WORK/eq_dd.rsf" 2>/dev/null && "$GB"window n1=1 f1=2 < "$WORK/eq_dd.rsf" | "$GB"math result="floor(input+0.5)" | "$GB"disfil)"
 else
-    printf 'tools_smoke: skipping 3 location checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 3 location checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 3))
 fi
 # the stations run as many at once as mem= allows. four stations on a
@@ -2866,7 +3263,7 @@ check "elevslice reads the layer at each elevation" \
 check "recovery refuses a missing reference" "1" \
     "$("$GB"recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 "$WORK/vb_v.rsf" "$WORK/rc_t.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 4 noise-synthetics checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 4 noise-synthetics checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 4))
 fi
 
@@ -2942,7 +3339,7 @@ check "rayleigh gives a Poisson half space 0.9194 of its Vs" \
 check "rayleigh refuses Vp at or below 2/sqrt(3) Vs" "1" \
     "$("$GB"spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,2000,2000 | "$GB"rayleigh fmin=1 fmax=1 nf=1 out="$WORK/ray_c.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 rayleigh checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 rayleigh checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
@@ -2957,7 +3354,7 @@ check "jointvs inverts one column and names its weights" 'jointvs_beta_ver="1"' 
 check "jointvs refuses a table without a start column" "1" \
     "$("$GB"jointvs "$WORK/jv_t.rsf" "$WORK/jv_vs.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 jointvs checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 jointvs checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
@@ -2974,7 +3371,7 @@ check "datavec writes one eikonal row for one station" 'datavec_rows="1"' \
 check "datavec refuses a call without eik=" "1" \
     "$("$GB"datavec recs="$WORK/dv_r.rsf" "$WORK/dv_t.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 datavec checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 datavec checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
@@ -2987,14 +3384,14 @@ check "refrhead measures a head wave's phase velocity" "   0:          4440" \
 check "refrhead refuses a gather without a velocity window" "1" \
     "$("$GB"math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | "$GB"refrhead band=1.2,1.9 roff=3000,8000 out="$WORK/rh.rsf" > /dev/null 2>&1; echo $?)"
 else
-    printf 'tools_smoke: skipping 2 refrhead checks (python3 with numpy not found)\n' >&2
+    printf 'tools_smoke: skipping 2 refrhead checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
-        "$checks" "$fail" "$skips" >&2
+        "$checks" "$fail" "$skips" >&3
 else
-    printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&2
+    printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&3
 fi
 [ "$fail" -eq 0 ]

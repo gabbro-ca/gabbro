@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,6 +24,7 @@ import io
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -184,6 +185,28 @@ def main():
         check(rc == 0 and (tmp / 'p.pdf').exists(),
               'positional output did not land')
 
+        ## a picture drawn twice is the same bytes in every format, a
+        ## second apart or more: a pdf and an svg carry no date, and
+        ## an svg's ids are not salted at random. gb repro compares a
+        ## figure byte for byte, so one that differed on every run was
+        ## reported as not reproduced.
+        first = {}
+        for suffix in ('png', 'pdf', 'svg'):
+            out = tmp / f'twice.{suffix}'
+            rc, err = run('grey', str(cube), f'out={out}', 'title=t')
+            first[suffix] = out.read_bytes() if rc == 0 else None
+        time.sleep(1.1)
+        for suffix in ('png', 'pdf', 'svg'):
+            out = tmp / f'twice.{suffix}'
+            rc, err = run('grey', str(cube), f'out={out}', 'title=t')
+            check(rc == 0 and first[suffix] is not None
+                  and out.read_bytes() == first[suffix],
+                  f'cli {suffix}: two writes a second apart differ')
+        check(b'CreationDate' not in first['pdf'],
+              'the pdf carries a creation date')
+        check(b'<dc:date>' not in first['svg'],
+              'the svg carries a date')
+
         rc, err = run('grey', str(cube))
         check(rc == 1 and 'picture file is the product' in err,
               f'missing out: {err.strip()!r}')
@@ -193,6 +216,26 @@ def main():
         rc, err = run('grey', str(tmp / 'no.rsf'), 'out=o.png')
         check(rc == 1 and 'no such file' in err,
               f'missing input: {err.strip()!r}')
+
+        ## an input that is a folder, or a file we may not read, is
+        ## one line naming it and the reason (issue #395).
+        adir, noread = tmp / 'adir', tmp / 'noread.rsf'
+        adir.mkdir()
+        noread.write_bytes(b'x')
+        noread.chmod(0)
+        cases = [(adir, 'is a folder')]
+        if not os.access(noread, os.R_OK):
+            cases.append((noread, 'permission denied'))
+        for tool in ('grey', 'graph', 'wiggle'):
+            for src, why in cases:
+                try:
+                    rc, err = run(tool, str(src), f'out={tmp / "never.png"}')
+                except Exception as exc:
+                    rc, err = 2, f'{type(exc).__name__}: {exc}'
+                said = err.strip().splitlines()
+                check(rc == 1 and said == [f'{tool}: {src}: {why}'],
+                      f'{tool}, {src.name}: rc={rc}, stderr={err.strip()!r}')
+        noread.chmod(0o600)
 
         ## one NaN or inf must not collapse the scale: it is left out
         ## of the quantile and the sign test and counted on stderr

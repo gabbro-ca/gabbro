@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -41,7 +41,11 @@ dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
 writes big-endian rev 1 unless the segy_ keys say otherwise, with
 float samples as IEEE (format 5, exact) unless the cube was read
-from SEG-Y as IBM (format 1) or format= asks for another. The
+from SEG-Y as IBM (format 1) or format= asks for another. Each
+row of a table given with hdr= goes to its bytes by its name
+(key<k>), whatever the order of the rows; a table with no names
+is taken in the fixed order of the specification, in one line
+that says so, and one with some names missing is refused. The
 implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where
@@ -64,23 +68,40 @@ doc    = "the file to convert, in the from= format; a named seekable file, never
 
 [[example]]
 title   = "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact"
-cmd     = "{gb}spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && {gb}convert from=rsf to=segy line.rsf line.sgy && {gb}convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && {gb}disfil < back.rsf"
+cmd     = '''
+{gb}spike n1=4 n2=3 mag=2.5 pack=y > line.rsf &&
+{gb}convert from=rsf to=segy line.rsf line.sgy &&
+{gb}convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y &&
+{gb}disfil < back.rsf'''
 expect  = "0:           2.5          2.5          2.5          2.5          2.5"
 
 [[example]]
 title   = "SU is the same traces with no reel header, native endian"
-cmd     = "{gb}spike n1=4 n2=3 mag=1.5 pack=y > s.rsf && {gb}convert from=rsf to=su s.rsf s.su && {gb}convert from=su to=rsf s.su sb.rsf hdr=none pack=y && {gb}disfil < sb.rsf | head -1"
+cmd     = '''
+{gb}spike n1=4 n2=3 mag=1.5 pack=y > s.rsf &&
+{gb}convert from=rsf to=su s.rsf s.su &&
+{gb}convert from=su to=rsf s.su sb.rsf hdr=none pack=y &&
+{gb}disfil < sb.rsf |
+head -1'''
 expect  = "0:           1.5          1.5          1.5          1.5          1.5"
 
 [[example]]
 title   = "A zarr store carries the cube, its keys, and its history"
-cmd     = "{gb}spike n1=6 n2=2 mag=3 pack=y > z.rsf && {gb}convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && {gb}convert from=zarr to=rsf z.zarr zb.rsf pack=y && {gb}disfil < zb.rsf | head -1"
+cmd     = '''
+{gb}spike n1=6 n2=2 mag=3 pack=y > z.rsf &&
+{gb}convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 &&
+{gb}convert from=zarr to=rsf z.zarr zb.rsf pack=y &&
+{gb}disfil < zb.rsf |
+head -1'''
 expect  = "0:             3            3            3            3            3"
 needs   = ["zarr"]
 
 [[example]]
 title   = "Dropping trace headers is a choice, not an accident"
-cmd     = "{gb}spike n1=4 n2=3 pack=y > line2.rsf && {gb}convert from=rsf to=segy line2.rsf line2.sgy && {gb}convert from=segy to=rsf line2.sgy back2.rsf"
+cmd     = '''
+{gb}spike n1=4 n2=3 pack=y > line2.rsf &&
+{gb}convert from=rsf to=segy line2.rsf line2.sgy &&
+{gb}convert from=segy to=rsf line2.sgy back2.rsf'''
 expect  = "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped"
 refuses = true
 
@@ -114,6 +135,7 @@ doc  = "the extended textual records, 40 lines each: a dump destination when rea
 [[param]]
 name = "bin"
 type = "string"
+file = "out"
 doc  = "reading only: dump the binary reel header, by name, to this file"
 
 [[param]]

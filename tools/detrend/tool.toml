@@ -120,6 +120,7 @@ doc  = "y writes the residual, n the trend"
 [[param]]
 name = "trendout"
 type = "string"
+file = "out"
 doc  = "where to write the trend beside the residual"
 
 [[param]]

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,8 +17,8 @@ written and updated months true to git.
 The header is scripts/gbheader.py's; this script puts it on files
 and checks it. A file's purpose line is read from its existing
 header, or, for a file that has never had one, from the first line
-of its docstring or banner comment; a file with neither is reported
-and must be given one by hand. The Provenance line and any Decision
+of its docstring (a python file) or else of its banner comment; a
+file with neither is reported and must be given one by hand. The Provenance line and any Decision
 lines after it are kept as they are.
 
     scripts/stamp_headers.py              stamp every source file
@@ -30,11 +30,19 @@ lines after it are kept as they are.
     scripts/stamp_headers.py FILE ...     stamp just these
     scripts/stamp_headers.py --root DIR --check   a sibling tree (ADR 0014)
     scripts/stamp_headers.py --author NAME ...    name NAME on new headers
+    scripts/stamp_headers.py --root DIR --institution TEXT --holder NAME
+                             --license SPDX       a tree of someone
+                                          else's: its headers state
+                                          these, not the project's
+                                          (issue #308); pass them on
+                                          every run, --check too
     scripts/stamp_headers.py --self-test  the stamper on a throwaway repo
 
 A header already on a file keeps its author; a new one names --author,
 else GIT_AUTHOR_NAME, else git's user.name. A shebang stays line 1; a purpose taken from a
-banner comment leaves the banner, so it is not said twice; and a
+banner comment leaves the banner, so it is not said twice, while a
+python file's banner above its docstring stays as written unless it
+is the docstring's first sentence; and a
 header is its own block, a blank line between it and what follows
 unless that is a python docstring or C.
 
@@ -43,13 +51,21 @@ their header from codegen through the same module and are skipped
 here.
 '''
 import argparse
+import datetime
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:
+    ## python older than 3.11 (#301): one sentence, not a traceback
+    from platform import python_version
+    raise SystemExit(f'{__file__.rsplit("/", 1)[-1]}: needs python 3.11 or '
+                     f'newer, which carries tomllib; this is python '
+                     f'{python_version()}') from None
 from pathlib import Path
 
 import gbheader as H
@@ -70,7 +86,8 @@ def generated_paths():
     ## the project name is the core's, whichever tree is checked
     with open(H.repo_root / 'meta/project.toml', 'rb') as fp:
         pkg = tomllib.load(fp)['project']['name']
-    return GENERATED | {f'python/{pkg}/tools/__init__.py'}
+    return GENERATED | {f'python/{pkg}/tools/__init__.py',
+                        f'python/{pkg}/fileparams.py'}
 
 
 def is_skipped(rel):
@@ -203,10 +220,14 @@ def stamp(path, check=False, now=None):
     if purpose is None:
         purpose = derive_purpose(path, body, style)
         ## a purpose taken from the banner leaves it, so the header
-        ## does not say it twice (a docstring keeps its first line).
+        ## does not say it twice (a docstring keeps its first line). a
+        ## python file's purpose is its docstring's, and the banner
+        ## above that docstring is left as written unless it opens
+        ## with that same sentence (issue 311).
         if (purpose is not None and style in ('#', '##')
                 and Path(path).name != 'tool.toml'
-                and not body.lstrip('\n').startswith(DOCSTRING)):
+                and not body.lstrip('\n').startswith(DOCSTRING)
+                and first_sentence(leading_comment(body, style)) == purpose):
             body = drop_sentence(body, purpose)
     if purpose is None:
         return 'no purpose line: add a first comment line saying what the file is for'
@@ -236,6 +257,9 @@ SELF_TEST_FILES = {
     'scripts/one.sh':      '## one: a one-sentence banner.\n\nset -eu\n',
     'tools/foo/tool.toml': 'name    = "foo"\nsummary = "Do foo."\n',
     'scripts/theirs.py':   '"""\ntheirs: someone else\'s script.\n"""\n',
+    'scripts/whiten.py':   ("# the whiten tool: each trace's spectrum flattened, its phase kept.\n"
+                            "'''\nthe whiten tool, as a function and as a command line.\n'''\nimport sys\n"),
+    'scripts/twice.py':    "# twice: said twice.\n'''\ntwice: said twice.\n'''\nimport sys\n",
 }
 
 
@@ -245,7 +269,12 @@ def self_test():
     line 1 over a docstring and over a banner of the other marker; a
     banner's first sentence is not repeated below the header it went
     into; a tool.toml gets a blank line before name =; and the result
-    passes --check.'''
+    passes --check. then a file of a tree of someone else's (issue
+    #308): with no institution and a holder and a license of its own
+    the header goes from the author to the month, fields() reads it, a
+    restamp keeps it and its author, and --root with the three flags
+    passes --check on it, where --root alone, which expects the
+    project's values, calls it stale.'''
     work = Path(tempfile.mkdtemp(prefix='gb-headers-'))
     ## git's own override would outrank the repository's user.name
     was  = os.environ.pop('GIT_AUTHOR_NAME', None)
@@ -292,11 +321,62 @@ def self_test():
         ('a one-sentence banner goes into the header whole',
          one.count('a one-sentence banner') == 1
          and '# Provenance: original work.\n\nset -eu\n' in one),
+        ('a python banner sharing its opening words with the docstring stays whole',
+         got['scripts/whiten.py'].startswith(
+             '# the whiten tool, as a function and as a command line.\n')
+         and ("# Provenance: original work.\n\n# the whiten tool: each trace's "
+              "spectrum flattened, its phase kept.\n'''\n") in got['scripts/whiten.py']),
+        ("a python banner that is the docstring's sentence goes",
+         got['scripts/twice.py'].count('twice: said twice.') == 2
+         and "# Provenance: original work.\n'''\ntwice: said twice.\n" in got['scripts/twice.py']),
         ('a tool.toml has a blank line before name =',
          '# Provenance: original work.\n\nname    = "foo"\n' in toml),
         ('the stamped files pass --check',
          all(stamp(work / rel, check=True) is None
              for rel in SELF_TEST_FILES)),
+    ]
+    ## a tree of someone else's: no institution, its own holder and
+    ## license, by set_owner and then by the flags that reach it
+    now  = datetime.date.today().strftime('%B %Y')
+    year = now.split()[-1]
+    path = work / 'scripts/own.sh'
+    path.write_text('## own: of a tree of its own.\n\nset -eu\n')
+    H.set_owner('', 'Pat Newcomer', 'MIT')
+    stamp(path)
+    own  = path.read_text()
+    _, head, _ = H.split(own, '#')
+    H.set_author('Robin Override')
+    again = stamp(path)
+    H.set_author(None)
+    H.set_owner()
+
+    def cli(*flags):
+        p = subprocess.run([sys.executable, '-B', __file__, '--root', str(work),
+                            *flags, '--check', str(path)],
+                           capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    cases += [
+        ('a header with no institution goes from the author to the month, '
+         'the holder and the license its own',
+         own.startswith('# own: of a tree of its own.\n#\n'
+                        f'# Written by Pat Newcomer, {now}.\n#\n'
+                        f'# Copyright {year} Pat Newcomer\n#\n'
+                        ## REUSE-IgnoreStart: a header under test, not this file's own
+                        '# SPDX-License-Identifier: MIT\n'
+                        f'# SPDX-FileCopyrightText: {year} Pat Newcomer\n'
+                        ## REUSE-IgnoreEnd
+                        '# Provenance: original work.\n\nset -eu\n')),
+        ('fields() reads it: the purpose and the provenance',
+         H.fields(head, '#')[:2] == ('own: of a tree of its own.',
+                                     'original work.')),
+        ('a restamp leaves it as it is, its author kept', again is None),
+        ('--root with --institution, --holder and --license passes --check '
+         'on it',
+         cli('--institution', '', '--holder', 'Pat Newcomer',
+             '--license', 'MIT')[0] == 0),
+        ("--root alone expects the project's values, and calls it stale",
+         (lambda rc, out: rc == 1 and 'scripts/own.sh: stale' in out)(*cli())),
     ]
     os.environ['GIT_AUTHOR_NAME'] = 'Sam Envname'
     (work / 'scripts/env.sh').write_text('## env: named by git.\n\nset -eu\n')
@@ -332,6 +412,7 @@ def main():
                     help='the author a new header names; unset, git '
                          'config user.name. a header already on a file '
                          'keeps its own')
+    H.add_owner_flags(ap)
     ap.add_argument('--self-test', action='store_true',
                     help='stamp a throwaway repository and hold the '
                          'result to what this script promises')
@@ -340,6 +421,7 @@ def main():
         H.set_author(args.author)
     if args.self_test:
         return self_test()
+    H.use_owner_flags(ap, args)
 
     if args.root:
         global repo_root

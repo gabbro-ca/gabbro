@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -22,7 +22,9 @@ description = """
 For complex data the scalar statistics are taken over
 amplitude, and the extremes are reported separately for the
 real and the imaginary part. The input streams block by
-block; nothing is held whole.
+block; nothing is held whole. The report is text on the
+standard output, or in the file output= (out=, -o) names. It
+is of one file: a second is refused.
 """
 
 references = [
@@ -45,6 +47,23 @@ expect  = "max = 2 at 3"
 title   = "One statistic, bare, for a script"
 cmd     = "{gb}spike n1=6 k1=3 | {gb}attr want=rms"
 expect  = "0.4082483"
+
+[[example]]
+title   = "The report in a file, with output= (out= and -o do the same)"
+cmd     = '''
+{gb}spike n1=6 k1=3 mag=2 pack=y > a.rsf
+{gb}attr a.rsf output=report.txt
+cat report.txt'''
+expect  = "max = 2 at 3"
+
+[[example]]
+title   = "A second file is refused: a report is of one file"
+cmd     = '''
+{gb}spike n1=6 pack=y > a.rsf
+{gb}spike n1=6 pack=y > b.rsf
+{gb}attr a.rsf b.rsf'''
+expect  = "attr: expected one input, got 2: a report is of one file, and output= names where it is written"
+refuses = true
 
 [[param]]
 name = "want"

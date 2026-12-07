@@ -1,6 +1,62 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-02 14:43 MST
+Updated 2026-12-06 13:04 MST
+
+**Changed 2026-12-06 13:04 MST, part of issue #358, ruled by the maintainer on
+2026-12-06: a point of `ref=` that is not finite is left out and
+counted.** `ftan` and `eikonal` refused a `ref=` with a point, or a
+bin of a curve, whose frequency or velocity is NaN or infinite, in
+"ref= needs increasing frequencies and positive velocities", while
+`pickdisp` leaves such a point out and counts it. The ruling makes
+the three alike: both tools now leave the point or bin out and say
+one line on stderr, "ref=ref.rsf: 1 of its 3 points are not finite
+and left out" ("frequency bins" for a curve, after the count of its
+bins of zero), and every output is that of the same reference written
+without the point, to the bit. What is left is held as before: fewer
+than two points, a frequency that does not rise or a velocity that is
+not positive is refused in the sentence above (sect. 2;
+docs/specs/two-station-v1.md D9). F5 and E1 hold it.
+
+**Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
+read as the curve on its frequency axis.** `ftan` and `eikonal` took
+`ref=` as (frequency, velocity) pairs only and refused the curve
+`pickpanel` writes on one axis, a velocity per frequency bin. Both
+now read a `ref=` of one axis whose `unit1` is `Hz` as that curve, as
+`pickdisp` does: bin $k$ is the point at $o_1 + k\thinspace d_1$ in
+the file's type, float or double, a bin of zero is left out and
+counted on stderr, and every output is that of the same curve given
+as pairs, to the bit; a double curve makes `eikonal`'s outputs double
+as double pairs do. One axis with another unit or none is refused in
+one line that names the file and says what to add, where the line
+named neither before; pairs are read as before (sect. 2;
+docs/specs/two-station-v1.md D9 has the choices). F5 and E1 hold it.
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `ftan` and `eikonal` now read the only block of a volume of
+one block and one name, whatever the name. Several blocks with no ZZ
+are refused as before, in a line that now ends with the values to
+give. The refusal of issue #368 stays, and a `block=` that is given
+behaves as before (sect. 2; ADR 0072, the amendment of 2026-12-05).
+F1 and E1 hold it, and an example in `ftan`'s manual.
+
+**Changed 2026-12-04 00:11 MST, issue #368: a list that no longer matches its
+blocks is refused.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). `ftan` and `eikonal` read the block by name
+or by index as `pickdisp` does and have no kernel, so for them the
+change is the second: a volume whose list holds another count of
+names than it has blocks is refused in one line that names the
+file and both counts (sect. 2). F1 and E1 hold it.
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -20,7 +76,7 @@ both tools; D7 and with it D15, `ref=` required in both tools
 (sect. 2), so that the reference and not a fixed velocity sets the
 cycle, the stack, the near-field gate and the source-aware model.
 
-## 1. Two tools, and where they land
+## 1. Two tools, and where they go
 
 This section states what is ported and why it lands where it does.
 The maintainer's Kilauea work replaced zero-crossing picking with
@@ -68,11 +124,31 @@ This section states what the tool reads and writes.
 **The correlation volume**: what `xcorr domain=time` writes, lag on
 axis 1 ($o_1 < 0$, $d_1 > 0$), receivers on axis 2, masters on
 axis 3, blocks on axis 4, every station a master ($n_3 = n_2$),
-`block=` by the name in `xcorr_blocks=` (default `ZZ`) or by index:
-`pickdisp`'s reading, unchanged. `recs=`: float, $n_1 = 2$ ($x$,
-$y$ in metres), $n_2$ = stations. `ref=`, which must be given
-(sect. 9 D7): `pickdisp`'s curve, float, $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
-$n_2 \ge 2$ points in increasing frequency, positive velocities.
+`block=` by the name in `xcorr_blocks=` or by index, and with no
+`block=` `ZZ` where the list names it, the only block of a volume of
+one block whatever its name (`xcorr` names the block of one component
+`self`), or block 0 where the header has no list, several blocks with
+no `ZZ` being refused in a line that ends with the values to give
+(issue #270):
+`pickdisp`'s reading, unchanged, which refuses a list with another
+count of names than the volume has blocks, as a window of axis 4
+leaves (issue #368). `recs=`: float (or double: `ftan` below,
+`eikonal` sect. 5), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
+`ref=`, which must be given (sect. 9 D7): `pickdisp`'s curve, float
+(or double: `ftan` below, `eikonal` sect. 5), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
+$n_2 \ge 2$ points in increasing frequency, positive velocities
+(the two clauses added 2026-12-03 15:30 MST, issue #195, and
+amended for `eikonal` 2026-12-04 17:58 MST, which read both as float);
+or one axis whose `unit1` is `Hz`, a velocity per frequency bin as
+`pickpanel` writes its curve, read as the points
+$(o_1 + k\thinspace d_1, v_k)$ of the bins that are not zero, in
+the file's type, and held to the same two checks, with one axis of
+another unit or none refused (added 2026-12-06 01:25 MST, issue #358;
+docs/specs/two-station-v1.md D9). A point of pairs or a bin of a curve
+whose frequency or velocity is not finite is left out and counted in
+one line on stderr, as `pickdisp` leaves it, and the points left,
+two at least, are held to the two checks (added 2026-12-06 13:04 MST,
+part of issue #358; both tools refused such a reference before).
 
 **Parameters**: `fmin=`, `fmax=` (Hz) and `vmin=`, `vmax=` (m/s)
 must be given, as in `pickdisp`; the rest default to the values of
@@ -83,7 +159,7 @@ up to a power of two, `t0mute=2`, `mutev=0` (the fixed mute),
 `dmax=` no limit; and `noise=both` (sect. 9 D6). Sect. 9 D8 maps
 them to the program's names.
 
-**Outputs**: float, frequency on axis 1 ($n_1$ = `nf`, $o_1$ =
+**Outputs**: the volume's type, frequency on axis 1 ($n_1$ = `nf`, $o_1$ =
 `fmin`, $d_1 = (f_{max} - f_{min})/(n_f - 1)$, `Frequency`, `Hz`),
 one column per pair on axis 2 in $(m, r)$ order with $r > m$, as
 `pickdisp` writes them: the group velocity (the primary output),
@@ -91,6 +167,19 @@ one column per pair on axis 2 in $(m, r)$ order with $r > m$, as
 measurement was made, and `asymout=`, `energyout=`, written for
 every pair and band. `pairout=`: $n_1 = 6$ (master, receiver,
 master $x$, $y$, receiver $x$, $y$), `raytomo`'s `pairs=`.
+`ftan` reads the volume, `recs=` and `ref=` as float or double
+(`native_double`) and computes in double either way: a float volume
+gives float outputs (`pairout=` aside, below), the same bytes as
+before, and a double one gives the group velocity, `phaseout=`,
+`snrout=`, `asymout=`, `energyout=` and `margout=` as double, the
+first gather's ratio held whole (sect. 4 item 5); `nstkout=`, a
+count, is float whatever the volume is (added 2026-12-03 14:26 MST,
+issue #195, where `ftan` took float only). `pairout=` copies the
+coordinates of `recs=`: it is double when the volume or `recs=` is,
+the indices exact and the coordinates as `recs=` holds them, and
+float, the same bytes as before, when both are float (amended
+2026-12-03 15:20 MST, issue #195: it was float whatever the input,
+which narrowed a double `recs=` before `raytomo` read it).
 
 ## 3. The measurement of one trace, pinned
 
@@ -201,7 +290,8 @@ This section pins what `ftan` does with sect. 3, after
    on a file and by reads on a pipe. Memory is one master's spectra
    and band signals, about $32\thinspace n_2 (N + n_+)$ bytes, and the
    outputs, held to the end, 28 bytes a pair and band with 16 more
-   for the first gather's times. The receivers run in parallel
+   for the first gather's times (52 and 16 for a double volume,
+   added 2026-12-03 14:26 MST, issue #195). The receivers run in parallel
    (OpenMP): at master $m$ those above it hold their pair's first
    pick and those below it finish theirs, so every output sample is
    written by one thread from one pair's arithmetic, and the bytes
@@ -236,6 +326,12 @@ frequency on axis 3, `raytomo`'s layout: the phase velocity, and
 `master=`, `timesout=`: $n_1$ = stations, $n_2$ = frequency,
 $n_3 = 4$ (group time, phase time, phase time after the continuity,
 the velocity of the station's phase fit), zero where none.
+`eikonal` reads the volume, `recs=` and `ref=` as float or double
+(`native_double`) and computes in double either way. When all three
+are float the outputs are float, the same bytes as before; when any
+of them is double, the phase velocity, every side map and
+`timesout=` are double, and `hitsout=`, a count, is float (added
+2026-12-04 17:58 MST, issue #195, where `eikonal` took float only).
 
 1. **Sources.** Every station $m$ with $m \bmod \texttt{msub} = \texttt{moff}$,
    or the one `master=`, in index order.
@@ -364,7 +460,24 @@ Numpy constructions and synthetics with known velocities
   3 km pair, rejects the pick under `noise=both` and not under
   `noise=after`, each as numpy has it (D6); a missing `ref=`,
   $n_3 \ne n_2$, `fmax=` at Nyquist and an unknown `side=` or
-  `noise=` refuse.
+  `noise=` refuse. Added 2026-12-06 01:25 MST (issue #358): on F1's packets,
+  with a reference falling through 1090 m/s at 1 Hz whose bin there
+  is zero, a `ref=` of one axis in Hz with bins of zero, float and double, gives
+  every output the bytes of the same curve written as pairs by numpy,
+  and stderr counts the bins left out; the same velocities one bin up
+  the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
+  are read as pairs; one axis with no unit, or with `unit1=s`, and a
+  curve with one bin on it, are each refused in one line. Added
+  2026-12-06 13:04 MST (part of issue #358): on the same packets and
+  two bands, 0.9 and 1.1 Hz, between the three points of a reference,
+  a NaN or an infinite value in the frequency or the velocity of the
+  first point, the one inside or the last, float and double, gives
+  every output the bytes of the same reference written without the
+  point by numpy, which are not those of the three points, and
+  stderr counts it; a NaN in a bin of the curve above is counted on
+  a line of its own after the bins of zero; a velocity of zero or
+  below, a frequency that falls and a reference with one point left
+  are refused in the sentence.
 - **F6, real data**: the Kilauea `owills` ZZ cube, black-box on
   Wendian, against the program's outputs at `f868090` and against
   `METHODS.md` sect. 11 item 5 (phase velocities of pairs shorter
@@ -381,7 +494,19 @@ Numpy constructions and synthetics with known velocities
 - **E1, the numpy evaluation**: 49 stations, a noisy symmetric
   arrival at $r/1000$, two bands; with a 300 m stack and without
   one: the cells mapped are numpy's and all nine maps equal numpy's
-  to `rtol=1e-4`; the same bytes at one and three threads.
+  to `rtol=1e-4`; the same bytes at one and three threads. Added
+  2026-12-06 01:25 MST (issue #358): on the same volume with the stack,
+  E1's reference on a frequency axis float32 cannot hold,
+  a `ref=` of one axis in Hz with bins of zero, float and double, gives
+  every output the bytes of the same curve written as pairs by numpy,
+  and stderr counts the bins left out; the same velocities one bin up
+  the axis give other bytes; pairs of $n_1 = 2$ carrying `unit1=Hz`
+  are read as pairs; one axis with no unit, or with `unit1=s`, and a
+  curve with one bin on it, are each refused in one line; the double
+  curve's maps are double. Added 2026-12-06 13:04 MST (part of issue
+  #358): with three points of a reference about E1's two bands, and
+  with a NaN in a bin of the curve, the checks F5 makes of a point
+  that is not finite, float and double.
 - **E2, a homogeneous medium** (item 3): 100 stations 200 m apart,
   symmetric arrivals at $r/c$, 4 Hz, `radius=300`. A plane fitted
   over a curved front averages its normals, so the map reads fast by

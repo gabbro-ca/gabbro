@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -62,41 +63,44 @@ static int copy_meta(const gb_file *in, gb_file *out, int drop, gb_error *e)
     return 0;
 }
 
-/* the median of the na values at stride inner from v, over every
- * value or (live) the nonzero ones: nan when any taken is nan, as a
- * mean would be; the middle two averaged for an even count; 0 when
- * nothing is taken. */
-static float median_at(const float *v, int na, int64_t inner, int live,
-                       double *tmp)
+/* the median of the na values at stride inner from v (a float input)
+ * or dv (a double one), over every value or (live) the nonzero ones:
+ * nan when any taken is nan, as a mean would be; the middle two
+ * averaged for an even count; 0 when nothing is taken. */
+static double median_at(const float *v, const double *dv, int na,
+                        int64_t inner, int live, double *tmp)
 {
     int k, m = 0;
 
     for (k = 0; k < na; k++) {
-        double x = (double)v[(int64_t)k * inner];
+        double x = dv != NULL ? dv[(int64_t)k * inner]
+                              : (double)v[(int64_t)k * inner];
 
         if (isnan(x)) return NAN;
         if (live && x == 0.0) continue;
         tmp[m++] = x;
     }
-    if (m == 0) return 0.0f;
+    if (m == 0) return 0.0;
     qsort(tmp, (size_t)m, sizeof *tmp, cmp_double);
-    if (m % 2 == 1) return (float)tmp[m / 2];
-    return (float)(0.5 * (tmp[m / 2 - 1] + tmp[m / 2]));
+    if (m % 2 == 1) return tmp[m / 2];
+    return 0.5 * (tmp[m / 2 - 1] + tmp[m / 2]);
 }
 
 int gb_tool_stack(int argc, char **argv)
 {
     gb_args     a;
     gb_error    e;
-    gb_file    *in  = NULL;
-    gb_file    *out = NULL;
-    float      *buf = NULL;
-    float      *all = NULL;     /* median: the na blocks of one outer index */
-    double     *acc = NULL;
-    double     *tmp = NULL;
-    int64_t    *cnt = NULL;     /* count=live: the live samples, per position */
+    gb_file    *in   = NULL;
+    gb_file    *out  = NULL;
+    float      *buf  = NULL;
+    float      *all  = NULL;    /* median: the na blocks of one outer index */
+    double     *dbuf = NULL;    /* a double input's buf and all */
+    double     *dall = NULL;
+    double     *acc  = NULL;
+    double     *tmp  = NULL;
+    int64_t    *cnt  = NULL;    /* count=live: the live samples, per position */
     const char *ops, *cnts;
-    int         op, live, axis, nd, ax, na, k;
+    int         op, live, axis, nd, ax, na, k, dbl;
     int64_t     inner, outer, t, i;
     ssize_t     got;
     int         rc = 0;
@@ -154,13 +158,12 @@ int gb_tool_stack(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("stack", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr, "stack: float data only; run dd first\n");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("stack", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     nd   = gb_ndim(in);
     axis = gbcli_int(&a, "axis", 2);
@@ -204,20 +207,25 @@ int gb_tool_stack(int argc, char **argv)
 
     if ((uint64_t)inner > SIZE_MAX / sizeof *acc ||
         (op == ST_MEDIAN &&
-         (uint64_t)inner > SIZE_MAX / sizeof *all / (uint64_t)na)) {
+         (uint64_t)inner > SIZE_MAX / (dbl ? sizeof *dall : sizeof *all) /
+                           (uint64_t)na)) {
         fprintf(stderr, "stack: block too large\n");
         rc = 1;
         goto done;
     }
-    buf = malloc((size_t)inner * sizeof *buf);
+    /* a float input keeps its float blocks; a double one holds them
+     * as double */
+    if (dbl) dbuf = malloc((size_t)inner * sizeof *dbuf);
+    else     buf  = malloc((size_t)inner * sizeof *buf);
     acc = malloc((size_t)inner * sizeof *acc);
     cnt = calloc((size_t)inner, sizeof *cnt);
     if (op == ST_MEDIAN) {
-        all = malloc((size_t)inner * (size_t)na * sizeof *all);
+        if (dbl) dall = malloc((size_t)inner * (size_t)na * sizeof *dall);
+        else     all  = malloc((size_t)inner * (size_t)na * sizeof *all);
         tmp = malloc((size_t)na * sizeof *tmp);
     }
-    if (buf == NULL || acc == NULL || cnt == NULL ||
-        (op == ST_MEDIAN && (all == NULL || tmp == NULL))) {
+    if ((buf == NULL && dbuf == NULL) || acc == NULL || cnt == NULL ||
+        (op == ST_MEDIAN && ((all == NULL && dall == NULL) || tmp == NULL))) {
         fprintf(stderr, "stack: out of memory\n");
         rc = 1;
         goto done;
@@ -225,9 +233,14 @@ int gb_tool_stack(int argc, char **argv)
 
     for (t = 0; t < outer; t++) {
         for (k = 0; k < na; k++) {
-            float *blk = op == ST_MEDIAN ? all + (int64_t)k * inner : buf;
-
-            got = gb_read_floats(in, blk, (size_t)inner, &e);
+            if (dbl)
+                got = gb_read_reals(in, op == ST_MEDIAN
+                                        ? dall + (int64_t)k * inner : dbuf,
+                                    (size_t)inner, &e);
+            else
+                got = gb_read_floats(in, op == ST_MEDIAN
+                                         ? all + (int64_t)k * inner : buf,
+                                     (size_t)inner, &e);
             if (got < 0) { rc = gbcli_fail("stack", &e); goto done; }
             if (got < (ssize_t)inner) {
                 fprintf(stderr, "stack: the input ended early\n");
@@ -236,7 +249,7 @@ int gb_tool_stack(int argc, char **argv)
             }
             if (op == ST_MEDIAN) continue;
             for (i = 0; i < inner; i++) {
-                double v = (double)buf[i];
+                double v = dbl ? dbuf[i] : (double)buf[i];
 
                 if (k == 0) cnt[i] = 0;
                 if (v != 0.0) cnt[i]++;
@@ -257,16 +270,20 @@ int gb_tool_stack(int argc, char **argv)
             double v = acc[i];
             double n = live ? (double)cnt[i] : (double)na;
 
-            if (op == ST_MEDIAN) {
-                buf[i] = median_at(all + i, na, inner, live, tmp);
-                continue;
-            }
-            if ((op == ST_MEAN || op == ST_RMS) && n == 0.0) v = 0.0;
-            else if (op == ST_MEAN)                          v /= n;
-            else if (op == ST_RMS)                           v = sqrt(v / n);
-            buf[i] = (float)v;
+            if (op == ST_MEDIAN)
+                v = median_at(dbl ? NULL : all + i, dbl ? dall + i : NULL,
+                              na, inner, live, tmp);
+            else if ((op == ST_MEAN || op == ST_RMS) && n == 0.0)
+                v = 0.0;
+            else if (op == ST_MEAN)
+                v /= n;
+            else if (op == ST_RMS)
+                v = sqrt(v / n);
+            if (dbl) dbuf[i] = v;
+            else     buf[i]  = (float)v;
         }
-        if (gb_write_floats(out, buf, (size_t)inner, &e) < 0) {
+        if ((dbl ? gb_write_reals(out, dbuf, (size_t)inner, &e)
+                 : gb_write_floats(out, buf, (size_t)inner, &e)) < 0) {
             rc = gbcli_fail("stack", &e);
             goto done;
         }
@@ -275,6 +292,8 @@ int gb_tool_stack(int argc, char **argv)
 done:
     free(buf);
     free(all);
+    free(dbuf);
+    free(dall);
     free(acc);
     free(tmp);
     free(cnt);

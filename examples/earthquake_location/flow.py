@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -120,7 +121,9 @@ def make_stations(inputs, output, params):
     ext = c['d'] * (np.array(c['n'][:2]) - 1)
     xy  = rng.uniform(0.1 * ext, 0.9 * ext, (c['nsta'], 2))
     sta = np.c_[xy, ground(xy[:, 0], xy[:, 1], c)]
-    out = gabbro.create(output, [gabbro.Axis(n=3), gabbro.Axis(n=c['nsta'], label='Station')], pack=True)
+    ## the table says that its third column is depth, as ttfield reads it
+    out = gabbro.create(output, [gabbro.Axis(n=3), gabbro.Axis(n=c['nsta'], label='Station')],
+                        keys={'vertical': 'depth'}, pack=True)
     out.array[:] = sta.astype(np.float32)
     out.close()
 

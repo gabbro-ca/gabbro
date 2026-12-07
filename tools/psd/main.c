@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -28,6 +28,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -51,25 +52,39 @@ static const char *num(char *buf, double v)
 }
 
 /* one trace to its one-sided density: taper, transform, and the
- * bins squared under welch's scale. hc is this thread's scratch. */
-static int psd_trace(const float *trace, float *p, const double *w,
-                     double *hc, rfft_plan plan, int nin, int nf,
-                     double scale)
+ * bins squared under welch's scale. the trace and its density are ft
+ * and fp for a float input, dt and dp for a double one (the others
+ * NULL); hc is this thread's scratch. */
+static int psd_trace(const float *ft, const double *dt, float *fp,
+                     double *dp, const double *w, double *hc,
+                     rfft_plan plan, int nin, int nf, double scale)
 {
     int i, k;
 
-    for (i = 0; i < nin; i++) hc[i] = w[i] * trace[i];
+    if (dt) for (i = 0; i < nin; i++) hc[i] = w[i] * dt[i];
+    else    for (i = 0; i < nin; i++) hc[i] = w[i] * ft[i];
     if (rfft_forward(plan, hc, 1.0) != 0) return -1;
     /* halfcomplex: hc[0] is bin 0; bin k is (hc[2k-1], hc[2k]); an
      * even length puts the nyquist bin alone at hc[n-1]. bin 0 and
      * nyquist are their own mirror, so they carry no factor 2. */
-    p[0] = (float)(0.5 * scale * hc[0] * hc[0]);
+    if (dp) {
+        dp[0] = 0.5 * scale * hc[0] * hc[0];
+        for (k = 1; k < nf; k++) {
+            if (2 * k == nin)
+                dp[k] = 0.5 * scale * hc[nin - 1] * hc[nin - 1];
+            else
+                dp[k] = scale * (hc[2 * k - 1] * hc[2 * k - 1]
+                               + hc[2 * k]     * hc[2 * k]);
+        }
+        return 0;
+    }
+    fp[0] = (float)(0.5 * scale * hc[0] * hc[0]);
     for (k = 1; k < nf; k++) {
         if (2 * k == nin)
-            p[k] = (float)(0.5 * scale * hc[nin - 1] * hc[nin - 1]);
+            fp[k] = (float)(0.5 * scale * hc[nin - 1] * hc[nin - 1]);
         else
-            p[k] = (float)(scale * (hc[2 * k - 1] * hc[2 * k - 1]
-                                  + hc[2 * k]     * hc[2 * k]));
+            fp[k] = (float)(scale * (hc[2 * k - 1] * hc[2 * k - 1]
+                                   + hc[2 * k]     * hc[2 * k]));
     }
     return 0;
 }
@@ -82,6 +97,8 @@ int gb_tool_psd(int argc, char **argv)
     gb_file    *out   = NULL;
     float      *data  = NULL;
     float      *spec  = NULL;
+    double     *ddat  = NULL;      /* a double input's block */
+    double     *dspec = NULL;      /* and its densities      */
     double     *hc    = NULL;
     double     *w     = NULL;
     rfft_plan  *plan  = NULL;
@@ -89,7 +106,7 @@ int gb_tool_psd(int argc, char **argv)
     gb_axis     ax1, oax;
     char        unit_buf[128];
     double      u, scale;
-    int         hann, nin, nf, i, nthr = 1, nblk, t;
+    int         hann, nin, nf, i, nthr = 1, nblk, t, dbl;
     int64_t     total, ntr, tr;
     ssize_t     got;
     int         rc = 0;
@@ -127,12 +144,11 @@ int gb_tool_psd(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("psd", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("psd", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     ax1 = gb_axis_get(in, 1);
     nin = ax1.n;
@@ -166,12 +182,18 @@ int gb_tool_psd(int argc, char **argv)
 #endif
     nblk = 4 * nthr;
     if (nblk > ntr) nblk = (int)ntr;
-    data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
-    spec = malloc((size_t)nblk * (size_t)nf * sizeof *spec);
+    if (dbl) {
+        ddat  = malloc((size_t)nblk * (size_t)nin * sizeof *ddat);
+        dspec = malloc((size_t)nblk * (size_t)nf * sizeof *dspec);
+    } else {
+        data  = malloc((size_t)nblk * (size_t)nin * sizeof *data);
+        spec  = malloc((size_t)nblk * (size_t)nf * sizeof *spec);
+    }
     hc   = malloc((size_t)nthr * (size_t)nin * sizeof *hc);
     w    = malloc((size_t)nin * sizeof *w);
     plan = calloc((size_t)nthr, sizeof *plan);
-    if (data == NULL || spec == NULL || hc == NULL || w == NULL ||
+    if ((dbl ? (ddat == NULL || dspec == NULL)
+             : (data == NULL || spec == NULL)) || hc == NULL || w == NULL ||
         plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
@@ -222,7 +244,8 @@ int gb_tool_psd(int argc, char **argv)
         int       bad = 0;
         int       b;
 
-        got = gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
+        got = dbl ? gb_read_reals(in, ddat, (size_t)nb * (size_t)nin, &e)
+                  : gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
         if (got < 0) { rc = gbcli_fail("psd", &e); goto done; }
         if (got < (ssize_t)nb * nin) {
             rc = fail_msg("the input ended early");
@@ -232,14 +255,16 @@ int gb_tool_psd(int argc, char **argv)
 #pragma omp parallel for schedule(static)
 #endif
         for (b = 0; b < nb; b++) {
-            int th = 0;
+            size_t at = (size_t)b * (size_t)nin;
+            size_t ko = (size_t)b * (size_t)nf;
+            int    th = 0;
 
 #ifdef _OPENMP
             th = omp_get_thread_num();
 #endif
-            if (psd_trace(data + (size_t)b * (size_t)nin,
-                          spec + (size_t)b * (size_t)nf, w,
-                          hc + (size_t)th * (size_t)nin, plan[th],
+            if (psd_trace(dbl ? NULL : data + at, dbl ? ddat + at : NULL,
+                          dbl ? NULL : spec + ko, dbl ? dspec + ko : NULL,
+                          w, hc + (size_t)th * (size_t)nin, plan[th],
                           nin, nf, scale) != 0)
                 bad = 1;
         }
@@ -247,7 +272,8 @@ int gb_tool_psd(int argc, char **argv)
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        if (gb_write_floats(out, spec, (size_t)nb * (size_t)nf, &e) < 0) {
+        if ((dbl ? gb_write_reals(out, dspec, (size_t)nb * (size_t)nf, &e)
+                 : gb_write_floats(out, spec, (size_t)nb * (size_t)nf, &e)) < 0) {
             rc = gbcli_fail("psd", &e);
             goto done;
         }
@@ -256,6 +282,8 @@ int gb_tool_psd(int argc, char **argv)
 done:
     free(data);
     free(spec);
+    free(ddat);
+    free(dspec);
     free(hc);
     free(w);
     if (plan) {

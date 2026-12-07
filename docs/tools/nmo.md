@@ -26,32 +26,42 @@ corner that moveout would smear goes with it; str must be above
 1, and 0 (the default) mutes nothing. The time axis must start at
 or after zero, the offset axis must exist, and every velocity
 must be positive. The whole input is held in memory, and the
-output beside it. Float data only; run dd first for anything
-else.
+output beside it. Float or double data, the gather and vel=
+alike; run dd first for anything else. The moveout is double
+either way; the output is double when the gather or vel= is, and
+float, as it always was, when both are float.
+
+When axis 2 is still the trace number of a SEG-Y or SU read
+(label2="Trace" and no unit2, as convert leaves it), the tool
+says so in one line on stderr and runs on it as it is, o2 and d2
+taken for the offsets; put o2= d2= label2=Offset unit2= sets the
+offsets first.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
-| `vel=vrms.rsf` | one or none | float | rms velocity, one trace on the input's exact time axis; or give one v= |
+| `gather.rsf` | one | float or double | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `vel=vrms.rsf` | one or none | float or double | rms velocity, one trace on the input's exact time axis; or give one v= |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `v=` | float | none | one rms velocity for the whole gather, in offset units per time unit |
-| `vel=` | string | none | a velocity file: one trace of rms velocity on the input's exact time axis |
+| `vel=` | string, file in | none | a velocity file: one trace of rms velocity on the input's exact time axis |
 | `str=` | float | 0 | stretch mute: zero a sample whose input time exceeds str times its output time; above 1, or 0 for none |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
-**The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3**
+**The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3**
 
 ```sh
-gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | gbnmo v=1 | gbdisfil
+gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |
+gbnmo v=1 |
+gbdisfil
 ```
 
 prints:

@@ -1,6 +1,61 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-03 04:18 MST
+Updated 2026-12-06 01:25 MST
+
+**Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
+2026-12-05: the only block of a volume is read when `block=` is not
+given.** `xcorr` of one component names its one block `self`, and the
+default ZZ refused that volume, the simplest chain there is. With no
+`block=`, `pairasym` and `backproject` now read the only block of a
+volume of one block and one name, whatever the name. Several blocks
+with no ZZ are refused as before, in a line that now ends with the
+values to give. The refusal of issue #368 stays, and a `block=` that
+is given behaves as before (sect. 2; ADR 0072, the amendment of
+2026-12-05). S3 and S6 hold it.
+
+**Changed 2026-12-04 00:11 MST, issue #368: a list that no longer matches its
+blocks is refused.**
+A rotated volume names its blocks in `xcorr_blocks=`, and item 5 of
+ADR 0072 held a block given by name to its kernel. Two ways around
+it read a block with a kernel its name rules out, or another block,
+at exit 0: `block=0`, which the list names RR, was read with
+`kernel=j0`; and a volume windowed on axis 4 kept every name over
+one block, so the default ZZ, or any name, resolved to its index in
+the old list and read another block. The maintainer ruled on
+2026-12-03 to refuse both before 1.0.0 (ADR 0072, the amendment of
+2026-12-04). `pairasym` and `backproject` read the block
+through `pickdisp`'s rule and have no kernel, so for them the
+change is the second: a volume whose list holds another count of
+names than it has blocks is refused in one line that names the
+file and both counts (sect. 2). S3 and S6 hold it.
+
+**Changed 2026-12-03 23:19 MST, issue #271: D14 no longer reaches
+`pickdisp`'s `ref=`.** D14 kept a `recs=` of one axis and an even
+count readable as pairs, and `pickdisp` took the same rule for `ref=`
+because it reads both by one function. `pickpanel` writes its curve
+on one axis, a velocity per frequency bin, and the pickdisp manual
+pointed to it for the reference, so a rising curve of an even count
+was read as (velocity, velocity) points at exit 0. The maintainer's
+ruling of 2026-12-03: `ref=` must have $n_1 = 2$, as in `ftan` and
+`eikonal`, and one axis is refused in a line that names the file and
+its count. `recs=` keeps D14 as ruled. D14 has the amendment and S15
+the test.
+
+**Changed 2026-12-03 14:18 MST, issue #195: a double volume gives double
+output.** `pairasym` read a double volume and wrote its table as
+float32, so float64 work was narrowed at its write. It now writes
+`native_double` when the volume is double, computed in double
+throughout as before; a float or int volume gives the float table,
+the same to the byte. `recs=` is a table of the stations and does
+not decide the type (sect. 2). S22 is the test, and S17's double
+case now expects double. `srclocate` does the same for a double
+table, its cost map, `vout=` and `bestout=` (2026-12-03 14:26 MST); S23 is its
+test.
+`backproject` does the same for a double volume, its maps and
+`peakout=`, and holds the kept envelopes in double for it, in
+float32 for a float volume as before (2026-12-03 14:39 MST); S24 is its test.
+Sect. 2 now gives `bestout=` and `peakout=` the type of their input
+where it said float only (2026-12-03 17:54 MST).
 
 **Changed 2026-12-02 15:00 MST, issue #135: `backproject_vels=` holds the
 velocities as given.** The key was written with python's `g` format,
@@ -220,8 +275,14 @@ question (sect. 5).
 `xcorr domain=time` writes, lag on axis 1 ($o_1 < 0$, $d_1 > 0$),
 receivers on axis 2, masters on axis 3, blocks on axis 4, every
 station a master ($n_3 = n_2$), `block=` by the name in
-`xcorr_blocks=` (default `ZZ`) or by index: `pickdisp`'s reading,
-unchanged. `recs=`: real, $n_1 = 2$ ($x$, $y$ in metres),
+`xcorr_blocks=` or by index, and with no `block=` `ZZ` where the
+list names it, the only block of a volume of one block whatever its
+name (`xcorr` names the block of one component `self`), or block 0
+where the header has no list: `pickdisp`'s reading,
+unchanged, which refuses a list with another count of names than
+the volume has blocks, as a window of axis 4 leaves (issue #368),
+and, with no `block=`, several blocks with no `ZZ`, in a line that
+ends with the values to give (issue #270). `recs=`: real, $n_1 = 2$ ($x$, $y$ in metres),
 $n_2$ = receivers; a table of two axes or more with another $n_1$ is
 refused, and one axis of an even count is read as $x$, $y$ pairs in
 order, trailing axes of one sample not counted (D14). Pairs are
@@ -232,7 +293,8 @@ refused in one line that names the file, or stdin (D16).
 
 **`pairasym`**: `flo=`, `fhi=` (Hz) and `vlo=`, `vhi=` (m/s) must be
 given; `taper=` (0.1), `dmin=` (0), `dmax=` (no limit), `guard=`
-(2 s), `nnoise=` (10). Output: float, $n_1 = 9$ (master, receiver,
+(2 s), `nnoise=` (10). Output: float, double when the volume is
+double (issue #195; `recs=` does not decide), $n_1 = 9$ (master, receiver,
 distance in m, asymmetry, peak lag in s, apparent velocity in m/s,
 signal-to-noise ratio, causal energy, acausal energy), $n_2$ = kept
 pairs.
@@ -241,10 +303,13 @@ pairs.
 given, and so must `dx=` (m), `vmin=`, `vmax=` (m/s). `dy=` (`dx=`),
 `margin=` (0 m), `nv=` (17), `amin=` (0.5), `smin=` (3), `nsub=`
 (40000), `seed=` (1), `sign=` (`1`; `-1`, `both`), `refx=`, `refy=`
-(off). Output: the cost map, float, $n_1$ = $x$, $n_2$ = $y$ at the
+(off). Output: the cost map, float, double when the table is double
+(issue #195; `recs=` does not decide, nor does it for `vout=` and
+`bestout=`), $n_1$ = $x$, $n_2$ = $y$ at the
 grid nodes, the median absolute lag residual in s. `vout=`: the
 signed velocity of each node's minimum, the map's axes.
-`bestout=`: float, $n_1 = 8$ ($x$, $y$, velocity, sign, residual,
+`bestout=`: float, double when the table is double, $n_1 = 8$ ($x$,
+$y$, velocity, sign, residual,
 diffuse residual, reference residual, pairs used). The table must
 hold a row; the master and the receiver of every row must be finite
 and name stations of `recs=`, and the peak lag of every pair fitted
@@ -254,13 +319,16 @@ line that names the row (D19).
 **`backproject`**: `flo=`, `fhi=`, `vlo=`, `vels=` (a comma list in
 m/s) and `dx=` must be given; `taper=`, `dmin=`, `dmax=`, `guard=`,
 `nnoise=` as `pairasym`; `smin=` (3), `nsub=` (400000), `seed=` (2),
-`dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float,
+`dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float, double
+when the volume is double (issue #195; neither `recs=` nor `vels=`
+decides, nor for `peakout=`),
 $n_1$ = $x$, $n_2$ = $y$, $n_3$ = velocity (an index axis, the
 values in the header key `backproject_vels=`, each with six
 significant digits where they read back as the velocity given, and
 with every digit it needs otherwise, D20), $n_4$ = sign (one or two,
 $+1$ first), the mean normalised envelope. `peakout=`:
-float, $n_1 = 6$ (velocity, sign, $x$, $y$, peak, peak over the
+float, double when the volume is double, $n_1 = 6$ (velocity, sign,
+$x$, $y$, peak, peak over the
 map's median), one column per map.
 
 The two grid tools share one grid: nodes at
@@ -468,8 +536,11 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   axis of twelve values, and as $n_1 = 12$, $n_2 = 1$, give each
   tool's output of the table of $n_1 = 2$ to the bit. `pickdisp`
   refuses a `recs=` and a `ref=` of $n_1 = 3$ in a line that names the
-  file and $n_1$, and reads both on one axis to the curve of the
-  tables, to the bit.
+  file and $n_1$, reads `recs=` on one axis to the curve of the
+  table, to the bit, and refuses `ref=` on one axis of an even count
+  and no unit in a line that names the file and its count (#271; with
+  `unit1=Hz` it is a curve on its frequency axis, #358,
+  docs/specs/two-station-v1.md T4).
 - **S16, a station that is not at a finite place** (#127): the
   stations, wavelets and table of S15 with $x$ of station 2 NaN, then
   $+\infty$, and its $y$ $-\infty$. `pairasym` counts the five pairs of
@@ -484,7 +555,12 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   files holding the values of the float ones (the volume made whole
   numbers for the int file) give the float ones' outputs, to the bit:
   the volume and `recs=` of `pairasym` and `backproject`, and the
-  `recs=` and the double table of `srclocate`.
+  `recs=` and the double table of `srclocate`. Since issue #195 a
+  double volume gives `pairasym` a double table, and a double table
+  gives `srclocate` a double cost map, whose narrowing to float is
+  the float one's to the bit; `backproject`'s double maps, whose
+  envelopes are not narrowed, are its float ones to float32
+  rounding.
 - **S18, parameters that are not finite** (#131): the stations,
   wavelets and table of S15. `srclocate` with `dx=nan`, `dy=nan`,
   `dx=inf`, `margin=nan`, `margin=inf`, `vmin=nan`, `vmax=inf` and
@@ -512,6 +588,27 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   the same; `vels=750,1e3,1250.5,0.5e4` writes
   "750,1000,1250.5,5000", as before. Each key reads back as the
   velocities given.
+- **S22, double through** (#195): the stations and volume of S1, the
+  volume written as `native_double`, its values ones float32 cannot
+  hold. `pairasym` writes `native_double`, and its table equals the
+  numpy evaluation of sect. 3 in float64 to a relative $10^{-12}$. A
+  float volume with a double `recs=` writes the S1 table, float, to
+  the bit [control].
+- **S23, double through for `srclocate`** (#195): the stations of S4
+  as a double `recs=` and a double table of their lags plus noise,
+  every pair one-sided, the lags ones float32 cannot hold. The cost
+  map, `vout=` and `bestout=` are `native_double`, the cost map
+  equals the brute force of sect. 3 item 6 in float64 to a relative
+  $10^{-12}$, and so does the best residual. The float table of S5
+  with its stations in a double `recs=` writes the S5 map, float, to
+  the bit [control].
+- **S24, double through for `backproject`** (#195): the volume of S6
+  as `native_double`, its values ones float32 cannot hold, and its
+  stations as a double `recs=`. The maps and `peakout=` are
+  `native_double`, and the maps equal the numpy evaluation of sect. 3
+  item 7 in float64 to a relative $10^{-12}$. The float volume of S6
+  with its stations in a double `recs=` writes the S6 maps, float,
+  to the bit [control].
 
 ## 5. Out of scope, on purpose
 
@@ -778,7 +875,19 @@ no Madagascar API, no licence text; they were read in full.
   axes of one sample, so $n_1 = 12$, $n_2 = 1$ is one axis, as it is
   to every reader of the format, while $n_1 = 1$, $n_2 = 12$ is a
   table and is refused. `pickdisp` reads `recs=` and `ref=` by the same
-  function. Nothing that was read before and keeps being read moves:
+  function. **Amended 2026-12-03 23:19 MST** (#271; ruled by the
+  maintainer 2026-12-03): the one-axis reading is for `recs=` alone.
+  The ruling of 2026-12-02 was made on station tables; it reached
+  `ref=` through the shared function, and `pickpanel`'s curve, one
+  axis of one velocity per frequency bin, was then read as pairs
+  without a word. `pickdisp` now refuses a `ref=` that is not
+  $n_1 = 2$, as `ftan` and `eikonal` do. **Amended 2026-12-06 01:25 MST**
+  (#358): a `ref=` of one axis whose `unit1` is `Hz` is no list of
+  pairs but a curve on its frequency axis, and the three tools now
+  read it as that curve (docs/specs/two-station-v1.md D9); one axis
+  with another unit or none is refused as this amendment has it, in
+  a line that says what to add, and `recs=` keeps D14 as ruled.
+  Nothing that was read before and keeps being read moves:
   the outputs of S1 to S14, of the four tools' manual examples, of the
   closed review scripts that run them and of 53 further runs on
   tables of $n_1 = 2$ and of one axis are the same to the byte, and so

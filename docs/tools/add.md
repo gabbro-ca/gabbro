@@ -16,8 +16,11 @@ combined in order. Every input must share one shape, one grid
 shape on different grids sample different points), and a float
 format; a difference is refused by name, and dd converts the
 format. The standard
-input joins only where a '-' names it. The inputs stream block
-by block; nothing is held whole.
+input joins only where a '-' names it: without one, a pipe or a
+file on the standard input is not read, and one line on stderr
+says so. Positionals are all inputs, and a file -i (input=)
+names is read first, before them. The inputs stream block by
+block; nothing is held whole.
 
 ## Inputs
 
@@ -35,12 +38,15 @@ by block; nothing is held whole.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Subtract one file from another**
 
 ```sh
-gbspike n1=4 mag=1 > a.rsf; gbspike n1=4 mag=2 > b.rsf; gbadd scale=1,-1 a.rsf b.rsf | gbdisfil
+gbspike n1=4 mag=1 > a.rsf
+gbspike n1=4 mag=2 > b.rsf
+gbadd scale=1,-1 a.rsf b.rsf |
+gbdisfil
 ```
 
 prints:

@@ -24,8 +24,10 @@ enum { GB_REAL_NONE = 0, GB_REAL_FLOAT = 1, GB_REAL_DOUBLE = 2 };
 /* which of the two f holds, or GB_REAL_NONE for any other format. */
 int gb_real_kind(const gb_file *f);
 
-/* the one line a tool prints for any other format. */
-#define GB_REAL_REFUSE "float or double data only; run dd first"
+/* the types such a tool takes, as its refusal of any other names
+ * them: the takes argument of gb_refuse_type (gbutil.h), which ends
+ * the line by the type the file holds (issue #260). */
+#define GB_REAL_TAKES "float or double data only"
 
 /* n samples of a float or double file as doubles. a float32 sample
  * widens exactly, so a tool that already widened each sample to

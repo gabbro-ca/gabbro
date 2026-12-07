@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -61,8 +62,12 @@ def compare(cube, ref, smap, sources):
             for c, comp in enumerate(sf.COMPS):
                 tr = sac.read(Path(ref) / f'{s["id"]}.{comp}.{src}.sac')
                 x  = gf[i, j, c, k0:k0 + nt]
-                if (len(tr.data) != nt or abs(tr.header['b'] - np.float32(t0)) > 1e-6
-                        or tr.header['delta'] != np.float32(dt)):
+                ## the file's words against the cube's as four-byte
+                ## floats: read returns each word's shortest decimal
+                ## (#287), which numpy 1 compares with a float32 in
+                ## double precision
+                if (len(tr.data) != nt or abs(np.float32(tr.header['b']) - np.float32(t0)) > 1e-6
+                        or np.float32(tr.header['delta']) != np.float32(dt)):
                     tbad += 1
                     continue
                 n    += 1

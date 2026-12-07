@@ -29,6 +29,7 @@
 #include "fmt.h"
 #include "hdr.h"
 #include "mirror.h"
+#include "note.h"
 #include "gb/file.h"
 
 #define GB_CHUNK 4096           /* elements per scratch buffer */
@@ -41,6 +42,16 @@
                         "live and work does not; keep headers and scripts " \
                         "in a backed-up directory"
 
+/* what the reader says of a d<i> or o<i> that is not a number, which
+ * it reads as its default all the same (docs/specs/rsf-v1.md, the two
+ * readers on hostile headers): the file, the key, its raw token, the
+ * key again and its default. the python reader says the same
+ * (_num in the package's io/rsf.py). */
+#define GB_NUMBER_NOTE  "note: '%s' has %s=%s, which is not a number, so " \
+                        "it reads as the default, %s=%s; a number is "     \
+                        "written like 0.004 or 4e-3, with no comma and "   \
+                        "no unit"
+
 struct gb_file {
     gb_dict   dict;
 
@@ -48,12 +59,15 @@ struct gb_file {
     FILE     *bin_fp;
     int       own_hdr;
     int       own_bin;
-    char     *note;             /* a caution about placement, or null */
+    char     *note;             /* what the open has to say, or null */
 
     int       writing;
     int       flushed;          /* write: header already emitted     */
     int       discarded;        /* write: abandoned, close writes nothing */
     int       inlined;          /* binary shares the header stream  */
+    int64_t  *held;             /* write: the stream is a terminal and the
+                                 * caller counts here what is held back */
+    int       holding;          /* write: the binary is counted, not written */
 
     gb_format fmt;
 
@@ -878,6 +892,33 @@ static int binary_bytes_guard(gb_file *f, const char *path,
     return 0;
 }
 
+/* what the binary in= names is, in the words of a refusal, when it is
+ * there and can never be read as this header's binary; null for a
+ * regular file and for a name nothing holds. a directory is no
+ * binary whatever its size and the format: it was measured like a
+ * file ("binary holds 64 bytes, header declares 24"), and one of the
+ * size declared opened and failed at its first read. a device has no
+ * size to hold to the header and was refused as holding 0 bytes of
+ * the bytes declared, so it is refused where the header declares
+ * any, and read as before where it declares none, or where the
+ * format is ascii, which no size is held to. a named pipe is as a
+ * device there, with one thing more: opening it waits for a writer,
+ * so a tool waited without a word, only to refuse the pipe for its
+ * size once a writer came. it is refused from its stat, never
+ * opened. */
+static const char *binary_misfit(const gb_file *f)
+{
+    struct stat st;
+
+    if (f->bin_path == NULL || stat(f->bin_path, &st) != 0) return NULL;
+    if (S_ISREG(st.st_mode))                                return NULL;
+    if (S_ISDIR(st.st_mode))                                return "a directory";
+    if (f->fmt == GB_ASCII_FLOAT || gb_size(f) == 0)        return NULL;
+    if (S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode))         return "a device";
+    if (S_ISFIFO(st.st_mode))                               return "a named pipe";
+    return NULL;
+}
+
 /* a number-shaped token whose magnitude is past a double: what strtod
  * reports as a range error landing on infinity. */
 static int overflows_double(const char *v)
@@ -890,6 +931,19 @@ static int overflows_double(const char *v)
     if (end == v) return 0;
     while (*end == ' ' || *end == '\t') end++;
     return *end == '\0' && errno == ERANGE && isinf(x);
+}
+
+/* a token that is an integer whatever its length: an optional minus
+ * and digits, the grammar gb_parse_int holds to the range of an int. */
+static int is_integer(const char *v)
+{
+    const char *p = v + (v[0] == '-' ? 1 : 0);
+
+    if (*p == '\0') return 0;
+    for (; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') return 0;
+    }
+    return 1;
 }
 
 /* the shape and the element width are checked once, here, so that no
@@ -950,6 +1004,21 @@ static int shape_guard(gb_file *f, gb_error *err)
             return gb_error_set(err, GB_E_FORMAT,
                                 "esize=%d disagrees with %s", n,
                                 gb_format_name(f->fmt));
+        /* an integer past an int is an integer still, and the width
+         * of no format: it read as "not an integer" and was ignored
+         * (esize=99999999999). a long one is shown by its start. */
+        if (v != NULL && !gb_parse_int(v, &n) && is_integer(v)) {
+            const size_t len = strlen(v);
+
+            if (len <= 24)
+                return gb_error_set(err, GB_E_FORMAT,
+                                    "esize=%s disagrees with %s", v,
+                                    gb_format_name(f->fmt));
+            return gb_error_set(err, GB_E_FORMAT,
+                                "esize=%.20s... (%zu digits) disagrees "
+                                "with %s", v, len - (v[0] == '-' ? 1U : 0U),
+                                gb_format_name(f->fmt));
+        }
         if (product(f, 1) > INT64_MAX / (int64_t)gb_esize(f))
             return gb_error_set(err, GB_E_FORMAT,
                                 "the byte count of n1..n%d at %zu bytes "
@@ -968,6 +1037,7 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
     const char *fmt_name;
     const char *in_val;
     const char *resolve_from;
+    const char *misfit;
     char        stream_path[GB_PATH_MAX];
 
     gb_error_clear(err);
@@ -1101,11 +1171,14 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
      * gets to decide for itself what a missing binary means. */
     if (!want_binary) return f;
 
-    f->bin_fp = fopen(f->bin_path, "rb");
+    /* a name that holds no file is said to be what it is, before it
+     * is opened. */
+    misfit = binary_misfit(f);
+    if (misfit == NULL) f->bin_fp = fopen(f->bin_path, "rb");
 
     /* the recovered directory is a better guess, not a promise. if the
      * binary is not there, fall back to the working directory. */
-    if (f->bin_fp == NULL && resolve_from == stream_path) {
+    if (misfit == NULL && f->bin_fp == NULL && resolve_from == stream_path) {
         free(f->bin_path);
         f->bin_path = dup_str(in_val);
         if (f->bin_path == NULL) {
@@ -1113,9 +1186,16 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
             free_handle(f);
             return NULL;
         }
-        f->bin_fp = fopen(f->bin_path, "rb");
+        misfit = binary_misfit(f);
+        if (misfit == NULL) f->bin_fp = fopen(f->bin_path, "rb");
     }
 
+    if (misfit != NULL) {
+        gb_error_set(err, GB_E_FORMAT, "%s: in= names %s, not a file (%s)",
+                     path != NULL ? path : "stdin", misfit, f->bin_path);
+        free_handle(f);
+        return NULL;
+    }
     if (f->bin_fp == NULL) {
         gb_error_set(err, GB_E_IO, "cannot open binary '%s': %s", f->bin_path,
                      strerror(errno));
@@ -1131,14 +1211,70 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
     return f;
 }
 
+/* who is told what an open has to say, beside the handle that keeps
+ * it: note.h. null, the default, tells nobody. */
+static void (*g_note_sink)(const char *line) = NULL;
+
+void gb_note_sink_set(void (*fn)(const char *line))
+{
+    g_note_sink = fn;
+}
+
+/* a d or o inside the dimension count whose token is not a number
+ * reads as its default (gb_axis_get), and a handle that opened says
+ * so: one line per key, kept on the handle (gb_open_note) and handed
+ * to the sink. the file behind a redirected stdin is named as the
+ * descriptor knows it. a line that cannot be allocated is dropped,
+ * never a reason to refuse the open. */
+static gb_file *number_notes(gb_file *f, const char *path)
+{
+    static const char *stems[] = { "d", "o" };
+    static const char *deflt[] = { "1", "0" };
+    char   name[GB_PATH_MAX];
+    int    nd;
+    int    i;
+    size_t s;
+
+    if (f == NULL) return NULL;
+    nd = gb_ndim(f);
+    for (i = 1; i <= nd; i++) {
+        for (s = 0; s < sizeof stems / sizeof stems[0]; s++) {
+            char        key[16];
+            const char *v;
+            double      x;
+            size_t      at;
+            size_t      n;
+            char       *p;
+
+            axkey(key, sizeof key, stems[s], i);
+            v = gb_dict_get(&f->dict, key);
+            if (v == NULL || gb_parse_double(v, &x)) continue;
+
+            if (path == NULL)
+                path = fd_path(fileno(f->hdr_fp), name, sizeof name) == 0
+                     ? name : "stdin";
+            at = (f->note != NULL) ? strlen(f->note) + 1 : 0;
+            n  = strlen(GB_NUMBER_NOTE) + strlen(path) + strlen(v) +
+                 2 * strlen(key) + strlen(deflt[s]) + 1;
+            p  = realloc(f->note, at + n);
+            if (p == NULL) continue;
+            f->note = p;
+            if (at > 0) p[at - 1] = '\n';
+            snprintf(p + at, n, GB_NUMBER_NOTE, path, key, v, key, deflt[s]);
+            if (g_note_sink != NULL) g_note_sink(p + at);
+        }
+    }
+    return f;
+}
+
 gb_file *gb_open_read(const char *path, gb_error *err)
 {
-    return open_read_impl(path, 1, err);
+    return number_notes(open_read_impl(path, 1, err), path);
 }
 
 gb_file *gb_open_header(const char *path, gb_error *err)
 {
-    return open_read_impl(path, 0, err);
+    return number_notes(open_read_impl(path, 0, err), path);
 }
 
 /* ---- open for write ---------------------------------------------------- */
@@ -1190,9 +1326,27 @@ static int plan_beside(gb_file *f, const char *path, gb_error *err)
     return 0;
 }
 
+/* the refusal when a directory GB_DATAPATH asks for cannot be made
+ * (issue #249): the directory alone names a path the user may never
+ * have typed, so the variable, its value and the output are named
+ * too, with what to do. where is "of" for the root's own directories
+ * and "under" for the mirror below it. */
+static int datapath_dir_fail(gb_error *err, const char *dir,
+                             const char *where, const char *root,
+                             const char *hdr, int eno)
+{
+    return gb_error_set(err, GB_E_IO,
+                        "cannot create directory '%s' %s GB_DATAPATH=%s "
+                        "for the binary of '%s': %s; point GB_DATAPATH at "
+                        "a directory you can write, or pack=y", dir, where,
+                        root, hdr, strerror(eno));
+}
+
 /* create every directory above the final component of an absolute
- * path; an existing one is fine. */
-static int mkdir_p(char *path, gb_error *err)
+ * path, the root GB_DATAPATH names for the binary of hdr; an
+ * existing one is fine. */
+static int mkdir_p(char *path, const char *root, const char *hdr,
+                   gb_error *err)
 {
     char *p;
 
@@ -1200,9 +1354,7 @@ static int mkdir_p(char *path, gb_error *err)
         if (*p != '/') continue;
         *p = '\0';
         if (mkdir(path, 0777) != 0 && errno != EEXIST) {
-            int rc = gb_error_set(err, GB_E_IO,
-                                  "cannot create directory '%s': %s", path,
-                                  strerror(errno));
+            int rc = datapath_dir_fail(err, path, "of", root, hdr, errno);
             *p = '/';
             return rc;
         }
@@ -1216,8 +1368,10 @@ static int mkdir_p(char *path, gb_error *err)
  * and not a symbolic link. the path mirrors a realpath, so no link
  * belongs in it: one planted under a root that someone else can write
  * to would send the binary, and whatever is written after it, to
- * wherever the link points. */
-static int mirror_dirs(char *path, size_t rlen, gb_error *err)
+ * wherever the link points. root and hdr, as given, name GB_DATAPATH
+ * and the output in a refusal. */
+static int mirror_dirs(char *path, size_t rlen, const char *root,
+                       const char *hdr, gb_error *err)
 {
     char *p;
 
@@ -1229,9 +1383,7 @@ static int mirror_dirs(char *path, size_t rlen, gb_error *err)
         if (*p != '/') continue;
         *p = '\0';
         if (mkdir(path, 0777) != 0 && errno != EEXIST)
-            rc = gb_error_set(err, GB_E_IO,
-                              "cannot create directory '%s': %s", path,
-                              strerror(errno));
+            rc = datapath_dir_fail(err, path, "under", root, hdr, errno);
         else if (lstat(path, &st) != 0)
             rc = gb_error_set(err, GB_E_IO, "cannot read '%s': %s", path,
                               strerror(errno));
@@ -1331,7 +1483,7 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
         memcpy(tmp, root, n);
         tmp[n]     = '/';
         tmp[n + 1] = '\0';
-        rc = mkdir_p(tmp, err);
+        rc = mkdir_p(tmp, root, path, err);
         free(tmp);
         if (rc != 0) return rc;
         rc = -1;
@@ -1402,7 +1554,7 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
         goto done;
     }
 
-    if (mirror_dirs(out, rlen, err) != 0) goto done;
+    if (mirror_dirs(out, rlen, root, path, err) != 0) goto done;
     f->in_val = dup_str(out);
     if (f->in_val == NULL) {
         rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
@@ -1509,6 +1661,8 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     gb_file    *f;
     char        redir[GB_PATH_MAX];
     struct stat st;
+    struct stat lst;
+    int         there;
 
     gb_error_clear(err);
     f = alloc_handle(err);
@@ -1603,10 +1757,13 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     /* a device or a named pipe given as the output (out=/dev/null)
      * has no place for a binary of its own: it packs, whatever the
      * layout, rather than leaving a real binary mirrored under the
-     * root for a header that was never kept. */
-    f->hdr_made = stat(path, &st) != 0;
+     * root for a header that was never kept. a link to nothing is a
+     * name that was there: the write makes a file through it, and a
+     * discard keeps the link and empties that file. */
+    there       = stat(path, &st) == 0;
+    f->hdr_made = !there && lstat(path, &lst) != 0;
     if (g_layout == GB_LAYOUT_PACKED ||
-        (!f->hdr_made && !S_ISREG(st.st_mode))) {
+        (there && !S_ISREG(st.st_mode))) {
         if (plan_packed(f, err) != 0) {
             free_handle(f);
             return NULL;
@@ -1631,6 +1788,14 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     }
     f->own_hdr = 1;
     return f;
+}
+
+int gb_hold_terminal(gb_file *f, int64_t *held)
+{
+    if (f == NULL || held == NULL || !f->writing || f->flushed) return 0;
+    if (f->hdr_fp == NULL || !isatty(fileno(f->hdr_fp)))        return 0;
+    f->held = held;
+    return 1;
 }
 
 /* remove what a write left at path. a file this handle made is
@@ -1675,6 +1840,19 @@ void gb_discard(gb_file *f)
     remove_output(f->hdr_fp, f->hdr_path, f->hdr_made, f->hdr_keep);
     if (f->bin_path != NULL) {
         remove_output(f->bin_fp, f->bin_path, f->bin_made, -1);
+        /* the binary's own stream is closed before its directories
+         * are taken back. on NFS a file unlinked while a process
+         * holds it open is not removed: the client keeps it in the
+         * same directory under another name until the last close, so
+         * the directory is not empty yet and the rmdir of
+         * prune_mirror fails at its first step, leaving the mirror
+         * directories behind (issue #234). a discarded handle writes
+         * nothing more, and a write tried on it is refused for want
+         * of a stream. */
+        if (f->own_bin && f->bin_fp != NULL && f->bin_fp != f->hdr_fp) {
+            fclose(f->bin_fp);
+            f->bin_fp = NULL;
+        }
         prune_mirror(f->bin_path, f->mirror_root);
     }
 }
@@ -1831,7 +2009,12 @@ int gb_flush_header(gb_file *f, gb_error *err)
                             hist_bytes);
     }
 
-    if (f->inlined) {
+    /* a terminal whose caller counts what is held back gets the text
+     * alone: no blank line and no separator, which are not text, and
+     * no binary after them. ascii_float is text and is written whole. */
+    f->holding = f->held != NULL && f->inlined && f->fmt != GB_ASCII_FLOAT;
+
+    if (f->inlined && !f->holding) {
         /* a blank line closes the header text, then the separator, then
          * the binary, all in the one stream. */
         hb_put(&b, "\n", 1);
@@ -1959,8 +2142,15 @@ static ssize_t read_fixed(gb_file *f, void *buf, size_t nelem, size_t width,
 static ssize_t write_fixed(gb_file *f, const void *buf, size_t nelem,
                            size_t width, gb_error *err)
 {
-    size_t put = fwrite(buf, 1, nelem * width, f->bin_fp);
+    size_t put;
 
+    /* a terminal: the bytes are counted for the caller, not written. */
+    if (f->holding) {
+        f->bpos  += (int64_t)(nelem * width);
+        *f->held += (int64_t)(nelem * width);
+        return (ssize_t)nelem;
+    }
+    put = fwrite(buf, 1, nelem * width, f->bin_fp);
     if (put != nelem * width)
         return gb_error_set(err, GB_E_IO, "cannot write binary: %s",
                             strerror(errno));
@@ -2195,6 +2385,12 @@ ssize_t gb_write_raw(gb_file *f, const void *buf, size_t nbytes, gb_error *err)
     if (!f->flushed && gb_flush_header(f, err) != 0) return -1;
     if (f->bin_fp == NULL) return gb_error_set(err, GB_E_IO, "no binary stream");
 
+    /* a terminal: the bytes are counted for the caller, not written. */
+    if (f->holding) {
+        f->bpos  += (int64_t)nbytes;
+        *f->held += (int64_t)nbytes;
+        return (ssize_t)nbytes;
+    }
     put = fwrite(buf, 1, nbytes, f->bin_fp);
     if (put != nbytes)
         return gb_error_set(err, GB_E_IO, "cannot write binary: %s",

@@ -11,8 +11,10 @@ gbtransp plane=13 < in.rsf > out.rsf
 ```
 
 The axes trade places whole: n, d, o, label, and unit move
-together. The row names key1=, key2=, ... of a header table name
-the rows of axis 1, so a swap that moves axis 1 drops them, and
+together, and with them the keys bound to an axis by number:
+epoch<i>, coord<i>, and the axis coord_<name>_axis names. The
+row names key1=, key2=, ... of a header table name the rows of
+axis 1, so a swap that moves axis 1 drops them, and
 one that leaves it in place keeps them. Naming an axis past the input's last treats it as
 length one, so plane=13 on a 2-D file makes a 3-D one. An
 input that fits mem= is read in one sequence, from a file or a
@@ -38,7 +40,7 @@ few megabytes.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Swap the first two axes**
 

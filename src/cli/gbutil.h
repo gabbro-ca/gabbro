@@ -21,6 +21,11 @@
  * alone, because the destination owns its own answer to that. */
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err);
 
+/* 1 for a key the file's own shape and storage own (n<i>, d<i>, o<i>,
+ * label<i>, unit<i>, in, esize, data_format), which the copies above
+ * leave to the destination; every other key is free metadata. */
+int gb_is_own_key(const char *k);
+
 /* copy the shape and the free keys but not the format, for a tool that
  * is deliberately changing the element type. */
 int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err);
@@ -32,8 +37,28 @@ int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err);
 int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
                       gb_error *err);
 
+/* gb_copy_meta for a tool that moves axes (skip as in
+ * gb_copy_meta_skip, or null): the free keys docs/specs/rsf-v1.md
+ * binds to an axis by its number follow their axis. to[i - 1] is the
+ * output axis of input axis i, for i in 1..nto, or 0 when the axis is
+ * gone. epoch<i> and coord<i> are renamed to their new axis,
+ * coord_<name>_axis takes the new number as its value, a key on a
+ * gone axis is left behind (coord_<name> with its axis key), and a
+ * key on an axis past nto stays where it is. the shape is copied
+ * unmoved: the caller sets the axes it moves (issue #367). */
+int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
+                       int nto, const char *skip, gb_error *err);
+
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
+
+/* for the tools that take the offset of a trace from o2 and d2: when
+ * axis 2 of f is labeled as the trace number a SEG-Y or SU read
+ * leaves there (label2="Trace" and no unit2, what convert writes),
+ * say so in one line on stderr, in prog's name, with the put that
+ * sets offsets on the axis; else say nothing. the caller runs on the
+ * file as it is either way (issue #284). */
+void gbcli_warn_trace_axis(const gb_file *f, const char *prog);
 
 /* float to int, the same on every architecture: the fraction is
  * dropped toward zero, a value past the type's range saturates at its
@@ -77,5 +102,26 @@ int gbcli_exec_python(const char *tail, int argc, char **argv);
  * return its exit status, so a tool that handles several inputs can
  * hand one of them to python and keep going (gbin on a zarr store). */
 int gbcli_run_python(const char *tail, int argc, char **argv);
+
+/* what a tool tells the reader of a file whose element type it does
+ * not take: "run dd first" for a type dd converts to the tool's own
+ * (int, short, uchar, double), and for complex data that it is not
+ * taken and that dd type=float would keep only the real part, since
+ * no real type holds both parts (issue #260). */
+const char *gb_dd_advice(const gb_file *f);
+
+/* what an arithmetic tool names in place of complex data, the hint
+ * of gb_refuse_type. */
+#define GB_CPLX_INSTEAD "for a power spectrum use " GB_CLI_PREFIX "psd, " \
+                        "for a conjugate product " GB_CLI_PREFIX "correlate, " \
+                        "each on the real traces"
+
+/* the refusal itself, one line on stderr: "<prog>: <takes>; <advice>".
+ * takes is the tool's own list of the types it takes, a printf format
+ * with its arguments after it; hint, when not null, is what to use in
+ * place of complex data, and follows in parentheses for a complex
+ * file only. returns 1, the tool's exit status. */
+int gb_refuse_type(const char *prog, const gb_file *f, const char *hint,
+                   const char *takes, ...) GB_PRINTF(4, 5);
 
 #endif /* GBUTIL_H */

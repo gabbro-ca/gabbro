@@ -107,7 +107,8 @@ int gb_tool_convolve(int argc, char **argv)
     if (fin == NULL) { rc = gbcli_fail("convolve", &e); goto done; }
 
     if (!float_format(in) || !float_format(fin)) {
-        rc = fail_msg("float data only; run dd first");
+        rc = gb_refuse_type("convolve", float_format(in) ? fin : in, NULL,
+                            "float data only");
         goto done;
     }
 
@@ -157,7 +158,7 @@ int gb_tool_convolve(int argc, char **argv)
         fabs(lag - whole) > fmax(1e-6, 2.0 * DBL_EPSILON * fabs(lag))) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
-        fprintf(stderr, "convolve: the filter's o1=%s does not land on "
+        fprintf(stderr, "convolve: the filter's o1=%s is not on "
                 "the data's grid of d1=%s\n", num(b1, axf.o), num(b2, ax1.d));
         rc = 1;
         goto done;

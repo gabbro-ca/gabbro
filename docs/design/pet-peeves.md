@@ -1,6 +1,6 @@
 # Pet peeves: what the reference does, what we do instead
 
-Updated 2026-09-26 10:44 MDT
+Updated 2026-12-06 13:45 MST
 
 Twenty years of "why does it do that", one line each, so none is lost
 and each becomes a line in `m8r-differences.md` when it lands. Add
@@ -36,4 +36,4 @@ binaries, never from its source (`CLEANROOM.md`).
 | 24 | a frequency past the Nyquist of the sampling is quietly folded back into the band, and the aliased wavelet or filter looks like a real one | refused before anything is written: `wavelet` (`freq=`, ormsby corners), `bandpass` corners, `filter` breakpoints all must sit inside the axis's Nyquist | built (phase 5) |
 | 25 | two files that disagree about their axes are combined by sample index and the disagreement is ignored | a companion file must match the axes exactly or the tool refuses: `convolve`'s filter grid, `correlate`'s interval, `nmo`/`inmo`'s `vel=`, `pwd`/`pwsmooth`'s `dip=`; nothing is silently resampled | built (phase 5) |
 | 26 | comma lists of unequal length are quietly harmonized by repeating the last entry, which for paired lists silently changes the meaning | the repeat convention stays where a list is one family (`spike`, `add`), but paired lists must match: `filter`'s `f=` and `a=` are refused when their counts differ, naming both counts | built (phase 5) |
-| 27 | impossible physics comes out plausible-looking: a velocity profile with no valid Dix inverse, a moveout that crosses itself | refused by name of the place: `dix` names the trace and sample of a negative squared interval velocity, `inmo` the offset whose moveout is non-monotone; neither clamps into something that merely looks right | built (phase 5) |
+| 27 | impossible physics comes out plausible-looking: a velocity profile with no valid Dix inverse, a moveout that crosses itself | refused by name of the place: `dix` names the trace and sample of a negative squared interval velocity, `inmo` the offset and the time at which a moveout turns back past its minimum; neither clamps into something that merely looks right. Amended 2026-12-06 13:45 MST (issue #259): `inmo` no longer refuses the fold that a velocity rising from zero time makes at the start of the map; it zeroes the samples before the turn and counts them on stderr | built (phase 5) |

@@ -1,9 +1,11 @@
 # The Python API
 
-Updated 2026-12-03 11:30 MST
+Updated 2026-12-05 21:38 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
+Worked recipes for these names are in
+[the python cookbook](../guide/python-cookbook.md).
 
 ## RSF files
 
@@ -35,13 +37,22 @@ files needs only NumPy; the plotting functions need matplotlib.
 
 ## Tools as functions
 
+**Provisional.** The `run()` functions of this section are not yet
+part of what a release promises to keep
+([versioning](../versioning.md), sect. 7). Their arguments follow each
+tool's page, but what they return, one store or the outputs by name,
+may still change until a later release covers them; each tool's
+command line is covered now. *Ruled 2026-12-05 by the maintainer
+(recorded 2026-12-05 17:41 MST), issue #307.*
+
 A python-backed tool is a function first (ADR 0046, the amendment of
 2026-12-01): `run()` takes the tool's inputs as paths or stores and
 its page's parameters as typed keyword arguments, returns the result
 as a `MemoryStore` (a tool with side outputs, a mapping of output
 name to store, `out` first), and refuses with `gabbro.ToolError`.
-Seventeen are converted so far; the others follow. A text output is a
-store too: `datavec` returns its `textout` as a store of the text's
+Nineteen are converted: every python-backed tool but `convert` and
+the plot tools, which are exempt (ADR 0046). A text output is a store
+too: `datavec` returns its `textout` as a store of the text's
 bytes, and `gabbro.passive.datavec.text_from()` gives the text.
 
 ::: gabbro
@@ -116,11 +127,21 @@ bytes, and `gabbro.passive.datavec.text_from()` gives the text.
     options:
       members: [run]
 
+::: gabbro.passive.rayleigh
+    options:
+      members: [run]
+
+::: gabbro.passive.jointvs
+    options:
+      members: [run]
+
 ## Flows
 
 ::: gabbro.flow
     options:
-      members: [Flow, Task, Resources, FlowError]
+      members: [Flow, Task, Resources, FlowError, ALL_CPUS, Cache, ToolInfo,
+                ENGINE_VERSION, ProcError, ProcExecutor, DispatchExecutor,
+                describe, find_tool, local_budget, node_cpus, resolve]
 
 ## Plotting
 

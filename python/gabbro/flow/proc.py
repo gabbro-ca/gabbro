@@ -26,13 +26,19 @@ parameter defaults come along, so stating a default and omitting it
 produce the same key. ProcExecutor plugs into Flow.run(executor=...)
 and runs each task as its tool's command line: parameters in key=value
 form, then the inputs, then the output, which is the grammar every
-tool shares.
+tool shares. DispatchExecutor runs a flow of both kinds, a python
+action in-process and every other task through ProcExecutor: the local
+pool of gb run, and what Flow.run runs a flow with when given no
+executor (issue #241).
 
 A task that fails must not leave a plausible output behind: the engine
 hashes whatever file is present, and a partial binary with a healthy
 header would be recorded as this key's result and reported up to date
 forever after. So on any failure the output and its sidecar are
-removed before the error is raised.
+removed before the error is raised. A task that succeeds and wrote on
+stderr has it said on the driver's stderr, each line led by the task's
+name, and kept whole under <workdir>/logs/<task>/ (_keep_stderr, issue
+#245): a tool's warning is never thrown away.
 
 A packed pipeline output is hashed as it is written (ADR 0019): the
 last stage's stdout goes through a copy loop in the driver that
@@ -57,24 +63,49 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 from . import keys
 from .cache import digester, rsf_binary
 from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
-                    seam_package)
+                    max_positional_inputs, names_its_output,
+                    positional_inputs, run_action, seam_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
 ## of src/cli/gbutil.c, line for line (scripts/check_seam.py holds the
 ## two to each other). the module is run as -m runs it, with the
 ## working directory taken off the front of sys.path first, so a
-## gabbro/ or a numpy.py lying in a data directory is never imported.
-PY_BOOT = ("import sys\n"
+## gabbro/ or a numpy.py lying in a data directory is never imported,
+## and an exception that escapes the module is one line naming the
+## tool (GB_TOOL): an old python, a missing package, a missing file.
+PY_BOOT = ("import sys, os\n"
            "if sys.path and sys.path[0] == '':\n"
            "    del sys.path[0]\n"
-           "import runpy\n"
-           "runpy.run_module(sys.argv.pop(1), run_name='__main__', "
-           "alter_sys=True)\n")
+           "mod = sys.argv.pop(1)\n"
+           "tool = os.environ.pop('GB_TOOL', '') or os.environ.get('GB_PREFIX', 'gb')\n"
+           "here = '%s (python %d.%d.%d)' % ((sys.executable,) + tuple(sys.version_info[:3]))\n"
+           "def say(msg):\n"
+           "    print('%s: %s' % (tool, msg), file=sys.stderr)\n"
+           "    sys.exit(1)\n"
+           "try:\n"
+           "    import runpy\n"
+           "    runpy.run_module(mod, run_name='__main__', alter_sys=True)\n"
+           "except (SystemExit, KeyboardInterrupt):\n"
+           "    raise\n"
+           "except Exception as exc:\n"
+           "    if sys.version_info < (3, 11):\n"
+           "        say('needs python 3.11 or newer, and the python3 found is ' + here +"
+           " '; set GB_PYTHON to a newer one (docs/install.md)')\n"
+           "    if isinstance(exc, ImportError) and getattr(exc, 'name', None):\n"
+           "        pkg = exc.name.split('.')[0]\n"
+           "        say('needs the python package %s, which ' % pkg + here +"
+           " ' lacks: python3 -m pip install %s (docs/install.md),"
+           " or set GB_PYTHON to a python3 that has it' % pkg)\n"
+           "    if isinstance(exc, FileNotFoundError):\n"
+           "        say('%s: no such file' % (exc.filename or exc))\n"
+           "    raise\n")
 
 ## the options every tool takes, which a tool's declared parameters
 ## do not list (gabbro.cliargs.UNIVERSAL and the launcher's own three).
@@ -88,12 +119,18 @@ PROC_CGROUP = '/proc/self/cgroup'
 
 
 class ProcError(RuntimeError):
-    pass
+    '''a tool that could not be found, described or run, or a task
+    whose tool failed: one message naming the task or the binary and
+    what went wrong.'''
 
 
 ## the tool versions already said to differ from the package's, so
 ## each is said once in a process (issue #169)
 _VERSIONS_SAID = set()
+
+## one task's stderr block at a time on the driver's stderr: the tasks
+## of the local pool finish side by side (issue #245)
+_SAY_LOCK = threading.Lock()
 
 
 def _say_version(binary, name, version):
@@ -157,7 +194,12 @@ def describe(binary):
                     defaults=defaults,
                     param_names=names,
                     layout=layout,
-                    device=d.get('device'))
+                    universal=tuple(q['name']
+                                    for q in d.get('universal', ())),
+                    device=d.get('device'),
+                    max_inputs=max_positional_inputs(d.get('inputs')),
+                    named_output=names_its_output(d.get('inputs')),
+                    build_hash=d.get('build_hash') or None)
 
 
 def detect_gpus():
@@ -313,6 +355,29 @@ def local_budget(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
     return max(1, node_cpus(env, cgroup, procfile, cores) - DRIVER_CPUS)
 
 
+## the tools of the passive sibling (ADR 0014), which the core's pages
+## send a reader to: the tools a flow most often names and does not find
+SIBLING_TOOLS = {'xcorr':       'gabbro-passive',
+                 'hvsr':        'gabbro-passive',
+                 'ellipticity': 'gabbro-passive',
+                 'arraybeam':   'gabbro-passive'}
+
+
+def core_tool(tool):
+    '''is the name one of the core's own tools? read from the
+    generated wrappers, which hold one function per registry tool (a
+    name that is a python keyword takes an underscore there); None
+    when the wrappers cannot be imported and it cannot be said.'''
+    try:
+        from .. import tools as wrappers
+    except ImportError:
+        return None
+    if not tool or tool.startswith('_'):
+        return False
+    return callable(getattr(wrappers, tool, None)
+                    or getattr(wrappers, f'{tool}_', None))
+
+
 def find_tool(tool):
     '''the binary for a tool name nobody registered.
 
@@ -337,6 +402,24 @@ def find_tool(tool):
     hit = shutil.which(name)
     if hit:
         return hit
+    ## what a reader can act on differs with whose tool it is (issue
+    ## #242): the sentence of #169 below tells one who has built the
+    ## core to build the core, which is no help for a tool of another
+    ## package or for a name that is no tool at all.
+    where = f'looked for {name} in $GB_BIN and on PATH'
+    pkg   = SIBLING_TOOLS.get(tool)
+    if pkg is not None:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: it is one of '
+                        f'the tools of {pkg}, a package of its own. build '
+                        f'that package beside the core and put its build '
+                        f'directory on PATH (docs/install.md)')
+    if core_tool(tool) is False:
+        raise ProcError(f'no binary found for tool {tool!r}: {where}. '
+                        f'{tool} is not a tool of the core: gb list names '
+                        f'those and gb find <word> searches them. a tool '
+                        f'of another package is found once that package '
+                        f'is built and its tools are on PATH')
     ## what a new user can act on (issue #169)
     raise ProcError(f'no binary found for tool {tool!r}: looked for '
                     f'{name} in $GB_BIN and on PATH. the python package '
@@ -371,7 +454,7 @@ def seam_start(tool, info, env):
     head = [py, '-B', '-c', PY_BOOT, f'{__package__.split(".")[0]}.{PYTHON_SEAM[name]}']
     if name in SEAM_NAMED:
         head.append(name)
-    add = {}
+    add = {'GB_TOOL': name}
     if info.binary:
         real = os.path.realpath(info.binary)
         base = os.path.basename(str(info.binary))
@@ -483,20 +566,11 @@ class ProcExecutor:
 
     @staticmethod
     def positionals(inputs, params):
-        '''the inputs that go on the command line by position: the
-        first always, and after it every input except one a parameter
-        already names (winselect drop=, xcorr recs=), which the tool
-        reads through that parameter. listing such a file among the
-        inputs makes it a dependency and hashes it into the key
-        without also handing it to the tool a second time, where it
-        would land in the output slot. the first input is exempt so a
-        tool reading its data twice (math y=in.rsf over stdin in.rsf)
-        keeps its stream. each is spelled by cli_path.'''
-        named = {os.path.normpath(str(v)) for v in params.values()
-                 if isinstance(v, str) and v}
-        ins = [str(p) for p in inputs]
-        return [cli_path(p) for p in ins[:1] + [
-            p for p in ins[1:] if os.path.normpath(p) not in named]]
+        '''the inputs that go on the command line by position
+        (graph.positional_inputs has the rule, which the plan-time
+        check of a pipeline's first tool shares), each spelled by
+        cli_path.'''
+        return [cli_path(p) for p in positional_inputs(inputs, params)]
 
     def _head(self, task, tool, info, params):
         '''what starts a tool, and what its environment gains: the
@@ -531,18 +605,33 @@ class ProcExecutor:
                          f'package does not carry, are built and installed '
                          f'with make install (docs/install.md) and on PATH')
 
+    @staticmethod
+    def _python_action(task):
+        '''a python action, which has no binary to register: the
+        executors that run it (issue #241).'''
+        return ProcError(f'task {task.name}: is a python action, and '
+                         f'ProcExecutor runs tools only; run the flow with '
+                         f'the default executor (f.run() with no executor) '
+                         f'or with gabbro.flow.DispatchExecutor')
+
     def _start(self, task):
         '''(argv, env additions) of a plain task.'''
         info = self.flow.tools.get(task.tool)
         if info is None or info.binary is None:
+            if task.action is not None:
+                raise self._python_action(task)
             raise self._unregistered(task, task.tool)
         ## the same rendering the key saw: text, bools as y/n.
         rendered = keys.cli_params(task.params)
         head, add = self._head(task, task.tool, info, rendered)
+        ## a tool whose positionals are all inputs would read the
+        ## output as one more (issue #416): it is named output= instead
+        out = ([f'output={task.output}'] if info.named_output
+               else [cli_path(task.output)])
         return (head +
                 [f'{k}={v}' for k, v in sorted(rendered.items())] +
                 self.positionals(task.inputs, rendered) +
-                [cli_path(task.output)] + self._pack_arg(task, info)), add
+                out + self._pack_arg(task, info)), add
 
     def run(self, task, gpus=None, cpus=None):
         '''run one task; for a pipeline whose output was hashed as
@@ -552,7 +641,10 @@ class ProcExecutor:
         if task.pipeline:
             return self._run_pipe(task, gpus=gpus, cpus=cpus)
         argv, add = self._start(task)
+        ## on /dev/null, as a pipeline's first stage is: a tool must
+        ## not read the stdin of whatever started the run (issue #248)
         p = subprocess.run(argv, capture_output=True,
+                           stdin=subprocess.DEVNULL,
                            env={**self._env_for(task, gpus, cpus), **add})
         if p.returncode != 0:
             self._discard(task.output)
@@ -562,7 +654,43 @@ class ProcExecutor:
         if not Path(task.output).exists():
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
+        self._keep_stderr(task, [p.stderr])
         return None
+
+    def _keep_stderr(self, task, chunks):
+        '''what a succeeded task wrote on stderr, one chunk of bytes
+        per stage (issue #245): nothing when it is blank; else kept
+        whole in <workdir>/logs/<task>/local-<time>.err, beside the
+        logs a SLURM job keeps there, and said on the driver's stderr
+        as one block, each line with the task's name in front, since
+        tasks finish side by side. the path kept, or None.'''
+        if not b''.join(chunks).strip():
+            return None
+        lines = [f'{task.name}: {line}'
+                 for c in chunks if c.strip()
+                 for line in c.decode(errors='replace').rstrip().splitlines()]
+        logdir = Path(self.flow.workdir) / 'logs' / task.name
+        stamp  = time.strftime('%Y%m%dT%H%M%S')
+        path   = None
+        try:
+            logdir.mkdir(parents=True, exist_ok=True)
+            ## a rerun inside the same second never writes over a log
+            n = 1
+            while path is None:
+                name = f'local-{stamp}' + (f'-{n}' if n > 1 else '') + '.err'
+                try:
+                    with open(logdir / name, 'xb') as fh:
+                        fh.write(b''.join(chunks))
+                    path = logdir / name
+                except FileExistsError:
+                    n += 1
+        except OSError as exc:
+            lines.append(f'{task.name}: this stderr is not kept in '
+                         f'{logdir}: {exc}')
+        with _SAY_LOCK:
+            sys.stderr.write(''.join(f'{line}\n' for line in lines))
+            sys.stderr.flush()
+        return path
 
     def streams(self, task):
         '''whether the task's output is hashed as it is written (ADR
@@ -673,14 +801,15 @@ class ProcExecutor:
                                 f'{task.output}: {exc}') from None
             procs[-1].stdout.close()
         rcs  = [p.wait() for p in procs]
-        errs = []
+        raws = []
         ## a tool's stderr is whatever bytes it wrote: undecodable ones
         ## are replaced, so the exit codes decide and a failure is
         ## named and discarded as any other (issue #165).
         for ef in errfs:
             ef.seek(0)
-            errs.append(ef.read().decode(errors='replace').strip())
+            raws.append(ef.read())
             ef.close()
+        errs = [r.decode(errors='replace').strip() for r in raws]
 
         if any(rcs):
             self._discard(task.output)
@@ -698,6 +827,7 @@ class ProcExecutor:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: the pipeline exited 0 '
                             f'but wrote nothing to {task.output}')
+        self._keep_stderr(task, raws)
         ## the digest stands only when the file is exactly the bytes
         ## that passed through the loop, and is self-contained: a
         ## file some stage also wrote by name, or a header pointing
@@ -713,3 +843,39 @@ class ProcExecutor:
         ## exists, and a surviving binary in the mirror is an orphan.
         for path in output_files(output):
             remove_output_path(path)
+
+
+class DispatchExecutor:
+    '''runs a flow of tool tasks and python actions alike, choosing
+    per task: a task with a python action runs it in-process, as
+    Task.action says, and every other task, a pipeline or a tool, runs
+    as its tool's command line through ProcExecutor. the local pool of
+    gb run, and what f.run() runs a flow with when it is given no
+    executor (issue #241).
+
+    jobs is the cpu budget the engine reads (PLAN sect. 6.5), the
+    node's usable cpus less two when not stated (ADR 0020); gpus is
+    the second budget, a count of cards whose leasable tokens are
+    probed from the machine when not stated
+    (docs/design/gpu-device-story.md).
+    '''
+
+    def __init__(self, flow, jobs=None, gpus=None):
+        self.flow = flow
+        self.proc = ProcExecutor(flow)
+        self.jobs = max(1, int(jobs)) if jobs else local_budget()
+        if gpus is None:
+            self.gpu_tokens = detect_gpus()
+        else:
+            self.gpu_tokens = [str(i) for i in range(max(0, int(gpus)))]
+        self.gpus = len(self.gpu_tokens)
+
+    def run(self, task, gpus=None, cpus=None):
+        '''run one task: what ProcExecutor.run returns for a tool's
+        task, None for a python action.'''
+        if task.action is not None and not task.pipeline:
+            ## an action runs in-process; the lease has nowhere to
+            ## go, and an action that drives a gpu manages its own.
+            run_action(task)
+            return None
+        return self.proc.run(task, gpus=gpus, cpus=cpus)

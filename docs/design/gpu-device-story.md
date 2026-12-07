@@ -1,6 +1,6 @@
 # The device story: gpu tools in the registry and the pool
 
-Updated 2026-10-20 19:35 MDT
+Updated 2026-12-06 06:57 MST
 
 **Status:** spec, written 2026-09-14 at phase 7 open, before any
 kernel code exists, per the spec-before-code rule and the phase 7
@@ -24,6 +24,11 @@ N8). The cli's `DispatchExecutor` (`python/gabbro/flow/cli.py`) is
 the local pool and carries the gpu budget and leases sect. 2
 describes; its capacity is `DispatchExecutor(flow, jobs=None,
 gpus=None)` with the same meaning of `None`.*
+
+*Amended 2026-12-06 06:57 MST: `DispatchExecutor` moved from the cli into
+the engine on 2026-12-05 (issue #241, `6f1ab37a`); it is the public
+`gabbro.flow.DispatchExecutor` (`python/gabbro/flow/proc.py`), with the
+same capacity, and `gabbro.flow.cli` still names it.*
 
 Two halves, both core changes that land before the first kernel:
 what a device-capable tool declares in `tool.toml`, and how the

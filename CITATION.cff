@@ -1,15 +1,16 @@
 # the citation metadata github, cffconvert and zenodo read; the licence
 # and holder of this file are stated in REUSE.toml. the authors are the
 # paper's, in its order (lines of code added). on release day the tag's
-# date goes in date-released, and the concept doi zenodo mints goes in
-# doi (docs/release-checklist.md); a preferred-citation block is added
+# date goes in date-released, a comment until then so the file stays
+# valid, and the concept doi zenodo mints goes in doi
+# (docs/release-checklist.md); a preferred-citation block is added
 # here when the paper has a doi.
 cff-version: 1.2.0
 message: "If you use gabbro, please cite it with the metadata below."
 type: software
 title: gabbro
 abstract: >-
-  Unlocking the signals in large seismic datasets. gabbro processes
+  Unlocking the signals in large continuous seismic datasets. gabbro processes
   large multidimensional arrays, seismic data first: small command-line
   tools read and write RSF files and chain in shell pipes, and a Python
   flow engine runs the same tools as a graph, on a laptop or a SLURM
@@ -38,6 +39,7 @@ repository-code: "https://github.com/gabbro-ca/gabbro"
 url: "https://gabbro.ca"
 license: Apache-2.0
 version: 0.1.0
+# date-released: YYYY-MM-DD
 keywords:
   - seismic
   - geophysics

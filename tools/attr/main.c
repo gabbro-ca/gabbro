@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -305,6 +305,7 @@ int gb_tool_attr(int argc, char **argv)
     gb_file    *f;
     stats       s;
     const char *want;
+    const char *out;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -329,6 +330,10 @@ int gb_tool_attr(int argc, char **argv)
         return rc;
     }
 
+    if (gbcli_report_output(&a, 1, &out, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("attr", &e);
+    }
     f = gb_open_read(gbcli_input(&a, 0), &e);
     if (f == NULL) {
         gbcli_free(&a);
@@ -344,6 +349,11 @@ int gb_tool_attr(int argc, char **argv)
         gb_close(f, &e);
         gbcli_free(&a);
         return 1;
+    }
+    if (gbcli_report_begin(out, &e) != 0) {
+        gb_close(f, &e);
+        gbcli_free(&a);
+        return gbcli_fail("attr", &e);
     }
 
     want = gbcli_str(&a, "want", NULL);

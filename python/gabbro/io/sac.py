@@ -91,6 +91,26 @@ class SacTrace:
     little: bool = True
 
 
+def _shortest(w):
+    '''the shortest decimal that names the four-byte float w, as a
+    python float: 0.01 for the word that holds 0.01, which float()
+    widens to 0.009999999776482582. The fewest significant digits whose
+    decimal packs, as write packs a float word, to the same four bytes
+    (ADR 0006's rule for the RSF writer's own numbers); nine always do.
+    A NaN or an infinity is returned as it is.'''
+    if not math.isfinite(w):
+        return w
+    word = struct.pack('<f', w)
+    for p in range(1, 10):
+        v = float(f'{w:.{p}g}')
+        try:
+            if struct.pack('<f', v) == word:
+                return v
+        except OverflowError:
+            pass
+    return w
+
+
 def _order(raw, path):
     '''the byte order whose nvhdr word reads 6 or 7.'''
     off = 4 * (NFLOAT + INTS['nvhdr'])
@@ -110,9 +130,16 @@ def read(path):
 
     Returns:
         SacTrace: the samples (float32), the named header values that
-        are set, and the byte order. Of a header version 7 file the
-        values its footer holds are returned in the footer's double
-        precision.
+        are set, and the byte order. A float word of the header is
+        returned as the shortest decimal that names its four-byte
+        float, the rule ADR 0006 gives the RSF writer for its own
+        numbers: the word that holds 0.01 reads 0.01, not
+        0.009999999776482582, the float widened, so a header version
+        6 file reads as the version 7 file of the same trace, and the
+        value goes into an RSF axis as it comes. Written back, each
+        value packs to the word it was read from. Of a header version
+        7 file the values its footer holds are returned in the
+        footer's double precision, as they are.
     '''
     raw = Path(path).read_bytes()
     if len(raw) < HEADER:
@@ -125,7 +152,7 @@ def read(path):
     hdr = {}
     for k, i in FLOATS.items():
         if flt[i] != UNDEF_F:
-            hdr[k] = float(flt[i])
+            hdr[k] = _shortest(flt[i])
     for k, i in INTS.items():
         if its[i] != UNDEF_I:
             hdr[k] = int(its[i])
@@ -202,7 +229,7 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         path   (str or Path): the file to write
         data   (array)      : the samples, written as float32
         delta  (float)      : [s] the sample interval
-        b      (float)      : [s] the time of the first sample
+        b      (float)      : [s] the time of the first sample, finite
         little (bool)       : little-endian (True) or big-endian
         **keys              : further header values by name (the
                               FLOATS, INTS and CHARS tables)
@@ -230,16 +257,24 @@ def write(path, data, delta, b=0.0, little=True, **keys):
         number beyond the range of its four-byte word, text that is
         not ASCII; e beyond its word, from b and delta that fit
         theirs, is refused naming b and delta. Text that reads as a
-        number is written as that number. A NaN or an infinity for a
-        float word the writer neither computes nor checks is written
-        as given: issue #216 leaves whether to refuse it to the
-        maintainer.
+        number is written as that number. A NaN or an infinity for b
+        is refused in one sentence naming it, before the file is
+        written, since the time axis and e are computed from b. For
+        any other float word the writer neither computes nor checks
+        (depmin, depmax and depmen among them when there are no
+        samples) a NaN or an infinity is written as SAC's unset value,
+        -12345.0, which is how SAC says a value is not known, in the
+        footer of header version 7 too; a finite value is written as
+        given.
     '''
     x  = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
     dt = _num(float, delta)
     if not (math.isfinite(dt) and dt > 0):
         raise SacError(f'delta {_show(delta)} is not a positive sample interval')
-    b = 0.0 if b is None else _word('b', b)
+    given = b
+    b     = 0.0 if b is None else _word('b', b)
+    if not math.isfinite(b):
+        raise SacError(f'b={_show(given)} is not a finite time of the first sample')
     ## a key given as None is left out, as if not given: a computed
     ## value is computed, any other word the writer does not check is
     ## its default or unset
@@ -282,7 +317,12 @@ def write(path, data, delta, b=0.0, little=True, **keys):
            f'b={b!r}, delta={dt!r} and npts={n},')
     for k, v in vals.items():
         if k in FLOATS:
-            flt[FLOATS[k]] = _word(k, v, how if k == 'e' else '')
+            f = _word(k, v, how if k == 'e' else '')
+            ## a NaN or an infinity the writer neither computes nor checks
+            ## is unset, as SAC marks a value not known, in the footer too
+            if k not in calc and not math.isfinite(f):
+                f = vals[k] = UNDEF_F
+            flt[FLOATS[k]] = f
         elif k in INTS:
             its[INTS[k]] = _word(k, v)
         elif k in CHARS:

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -19,7 +19,9 @@ usage = [
 ]
 
 description = """
-Every value is copied n times along the new axis. Works on
+Every value is copied n times along the new axis. The axes
+from axis= up move up by one, and epoch<i>, coord<i>, and the
+axis coord_<name>_axis names move with them. Works on
 any element type; the binary is moved by raw bytes, one block
 below the new axis at a time.
 """

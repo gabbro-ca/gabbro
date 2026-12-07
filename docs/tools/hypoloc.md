@@ -72,23 +72,23 @@ grid, is found to one or two metres where a deeper one is found to
 centimetres: a smaller h=, a smaller steptol=, or both find it, each
 at a cost (see h= and steptol= below, and D13 of the spec). Runs in
 the python package (numpy only), the fields read as a memory map; the
-outputs are named files. Float data only.
+outputs are named files. Float or double data.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `picks.rsf` | one | float | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
+| `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ttp=` | string | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
-| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
+| `ttp=` | string, file in | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
+| `tts=` | string, file in | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
-| `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
-| `hypo=` | string | `-` | the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
+| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
+| `hypo=` | string, file in | `-` | the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
 | `zstarts=` | string | none | a comma list of start depths in metres, none below the last depth node of ttp=; each event keeps the converged start of lowest median absolute residual |
 | `catalog=` | bool | true | with zstarts=, also start from hypo='s own depths, the last start |
 | `tol=` | float | 0.002 | with zstarts=, the starts whose median absolute residual is within this of the best bound the systematic depth range, s |
@@ -101,16 +101,29 @@ outputs are named files. Float data only.
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
 | `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; finite, and at most half the extent of ttp= on each axis; give less for events near the ground surface or on a coarse grid |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube |
-| `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
+| `residout=` | string, file out | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
+| `boot=` | int | `-` | a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9) |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre**
 
 ```sh
-gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; gbspike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; gbttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; gbspike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > picks.rsf; gbspike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf; gbhypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf 2>/dev/null && gbwindow n1=3 < hypo.rsf | gbmath result="floor(input+0.5)" | gbdisfil
+gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf
+gbspike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \
+    mag=1000,1000,1000,1000,500,500,0 > sta.rsf
+gbttfield stations=sta.rsf vel.rsf ttp.rsf
+gbspike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 \
+    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 \
+    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\
+0.05,0.05 > picks.rsf
+gbspike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf
+gbhypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf &&
+gbwindow n1=3 < hypo.rsf |
+gbmath result="floor(input+0.5)" |
+gbdisfil
 ```
 
 prints:
@@ -122,7 +135,9 @@ prints:
 **The P fields must be given**
 
 ```sh
-gbspike n1=5 n2=1 > picks.rsf; gbspike n1=3 n2=1 > start.rsf; gbhypoloc hypo=start.rsf picks.rsf hypo.rsf
+gbspike n1=5 n2=1 > picks.rsf
+gbspike n1=3 n2=1 > start.rsf
+gbhypoloc hypo=start.rsf picks.rsf hypo.rsf
 ```
 
 refuses with:

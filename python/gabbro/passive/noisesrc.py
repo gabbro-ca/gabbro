@@ -117,7 +117,7 @@ def run(*, x0=None, y0=None, r1=None, r2=None, nsrc=1000, seeds=(1,), seedpos=10
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, tool=PROG)
         t    = sg.Tool(PROG, opt)
         pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         out  = opt.get('out', opt.get('output'))
@@ -135,7 +135,7 @@ def main(argv):
             res = run(**kw)
         store.write(out, res, history=cliargs.stamp(PROG, opt, []), pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

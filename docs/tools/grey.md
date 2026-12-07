@@ -17,7 +17,9 @@ to the clip when it is one-signed (an envelope or a chirp stack,
 so zero is the background). Positive values are dark under the
 default map. The picture file is the product, named by out= (or
 the last positional) and written by its extension: .png, .pdf, or
-.svg. Axis labels and units come from the header. Length-1 axes
+.svg. pack= and binary= stay among the universal options and are
+ignored here: they place an rsf binary, and the picture is the one
+file written. Axis labels and units come from the header. Length-1 axes
 are dropped; a cube with more than two live axes is refused
 (window it down first). Needs a python3 with numpy and matplotlib
 on PATH; no tool ever opens a window.
@@ -32,7 +34,7 @@ on PATH; no tool ever opens a window.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `out=` | string | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
+| `out=` | string, file out | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
 | `clip=` | float | 0.99 | the amplitude quantile the color scale saturates at, above 0 and at most 1 |
 | `cmap=` | string | gray_r | the matplotlib colormap; the default draws positive values dark |
 | `title=` | string | `-` | a title over the axes |
@@ -42,7 +44,7 @@ on PATH; no tool ever opens a window.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A spike section becomes a png**
 

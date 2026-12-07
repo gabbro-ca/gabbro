@@ -16,7 +16,9 @@ quantile, and xcur= says how many trace spacings a clipped
 amplitude swings; skip= draws every skip-th trace when there are
 too many to see. The picture file is the product, named by out=
 (or the last positional) and written by its extension: .png,
-.pdf, or .svg. Length-1 axes are dropped; a cube with more than
+.pdf, or .svg. pack= and binary= stay among the universal options
+and are ignored here: they place an rsf binary, and the picture is
+the one file written. Length-1 axes are dropped; a cube with more than
 two live axes is refused (window it down first). Needs a python3
 with numpy and matplotlib on PATH; no tool ever opens a window.
 
@@ -30,7 +32,7 @@ with numpy and matplotlib on PATH; no tool ever opens a window.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `out=` | string | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
+| `out=` | string, file out | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
 | `clip=` | float | 0.99 | the amplitude quantile the excursion saturates at, above 0 and at most 1 |
 | `xcur=` | float | 1 | the excursion of a clipped amplitude, in trace spacings |
 | `skip=` | int | 1 | draw every skip-th trace |
@@ -42,7 +44,7 @@ with numpy and matplotlib on PATH; no tool ever opens a window.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A spike gather becomes wiggles**
 

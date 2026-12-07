@@ -36,18 +36,22 @@ float; a named file. numpy only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `th=` | string | `-` | layer thicknesses, metres, the input's axes, the last layer a half space; must be given |
-| `zs=` | string | `-` | each cell's surface elevation, metres, one slice on the input's x and y; must be given |
+| `th=` | string, file in | `-` | layer thicknesses, metres, the input's axes, the last layer a half space; must be given |
+| `zs=` | string, file in | `-` | each cell's surface elevation, metres, one slice on the input's x and y; must be given |
 | `at=` | string | none | the elevations read, metres, separated by commas; must be given |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s**
 
 ```sh
-gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; gbspike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; gbelevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf 2>/dev/null && gbdisfil < s.rsf
+gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf
+gbspike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf
+gbspike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf
+gbelevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf &&
+gbdisfil < s.rsf
 ```
 
 prints:

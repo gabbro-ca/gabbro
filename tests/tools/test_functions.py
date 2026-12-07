@@ -274,7 +274,7 @@ def volumes(build, work):
             same_as_file(f'volgrid {what}, {n}', res[n], outs[n], rsf, np)
             rewritten(f'volgrid {what}, {n}', res[n], outs[n], work, store)
         check(f'volgrid {what}: run() prints nothing and reports the command line\'s stderr lines',
-              printed == '' and len(heard) == (2 if i == 3 else 1)
+              printed == '' and len(heard) == (1, 2, 1, 3)[i]
               and [f'volgrid: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
     res, _, _ = hear('volgrid', volgrid.run, held_copy(fld, rsf, store, np),
@@ -379,6 +379,52 @@ def gates(build, work):
               f'{got} {p.returncode} {p.stderr!r}')
 
 
+def section(text, head):
+    '''the lines under the heading that starts with head, up to the next
+    heading of its level or above; empty when there is no such heading.'''
+    lines = text.splitlines()
+    i     = next((k for k, row in enumerate(lines) if row.startswith(head)), None)
+    if i is None:
+        return ''
+    level = len(head) - len(head.lstrip('#'))
+    out   = []
+    for row in lines[i + 1:]:
+        m = re.match(r'(#+) ', row)
+        if m and len(m.group(1)) <= level:
+            break
+        out.append(row)
+    return '\n'.join(out)
+
+
+def gabbro_names(text):
+    '''the names the bullet of gabbro gives in parentheses, as a set.'''
+    m = re.search(r'^- `gabbro`:(.*?)(?=^- |\Z)', text, re.M | re.S)
+    p = re.search(r'\(([^)]*)\)', m.group(1)) if m else None
+    return set(re.findall(r'`([^`]+)`', p.group(1))) if p else set()
+
+
+def promise(gabbro):
+    '''what a release keeps of these functions, said the same way by the
+    versioning page and the python API page (issue #307).'''
+    root = HERE.parent.parent
+    ver  = (root / 'docs' / 'versioning.md').read_text()
+    api  = (root / 'docs' / 'api' / 'python.md').read_text()
+    s22  = section(ver, '### 2.2 ')
+    s7   = section(ver, '## 7. ')
+    fns  = section(api, '## Tools as functions')
+    got  = gabbro_names(s22)
+    check('versioning.md sect. 2.2 lists the names of gabbro.__all__, no more and no fewer',
+          got == set(gabbro.__all__),
+          f'sect. 2.2 {sorted(got)}, __all__ {sorted(gabbro.__all__)}')
+    check('[control] the names are read from the bullet of gabbro alone',
+          gabbro_names('- `gabbro`: its names (`a`, `b`).\n- `gabbro.io`: (`c`)') == {'a', 'b'})
+    check('the python API page says where it documents run() that the functions are '
+          'provisional, and links versioning.md',
+          'provisional' in fns.lower() and '](../versioning.md' in fns, fns[:300])
+    check('versioning.md sect. 7 names run() of gabbro.passive as provisional',
+          '`gabbro.passive`' in s7 and '`run()`' in s7 and 'provisional' in s7, s7[:300])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -437,6 +483,7 @@ def main():
           issubclass(ToolError, ValueError) and gabbro.ToolError is ToolError
           and ToolError('velbody', 'need rad >= 0').tool == 'velbody'
           and str(ToolError('velbody', 'need rad >= 0')) == 'need rad >= 0')
+    promise(gabbro)
 
     ## ---- the memory budget, and a result too large for memory ---------
     slurm = ('SLURM_MEM_PER_NODE', 'SLURM_MEM_PER_CPU', 'SLURM_CPUS_ON_NODE')
@@ -763,6 +810,9 @@ def main():
     location(build, work)
     source_location(build, work, rsf, store, np)
     refraction(build, work, rsf, store, np)
+    surface_waves(build, work, rsf, store, np)
+    missing_files(build)
+    launcher(build, work)
 
     ## ---- pickdisp: a correlation volume in, curves and four side outputs out
     from gabbro.passive import pickdisp
@@ -782,6 +832,10 @@ def main():
                  'mag=1000,1300,1500')
     pref  = make(build, 'pdref.rsf', 'spike', 'n1=2', 'n2=2', 'nsp=4', 'k1=1,2,1,2', 'k2=1,1,2,2',
                  'mag=1,1000,8,1000')
+    ## the same reference as the curve pickpanel writes: one axis in Hz,
+    ## a velocity per bin, the bin at 0 Hz zero and left out (issue #358)
+    pcur  = make(build, 'pdcur.rsf', 'math', 'n1=9', 'd1=1', 'o1=0', 'unit1=Hz',
+                 'result=1000*x1/(x1+1e-30)')
     band  = dict(recs=precs, ref=pref, fmin=1, fmax=6, vmin=500, vmax=2000, df=0.5)
     bargs = [f'recs={precs}', f'ref={pref}', 'fmin=1', 'fmax=6', 'vmin=500', 'vmax=2000', 'df=0.5']
     names = ['out'] + list(pickdisp.OUTPUTS)
@@ -793,6 +847,8 @@ def main():
         ('a horizontal kernel on a block by index', dict(band, kernel='dj1', block=0, nv=101,
                                                          vfmin=600, vfmax=1800, pad=1024),
          bargs + ['kernel=dj1', 'block=0', 'nv=101', 'vfmin=600', 'vfmax=1800', 'pad=1024']),
+        ('a reference on one axis in Hz', dict(band, ref=pcur),
+         bargs[:1] + [f'ref={pcur}'] + bargs[2:]),
     ]
     for i, (what, kw, argv) in enumerate(calls):
         outs = {n: f'pd{i}_{n}.rsf' for n in names}
@@ -808,6 +864,16 @@ def main():
         check(f'pickdisp {what}: run() prints nothing and reports the command line\'s stderr lines',
               printed == '' and [f'pickdisp: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
+    check('pickdisp a reference on one axis in Hz: the bin left out is said, and the curves '
+          'are those of the pairs',
+          heard == [f'ref={pcur}: 1 of its 9 frequency bins are zero, outside the curve, and '
+                    'left out', '3 pairs picked (0 by the fallback), 0 dropped']
+          and np.asarray(rsf.open('pd3_out.rsf').array).tobytes()
+          == np.asarray(rsf.open('pd0_out.rsf').array).tobytes(), str(heard))
+    res, _, _ = hear('pickdisp', pickdisp.run, pdc,
+                     **dict(band, ref=held_copy(pcur, rsf, store, np)))
+    same_as_file('pickdisp from a reference on one axis in Hz held in memory, out', res['out'],
+                 'pd3_out.rsf', rsf, np)
     res, _, _ = hear('pickdisp', pickdisp.run, held_copy(pdc, rsf, store, np),
                      **dict(band, recs=held_copy(precs, rsf, store, np)))
     for n in names:
@@ -914,6 +980,45 @@ def main():
         got = ('TypeError', str(e), '')
     check('raytomo refuses vref=None as ToolError in the words of vref=fast, printing nothing',
           got == ('raytomo', 'vref=None is not mean, median, or a velocity', ''), str(got))
+    ## double curves (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same curves as native_double
+    c32 = rsf.open(cv)
+    c64 = np.asarray(c32.array, dtype='f8') * (1.0 + 1e-9)
+    with rsf.create('cv64.rsf', c32.axes, dtype='float64', pack=True) as w:
+        w.array[:] = c64
+    outs = {n: f'rt64_{n}.rsf' for n in names}
+    p    = shell(build, 'raytomo', *gargs, *[f'{n}={f}' for n, f in outs.items() if n != 'out'],
+                 'cv64.rsf', outs['out'])
+    check('raytomo on double curves: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = hear('raytomo', raytomo.run, store.MemoryStore(c64.copy(), c32.axes), **grid)
+    if p.returncode == 0:
+        for n in names:
+            same_as_file(f'raytomo on a float64 store held in memory, {n}', r64[n], outs[n], rsf, np)
+        check('raytomo: float64 curves give float64 outputs but hitsout=, as the command line writes them',
+              all(r64[n].dtype == (np.float32 if n == 'hitsout' else np.float64) for n in names)
+              and all(rsf.open(outs[n]).data_format == ('native_float' if n == 'hitsout' else 'native_double')
+                      for n in names), str([r64[n].dtype for n in names]))
+    ## a store that answers only the Store interface, which has no dtype
+    ## (issue #195): run() takes the type from its array, as it ran before
+
+    class Plain(store.Store):
+        def __init__(self, path):
+            f = rsf.open(path)
+            self._a, self._ax = np.asarray(f.array).copy(), tuple(f.axes)
+        axes      = property(lambda self: self._ax)
+        shape     = property(lambda self: self._a.shape)
+        rsf_shape = property(lambda self: tuple(a.n for a in self._ax))
+        header    = property(lambda self: {})
+        history   = property(lambda self: [])
+        array     = property(lambda self: self._a)
+    try:
+        res, _, _ = hear('raytomo', raytomo.run, Plain(cv), **dict(grid, pairs=Plain(pp)))
+    except AttributeError as exc:
+        res = None
+        check('raytomo on stores of the bare Store interface: run() runs', False, repr(exc))
+    if res is not None:
+        for n in names:
+            same_as_file(f'raytomo on stores of the bare Store interface, {n}', res[n], f'rt0_{n}.rsf', rsf, np)
     ## run() from a script that does not guard its top level, on two
     ## workers: the pool forks them, so the script is not imported again
     Path('rtpool.py').write_text(
@@ -982,6 +1087,8 @@ def location(build, work):
                                            zstarts=[300], catalog=False),
          bargv + ['vpvs=1.75', 'maxiter=12', 'steptol=2', 'rwfrom=2', 'biweight=5', 'madfloor=0.05',
                   'below=30', 'maxstep=300', 'h=40', 'tol=0.01', 'zstarts=300', 'catalog=n'], False),
+        ('a bootstrap replicate', dict(base, zstarts=[200, 700], boot=7),
+         bargv + ['zstarts=200,700', 'boot=7'], False),
     ]
     for i, (what, kw, argv, side) in enumerate(calls):
         out = f'hl{i}.rsf'
@@ -1011,9 +1118,26 @@ def location(build, work):
     res, _, _ = hear('hypoloc', hypoloc.run, rsf.open(picks), ttp=rsf.open(ttp), ground=rsf.open(vel),
                      hypo=rsf.open(start))
     same_as_file('hypoloc from opened files', res['out'], 'hl0.rsf', rsf, np)
+    ## double picks (issue #195): run() on a float64 store held in memory
+    ## is the command line on the same picks written as native_double
+    pf  = rsf.open(picks)
+    p64 = np.asarray(pf.array).astype('=f8')
+    p64[:, 3] += 1e-9
+    store.write('eq_picks64.rsf', store.MemoryStore(p64, pf.axes))
+    p   = shell(build, 'hypoloc', *bargv, 'zstarts=200,700', 'residout=hlr64.rsf', 'eq_picks64.rsf', 'hl64.rsf')
+    check('hypoloc on double picks: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('hypoloc', hypoloc.run, store.MemoryStore(p64.copy(), pf.axes), **dict(base, zstarts=[200, 700]))
+    if r64 is not None and p.returncode == 0:
+        held_out('hypoloc on a float64 store held in memory', r64, ('out', 'residout'), ['hl64.rsf', 'hlr64.rsf'],
+                 work, rsf, store, np)
+        check('hypoloc: float64 picks give float64 outputs, which the command line writes as native_double',
+              all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(x).data_format == 'native_double' for x in ('hl64.rsf', 'hlr64.rsf')),
+              str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('no start positions', dict(ttp=ttp, ground=vel), [f'ttp={ttp}', f'ground={vel}']),
-            ('a gradient step wider than half the fields', dict(base, h=600), bargv + ['h=600'])]:
+            ('a gradient step wider than half the fields', dict(base, h=600), bargv + ['h=600']),
+            ('a negative seed', dict(base, boot=-1), bargv + ['boot=-1'])]:
         got = refused(hypoloc.run, picks, **kw)
         p   = shell(build, 'hypoloc', *argv, picks, 'hlbad.rsf')
         check(f'hypoloc refuses {what} as ToolError in the command line\'s words, printing nothing',
@@ -1021,29 +1145,40 @@ def location(build, work):
               and p.stderr == f'hypoloc: {got[1]}\n' and not Path('hlbad.rsf').exists(),
               f'{got} {p.returncode} {p.stderr!r}')
 
-    ## ---- ddreloc: the absolute locations in, the relocations out -------
+    ## ---- ddreloc: a side output, so a mapping out ----------------------
     base  = dict(ttp=ttp, ground=vel, hypo=absl, minlnk=5, mindt=1)
     bargv = [f'ttp={ttp}', f'ground={vel}', f'hypo={absl}', 'minlnk=5', 'mindt=1']
     calls = [
-        ('the manual\'s pair', base, bargv),
+        ('the manual\'s pair', base, bargv, False),
         ('with every constant given', dict(base, maxsep=1500, maxngh=3, niter=6, cut=0.4, iterc6=2, iterc4=4,
                                            c6=5, c4=3, wcon=50, damp=0.02, densemax=4, madfloor=0.05,
                                            below=30, maxstep=300, h=40, vpvs=1.7),
          bargv + ['maxsep=1500', 'maxngh=3', 'niter=6', 'cut=0.4', 'iterc6=2', 'iterc4=4', 'c6=5', 'c4=3',
                   'wcon=50', 'damp=0.02', 'densemax=4', 'madfloor=0.05', 'below=30', 'maxstep=300', 'h=40',
-                  'vpvs=1.7']),
+                  'vpvs=1.7'], False),
+        ('a bootstrap replicate on the pairs of the full data', dict(base, boot=7, pairhypo=absl),
+         bargv + ['boot=7', f'pairhypo={absl}'], False),
+        ('the rows used written', base, bargv + ['pairsout=ddr3.rsf'], True),
+        ('the rows given, those of the manual\'s pair', dict(base, pairs='ddr3.rsf'),
+         bargv + ['pairs=ddr3.rsf', 'pairsout=ddr4.rsf'], True),
     ]
-    for i, (what, kw, argv) in enumerate(calls):
+    for i, (what, kw, argv, side) in enumerate(calls):
         out = f'dd{i}.rsf'
         p   = shell(build, 'ddreloc', *argv, picks, out)
         check(f'ddreloc {what}: the command line runs', p.returncode == 0, p.stderr)
         res, printed, heard = hear('ddreloc', ddreloc.run, picks, **kw)
-        same_as_file(f'ddreloc {what}', res, out, rsf, np)
-        rewritten(f'ddreloc {what}', res, out, work, store)
+        check(f'ddreloc {what}: run() returns the relocations, then the rows used, by name',
+              list(res) == ['out', 'pairsout'] and ddreloc.OUTPUTS == ('pairsout',), str(list(res)))
+        same_as_file(f'ddreloc {what}', res['out'], out, rsf, np)
+        rewritten(f'ddreloc {what}', res['out'], out, work, store)
+        if side:
+            same_as_file(f'ddreloc {what}, pairsout', res['pairsout'], f'ddr{i}.rsf', rsf, np)
+            rewritten(f'ddreloc {what}, pairsout', res['pairsout'], f'ddr{i}.rsf', work, store)
         check(f'ddreloc {what}: the result carries the columns, the rms and the pairs',
-              list(res.header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
-              and res.header == {k: v for k, v in rsf.open(out).header.items() if k in res.header},
-              str(res.header))
+              list(res['out'].header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
+              + (['ddreloc_boot'] if 'boot' in kw else [])
+              and res['out'].header == {k: v for k, v in rsf.open(out).header.items() if k in res['out'].header},
+              str(res['out'].header))
         check(f'ddreloc {what}: run() prints nothing and reports the command line\'s stderr line',
               printed == '' and [f'ddreloc: {x}' for x in heard] == p.stderr.splitlines(),
               f'{printed!r} {heard} vs {p.stderr!r}')
@@ -1055,14 +1190,38 @@ def location(build, work):
     res, _, _ = hear('ddreloc', ddreloc.run, held_copy(picks, rsf, store, np),
                      **dict(base, ttp=held_copy(ttp, rsf, store, np), ground=held_copy(vel, rsf, store, np),
                             hypo=held_copy(absl, rsf, store, np)))
-    same_as_file('ddreloc from stores held in memory', res, 'dd0.rsf', rsf, np)
+    same_as_file('ddreloc from stores held in memory', res['out'], 'dd0.rsf', rsf, np)
     check('ddreloc: the result says where it came from',
-          len(res.history) == 1 and res.history[0].startswith('# ddreloc ')
-          and 'hypo:(memory)' in res.history[0] and 'minlnk:5' in res.history[0]
-          and res.history[0].endswith('< (memory)'), str(res.history))
+          len(res['out'].history) == 1 and res['out'].history[0].startswith('# ddreloc ')
+          and 'hypo:(memory)' in res['out'].history[0] and 'minlnk:5' in res['out'].history[0]
+          and res['out'].history[0].endswith('< (memory)')
+          and res['pairsout'].history == res['out'].history, str(res['out'].history))
+    res, _, _ = hear('ddreloc', ddreloc.run, picks, **dict(base, boot=7, pairhypo=held_copy(absl, rsf, store, np)))
+    same_as_file('ddreloc with pairhypo= held in memory', res['out'], 'dd2.rsf', rsf, np)
+    check('ddreloc: the result names a pairhypo= held in memory and the seed',
+          'pairhypo:(memory)' in res['out'].history[0] and 'boot:7' in res['out'].history[0],
+          str(res['out'].history))
+    res, _, _ = hear('ddreloc', ddreloc.run, picks, **dict(base, pairs=held_copy('ddr3.rsf', rsf, store, np)))
+    same_as_file('ddreloc with pairs= held in memory', res['out'], 'dd4.rsf', rsf, np)
+    same_as_file('ddreloc with pairs= held in memory, pairsout', res['pairsout'], 'ddr4.rsf', rsf, np)
+    ## double picks (issue #195): run() on a float64 store held in memory
+    ## is the command line on the same picks written as native_double
+    p = shell(build, 'ddreloc', *bargv, 'pairsout=ddr64.rsf', 'eq_picks64.rsf', 'dd64.rsf')
+    check('ddreloc on double picks: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('ddreloc', ddreloc.run, store.MemoryStore(p64.copy(), pf.axes), **base)
+    if r64 is not None and p.returncode == 0:
+        held_out('ddreloc on a float64 store held in memory', r64, ('out', 'pairsout'), ['dd64.rsf', 'ddr64.rsf'],
+                 work, rsf, store, np)
+        check('ddreloc: float64 picks give float64 outputs, which the command line writes as native_double',
+              all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(x).data_format == 'native_double' for x in ('dd64.rsf', 'ddr64.rsf')),
+              str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('no absolute locations', dict(base, hypo=None), bargv[:2] + bargv[3:]),
-            ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1'])]:
+            ('picks no pair shares', dict(base, minlnk=50), bargv[:3] + ['minlnk=50', 'mindt=1']),
+            ('a negative seed', dict(base, boot=-1), bargv + ['boot=-1']),
+            ('pairs= with pairhypo=', dict(base, pairs='ddr3.rsf', pairhypo=absl),
+             bargv + ['pairs=ddr3.rsf', f'pairhypo={absl}'])]:
         got = refused(ddreloc.run, picks, **kw)
         p   = shell(build, 'ddreloc', *argv, picks, 'ddbad.rsf')
         check(f'ddreloc refuses {what} as ToolError in the command line\'s words, printing nothing',
@@ -1274,6 +1433,20 @@ def source_location(build, work, rsf, store, np):
               len(res.history) == 1 and res.history[0].startswith('# pairasym ')
               and 'recs:(memory) flo:1 fhi:4 vlo:500 vhi:5000' in res.history[0]
               and res.history[0].endswith('< (memory)'), str(res.history))
+    ## a double volume (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same samples as native_double
+    vax = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n, 1.0, 0.0, 'Receiver', None),
+           rsf.Axis(n, 1.0, 0.0, 'Master', None)]
+    with rsf.create('cv64.rsf', vax, dtype='float64', pack=True) as w:
+        w.array[:] = vol
+    p = shell(build, 'pairasym', *bargs, 'cv64.rsf', 'pa64.rsf')
+    check('pairasym on a double volume: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('pairasym', pairasym.run, store.MemoryStore(vol.copy(), vax), **band)
+    if r64 is not None and p.returncode == 0:
+        same_as_file('pairasym on a float64 store held in memory', r64, 'pa64.rsf', rsf, np)
+        check('pairasym: a float64 store gives a float64 table, which the command line writes as '
+              'native_double', r64.dtype == np.float64
+              and rsf.open('pa64.rsf').data_format == 'native_double', str(r64.dtype))
     for what, kw, argv in [
             ('a band upside down', dict(band, flo=4, fhi=1), bargs[:1] + ['flo=4', 'fhi=1'] + bargs[3:]),
             ('a complex volume', dict(band), None)]:
@@ -1315,6 +1488,20 @@ def source_location(build, work, rsf, store, np):
               all(len(r.history) == 1 and r.history[0].startswith('# srclocate ')
                   and 'recs:(memory) dx:500' in r.history[0] and r.history[0].endswith('< (memory)')
                   for r in res.values()), str(res['out'].history))
+    ## a double table (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same table as native_double
+    t64 = np.asarray(rsf.open('pa64.rsf').array)
+    tax = rsf.open('pa64.rsf').axes
+    p   = shell(build, 'srclocate', *sargs, 'vout=sl64_v.rsf', 'bestout=sl64_b.rsf', 'pa64.rsf', 'sl64.rsf')
+    check('srclocate on a double table: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('srclocate', srclocate.run, store.MemoryStore(t64.copy(), tax), **scan)
+    if r64 is not None and p.returncode == 0:
+        held_out('srclocate on a float64 store held in memory', r64, ('out', 'vout', 'bestout'),
+                 ['sl64.rsf', 'sl64_v.rsf', 'sl64_b.rsf'], work, rsf, store, np)
+        check('srclocate: a float64 table gives float64 outputs, which the command line writes as '
+              'native_double', all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(f).data_format == 'native_double'
+                      for f in ('sl64.rsf', 'sl64_v.rsf', 'sl64_b.rsf')), str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('a grid step of zero', dict(scan, dx=0), sargs[:1] + ['dx=0'] + sargs[2:]),
             ('a margin that is not a number', dict(scan, margin=float('nan')),
@@ -1356,6 +1543,18 @@ def source_location(build, work, rsf, store, np):
               and res['out'].history[0].startswith('# backproject ')
               and 'vels:800,1000,1200' in res['out'].history[0]
               and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    ## a double volume (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same samples as native_double
+    p = shell(build, 'backproject', *bpar, 'peakout=bp64_p.rsf', 'cv64.rsf', 'bp64.rsf')
+    check('backproject on a double volume: the command line runs', p.returncode == 0, p.stderr)
+    r64, _, _ = by_tool('backproject', backproject.run, store.MemoryStore(vol.copy(), vax), **stack)
+    if r64 is not None and p.returncode == 0:
+        held_out('backproject on a float64 store held in memory', r64, ('out', 'peakout'),
+                 ['bp64.rsf', 'bp64_p.rsf'], work, rsf, store, np)
+        check('backproject: a float64 volume gives float64 maps and peaks, which the command line writes '
+              'as native_double', all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(f).data_format == 'native_double' for f in ('bp64.rsf', 'bp64_p.rsf')),
+              str([r.dtype for r in r64.values()]))
     for what, kw, argv in [
             ('a velocity below zero', dict(stack, vels=[1000, -5]), bpar[:4] + ['vels=1000,-5'] + bpar[5:]),
             ('a velocity that is not finite', dict(stack, vels=[1000, float('inf')]),
@@ -1424,6 +1623,43 @@ def refraction(build, work, rsf, store, np):
               and res['out'].history[0].startswith('# refrhead ')
               and 'vwin:3000,8000 band:1.2,1.9' in res['out'].history[0]
               and res['out'].history[0].endswith('< (memory)'), str(res['out'].history))
+    ## a double gather (issue #195): run() on a float64 store held in
+    ## memory is the command line on the same samples as native_double
+    g64 = gth * (1.0 + 1e-9)
+    gax = rsf.open('rh.rsf').axes
+    with rsf.create('rh64_g.rsf', gax, dtype='float64', pack=True) as w:
+        w.array[:] = g64
+    outs = ['rh64.rsf', 'rh64_s.rsf', 'rh64_b.rsf']
+    p    = shell(build, 'refrhead', *fargs, f'stackout={outs[1]}', f'beamout={outs[2]}', 'rh64_g.rsf', outs[0])
+    check('refrhead on a double gather: the command line runs', p.returncode == 0, p.stderr[-400:])
+    r64, _, _ = by_tool('refrhead', refrhead.run, store.MemoryStore(g64.copy(), gax), **fit)
+    if r64 is not None and p.returncode == 0:
+        held_out('refrhead on a float64 store held in memory', r64, ('out', 'stackout', 'beamout'), outs,
+                 work, rsf, store, np)
+        check('refrhead: a float64 gather gives float64 outputs, which the command line writes as '
+              'native_double', all(r.dtype == np.float64 for r in r64.values())
+              and all(rsf.open(f).data_format == 'native_double' for f in outs),
+              str([r.dtype for r in r64.values()]))
+    ## a store that answers only the Store interface, which has no dtype
+    ## (issue #195): run() takes the type from its array, as it ran before
+
+    class Plain(store.Store):
+        def __init__(self, path):
+            f = rsf.open(path)
+            self._a, self._ax = np.asarray(f.array).copy(), tuple(f.axes)
+        axes      = property(lambda self: self._ax)
+        shape     = property(lambda self: self._a.shape)
+        rsf_shape = property(lambda self: tuple(a.n for a in self._ax))
+        header    = property(lambda self: {})
+        history   = property(lambda self: [])
+        array     = property(lambda self: self._a)
+    try:
+        res, _, _ = by_tool('refrhead', refrhead.run, Plain('rh.rsf'), **fit)
+    except AttributeError as exc:
+        res = None
+        check('refrhead on a store of the bare Store interface: run() runs', False, repr(exc))
+    if res is not None:
+        same_as_file('refrhead on a store of the bare Store interface', res['out'], 'rh0.rsf', rsf, np)
     for what, kw, argv in [
             ('a band upside down', dict(fit, band=(1.9, 1.2)), fargs[:1] + ['band=1.9,1.2'] + fargs[2:]),
             ('a single bootstrap draw', dict(fit, nboot=1), fargs[:4] + ['nboot=1'] + fargs[5:])]:
@@ -1435,6 +1671,400 @@ def refraction(build, work, rsf, store, np):
               f'{got} {p.returncode} {p.stderr!r}')
     parameters_first(build, 'refrhead', refrhead.run, 'rh.rsf', dict(fit, nboot=1),
                      fargs[:4] + ['nboot=1'] + fargs[5:], fargs)
+
+
+def surface_waves(build, work, rsf, store, np):
+    '''rayleigh and jointvs (docs/specs/joint-vs-v1.md): layered columns
+    over a half space, and the inversion of their phase velocities.'''
+    from gabbro.passive import rayleigh
+
+    ## ---- rayleigh: columns in, curves out ------------------------------
+    def put(name, a, axes):
+        with rsf.create(name, axes, dtype='float32', pack=True) as w:
+            w.array[:] = np.asarray(a, '=f4')
+        return name
+    m3 = put('ry_m3.rsf', [[[300, 1500, 600], [500, 3000, 1500], [1, 5000, 2500]],
+                           [[400, 1800, 700], [700, 3200, 1600], [1, 5200, 2700]]],
+             [rsf.Axis(3), rsf.Axis(3, 1.0, 0.0, 'layer', None), rsf.Axis(2, 50.0, 100.0, 'x', 'm')])
+    m4 = put('ry_m4.rsf', [[400, 1800, 700, 1900], [1, 4000, 2000, 2400]],
+             [rsf.Axis(4), rsf.Axis(2, 1.0, 0.0, 'layer', None)])
+    calls = [
+        ('the phase velocity by the page\'s defaults', m3, dict(fmin=0.5, fmax=3, nf=6),
+         ['fmin=0.5', 'fmax=3', 'nf=6']),
+        ('the group velocity of mode 1, some values without the mode', m3,
+         dict(kind='group', mode=1, fmin=0.2, fmax=5, nf=9, dc=0.004, clo=0.8),
+         ['kind=group', 'mode=1', 'fmin=0.2', 'fmax=5', 'nf=9', 'dc=0.004', 'clo=0.8']),
+        ('the ellipticity of a column with its density', m4, dict(kind='ellipticity', fmin=0.5, fmax=3, nf=5),
+         ['kind=ellipticity', 'fmin=0.5', 'fmax=3', 'nf=5']),
+        ('the H/V peak under Gardner\'s own factor', m3,
+         dict(kind='hvpeak', fmin=0.3, fmax=3, ne=12, garda=0.3, gardb=0.26),
+         ['kind=hvpeak', 'fmin=0.3', 'fmax=3', 'ne=12', 'garda=0.3', 'gardb=0.26']),
+        ('the group velocity\'s forward-difference kernels', m3, dict(kind='group', fmin=0.5, fmax=3, nf=6, fdstep=0.05),
+         ['kind=group', 'fmin=0.5', 'fmax=3', 'nf=6', 'fdstep=0.05', 'kernelout=ryk4.rsf']),
+        ('the group velocity by finite elements and its variational kernels', m4,
+         dict(kind='group', fmin=0.5, fmax=1, nf=2, solver='fe'),
+         ['kind=group', 'fmin=0.5', 'fmax=1', 'nf=2', 'solver=fe', 'kernelout=ryk5.rsf']),
+    ]
+    for i, (what, src, kw, argv) in enumerate(calls):
+        out = f'ry{i}.rsf'
+        ker = f'ryk{i}.rsf' if f'kernelout=ryk{i}.rsf' in argv else None
+        p   = shell(build, 'rayleigh', *argv, src, out)
+        check(f'rayleigh {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('rayleigh', rayleigh.run, src, **kw)
+        if res is None:
+            continue
+        names = ['out', 'kernelout'] if kw.get('kind', 'phase') in ('phase', 'group') and kw.get('mode', 0) == 0 else ['out']
+        check(f'rayleigh {what}: run() returns the curves, then the kernels of the fundamental\'s phase or group '
+              f'velocity, by name', list(res) == names and rayleigh.OUTPUTS == ('kernelout',), str(list(res)))
+        same_as_file(f'rayleigh {what}', res['out'], out, rsf, np)
+        rewritten(f'rayleigh {what}', res['out'], out, work, store)
+        if ker is not None:
+            same_as_file(f'rayleigh {what}, kernelout', res['kernelout'], ker, rsf, np)
+            rewritten(f'rayleigh {what}, kernelout', res['kernelout'], ker, work, store)
+        check(f'rayleigh {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and [f'rayleigh: {x}' for x in heard] == p.stderr.splitlines(),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    check('rayleigh [control]: the call of mode 1 reports values without the mode',
+          'without the mode' in shell(build, 'rayleigh', *calls[1][3], m3, 'ryc.rsf').stderr)
+    res, _, _ = by_tool('rayleigh', rayleigh.run, held_copy(m3, rsf, store, np), **calls[0][2])
+    if res is not None:
+        same_as_file('rayleigh from a store held in memory', res['out'], 'ry0.rsf', rsf, np)
+        check('rayleigh: the result carries its kind and unit and says where it came from',
+              res['out'].header == {'rayleigh_kind': 'phase', 'rayleigh_unit': 'm/s'}
+              and len(res['out'].history) == 1 and res['out'].history[0].startswith('# rayleigh ')
+              and 'kind:phase fmin:0.5 fmax:3 nf:6' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    bad = put('ry_bad.rsf', [[1000, 2000, 2000]], [rsf.Axis(3), rsf.Axis(1, 1.0, 0.0, 'layer', None)])
+    for what, src, kw, argv in [
+            ('an ellipticity of mode 1', m3, dict(kind='ellipticity', mode=1, fmin=1, fmax=2, nf=3),
+             ['kind=ellipticity', 'mode=1', 'fmin=1', 'fmax=2', 'nf=3']),
+            ('a call without fmin=', m3, dict(fmax=2, nf=3), ['fmax=2', 'nf=3']),
+            ('Vp at 2/sqrt(3) Vs or below, naming the column', bad, dict(fmin=1, fmax=1, nf=1),
+             ['fmin=1', 'fmax=1', 'nf=1']),
+            ('finite elements off the fundamental', m3, dict(kind='ellipticity', solver='fe', fmin=1, fmax=2, nf=3),
+             ['kind=ellipticity', 'solver=fe', 'fmin=1', 'fmax=2', 'nf=3']),
+            ('a step of the kernels of 0.6', m3, dict(fdstep=0.6, fmin=1, fmax=2, nf=3),
+             ['fdstep=0.6', 'fmin=1', 'fmax=2', 'nf=3'])]:
+        got = refused(rayleigh.run, src, **kw)
+        p   = shell(build, 'rayleigh', *argv, src, 'rybad.rsf')
+        check(f'rayleigh refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'rayleigh' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'rayleigh: {got[1]}\n' and not Path('rybad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'rayleigh', rayleigh.run, m3, dict(mode=-1, fmin=1, fmax=2, nf=3),
+                     ['mode=-1', 'fmin=1', 'fmax=2', 'nf=3'], ['fmin=1', 'fmax=2', 'nf=3'])
+
+    ## ---- jointvs: a table in, a volume and its side outputs out --------
+    from gabbro.passive import jointvs
+    omp = os.environ.get('OMP_NUM_THREADS')
+    os.environ['OMP_NUM_THREADS'] = '1'
+    tab   = put('jv_t.rsf', [[0.5, 2600, 0.05, 0, 0, -1, 0], [1, 2100, 0.05, 0, 0, -1, 0]],
+                [rsf.Axis(7), rsf.Axis(2)])
+    st    = put('jv_s.rsf', [1500, 2200, 2800], [rsf.Axis(3)])
+    rows  = [[f, v, 0.05, 0, 0, c, 0] for c in range(4) for f, v in ((0.5, 2600 + 50 * c), (1, 2100 + 30 * c))]
+    tab4  = put('jv_t4.rsf', rows, [rsf.Axis(7), rsf.Axis(8)])
+    cl4   = put('jv_c4.rsf', [[c % 2, c // 2, 1000.0 * (c % 2), 1000.0 * (c // 2), 100.0 + 20 * c] for c in range(4)],
+                [rsf.Axis(5), rsf.Axis(4)])
+    cl2   = put('jv_c2.rsf', [[c, 0, 1000.0 * c, 0.0, 100.0] for c in range(2)], [rsf.Axis(5), rsf.Axis(2)])
+    fn4   = put('jv_f4.rsf', [[0, 0, 0, 1], [0, 1, 0, -1], [1, 2, -200, 1], [1, 3, -200, -1]],
+                [rsf.Axis(4), rsf.Axis(4)])
+    col   = dict(start=st, hang='fixed', th=(600, 600), ndeep=0)
+    cargs = [f'start={st}', 'hang=fixed', 'th=600,600', 'ndeep=0']
+    side  = ('kappaout', 'sdout', 'sdkout', 'sdbjout', 'sensout', 'senskout', 'topout', 'predout')
+    calls = [
+        ('a ladder of two rungs, the companion and the Hutchinson posterior', tab,
+         dict(col, betas=(1, 10), niter=2, nprobe=8, hutmaxit=50, companion=True),
+         cargs + ['betas=1,10', 'niter=2', 'nprobe=8', 'hutmaxit=50', 'companion=y'],
+         ('out',) + side + ('compout', 'ladderout')),
+        ('four cells at fixed weights with two functionals', tab4,
+         dict(col, cells=cl4, betalat=1, betaver=3, niter=2, nprobe=0, funcs=fn4, quiet=True),
+         cargs + [f'cells={cl4}', 'betalat=1', 'betaver=3', 'niter=2', 'nprobe=0', f'funcs={fn4}', 'quiet=y'],
+         ('out',) + side + ('funcout',)),
+    ]
+
+    def every(src, **kw):
+        res = jointvs.run(src, **kw)
+        for v in res.values():
+            v.array
+        return res
+    for i, (what, src, kw, argv, outs) in enumerate(calls):
+        paths = [f'jv{i}.rsf'] + [f'jv{i}_{n}.rsf' for n in outs[1:]]
+        p     = shell(build, 'jointvs', *argv, *[f'{n}={f}' for n, f in zip(outs[1:], paths[1:])], src, paths[0])
+        check(f'jointvs {what}: the command line runs', p.returncode == 0, p.stderr)
+        res, printed, heard = by_tool('jointvs', every, src, **kw)
+        if res is None:
+            continue
+        held_out(f'jointvs {what}', res, outs, paths, work, rsf, store, np)
+        check(f'jointvs {what}: run() prints nothing and reports the command line\'s stderr lines',
+              printed == '' and untimed([f'jointvs: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{printed!r} {heard} vs {p.stderr!r}')
+    check('jointvs [control]: the Hutchinson posterior moves sdout off the block-Jacobi estimate',
+          Path('jv0_sdout.rsf').read_bytes() != Path('jv0_sdbjout.rsf').read_bytes())
+    ## a side output is made only when it is asked for: a default call
+    ## (nprobe=256) prints no posterior line and writes the volume a call
+    ## with sdout= writes; run() makes no posterior and no sensitivity
+    ## until one of their outputs is read
+    dargs = cargs + ['betas=1,10', 'niter=2']
+    p     = shell(build, 'jointvs', *dargs, tab, 'jvd0.rsf')
+    q     = shell(build, 'jointvs', *dargs, 'sdout=jvd1_sd.rsf', tab, 'jvd1.rsf')
+    if p.returncode == 0 and q.returncode == 0:
+        a, b = rsf.open('jvd0.rsf'), rsf.open('jvd1.rsf')
+        check('jointvs: a default call prints no posterior line and writes the volume of a call with sdout=',
+              'posterior' not in p.stderr and np.asarray(a.array).tobytes() == np.asarray(b.array).tobytes()
+              and dict(a.header) == dict(b.header), p.stderr)
+        check('jointvs [control]: the call with sdout= prints the Hutchinson posterior\'s line, 256 probes',
+              'posterior: Hutchinson, 256 probes' in q.stderr, q.stderr)
+    else:
+        check('jointvs: the default call and the call with sdout= run', False, p.stderr + q.stderr)
+    made = {'posterior': [], 'sensitivity': []}
+    real = {n: getattr(jointvs, n) for n in made}
+    for n in made:
+        setattr(jointvs, n, lambda *a, n=n: made[n].append(a[-1] if n == 'posterior' else 1) or real[n](*a))
+    try:
+        res, _, heard = by_tool('jointvs', jointvs.run, tab, **dict(col, betas=(1, 10), niter=2))
+        if res is not None:
+            res['out'].array
+            first = {n: list(v) for n, v in made.items()}
+            res['sdbjout'].array
+            res['sensout'].array
+            res['senskout'].array
+            check('jointvs: run() makes no posterior and no sensitivity for out, then each once when its outputs '
+                  'are read, the block-Jacobi one alone',
+                  first == {'posterior': [], 'sensitivity': []} and made == {'posterior': [0], 'sensitivity': [1]}
+                  and not any('posterior' in x for x in heard), f'{first} {made} {heard}')
+    finally:
+        for n in made:
+            setattr(jointvs, n, real[n])
+    res, _, _ = by_tool('jointvs', jointvs.run, held_copy(tab, rsf, store, np),
+                        **dict(calls[0][2], start=held_copy(st, rsf, store, np)))
+    if res is not None:
+        for n in ('out', 'sdout', 'ladderout'):
+            same_as_file(f'jointvs from stores held in memory, {n}', res[n], f'jv0{"" if n == "out" else "_" + n}.rsf',
+                         rsf, np)
+        check('jointvs: the volume carries the run\'s keys and says where it came from',
+              set(res['out'].header) == {k for k in rsf.open('jv0.rsf').header if k.startswith('jointvs_')}
+              and res['out'].header['jointvs_beta_ver'] == '1'
+              and len(res['out'].history) == 1 and res['out'].history[0].startswith('# jointvs ')
+              and 'start:(memory) th:600,600' in res['out'].history[0]
+              and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+        kap = res['kappaout']
+        arr = np.asarray(kap)
+        check('jointvs: a side output not yet read answers numpy, indexing, ndim and size as out does',
+              arr.dtype == np.float32 and arr.tobytes() == np.asarray(rsf.open('jv0_kappaout.rsf').array).tobytes()
+              and kap.ndim == res['out'].ndim == 3 and kap.size == arr.size and np.array_equal(kap[0], arr[0])
+              and repr(kap) == repr(store.MemoryStore(arr, kap.axes)), f'{arr.dtype} {arr.shape} {kap!r}')
+    ## a negative zero reaches the numerics as the command line reads it:
+    ## zsurf=-0 tops the column at -0 m, and betas=-0,10 names a rung -0
+    def top_signed(path):
+        return bool(np.signbit(np.asarray(rsf.open(path).array).ravel()[0]))
+    once = cargs + ['betas=1', 'niter=2', 'nprobe=0']
+    p    = shell(build, 'jointvs', *once, 'zsurf=-0', 'topout=jvz_top.rsf', tab, 'jvz.rsf')
+    q    = shell(build, 'jointvs', *once, 'zsurf=0', 'topout=jvp_top.rsf', tab, 'jvp.rsf')
+    check('jointvs zsurf=-0: the command line tops the column at -0 m [control: zsurf=0 at +0 m]',
+          p.returncode == 0 and q.returncode == 0 and top_signed('jvz_top.rsf') and not top_signed('jvp_top.rsf'),
+          p.stderr + q.stderr)
+    res, _, _ = by_tool('jointvs', jointvs.run, tab, **dict(col, zsurf=-0.0, betas=(1,), niter=2, nprobe=0))
+    if res is not None:
+        same_as_file('jointvs zsurf=-0.0, topout', res['topout'], 'jvz_top.rsf', rsf, np)
+    p = shell(build, 'jointvs', *cargs, 'betas=-0,10', 'niter=2', 'nprobe=0', 'ckpt=jvz_ck',
+              'ladderout=jvz_lad.rsf', tab, 'jvz2.rsf')
+    check('jointvs betas=-0,10: the command line names the rung -0 in its checkpoint, its ladder and its lines',
+          p.returncode == 0 and Path('jvz_ck/rung_0_-0.rsf').exists() and 'beta_ver -0 ' in p.stderr
+          and bool(np.signbit(np.asarray(rsf.open('jvz_lad.rsf').array)[0, 1])), p.stderr)
+    res, printed, heard = by_tool('jointvs', jointvs.run, tab,
+                                  **dict(col, betas=(-0.0, 10.0), niter=2, nprobe=0, ckpt='jvz_ck_py'))
+    if res is not None:
+        for n, path in (('out', 'jvz2.rsf'), ('ladderout', 'jvz_lad.rsf')):
+            same_as_file(f'jointvs betas=(-0.0, 10.0), {n}', res[n], path, rsf, np)
+        check('jointvs betas=(-0.0, 10.0): run() names the rung -0 and reports the command line\'s lines',
+              Path('jvz_ck_py/rung_0_-0.rsf').exists() and printed == ''
+              and untimed([f'jointvs: {x}' for x in heard]) == untimed(p.stderr.splitlines()),
+              f'{sorted(os.listdir("jvz_ck_py"))} {heard} vs {p.stderr!r}')
+    for what, kw, argv in [
+            ('a call without start=', dict(hang='fixed'), ['hang=fixed']),
+            ('a single column under hang=abs without zsurf=', dict(col, hang='abs'), cargs[:1] + cargs[2:]),
+            ('a negative rung of the ladder', dict(col, betas=(1, -1)), cargs + ['betas=1,-1']),
+            ('a row of a cell cells= does not hold', dict(col, cells=cl2), None)]:
+        src = tab4 if argv is None else tab
+        got = refused(jointvs.run, src, **kw)
+        p   = shell(build, 'jointvs', *(argv or cargs + [f'cells={cl2}']), src, 'jvbad.rsf')
+        check(f'jointvs refuses {what} as ToolError in the command line\'s words, printing nothing',
+              got is not None and got[0] == 'jointvs' and got[2] == '' and p.returncode == 1
+              and p.stderr == f'jointvs: {got[1]}\n' and not Path('jvbad.rsf').exists(),
+              f'{got} {p.returncode} {p.stderr!r}')
+    parameters_first(build, 'jointvs', jointvs.run, tab, dict(col, polish=-1), cargs + ['polish=-1'], cargs)
+    ## run() from a script that does not guard its top level, on two
+    ## workers: the pool forks them, so the script is not imported again
+    Path('jvpool.py').write_text(
+        'import sys\n'
+        f'sys.path.insert(0, {str(HERE.parent.parent / "python")!r})\n'
+        'from gabbro.io import store\n'
+        'from gabbro.passive import jointvs\n'
+        f'res = jointvs.run({tab4!r}, start={st!r}, cells={cl4!r}, hang="fixed", th=(600, 600), ndeep=0,\n'
+        '                  betalat=1, betaver=3, niter=2, nprobe=0, quiet=True)\n'
+        'store.write("jvpool.rsf", res["out"], pack=True)\n'
+        'print(jointvs.task_cpus())\n')
+    p = subprocess.run([sys.executable, '-B', 'jvpool.py'], capture_output=True, text=True,
+                       env={**os.environ, 'OMP_NUM_THREADS': '2'})
+    check('jointvs.run() on a pool of two from an unguarded script runs, printing nothing else',
+          p.returncode == 0 and p.stdout == '2\n' and p.stderr == '',
+          f'{p.returncode} {p.stdout!r} {p.stderr[-300:]!r}')
+    if Path('jvpool.rsf').exists():
+        same_as_file('jointvs on a pool of two', rsf.open('jvpool.rsf'), 'jv1.rsf', rsf, np)
+    if omp is None:
+        del os.environ['OMP_NUM_THREADS']
+    else:
+        os.environ['OMP_NUM_THREADS'] = omp
+
+
+def missing_files(build):
+    '''a missing input file, from the command line, is one line on
+    stderr naming it, exit 1, nothing written: every python-backed tool
+    that reads a file, each call naming only files that do not exist
+    (noisesrc reads none; convert and the plot tools, exempt from
+    run(), say it in words of their own).'''
+    calls = [
+        ('backproject', ['gone.rsf', 'recs=gone_recs.rsf', 'flo=0.5', 'fhi=4', 'vlo=500', 'vels=1000', 'dx=500']),
+        ('datavec',     [f'{k}=gone_{k}.rsf' for k in ('eik', 'eikscat', 'eikhits', 'eikgroup', 'tomo', 'checker',
+                                                       'holes', 'recs', 'hv', 'dem', 'array', 'mode1', 'lines')]),
+        ('ddreloc',     ['gone.rsf', 'ttp=gone_ttp.rsf', 'tts=gone_tts.rsf', 'ground=gone_ground.rsf',
+                         'hypo=gone_hypo.rsf']),
+        ('elevslice',   ['gone.rsf', 'th=gone_th.rsf', 'zs=gone_zs.rsf', 'at=0']),
+        ('hypoloc',     ['gone.rsf', 'ttp=gone_ttp.rsf', 'tts=gone_tts.rsf', 'ground=gone_ground.rsf',
+                         'hypo=gone_hypo.rsf']),
+        ('jointvs',     ['gone.rsf', 'start=gone_start.rsf', 'cells=gone_cells.rsf']),
+        ('membrane',    ['gone.rsf', 'recs=gone_recs.rsf', 'srcs=gone_srcs.rsf']),
+        ('noisecorr',   ['gone.rsf', 'srcs=gone_srcs.rsf']),
+        ('pairasym',    ['gone.rsf', 'recs=gone_recs.rsf', 'flo=0.5', 'fhi=4', 'vlo=500', 'vhi=2000']),
+        ('pickdisp',    ['gone.rsf', 'recs=gone_recs.rsf', 'ref=gone_ref.rsf', 'fmin=1', 'fmax=6', 'vmin=500',
+                         'vmax=2000']),
+        ('rayleigh',    ['gone.rsf']),
+        ('raytomo',     ['gone.rsf', 'pairs=gone_pairs.rsf', 'nx=2', 'ny=2', 'dx=1', 'dy=1', 'ox=0', 'oy=0']),
+        ('recovery',    ['gone.rsf', 'ref=gone_ref.rsf', 'rz=50', 'xz=0', 'yz=0', 'xr=0', 'yr=0', 'r1=150',
+                         'r2=300']),
+        ('refrhead',    ['gone.rsf', 'vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,8000']),
+        ('srclocate',   ['gone.rsf', 'recs=gone_recs.rsf', 'dx=500', 'vmin=500', 'vmax=1500']),
+        ('velbody',     ['gone.rsf']),
+        ('vsgate',      ['gone.rsf', 'ref=gone_ref.rsf', 'top=gone_top.rsf']),
+        ('volgrid',     ['gone.rsf', 'top=gone_top.rsf', 'dem=gone_dem.rsf', 'x0=0', 'y0=0', 'dx=1', 'nx=2',
+                         'ny=2']),
+    ]
+    ## membrane refuses without scipy before it reads its input, as its own block says
+    try:
+        import scipy                                           # noqa: F401
+    except ImportError:
+        calls = [c for c in calls if c[0] != 'membrane']
+        print('test_functions: membrane skipped in missing_files, scipy is not importable (the tool refuses '
+              'that first)', file=sys.stderr)
+    for tool, args in calls:
+        gone = [a.split('=', 1)[-1] for a in args if a.endswith('.rsf')]
+        p    = subprocess.run([str(Path(build) / f'gb{tool}')] + args + ['out=gone_out.rsf'],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
+        line = p.stderr.splitlines()
+        check(f'{tool}: a missing input file is one line naming it, exit 1, nothing written',
+              p.returncode == 1 and len(line) == 1 and line[0].startswith(f'{tool}: ')
+              and 'No such file or directory' in line[0] and any(f"'{g}'" in line[0] for g in gone)
+              and 'Traceback' not in p.stderr and not Path('gone_out.rsf').exists()
+              and not any(Path(g).exists() for g in gone),
+              f'{p.returncode} {p.stderr[-400:]!r}')
+## ---- the launcher: one line, never a traceback ---------------------
+## a python-backed tool given its required parameters and a file that
+## does not exist names the tool and the file in one line (issue #262);
+## run by a python3 that lacks numpy it names the package and how to
+## get it (issue #255). the list of tools is read from tools/*/main.c,
+## so a new python-backed tool without a case here fails.
+NOSUCH = 'nosuch.rsf'
+MISSING = {
+    'backproject': ['recs=nosuch.rsf', 'vels=1', 'flo=1', 'fhi=2', 'vlo=1', 'dx=1', NOSUCH, 'out.rsf'],
+    'convert'    : ['from=rsf', 'to=segy', NOSUCH, 'out.sgy'],
+    'datavec'    : ['eik=nosuch.rsf', 'eikscat=nosuch.rsf', 'eikhits=nosuch.rsf',
+                    'recs=nosuch.rsf', 'out.rsf'],
+    'ddreloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'elevslice'  : ['th=nosuch.rsf', 'zs=nosuch.rsf', 'at=1', NOSUCH, 'out.rsf'],
+    'graph'      : [NOSUCH, 'out.png'],
+    'grey'       : [NOSUCH, 'out.png'],
+    'hypoloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'jointvs'    : ['start=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'membrane'   : ['recs=nosuch.rsf', 'srcs=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'noisecorr'  : ['srcs=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'noisesrc'   : None,
+    'pairasym'   : ['recs=nosuch.rsf', 'flo=1', 'fhi=2', 'vlo=1', 'vhi=2', NOSUCH, 'out.rsf'],
+    'pickdisp'   : ['recs=nosuch.rsf', 'ref=nosuch.rsf', 'fmin=1', 'fmax=2', 'vmin=1',
+                    'vmax=2', NOSUCH, 'out.rsf'],
+    'rayleigh'   : ['fmin=1', 'fmax=1', 'nf=1', NOSUCH, 'out.rsf'],
+    'raytomo'    : ['pairs=nosuch.rsf', 'nx=2', 'ny=2', NOSUCH, 'out.rsf'],
+    'recovery'   : ['ref=nosuch.rsf', 'xz=1', 'yz=1', 'rz=1', 'xr=1', 'yr=1', 'r1=0',
+                    'r2=1', NOSUCH, 'out.rsf'],
+    'refrhead'   : ['vwin=1,2', 'band=1,2', 'roff=1,2', NOSUCH, 'out.rsf'],
+    'srclocate'  : ['recs=nosuch.rsf', 'dx=1', 'vmin=1', 'vmax=2', NOSUCH, 'out.rsf'],
+    'velbody'    : ['op=null', 'x0=0', 'y0=0', 'rad=50', 'r2=100', NOSUCH, 'out.rsf'],
+    'volgrid'    : ['top=nosuch.rsf', 'dem=nosuch.rsf', 'x0=1', 'y0=1', 'dx=1', 'nx=2',
+                    'ny=2', NOSUCH, 'out.rsf'],
+    'vsgate'     : ['ref=nosuch.rsf', 'top=nosuch.rsf', NOSUCH, 'out.rsf'],
+    'wiggle'     : [NOSUCH, 'out.png'],
+}
+
+
+def python_tools():
+    '''
+    The python-backed tools: those whose main.c hands the call to
+    gbcli_python_tool.
+
+    Returns:
+        (list): the tool names, sorted
+    '''
+    root = HERE.parent.parent / 'tools'
+    return sorted(d.name for d in root.iterdir()
+                  if (d / 'main.c').exists()
+                  and 'gbcli_python_tool(' in (d / 'main.c').read_text())
+
+
+def launcher(build, work):
+    os.chdir(work)
+    tools = python_tools()
+    check('the python-backed tools are found', len(tools) > 20, str(tools))
+    for tool in tools:
+        if tool not in MISSING:
+            check(f'{tool}: a case for a file that does not exist', False,
+                  f'add {tool} to MISSING in {Path(__file__).name}')
+            continue
+        if MISSING[tool] is None:
+            continue
+        p   = subprocess.run([str(Path(build) / f'gb{tool}')] + MISSING[tool],
+                             capture_output=True, text=True)
+        err = p.stderr.splitlines()
+        if tool == 'membrane' and 'needs scipy' in p.stderr:
+            print('SKIP membrane on a file that does not exist: scipy not importable',
+                  file=sys.stderr)
+            continue
+        check(f'{tool} on a file that does not exist prints one line naming it',
+              p.returncode != 0 and len(err) == 1 and err[0].startswith(f'{tool}: ')
+              and NOSUCH in err[0] and 'Traceback' not in p.stderr,
+              f'exit {p.returncode}: {p.stderr}')
+
+    ## a python3 with nothing installed: a venv without pip
+    bare = work / 'bare'
+    v    = subprocess.run([sys.executable, '-m', 'venv', '--without-pip', str(bare)],
+                          capture_output=True, text=True)
+    py   = bare / 'bin' / 'python3'
+    if v.returncode != 0 or not py.exists():
+        check('a venv with no packages can be made', False, v.stderr)
+        return
+    make(build, 'cube.rsf', 'spike', 'n1=20', 'n2=8')
+    for tool in ['grey', 'wiggle', 'graph', 'rayleigh']:
+        args = ['out=fig.png'] if tool != 'rayleigh' else ['fmin=1', 'fmax=1', 'nf=1',
+                                                          'out=c.rsf']
+        with open('cube.rsf', 'rb') as f:
+            p = subprocess.run([str(Path(build) / f'gb{tool}')] + args, stdin=f,
+                               capture_output=True, text=True,
+                               env={**os.environ, 'GB_PYTHON': str(py)})
+        err = p.stderr.splitlines()
+        check(f'{tool} under a python3 without numpy says so in one line',
+              p.returncode == 1 and len(err) == 1
+              and err[0].startswith(f'{tool}: needs the python package numpy')
+              and 'GB_PYTHON' in err[0] and 'docs/install.md' in err[0],
+              f'exit {p.returncode}: {p.stderr}')
 
 
 if __name__ == '__main__':

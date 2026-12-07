@@ -29,8 +29,11 @@ autocorrelation of a file with itself peaks at lag zero. maxlag=
 is in samples and is the longer length less one unless said,
 every lag at which the two lengths overlap; one past any overlap
 is refused. The intervals must match exactly. Both inputs are
-held whole in memory, and the output beside them. Float data
-only; run dd first for anything else.
+held whole in memory, and the output beside them. Float or double
+data; run dd first for anything else. The sums are double either
+way; two float inputs give a float output, and a double input, or
+one of each, gives a double output (native_double), the float one
+widened exactly.
 """
 
 references = [
@@ -40,23 +43,30 @@ references = [
 [[input]]
 name   = "a.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; - names stdin"
 
 [[input]]
 name   = "b.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "one trace, or the first input's shape exactly; its d1 must match"
 
 [[example]]
 title   = "Two deltas one sample apart correlate to a spike at lag one"
-cmd     = "{gb}spike n1=5 d1=1 k1=3 > a.rsf; {gb}spike n1=5 d1=1 k1=2 | {gb}correlate a.rsf - maxlag=2 | {gb}disfil"
+cmd     = '''
+{gb}spike n1=5 d1=1 k1=3 > a.rsf
+{gb}spike n1=5 d1=1 k1=2 |
+{gb}correlate a.rsf - maxlag=2 |
+{gb}disfil'''
 expect  = "0:             0            0            0            1            0"
 
 [[example]]
 title   = "A lag past any overlap is refused"
-cmd     = "{gb}spike n1=3 d1=1 > a.rsf; {gb}spike n1=3 d1=1 | {gb}correlate a.rsf - maxlag=5"
+cmd     = '''
+{gb}spike n1=3 d1=1 > a.rsf
+{gb}spike n1=3 d1=1 |
+{gb}correlate a.rsf - maxlag=5'''
 expect  = "correlate: maxlag=5 is past any overlap of 3 and 3 samples"
 refuses = true
 

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -35,7 +35,7 @@ metres). Every pair's offset is its distance; doff= is the bin
 width (default the 10th percentile of the nonzero distances, said
 on stderr), maxoff= the largest offset kept (default the largest
 distance, the bins reaching the one maxoff rounds to); a pair
-lands in bin round(offset/doff). For every
+goes to bin round(offset/doff). For every
 receiver and bin the output trace is the mean over the masters in
 that bin and the fold is their count; a trace with fold below
 minfold= is zeroed with its fold; then, along each receiver's
@@ -65,7 +65,11 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 
 [[example]]
 title   = "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; {gb}spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 | {gb}offgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf && {gb}disfil fold.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf
+{gb}spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 |
+{gb}offgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf &&
+{gb}disfil fold.rsf'''
 expect  = "0:             1            1            1            1"
 
 [[example]]
@@ -77,6 +81,7 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
@@ -112,9 +117,11 @@ doc  = "divide every gathered trace by its own rms"
 [[param]]
 name = "foldout"
 type = "string"
+file = "out"
 doc  = "where to write the fold: float, n1 = receivers, n2 = bins"
 
 [[param]]
 name = "stackout"
 type = "string"
+file = "out"
 doc  = "where to write the gather summed over the receivers with a nonzero fold in each bin, over their count: lag, bins, blocks"

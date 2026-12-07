@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -78,8 +78,7 @@ int gb_tool_headermath(int argc, char **argv)
         gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        fprintf(stderr,
-                "headermath: int or float tables only; run dd first\n");
+        gb_refuse_type("headermath", in, NULL, "int or float tables only");
         rc = 1;
         goto done;
     }

@@ -13,8 +13,8 @@ gbhistogram n1=... [min=...] [max=...] < in.rsf > counts.rsf
 The whole input, every axis flattened, is counted into n1= bins
 of equal width across [min=, max=], which default to the data's
 own extremes. The bins follow numpy.histogram: each spans
-[edge, next edge) and the last is closed, so the maximum lands in
-the top bin. With an explicit range, values outside it are
+[edge, next edge) and the last is closed, so the maximum is counted
+in the top bin. With an explicit range, values outside it are
 dropped from the count, and the tally printed on stderr says how
 many. The output is one axis of n1 int counts whose coordinates
 are the bin centres. A nan value is neither below nor above any
@@ -23,14 +23,21 @@ said on stderr; an input of nothing but nan is refused. A range
 with min at or above max is refused, and so is a nan or inf min=
 or max=, a range too wide for its width to be finite, and a
 constant input with no explicit range, whose bins would all be
-one point. The whole input is held in memory. Float data only;
-run dd first for anything else.
+one point. The whole input is held in memory, in its own type.
+Float or double data; run dd first for anything else. A double
+input is binned at its own precision, with the extremes and the
+bin edges taken in double; the counts are int whatever the
+input's type, since a count is not a value of the data. The
+bin centres and width on the output's axis are in the input's
+unit: a float input's are written in the header to fifteen
+significant figures, a double input's at full double precision,
+so the centres of a narrow double range stay on its bins.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. every axis is flattened into the count |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. every axis is flattened into the count |
 
 ## Parameters
 
@@ -42,12 +49,15 @@ run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The ramp 0 1 2 3 in two bins of two**
 
 ```sh
-gbspike n1=4 d1=1 o1=0 | gbgain tpow=1 | gbhistogram n1=2 min=0 max=4 | gbdisfil
+gbspike n1=4 d1=1 o1=0 |
+gbgain tpow=1 |
+gbhistogram n1=2 min=0 max=4 |
+gbdisfil
 ```
 
 prints:

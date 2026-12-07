@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,6 +32,7 @@ scripts that record their argv and hand back counting jobids.
 '''
 import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -40,6 +41,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 from pathlib import Path
 
@@ -106,6 +108,60 @@ def build(f):
                action=bad))
 '''
 
+## a task whose input is missing when its job starts (issue #295):
+## the task before the reader removes a file both name, and the
+## mender writes its own missing input as it runs.
+GONEFLOW = '''
+from pathlib import Path
+from gabbro.flow import Task
+
+
+def eats(inputs, output, params):
+    Path(inputs[0]).unlink()
+    Path(output).write_text('first')
+
+
+def no_read(inputs, output, params):
+    Path(output).write_text('made without reading')
+
+
+def mends(inputs, output, params):
+    Path(inputs[0]).write_text('put back')
+    Path(output).write_text('mended')
+
+
+def build(f):
+    f.add(Task(name='first', tool='py', inputs=['extra.txt'],
+               output='first.txt', action=eats))
+    f.add(Task(name='reader', tool='py', inputs=['first.txt', 'extra.txt'],
+               output='read.txt', action=no_read))
+    f.add(Task(name='mender', tool='py', inputs=['late.txt'],
+               output='mended.txt', action=mends))
+'''
+
+## an action in a helper the flow file loads with a loader of its own,
+## which reads python's bytecode cache where an import of the flow's
+## tree is compiled from its text (issue #338).
+ACT_TPL = ("from pathlib import Path\n\n\n"
+           "def action(inputs, output, params):\n"
+           "    Path(output).write_text('algorithm v%d')\n")
+
+BYPATHFLOW = '''
+import importlib.util
+from pathlib import Path
+from gabbro.flow import Task
+
+spec  = importlib.util.spec_from_file_location(
+    'steps', Path(__file__).with_name('steps.py'))
+steps = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(steps)
+
+
+def build(f):
+    f.add(Task(name='t1', tool='py', inputs=[], output='out.txt',
+               action=steps.action))
+'''
+
 ## a pipeline over a cat shim, so a worker and a step have a packed
 ## output to hash as they write it (ADR 0019).
 STREAMFLOW = '''
@@ -118,6 +174,23 @@ def build(f):
                     binary=str(Path('pass.sh').absolute()),
                     param_names=()))
     f.run('copy.txt', inputs=['seed.txt'], pipeline=[('pass', {})])
+'''
+
+## a file one stage writes through a parameter and another task reads
+## (issue #243): the reader, declared first, waits on the writer's job.
+SIDEFLOW = '''
+from pathlib import Path
+from gabbro.flow import ToolInfo
+
+
+def build(f):
+    f.tool(ToolInfo(name='pass', tool_id='pass@1',
+                    binary=str(Path('pass.sh').absolute()),
+                    param_names=()))
+    f.run('loud.txt', inputs=['seed.txt', 'idx.txt'],
+          pipeline=[('pass', {'drop': 'idx.txt'})])
+    f.run('quiet.txt', inputs=['seed.txt'],
+          pipeline=[('pass', {'keepout': 'idx.txt'})])
 '''
 
 ## an all-budget task beside it: a script standing in for a tool
@@ -549,6 +622,71 @@ def body(root):
     check('tampered and garbage records are discarded',
           not list(Path('.gabbro/pending').glob('*.json')))
 
+    ## a record whose output is not visible here yet (issue #233): on
+    ## an NFS home a file a compute node wrote can be out of sight of
+    ## the login node for tens of seconds. the record is kept, not
+    ## dropped, and absorbed once the output shows; one kept past
+    ## VISIBLE_WAIT is given up, and said.
+    from gabbro.flow import cache as cachemod
+    work, flowfile = fresh(root, 'late')
+    load_flow(flowfile, '.gabbro')
+    for name in ('a', 'b', 'c', 'd'):
+        worker(flowfile, '.gabbro', name)
+    hide = Path('hidden-c.rsf')
+    os.replace('c.rsf', hide)
+    flow = load_flow(flowfile, '.gabbro')
+    plan = {t.name: (need, r) for t, need, r in flow.plan()}
+    check('a record whose output is out of sight is kept',
+          len(list(Path('.gabbro/pending').glob('*.json'))) == 1
+          and flow.cache.held == {'c'}, repr(flow.cache.held))
+    check('the plan says why the held task would run',
+          plan['c'][0] and 'not visible here yet' in plan['c'][1],
+          repr(plan['c']))
+    os.replace(hide, 'c.rsf')
+    flow = load_flow(flowfile, '.gabbro')
+    stale = {t.name for t, need, _ in flow.plan() if need}
+    check('the kept record is absorbed once the output shows',
+          stale == set() and not flow.cache.held
+          and not list(Path('.gabbro/pending').glob('*.json')),
+          repr(stale))
+    work, flowfile = fresh(root, 'gone')
+    load_flow(flowfile, '.gabbro')
+    for name in ('a', 'b', 'c', 'd'):
+        worker(flowfile, '.gabbro', name)
+    os.unlink('c.rsf')
+    rec = next(p for p in Path('.gabbro/pending').glob('*.json')
+               if json.loads(p.read_text())['task'] == 'c')
+    old_time = rec.stat().st_mtime - cachemod.VISIBLE_WAIT - 5
+    os.utime(rec, (old_time, old_time))
+    flow = load_flow(flowfile, '.gabbro')
+    err  = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        stale = {t.name for t, need, _ in flow.plan() if need}
+    check('a record kept past the wait is given up, and the task reruns',
+          stale == {'c'} and not flow.cache.held
+          and not list(Path('.gabbro/pending').glob('*.json')),
+          repr(stale))
+    check('giving a record up is said, naming the task and the output',
+          'task c: its job completed' in err.getvalue()
+          and 'c.rsf' in err.getvalue(), err.getvalue())
+    late = Path('late.txt')
+    timer = threading.Timer(0.3, late.write_text, args=('now\n',))
+    timer.start()
+    try:
+        st = cachemod.await_visible(str(late), wait=10)
+        check('a waited stat finds a file that shows late',
+              st.st_size == 4, repr(st.st_size))
+    except FileNotFoundError:
+        check('a waited stat finds a file that shows late', False,
+              'not found')
+    timer.join()
+    try:
+        cachemod.await_visible('never.txt', wait=0.3)
+        check('a waited stat gives up on a file that never shows', False,
+              'found')
+    except FileNotFoundError:
+        check('a waited stat gives up on a file that never shows', True)
+
     ## a worker hashing a packed pipeline output as it writes it
     ## (ADR 0019): the record carries that digest, and it is what
     ## the driver's own read computes, so the record absorbs.
@@ -578,7 +716,7 @@ def body(root):
 
     ## a trusted input replaced on disk (review 2026-09-26, 1.3): the
     ## driver keys it by the digest it recorded at first sight, the
-    ## worker by reading the file, and the record landed under a key
+    ## worker by reading the file, and the record was written under a key
     ## the driver never computed, so every gb run --executor slurm
     ## resubmitted the task. the driver now adopts the worker's digest
     ## of a trusted input when the record differs in nothing else.
@@ -620,6 +758,29 @@ def body(root):
         check('a second gb run submits nothing', again == {}, repr(again))
         check('verify=hash agrees',
               not any(need for _, need, _ in flow.plan(verify='hash')))
+
+    ## the reader of a file another task's stage writes through a
+    ## parameter waits on the writer's job, one sbatch per task and
+    ## in the array executor alike (issue #243).
+    for kind, cls in (('submit', SlurmSubmitExecutor),
+                      ('array', SlurmArrayExecutor)):
+        work = root / f'side-{kind}'
+        work.mkdir()
+        os.chdir(work)
+        stub = stub_bin(work)
+        (work / 'pass.sh').write_text('#!/bin/sh\ncat "$@"\n')
+        (work / 'pass.sh').chmod(0o755)
+        (work / 'seed.txt').write_text('seed\n')
+        (work / 'flow.py').write_text(SIDEFLOW)
+        flow = load_flow(work / 'flow.py', '.gabbro')
+        ids  = cls(flow, work / 'flow.py', sbatch=str(stub / 'sbatch'),
+                   scancel=str(stub / 'scancel')).submit()
+        got  = calls(stub, 'sbatch')
+        loud = next((l for l in got if 'loud.sb' in l), '')
+        check(f'{kind}: the reader of a side file waits on its writer',
+              sorted(ids) == ['loud', 'quiet']
+              and f'--dependency=afterok:{ids["quiet"]}' in loud,
+              f'{ids} {got}')
 
     ## ---- the array executor ---------------------------------------
 
@@ -792,6 +953,167 @@ def body(root):
           not Path('x.rsf').exists())
     check('a failing task leaves no pending record',
           not list(Path('.gabbro/pending').glob('*.json')))
+
+    ## a job whose task has an input missing when it starts (issue
+    ## #295): the worker takes the key parts before the task runs, and
+    ## the read of the missing file ended the job in a traceback in
+    ## its log. it ends in one line, the engine's sentence for a task
+    ## that ran with an input missing before and after it, at the exit
+    ## status of a failed task, with no output and no record; a task
+    ## whose input is there once it has run is recorded with the key
+    ## taken then, as in a local run.
+    work = root / 'input-gone'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    env  = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    gonefile = work / 'flow.py'
+    gonefile.write_text(GONEFLOW)
+    (work / 'extra.txt').write_text('extra')
+    (work / 'late.txt').write_text('late')
+    flow = load_flow(gonefile, '.gabbro')
+    ids  = SlurmSubmitExecutor(flow, gonefile, sbatch=str(stub / 'sbatch'),
+                               scancel=str(stub / 'scancel')).submit()
+    check('the flow with an input a task removes submits three jobs',
+          sorted(ids) == ['first', 'mender', 'reader'], repr(ids))
+
+    def gone_job(name):
+        return subprocess.run(['sh', f'.gabbro/slurm/{name}.sb'], cwd=work,
+                              env=env, capture_output=True, text=True)
+
+    def gone_recs():
+        return sorted(json.loads(q.read_text())['task']
+                      for q in Path('.gabbro/pending').glob('*.json'))
+
+    ## the job of a task that fails, for its exit status
+    failed = subprocess.run([sys.executable, '-B', '-m', 'gabbro.flow.slurm',
+                             '--worker', '--flow', str(failfile),
+                             '--workdir', '.gabbro', '--task', 'x'],
+                            cwd=failfile.parent, env=env,
+                            capture_output=True, text=True)
+    p = gone_job('first')
+    check('the job that removes the input runs',
+          p.returncode == 0 and not Path('extra.txt').exists()
+          and gone_recs() == ['first'], p.stderr)
+    p = gone_job('reader')
+    check('a job whose input is missing before and after its task ends '
+          'in one line, the engine\'s sentence naming the task and the '
+          'input',
+          p.stderr == 'error: task reader: input extra.txt was missing '
+                      'before the task ran and is missing after it, so '
+                      'nothing is recorded and its output read.txt is '
+                      'removed; put the file in place, or take it out of '
+                      'inputs= if the task does not read it\n',
+          p.stderr)
+    check('at the exit status of a job whose task failed',
+          failed.returncode == 1 and 'injected failure' in failed.stderr
+          and p.returncode == failed.returncode,
+          f'{p.returncode} and {failed.returncode}: {failed.stderr}')
+    check('and it leaves no output, no sidecar and no record',
+          not Path('read.txt').exists()
+          and not Path('read.txt.prov.json').exists()
+          and gone_recs() == ['first'], repr(gone_recs()))
+    (work / 'extra.txt').write_text('extra')
+    p = gone_job('reader')
+    check('[control] the same job with the input in place is recorded',
+          p.returncode == 0 and p.stderr == ''
+          and gone_recs() == ['first', 'reader'], p.stderr)
+    (work / 'late.txt').unlink()
+    p = gone_job('mender')
+    check('a job whose input appears while its task runs is recorded',
+          p.returncode == 0 and p.stderr == ''
+          and Path('mended.txt.prov.json').exists()
+          and gone_recs() == ['first', 'mender', 'reader'], p.stderr)
+    flow = load_flow(gonefile, '.gabbro')
+    need = sorted(t.name for t, n, _ in flow.plan() if n)
+    check('and the driver takes its record: nothing is left to run',
+          need == [] and gone_recs() == [], f'{need} {gone_recs()}')
+
+    ## a job whose action runs code that is not the text of its file
+    ## (issue #338): a helper the flow file loads with a loader of its
+    ## own is read through python's bytecode cache, and one rewritten
+    ## at its own size within a second keeps its old code there, in a
+    ## new process too. the driver says so in its plan and records
+    ## nothing for such a task; the worker recorded it under the new
+    ## text's key, with a sidecar, and a later gb that read no stale
+    ## cache called the old code's output up to date. the job runs
+    ## the task, writes no record and no sidecar, removes the sidecar
+    ## of the result it replaced, and says why in its log.
+    work = root / 'old-code'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    env  = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    env.pop('PYTHONDONTWRITEBYTECODE', None)
+    codefile = work / 'flow.py'
+    codefile.write_text(BYPATHFLOW)
+    mod = work / 'steps.py'
+    sec = (int(os.stat(work).st_mtime) - 5) * 10**9
+    mod.write_text(ACT_TPL % 1)
+    os.utime(mod, ns=(sec, sec))
+
+    def code_job():
+        flow = load_flow(codefile, '.gabbro')
+        why  = {t.name: r for t, need, r in flow.plan() if need}
+        ids  = SlurmSubmitExecutor(flow, codefile,
+                                   sbatch=str(stub / 'sbatch'),
+                                   scancel=str(stub / 'scancel')).submit()
+        p    = None
+        if 't1' in ids:
+            p = subprocess.run(['sh', '.gabbro/slurm/t1.sb'], cwd=work,
+                               env=env, capture_output=True, text=True)
+        return why, p
+
+    def code_recs():
+        return [q.name for q in Path('.gabbro/pending').glob('*.json')]
+
+    ## a python that imports the helper leaves its bytecode behind, as
+    ## a session or a test that used it does
+    subprocess.run([sys.executable, '-c', 'import steps'], cwd=work, env=env)
+    why, p = code_job()
+    check('[control] the job of code that is its text is recorded',
+          p is not None and p.returncode == 0 and p.stderr == ''
+          and Path('out.txt').read_text() == 'algorithm v1'
+          and len(code_recs()) == 1 and Path('out.txt.prov.json').exists(),
+          f'{why} {p and p.stderr}')
+    mod.write_text(ACT_TPL % 2)
+    os.utime(mod, ns=(sec + 5 * 10**8, sec + 5 * 10**8))
+    subprocess.run([sys.executable, '-B', '-c',
+                    'import steps; steps.action([], "probe.txt", {})'],
+                   cwd=work, env=env)
+    check('[control] python takes the bytecode cache of the rewritten '
+          'helper for current',
+          Path('probe.txt').exists()
+          and Path('probe.txt').read_text() == 'algorithm v1')
+    said = ("the action's code is not the text of its file: steps.py "
+            "(action); the task runs and nothing is recorded for it, so "
+            "load the file again (under python -B if a bytecode cache "
+            "holds its old code)")
+    why, p = code_job()
+    check('[control] the driver plans the task of the old code as one '
+          'it is unsure of',
+          why.get('t1') == said, repr(why))
+    check('the job of an action whose code is not its text runs the '
+          'task and says in its log that nothing is recorded',
+          p is not None and p.returncode == 0
+          and Path('out.txt').read_text() == 'algorithm v1'
+          and p.stderr == f'task t1: {said}\n', p and p.stderr)
+    check('it writes no record and no sidecar, and the sidecar of the '
+          'result it replaced is removed',
+          code_recs() == [] and not Path('out.txt.prov.json').exists(),
+          f'{code_recs()} {Path("out.txt.prov.json").exists()}')
+    ## gb after the cache is gone: the text is the code again
+    shutil.rmtree(work / '__pycache__', ignore_errors=True)
+    why, p = code_job()
+    check('a later gb that reads no stale cache rebuilds the task, and '
+          'its job runs the new code and is recorded',
+          't1' in why and why['t1'] != said and p is not None
+          and p.returncode == 0 and p.stderr == ''
+          and Path('out.txt').read_text() == 'algorithm v2'
+          and len(code_recs()) == 1 and Path('out.txt.prov.json').exists(),
+          f'{why} {p and p.stderr} {Path("out.txt").read_text()!r}')
+    why, p = code_job()
+    check('and nothing is left to run', why == {} and p is None, repr(why))
 
     ## the first real cluster run found this: filesystems like the
     ## scratch Lustre hand out device and inode numbers past 2^63,
@@ -1060,13 +1382,39 @@ def body(root):
     check('a failing step leaves no output behind',
           not Path('x.rsf').exists() and not Path('x.rsf.prov.json').exists())
 
+    ## [control] the same missing input under srun (issue #295): the
+    ## step takes no key, the driver does once the step has finished
+    ## (Flow._record), and the run ends in the same sentence.
+    work = root / 'srun-input-gone'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    (work / 'flow.py').write_text(GONEFLOW)
+    (work / 'extra.txt').write_text('extra')
+    (work / 'late.txt').write_text('late')
+    flow = load_flow(work / 'flow.py', '.gabbro')
+    with env_of(inside):
+        ex = SrunExecutor(flow, work / 'flow.py', srun=str(stub / 'srun'),
+                          jobs=1)
+        try:
+            flow.run(executor=ex, jobs=ex.jobs)
+            err = None
+        except Exception as exc:                              # noqa: BLE001
+            err = exc
+    check('[control] a step whose input is missing before and after it '
+          'fails in the same sentence',
+          str(err).startswith('task reader: input extra.txt was missing '
+                              'before the task ran and is missing after it')
+          and not Path('read.txt').exists()
+          and 'reader' in flow.failures(),
+          f'{type(err).__name__}: {err}')
+
     ## ---- gb status, gb cancel, gb resources suggest ---------------
     ## the reporting surface over a submitted flow. the cache is the
     ## truth about results, squeue the live queue, sacct the history
     ## and the peak rss it scrapes into the sidecars; either slurm
     ## source may be missing (no accounting on a site) and status
     ## still answers from what is left.
-    import io
     from gabbro.flow import cli as flow_cli
     from gabbro.flow.slurm import suggest_mem, suggest_time
 
@@ -1192,8 +1540,26 @@ def body(root):
         (stub / 'sacct.fail').unlink()
         (stub / 'squeue.fail').unlink()
 
+        ## jobs that have all ended: nothing is cancelled, with or
+        ## without targets, and the count says so (issue #236).
+        (stub / 'squeue.out').write_text('')
+        (stub / 'sacct.out').write_text(
+            (stub / 'sacct.out').read_text()
+            + f'{lid}|COMPLETED|0:0|00:00:01||n1\n')
+        for argv in ((), ('--targets', 'w-1')):
+            rc, out = gb('cancel', *argv)
+            check(f'cancel{"".join(" " + a for a in argv)} of ended jobs cancels none',
+                  rc == 0 and not calls(stub, 'scancel') and
+                  out.startswith('nothing to cancel; every job has ended')
+                  and 'cancelled' not in out, out)
+
         ## cancel one element: its job and everything downstream of
-        ## it go, the unrelated loner stays.
+        ## it go, the unrelated loner stays. the element runs and the
+        ## two behind it wait, so the queue holds all three.
+        (stub / 'squeue.out').write_text(
+            f'{base}_1|RUNNING|0:10|n1\n'
+            f'{sid}|PENDING|0:00|(Dependency)\n'
+            f'{lid}|PENDING|0:00|(Priority)\n')
         rc, out = gb('cancel', '--targets', 'w-1')
         got = calls(stub, 'scancel')
         check('cancel --targets exits 0', rc == 0, out)
@@ -1210,6 +1576,16 @@ def body(root):
               sorted(got) == sorted([base, sid, lid]), repr(got))
         check('cancel says what it did',
               f'{len(got)} job(s)' in out, out)
+        ## one live job of three: one is counted, and the ended two
+        ## are named as such.
+        (stub / 'scancel.calls').unlink()
+        (stub / 'squeue.out').write_text(f'{lid}|PENDING|0:00|(Priority)\n')
+        rc, out = gb('cancel')
+        check('cancel counts only the jobs the queue held',
+              calls(stub, 'scancel') == [lid] and
+              f'cancelled 1 job(s): {lid}\n' in out and
+              f'already ended, not cancelled: {base} {sid}' in out,
+              repr(calls(stub, 'scancel')) + out)
 
         ## suggestions from the scraped peaks: the widest element
         ## sets the group's memory, the longest its time.

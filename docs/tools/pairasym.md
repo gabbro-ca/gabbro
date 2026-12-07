@@ -14,7 +14,7 @@ The first step of locating a noise source from the correlations
 themselves (docs/specs/source-location-v1.md). The input is what
 xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
 axis 2, masters on axis 3, blocks on axis 4, every station a master
-(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
+(n3 = n2), block= by name (default ZZ, or the only block) or by
 index; recs= is the station coordinates as xcorr takes them (n1 = 2,
 x and y in metres). Per pair, master m and receiver r above it at
 distance d between dmin= and dmax=, the correlation is band passed
@@ -45,7 +45,10 @@ receiver above master, as pickdisp orders them. stderr says the
 median asymmetry and apparent velocity. Runs in the python package
 (numpy only), a master at a time, with a progress line on a
 terminal; the output is a named file. Real data (float, double or
-int); complex is refused.
+int); complex is refused. A double volume gives a double table
+(native_double), computed in double throughout; any other gives
+float, as before. recs=, a table of the stations, does not decide
+the type.
 
 ## Inputs
 
@@ -57,8 +60,8 @@ int); complex is refused.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `recs=` | string, file in | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `flo=` | float | none | the band's low corner, Hz; must be given |
 | `fhi=` | float | none | the band's high corner, Hz, below the Nyquist frequency; must be given |
 | `vlo=` | float | none | the slow edge of the window, m/s: the window ends at d/vlo; must be given |
@@ -71,12 +74,17 @@ int); complex is refused.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | gbpairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out=table.rsf 2>/dev/null && gbwindow f1=4 n1=2 < table.rsf | gbdisfil
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 |
+gbpairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 \
+    out=table.rsf &&
+gbwindow f1=4 n1=2 < table.rsf |
+gbdisfil
 ```
 
 prints:
@@ -88,7 +96,9 @@ prints:
 **The band must be said**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | gbpairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 |
+gbpairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf
 ```
 
 refuses with:

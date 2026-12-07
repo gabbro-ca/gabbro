@@ -127,7 +127,7 @@ def _upstream(flow, names):
             continue
         closure.add(name)
         for inp in flow.by_name[name].inputs:
-            prod = flow.by_out.get(inp)
+            prod = flow.producer(inp)
             if prod is not None:
                 stack.append(prod.name)
     return closure
@@ -485,6 +485,7 @@ def _prune(flow, keep):
     flow.tasks   = [t for t in flow.tasks if t.name in keep]
     flow.by_name = {n: t for n, t in flow.by_name.items() if n in keep}
     flow.by_out  = {o: t for o, t in flow.by_out.items() if t.name in keep}
+    flow._side   = None
 
 
 def _contained(flow, root):
@@ -650,11 +651,15 @@ def _only_in_line(rec, new, here_hdr, there_hdr):
 
 def _one_tool(label, name, a, b):
     '''a tool's identity, recorded against now: its id, then its
-    digest (a binary's, or an action's code identity).'''
+    digest (a build hash, a binary's, or an action's code identity).'''
     pre  = f'{label}: ' if label else ''
     hsh  = str(b.get('tool_hash') or a.get('tool_hash') or '')
-    what = ("the action's code" if hsh.startswith('py-')
-            else f'the {name} binary')
+    if hsh.startswith('py-'):
+        what = "the action's code"
+    elif hsh.startswith('build-'):
+        what = f'the {name} build (its source, compiler or flags)'
+    else:
+        what = f'the {name} binary'
     if a.get('tool_id') != b.get('tool_id'):
         return [f'{pre}tool_id {a.get("tool_id")} -> {b.get("tool_id")}: '
                 f'{what} changed since the record']

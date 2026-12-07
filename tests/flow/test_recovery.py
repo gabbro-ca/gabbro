@@ -21,7 +21,8 @@ binary), plus what is under the root and should not be (a header:
 misplaced; anything else: foreign), and what is in use at the wrong
 mirror path (renamed: a header beside the inverted path names the
 binary). --remove lists the stale ones no header under the working
-tree names, and --remove --yes deletes those and only those. gb
+tree or a --read DIR names, and --remove --yes deletes those and only
+those. gb
 lineage draws the ancestry of one file from its
 provenance sidecars, falling back to the header's history line, with
 the same renderers gb plan uses.
@@ -449,6 +450,199 @@ def main():
     check('with the moved headers gone their binaries go',
           'removed 2 stale' in p.stdout and not binaries(), p.stdout)
 
+    ## a whole project moved (mv proj proj_moved), and gb orphans
+    ## --remove run from a sibling directory: no header of the moved
+    ## project is under the directory read, so the mirror's orphans
+    ## are all listed to go. the listing names the directory it read
+    ## and says that a header moved outside it still needs its
+    ## binary, at the end of the dry run and before the first removal
+    ## under --yes; --read DIR, once per directory, has a moved
+    ## project read as well, and its binaries are kept. nothing is
+    ## refused: a project no --read names still loses its binaries
+    ## to --yes (issue #239, ADR 0013 amended 2026-12-05).
+    side = work / 'side'
+    side.mkdir()
+    for name in ('proj', 'more'):
+        (work / name / 'sub').mkdir(parents=True)
+        tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / name / 'shot.rsf')
+        tool('spike', 'n1=8', 'n2=2', 'k1=4',
+             out=work / name / 'sub' / 'cmp.rsf')
+        (work / name).rename(work / f'{name}_moved')
+    proj = (work / 'proj_moved').resolve()
+    more = (work / 'more_moved').resolve()
+    held = binaries()
+    warn = 'still needs its binary'
+    p    = run('orphans', '--remove', cwd=side)
+    said = next((l for l in p.stdout.splitlines() if warn in l), '')
+    check('[control] from a sibling directory every binary of a moved '
+          'project is listed to go',
+          p.stdout.count('would go') == 4 and len(held) == 4, p.stdout)
+    check('the dry run there names the directory it read',
+          f'header(s) under {side.resolve()} for their in=' in p.stdout,
+          p.stdout)
+    check('the dry run there says a header moved outside the directory '
+          'read still needs its binary, and names --read DIR',
+          str(side.resolve()) in said and '--read DIR' in said, p.stdout)
+    check('the dry run says so after the last binary it lists and removes '
+          'nothing', warn in p.stdout and 'would go' not in
+          p.stdout[p.stdout.index(warn):] and binaries() == held, p.stdout)
+    p    = run('orphans', '--remove', '--read', str(proj), cwd=side)
+    said = next((l for l in p.stdout.splitlines() if warn in l), '')
+    check('--remove --read DIR reads the moved project too and keeps its '
+          'binaries',
+          f'header(s) under {proj} for their in=' in p.stdout
+          and p.stdout.count('named by') == 2
+          and str(proj / 'sub' / 'cmp.rsf') in p.stdout, p.stdout)
+    check('the project no --read names is still listed, with both '
+          'directories read named in the warning',
+          p.stdout.count('would go') == 2 and str(side.resolve()) in said
+          and str(proj) in said, p.stdout)
+    p = run('orphans', '--remove', '--read', str(proj),
+            '--read', '../more_moved', cwd=side)
+    check('--read is given once per directory, relative or absolute: with '
+          'both moved projects named nothing is listed to go',
+          'would go' not in p.stdout and p.stdout.count('named by') == 4
+          and f'header(s) under {more} for their in=' in p.stdout
+          and '0 stale binaries would be removed' in p.stdout, p.stdout)
+    check('a listing with nothing to go carries no warning',
+          warn not in p.stdout, p.stdout)
+    p = run('orphans', '--remove', '--yes', '--read', str(proj),
+            '--read', str(more), cwd=side)
+    check('--remove --yes with both named removes nothing',
+          'removed 0 stale' in p.stdout and binaries() == held, p.stdout)
+    for hdr in (proj / 'shot.rsf', more / 'sub' / 'cmp.rsf'):
+        p = run('attr', str(hdr))
+        check(f'{hdr.parent.name}/{hdr.name} of a moved project still '
+              f'reads its binary', p.returncode == 0, p.stderr)
+    p = run('orphans', '--read', str(proj), expect=2, cwd=side)
+    check('--read without --remove is refused in a sentence',
+          'give both' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+    p = run('orphans', '--remove', '--yes', '--read', str(work / 'absent'),
+            expect=2, cwd=side)
+    check('a --read that is not a directory is refused before anything is '
+          'removed', 'not a directory' in p.stderr and binaries() == held,
+          p.stderr)
+    p    = run('orphans', '--remove', '--yes', '--read', str(proj), cwd=side)
+    mdir = root / datapath.place(work.resolve() / 'proj', datapath.home())
+    left = [b for b in binaries() if mdir in b.parents]
+    check('--remove --yes says the same before its first removal',
+          warn in p.stdout and '\nremoved ' in p.stdout
+          and p.stdout.index(warn) < p.stdout.index('\nremoved '), p.stdout)
+    check('--remove --yes keeps the binaries of the project --read names '
+          'and takes those of the one it does not',
+          'removed 2 stale' in p.stdout and len(left) == 2
+          and binaries() == left, p.stdout)
+    for d in (proj, more, side):
+        shutil.rmtree(d)
+    run('orphans', '--remove', '--yes')
+    check('the moved projects are cleared away', not binaries(),
+          repr(binaries()))
+
+    ## --remove with --json (issue #421) does what --remove does and
+    ## says it: stdout is one json list whose records carry the four
+    ## keys of --json and an action, would go in the dry run and
+    ## removed under --yes, kept for a binary in place and for one a
+    ## header under a directory read names; a removal that fails is
+    ## failed with its reason. the totals, the directories read and
+    ## the warning go to stderr. --json alone is as it was [control].
+    jside = work / 'jside'
+    jside.mkdir()
+    (work / 'jproj').mkdir()
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jproj' / 'shot.rsf')
+    (work / 'jproj').rename(work / 'jproj_moved')
+    jproj = (work / 'jproj_moved').resolve()
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jgone.rsf')
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jstay.rsf')
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'jlive.rsf')
+    (work / 'jgone.rsf').unlink()
+    (work / 'jstay.rsf').unlink()
+    mdir  = root / datapath.place(work.resolve(), datapath.home())
+    jgone = mdir / 'jgone.rsf@'
+    jstay = mdir / 'jstay.rsf@'
+    jlive = mdir / 'jlive.rsf@'
+    jshot = mdir / 'jproj' / 'shot.rsf@'
+    held  = binaries()
+    keys  = {'binary', 'header', 'status', 'bytes'}
+
+    def listed(p):
+        '''stdout as records by binary, or nothing if it is not one
+        json list.'''
+        try:
+            return {Path(r['binary']): r for r in json.loads(p.stdout)}
+        except (ValueError, TypeError, KeyError):
+            return {}
+
+    def acts(recs):
+        return {b.name: r.get('action') for b, r in recs.items()}
+
+    p    = run('orphans', '--remove', '--json', '--read', str(jproj),
+               cwd=jside)
+    recs = listed(p)
+    check('--remove --json is a dry run whose records say what would go '
+          'and what is kept, in place or named under a --read DIR',
+          acts(recs) == {'jgone.rsf@': 'would go', 'jstay.rsf@': 'would go',
+                         'jlive.rsf@': 'kept', 'shot.rsf@': 'kept'}
+          and set(recs) == {jgone, jstay, jlive, jshot}, p.stdout)
+    check('its records keep the four keys of --json and add the action',
+          bool(recs) and all(set(r) == keys | {'action'}
+                             for r in recs.values())
+          and recs.get(jshot, {}).get('status') == 'orphan'
+          and recs.get(jlive, {}).get('status') == 'ok', p.stdout)
+    check('the dry run removes nothing and says the rest on stderr: the '
+          'directories read, the warning, the total',
+          binaries() == held
+          and f'header(s) under {jproj} for their in=' in p.stderr
+          and warn in p.stderr
+          and '2 stale binaries would be removed' in p.stderr, p.stderr)
+
+    ## a removal that fails: the directory of the mirror cannot be
+    ## written, so nothing in it can go. a root user's unlink ignores
+    ## the mode, and the check then says it is skipped.
+    if os.geteuid() == 0:
+        print('recovery: skips the failed removal of --remove --json as '
+              'root, whose unlink ignores a read-only directory')
+    else:
+        mdir.chmod(0o555)
+        try:
+            p = run('orphans', '--remove', '--yes', '--json', '--read',
+                    str(jproj), cwd=jside)
+        finally:
+            mdir.chmod(0o755)
+        recs = listed(p)
+        check('a removal that fails is failed in its record, with the '
+              'reason, and the binary remains',
+              acts(recs).get('jgone.rsf@') == 'failed'
+              and bool(recs.get(jgone, {}).get('reason'))
+              and set(recs.get(jgone, {})) == keys | {'action', 'reason'}
+              and 'cannot remove' in p.stderr and binaries() == held,
+              p.stdout + p.stderr)
+
+    p    = run('orphans', '--remove', '--yes', '--json', '--read',
+               str(jproj), cwd=jside)
+    recs = listed(p)
+    check('--remove --yes --json removes what --remove --yes removes and '
+          'its records say so',
+          acts(recs) == {'jgone.rsf@': 'removed', 'jstay.rsf@': 'removed',
+                         'jlive.rsf@': 'kept', 'shot.rsf@': 'kept'}
+          and binaries() == sorted([jlive, jshot]), p.stdout + p.stderr)
+    check('it says the warning and the total on stderr, and stdout is the '
+          'list alone',
+          warn in p.stderr and 'removed 2 stale binaries' in p.stderr
+          and p.stdout.lstrip().startswith('[')
+          and p.stdout.rstrip().endswith(']'), p.stdout + p.stderr)
+    p    = run('orphans', '--json', cwd=jside)
+    recs = listed(p)
+    check('[control] --json alone carries the four keys, no action, and '
+          'says nothing on stderr',
+          bool(recs) and all(set(r) == keys for r in recs.values())
+          and p.stderr == '', p.stdout + p.stderr)
+    (work / 'jlive.rsf').unlink()
+    shutil.rmtree(jproj)
+    shutil.rmtree(jside)
+    run('orphans', '--remove', '--yes')
+    check('the binaries of the --json checks are cleared away',
+          not binaries(), repr(binaries()))
+
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong
     ## mirror path, reported as renamed and never removed.
@@ -538,6 +732,82 @@ def main():
     (root / 'notes.txt').unlink()
     (root / 'work.rsf').unlink()
 
+    ## a <name>@ that is a symbolic link is no writer's (both refuse to
+    ## write through one): invert reads it by its own path, and the
+    ## walk reports it foreign with no header, never under its
+    ## target's header and never stale, whether it points at a binary
+    ## under the root, at a file outside it, or at nothing; --remove
+    ## --yes never takes it or what it points at, and still takes an
+    ## orphan target by its own path (issues #327, #339). the header
+    ## whose binary is replaced by a link is in a directory of its own,
+    ## so no header beside the orphan names it.
+    here = work.resolve()
+    mdir = root / datapath.place(here, datapath.home())
+    kept = mdir / 'spikes.rsf@'
+    gone = mdir / 'gone.rsf@'
+    live = work / 'live' / 'x.rsf'
+    live.parent.mkdir()
+    tool('spike', 'n1=8', out=work / 'gone.rsf')
+    tool('spike', 'n1=8', out=live)
+    (work / 'gone.rsf').unlink()
+    (work / 'outside.bin').write_bytes(bytes(64))
+    mlive = root / datapath.place(live.parent.resolve(), datapath.home())
+    links = {'live': (mlive / 'x.rsf@', gone, live.resolve()),
+             'twin': (mdir / 'twin.rsf@', kept, here / 'twin.rsf'),
+             'away': (mdir / 'away.rsf@', work / 'outside.bin', here / 'away.rsf'),
+             'lost': (mdir / 'lost.rsf@', work / 'missing.bin', here / 'lost.rsf')}
+    links['live'][0].unlink()
+    for ln, to, _ in links.values():
+        ln.symlink_to(to)
+    check('[control] the header whose binary is now a link reads through it',
+          run('attr', str(live)).returncode == 0)
+    for label, (ln, _, hdr) in links.items():
+        try:
+            got = datapath.invert(ln, root)
+        except ValueError as e:
+            got = e
+        check(f'invert reads the {label} link by its own path',
+              got == hdr, f'{got!r}, want {hdr}')
+    p = run('orphans')
+    check('gb orphans over links reports them, with no traceback',
+          'Traceback' not in p.stderr and '1 binaries in place, 1 stale'
+          in p.stdout and '4 other' in p.stdout, p.stdout + p.stderr)
+    p = run('orphans', '--json')
+    try:
+        rows = {r['binary']: (r['header'], r['status'])
+                for r in json.loads(p.stdout)}
+    except ValueError:
+        rows = {}
+    check('[control] the binaries the links point at are judged by their '
+          'own paths', rows.get(str(kept)) == (str(here / 'spikes.rsf'), 'ok')
+          and rows.get(str(gone)) == (str(here / 'gone.rsf'), 'orphan'),
+          p.stdout + p.stderr)
+    for label, (ln, _, _) in links.items():
+        check(f'the {label} link is foreign, with no header',
+              rows.get(str(ln)) == (None, 'foreign'), p.stdout + p.stderr)
+    p = run('orphans', '--remove', '--yes')
+    check('--remove --yes keeps an orphan a live header names through a link',
+          'removed 0 stale' in p.stdout and 'named by' in p.stdout
+          and gone.exists(), p.stdout + p.stderr)
+    (work / 'empty').mkdir()
+    p = run('orphans', '--remove', '--yes', cwd=work / 'empty')
+    check('[control] --remove --yes where no header names it takes the '
+          'orphan by its own path', 'removed' in p.stdout
+          and not gone.exists(), p.stdout + p.stderr)
+    check('--remove --yes there takes only the orphan',
+          'removed 1 stale' in p.stdout, p.stdout + p.stderr)
+    check('--remove --yes takes no link and nothing a link points at',
+          all(os.path.lexists(ln) for ln, _, _ in links.values())
+          and kept.exists() and (work / 'outside.bin').exists(),
+          p.stdout + p.stderr)
+    for ln, _, _ in links.values():
+        ln.unlink(missing_ok=True)
+    shutil.rmtree(work / 'live')
+    (work / 'outside.bin').unlink()
+    (work / 'empty').rmdir()
+    gone.unlink(missing_ok=True)
+    check('the links are cleared away', binaries() == [kept], repr(binaries()))
+
     ## --root names the mirror explicitly; without either, a clear
     ## error, not a traceback.
     bare = {k: v for k, v in env.items() if k != 'GB_DATAPATH'}
@@ -550,6 +820,41 @@ def main():
     p = run('orphans', '--root', str(work / 'absent'), expect=2)
     check('a --root that is not a directory is refused',
           'not a directory' in p.stderr, p.stderr)
+
+    ## a scratch purge removes the binaries and leaves the headers:
+    ## --headers DIR lists the split headers under DIR whose binary is
+    ## gone, ignores a packed file, and says by its exit status whether
+    ## it found any (issue #305).
+    purge = work / 'purge'
+    (purge / 'sub').mkdir(parents=True)
+    tool('spike', 'n1=8', out=purge / 'a.rsf')
+    tool('spike', 'n1=8', out=purge / 'sub' / 'b.rsf')
+    tool('spike', 'n1=8', 'pack=y', out=purge / 'c.rsf')
+    p = run('orphans', '--headers', str(purge))
+    check('--headers before the purge finds nothing',
+          '0 split header(s)' in p.stdout, p.stdout)
+    gone = [b for b in binaries()
+            if b.name in ('a.rsf@', 'b.rsf@') and 'purge' in str(b)]
+    check('the two split headers have binaries under the root',
+          len(gone) == 2, repr(binaries()))
+    for b in gone:
+        b.unlink()
+    p = run('orphans', '--headers', str(purge), expect=1)
+    check('--headers after the purge lists the two split headers',
+          'missing' in p.stdout and str(purge / 'a.rsf') in p.stdout
+          and str(purge / 'sub' / 'b.rsf') in p.stdout
+          and '2 split header(s)' in p.stdout, p.stdout)
+    check('--headers ignores the packed file', 'c.rsf' not in p.stdout,
+          p.stdout)
+    p = run('orphans', '--headers', str(purge), '--json', expect=1,
+            env=bare)
+    rows = json.loads(p.stdout)
+    check('--headers --json needs no GB_DATAPATH and names both',
+          sorted(Path(r['header']).name for r in rows) == ['a.rsf', 'b.rsf'],
+          p.stdout)
+    run('orphans', '--headers', str(purge), '--remove', expect=2)
+    run('orphans', '--headers', str(work / 'absent'), expect=2)
+    shutil.rmtree(purge)
 
     ## ---- gb lineage -----------------------------------------------------
 

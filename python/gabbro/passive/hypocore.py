@@ -330,16 +330,19 @@ def biweight(r, c):
     return np.where(np.abs(u) < 1.0, (1.0 - u * u) ** 2, 0.0)
 
 
-def group_mad(vals, grp, n_grp):
-    '''per-group median and normalized MAD (1.4826 times the median absolute deviation)'''
+def group_mad(vals, grp, n_grp, mult=None):
+    '''per-group median and normalized MAD (1.4826 times the median absolute deviation), each value taken mult times'''
     order  = np.argsort(grp, kind='stable')
     g      = grp[order]
     v      = vals[order]
+    k      = None if mult is None else np.asarray(mult, int)[order]
     bounds = np.searchsorted(g, np.arange(n_grp + 1))
     out    = np.full(n_grp, np.nan)
     med    = np.full(n_grp, np.nan)
     for e in range(n_grp):
         s = v[bounds[e]:bounds[e + 1]]
+        if k is not None:
+            s = np.repeat(s, k[bounds[e]:bounds[e + 1]])
         if len(s) == 0:
             continue
         m = np.median(s)
@@ -348,14 +351,40 @@ def group_mad(vals, grp, n_grp):
     return med, out
 
 
-def misfit(resid, iev, n_ev):
-    '''median absolute residual of each event's picks [s]'''
+def misfit(resid, iev, n_ev, mult=None):
+    '''median absolute residual of each event's picks [s], each pick taken mult times'''
     out = np.full(n_ev, np.nan)
     for k in range(n_ev):
-        r = resid[iev == k]
+        if mult is None:
+            r = resid[iev == k]
+        else:
+            s = (iev == k) & (mult > 0)
+            r = np.repeat(resid[s], mult[s])
         if len(r):
             out[k] = np.median(np.abs(r))
     return out
+
+
+def boot_mult(iev, n_ev, seed):
+    '''
+    The multiplicity of each pick in one bootstrap replicate, sect. 4
+    item 9: every event's picks drawn with replacement, as many as it has,
+    by numpy's default generator seeded with seed.
+
+    Returns:
+        array: (n_picks,) int, 0 for a pick not drawn
+    '''
+    rng    = np.random.default_rng(seed)
+    order  = np.argsort(iev, kind='stable')
+    bounds = np.searchsorted(iev[order], np.arange(n_ev + 1))
+    mult   = np.zeros(len(iev), int)
+    for e in range(n_ev):
+        k = order[bounds[e]:bounds[e + 1]]
+        if len(k) == 0:
+            continue
+        draw = rng.integers(0, len(k), len(k))
+        np.add.at(mult, k[draw], 1)
+    return mult
 
 
 ## ---- absolute locations, sect. 4 ----------------------------------------
@@ -424,7 +453,7 @@ def below_fits(model, below):
              'under the ground at most')
 
 
-def locate_abs(model, picks, x0, par, n_ev):
+def locate_abs(model, picks, x0, par, n_ev, mult=None):
     '''
     Absolute locations of all events at once: weighted Gauss-Newton on
     P and S times, the origin-time shift free, biweight reweighting
@@ -440,15 +469,18 @@ def locate_abs(model, picks, x0, par, n_ev):
         x0    (array): (n_ev, 3) start positions [m], z elevation, over ground
         par   (dict):  max_iter, step_tol_m, rw_from, biweight_c, below_m, max_step_m, mad_floor
         n_ev  (int):   number of events
+        mult  (array): optional multiplicity of each pick (a bootstrap replicate), 0 drops it
 
     Returns:
         dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, void, resid, w
     '''
     below_fits(model, par['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
-    m       = np.ones(len(iev))
+    m       = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     use     = m > 0
     w0      = np.where(use, np.sqrt(m) / unc, 0.0)
+    ## the reweighting reads each drawn copy's residual over its uncertainty
+    wu      = np.where(use, 1.0 / unc, 0.0)
     pos     = np.array(x0, float).copy()
     tau     = np.zeros(n_ev)
     active  = np.ones(n_ev, bool)
@@ -474,9 +506,9 @@ def locate_abs(model, picks, x0, par, n_ev):
         finite_times(model, picks, pos, t, gx, gy, gz)
         r = tt - t - tau[iev]
         if it >= par['rw_from']:
-            med, mad = group_mad(np.where(use, w0 * r, np.nan), iev, n_ev)
+            med, mad = group_mad(wu * r, iev, n_ev, mult)
             mad = np.where(np.isfinite(mad), np.maximum(mad, mad_floor), np.inf)
-            rw  = biweight(w0 * r - np.nan_to_num(med[iev]), par['biweight_c'] * mad[iev])
+            rw  = biweight(wu * r - np.nan_to_num(med[iev]), par['biweight_c'] * mad[iev])
         w = (w0 * rw) ** 2
         ## position columns in s/km so that all four columns have comparable scale
         J = np.stack([1e3 * gx, 1e3 * gy, 1e3 * gz, np.ones_like(gx)], -1)
@@ -552,7 +584,7 @@ def locate_abs(model, picks, x0, par, n_ev):
                 conv=conv, void=void, resid=r, w=wf)
 
 
-def locate_multi(model, picks, xy, starts, par, n_ev, tol):
+def locate_multi(model, picks, xy, starts, par, n_ev, tol, mult=None):
     '''
     Absolute locations from several starts, sect. 4 item 6: per event the
     converged start of lowest misfit (median absolute residual), the
@@ -561,6 +593,7 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
 
     Args:
         starts (list): (n_ev,) start elevations [m], one array per start
+        mult  (array): optional multiplicity of each pick, as locate_abs
 
     Returns:
         dict: the chosen start's locate_abs fields, plus start (index),
@@ -568,11 +601,11 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
     '''
     P, R, C, U, runs = [], [], [], [], []
     for z in starts:
-        ab = locate_abs(model, picks, np.c_[xy, z], par, n_ev)
+        ab = locate_abs(model, picks, np.c_[xy, z], par, n_ev, mult)
         P.append(ab['pos'])
         U.append(ab['tau'])
         C.append(ab['conv'])
-        R.append(misfit(ab['resid'], picks['iev'], n_ev))
+        R.append(misfit(ab['resid'], picks['iev'], n_ev, mult))
         runs.append(ab)
     P, R, C, U = np.array(P), np.array(R), np.array(C), np.array(U)
     key  = np.where(C, R, R + 1e3)
@@ -602,14 +635,56 @@ def _resid_of(runs, ib, iev):
 
 ## ---- the double difference, sect. 5 ------------------------------------
 
-def make_pairs(pos, picks, n_ev, par):
+def grid_box(model):
+    '''
+    the first and the last node of each axis of the fields [m], as
+    (x, y, elevation), and the rounding of a float table at them
+    '''
+    blo, bhi = model.fp.box()
+    return blo, bhi, np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
+
+
+def left_out(model, pos):
+    '''
+    The events that take no part in the double difference, from where
+    they are given (sect. 5 item 4): off the grid of the fields, an x
+    or y before the first or past the last node or a depth below the
+    last node, by more than the rounding of a float table; or on the
+    grid over a column with no ground, where no depth is under the
+    ground.
+
+    Args:
+        model (Model): travel times, with the ground top
+        pos   (array): (n_ev, 3) positions as given [m], z elevation
+
+    Returns:
+        tuple: (off, void), each (n_ev,) bool
+    '''
+    blo, bhi, eps = grid_box(model)
+    off  = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
+            | (pos[:, 2] < blo[2] - eps[2]))
+    void = ~off & ~np.isfinite(model.z_top(pos[:, 0], pos[:, 1]))
+    return off, void
+
+
+def make_pairs(pos, picks, n_ev, par, out=None):
     '''
     Event pairs: each event with up to max_ngh nearest neighbours within
     max_sep that share at least min_lnk station-phase arrivals; every
-    shared arrival a differential-time row.
+    shared arrival a differential-time row. An event of out, one that
+    takes no part (left_out), is no neighbour and takes none: it is in
+    no pair, so it takes no neighbour's place and no row of it is made.
+
+    Args:
+        pos   (array): (n_ev, 3) the positions the pairs are found from [m]
+        picks (dict):  iev, ista, iph
+        n_ev  (int):   number of events
+        par   (dict):  max_sep_km, max_ngh, min_lnk
+        out   (array): optional (n_ev,) bool, the events that take no part
 
     Returns:
-        dict: pi, pj (pair events), ka, kb (pick indices of each row), rp (row to pair), n_pairs
+        dict: pi, pj (pair events), ka, kb (pick indices of each row), rp (row to pair), n_pairs, and n_out, the
+              pairs not made because one of their events takes no part
     '''
     iev, ista, iph = picks['iev'], picks['ista'], picks['iph']
     key   = ista.astype(np.int64) * 2 + iph
@@ -618,7 +693,8 @@ def make_pairs(pos, picks, n_ev, par):
         by_ev[iev[k]][int(key[k])] = k
     sep   = par['max_sep_km'] * 1e3
     D     = np.sqrt(((pos[:, None, :] - pos[None, :, :]) ** 2).sum(-1))
-    pairs = set()
+    gone  = np.zeros(n_ev, bool) if out is None else np.asarray(out, bool)
+    pairs, lost = set(), set()
     for i in range(n_ev):
         order = np.argsort(D[i])
         n_ok  = 0
@@ -629,6 +705,10 @@ def make_pairs(pos, picks, n_ev, par):
                 break
             com = by_ev[i].keys() & by_ev[j].keys()
             if len(com) < par['min_lnk']:
+                continue
+            ## a pair with an event that takes no part is not made, and is no neighbour counted
+            if gone[i] or gone[j]:
+                lost.add((min(i, j), max(i, j)))
                 continue
             pairs.add((min(i, j), max(i, j)))
             n_ok += 1
@@ -642,14 +722,76 @@ def make_pairs(pos, picks, n_ev, par):
         pi.append(i)
         pj.append(j)
     return dict(pi=np.array(pi, int), pj=np.array(pj, int), ka=np.array(ka, int),
-                kb=np.array(kb, int), rp=np.array(rp, int), n_pairs=len(pairs))
+                kb=np.array(kb, int), rp=np.array(rp, int), n_pairs=len(pairs), n_out=len(lost))
 
 
-def _normal(gc, gv, d, na, wc, lam):
+def given_pairs(path, picks):
+    '''
+    The rows of the double difference as given: float, n1 = 2
+    (pick a, pick b, indices into the picks table), one row each; a pair
+    is the two events of its rows.
+
+    Returns:
+        dict: as make_pairs
+    '''
+    f = rsf.open(path)
+    if f.axes[0].n != 2:
+        fail('pairs= must be n1 = 2 (pick a, pick b)')
+    a = np.asarray(f.array).reshape(-1, 2)
+    if not np.isfinite(a).all() or (a != np.round(a)).any():
+        fail('pairs= holds a pick index that is not a whole number')
+    ka, kb = a[:, 0].astype(np.int64), a[:, 1].astype(np.int64)
+    n_pk = len(picks['iev'])
+    if len(ka) == 0:
+        fail('pairs= holds no row')
+    if (ka < 0).any() or (kb < 0).any() or (ka >= n_pk).any() or (kb >= n_pk).any():
+        fail(f'pairs= names a pick outside the {n_pk} of the picks table')
+    ei, ej = picks['iev'][ka], picks['iev'][kb]
+    if (ei == ej).any():
+        fail('pairs= holds a row of two picks of one event')
+    if ((picks['ista'][ka] != picks['ista'][kb]) | (picks['iph'][ka] != picks['iph'][kb])).any():
+        fail('pairs= holds a row of two picks of different stations or phases')
+    pp, rp = np.unique(np.stack([np.minimum(ei, ej), np.maximum(ei, ej)], -1), axis=0, return_inverse=True)
+    return dict(pi=pp[:, 0], pj=pp[:, 1], ka=ka, kb=kb, rp=rp.ravel(), n_pairs=len(pp))
+
+
+def clusters(n, a, b):
+    '''
+    The connected clusters of n events under the links a[k] to b[k]:
+    two events are of one cluster when a chain of links joins them, and
+    an event that no link names is a cluster of one. numpy only: each
+    event takes the least label among its own and its neighbours' until
+    none changes.
+
+    Args:
+        n (int):   the events
+        a (array): one event of each link, 0 to n - 1
+        b (array): the other
+
+    Returns:
+        tuple: (the label of each event's cluster, (n,) int, 0 to the count less one in the order of each
+               cluster's first event; the count)
+    '''
+    lab = np.arange(n)
+    while True:
+        new = lab.copy()
+        np.minimum.at(new, a, lab[b])
+        np.minimum.at(new, b, lab[a])
+        new = new[new]
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    first, lab = np.unique(lab, return_inverse=True)
+    return lab.ravel(), len(first)
+
+
+def _normal(gc, gv, d, na, wc, lam, cl):
     '''
     the damped normal equations of the double difference, dense: G'G from
-    the eight entries of each row, the four constraint rows' C'C, and
-    lam^2 on the diagonal; with G'd.
+    the eight entries of each row, the constraint rows' C'C, four rows
+    for each cluster of the labels cl (clusters), and lam^2 on the
+    diagonal; with G'd. with one cluster the equations are those of
+    one tie for every event, term for term.
     '''
     nu  = 4 * na
     N   = np.zeros(nu * nu)
@@ -657,16 +799,19 @@ def _normal(gc, gv, d, na, wc, lam):
     N  += np.bincount(ii.ravel(), (gv[:, :, None] * gv[:, None, :]).ravel(), nu * nu)
     N   = N.reshape(nu, nu)
     k   = np.arange(nu)
-    N  += (wc * wc) * (k[:, None] % 4 == k[None, :] % 4)
+    ce  = cl[k // 4]
+    N  += (wc * wc) * ((k[:, None] % 4 == k[None, :] % 4) & (ce[:, None] == ce[None, :]))
     N[k, k] += lam * lam
     rhs = np.bincount(gc.ravel(), (gv * d[:, None]).ravel(), nu)
     return N, rhs
 
 
-def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
+def _solve_cg(gc, gv, d, na, wc, lam, cl, nc, tol=1e-12, maxit=20000):
     '''
     the same normal equations by conjugate gradients, matrix free, for a
-    system too large to hold dense (sect. 5 D5)
+    system too large to hold dense (sect. 5 D5): the tie's term is the
+    sum of each kind of unknown over each of the nc clusters of the
+    labels cl, given to every event of the cluster
     '''
     nu  = 4 * na
     rhs = np.bincount(gc.ravel(), (gv * d[:, None]).ravel(), nu)
@@ -674,8 +819,13 @@ def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
     def apply(v):
         gvv = (gv * v[gc]).sum(1)
         out = np.bincount(gc.ravel(), (gv * gvv[:, None]).ravel(), nu)
-        cs  = v.reshape(na, 4).sum(0)
-        out += (wc * wc) * np.tile(cs, na)
+        v4  = v.reshape(na, 4)
+        ## one cluster: the sum as it was taken for one tie, so that such a catalogue keeps its bytes
+        if nc == 1:
+            cs = np.tile(v4.sum(0), na)
+        else:
+            cs = np.stack([np.bincount(cl, v4[:, q], nc) for q in range(4)], -1)[cl].ravel()
+        out += (wc * wc) * cs
         return out + lam * lam * v
 
     diag = np.bincount(gc.ravel(), (gv * gv).ravel(), nu) + wc * wc + lam * lam
@@ -699,22 +849,45 @@ def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
     return x
 
 
-def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
+def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
     '''
     Double-difference relocation: damped least squares on catalogue
     differential times through the normal equations, four rows holding
-    the mean change of the active events at zero, the reweighting
-    schedule, and the step cap, the rule of the faces and the ground
-    rule of the absolute locations: a step is cut at a face of the
-    grid of the fields, and no event in the system leaves the grid.
-    An event given off the grid is out of the system from the start,
-    its rows without weight: it is not active and is not moved. A
-    below_m under the last node of the fields in every column is
-    refused, as in locate_abs.
+    the mean change of each cluster of the active events at zero, the
+    reweighting schedule, and the step cap, the rule of the faces and
+    the ground rule of the absolute locations: a step is cut at a face
+    of the grid of the fields, and no event in the system leaves the
+    grid.
+    The four rows are written once for each connected cluster of the
+    active events, the clusters found in each iteration from the rows
+    in use in it and counted for the last: where no row joins two
+    clusters each keeps its own mean, as it does run alone, and with
+    one cluster the equations are those of one tie for every active
+    event (issue #429). An active event with no row in use, each of
+    its rows of weight being with an event that is not active, is a
+    cluster of one: its tie holds it and it does not move.
+    An event given off the grid, or over a column with no ground, is
+    out of the system from the start, its rows without weight: it is
+    not active and is not moved. A below_m under the last node of the
+    fields in every column is refused, as in locate_abs.
+    An event relocated onto a face of the grid, or onto the ground
+    limit of its column, is held there: face and limit say which, from
+    the solution, to the rounding of a float table.
+    With mult (the multiplicity of each pick, a bootstrap replicate) a
+    row of picks a and b stands for its m_a m_b copies: it weighs
+    sqrt(m_a m_b) more and counts m_a m_b times in the median and the
+    deviation of the reweighting, 0 dropping it.
 
     Returns:
-        dict: pos, tau, active, n_dt, rms_dt, history, resid, w, off
-              (n_ev,) whether each event was given off the grid
+        dict: pos, tau, active, n_dt, rms_dt, history, resid, w; off
+              and void (n_ev,) whether each event was given off the
+              grid, or on it over a column with no ground; face and
+              limit (n_ev,) whether each active event ends on a face
+              of the grid (x, y or the last depth node), or else on
+              the ground limit of its column; n_clu, the connected
+              clusters of the active events under the rows in use at
+              the last iteration, an active event with no row in use
+              a cluster of one
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -722,21 +895,25 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     ka, kb = pairs['ka'], pairs['kb']
     ei, ej = iev[ka], iev[kb]
     dt_obs = tt[ka] - tt[kb]
-    m   = np.ones(len(iev))
+    m   = np.ones(len(iev)) if mult is None else np.asarray(mult, float)
     w0  = np.where((m[ka] > 0) & (m[kb] > 0), np.sqrt(m[ka] * m[kb]) / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
     pos = np.array(pos0, float).copy()
     tau = np.array(tau0, float).copy()
-    ## an event given off the grid of the fields, its x or y past a face or its depth below the last node by more than
-    ## the rounding of a float table, is out of the system: its rows carry no weight and it is left where it was given
-    blo, bhi = model.fp.box()
-    eps      = np.spacing(np.abs(np.r_[blo, bhi]).astype('=f4')).reshape(2, 3).max(0)
-    off      = (((pos[:, :2] < blo[:2] - eps[:2]) | (pos[:, :2] > bhi[:2] + eps[:2])).any(axis=1)
-                | (pos[:, 2] < blo[2] - eps[2]))
-    ong      = ~off
-    w0[off[ei] | off[ej]] = 0.0
-    if off.any() and not (w0 > 0).any():
-        fail(f'{int(off.sum())} of the {n_ev} events of hypo= are off the grid of ttp=, and no pair is left without one: '
+    ## an event given off the grid of the fields, or over a column of ground= with no ground, is out of the system:
+    ## the rows given of it carry no weight and it is left where it was given
+    blo, bhi, eps = grid_box(model)
+    off, void     = left_out(model, pos)
+    out           = off | void
+    ong           = ~out
+    w0[out[ei] | out[ej]] = 0.0
+    if out.any() and not (w0 > 0).any():
+        what = ' or '.join(t for t, k in (('off the grid of ttp=', off), ('over a column of ground= with no ground', void))
+                           if k.any())
+        fail(f'{int(out.sum())} of the {n_ev} events of hypo= are {what}, and no pair is left without one: '
              'nothing to relocate')
+    ## the reweighting's scale and counts, from the weights left once the events off the grid are out
+    wu  = np.where(w0 > 0, 1.0 / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
+    cnt = np.where(w0 > 0, m[ka] * m[kb], 0.0).astype(np.int64)
     ## the others are held to the grid, and a start above the ground limit is put on it
     pos[ong] = np.clip(pos[ong], blo, bhi)
     zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
@@ -750,7 +927,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
         finite_times(model, picks, pos, t, gx, gy, gz)
         r   = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
-        rw_ = w0 * r
+        rw_ = wu * r
         if it < par['iter_c6']:
             rw = (np.abs(r) <= par['cut_abs_s']).astype(float)
         else:
@@ -758,8 +935,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
             sel = (w0 > 0) & (rw > 0)
             if not sel.any():
                 fail('every differential time was cut: raise cut= or check the picks')
-            med = np.median(rw_[sel])
-            mad = max(MAD_K * np.median(np.abs(rw_[sel] - med)), par['mad_floor'])
+            v   = rw_[sel] if mult is None else np.repeat(rw_[sel], cnt[sel])
+            med = np.median(v)
+            mad = max(MAD_K * np.median(np.abs(v - med)), par['mad_floor'])
             rw  = biweight(rw_ - med, c * mad)
         w = w0 * rw
         ## events with too few rows leave the system
@@ -768,12 +946,15 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         use  = (w > 0) & act[ei] & act[ej]
         idx  = np.flatnonzero(use)
         if len(idx) == 0:
-            fail(f'no differential time survives iteration {it}: lower mindt= or raise cut=')
+            fail(f'no differential time remains after iteration {it}: lower mindt= or raise cut=')
         col = -np.ones(n_ev, int)
         col[act] = np.arange(act.sum())
         na  = int(act.sum())
         ci  = col[ei[idx]]
         cj  = col[ej[idx]]
+        ## the clusters of the active events under the pairs that have a row in use (issue #429)
+        up  = np.unique(pairs['rp'][idx])
+        cl, ncl = clusters(na, col[pairs['pi'][up]], col[pairs['pj'][up]])
         gc  = np.stack([4 * ci, 4 * ci + 1, 4 * ci + 2, 4 * ci + 3, 4 * cj, 4 * cj + 1, 4 * cj + 2, 4 * cj + 3], -1)
         a, b = ka[idx], kb[idx]
         gv  = np.stack([1e3 * gx[a], 1e3 * gy[a], 1e3 * gz[a], np.ones(len(idx)),
@@ -782,10 +963,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         wc  = par['w_con'] * np.median(w[idx])
         lam = par['damp'] * np.median(w[idx])
         if 4 * na <= par['dense_max']:
-            N, rhs = _normal(gc, gv, d, na, wc, lam)
+            N, rhs = _normal(gc, gv, d, na, wc, lam, cl)
             sol = np.linalg.solve(N, rhs)
         else:
-            sol = _solve_cg(gc, gv, d, na, wc, lam)
+            sol = _solve_cg(gc, gv, d, na, wc, lam, cl, ncl)
         dm   = sol.reshape(na, 4)
         dx   = np.zeros((n_ev, 3))
         dtau = np.zeros(n_ev)
@@ -818,11 +999,17 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
         rms = float(np.sqrt(np.sum((w[idx] * r[idx]) ** 2) / np.sum(w[idx] ** 2)))
         hist.append(dict(it=it, n_rows=int(len(idx)), n_act=na, rms_s=rms,
                          step_med_m=float(np.median(step[act])), step_max_m=float(step[act].max()),
-                         n_clamped=int(hi.sum())))
+                         n_clamped=int(hi.sum()), n_clu=ncl))
         if verbose is not None:
             verbose(hist[-1])
     t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
     finite_times(model, picks, pos, t, gx, gy, gz)
     r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
+    ## where the solution of an active event is: on a face of the grid, or else on the ground limit of its column,
+    ## which is a face where it is the last node of the fields
+    zl   = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
+    face = act & (((np.abs(pos[:, :2] - blo[:2]) <= eps[:2]) | (np.abs(pos[:, :2] - bhi[:2]) <= eps[:2])).any(axis=1)
+                  | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
+    lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off)
+                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'])

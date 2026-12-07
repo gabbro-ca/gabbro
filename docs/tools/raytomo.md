@@ -67,19 +67,20 @@ python package (numpy only); the frequencies are independent and
 are inverted by as many worker processes as the task's cpus
 (OMP_NUM_THREADS, else the cpus the process may use), each holding
 the ray operator, with the same bytes at any count. The outputs are
-named files. Float data only.
+named files. Float or double curves; double curves give every
+output but hitsout= (a count) as double. pairs= does not decide.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `curves.rsf` | one | float | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
+| `curves.rsf` | one | float or double | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `pairs=` | string | `-` | the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; must be given |
+| `pairs=` | string, file in | `-` | the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given |
 | `nx=` | int | none | cells along x; must be given; 1 or 2 is refused unless dx= or ox= is given, since the default grid takes three |
 | `ny=` | int | none | cells along y; must be given; 1 or 2 is refused unless dy= or oy= is given, since the default grid takes three |
 | `dx=` | float | the box over nx-2 | cell width, metres |
@@ -100,20 +101,24 @@ named files. Float data only.
 | `minrays=` | int | 4 | a frequency with fewer picked pairs is written as zeros |
 | `vmin=` | float | off | a floor on the output velocity, m/s |
 | `vmax=` | float | off | a ceiling on the output velocity, m/s |
-| `slowout=` | string | `-` | where to write the slowness map, s/m, the map's axes |
-| `hitsout=` | string | `-` | where to write the rays per cell, the map's axes; a cell whose slowness was set to the reference holds -(1 + rays) |
-| `resout=` | string | `-` | where to write the RMS traveltime residual per frequency: n1 = frequency, n2 = 2 (before, after) |
-| `epsout=` | string | `-` | where to write the roughness weight used per frequency: n1 = frequency |
-| `lcurveout=` | string | `-` | epsmode=lcurve: where to write the curves: n1 = 2 (log10 misfit, log10 roughness), n2 = neps, n3 = frequency |
+| `slowout=` | string, file out | `-` | where to write the slowness map, s/m, the map's axes |
+| `hitsout=` | string, file out | `-` | where to write the rays per cell, the map's axes; a cell whose slowness was set to the reference holds -(1 + rays) |
+| `resout=` | string, file out | `-` | where to write the RMS traveltime residual per frequency: n1 = frequency, n2 = 2 (before, after) |
+| `epsout=` | string, file out | `-` | where to write the roughness weight used per frequency: n1 = frequency |
+| `lcurveout=` | string, file out | `-` | epsmode=lcurve: where to write the curves: n1 = 2 (log10 misfit, log10 roughness), n2 = neps, n3 = frequency |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000**
 
 ```sh
-gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; gbspike n1=1 n2=1 mag=1000 d1=1 o1=1 | gbraytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out=map.rsf 2>/dev/null && gbdisfil map.rsf
+gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+gbspike n1=1 n2=1 mag=1000 d1=1 o1=1 |
+gbraytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 \
+    out=map.rsf &&
+gbdisfil map.rsf
 ```
 
 prints:
@@ -125,7 +130,9 @@ prints:
 **The grid must be said**
 
 ```sh
-gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; gbspike n1=1 n2=1 mag=1000 | gbraytomo pairs=pairs.rsf out=map.rsf
+gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+gbspike n1=1 n2=1 mag=1000 |
+gbraytomo pairs=pairs.rsf out=map.rsf
 ```
 
 refuses with:

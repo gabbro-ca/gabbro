@@ -34,13 +34,16 @@ concurrency:
 ## neither root nor apt), agirard-gpu (ubuntu 24.04, label ubuntu24, a
 ## workstation with both), and waveform (rhel 8.10, label rhel8, glibc
 ## 2.28 and gcc 8.5). the jobs that need no machine of their own run
-## on the label pool, which agirard-gpu and the two instances on gpu2
-## (ubuntu 24.04, a shared workstation without root, label pool only)
-## carry (the maintainer's word of 2026-12-03, when the queue on
-## agirard-gpu alone ran to hours); the slurm job and the ubuntu24
-## leg of c-core stay on agirard-gpu, which holds the one-node slurm
-## cluster and gh. the day the repository is public, every job
-## moves to github's runners with no edit here: the runs-on
+## on the label pool, which agirard-gpu and five instances on gpu2
+## carry: gpu2-1, gpu2-2 and gpu2-4 to gpu2-6 (ubuntu 24.04, a shared
+## workstation without root; the maintainer's words of 2026-12-03,
+## when the queue on agirard-gpu alone ran to hours, and of
+## 2026-12-04). the slurm job stays on agirard-gpu, which holds the
+## one-node slurm cluster and gh. the ubuntu24 leg of c-core runs on
+## agirard-gpu or on gpu2-3, a sixth instance on gpu2 registered with
+## the labels self-hosted and ubuntu24 only, so that it takes no job
+## that asks for the label Linux. the day the repository is public,
+## every job moves to github's runners with no edit here: the runs-on
 ## expressions below read github.event.repository.private, so a
 ## stranger's fork never executes on the maintainers' machines
 ## (github's own guidance on self-hosted runners and public
@@ -87,6 +90,16 @@ on:
         description: every job on github's runners, as once public
         type: boolean
         default: false
+
+## numpy's OpenBLAS starts a thread for every core, and on a runner
+## whose cores are taken those threads spin: the reference suite's
+## rayleigh test, many small dense solves, went from 10 s to no end in
+## 20 minutes under load, and legs ran into their 90-minute limit
+## (issue #434). one thread is also faster on a quiet runner. not
+## OMP_NUM_THREADS: the engine sets that from a task's Resources.cpus
+## and the suites cover it.
+env:
+  OPENBLAS_NUM_THREADS: "1"
 
 jobs:
   ## on a self-hosted runner every job's first step points TMPDIR at
@@ -158,12 +171,25 @@ jobs:
           python3 scripts/check_hardcoded_name.py --self-test
           python3 scripts/check_hardcoded_name.py
 
+      ## the sweep the Makefile runs before each suite removes only a
+      ## suite's stale folders of the user's own, never a fresh one,
+      ## a slurm step's cache or another program's (#389).
+      - name: the temp sweep removes only stale suite folders
+        run: python3 scripts/sweep_tmp.py --self-test
+
       ## the files git tracks, never a run's outputs; the self-test
       ## proves a tracked identifier still fails.
       - name: check for m8r identifiers (§7.4 gate 6)
         run: |
           python3 scripts/check_no_m8r.py --self-test
           python3 scripts/check_no_m8r.py
+
+      ## the scripts under a python older than 3.11 stop with one sentence
+      ## naming the version, not a tomllib traceback (#301): here the
+      ## guard is held with tomllib withheld; the c-core legs whose
+      ## machines carry an older python3 run the scripts under it too.
+      - name: the scripts name the python they need
+        run: python3 -B scripts/check_python_floor.py
 
       - name: check SPDX and provenance headers (§7.4 gate 2)
         run: python3 scripts/check_provenance.py
@@ -307,7 +333,8 @@ jobs:
             --from-c-library  libol
 
       ## the wrapper the rocky9 leg's steps run through, against stub
-      ## salloc, srun, squeue and scancel: each path, the fallbacks too.
+      ## salloc, srun, squeue and scancel: each path, the partitions'
+      ## order, the overflow, and each refusal to run on the runner.
       - name: the slurm step wrapper takes each path
         run: sh scripts/ci_slurm.sh self-test
 
@@ -340,15 +367,21 @@ jobs:
   ## leg waiting behind them (2026-10-09). only c-core needs to name the
   ## toolchain it is holding the code to.
   ##
-  ## the rocky9 leg's runner is wendian's login node, which ran the leg
-  ## in 26 min against 5 or 6 on the other machines, step for step the
-  ## same work. with matrix.slurm its steps go through
-  ## scripts/ci_slurm.sh: on a compute node, in one allocation, when the
-  ## runner's own environment names a partition (GB_CI_SLURM_PARTITION
-  ## and the rest, in the runner's .env file), and on the login node as
-  ## before when it does not or the cluster cannot serve in time. the
-  ## installs name bash -e and stay on the login node, which can reach
-  ## the package index. every other leg keeps the default shell.
+  ## the rocky9 leg's runner is wendian's login node, where no build or
+  ## test may run (the cluster's staff, 2026-12-04). with matrix.slurm
+  ## its steps go through scripts/ci_slurm.sh, on a compute node in one
+  ## allocation: the free partitions first (debug, then geop), compute
+  ## only when they keep the job waiting, as the runner's own .env names
+  ## them (GB_CI_SLURM_PARTITION, GB_CI_SLURM_OVERFLOW and the rest).
+  ## GB_CI_SLURM_REQUIRED, set below on that leg, makes a runner that
+  ## names no partition, or a cluster that gives no node, fail the job;
+  ## its steps never run on the login node. the checkout, the venv's
+  ## installs and the asks name bash -e and stay on the login node,
+  ## which can reach the package index; none builds or tests anything.
+  ## the leg asks for the labels rocky9 and slurm, which the wendian
+  ## runner alone carries, registered without the default labels, so no
+  ## job asking for self-hosted or Linux is ever given to it. every
+  ## other leg keeps the default shell.
   ##
   ## rhel8 is the portability gate ADR 0007's manylinux_2_28 floor
   ## actually names: glibc 2.28 and gcc 8.5, the oldest pair in the
@@ -385,7 +418,7 @@ jobs:
         {"leg": "macos",  "labels": "macos-latest",  "image": "", "soft": false, "slurm": false}]}')
         || fromJSON('{"include": [
         {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "image": "", "soft": false, "slurm": false},
-        {"leg": "rocky9",   "labels": ["self-hosted", "rocky9"],   "image": "", "soft": false, "slurm": true},
+        {"leg": "rocky9",   "labels": ["rocky9", "slurm"],         "image": "", "soft": false, "slurm": true},
         {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "image": "", "soft": false, "slurm": false},
         {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "image": "", "soft": false, "slurm": false}]}') }}
     ## an empty image runs the leg on the runner itself. the two images
@@ -393,6 +426,15 @@ jobs:
     ## hand (docs/maintaining.md, every month).
     container: ${{ matrix.image }}  # zizmor: ignore[unpinned-images] every image in the matrix is pinned by digest
     continue-on-error: ${{ matrix.soft }}
+    ## a healthy leg takes 10 to 40 minutes (rhel8 is the slowest,
+    ## and rocky9 also waits for its slurm node). a leg stopped
+    ## here means the runner has gone slow, not that a test failed:
+    ## look at the runner, then run the leg again. without the
+    ## limit such a leg runs for github's six hours and every run
+    ## queued for that runner waits behind it (issue #423).
+    timeout-minutes: 90
+    env:
+      GB_CI_SLURM_REQUIRED: ${{ matrix.slurm && '1' || '' }}
     defaults:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
@@ -451,9 +493,9 @@ jobs:
         shell: bash -e {0}
         run: sh scripts/ci_venv.sh --new numpy
 
-      ## the steps below on a compute node, where the runner offers one,
-      ## once it is seen to read this checkout and run its toolchain and
-      ## the venv's numpy; here otherwise.
+      ## the steps below on a compute node, once it is seen to read this
+      ## checkout and run its toolchain and the venv's numpy; with none
+      ## granted the job fails here, and nothing runs on the runner.
       - name: a compute node for the steps that follow
         if: matrix.slurm
         shell: bash -e {0}
@@ -471,6 +513,22 @@ jobs:
       ## the transportable path: compiler and make, nothing else.
       - name: build and test with make alone
         run: make test WERROR=1
+
+      ## macos and rocky 9 carry a python3 older than 3.11 in /usr/bin:
+      ## each script run by it stops with one sentence (#301).
+      - name: the scripts under an older python stop with one sentence
+        run: python3 -B scripts/check_python_floor.py
+
+      ## a rebuild with no change gives the same gb under both build
+      ## systems, and a finished flow stays up to date (#240): the
+      ## macos linker writes object times into gb unless the link has
+      ## ZERO_AR_DATE=1. the other legs' linkers write none.
+      - name: a rebuild with no change gives the same gb (macos)
+        if: runner.os == 'macOS'
+        run: |
+          make linkrepro
+          python3 -B tests/link/test_link_repro.py --system cmake \
+            --scratch build/scratch-linkrepro
 
       ## nothing built under either build system references or links
       ## fftw, gsl, or readline: every object, archive, and executable
@@ -562,7 +620,9 @@ jobs:
       ## against an independent numpy reference, never another
       ## implementation's committed output.
       - name: tools match their numpy references
-        run: python3 -B tests/tools/test_reference.py --build build-make
+        run: |
+          python3 -B tests/tools/test_reference.py --build build-make --self-test
+          python3 -B tests/tools/test_reference.py --build build-make
 
       ## the review's fixtures: each tool against an analytic or
       ## hand-worked answer, not a transcription of its loop.
@@ -571,6 +631,14 @@ jobs:
 
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
+
+      ## make install into a temporary prefix over a stale link, then
+      ## make uninstall (issues 267, 310); ctest above does the same
+      ## for cmake --install --prefix (issue 300). given the cmake build
+      ## too, the two trees are compared: they differ by the shared
+      ## libgb alone, which getting started names (issue 299).
+      - name: make install takes away stale links, make uninstall what it placed, and the two installs differ by the shared libgb alone
+        run: python3 -B tests/install/test_install.py --build build-make --cmake build
 
       ## each converted python-backed tool's run() against its own
       ## command line, byte for byte (ADR 0046, the amendment of
@@ -654,6 +722,13 @@ jobs:
         run: |
           python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); print(tempfile.gettempdir(), "keeps whole seconds" if os.stat(f.name).st_mtime_ns % 10**9 == 0 else "keeps times finer than a second")'
           python3 -B tests/flow/test_repro.py --build build-make
+
+      ## each tool keyed by what it is built from (#240, ADR 0076): the
+      ## tools built from a scratch copy of the tree, one tool's edit
+      ## moving its hash alone, a shared edit or a flag moving all, and
+      ## a finished flow rerunning only the edited tool's tasks.
+      - name: a tool's identity is its build hash
+        run: python3 -B tests/flow/test_tool_hash.py --scratch build-make/scratch/toolhash
 
       ## the tutorials and the guide, run as written: every block they
       ## mark, in order, each output they hold checked. the slurm
@@ -771,6 +846,7 @@ jobs:
           python3 -B tests/flow/test_map.py --build build-make
           python3 -B tests/flow/test_recovery.py --build build-make
           python3 -B tests/flow/test_repro.py --build build-make
+          python3 -B tests/flow/test_tool_hash.py --scratch build-make/scratch/toolhash
 
       - name: the tutorials and the guide run as written
         run: python3 -B tests/docs/run_tutorials.py --build build-make

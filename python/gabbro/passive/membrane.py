@@ -411,7 +411,7 @@ def run(c, *, recs=None, srcs=None, ppw=12.0, hmax=200.0, margin=500.0, xc=None,
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, tool=PROG)
         t    = sg.Tool(PROG, opt)
         pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         verb = opt.get('verbose', 'n').lower() in ('y', '1', 'true')
@@ -437,7 +437,7 @@ def main(argv):
             res = run(files[0], **kw)
         store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

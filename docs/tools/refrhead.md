@@ -58,13 +58,16 @@ fit), depth, sig_depth, v1, bins, gate_t0, gate_shift, gate_split,
 refraction; zero for a value that does not exist. stackout= writes
 S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =
 frequency). stderr says the measurement and why a depth is missing.
-Runs in the python package (numpy only). Float data only.
+Runs in the python package (numpy only). Float or double: a double
+gather or split= gives every output as double (native_double),
+computed in double throughout; fold=, splitfold= and column= are
+tables and do not decide the type.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named |
+| `gather.rsf` | one | float or double | the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named |
 
 ## Parameters
 
@@ -76,7 +79,7 @@ Runs in the python package (numpy only). Float data only.
 | `tmin=` | float | 0.5 | the earliest lag an envelope is searched at, s |
 | `tallow=` | float | 1.5 | the envelope is searched to r/vlo plus this, s |
 | `side=` | enum | pos | pos the causal lags, neg the acausal lags reversed |
-| `fold=` | string | `-` | pairs per offset bin: n1 = offsets; without it every bin is kept |
+| `fold=` | string, file in | `-` | pairs per offset bin: n1 = offsets; without it every bin is kept |
 | `minfold=` | float | 3 | the pairs a bin needs |
 | `fktaper=` | float | 0.15 | the f-k window's edge width, a fraction of the slowness |
 | `cmin=` | float | 500 | the slowest slant-stack velocity, m/s |
@@ -86,21 +89,26 @@ Runs in the python package (numpy only). Float data only.
 | `nbootc=` | int | 50 | bootstrap draws of the slant stack, on 301 velocities |
 | `seed=` | int | 0 | the bootstrap generator's seed |
 | `shift=` | float | 0.1 | the shift gate's fraction |
-| `column=` | string | `-` | the overburden for the depth: n1 = 2 (thickness m, velocity m/s), n2 = layers, the last continued |
+| `column=` | string, file in | `-` | the overburden for the depth: n1 = 2 (thickness m, velocity m/s), n2 = layers, the last continued |
 | `vfac=` | float | 1 | the column's velocities are multiplied by this (1.8 for a P refractor under a Vs column) |
-| `split=` | string | `-` | two gathers of independent halves of the virtual sources on axis 3, the gather's axes below |
-| `splitfold=` | string | `-` | their folds: n1 = offsets, n2 = 2 |
-| `stackout=` | string | `-` | where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s |
-| `beamout=` | string | `-` | where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz |
+| `split=` | string, file in | `-` | two gathers of independent halves of the virtual sources on axis 3, the gather's axes below |
+| `splitfold=` | string, file in | `-` | their folds: n1 = offsets, n2 = 2 |
+| `stackout=` | string, file out | `-` | where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s |
+| `beamout=` | string, file out | `-` | where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid**
 
 ```sh
-gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | gbrefrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out=r.rsf 2>/dev/null && gbwindow n1=1 < r.rsf | gbdisfil
+gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 \
+    result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' |
+gbrefrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 \
+    nbootc=5 out=r.rsf &&
+gbwindow n1=1 < r.rsf |
+gbdisfil
 ```
 
 prints:
@@ -112,7 +120,8 @@ prints:
 **The velocity window must be said**
 
 ```sh
-gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | gbrefrhead band=1.2,1.9 roff=3000,8000 out=r.rsf
+gbmath n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' |
+gbrefrhead band=1.2,1.9 roff=3000,8000 out=r.rsf
 ```
 
 refuses with:

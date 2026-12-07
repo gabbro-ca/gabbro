@@ -8,7 +8,7 @@ budget helper", "The tools"), `gabbro-passive/docs/specs/xcorr-v1.md`
 sect. 7 (the memory addendum of 2026-09-17) and anchor A9,
 ADR 0039
 
-Updated 2026-12-03 00:24 MST
+Updated 2026-12-03 15:12 MST
 
 Backfilled on 2026-09-26 from `docs/design/wa-dnr-memory-parallelism.md`
 and the memory addendum of `xcorr-v1.md` sect. 7.
@@ -92,3 +92,18 @@ architectures already reached, arm64 by saturating and x86-64 by a
 negative count the helper passed over. The values are read with
 `strtod`, which gives `inf` for a number past a double, where `atof` is
 undefined.
+
+## Amendment, 2026-12-03 15:12 MST: `smooth` holds its input once and draws from the budget
+
+`smooth` held its input and a working copy of it, 8 bytes a sample, and
+took no `mem=` (the outside review of 2026-12-01, issue #172). It now
+smooths each line in place, so the input is held once, 4 bytes a
+sample, with a scratch beside it of at most 40 bytes for each sample of
+the widest `rect` plus 33 kilobytes. That sum is what it holds against
+`gbcli_mem_budget`, and an input past the budget is refused in one
+line, before it is read, as `ttfield` refuses a cube. It does not
+stream: stating the memory was the smaller change, and a `rect` on an
+upper axis needs every line of that axis at once. An input that ran in
+memory before fits the default budget now: half of what it took then is
+under 70 percent of the limit, and the scratch is small beside it for
+any `rect` the earlier cost allowed.

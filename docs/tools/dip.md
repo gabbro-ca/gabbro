@@ -15,11 +15,20 @@ sample: starting from p0=, each Gauss-Newton pass linearizes the
 destruction residual in the slope, averages the update over a
 rect1= by rect2= box (clipped at the edges, agc's convention; a
 box wider than its axis is refused, as agc refuses it),
-steps by at most one sample per trace per pass, and repeats
-niter= times; the result is clipped to |p| <= pmax=. The output
+steps by at most one sample per trace, clips to |p| <= pmax=,
+and then averages the slope field itself over a triangle of the
+same half-widths, weights rect-|lag|, renormalized where the
+panel edge clips it; niter= sets the passes. The estimate is a
+smooth field and stays bounded: on clean data the loop settles
+within a few passes and more passes leave it where it is. On
+noisy data a larger box settles too, while a small one can end
+by alternating between two nearby fields: on a noisy plane wave
+rect1=10 rect2=5 settles, and the default rect1=5 rect2=1
+alternates by up to about a sample per trace at a few samples.
+With rect1=1 rect2=1 nothing is averaged. The output
 is the input's shape, in grid slope, time samples per trace,
 which is what pwd and pwsmooth read; on a clean constant-dip
-ramp one pass lands the exact answer. The last trace of a panel
+ramp one pass gives the exact answer. The last trace of a panel
 has no residual of its own and carries its neighbour's slope.
 The start must lie within about a sample per trace of the truth
 for the linearization to pull the right way, as with any local
@@ -27,33 +36,37 @@ method; p0= is where to say what you know. A start outside
 |p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.
 Axes beyond the
 second index panels. The whole input is held in memory, and the
-slope field beside it. Float data only; run dd first for
-anything else.
+slope field beside it. Float or double data, and the output keeps
+the input's type: a double input is computed and its slopes are
+carried in double between passes, where a float one stores them
+as float, as it always has. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | time on axis 1, trace on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | time on axis 1, trace on axis 2; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `rect1=` | int | 5 | update-smoothing half-width plus one on the time axis |
-| `rect2=` | int | 1 | update-smoothing half-width plus one across traces |
+| `rect1=` | int | 5 | smoothing half-width plus one on the time axis, of the update's box and the slope's triangle |
+| `rect2=` | int | 1 | smoothing half-width plus one across traces, of the update's box and the slope's triangle |
 | `niter=` | int | 5 | Gauss-Newton passes |
 | `p0=` | float | 0 | starting slope, in time samples per trace |
 | `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace; must be positive |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A ramp dipping half a sample per trace reads 0.5 everywhere**
 
 ```sh
-gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbdip rect1=2 | gbdisfil
+gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+gbdip rect1=2 |
+gbdisfil
 ```
 
 prints:

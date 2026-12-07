@@ -65,6 +65,11 @@ NUMS    = ('fmin', 'fmax', 'vmin', 'vmax', 'vfmin', 'vfmax', 'dmin', 'dmax', 'mi
 INTS    = ('nv', 'minpicks', 'nstep', 'maxiter', 'pad')
 
 
+## what ref= may be, the words of its refusals, ftan's and eikonal's
+REF_LAYOUT = ('ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), '
+              'n2 >= 2 points, or one axis of a velocity per frequency bin, unit1=Hz')
+
+
 def fail(msg):
     raise ToolError(PROG, msg)
 
@@ -72,7 +77,7 @@ def fail(msg):
 def parse_args(argv):
     '''the C front end's grammar, bound once for every python tool
     (gabbro.cliargs); the tool has no bool parameters of its own.'''
-    return cliargs.parse_args(argv, fail=fail, doc=__doc__)
+    return cliargs.parse_args(argv, fail=fail, doc=__doc__, tool=PROG)
 
 
 def getf(opt, name, default=None):
@@ -131,6 +136,18 @@ j0_zeros  = sp.j0_zeros
 def cycle_jump(f, v, r):
     '''the velocity difference of one cycle in r f / c at (f, v).'''
     return np.abs(v - 1.0 / (1.0 / (r * f) + 1.0 / v))
+
+
+def curve_pairs(vals, o1, d1):
+    '''a curve on its frequency axis, one velocity per bin as pickpanel
+    writes it, as (frequency, velocity) pairs [n, 2] in the values' own
+    type: bin k at o1 + k d1, the frequency pickpanel refout= writes,
+    and a bin of zero, outside the curve, left out (issue #358).'''
+    v  = np.asarray(vals).reshape(-1)
+    fq = o1 + d1 * np.arange(len(v))                        # [Hz]
+    on = v != 0
+    dt = v.dtype if v.dtype.kind == 'f' else np.dtype('=f8')
+    return np.column_stack([fq[on].astype(dt), v[on].astype(dt)])
 
 
 def group_delay(f, ref_f, ref_v, r):
@@ -561,7 +578,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     Args:
         vol      (str or Store): the time-domain correlation volume: lag on axis 1 [s], receivers on axis 2, masters on axis 3, blocks after
         recs     (str or Store): the station coordinates: n1 = 2 (x, y [m]), n2 = receivers
-        ref      (str or Store): the reference curve: n1 = 2 (frequency [Hz], velocity [m/s]), n2 = points
+        ref      (str or Store): the reference curve: n1 = 2 (frequency [Hz], velocity [m/s]), n2 = points; or one axis whose unit is Hz, a velocity [m/s] per frequency bin, a bin of zero left out; a point or bin that is not finite left out
         fmin     (float):        the lowest frequency picked [Hz]
         fmax     (float):        the highest frequency picked [Hz]
         vmin     (float):        the lowest phase velocity searched [m/s]
@@ -586,7 +603,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
         nstep    (int):          tier 2: steps in the geometric x-step schedule
         maxiter  (int):          tier 2: refinement passes with the reference blended toward the picks
         minpicks (int):          a pair with fewer picks is dropped
-        block    (str):          the block picked, by name from xcorr_blocks= or by index; ZZ or 0 when None
+        block    (str):          the block picked, by name from xcorr_blocks= or by index; ZZ, the only block, or 0 when None
         qfloor   (float):        drop a tier 1 pair whose mean quality is under this; off when None
         repick   (bool or str):  re-pick a column off the reference's branch on it, and move a fallback curve to the branch nearest it; a string as the command line spells it, y, 1 or true for on, n, 0 or false for off
 
@@ -680,32 +697,25 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     if not (0 <= i0 < n1):
         fail('the zero lag lies outside axis 1')
     tlast = (min(i0 + 1, n1 - i0) - 1) * dt  # [s] the last lag the fold holds
-    names = src.header.get('xcorr_blocks')
-    names = [s.strip() for s in names.split(',')] if names else None
-    blk   = ('ZZ' if names else '0') if block is None else str(block)
-    if names and blk in names:
-        ib = names.index(blk)
-    else:
-        try:
-            ib = int(blk)
-        except ValueError:
-            fail(f'block={blk} is not among {names}')
-    if not (0 <= ib < nblk):
-        fail(f'block index {ib} outside {nblk} blocks')
-    ## a rotated block named in the header has one kernel; a
-    ## block given by index, xcorr's single-component 'self',
-    ## or an unrotated one is the user's to match (ADR 0072)
-    if names and blk in names:
-        if horizontal and block is None:
+    ib, name = cp.block_of(src, block, nblk, fail)
+    ## a rotated block the header names has one kernel, whether
+    ## block= gives its name or its index (ADR 0072, amended for
+    ## issue #368); xcorr's single-component 'self', an unrotated
+    ## block, or a volume with no list is the user's to match. the only
+    ## block of a volume, read with no block=, meets its name the same
+    ## way (issue #270), so kernel=dj1 asks for block= only beside ZZ
+    if name is not None:
+        if horizontal and block is None and name == 'ZZ':
             fail('kernel=dj1 reads RR or TT: name the block with block=')
-        want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(blk)
-        if blk in ('ZR', 'RZ'):
-            fail(f'block {blk} reads with J1, which is not read yet: its sign '
+        lbl  = name if block is None or str(block) == name else f'{block} ({name})'
+        want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(name)
+        if name in ('ZR', 'RZ'):
+            fail(f'block {lbl} reads with J1, which is not read yet: its sign '
                  "follows the Rayleigh wave's ellipticity (ADR 0072)")
-        if blk in ('RT', 'TR', 'ZT', 'TZ'):
-            fail(f'block {blk} vanishes in a diffuse field; no kernel reads it')
+        if name in ('RT', 'TR', 'ZT', 'TZ'):
+            fail(f'block {lbl} vanishes in a diffuse field; no kernel reads it')
         if want is not None and want != kernel:
-            fail(f'block {blk} reads with kernel={want}, not kernel={kernel}')
+            fail(f'block {lbl} reads with kernel={want}, not kernel={kernel}')
     if horizontal and minlam < 1.5:
         log.info('kernel=dj1: the other wave type adds J0 + J2, which falls '
                  'as (kr)^-3/2, a tenth of the signal at 1.5 wavelengths; '
@@ -715,13 +725,51 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
     xy = cp.as_pairs(store.as_store(recs), 'recs', cliargs.name_of(recs), fail)
     if xy.shape[0] != n2:
         fail(f'recs= holds {xy.shape[0]} stations for {n2} receivers')
-    rc = cp.as_pairs(store.as_store(ref), 'ref', cliargs.name_of(ref), fail)
+    ## ref= is pairs, or one axis in Hz, the curve gbpickpanel writes,
+    ## read as the pairs of its bins (issue #358), as ftan and eikonal
+    ## read it. one axis with another unit or none cannot be told from
+    ## pairs written in a row, which as_pairs takes for recs=, and is
+    ## refused with what to add: a rising curve read two by two gave
+    ## (velocity, velocity) points without a word (issue #271).
+    reff  = store.as_store(ref)
+    rname = cliargs.name_of(ref)
+    shp   = list(reff.rsf_shape)
+    while len(shp) > 1 and shp[-1] == 1:
+        shp.pop()
+    if len(shp) < 2:
+        unit = reff.axes[0].unit
+        if unit != 'Hz':
+            has = f'unit1={unit}' if unit else 'no unit1'
+            fail(f'{REF_LAYOUT}; ref={rname} has one axis of {shp[0]} values and {has}, so '
+                 f'give it unit1=Hz with put if o1 and d1 place its bins in Hz')
+        if shp[0] < 2:
+            fail(REF_LAYOUT)
+        rc = curve_pairs(reff.array, reff.axes[0].o, reff.axes[0].d)
+        if len(rc) < 2:
+            fail(f'ref={rname} holds {len(rc)} of its {shp[0]} frequency bins on the curve, '
+                 f'the rest zero, where a reference needs two')
+        if len(rc) < shp[0]:
+            log.info(f'ref={rname}: {shp[0] - len(rc)} of its {shp[0]} frequency bins are '
+                     f'zero, outside the curve, and left out')
+    elif shp[0] != 2:
+        fail(f'{REF_LAYOUT}; ref={rname} has n1={shp[0]}')
+    else:
+        rc = cp.as_pairs(reff, 'ref', rname, fail)
+    ## a point whose frequency or velocity is not finite is left out and
+    ## counted, as a bin of zero is: a nan passed ref_v <= 0, and the
+    ## run ended with no curve, or at exit 0 with picks on another
+    ## branch where the reference was lost. what is left is held as
+    ## before, in the sentence ftan and eikonal say
+    fin = np.isfinite(rc).all(axis=1)
+    if not fin.all():
+        what = 'frequency bins' if len(shp) < 2 else 'points'
+        nall = shp[0]           if len(shp) < 2 else len(rc)
+        log.info(f'ref={rname}: {int((~fin).sum())} of its {nall} {what} are not finite '
+                 f'and left out')
+        rc = rc[fin]
     ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
-    if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
-        fail('ref= needs at least two points with increasing frequency')
-    if np.any(ref_v <= 0):
-        fail('ref= velocities must be positive; the group delay '
-             'divides by the reference velocity')
+    if len(ref_f) < 2 or not (np.all(np.diff(ref_f) > 0) and np.all(ref_v > 0)):
+        fail('ref= needs increasing frequencies and positive velocities')
 
     pad = n1 if pad is None else int(pad)
     if pad < n1:
@@ -746,7 +794,7 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
             r = float(np.hypot(*(xy[rr] - xy[m])))
             if r <= 0:
                 dropped += 1
-                log.info(f'pair {m} {rr} dropped: both stations sit at '
+                log.info(f'pair {m} {rr} dropped: both stations are at '
                          f'({rsf._fmt(float(xy[m][0]))}, {rsf._fmt(float(xy[m][1]))}), '
                          'a distance of zero')
                 continue
@@ -840,11 +888,11 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
             if how == 'tier 1' and nset:
                 log.info(f'pair {m} {rr} at {rsf._fmt(r)} m: {nset} '
                          f'column{"" if nset == 1 else "s"} re-picked on the '
-                         "reference's branch, the candidate having sat more than "
+                         "reference's branch, the candidate having been more than "
                          'half a cycle from it (repick=y)')
             if how == 'tier 2' and moved:
                 log.info(f'pair {m} {rr} at {rsf._fmt(r)} m: the fallback '
-                         'curve sat more than a cycle from the reference and moved '
+                         'curve was more than a cycle from the reference and moved '
                          f'{abs(moved)} zero-crossing branch{"" if abs(moved) == 1 else "es"} '
                          f'{"slower" if moved > 0 else "faster"}, half a cycle each, '
                          'to the one nearest it (repick=y)')
@@ -924,7 +972,7 @@ def main(argv):
                 if opt.get(name):
                     store.write(opt[name], res[name], history=line, pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

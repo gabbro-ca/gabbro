@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -33,7 +34,10 @@ deviation), a cell holding it where it is finite and above zero; top=
 is jointvs's layer tops (topout=), which give each cell's surface and
 the layers' depths below it; dem= the ground's elevation in metres on
 an x and y grid of the same frame (nodata= in its header, default
--9999, filled with the median). Each finite layer is carried onto the
+-9999, filled with the median of the other samples; a node beyond the
+DEM takes its nearest edge; one line on stderr counts the samples
+filled and one the nodes beyond it, and a DEM with no finite sample
+under the grid is refused). Each finite layer is carried onto the
 grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with
 smoothing rbf= (of the natural log when log=y), a gaussian of sig=
 metres (edges held), and left empty beyond maskr= of the nearest cell.
@@ -62,19 +66,23 @@ doc    = "the field: layers on axis 1, x and y on axes 2 and 3, as jointvs write
 
 [[example]]
 title   = "The layer tops must be given"
-cmd     = "{gb}spike n1=2 n2=3 n3=3 > v.rsf; {gb}volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 n3=3 > v.rsf
+{gb}volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf'''
 expect  = "volgrid: top= must be given"
 refuses = true
 
 [[param]]
 name = "top"
 type = "string"
+file = "in"
 doc  = "jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given"
 
 [[param]]
 name = "dem"
 type = "string"
-doc  = "the ground's elevation in metres on an x, y grid of the field's frame; must be given"
+file = "in"
+doc  = "the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given"
 
 [[param]]
 name = "x0"
@@ -164,9 +172,11 @@ doc     = "the spline of the natural log of the field (a positive field)"
 [[param]]
 name = "fillout"
 type = "string"
+file = "out"
 doc  = "where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty"
 
 [[param]]
 name = "surfout"
 type = "string"
+file = "out"
 doc  = "where to write the ground the columns hang from, metres"

@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -35,7 +36,11 @@ no Algorithm: line in the log at all. Per tool, this gate holds:
        headers carry, word for word;
     4. that line's "its tool.toml cites ..." names the toml's
        references by first author and year, no more and no fewer,
-       or says "no reference" when the toml has none.
+       or says "no reference" when the toml has none;
+    5. every document or C source a manual names (a name ending in .md,
+       .c or .h in a string of the tool.toml, which gb doc and the
+       tool's page print) is a file the repository tracks, so a reader
+       can follow the pointer.
 
     scripts/check_citations.py [--root DIR]
     scripts/check_citations.py --self-test   the gate fails each case it should
@@ -43,9 +48,17 @@ no Algorithm: line in the log at all. Per tool, this gate holds:
 import argparse
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:
+    ## python older than 3.11 (#301): one sentence, not a traceback
+    from platform import python_version
+    raise SystemExit(f'{__file__.rsplit("/", 1)[-1]}: needs python 3.11 or '
+                     f'newer, which carries tomllib; this is python '
+                     f'{python_version()}') from None
 from collections import Counter
 from pathlib import Path
 
@@ -72,6 +85,9 @@ UNPUBLISHED = re.compile(r"unpublished|a maintainer's program|the maintainers' p
 
 ## a tool.toml reference: its authors, then the year
 REF = re.compile(r'^(?P<auth>.*?),\s*(?P<year>\d{4})[a-z]?,')
+
+## a file named in a manual: a path or a bare name ending in .md, .c or .h
+DOC_NAME = re.compile(r'(?<![\w./-])([\w./-]*\w\.(?:md|c|h))(?![\w/-])')
 
 BULLET = re.compile(r'^- `tools/(?P<name>[^/`]+)/`: (?P<body>.*)$', re.M)
 
@@ -166,11 +182,40 @@ def in_refs(names, year, refs):
     return False
 
 
-def check_tool(root, tool, bullets):
-    '''one tool's header, toml and log line against rules 1 to 4.'''
+def strings(v):
+    '''every string a parsed toml value holds, nested or not.'''
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from strings(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from strings(x)
+
+
+def tracked_files(root):
+    '''the files git tracks under root, relative to it; every file on
+    disk when root is no git checkout (the self-test's tree).'''
+    p = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True,
+                       text=True)
+    if p.returncode == 0:
+        return set(p.stdout.splitlines())
+    return {q.relative_to(root).as_posix() for q in root.rglob('*') if q.is_file()}
+
+
+def check_tool(root, tool, bullets, tracked=None):
+    '''one tool's header, toml and log line against rules 1 to 5.'''
     where = f'tools/{tool.name}'
     with open(tool / 'tool.toml', 'rb') as fp:
         t = tomllib.load(fp)
+    if tracked is not None:
+        named = sorted({m for s in strings(t) for m in DOC_NAME.findall(s)})
+        for name in named:
+            if name not in tracked:
+                fail(where, f'the manual names {name}, which the repository '
+                            f'does not hold; point at a tracked file or say '
+                            f'the rule in words')
     refs = toml_refs(t)
     for k, ref in enumerate(refs):
         if ref is None:
@@ -245,10 +290,11 @@ def check_tree(root):
             bullets[m.group('name')] = m.group('body')
     else:
         fail('PROVENANCE.md', 'absent')
+    tracked = tracked_files(root)
     n = 0
     for toml_path in sorted(root.glob('tools/*/tool.toml')):
         n += 1
-        check_tool(root, toml_path.parent, bullets)
+        check_tool(root, toml_path.parent, bullets, tracked)
     return n
 
 
@@ -276,8 +322,9 @@ LOG = '''# Provenance log
 
 
 def self_test():
-    '''the tree as written passes, each of six breaks fails by name,
-    and an unpublished source passes without a toml reference.
+    '''the tree as written passes, each of eight breaks fails by name,
+    and an unpublished source and a document and a C file the tree
+    holds pass.
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -316,6 +363,18 @@ def self_test():
          'not in the toml Third (2005)'),
         ('a tool with no log line fails',
          run(log='# Provenance log\n'), 'has no'),
+        ('a manual naming a document the tree does not hold fails, by name',
+         run(toml=TOOL_TOML + 'description = "the rule (METHODS.md sect. 5)"\n'),
+         'names METHODS.md'),
+        ('a manual naming a document the tree holds passes',
+         run(toml=TOOL_TOML + 'description = "the rule (PROVENANCE.md)"\n'),
+         None),
+        ('a manual naming a C file the tree does not hold fails, by name',
+         run(toml=TOOL_TOML + 'description = "ported from the maintainer\'s Mfoo_disp.c"\n'),
+         'names Mfoo_disp.c'),
+        ('a manual naming a C file the tree holds passes',
+         run(toml=TOOL_TOML + 'description = "as tools/foo/main.c writes it"\n'),
+         None),
         ('a toml reference out of form fails',
          run(toml=TOOL_TOML.replace('"Someone, A., and Other, B., 1999,', '"Someone and Other (1999)')),
          'does not read'),
@@ -347,7 +406,7 @@ def main():
             print(f'FAIL {f}')
         return 1
     print(f'ok: {n} tools cite the same sources in header, tool.toml and '
-          f'PROVENANCE.md.')
+          f'PROVENANCE.md, and every file their manuals name is tracked.')
     return 0
 
 
