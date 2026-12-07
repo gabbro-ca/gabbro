@@ -1185,8 +1185,8 @@ def gen_fileparams(tools):
     '''the python table of the parameters that name a file: for each
     tool that has one, its parameters whose [[param]] carries the file
     key, and in or out. the command line of a python-backed tool holds
-    them to the same-file rule by it (gabbro.cliargs), as the C front
-    end does by the registry (issue #306).'''
+    them to the same-file rule by it (the package's cliargs), as the C
+    front end does by the registry (issue #306).'''
     out = [H.header(repo_root / f'python/{PKG_NAME}/fileparams.py',
                     'the parameters of each tool that name a file, '
                     'generated from the tool.toml files.',
