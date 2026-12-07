@@ -64,6 +64,37 @@ def translate(tool, args):
     return out
 
 
+def files_by_name(argv):
+    '''the C grammar's files named by option: -i x or input=x is the
+    input, ahead of the positionals, and -o x, output=x or out=x the
+    output. a positional naming that output again is the same file, not
+    another one'''
+    inp, out, rest = None, None, []
+    it = iter(argv)
+    for a in it:
+        if a in ('-i', '-o'):
+            v = next(it, None)
+            if v is None:
+                rest.append(a)
+            elif a == '-i':
+                inp = v
+            else:
+                out = v
+        elif a.startswith('input='):
+            inp = a[len('input='):]
+        elif a.startswith(('output=', 'out=')):
+            out = a.split('=', 1)[1]
+        else:
+            rest.append(a)
+    if out is not None:
+        rest = [a for a in rest if a != out]
+    if inp is not None:
+        rest = [inp] + rest
+    if out is not None:
+        rest.append(f'out={out}')
+    return rest
+
+
 def named_output(args):
     '''does the call name its output (every ported tool reads one input):
     --out, a second positional, or a redirect to a file?'''
@@ -89,7 +120,7 @@ def main():
         tool = argv[0]
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
-        args = translate(tool, argv[1:])
+        args = translate(tool, files_by_name(argv[1:]))
         ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
         ## here: a named output splits under it, and a pipe stays packed
         root = os.environ.get('GB_DATAPATH')
