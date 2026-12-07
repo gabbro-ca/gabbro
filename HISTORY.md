@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `18420450` (2026-12-07) tests: the check that bandpass holds a float block as float takes its two peaks on one thread
 - `91ebfa28` (2026-12-07) tests: the check that ttfield holds a float run's fields as float takes its two peaks on one thread
 - `2e6243b8` (2026-12-07) tests: a closed review script has 1800 s, so the coverage run no longer fails on e20 under a slow build
 - `95952202` (2026-12-07) ci: on a runner of github's the site build's time limit warns and does not fail the job
