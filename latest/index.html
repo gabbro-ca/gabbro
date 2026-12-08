@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="." title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+    <a href="https://gabbro.ca" title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
       
   <img src="theme/logo.png" alt="logo">
 
@@ -237,7 +237,7 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="." title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+    <a href="https://gabbro.ca" title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
       
   <img src="theme/logo.png" alt="logo">
 
@@ -326,17 +326,6 @@
     <span class="md-ellipsis">
       
         What it is
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#why-it-is-not-madagascar" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Why it is not Madagascar
       
     </span>
   </a>
@@ -1851,17 +1840,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#why-it-is-not-madagascar" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Why it is not Madagascar
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#show-me-code" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1916,15 +1894,6 @@ data first. Small command-line tools read and write RSF files and
 chain in shell pipes; a Python flow engine runs the same tools as a
 graph, on a laptop or a SLURM cluster, rebuilds only what changed,
 and records how every output was made.</p>
-<h2 id="why-it-is-not-madagascar">Why it is not Madagascar<a class="headerlink" href="#why-it-is-not-madagascar" title="Permanent link">&para;</a></h2>
-<p>It reads and writes the same RSF files, so existing data carry over,
-but it shares no code with Madagascar. It is an independent
-implementation, written from published papers and from the file
-format as observed on real files, under the Apache 2.0 licence and
-with no dependency that would put it under a copyleft one. Flows are
-plain Python rather than SCons, and whether an output is rebuilt is
-decided by the content of everything it was made from, not by file
-times.</p>
 <h2 id="show-me-code">Show me code<a class="headerlink" href="#show-me-code" title="Permanent link">&para;</a></h2>
 <p>A pipeline, checkable by hand:</p>
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbwindow<span class="w"> </span><span class="nv">f1</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">400</span><span class="w"> </span><span class="nv">j2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span><span class="se">\</span>
@@ -1950,7 +1919,7 @@ make
 </code></pre></div>
 <p><a href="install/">Install</a> has the details, and
 <a href="getting-started/">Getting started</a> takes it from there.</p>
-  <p class="gb-stamp">Built from commit <code>59ee2bb8c01d</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b25e3acad387</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
