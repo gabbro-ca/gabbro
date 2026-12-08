@@ -1,0 +1,39 @@
+# the reference suite's checks that fail against the mixed build on
+# purpose (rust/compat/check_reference.py reads this). one check name a
+# line, as the suite prints it after FAIL.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+# C reads one input and leaves a second file out with a note, where the
+# port refuses the call and names the file too many
+window a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+window -i x other last writes last as before, and other is not made
+window -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth -i x other last writes last as before, and other is not made
+smooth -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+
+# the type refusals are checked against C's wording, which says "float
+# data only" for tools that take double too
+smooth (float data only): a native_int file still gets "run dd first"
+smooth (float data only): a complex file is refused with the truth, never "run dd first"
+fft1 (float data only): a native_int file still gets "run dd first"
+fft1 (float data only): a complex file is refused with the truth, never "run dd first"
+bandpass (float or double data only): a native_int file still gets "run dd first"
+bandpass (float or double data only): a complex file is refused with the truth, never "run dd first"
+
+# smooth along axis 1 streams in the port, so a small mem= has nothing
+# to refuse
+smooth mem=9.4e-5 refuses the 108 kB input in one line that says to raise mem=
+the refusal gives the two sizes with no exponent (review U14), the need rounded up: mem=1.32e-4 below is what it names
+the refusal left nothing behind
+
+# C holds a fixed block of traces, the port sizes its blocks in bytes,
+# so a float run and a double run peak the same
+bandpass holds a float input as float: its peak memory is below the double run's by a float block

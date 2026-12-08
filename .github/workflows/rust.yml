@@ -1,18 +1,23 @@
 ## the rust spike under rust/: build, unit tests, the gb round trips
 ## (gabbro-cli/tests/roundtrip.rs) and clippy, then the python wheel
 ## built with maturin and its tests (gabbro-py/tests, which also check
-## each python function against the gb binary), on linux and windows.
-## the round trips are the cross-platform check: where a split binary
-## lands under --rsf-reldatapath and --rsf-absdatapath, a redirected
-## stdin and stdout, pipes, the same-file refusals and the cleanup after
-## a failure. on the windows runner the checkout is on D: and the home
+## each python function against the gb binary), on linux (x86-64 and
+## arm64), macos arm64 and windows. the round trips are the
+## cross-platform check: where a split binary lands under
+## --rsf-reldatapath and --rsf-absdatapath, a redirected stdin and
+## stdout, pipes, the same-file refusals and the cleanup after a
+## failure. on the windows runner the checkout is on D: and the home
 ## directory on C:, so the drive-letter branch of the datapath mirror is
-## the one exercised. a second job runs cargo deny check (rust/deny.toml):
-## advisories, licenses, bans and sources over the whole dependency tree.
+## the one exercised.
 ##
-## on github's runners. the mac leg is left out while the fork is
-## private (macos minutes bill at 10x); macos arm64 is the machine the
-## spike is developed on.
+## a second job runs tests/tools/test_reference.py against the mixed
+## build (the five ported tools through rust/compat/gb, every other tool
+## the C one), on the three platforms the C tools build on.
+## rust/compat/check_reference.py holds its failures to the departures
+## listed in rust/compat/departures.txt: a new failure fails the job, and
+## so does a listed one that starts passing. a third job runs cargo deny
+## check (rust/deny.toml): advisories, licenses, bans and sources over
+## the whole dependency tree.
 ##
 ## the toolchain is the workspace's rust-version, so this also says the
 ## declared minimum still builds.
@@ -30,10 +35,12 @@ on:
   push:
     paths:
       - 'rust/**'
+      - 'tests/tools/test_reference.py'
       - '.github/workflows/rust.yml'
   pull_request:
     paths:
       - 'rust/**'
+      - 'tests/tools/test_reference.py'
       - '.github/workflows/rust.yml'
   workflow_dispatch:
 
@@ -47,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -88,6 +95,61 @@ jobs:
           "$py" -m maturin build --release --locked -m gabbro-py/Cargo.toml -o wheels
           "$py" -m pip install --quiet --no-index --find-links wheels gabbro-rs
           "$py" -m pytest -q -rs gabbro-py/tests
+
+  reference:
+    name: reference suite (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: the toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: the C tools and the rust gb
+        run: |
+          jobs=$(getconf _NPROCESSORS_ONLN)
+          make -j"$jobs" all
+          (cd rust && cargo build --release --locked)
+
+      ## the suite's own needs; the tests that want scipy, disba or
+      ## seislib skip without them, as they do on the machines the
+      ## departures were listed on
+      - name: a venv for the suite
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet \
+            numpy==2.5.5 zarr==3.4.2 numcodecs==0.17.1 pyarrow==26.0.1
+
+      ## every tool name the C build links, pointed at the shim
+      - name: the mixed build
+        run: |
+          mixed="$RUNNER_TEMP/mixed"
+          mkdir -p "$mixed"
+          for f in build-make/gb*; do ln -sf "$PWD/rust/compat/gb" "$mixed/$(basename "$f")"; done
+          echo "MIXED=$mixed" >> "$GITHUB_ENV"
+
+      - name: test_reference.py, held to the departures
+        env:
+          GB_C: ${{ github.workspace }}/build-make/gb
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          python rust/compat/check_reference.py --build "$MIXED"
 
   deny:
     name: cargo deny
