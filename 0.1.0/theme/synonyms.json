@@ -1,0 +1,269 @@
+{
+ "crop": [
+  "window"
+ ],
+ "trim": [
+  "window"
+ ],
+ "subset": [
+  "window"
+ ],
+ "extract": [
+  "window"
+ ],
+ "slice": [
+  "window"
+ ],
+ "concatenate": [
+  "cat"
+ ],
+ "join": [
+  "cat",
+  "interleave"
+ ],
+ "merge": [
+  "cat",
+  "interleave"
+ ],
+ "transpose": [
+  "transp",
+  "rotate"
+ ],
+ "flip": [
+  "reverse"
+ ],
+ "lowpass": [
+  "bandpass",
+  "filter",
+  "smooth"
+ ],
+ "highpass": [
+  "bandpass",
+  "filter"
+ ],
+ "spectrum": [
+  "fft1",
+  "fft3",
+  "psd"
+ ],
+ "fourier": [
+  "fft1",
+  "fft3"
+ ],
+ "header": [
+  "put",
+  "in",
+  "attr",
+  "headermath"
+ ],
+ "info": [
+  "in",
+  "attr"
+ ],
+ "statistics": [
+  "attr",
+  "quantile",
+  "histogram"
+ ],
+ "plot": [
+  "grey",
+  "wiggle",
+  "graph"
+ ],
+ "image": [
+  "grey"
+ ],
+ "segy": [
+  "convert"
+ ],
+ "format": [
+  "convert",
+  "dd"
+ ],
+ "zero": [
+  "cut",
+  "mutter",
+  "threshold"
+ ],
+ "mute": [
+  "mutter",
+  "cut"
+ ],
+ "resample": [
+  "resamp",
+  "stretch"
+ ],
+ "normalize": [
+  "scale",
+  "agc",
+  "gain"
+ ],
+ "correlation": [
+  "correlate"
+ ],
+ "velocity": [
+  "velan",
+  "nmo",
+  "dix",
+  "dispersion"
+ ],
+ "tau-p": [
+  "slant"
+ ],
+ "radon": [
+  "slant"
+ ],
+ "sfadd": [
+  "add"
+ ],
+ "sfagc": [
+  "agc"
+ ],
+ "sfattr": [
+  "attr"
+ ],
+ "sfbandpass": [
+  "bandpass"
+ ],
+ "sfcat": [
+  "cat"
+ ],
+ "sfclip": [
+  "clip"
+ ],
+ "sfconvolve": [
+  "convolve"
+ ],
+ "sfcorrelate": [
+  "correlate"
+ ],
+ "sfcp": [
+  "cp"
+ ],
+ "sfcut": [
+  "cut"
+ ],
+ "sfdd": [
+  "dd"
+ ],
+ "sfdeco": [
+  "deco"
+ ],
+ "sfdip": [
+  "dip"
+ ],
+ "sfdisfil": [
+  "disfil"
+ ],
+ "sfdix": [
+  "dix"
+ ],
+ "sfenvelope": [
+  "envelope"
+ ],
+ "sffft1": [
+  "fft1"
+ ],
+ "sffft3": [
+  "fft3"
+ ],
+ "sffilter": [
+  "filter"
+ ],
+ "sfgain": [
+  "gain"
+ ],
+ "sfheadermath": [
+  "headermath"
+ ],
+ "sfhistogram": [
+  "histogram"
+ ],
+ "sfin": [
+  "in"
+ ],
+ "sfinmo": [
+  "inmo"
+ ],
+ "sfinterleave": [
+  "interleave"
+ ],
+ "sfmask": [
+  "mask"
+ ],
+ "sfmath": [
+  "math"
+ ],
+ "sfmutter": [
+  "mutter"
+ ],
+ "sfnmo": [
+  "nmo"
+ ],
+ "sfnoise": [
+  "noise"
+ ],
+ "sfpad": [
+  "pad"
+ ],
+ "sfput": [
+  "put"
+ ],
+ "sfpwd": [
+  "pwd"
+ ],
+ "sfpwsmooth": [
+  "pwsmooth"
+ ],
+ "sfquantile": [
+  "quantile"
+ ],
+ "sfresamp": [
+  "resamp"
+ ],
+ "sfreverse": [
+  "reverse"
+ ],
+ "sfrotate": [
+  "rotate"
+ ],
+ "sfscale": [
+  "scale"
+ ],
+ "sfslant": [
+  "slant"
+ ],
+ "sfsmooth": [
+  "smooth"
+ ],
+ "sfsort": [
+  "sort"
+ ],
+ "sfspike": [
+  "spike"
+ ],
+ "sfspray": [
+  "spray"
+ ],
+ "sfstack": [
+  "stack"
+ ],
+ "sfstretch": [
+  "stretch"
+ ],
+ "sfthreshold": [
+  "threshold"
+ ],
+ "sftransp": [
+  "transp"
+ ],
+ "sfvelan": [
+  "velan"
+ ],
+ "sfwavelet": [
+  "wavelet"
+ ],
+ "sfwindow": [
+  "window"
+ ]
+}

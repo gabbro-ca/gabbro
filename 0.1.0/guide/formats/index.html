@@ -1,0 +1,2851 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/0.1.0/guide/formats/">
+      
+      
+        <link rel="prev" href="../looking-at-data/">
+      
+      
+        <link rel="next" href="../data-model/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Formats: what is read and written, and bringing in data of our own - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="https://gabbro.ca" title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Formats: what is read and written, and bringing in data of our own
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="https://gabbro.ca" title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-read-and-what-is-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is read and what is not
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#seg-y-with-gbconvert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SEG-Y with gbconvert
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SEG-Y with gbconvert">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-the-data-and-the-header-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading: the data and the header table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#looking-at-headers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Looking at headers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changing-a-header-word-and-writing-seg-y-with-a-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing a header word, and writing SEG-Y with a table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#computing-with-a-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Computing with a header
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ibm-and-ieee-floats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IBM and IEEE floats
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-a-seg-y-read-what-is-not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After a SEG-Y read: what is not there yet
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="After a SEG-Y read: what is not there yet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#offsets-come-from-axis-2-not-from-a-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offsets come from axis 2, not from a header
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sorting-and-windowing-traces-by-a-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sorting and windowing traces by a header
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-read-inside-a-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same read inside a flow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sac-from-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SAC, from python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-format-gabbro-does-not-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A format gabbro does not read
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#continuous-and-passive-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Continuous and passive data
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-read-and-what-is-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is read and what is not
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#seg-y-with-gbconvert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SEG-Y with gbconvert
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SEG-Y with gbconvert">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-the-data-and-the-header-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading: the data and the header table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#looking-at-headers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Looking at headers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changing-a-header-word-and-writing-seg-y-with-a-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing a header word, and writing SEG-Y with a table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#computing-with-a-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Computing with a header
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ibm-and-ieee-floats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IBM and IEEE floats
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-a-seg-y-read-what-is-not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After a SEG-Y read: what is not there yet
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="After a SEG-Y read: what is not there yet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#offsets-come-from-axis-2-not-from-a-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offsets come from axis 2, not from a header
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sorting-and-windowing-traces-by-a-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sorting and windowing traces by a header
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-read-inside-a-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same read inside a flow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sac-from-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SAC, from python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-format-gabbro-does-not-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A format gabbro does not read
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#continuous-and-passive-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Continuous and passive data
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-05 23:34 MST</p>
+<p>This page says which file formats gabbro reads and writes, with which
+tool or python module, and which it does not read. It then walks the
+ways in: SEG-Y with its trace headers, by hand and inside a flow; SAC
+from python; and, for every other format, a reader of our own and
+<code>rsf.create</code>. It needs a built checkout
+(<a href="../../getting-started/">getting started</a>, Build) and a python 3 with
+numpy. The page makes every file it uses, and each is a few
+kilobytes.</p>
+<h2 id="what-is-read-and-what-is-not">What is read and what is not<a class="headerlink" href="#what-is-read-and-what-is-not" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>format</th>
+<th>read</th>
+<th>written</th>
+<th>with</th>
+<th>the full description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RSF (a Madagascar <code>.rsf</code> file reads as it is)</td>
+<td>yes</td>
+<td>yes</td>
+<td>every tool, and <code>gabbro.io.rsf</code> from python</td>
+<td><a href="../data-model/">the data model</a>, <a href="../../specs/rsf-v1/">the RSF specification</a></td>
+</tr>
+<tr>
+<td>SEG-Y</td>
+<td>yes</td>
+<td>yes</td>
+<td><code>gbconvert</code>, and <code>gabbro.io.segy</code></td>
+<td><a href="../../tools/convert/"><code>gbconvert</code></a>, <a href="../../specs/segy-v1/">the SEG-Y specification</a></td>
+</tr>
+<tr>
+<td>SU</td>
+<td>yes</td>
+<td>yes</td>
+<td><code>gbconvert</code>, and <code>gabbro.io.su</code></td>
+<td>the same two pages</td>
+</tr>
+<tr>
+<td>zarr, version 3</td>
+<td>yes</td>
+<td>yes</td>
+<td><code>gbconvert</code>, and <code>gabbro.io.zarr_store</code>; both need the <code>zarr</code> python package</td>
+<td><a href="../../specs/chunkstore-v1/">the chunked store</a></td>
+</tr>
+<tr>
+<td>SAC</td>
+<td>yes</td>
+<td>yes</td>
+<td>python only, <code>gabbro.io.sac</code>; there is no tool</td>
+<td><a href="#sac-from-python">SAC, from python</a> below</td>
+</tr>
+<tr>
+<td>miniSEED and SEED</td>
+<td>no</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>HDF5 and netCDF, and what is built on them (ASDF, PH5)</td>
+<td>no</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>the DAS interrogator formats</td>
+<td>no</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>SEG-D and SEG-2</td>
+<td>no</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>station metadata (StationXML, dataless SEED)</td>
+<td>no</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The first five rows are all there is. The other rows are the formats
+most often asked about, and a format this table does not name is not
+read either. For all of them the way in is a reader of our own, shown
+<a href="#a-format-gabbro-does-not-read">below</a>.</p>
+<p>The tools themselves read RSF and nothing else. SEG-Y, SU and zarr
+become RSF through <code>gbconvert</code>, which has both ends of a conversion
+named (<code>from=</code>, <code>to=</code>) and never guesses from a file name. <code>gbin</code> is
+the one other tool that takes a zarr store, to describe it.</p>
+<p>To follow along, from the root of a built checkout:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the tools</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/formats<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/formats
+</code></pre></div>
+<p><code>gbconvert</code> knows four names, and says so when asked for a fifth:</p>
+<!-- run: refuses -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>day.mseed<span class="w"> </span>day.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>convert: from=mseed is not one of rsf, segy, su, or zarr
+</code></pre></div>
+<h2 id="seg-y-with-gbconvert">SEG-Y with <code>gbconvert</code><a class="headerlink" href="#seg-y-with-gbconvert" title="Permanent link">&para;</a></h2>
+<p>We have no SEG-Y file yet, so we write one: a small gather from
+<code>gbmath</code>, six traces of 100 samples with offsets from 0.1 to 0.6 km on
+axis 2, and one call that turns it into SEG-Y.</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">tx</span><span class="o">=</span><span class="s1">'sqrt(0.04+(x2/2)^2)'</span><span class="w">                </span><span class="c1"># [s] traveltime at offset x2</span>
+<span class="nv">arg</span><span class="o">=</span><span class="s2">"(pi*25*(x1-</span><span class="nv">$tx</span><span class="s2">))^2"</span><span class="w">                </span><span class="c1"># ricker argument at 25 Hz</span>
+gbmath<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">0</span>.004<span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">6</span><span class="w"> </span><span class="nv">d2</span><span class="o">=</span><span class="m">0</span>.1<span class="w"> </span><span class="nv">o2</span><span class="o">=</span><span class="m">0</span>.1<span class="w"> </span><span class="nv">label2</span><span class="o">=</span>Offset<span class="w"> </span><span class="nv">unit2</span><span class="o">=</span>km<span class="w"> </span><span class="se">\</span>
+<span class="w">       </span><span class="nv">result</span><span class="o">=</span><span class="s2">"(1-2*</span><span class="nv">$arg</span><span class="s2">)*exp(-</span><span class="nv">$arg</span><span class="s2">)"</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>gather.rsf
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>gather.rsf<span class="w"> </span>bare.sgy
+wc<span class="w"> </span>-c<span class="w"> </span>bare.sgy
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>7440 bare.sgy
+</code></pre></div>
+<p>The file is the 3600 bytes of the two reel headers and, for each
+trace, a 240-byte header and 100 four-byte samples:
+<span class="arithmatex">\(3600 + 6 \times (240 + 400) = 7440\)</span>. With nothing else said, the
+writer writes big-endian, revision 1, IEEE floats, and builds the
+least a trace header needs: the trace number, the sample count and
+the sample interval.</p>
+<h3 id="reading-the-data-and-the-header-table">Reading: the data and the header table<a class="headerlink" href="#reading-the-data-and-the-header-table" title="Permanent link">&para;</a></h3>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segy<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>bare.sgy<span class="w"> </span>line.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
+gbin<span class="w"> </span>line.rsf<span class="w"> </span>hdr.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>convert: bare.sgy: no byte-order constant in the reel header; read as big-endian, settled by the format code (endian= overrides)
+line.rsf:
+    in="stdin"
+    esize=4 type=float form=native
+    n1=100         d1=0.004       o1=0          label1="Time" unit1="s"
+    n2=6           d2=1           o2=0          label2="Trace"
+    600 elements 2400 bytes
+hdr.rsf:
+    in="stdin"
+    esize=4 type=int form=native
+    n1=92          d1=1           o1=0          label1="Header"
+    n2=6           d2=1           o2=0          label2="Trace"
+    552 elements 2208 bytes
+</code></pre></div>
+<p>One read gives two files.</p>
+<ul>
+<li><strong>The data</strong>, <code>line.rsf</code>: samples on axis 1, the traces in file
+  order on axis 2. Its sampling comes from the reel header. Axis 2
+  is the trace number and nothing more: the offsets our gather had
+  on it are gone, because a SEG-Y file has no place for an axis, only
+  for trace headers. We come back to that below.</li>
+<li><strong>The trace headers</strong>, <code>hdr.rsf</code>, where <code>hdr=</code> put them: an int
+  file with one column of 92 header words per trace, so the words are
+  on axis 1 and the traces on axis 2, in the order of the data. Each
+  row has a name (<code>tracl</code>, <code>offset</code>, <code>sx</code>, <code>cdp</code>, ...), and the SEG-Y
+  specification lists all 92 with their bytes.</li>
+</ul>
+<p><code>hdr=</code> is not optional. A read that names no table is refused, and
+<code>hdr=none</code> is how we say that the headers are to be dropped. The named
+fields of the binary reel header go onto the data file as <code>segy_</code>
+keys, and the text header is dropped unless <code>text=</code> names a file for
+it. The first line of the output is the reader saying how it settled
+the byte order, which a file of revision 0 or 1 does not state;
+<code>endian=</code> overrides it. <code>pack=y</code> writes each output as one
+self-contained file; without it the binaries go under <code>GB_DATAPATH</code>
+(<a href="../../getting-started/">getting started</a>).</p>
+<h3 id="looking-at-headers">Looking at headers<a class="headerlink" href="#looking-at-headers" title="Permanent link">&para;</a></h3>
+<p><code>gbwindow rows=</code> picks rows of the table by name, and <code>gbdisfil</code>
+prints them, here four values to a line so that each line is a trace:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbwindow<span class="w"> </span><span class="nv">rows</span><span class="o">=</span>tracl,offset,ns,dt<span class="w"> </span>hdr.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil<span class="w"> </span><span class="nv">number</span><span class="o">=</span><span class="m">4</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>   0:             1            0          100         4000
+   4:             2            0          100         4000
+   8:             3            0          100         4000
+  12:             4            0          100         4000
+  16:             5            0          100         4000
+  20:             6            0          100         4000
+</code></pre></div>
+<p>The columns are the trace number, the offset, the sample count and
+the sample interval in microseconds. The offsets are zero: nobody set
+them. <code>gbattr</code> and <code>gbgraph</code> take the same pipe, for the range of a
+header or a plot of it.</p>
+<h3 id="changing-a-header-word-and-writing-seg-y-with-a-table">Changing a header word, and writing SEG-Y with a table<a class="headerlink" href="#changing-a-header-word-and-writing-seg-y-with-a-table" title="Permanent link">&para;</a></h3>
+<p>The table is an ordinary RSF file, so python reads and writes it like
+any other. Numpy puts the traces on its first axis and the rows on
+its second, and the row names are the header keys <code>key1</code> to <code>key92</code>.
+We set the offset of each trace to 100 m times its trace number:</p>
+<!-- run -->
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
+
+<span class="n">h</span>    <span class="o">=</span> <span class="n">rsf</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'hdr.rsf'</span><span class="p">)</span>
+<span class="n">keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">h</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'key'</span><span class="p">)}</span>
+<span class="n">row</span>  <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">[</span><span class="mi">3</span><span class="p">:])</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">keys</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+<span class="n">tab</span>  <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>                                   <span class="c1"># [trace, row]</span>
+<span class="n">tab</span><span class="p">[:,</span> <span class="n">row</span><span class="p">[</span><span class="s1">'offset'</span><span class="p">]]</span> <span class="o">=</span> <span class="mi">100</span> <span class="o">*</span> <span class="n">tab</span><span class="p">[:,</span> <span class="n">row</span><span class="p">[</span><span class="s1">'tracl'</span><span class="p">]]</span>      <span class="c1"># [m]</span>
+<span class="k">with</span> <span class="n">rsf</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s1">'hdr-off.rsf'</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">axes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'int32'</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="n">keys</span><span class="p">,</span>
+                <span class="n">pack</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">array</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">tab</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">tab</span><span class="p">[:,</span> <span class="n">row</span><span class="p">[</span><span class="s1">'offset'</span><span class="p">]])</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>[100 200 300 400 500 600]
+</code></pre></div>
+<p>Writing SEG-Y with <code>hdr=</code> puts every row of the table back on its
+bytes, and the writer finds the bytes of a row by the name of the
+row. The names must therefore be passed on, which is what <code>keys=keys</code>
+does above: <code>rsf.create</code> writes only the keys it is given, and a table
+written without <code>keys=</code> has no names. The writer takes the rows of
+such a table in the fixed order of the specification, <code>tracl</code> first,
+and says so in one line on stderr; that is right only as long as the
+rows are still in that order. A table that carries all its names may
+have its rows in any order. One that carries some names and not
+others is refused, in a sentence that names the rows without one. The
+table must be whole, all 92 rows: one that <code>gbwindow</code> cut down is
+refused.</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>line.rsf<span class="w"> </span>line.sgy<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr-off.rsf
+</code></pre></div>
+<p><code>line.sgy</code> now stands for a file somebody handed us, with a geometry
+in its headers.</p>
+<h3 id="computing-with-a-header">Computing with a header<a class="headerlink" href="#computing-with-a-header" title="Permanent link">&para;</a></h3>
+<p><code>gbheadermath</code> evaluates an expression over the rows, by name, and
+writes one value per trace. We read <code>line.sgy</code> and ask for the offset
+in kilometres:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segy<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>line.sgy<span class="w"> </span>line.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
+gbheadermath<span class="w"> </span><span class="nv">expr</span><span class="o">=</span><span class="s2">"offset/1000"</span><span class="w"> </span>hdr.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>   0:           0.1          0.2          0.3          0.4          0.5
+   5:           0.6
+</code></pre></div>
+<h3 id="ibm-and-ieee-floats">IBM and IEEE floats<a class="headerlink" href="#ibm-and-ieee-floats" title="Permanent link">&para;</a></h3>
+<p>A SEG-Y file holds its samples as IBM floats (format code 1) or as
+IEEE floats (code 5), among other codes. The reader takes both, and
+most of the integer codes, and records the code it met as
+<code>segy_format=</code> on the data. Reading IBM floats is exact. Writing them
+is not, since for some values an IBM word holds fewer digits than a
+four-byte IEEE float, so the writer writes IEEE unless the data was
+read as IBM or <code>format=1</code> asks:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>line.rsf<span class="w"> </span>ibm.sgy<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf<span class="w"> </span><span class="nv">format</span><span class="o">=</span><span class="m">1</span>
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segy<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>ibm.sgy<span class="w"> </span>ibm.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>none<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
+gbadd<span class="w"> </span><span class="nv">scale</span><span class="o">=</span><span class="m">1</span>,-1<span class="w"> </span>line.rsf<span class="w"> </span>ibm.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbattr<span class="w"> </span><span class="nv">want</span><span class="o">=</span>max
+python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">from gabbro.io import rsf</span>
+<span class="s2">for name in ('line.rsf', 'ibm.rsf'):</span>
+<span class="s2">    print(name, 'segy_format', rsf.open(name).header['segy_format'])"</span>
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>ibm.rsf<span class="w"> </span>again.sgy<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf
+cmp<span class="w"> </span>ibm.sgy<span class="w"> </span>again.sgy<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s1">'again.sgy is ibm.sgy, byte for byte'</span>
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>convert: ibm.sgy: no byte-order constant in the reel header; read as big-endian, settled by the format code (endian= overrides)
+0.000000029802322
+line.rsf segy_format 5
+ibm.rsf segy_format 1
+again.sgy is ibm.sgy, byte for byte
+</code></pre></div>
+<!-- expect: line.rsf segy_format 5 -->
+<!-- expect: ibm.rsf segy_format 1 -->
+<!-- expect: again.sgy is ibm.sgy, byte for byte -->
+
+<p>The largest difference between the IEEE and the IBM samples is
+<span class="arithmatex">\(3 \times 10^{-8}\)</span> here, on amplitudes up to 1. <code>ibm.rsf</code> remembers
+that it was read as code 1, so writing it again needs no <code>format=</code>
+and gives the first file back byte for byte.</p>
+<p>SU goes the same way with <code>from=su</code> and <code>to=su</code>: the same traces and
+the same 92-row table, no reel header, floats only. A zarr store goes
+with <code>from=zarr</code> and <code>to=zarr</code>. <a href="../../tools/convert/"><code>gbconvert</code></a>
+has an example of each.</p>
+<h2 id="after-a-seg-y-read-what-is-not-there-yet">After a SEG-Y read: what is not there yet<a class="headerlink" href="#after-a-seg-y-read-what-is-not-there-yet" title="Permanent link">&para;</a></h2>
+<p>Two things a reader coming from Madagascar will look for after this
+read are not there.</p>
+<h3 id="offsets-come-from-axis-2-not-from-a-header">Offsets come from axis 2, not from a header<a class="headerlink" href="#offsets-come-from-axis-2-not-from-a-header" title="Permanent link">&para;</a></h3>
+<p><code>gbmutter</code>, <code>gbnmo</code>, <code>gbinmo</code>, <code>gbvelan</code> and <code>gbslant</code> take the offset
+of a trace from axis 2 of the data, <code>o2</code> and <code>d2</code>. None of them takes
+a header table or a file of offsets. After a SEG-Y read axis 2 is the
+trace number, as <code>gbin</code> showed above (<code>d2=1 o2=0 label2="Trace"</code>),
+and the tools run on it as it is: the first <code>gbnmo</code> below takes the
+six traces to be at offsets 0, 1, and so on to 5. Each of the five
+says so first, in one line on stderr, whenever axis 2 is labeled
+<code>Trace</code> and has no unit, which is how the reader leaves it. The line
+changes nothing else: the tool exits 0 and writes what it would have
+written.</p>
+<p>The way that works today is to put the offsets on axis 2 ourselves,
+with <code>gbput</code>, from what the table says: <code>gbheadermath</code> printed 0.1,
+0.2, and so on, so the first offset is 0.1 km and the step is 0.1 km.
+We correct the moveout at 2 km/s both ways and take the mean of the
+traces; an event that came out flat keeps its amplitude, near 1:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbnmo<span class="w"> </span><span class="nv">v</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&lt;<span class="w"> </span>line.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbstack<span class="w"> </span><span class="nv">axis</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbattr<span class="w"> </span><span class="nv">want</span><span class="o">=</span>max
+gbput<span class="w"> </span><span class="nv">o2</span><span class="o">=</span><span class="m">0</span>.1<span class="w"> </span><span class="nv">d2</span><span class="o">=</span><span class="m">0</span>.1<span class="w"> </span><span class="nv">label2</span><span class="o">=</span>Offset<span class="w"> </span><span class="nv">unit2</span><span class="o">=</span>km<span class="w"> </span>&lt;<span class="w"> </span>line.rsf<span class="w"> </span>&gt;<span class="w"> </span>shot.rsf<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
+gbnmo<span class="w"> </span><span class="nv">v</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&lt;<span class="w"> </span>shot.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbstack<span class="w"> </span><span class="nv">axis</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbattr<span class="w"> </span><span class="nv">want</span><span class="o">=</span>max
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>nmo: axis 2 of the input is a trace number (label2="Trace", no unit2), and its o2 and d2 are taken for the offsets as they are; put the offsets on it first: gbput o2= d2= label2=Offset unit2=
+0.1563528
+0.9546316
+</code></pre></div>
+<!-- expect: nmo: axis 2 of the input is a trace number (label2="Trace", no unit2) -->
+<!-- expect: gbput o2= d2= label2=Offset unit2= -->
+<!-- expect: 0.15 -->
+<!-- expect: 0.95 -->
+
+<p>The first number is the wrong answer, and the line before it is what
+says so. The second <code>gbnmo</code> has nothing to say: <code>gbput</code> gave the axis
+its offsets and, with <code>label2=</code> and <code>unit2=</code>, their name. This
+route covers a regular spread, one origin and one step. For irregular
+offsets these five tools have no way in today; only <code>gbdispersion</code>
+takes one offset per trace from a file (<code>x=</code>), and the output of
+<code>gbheadermath</code> is such a file.</p>
+<h3 id="sorting-and-windowing-traces-by-a-header">Sorting and windowing traces by a header<a class="headerlink" href="#sorting-and-windowing-traces-by-a-header" title="Permanent link">&para;</a></h3>
+<p>There is no tool that sorts traces by a header value, keeps the
+traces whose header is in a range, or bins them by one. <code>gbsort</code> sorts
+sample values, and <code>gbwindow</code> selects traces by position. In python it is
+one index, applied to the data and to the table alike. We keep the
+offsets up to 400 m, the farthest first:</p>
+<!-- run -->
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
+
+<span class="n">d</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="n">rsf</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'line.rsf'</span><span class="p">),</span> <span class="n">rsf</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'hdr.rsf'</span><span class="p">)</span>
+<span class="n">row</span>  <span class="o">=</span> <span class="p">{</span><span class="n">v</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">[</span><span class="mi">3</span><span class="p">:])</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">h</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'key'</span><span class="p">)}</span>
+<span class="n">off</span>  <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">array</span><span class="p">[:,</span> <span class="n">row</span><span class="p">[</span><span class="s1">'offset'</span><span class="p">]]</span>                <span class="c1"># [m] one per trace</span>
+<span class="n">idx</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">off</span><span class="p">)</span>                         <span class="c1"># the farthest first</span>
+<span class="n">idx</span>  <span class="o">=</span> <span class="n">idx</span><span class="p">[</span><span class="n">off</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">400</span><span class="p">]</span>                     <span class="c1"># and none past 400 m</span>
+<span class="k">for</span> <span class="n">src</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">((</span><span class="n">d</span><span class="p">,</span> <span class="s1">'far.rsf'</span><span class="p">),</span> <span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s1">'far-hdr.rsf'</span><span class="p">)):</span>
+    <span class="n">axes</span> <span class="o">=</span> <span class="p">[</span><span class="n">src</span><span class="o">.</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">rsf</span><span class="o">.</span><span class="n">Axis</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">),</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Trace'</span><span class="p">)]</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">src</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s1">'key'</span><span class="p">,</span> <span class="s1">'segy_'</span><span class="p">))}</span>
+    <span class="k">with</span> <span class="n">rsf</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">src</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="n">keys</span><span class="p">,</span>
+                    <span class="n">pack</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+        <span class="n">w</span><span class="o">.</span><span class="n">array</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">array</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbheadermath<span class="w"> </span><span class="nv">expr</span><span class="o">=</span>offset<span class="w"> </span>far-hdr.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>   0:           400          300          200          100
+</code></pre></div>
+<h2 id="the-same-read-inside-a-flow">The same read inside a flow<a class="headerlink" href="#the-same-read-inside-a-flow" title="Permanent link">&para;</a></h2>
+<p>In a flow the read is a task, and so is everything that uses its two
+files. We give the flow a directory of its own and save this there as
+<code>flow.py</code>:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>flow<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cp<span class="w"> </span>line.sgy<span class="w"> </span>flow/<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>flow
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Task</span><span class="p">,</span> <span class="n">resolve</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">tool</span><span class="p">(</span><span class="n">resolve</span><span class="p">(</span><span class="s1">'convert'</span><span class="p">))</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">tool</span><span class="p">(</span><span class="n">resolve</span><span class="p">(</span><span class="s1">'headermath'</span><span class="p">))</span>
+    <span class="n">line</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'line'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'convert'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">'line.sgy'</span><span class="p">],</span>
+                      <span class="n">output</span><span class="o">=</span><span class="s1">'line.rsf'</span><span class="p">,</span>
+                      <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s1">'from'</span><span class="p">:</span> <span class="s1">'segy'</span><span class="p">,</span> <span class="s1">'to'</span><span class="p">:</span> <span class="s1">'rsf'</span><span class="p">,</span>
+                              <span class="s1">'hdr'</span><span class="p">:</span> <span class="s1">'hdr.rsf'</span><span class="p">}))</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'offset'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'headermath'</span><span class="p">,</span>
+               <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">output</span><span class="p">,</span> <span class="s1">'hdr.rsf'</span><span class="p">],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'offset.rsf'</span><span class="p">,</span>
+               <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s1">'expr'</span><span class="p">:</span> <span class="s1">'offset/1000'</span><span class="p">,</span> <span class="s1">'input'</span><span class="p">:</span> <span class="s1">'hdr.rsf'</span><span class="p">}))</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'nmo.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">line</span><span class="p">],</span>
+          <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">o2</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">d2</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">label2</span><span class="o">=</span><span class="s1">'Offset'</span><span class="p">,</span> <span class="n">unit2</span><span class="o">=</span><span class="s1">'km'</span><span class="p">),</span>
+                    <span class="n">T</span><span class="o">.</span><span class="n">nmo</span><span class="p">(</span><span class="n">v</span><span class="o">=</span><span class="mi">2</span><span class="p">)])</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan
+gb<span class="w"> </span>run
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>run   line    this task has not run before
+run   offset  upstream line will rebuild
+run   nmo     upstream line will rebuild
+3 of 3 task(s) would run
+local pool: 12 cpus (14 usable here, less 2 for the driver); --jobs N overrides
+3 task(s) ran, 0 up to date
+</code></pre></div>
+<!-- expect: 3 of 3 task(s) would run -->
+<!-- expect: 3 task(s) ran, 0 up to date -->
+
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbdisfil<span class="w"> </span>offset.rsf
+ls
+<span class="nb">cd</span><span class="w"> </span>..<span class="w">                                   </span><span class="c1"># back to the page's directory</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>   0:           0.1          0.2          0.3          0.4          0.5
+   5:           0.6
+flow.py
+hdr.rsf
+line.rsf
+line.rsf.prov.json
+line.sgy
+nmo.rsf
+nmo.rsf.prov.json
+offset.rsf
+offset.rsf.prov.json
+</code></pre></div>
+<ul>
+<li><strong>The read</strong> is a plain task, a <code>Task</code> with its tool registered by
+  <code>f.tool(resolve(...))</code>, and not a pipeline stage: <code>gbconvert</code> reads
+  and writes named files, never a pipe. Its output is the data. The
+  table is a second file, which the task writes because <code>hdr=</code> names
+  it. The engine keeps no record for it (there is no
+  <code>hdr.rsf.prov.json</code>), <code>gb clean</code> leaves it, and <code>gb repro</code> names it
+  as a side output it does not compare.</li>
+<li><strong>The data</strong> goes on as any file does: the <code>nmo</code> task lists the
+  read among its inputs and runs a pipeline on it.</li>
+<li><strong>The table</strong> is read by a plain task too. <code>offset</code> lists the data,
+  so that it runs after the read, and the table, so that a change to
+  the table reruns it; <code>input=</code>, which every tool has, makes
+  <code>gbheadermath</code> read the table and not the data. A pipeline stage
+  does not take <code>input=</code>, which is why <code>offset</code> is not a pipeline:
+  <code>gb plan</code> answers
+  <code>headermath: input= is a universal option the engine sets in a pipeline; list the file in inputs= instead</code>.</li>
+</ul>
+<p>One warning, a known defect (issue 232): never list a second file in
+the <code>inputs=</code> of a pipeline whose first tool reads one input, unless a
+parameter of a stage names that file, because the first stage is
+handed every input that no parameter names, takes the second one for
+its output, and overwrites it.</p>
+<h2 id="sac-from-python">SAC, from python<a class="headerlink" href="#sac-from-python" title="Permanent link">&para;</a></h2>
+<p><code>gabbro.io.sac</code> reads and writes the evenly sampled SAC time series,
+one trace per file, in either byte order, with header version 6 or 7.
+It refuses spectral, unevenly sampled and XY files. There is no
+command-line tool for it, and <code>gbconvert</code> does not know the name.
+<code>sac.read</code> returns the samples and the header values that are set, by
+their SAC names; <code>sac.write</code> takes the samples, the sample interval
+and any of those names. We write a small file, read it back, and put
+it in an RSF file:</p>
+<!-- run -->
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">gabbro.io.sac</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sac</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
+
+<span class="c1">## a small file to read: 2 Hz, 50 samples at 100 samples per second</span>
+<span class="n">t</span> <span class="o">=</span> <span class="mf">0.01</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">50</span><span class="p">)</span>                                <span class="c1"># [s]</span>
+<span class="n">sac</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s1">'N01.sac'</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">t</span><span class="p">),</span> <span class="n">delta</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+          <span class="n">kstnm</span><span class="o">=</span><span class="s1">'N01'</span><span class="p">,</span> <span class="n">kcmpnm</span><span class="o">=</span><span class="s1">'HHZ'</span><span class="p">)</span>
+
+<span class="n">tr</span>   <span class="o">=</span> <span class="n">sac</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s1">'N01.sac'</span><span class="p">)</span>
+<span class="n">axes</span> <span class="o">=</span> <span class="p">[</span><span class="n">rsf</span><span class="o">.</span><span class="n">Axis</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="n">tr</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="n">tr</span><span class="o">.</span><span class="n">header</span><span class="p">[</span><span class="s1">'delta'</span><span class="p">],</span> <span class="n">o</span><span class="o">=</span><span class="n">tr</span><span class="o">.</span><span class="n">header</span><span class="p">[</span><span class="s1">'b'</span><span class="p">],</span>
+                 <span class="n">label</span><span class="o">=</span><span class="s1">'Time'</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s1">'s'</span><span class="p">)]</span>
+<span class="n">keys</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'station'</span><span class="p">:</span> <span class="n">tr</span><span class="o">.</span><span class="n">header</span><span class="p">[</span><span class="s1">'kstnm'</span><span class="p">],</span> <span class="s1">'channel'</span><span class="p">:</span> <span class="n">tr</span><span class="o">.</span><span class="n">header</span><span class="p">[</span><span class="s1">'kcmpnm'</span><span class="p">]}</span>
+<span class="k">with</span> <span class="n">rsf</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s1">'N01.rsf'</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="n">axes</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="n">keys</span><span class="p">,</span> <span class="n">pack</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">history</span><span class="o">=</span><span class="s1">'# read from N01.sac by gabbro.io.sac'</span><span class="p">)</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">array</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">tr</span><span class="o">.</span><span class="n">data</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">tr</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">tr</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">tr</span><span class="o">.</span><span class="n">header</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">tr</span><span class="o">.</span><span class="n">header</span><span class="p">[</span><span class="s1">'delta'</span><span class="p">])</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>float32 (50,)
+['b', 'delta', 'depmax', 'depmen', 'depmin', 'e', 'iftype', 'iztype', 'kcmpnm', 'kstnm', 'leven', 'npts', 'nvhdr']
+0.01
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbin<span class="w"> </span>N01.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>N01.rsf:
+    in="stdin"
+    esize=4 type=float form=native
+    n1=50          d1=0.01        o1=0          label1="Time" unit1="s"
+    50 elements 200 bytes
+</code></pre></div>
+<p>A SAC file of header version 6 holds its sample interval as a
+four-byte float, and <code>sac.read</code> returns it as the shortest decimal
+that names that float, so the 0.01 s we wrote reads back as 0.01 and
+goes into the axis with no rounding of ours. <code>npts</code>,
+<code>e</code> and the three <code>dep</code> values are computed by the writer from the
+samples. One file is one trace: several stations become one cube when
+their arrays are put together as (stations, samples), the array of
+the next section. <code>help(gabbro.io.sac)</code> lists the header names, and
+the full description is <code>docs/specs/sac-v1.md</code> in the repository.</p>
+<h2 id="a-format-gabbro-does-not-read">A format gabbro does not read<a class="headerlink" href="#a-format-gabbro-does-not-read" title="Permanent link">&para;</a></h2>
+<p>For miniSEED, HDF5, a DAS file or anything else in the lower rows of
+the table, we read the file with a reader of our own choosing and
+hand the array to <code>rsf.create</code>. Below, a numpy array stands for what
+that reader returned: three stations of 200 samples.</p>
+<!-- run -->
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
+
+<span class="n">rng</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">200</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'float32'</span><span class="p">)</span>
+<span class="n">dt</span>   <span class="o">=</span> <span class="mf">0.01</span>                         <span class="c1"># [s] sample interval</span>
+<span class="n">t0</span>   <span class="o">=</span> <span class="s1">'2026-12-03T18:00:00Z'</span>       <span class="c1"># the first sample, UTC</span>
+
+<span class="n">axes</span> <span class="o">=</span> <span class="p">[</span><span class="n">rsf</span><span class="o">.</span><span class="n">Axis</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span> <span class="n">o</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Time'</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s1">'s'</span><span class="p">),</span>
+        <span class="n">rsf</span><span class="o">.</span><span class="n">Axis</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">o</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Station'</span><span class="p">)]</span>
+<span class="k">with</span> <span class="n">rsf</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s1">'rec.rsf'</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="n">axes</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="p">{</span><span class="s1">'epoch1'</span><span class="p">:</span> <span class="n">t0</span><span class="p">},</span> <span class="n">pack</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">history</span><span class="o">=</span><span class="s1">'# read by our own reader'</span><span class="p">)</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">array</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">data</span>
+<span class="n">f</span> <span class="o">=</span> <span class="n">rsf</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'rec.rsf'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">rsf_shape</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">epochs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>(200, 3) (3, 200) 2026-12-03T18:00:00.000000000
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbin<span class="w"> </span>rec.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>rec.rsf:
+    in="stdin"
+    esize=4 type=float form=native
+    n1=200         d1=0.01        o1=0          label1="Time" unit1="s"
+    n2=3           d2=1           o2=0          label2="Station"
+    600 elements 2400 bytes
+</code></pre></div>
+<p>What a seismic file needs in its header is all in that call:</p>
+<ul>
+<li><strong>The axes, in header order</strong>, the fastest first: time is axis 1
+  and is the <em>last</em> axis of the numpy array
+  (<a href="../axis-ordering/">axis ordering</a>).</li>
+<li><strong>For each axis</strong> the sampling interval <code>d</code>, the origin <code>o</code> (the
+  coordinate of the first sample), a label and a unit. The tools take
+  times and offsets from these.</li>
+<li><strong>The absolute time of the record</strong>, when there is one, as the key
+  <code>epoch1</code>: the UTC time at which axis 1 reads zero, written
+  <code>YYYY-MM-DDTHH:MM:SSZ</code>. <code>o1</code> stays in seconds from it, and the
+  unit of the axis must be <code>s</code>. The python reader returns it as
+  <code>f.epochs</code>, and the tools carry the key along.</li>
+<li><strong>Anything else worth keeping</strong> (a station name, a channel) as keys
+  of our own, one per value, and one <code>#</code> line of history saying where
+  the file came from.</li>
+</ul>
+<p>A program that writes the RSF file itself, without our python package,
+finds its rules in <a href="../../specs/rsf-v1/">the RSF specification</a>, in the
+section on interchange conventions: two more element types
+(<code>native_double</code>, <code>native_short</code>), the <code>epoch</code> key, a coordinate file
+for an axis that is not regular, and how to write its own metadata and
+history. That section names DASCore as a program that reads and
+writes RSF from it; we have not tested that route for this page.</p>
+<p>When the samples are already a flat binary file, there is nothing to
+read: a header written by hand, with <code>in=</code> naming the binary, makes it
+an RSF file. A file of big-endian floats takes
+<code>data_format="xdr_float"</code>, and a text file of numbers
+<code>data_format="ascii_float"</code>.</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">import numpy as np</span>
+<span class="s2">np.arange(12, dtype='float32').tofile('model.bin')"</span>
+cat<span class="w"> </span>&gt;<span class="w"> </span>model.rsf<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
+<span class="s">n1=4 d1=10 o1=0 label1="Depth" unit1="m"</span>
+<span class="s">n2=3 d2=25 o2=0 label2="Distance" unit2="m"</span>
+<span class="s">data_format="native_float" esize=4 in="model.bin"</span>
+<span class="s">EOF</span>
+gbin<span class="w"> </span>model.rsf
+gbdisfil<span class="w"> </span>model.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>model.rsf:
+    in="model.bin"
+    esize=4 type=float form=native
+    n1=4           d1=10          o1=0          label1="Depth" unit1="m"
+    n2=3           d2=25          o2=0          label2="Distance" unit2="m"
+    12 elements 48 bytes
+   0:             0            1            2            3            4
+   5:             5            6            7            8            9
+  10:            10           11
+</code></pre></div>
+<h2 id="continuous-and-passive-data">Continuous and passive data<a class="headerlink" href="#continuous-and-passive-data" title="Permanent link">&para;</a></h2>
+<p>Continuous records come in by the routes above, as one cube with time
+on axis 1 and the stations on axis 2, like <code>rec.rsf</code>. The tools that
+window, select, transform, pick and invert them are among ours
+(<code>gb list</code>). The correlator <code>gbxcorr</code>, with <code>gbhvsr</code>, <code>gbellipticity</code>
+and <code>gbarraybeam</code>, is in a separate package, <code>gabbro-passive</code>,
+which has its own build and its own manuals (<code>gbpassive doc xcorr</code>);
+<a href="../../install/">the install page</a> says where it is and how to build
+it beside this one. <code>gbxcorr</code> does not
+read time series: its inputs are windowed spectra as <code>gbfft1</code> writes
+them, one complex file per component, with frequency on axis 1, the
+receivers on axis 2 and the windows on axis 3. It never windows,
+tapers or whitens a trace, so those steps come before it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Last verified against commit <code>b25e3acad387</code>: ci passed every check on it before this page was built.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../looking-at-data/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Looking at data">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Looking at data
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../data-model/" class="md-footer__link md-footer__link--next" aria-label="Next: The data model">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                The data model
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,2541 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/0.1.0/versioning/">
+      
+      
+        <link rel="prev" href="../clean-room/">
+      
+      
+        <link rel="next" href="../maintaining/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Versioning - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../theme/site.css">
+    
+      <link rel="stylesheet" href="../theme/palette.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#versioning" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="https://gabbro.ca" title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Versioning
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="https://gabbro.ca" title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-one-number" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. One number
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-public-surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The public surface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. The public surface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 The command line
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-the-python-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 The python API
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-the-c-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 The C library
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-the-file-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 The file formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-what-each-number-means" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What each number means
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-cached-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Cached results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-deprecation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Deprecation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-not-covered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Not covered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-the-first-public-release-is-010" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. The first public release is 0.1.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. The first public release is 0.1.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-ruling-of-2026-12-03-replaced-on-2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The ruling of 2026-12-03, replaced on 2026-12-06
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-one-number" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. One number
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-public-surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The public surface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. The public surface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 The command line
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-the-python-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 The python API
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-the-c-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 The C library
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-the-file-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 The file formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-what-each-number-means" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What each number means
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-cached-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Cached results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-deprecation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Deprecation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-not-covered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Not covered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-the-first-public-release-is-010" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. The first public release is 0.1.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. The first public release is 0.1.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-ruling-of-2026-12-03-replaced-on-2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The ruling of 2026-12-03, replaced on 2026-12-06
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="versioning">Versioning<a class="headerlink" href="#versioning" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-07 01:10 MST</p>
+<p>What a gabbro release promises, and what each part of its version
+number says about the release before it. gabbro follows Semantic
+Versioning 2.0.0 (<a href="https://semver.org">https://semver.org</a>): a version is
+MAJOR.MINOR.PATCH. The first public release is 0.1.0. From 1.0.0 on,
+the public surface of sect. 2 changes only as sect. 3 allows; until
+then a minor release (0.2.0, 0.3.0) may change it, and the changelog,
+the release's entry in <code>HISTORY.md</code>, names every such change. Sect. 8
+records how that was ruled, what 1.0 is, and what a reader of 0.1.0
+should know.</p>
+<p>Ruled by the maintainer on 2026-11-06 (one version number, the core
+only, and the recommendations of the phase 10 plan); this page is the
+statement, and <code>docs/phase-10-handoff.md</code> sect. 3.1 item 1 the brief.</p>
+<h2 id="1-one-number">1. One number<a class="headerlink" href="#1-one-number" title="Permanent link">&para;</a></h2>
+<p>One version numbers the <code>gb</code> command line, the <code>gabbro</code> python
+package and <code>libgb</code> together. It is <code>GB_VERSION</code> in the public
+header <code>&lt;gb/version.h&gt;</code> (<code>src/libgb/include/gb/version.h</code>), beside
+<code>GB_VERSION_MAJOR</code>, <code>GB_VERSION_MINOR</code> and <code>GB_VERSION_PATCH</code>, which a
+C program compares at compile time; <code>CMakeLists.txt</code> and
+<code>python/gabbro/__init__.py</code> carry copies, and
+<code>scripts/check_version.py</code> fails ci when a copy or one of the three
+numbers drifts. <code>gb --version</code> and <code>gabbro.__version__</code> print it. The
+cmake build makes a shared <code>libgb</code> beside the static one, and its
+soname carries the major, as <code>src/libgb/CMakeLists.txt</code> sets it;
+<code>cmake --install</code> places it, <code>make install</code> does not.</p>
+<p>The formats keep numbers of their own: the tool schema
+<code>gabbro.tool/1</code>, the provenance sidecar <code>gabbro.prov/1</code>, and the RSF
+conventions of <code>docs/specs/rsf-v1.md</code>. A change that would give one of
+them a new number (<code>gabbro.tool/2</code>, <code>gabbro.prov/2</code>) is a gabbro
+major.</p>
+<h2 id="2-the-public-surface">2. The public surface<a class="headerlink" href="#2-the-public-surface" title="Permanent link">&para;</a></h2>
+<p>Four surfaces are covered. Anything not named here is not (sect. 7).
+The promise on them holds from 1.0.0 on. Until then they are the
+surfaces whose changes a release names in the changelog (sect. 3).</p>
+<h3 id="21-the-command-line">2.1 The command line<a class="headerlink" href="#21-the-command-line" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The tools in the registry (<code>gb list</code>), and for each one what its
+  <code>tool.toml</code> declares: its name, its parameters (name, type,
+  default), and the inputs it takes. <code>--describe</code> prints the same,
+  in the form <code>docs/specs/gabbro-tool-1.md</code> specifies.</li>
+<li>The parameters every tool takes, declared once in
+  <code>src/cli/universal.toml</code> (<code>input=</code>, <code>output=</code>, <code>--help</code>,
+  <code>--version</code>, <code>--describe</code> and the rest).</li>
+<li>The <code>gb</code> verbs and their arguments: <code>list</code>, <code>doc</code>, <code>find</code>, and the
+  flow verbs <code>plan</code>, <code>why</code>, <code>run</code>, <code>clean</code>, <code>status</code>, <code>cancel</code>,
+  <code>resources</code>, <code>lineage</code>, <code>orphans</code> and <code>repro</code>. An option of a flow
+  verb is its full name: the start of one (<code>--rem</code> for <code>--remove</code>) is
+  refused, so that an option added later cannot change what a call
+  already written means.</li>
+<li>Whether a call succeeds or fails, as its exit status reports it.</li>
+</ul>
+<h3 id="22-the-python-api">2.2 The python API<a class="headerlink" href="#22-the-python-api" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>gabbro</code>: the names in its <code>__all__</code> (<code>open</code>, <code>create</code>, <code>Axis</code>,
+  <code>RsfError</code>, <code>ToolError</code>, <code>__version__</code>). <code>ToolError</code>, the exception
+  the tools' functions raise, is kept even though those functions are
+  provisional (sect. 7).</li>
+<li><code>gabbro.io</code>: the modules in its <code>__all__</code>, and in each the names the
+  python API page documents (<code>docs/api/python.md</code>).</li>
+<li><code>gabbro.flow</code>: the names in its <code>__all__</code>.</li>
+<li><code>gabbro.plot</code>: <code>grey</code>, <code>wiggle</code> and <code>graph</code>.</li>
+<li><code>gabbro.tools</code>: one function per registry tool, generated from its
+  <code>tool.toml</code>, so it changes exactly when the tool's command line
+  does (sect. 2.1).</li>
+</ul>
+<p>A covered name keeps existing and its call keeps working: its
+positional parameters keep their order, its keyword parameters keep
+their names, and what it returns keeps its type.</p>
+<h3 id="23-the-c-library">2.3 The C library<a class="headerlink" href="#23-the-c-library" title="Permanent link">&para;</a></h3>
+<p>The functions, types and constants that <code>libgb</code>'s public headers
+declare, <code>&lt;gb/error.h&gt;</code>, <code>&lt;gb/file.h&gt;</code> and <code>&lt;gb/version.h&gt;</code>
+(<code>docs/api/c.md</code> prints them). Within a major, a program compiled
+against 1.x builds against any later 1.y unchanged (the API), and one
+linked against the shared library runs against any later 1.y (the
+ABI).</p>
+<ul>
+<li><strong>The functions</strong> are those <code>src/libgb/libgb.sym</code> lists, one per
+  line, each with the <code>gb_</code> prefix. The shared library exports them
+  and nothing else; the static library also carries the internals the
+  tools use, every one of them prefixed (the vendored fft's entry
+  points are renamed by the build), so a program that links it meets
+  no clash.</li>
+<li><strong>Opaque:</strong> <code>gb_file</code>, held only through a pointer; its contents may
+  change in any release.</li>
+<li><strong>Public, their layouts fixed for a major:</strong> <code>gb_axis</code>,
+  <code>gb_complex</code> and <code>gb_error</code>, with <code>GB_MAX_DIM</code> and <code>GB_ERR_MSG_MAX</code>.</li>
+<li><strong>Enums</strong> (<code>gb_code</code>, <code>gb_format</code>, <code>gb_whence</code>, <code>gb_layout</code>) keep
+  the values they state; a new one takes the next number, in a minor.</li>
+</ul>
+<p><code>scripts/check_abi.py</code> holds the list to the headers in the policy
+gates, and both libraries to the list after every build in ci.</p>
+<h3 id="24-the-file-formats">2.4 The file formats<a class="headerlink" href="#24-the-file-formats" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>RSF</strong>, as <code>docs/specs/rsf-v1.md</code> specifies it: what gabbro writes
+  stays readable by a reader written from that document, and what
+  gabbro read it keeps reading.</li>
+<li><strong>The interchange conventions</strong> of <code>rsf-v1.md</code> (the section of that
+  name: the two added data formats, <code>epoch&lt;i&gt;</code>, <code>coord&lt;i&gt;</code>, and the
+  metadata of another program). DASCore reads and writes them from
+  that section alone, so within 1.x they only grow: a key or a format
+  may be added, none is removed or given a new meaning. A change that
+  would break a reader written from <code>rsf-v1.md</code> is a major.</li>
+<li><strong>The provenance sidecar</strong> (<code>.prov.json</code>), as
+  <code>docs/specs/gabbro-prov-1.md</code> specifies it, and <strong>the tool schema</strong>,
+  as <code>docs/specs/gabbro-tool-1.md</code> does: a release may add a field,
+  never remove or retype one. Anything more is a new schema number,
+  and so a major (sect. 1).</li>
+</ul>
+<h2 id="3-what-each-number-means">3. What each number means<a class="headerlink" href="#3-what-each-number-means" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>patch</th>
+<th>minor</th>
+<th>major</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>command line</td>
+<td>fixes</td>
+<td>a new tool, verb or parameter; a new optional input</td>
+<td>a tool, verb or parameter removed or renamed; a parameter's type or default changed</td>
+</tr>
+<tr>
+<td>python</td>
+<td>fixes</td>
+<td>a new name; a new keyword parameter with a default that keeps the old behaviour</td>
+<td>a covered name removed or renamed; a parameter removed, renamed or reordered; a return type changed</td>
+</tr>
+<tr>
+<td>C</td>
+<td>fixes</td>
+<td>a new function, type or constant</td>
+<td>a symbol removed; a signature changed; the layout of a struct that is not opaque changed</td>
+</tr>
+<tr>
+<td>formats</td>
+<td>fixes</td>
+<td>a new key, field or data format</td>
+<td>a key, field or format removed or given a new meaning; a schema number bumped</td>
+</tr>
+<tr>
+<td>results</td>
+<td>a fix that brings a tool's output to its documented behaviour (sect. 4)</td>
+<td></td>
+<td>a deliberate change to a default, or to what a tool computes</td>
+</tr>
+<tr>
+<td>cached results</td>
+<td></td>
+<td>an <code>ENGINE_VERSION</code> bump (sect. 5)</td>
+<td></td>
+</tr>
+<tr>
+<td>deprecations</td>
+<td></td>
+<td>a warning added (sect. 6)</td>
+<td>the deprecated name removed</td>
+</tr>
+<tr>
+<td>python versions</td>
+<td></td>
+<td>one dropped, on the schedule of sect. 7</td>
+<td></td>
+</tr>
+<tr>
+<td>platforms</td>
+<td></td>
+<td>one added</td>
+<td>one of ADR 0007's dropped</td>
+</tr>
+</tbody>
+</table>
+<p>A release takes the highest number any of its changes needs.</p>
+<p>The table holds from 1.0.0 on. Until then the major is 0, which in
+Semantic Versioning says that the public surface may still change:
+what the table calls a major may come in a minor release (0.1.z to
+0.2.0), and the changelog, the release's entry in <code>HISTORY.md</code>, names
+each such change. Anything else raises the patch or the minor as the
+table says.</p>
+<h2 id="4-results">4. Results<a class="headerlink" href="#4-results" title="Permanent link">&para;</a></h2>
+<p>A tool's output is not promised bit-identical from release to release:
+compilers, platforms and the order of a sum all move the last bits
+(<code>PLAN.md</code> sect. 5.5, numerical parity and not bit parity). What is
+promised is what the tool's manual says it computes, held to an
+independent reference in the test suite.</p>
+<ul>
+<li>A bug fix that brings a tool's output to its documented behaviour is
+  a patch, even when the numbers move, and <code>HISTORY.md</code> records it.</li>
+<li>A deliberate change to a default, or to what a tool computes, is a
+  major, even when it is an improvement.</li>
+</ul>
+<h2 id="5-cached-results">5. Cached results<a class="headerlink" href="#5-cached-results" title="Permanent link">&para;</a></h2>
+<p><code>ENGINE_VERSION</code> (<code>python/gabbro/flow/keys.py</code>) is part of every task
+key the flow engine computes. Raising it makes every cached result
+miss, so every task reruns once; no result is ever wrong because of
+it. It may be raised in a minor release, and the release notes say so,
+since the first run after an upgrade then takes as long as the first
+run ever did.</p>
+<h2 id="6-deprecation">6. Deprecation<a class="headerlink" href="#6-deprecation" title="Permanent link">&para;</a></h2>
+<p>This section holds from 1.0.0 on. Before it a minor release may remove
+or rename a name of the public surface, and its entry in <code>HISTORY.md</code>
+names each one (sect. 8).</p>
+<p>Nothing on the public surface is removed without a release of warning.</p>
+<ol>
+<li>A deprecation is made in a minor release, and warns where it is
+   used: a python <code>DeprecationWarning</code>, a line on stderr from the
+   tool, or a comment in the C header. The warning names the
+   replacement, if there is one.</li>
+<li><code>HISTORY.md</code> records the deprecation, and the release notes carry
+   it.</li>
+<li>The deprecated name is removed only at the next major, and only
+   when at least one released minor has carried the warning.</li>
+</ol>
+<h2 id="7-not-covered">7. Not covered<a class="headerlink" href="#7-not-covered" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Text meant for people</strong>: the wording of <code>--help</code>, <code>gb list</code>,
+  <code>gb doc</code>, the manuals and the error messages, and how a plot looks.
+  A script that parses any of them should read <code>--describe</code> or the
+  exit status instead.</li>
+<li><strong>Python names not listed in sect. 2.2</strong>: any name with a leading
+  underscore, and any module not named there, <code>gabbro.passive</code> among
+  them. <code>run()</code> of each python-backed tool, which <a href="../api/python/">the python
+  API</a> documents under "Tools as functions", is
+  provisional with it. A python-backed tool is a function first since
+  ADR 0046's amendment of 2026-12-01, and the arguments of its <code>run()</code>
+  follow the tool's page, but what <code>run()</code> returns, one store or the
+  outputs by name, may still change, as <code>rayleigh</code>'s did when it
+  gained <code>kernelout=</code>. A later release covers these functions; until
+  then a release keeps each tool's command line (sect. 2.1).</li>
+<li><strong>The other repositories.</strong> This page covers the core.
+  <code>gabbro-passive</code> and the phase 11 siblings adopt it by reference
+  when they reach their own 1.0.</li>
+<li><strong>Python versions.</strong> gabbro follows the scientific python community's
+  support window (SPEC 0, <a href="https://scientific-python.org/specs/spec-0000/">https://scientific-python.org/specs/spec-0000/</a>):
+  a python version may be dropped in a minor release once that window
+  has passed it.</li>
+<li><strong>Platforms beyond ADR 0007's three</strong> (<code>manylinux_2_28</code> x86-64 and
+  aarch64, macOS arm64). Building elsewhere may work and is not
+  promised; dropping one of the three needs a major.</li>
+</ul>
+<p><em>Ruled 2026-12-05 by the maintainer (recorded 2026-12-05 17:41 MST),
+issue #307: <code>run()</code> of the python-backed tools of <code>gabbro.passive</code> is
+provisional and not part of the promise of 1.0.0, for the reason the
+second item above gives; sect. 2.2 lists <code>ToolError</code> with the other
+names of the package's <code>__all__</code>.</em></p>
+<h2 id="8-the-first-public-release-is-010">8. The first public release is 0.1.0<a class="headerlink" href="#8-the-first-public-release-is-010" title="Permanent link">&para;</a></h2>
+<p><em>Amended 2026-12-06 23:20 MST, the maintainer's ruling of 2026-12-06,
+shortly after 23:00 MST, which replaces the ruling of 2026-12-03
+recorded below.</em> The first public release is 0.1.0, in his words "set
+release number to 0.1". The number was ruled three times: 0.1.0 on
+2026-11-29, 1.0.0 on 2026-12-03, and 0.1.0 again on 2026-12-06.</p>
+<ul>
+<li>Until 1.0.0 the public surface of sect. 2 may change in a minor
+  release, and the changelog names each such change (sect. 3). From
+  1.0.0 on the promise of sect. 2 and sect. 3 holds.</li>
+<li>1.0 is the release of the Seismica paper, with the Rust core and
+  the redesign of the tools.</li>
+<li>What the records of before 2026-12-06 call 1.1 is 0.2.0, and what
+  they call 2.0 is 1.0.</li>
+<li>The five conditions of issue #99 stay as the record below gives
+  them, and the three it names as not met are for a reader of 0.1.0
+  to know, as they were for a reader of 1.0.0.</li>
+</ul>
+<p>The entry of each release in <code>HISTORY.md</code> names the defects known and
+not fixed on its day.</p>
+<h3 id="the-ruling-of-2026-12-03-replaced-on-2026-12-06">The ruling of 2026-12-03, replaced on 2026-12-06<a class="headerlink" href="#the-ruling-of-2026-12-03-replaced-on-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>This is the record of what was ruled then, kept as it was written.</p>
+<p>Ruled by the maintainer on 2026-12-03: the first public release is
+1.0.0, and this page's promise holds from it.</p>
+<p>He had ruled on 2026-11-29 that it would be 0.1.0, a release that
+promised nothing, with 1.0.0 to follow on five conditions (issue #99
+keeps them): every tool family audited once and every finding of a
+wrong result closed; the rulings that change a tool's behaviour made
+and merged; three people outside the project through a real workflow
+from a public release; two public releases in a row with no breaking
+change; and the Kilauea workflow rerun end to end on a tagged
+release. On that day 20 of the 88 tools were two weeks old, and the
+first audit of one family of tools had found four that gave wrong
+numbers.</p>
+<p>Two things on this page are why he ruled again:</p>
+<ul>
+<li>By sect. 3 and sect. 4, a fix that brings a tool's output to its
+  documented behaviour is a patch, even when the numbers move. What
+  the audits still find is therefore fixed in a 1.0.z, and no major
+  is spent on it.</li>
+<li>A deliberate change to a default, or to what a tool computes, is a
+  major, and so is a tool, a parameter or a function of <code>libgb</code>
+  removed or renamed. He is ready to make one when it is needed, and
+  a new core written in Rust (issue #188) is ruled to be the work of
+  2.0.</li>
+</ul>
+<p>The conditions were not all met on the day, and a reader of 1.0.0
+should know which:</p>
+<ul>
+<li>the audit of the tool families (issue #79) was not finished, so a
+  tool that no audit has reached may still hold a wrong result;</li>
+<li>no one outside the project had yet run a workflow from a public
+  release;</li>
+<li>the Kilauea workflow did not yet rerun end to end.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Last verified against commit <code>b25e3acad387</code>: ci passed every check on it before this page was built.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../clean-room/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Clean-room contribution policy">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Clean-room contribution policy
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../maintaining/" class="md-footer__link md-footer__link--next" aria-label="Next: Maintaining">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Maintaining
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../theme/tool-index.js"></script>
+      
+        <script src="../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
