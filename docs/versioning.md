@@ -1,6 +1,6 @@
 # Versioning
 
-Updated 2026-12-06 23:20 MST
+Updated 2026-12-07 01:10 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. gabbro follows Semantic
@@ -166,9 +166,13 @@ run ever did.
 
 ## 6. Deprecation
 
+This section holds from 1.0.0 on. Before it a minor release may remove
+or rename a name of the public surface, and its entry in `HISTORY.md`
+names each one (sect. 8).
+
 Nothing on the public surface is removed without a release of warning.
 
-1. A deprecation lands in a minor release, and warns where it is
+1. A deprecation is made in a minor release, and warns where it is
    used: a python `DeprecationWarning`, a line on stderr from the
    tool, or a comment in the C header. The warning names the
    replacement, if there is one.

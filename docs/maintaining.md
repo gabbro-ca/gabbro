@@ -154,9 +154,10 @@ name twice, so a bad release is followed by a new patch number.
 - **Turning them off.** Both stop when the repository variable
   `MAINTAINER_REMINDERS` is `off` (Settings, Secrets and variables,
   Actions, Variables).
-- **Review requests.** `.github/CODEOWNERS` asks the maintainer to
-  review every pull request, so each one is in the review queue and
-  the notifications.
+- **Review requests.** `.github/CODEOWNERS` names the organization's
+  owners, asks them to review every pull request, so each one is in
+  their review queue and notifications, and is whose approval main's
+  ruleset counts.
 - **The nightly issue.** A scheduled night whose example flows did
   not all pass, a failed leg or a cancelled one, files an issue
   labelled `nightly` and assigned to the maintainer
@@ -210,7 +211,8 @@ The settings no file can carry:
      sign-off, which the check on main refuses;
    - "Automatically delete head branches".
 2. **Settings, Rules:** a ruleset on `main` of every public
-   repository that requires a pull request (no required approvals)
+   repository that requires a pull request with one approval by a
+   code owner (amended 2026-12-07; it was none)
    and the checks **lint**, **policy gates**, **DCO sign-off**,
    **c core** and **flow engine** (each sibling: its policy gates,
    its build where it has one, and DCO), and blocks force pushes and

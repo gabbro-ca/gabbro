@@ -1,6 +1,6 @@
 # Release checklist: 0.1.0, the first public release
 
-Updated 2026-12-06 23:13 MST
+Updated 2026-12-07 01:10 MST
 
 The one-time path from a private tree to the first public release,
 0.1.0, in order, and who does each step. `PLAN.md` phase 10 and
@@ -85,17 +85,31 @@ names, and no day is named yet.
   browser, the first box of #60): owner `gabbro-ca`, repository
   `gabbro`, workflow `release.yml`, environment `pypi`, confirmed
   2026-11-30.
-- [ ] **4. The release entry drafted** (session, #59): the pull
-  request from the branch `release-1.0.0`, which replaces #115, ready
-  to merge on the day (the branch was named under the ruling of
-  2026-12-03). HISTORY.md's Releases section has the
+- [x] **4. The release entry drafted** (session, #59): on main since
+  2026-12-05 with #411, from the branch `release-1.0.0`, which
+  replaced #115 (the branch was named under the ruling of
+  2026-12-03), and renumbered with #443. HISTORY.md's Releases section has the
   entry `- v0.1.0 (YYYY-MM-DD): ...`, and `CITATION.cff` has the line
   `# date-released: YYYY-MM-DD`; both take the day's date in step 10.
-- [ ] **5. The front door's version strings say 0.1.0** (session,
-  #58), in `gabbro-ca/gabbro.ca`, branch `full-site` (moved there
-  from `aaronjgirard/gabbro` on 2026-11-11).
+- [x] **5. The front door's version strings say 0.1.0** (session,
+  #58), in `gabbro-ca/gabbro.ca` (moved there from
+  `aaronjgirard/gabbro` on 2026-11-11): its branch `site-0.1.0`,
+  built and its links checked on 2026-12-06, and held until step 12,
+  since a push to that repository's main publishes at once.
 
 ### The day, when the maintainer names it
+
+The day is the day the repositories are made public: 2026-12-07 if
+the first run on GitHub's runners allows it, and before the
+afternoon of 2026-12-09 in any case (the maintainer, 2026-12-06).
+Two points of order that the numbers of the steps do not show. The
+pull request of step 10 is made ready beforehand and its last
+commit, the day's date, is pushed after step 6: a run keeps the
+event that started it, so only a commit pushed after going public
+runs on GitHub's runners, and that run is step 7 for the core. And
+`SITE_DEPLOY` of step 9 is set before that pull request is merged:
+the address at the root of docs.gabbro.ca is set only by a push to
+main with the variable on, and a tag deploys `stable` alone.
 
 - [ ] **6. Public, and the settings** (maintainer, in the browser,
   #57): gabbro, gabbro-passive, gabbro-inversion, gabbro-wave and
@@ -228,3 +242,19 @@ request of gabbro was read for the same on that day: no address, path
 or secret, and five name the maintainer's machines by host name (#1,
 #3, #9, #76, #78). What is merged between then and the release is
 swept again on the day.
+
+Brought up to date on 2026-12-06 23:23 MST, for the commits since
+2026-11-29 on all refs (1717 in gabbro, 24 in gabbro-passive, 2 in
+gabbro-inversion, 3 in gabbro-wave and 3 in gabbro-image): no
+credential; no file over 5 MB; no private path or address in any
+added line; no sensitive path; no co-author line. The commits name
+Aaron Girard, and in gabbro also Joseph Capriotti (the branch of
+#393), Ahmed Ahmed and Jeffrey Shragge. The text of every issue and
+pull request of the five repositories and of their comments was
+read for the same on that day: no private path, key or other
+person's account, no e-mail but the project's own and the
+maintainer's in one issue of gabbro-passive; the maintainer's
+machines are named by host name in 31 issues and pull requests of
+gabbro, and #402 quotes a scheduler account number. The commits of
+the last rounds and of the tag-day pull request are swept once more
+before the tag.

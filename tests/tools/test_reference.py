@@ -4814,23 +4814,36 @@ def test_bandpass(build, work):
     ## sample (float64-1 review A): the block is four traces a thread,
     ## at least four, so the double run's peak memory exceeds the float
     ## run's by at least 4 x 4 x n1 bytes, here held to half of it. a
-    ## float block held as double makes the two peaks equal
+    ## float block held as double makes the two peaks equal. both runs
+    ## on one thread: each thread's transform takes 8 x n1 bytes of its
+    ## own while it runs, and on a busy machine how many hold theirs at
+    ## once differs from run to run (on 14 threads the difference ran
+    ## from 8 to 28 MB where 16 are expected, and a build that held
+    ## the float block as double passed once in ten)
     n1, n2 = 500_000, 8
     big    = rng.standard_normal((n2, n1))
     peaks  = []
-    for name, fmt in (('bp_mem32', 'native_float'),
-                      ('bp_mem64', 'native_double')):
-        src = work / f'{name}.rsf'
-        with rsf.create(src, axes=[rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
-                                   rsf.Axis(n2, 1.0, 0.0, None, None)],
-                        data_format=fmt) as w:
-            w.array[:] = big
-        rc, rss = peak_rss(build, 'bandpass', ['flo=1', 'fhi=40'], src,
-                           work / f'{name}_out.rsf')
-        check(f'bandpass {fmt} of {n2} x {n1} runs', rc == 0, f'exit {rc}')
-        peaks.append(rss)
-    check('bandpass holds a float input as float: its peak memory is '
-          'below the double run\'s by a float block',
+    keep   = os.environ.get('OMP_NUM_THREADS')
+    try:
+        os.environ['OMP_NUM_THREADS'] = '1'
+        for name, fmt in (('bp_mem32', 'native_float'),
+                          ('bp_mem64', 'native_double')):
+            src = work / f'{name}.rsf'
+            with rsf.create(src, axes=[rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                                       rsf.Axis(n2, 1.0, 0.0, None, None)],
+                            data_format=fmt) as w:
+                w.array[:] = big
+            rc, rss = peak_rss(build, 'bandpass', ['flo=1', 'fhi=40'], src,
+                               work / f'{name}_out.rsf')
+            check(f'bandpass {fmt} of {n2} x {n1} runs', rc == 0, f'exit {rc}')
+            peaks.append(rss)
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    check('bandpass holds a float input as float: on one thread its peak '
+          'memory is below the double run\'s by a float block',
           peaks[1] - peaks[0] >= 0.5 * 4 * 4 * n1,
           f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
@@ -11672,14 +11685,28 @@ def test_ttfield(build, work):
 
     ## a float run holds its fields as float (#195): forty stations of
     ## 41 x 41 x 41 nodes, and the double run's peak above the float
-    ## run's by at least half the four bytes a node more it holds
+    ## run's by at least half the four bytes a node more it holds. both
+    ## runs on one thread: every thread that takes a station adds its
+    ## own marcher arrays to the peak, some 1.5 MB here, and with a
+    ## thread a station how many take one differs from run to run, by
+    ## more than the 11 MB between the two (on forty threads the
+    ## difference ran from -0.9 to 27 MB, and a build that held the
+    ## float run's fields as double passed twice in ten)
     many = eq_table(work, 'sta40', [(200.0 + 40.0 * k, 300.0 + 30.0 * k, 0.0) for k in range(40)])
     peaks = []
-    for c in (cube, work / 'eq_gradient64.rsf'):
-        rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
-        check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
-        peaks.append(rss)
-    check('ttfield holds a float run\'s fields as float: its peak memory is below the double run\'s',
+    keep  = os.environ.get('OMP_NUM_THREADS')
+    try:
+        os.environ['OMP_NUM_THREADS'] = '1'
+        for c in (cube, work / 'eq_gradient64.rsf'):
+            rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
+            check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
+            peaks.append(rss)
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    check('ttfield holds a float run\'s fields as float: on one thread its peak memory is below the double run\'s',
           peaks[1] - peaks[0] >= 0.5 * 4 * 40 * 41 ** 3, f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 

@@ -1,3 +1,4 @@
-## the maintainer GitHub asks to review every pull request, so each
-## one lands in his review queue and his notifications (GOVERNANCE.md).
-* @aaronjgirard
+## the code owners: GitHub asks them to review every pull request, and
+## main's ruleset counts only their approval (scripts/main_ruleset.py,
+## GOVERNANCE.md). they are the organization's owners.
+* @aaronjgirard @jshragge
