@@ -132,6 +132,10 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `cf86bfc0` (2026-12-11) README.md: the one statement on AI code assistance, its own section after Citing (item 58, the maintainer, 2026-12-11)
+- `3b261563` (2026-12-11) Merge main into example-quarry-blast: the DOI of #451; HISTORY kept newest first
+- `8c3e75a9` (2026-12-11) headers: ferayleigh.py and parity_start_column.py as main has them, which the merge of main had left at the branch's older months
+- `df957bfa` (2026-12-11) Merge main into example-quarry-blast: main's 0.1.0 under the quarry blast example; HISTORY kept newest first
+- `5753dfd5` (2026-12-03) examples: a quarry blast on the WA DNR nodal array, a real record
 - `cbd02ecc` (2026-12-11) README.md, CITATION.cff: the Zenodo DOI, concept 10.5281/zenodo.24960365 and 0.1.0's 10.5281/zenodo.24960366 (#61, the maintainer, 2026-12-11)
 - `79afab02` (2026-12-07) mkdocs.yml: the logo at the left of the manual's banner goes to gabbro.ca, the front door (the maintainer, 2026-12-07)
 - `1de47355` (2026-12-07) docs/index.md: the section "Why it is not Madagascar" removed (the maintainer, 2026-12-07)
