@@ -1906,9 +1906,10 @@
 
 
 <h1 id="reproducible-examples">Reproducible examples<a class="headerlink" href="#reproducible-examples" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-03 22:37 MST</p>
+<p>Updated 2026-12-11 12:04 MST</p>
 <p>Each directory here is a flow that makes its own small synthetic
-data, runs in a few seconds, and carries a <code>check.py</code> that holds its
+data (all but one, <code>quarry_blast</code>, which reads a real record kept
+outside the repository), runs in a few seconds, and carries a <code>check.py</code> that holds its
 outputs to a known answer: a recovered velocity, a peak frequency, a
 dip, a byte-identical round trip. A gate runs every one of them and
 requires each to pass its own check and to reproduce bit for bit
@@ -1989,6 +1990,12 @@ under <code>gb repro</code>.</p>
 <td>thirty planted earthquakes under a hill located in a 3D model: absolute locations from several starts, and the double difference sharpening the cluster</td>
 <td>math, ttfield, hypoloc, ddreloc</td>
 <td>plain tasks naming their fields through parameters, python actions writing rsf files and a png</td>
+</tr>
+<tr>
+<td><a href="quarry_blast/">quarry_blast</a></td>
+<td>a real record: a catalogued quarry blast on 144 nodes, its loud windows, spectra, and first arrival against the catalogue; needs <code>GB_EXAMPLE_DATA</code></td>
+<td>taper, bandpass, envelope, segment, transp, winselect, psd, smooth, scale, window</td>
+<td><code>f.fetch</code> of a raw input outside the flow, side outputs, python actions drawing pngs</td>
 </tr>
 </tbody>
 </table>
@@ -2090,6 +2097,11 @@ flow examples: 11 run, 0 failed, 19.4 s
 <li><code>README.md</code>, in the shape of the others, stating only what was run
   and pasting what it printed.</li>
 </ul>
+<p>An example on a real record is the exception: its <code>flow.py</code> fetches
+the record from a directory an environment variable names, and names
+that variable in a module-level <code>NEEDS_ENV</code>, so the gate skips it out
+loud where the variable is unset (<code>--require-data</code> fails it instead).
+The record stays out of the repository until it is published.</p>
 <p>Run the gate on it with <code>--only NAME</code> before anything else. An
 example that needs a cluster, or more than a few seconds, is a case
 study and belongs elsewhere.</p>
@@ -2106,7 +2118,7 @@ study and belongs elsewhere.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>44804df08a01</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
 
               </article>
             </div>
