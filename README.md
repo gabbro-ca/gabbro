@@ -1,6 +1,8 @@
 # gabbro
 
-Updated 2026-12-06 23:13 MST
+Updated 2026-12-11 11:46 MST
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24960365.svg)](https://doi.org/10.5281/zenodo.24960365)
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -156,9 +158,13 @@ is no CLA.
 `CITATION.cff` at the repository root carries the citation metadata
 (GitHub's "Cite this repository" button reads it, and `cffconvert`
 turns it into BibTeX or any other format). Until the paper is
-published, cite the software by its version and the repository URL;
-there is no DOI yet, and `CITATION.cff` gains a `preferred-citation`
-entry when there is one.
+published, cite the software by its Zenodo DOI:
+[10.5281/zenodo.24960365](https://doi.org/10.5281/zenodo.24960365)
+always resolves to the newest release, and each release has a DOI of
+its own (0.1.0 is
+[10.5281/zenodo.24960366](https://doi.org/10.5281/zenodo.24960366)).
+`CITATION.cff` gains a `preferred-citation` entry when the paper has
+a DOI.
 
 Each tool's manual page (`docs/tools/`, or `gb doc <tool>`) lists
 under References the published methods the tool implements; cite
