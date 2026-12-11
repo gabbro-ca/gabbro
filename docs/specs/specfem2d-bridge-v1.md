@@ -92,13 +92,30 @@ layer's $n$ rows over its thickness $t$ at every $x$, so between
 interfaces with relief its elements run from
 $h_z^{\rm lo} = t_{\min} / n$ tall at its thinnest point to
 $h_z^{\rm hi} = t_{\max} / n$ at its thickest (the bottom layer's
-thickness is measured down to `zbot`); rows chosen for it are about
+thickness is measured down to `zbot`); $t_{\min}$ and $t_{\max}$
+are measured on those curves, at their own samples and in the pads,
+not at the grid's columns, and `deck.json` records them as each
+layer's `thick_min` and `thick_max`; rows chosen for it are about
 one per $h_x$ of $t_{\max}$, square elements where it is thickest.
 Where those rows would be refused (sect. 4: an element far flatter
 than wide where the layer is thinnest, or too many solver steps per
 output sample) and one per $h_x$ of $t_{\min}$ would not, the deck
 is built with the latter, the rows chosen before 2026-12-02, and a
 warning names both and the refusal.
+
+**Changed 2026-12-11 15:46 MST (issue #212).** $t_{\min}$ and
+$t_{\max}$ were measured on the curves interpolated to the grid's
+columns, while `interfaces.dat` holds them at their own samples. A
+horizon sampled every 5 m on a 20 m grid, rising 200 m between two
+columns, left the sediment's elements 6.67 m tall there while
+`deck.json` said 20 m, and the step set on 20 m gave them a Courant
+number of 0.871 against the 0.5 it is set by. They are now measured on
+the mesher's curves, so the step is set on the shortest element the
+mesh has and the resolution judged on its tallest; that deck gets
+other rows when they are left out, and another `DT`. Where the curves
+are sampled at the grid's columns, as in every deck of the suite and
+the worked example, the measure and every file under `DATA/` are
+unchanged.
 
 **The materials.** The water, the tomography material when a layer is
 tomographic, the homogeneous layers top-down, then, for each
@@ -420,7 +437,11 @@ that well-shaped pairs are read and that a flat `vp`, receivers and
 horizons of the right size build the 2-D pairs' deck byte for byte;
 a negative `pad` or `pad_sem` refused, with the control that a
 negative `pad` beside `pad_sem` builds the box of `pad_sem`; a
-layer that pinches out between the grid's columns; a deck refused
+layer that pinches out between the grid's columns; a horizon
+sampled more finely than the grid, its layers' element heights and
+Courant numbers taken on the mesher's curves, with the control that
+the same horizons flat build the elements of the grid's sampling; a
+deck refused
 for its resolution, a receiver, its source or its second shot's
 source writing nothing in a fresh folder and leaving a deck already
 there as it was, with the control that the deck builds its

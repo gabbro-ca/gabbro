@@ -674,6 +674,8 @@ def analyse_layers(x, z, vp, vs, rho, eps, delta, theta, curves):
         x, z            (array): grid axes (z depth)
         vp ... theta    (array): fields [z, x]
         curves          (array): interface depths at every column [k, x]
+                                 (build measures thick_min and thick_max
+                                 again on the mesher's curves)
 
     Returns:
         tuple: (list of K + 1 dicts, 0 the water; the layer index [z, x]).
@@ -894,12 +896,14 @@ def _rows_by_hx(layers, key, bottom, hx):
             for ly in layers]
 
 
-def _time_step(layers, rows, slab_rows, zslab, hx, zbot, cg, courant, dt):
+def _time_step(layers, rows, slab_rows, zslab, hx, zbot, cpad, courant, dt):
     '''
     The element heights a choice of rows gives and the time step they
     set. The mesher spreads a layer's rows over its thickness at every
     x: its smallest element height (hz) sets the step, its largest
     (hz_max) the resolution; the bottom layer ends at the flat zbot.
+    cpad holds the mesher's curves [k, sample], the bottom layer's top
+    last.
 
     Returns:
         tuple: hz, hz_max and vmax (dicts per layer, and 'slab'), the
@@ -908,8 +912,8 @@ def _time_step(layers, rows, slab_rows, zslab, hx, zbot, cg, courant, dt):
     '''
     hz, hz_max = {}, {}
     for k, ly in enumerate(layers):
-        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
-        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cg[-1].min()))
+        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cpad[-1].max()))
+        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cpad[-1].min()))
         hz[k]     = th / rows[k]
         hz_max[k] = tx / rows[k]
     vmax = {k: layers[k]['vmax'] for k in range(len(layers))}
@@ -922,11 +926,11 @@ def _time_step(layers, rows, slab_rows, zslab, hx, zbot, cg, courant, dt):
     return hz, hz_max, vmax, k_dt, dt_k[k_dt], m
 
 
-def _refusals(layers, rows, slab_rows, hx, zbot, cg, fpeak, dt, settings):
+def _refusals(layers, rows, slab_rows, hx, zbot, cpad, fpeak, dt, settings):
     '''the refusals resolution_report would make for a choice of rows,
     with nothing logged and nothing raised.'''
     hz, hz_max, vmax, kb, _, m = _time_step(layers, rows, slab_rows, slab_rows * hx, hx,
-                                            zbot, cg, settings.courant, dt)
+                                            zbot, cpad, settings.courant, dt)
     rep = resolution_report(layers, hz, hx, fpeak, m, replace(settings, resolution=False),
                             log=lambda msg: None, hz_max=hz_max,
                             dt_bind={'layer': kb, 'h': min(hx, hz[kb]), 'vmax': vmax[kb]})
@@ -1005,7 +1009,8 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     source time function's first sample: USER_T0 = 1.5 / fpeak.
 
     The mesher spreads a layer's rows over its thickness at every x,
-    so its elements are thick_min / rows to thick_max / rows tall:
+    measured on its curves (not at the grid's columns), so its elements
+    are thick_min / rows to thick_max / rows tall:
     the Courant rule takes the smallest height (hz), the resolution
     check the largest (resolution_report). Rows not given are about
     one per hx of each layer's largest thickness; where those would
@@ -1132,45 +1137,13 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     else:
         pml_elems = 0
     n_taper = n_pad - pml_elems
-    rows    = s.rows
-    if rows is None:
-        ## about one row per hx where each layer is thickest: the guard
-        ## judges a layer on its tallest elements (#140), so rows taken
-        ## where it is thinnest refused most models with relief. where
-        ## those would be refused (elements far flatter than wide, or
-        ## too many solver steps per sample) and the thinnest point's
-        ## would not, the thinnest point's are kept: that deck built
-        ## before, and it still builds, with a warning
-        rows = _rows_by_hx(layers, 'thick_max', zbot - float(cg[-1].min()), hx)
-        thin = _rows_by_hx(layers, 'thick_min', zbot - float(cg[-1].max()), hx)
-        if thin != rows:
-            new = _refusals(layers, rows, pml_elems, hx, zbot, cg, fpeak, dt, s)
-            if new and not _refusals(layers, thin, pml_elems, hx, zbot, cg, fpeak, dt, s):
-                log(f'warning, rows: rows={rows}, one per hx of each layer\'s largest '
-                    f'thickness, would be refused by the guard ({new[0]}); the deck is built '
-                    f'with rows={thin}, one per hx of its smallest thickness, which are '
-                    f'not. Settings.rows chooses them by hand')
-                rows = thin
-    rows = [int(r) for r in rows]
-    if len(rows) != nk + 1:
-        raise Specfem2dError(f'rows has {len(rows)} entries; the model has {nk + 1} '
-                             f'layers (water and {nk})')
-    if min(rows) < 1:
-        raise Specfem2dError(f'every layer needs at least one element row: rows={rows}')
+    ## ---- the mesher's curves: the interfaces at their own x sampling,
+    ## held constant into the pads
     slab_rows = pml_elems
     zslab     = slab_rows * hx
     ztop      = zbot + zslab
-    nx_el     = int(round((l1 - l0) / hx)) + 2 * n_pad
     xmin      = l0 - pad_sem
     xmax      = l1 + pad_sem
-    all_rows  = rows + [slab_rows]
-    nz_el     = sum(all_rows)
-    if s.pml and layers[-1]['kind'] not in ('iso', 'tomo'):
-        raise Specfem2dError(f'with pml the bottom layer feeds the C-PML slab and must '
-                             f'be isotropic (it is {layers[-1]["kind"]})')
-
-    ## ---- interfaces (the solver's z up) at the curves' own x sampling,
-    ## held constant into the pads
     dcx = float(curves_x[1] - curves_x[0]) if curves_x.size > 1 else (xmax - xmin)
     k0  = int(math.ceil((xmin - curves_x[0]) / dcx - 1e-9))
     k1  = int(math.floor((xmax - curves_x[0]) / dcx + 1e-9))
@@ -1181,12 +1154,6 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         xi = np.append(xi, xmax)
     xic   = np.clip(xi, curves_x[0], curves_x[-1])
     cpad  = np.array([np.interp(xic, curves_x, c) for c in curves])
-    clist = [[(xmin, 0.0), (xmax, 0.0)], [(xmin, zslab), (xmax, zslab)]]
-    for k in range(nk - 1, -1, -1):
-        clist.append(list(zip(xi, ztop - cpad[k])))
-    clist.append([(xmin, ztop), (xmax, ztop)])
-    if slab_rows == 0:
-        clist = clist[1:]                           # no slab: the bottom curve is the box's
     if (ztop - cpad[-1]).min() <= zslab:
         raise Specfem2dError('the deepest interface reaches the C-PML slab')
     ## the mesher's curves are linear between their own samples, which
@@ -1201,6 +1168,52 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
                                  f'curves, the first at x = {xi[gone[0]]:g} m: its top '
                                  f'and its bottom meet there, and a layer that pinches out '
                                  f'cannot hold its element rows')
+    ## a layer's thickness, and so its element heights, are those of the
+    ## mesher's curves: a horizon sampled more finely than the grid is
+    ## thinner or thicker between the columns than at them (#212)
+    for k in range(nk):
+        layers[k]['thick_min'] = float(thick[k].min())
+        layers[k]['thick_max'] = float(thick[k].max())
+
+    rows = s.rows
+    if rows is None:
+        ## about one row per hx where each layer is thickest: the guard
+        ## judges a layer on its tallest elements (#140), so rows taken
+        ## where it is thinnest refused most models with relief. where
+        ## those would be refused (elements far flatter than wide, or
+        ## too many solver steps per sample) and the thinnest point's
+        ## would not, the thinnest point's are kept: that deck built
+        ## before, and it still builds, with a warning
+        rows = _rows_by_hx(layers, 'thick_max', zbot - float(cpad[-1].min()), hx)
+        thin = _rows_by_hx(layers, 'thick_min', zbot - float(cpad[-1].max()), hx)
+        if thin != rows:
+            new = _refusals(layers, rows, pml_elems, hx, zbot, cpad, fpeak, dt, s)
+            if new and not _refusals(layers, thin, pml_elems, hx, zbot, cpad, fpeak, dt, s):
+                log(f'warning, rows: rows={rows}, one per hx of each layer\'s largest '
+                    f'thickness, would be refused by the guard ({new[0]}); the deck is built '
+                    f'with rows={thin}, one per hx of its smallest thickness, which are '
+                    f'not. Settings.rows chooses them by hand')
+                rows = thin
+    rows = [int(r) for r in rows]
+    if len(rows) != nk + 1:
+        raise Specfem2dError(f'rows has {len(rows)} entries; the model has {nk + 1} '
+                             f'layers (water and {nk})')
+    if min(rows) < 1:
+        raise Specfem2dError(f'every layer needs at least one element row: rows={rows}')
+    nx_el     = int(round((l1 - l0) / hx)) + 2 * n_pad
+    all_rows  = rows + [slab_rows]
+    nz_el     = sum(all_rows)
+    if s.pml and layers[-1]['kind'] not in ('iso', 'tomo'):
+        raise Specfem2dError(f'with pml the bottom layer feeds the C-PML slab and must '
+                             f'be isotropic (it is {layers[-1]["kind"]})')
+
+    ## ---- interfaces.dat (the solver's z up)
+    clist = [[(xmin, 0.0), (xmax, 0.0)], [(xmin, zslab), (xmax, zslab)]]
+    for k in range(nk - 1, -1, -1):
+        clist.append(list(zip(xi, ztop - cpad[k])))
+    clist.append([(xmin, ztop), (xmax, ztop)])
+    if slab_rows == 0:
+        clist = clist[1:]                           # no slab: the bottom curve is the box's
     rows_up = list(reversed(all_rows)) if slab_rows else list(reversed(rows))
     lines   = [' %d\n' % len(clist)]
     for c in clist:
@@ -1352,7 +1365,7 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     ## its smallest element height (hz) sets the step, its largest
     ## (hz_max) the resolution. the bottom layer ends at the flat zbot
     hz, hz_max, vmax, k_dt, dt_sugg, m = _time_step(layers, rows, slab_rows, zslab, hx, zbot,
-                                                    cg, s.courant, dt)
+                                                    cpad, s.courant, dt)
     big_dt  = dt / m
     nstep   = nt * m
     res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log, hz_max=hz_max,

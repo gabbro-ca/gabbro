@@ -731,6 +731,47 @@ def test_curve_pinch(tmp):
             'x = 610 m')
 
 
+def test_curve_thickness(tmp, base):
+    ## a layer's thickness is measured on the mesher's curves, not at the
+    ## grid's columns (#212): the second horizon sampled at 5 m on the
+    ## 20 m grid rises 200 m at x = 750 m alone, between the columns at
+    ## 740 m and 760 m, so the sediment is 100 m to 300 m thick there and
+    ## the basement 300 m to 500 m, where the columns saw 300 m of each
+    d  = tmp / 'thick'
+    three_layer(d)
+    cx = np.arange(4 * (NX - 1) + 1) * (DX / 4)
+    hm = np.full(cx.size, MID)
+    hm[np.argmin(np.abs(cx - 750.0))] = MID - 200.0
+    write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), hm]),
+          [rsf.Axis(cx.size, DX / 4, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+          dtype='float64')
+    zbot = (NZ - 1) * DZ
+    for rows in (None, [10, 15, 15]):
+        deck = deck_of(d, out=f'deck_{rows is None}', sett=settings(rows=rows))[0]
+        lays = deck['model']['layers']
+        rep  = {r['layer']: r for r in deck['resolution']['layers']}
+        want = {0: (WATER, WATER), 1: (100.0, MID - WATER), 2: (zbot - MID, zbot - MID + 200.0)}
+        for k, (lo, hi) in want.items():
+            n   = deck['rows'][k]
+            cfl = lays[k]['vmax'] * deck['DT'] / (sf.GLL_GAP * min(deck['hx'], lo / n))
+            check(abs(rep[k]['hz'] - lo / n) < 1e-9 and abs(rep[k]['hz_max'] - hi / n) < 1e-9
+                  and cfl <= sf.COURANT * (1 + 1e-9)
+                  and (k == 2 or (lays[k]['thick_min'], lays[k]['thick_max']) == (lo, hi)),
+                  f'layer {k} on the mesher\'s curves, rows {deck["rows"]}: hz {rep[k]["hz"]} to '
+                  f'{rep[k]["hz_max"]} for {lo / n} to {hi / n}, Courant number {cfl:.3f}')
+    ## the control: the same horizons flat at 5 m give the heights of
+    ## the deck of test_deck, its horizons at the grid's 20 m
+    hm[:] = MID
+    write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), hm]),
+          [rsf.Axis(cx.size, DX / 4, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+          dtype='float64')
+    flat = deck_of(d, out='flat')[0]
+    grid = json.loads((base / 'deck' / 'deck.json').read_text())
+    check(flat['resolution']['layers'] == grid['resolution']['layers']
+          and flat['rows'] == grid['rows'] and flat['DT'] == grid['DT'],
+          '[control] flat horizons at 5 m built other elements than at 20 m')
+
+
 def tree(deck):
     '''every file under a deck folder, its bytes by path.'''
     return {str(f.relative_to(deck)): f.read_bytes() for f in sorted(Path(deck).rglob('*'))
@@ -1117,6 +1158,7 @@ def main():
             test_resolution(tmp)
             test_relief(tmp)
             test_curve_pinch(tmp)
+            test_curve_thickness(tmp, base)
             test_refused_writes_nothing(tmp)
             test_paths(tmp, base)
             test_install_and_run(tmp, base)
