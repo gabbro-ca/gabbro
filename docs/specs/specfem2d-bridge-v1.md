@@ -227,10 +227,21 @@ zero; `pad_sem` not finite or negative, and `pad` the same when
 which sets the box, `pad` is not read and only has to be finite);
 `zbot` not finite; `pml_elems` (under a C-PML) or an entry of `rows`
 not a whole number, and `pml_elems` negative; `nt` not a whole
-number; and a wavelet whose $d_1$ is not finite or not above zero,
-since it becomes `dt`. The six limits are only compared and `seismos_every` is
-clamped to the solver steps per output sample, so they are not
-tested.
+number; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
+`aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
+wavelet whose $d_1$ is not finite or not above zero, since it becomes
+`dt`. The six limits are only compared, so any other number works (an
+infinite one never binds); `seismos_every` is clamped to the solver
+steps per output sample and is not tested.
+
+**Changed 2026-12-11 15:46 MST (issue #213, ruled by the maintainer
+2026-12-03 04:33 MST).** The six limits were not tested, and a
+comparison is false for a NaN: a deck the default `ppw_refuse` refuses
+built with `ppw_refuse` a NaN, one the default `ppw_warn` warns about
+built without a word with `ppw_warn` a NaN, and the same for the
+`msub` limits, while `deck.json` recorded `NaN`, which is not json. A
+NaN limit is refused as above, naming it. No deck that built with
+numbers for its limits changes.
 
 **Changed 2026-12-01 10:48 MST (issue #149).** These ended in an
 error of python's own or in a wrong file: `hx = 0`, a zero or
@@ -418,8 +429,8 @@ deck, and a template missing a key or holding one twice; a value
 that is not finite in each model field, the interfaces, the source,
 the receivers and the wavelet, refused naming the file and the place,
 with the control that the same sample set to its own value builds the
-same deck; `Settings` values that cannot work, each refused
-naming the value, with the controls that values at the edge of what
+same deck; `Settings` values that cannot work, a NaN check limit
+among them, each refused naming the value, with the controls that values at the edge of what
 works build; the
 resolution guard's warning, refusal, override and its byte-identical
 `DATA/` on a good deck; a sea floor with relief, refused on its tallest elements

@@ -492,7 +492,11 @@ def test_settings(tmp, base):
     cases = (('hx', (0.0, -20.0, nan, inf)), ('pad', (-400.0, nan, inf)),
              ('pad_sem', (-800.0, nan)), ('dt', (0.0, nan, inf)), ('fpeak', (0.0, nan, inf)),
              ('nt', (1, nan, inf, 500.5)), ('courant', (0.0, -0.5, nan, inf)), ('zbot', (nan, inf)),
-             ('pml_elems', (nan, 10.5, -1)), ('rows', ([10, nan, 15], [10, 15.5, 15])))
+             ('pml_elems', (nan, 10.5, -1)), ('rows', ([10, nan, 15], [10, 15.5, 15])),
+             ## a NaN limit switched its check off without a word, and
+             ## deck.json recorded it as NaN, which is not json (#213)
+             ('ppw_warn', (nan,)), ('ppw_refuse', (nan,)), ('aspect_warn', (nan,)),
+             ('aspect_refuse', (nan,)), ('msub_warn', (nan,)), ('msub_refuse', (nan,)))
     for name, vals in cases:
         for v in vals:
             refused(lambda name=name, v=v: deck_of(d, sett=settings(**{name: v})),
