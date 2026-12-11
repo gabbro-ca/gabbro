@@ -52,7 +52,7 @@ the two paths and the directory filled in:
 ```sh
 export GB_EXAMPLE_DATA=/a/directory/outside/the/repository
 python3 make_excerpt.py /path/to/quarry_cache.npz \
-    /path/to/144_stations_processed_with_data_latlon_w_running_days_LiDAR_elev.csv \
+    /path/to/stations.csv \
     --out "$GB_EXAMPLE_DATA"
 ```
 
