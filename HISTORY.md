@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a0952666` (2026-12-11) Merge main into ai-statement: the quarry blast example of #341; HISTORY kept newest first
 - `cf86bfc0` (2026-12-11) README.md: the one statement on AI code assistance, its own section after Citing (item 58, the maintainer, 2026-12-11)
 - `3b261563` (2026-12-11) Merge main into example-quarry-blast: the DOI of #451; HISTORY kept newest first
 - `8c3e75a9` (2026-12-11) headers: ferayleigh.py and parity_start_column.py as main has them, which the merge of main had left at the branch's older months
