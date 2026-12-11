@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-06 21:18 MST
+Updated 2026-12-11 15:46 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -162,6 +162,22 @@ flat bottom above the deepest interface; `hx` not dividing the model's
 length; a C-PML that does not fit the pad; `rows` of the wrong length;
 an anisotropic bottom layer with a C-PML; a source or receiver outside
 the box; a wavelet whose length disagrees with `nt`.
+
+Every check of this section is made before any file is written: a
+refused deck writes nothing, and a folder that held a deck holds it
+still, its files and its `deck.json` in agreement. With more than one
+source every shot is checked before the first is written.
+
+**Changed 2026-12-11 15:46 MST (issue #211).** `interfaces.dat` and
+`tomo_file.xyz` were written before the resolution and receiver
+checks, and `STATIONS` before the source check: a deck refused at one
+of them left those files in `DATA/` with no `Par_file`, `SOURCE` or
+`deck.json`, and a refused rebuild of a folder that held a deck
+replaced them under that deck's `deck.json`, `Par_file` and `SOURCE`
+(receivers moved to 150 m under a `deck.json` that put them at 100 m).
+With two shots, a refusal of the second left the first written. Each
+now writes nothing. A deck that builds writes the same files as
+before, byte for byte.
 
 A value that is not finite (a NaN or an infinity) in a model field,
 in the interfaces, in a source or receiver coordinate or in the
@@ -404,7 +420,11 @@ that well-shaped pairs are read and that a flat `vp`, receivers and
 horizons of the right size build the 2-D pairs' deck byte for byte;
 a negative `pad` or `pad_sem` refused, with the control that a
 negative `pad` beside `pad_sem` builds the box of `pad_sem`; a
-layer that pinches out between the grid's columns; the sub-step
+layer that pinches out between the grid's columns; a deck refused
+for its resolution, a receiver, its source or its second shot's
+source writing nothing in a fresh folder and leaving a deck already
+there as it was, with the control that the deck builds its
+tomography file; the sub-step
 refusal naming the layer whose Courant step binds `DT`, and the
 warning's cure, rows or `hx`; a $(z, x)$ model building the same
 deck, with the control

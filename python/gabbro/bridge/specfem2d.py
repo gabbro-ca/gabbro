@@ -58,6 +58,7 @@ sub-steps per output sample. A check past its warning limit warns;
 past its refusal limit the deck is refused, naming the layer, unless
 Settings.resolution is False, which reports the same and builds.
 '''
+import io
 import json
 import math
 import os
@@ -1023,9 +1024,35 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
                                 solver's own Ricker
         log         (fn)      : where notes go
 
+    Every check is made before any file is written: a refused deck
+    writes nothing, and a folder that held a deck keeps it.
+
     Returns:
         dict: the deck, as deck.json records it.
     '''
+    deck, files = _compose(sem_dir, model, src_xz, rec_xz, settings, par_text,
+                           source_text, wavelet=wavelet, log=log)
+    _write_files(sem_dir, files)
+    return deck
+
+
+def _write_files(sem_dir, files):
+    '''write a composed deck's DATA/ files, by name, and make its
+    OUTPUT_FILES/.'''
+    d = Path(sem_dir, 'DATA')
+    d.mkdir(parents=True, exist_ok=True)
+    Path(sem_dir, 'OUTPUT_FILES').mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (d / name).write_text(text)
+
+
+def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
+             wavelet=None, log=_stderr):
+    '''
+    build's deck and its DATA/ files (name: text), every check made
+    and nothing written; the arguments are build's.
+    '''
+    files  = {}
     s      = settings
     _check_settings(s)
     x, z   = np.asarray(model.x, float), np.asarray(model.z, float)
@@ -1180,10 +1207,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         lines.append(' %d\n' % len(c))
         lines += [' %.6f %.6f\n' % (xx, zz) for xx, zz in c]
     lines += [' %d\n' % n for n in rows_up]
-    d = Path(sem_dir, 'DATA')
-    d.mkdir(parents=True, exist_ok=True)
-    Path(sem_dir, 'OUTPUT_FILES').mkdir(parents=True, exist_ok=True)
-    (d / 'interfaces.dat').write_text(''.join(lines))
+    files['interfaces.dat'] = ''.join(lines)
 
     ## ---- the tomography grid: the model grid, extended constant into
     ## the pads and down to the box bottom when the bottom layer is
@@ -1227,7 +1251,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             fill.append(g[np.ix_(izt, ixt)][::-1])  # rows from the deepest (z_sem lowest)
         zt_sem = (ztop - zt)[::-1]
         t_vp, t_vs, t_rh = fill
-        with open(d / 'tomo_file.xyz', 'w') as fp:
+        with io.StringIO() as fp:
             fp.write('%.6f %.6f %.6f %.6f\n' % (xt[0], zt_sem[0], xt[-1], zt_sem[-1]))
             fp.write('%.6f %.6f\n' % (dxg, dzg))
             fp.write('%d %d\n' % (len(xt), len(zt_sem)))
@@ -1238,6 +1262,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             np.savetxt(fp, np.column_stack([gx.ravel(), gz.ravel(), t_vp.ravel(),
                                             t_vs.ravel(), t_rh.ravel()]),
                        fmt='%.3f %.3f %.4f %.4f %.4f')
+            files['tomo_file.xyz'] = fp.getvalue()
         tomo_written = True
         if (xt[0] > xmin + 1e-9 or xt[-1] < xmax - 1e-9 or zt[0] > tomo_top - 1e-9
                 or zt[-1] < min(ztop, tomo_bot) - 1e-9):
@@ -1344,7 +1369,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
                              f'depth 0 to {zbot:g})')
     st = ['S%04d AA %.6f %.6f 0.0 0.0\n' % (i + 1, xx, ztop - zz)
           for i, (xx, zz) in enumerate(rec_xz)]
-    (d / 'STATIONS').write_text(''.join(st))
+    files['STATIONS'] = ''.join(st)
 
     ## ---- SOURCE (the template patched) and an external wavelet
     xs, zs = float(src_xz[0]), float(src_xz[1])
@@ -1360,12 +1385,11 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         if wavelet.size != nt:
             raise Specfem2dError(f'the wavelet has {wavelet.size} samples, nt = {nt}')
         stf = resample_wavelet(wavelet, m)          # values at (it - 1) DT
-        with open(d / 'stf.txt', 'w') as fp:
-            for it in range(nstep):
-                fp.write('%.9e %.12e\n' % (it * big_dt - t0, stf[it]))
+        files['stf.txt'] = ''.join('%.9e %.12e\n' % (it * big_dt - t0, stf[it])
+                                   for it in range(nstep))
         spatch['time_function_type']  = '8'
         spatch['name_of_source_file'] = './DATA/stf.txt'
-    (d / 'SOURCE').write_text(patch_keys(source_text, spatch, 'SOURCE'))
+    files['SOURCE'] = patch_keys(source_text, spatch, 'SOURCE')
 
     ## ---- Par_file (the template patched)
     ppatch = {'title': s.title, 'SIMULATION_TYPE': '1', 'NPROC': '1', 'P_SV': '.true.',
@@ -1388,7 +1412,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     ptxt = patch_keys(par_text, ppatch, 'Par_file')
     ptxt = replace_block(ptxt, 'nbmodels', mats, 'Par_file')
     ptxt = replace_block(ptxt, 'nbregions', reg_lines, 'Par_file')
-    (d / 'Par_file').write_text(ptxt)
+    files['Par_file'] = ptxt
 
     kinds = {ly['index']: ly['kind'] for ly in layers}
     deck  = {
@@ -1429,7 +1453,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         + ('%.1f:1' % res['aspect_max'] if res['aspect_max'] is not None else 'n/a')
         + f', {res["m"]} solver steps per sample (warn {s.ppw_warn:.1f}, refuse '
           f'{s.ppw_refuse:.1f})')
-    return deck
+    return deck, files
 
 
 def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_template,
@@ -1483,12 +1507,16 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
     nshot  = src.shape[0]
     decks  = []
     from .. import __version__
+    ## every shot composed (and checked) before any file is written
+    shots = []
     for k in range(nshot):
         sd   = root if nshot == 1 else root / ('shot%04d' % k)
         sk   = Settings(**asdict(s))
         if nshot > 1:
             sk.title = f'{s.title} shot {k}'
-        deck = build(sd, model, src[k], rcv, sk, ptext, stext, wavelet=w, log=log)
+        shots.append((sd, sk) + _compose(sd, model, src[k], rcv, sk, ptext, stext,
+                                         wavelet=w, log=log))
+    for k, (sd, sk, deck, files) in enumerate(shots):
         deck['inputs'] = {name: (str(v) if not isinstance(v, tuple) else 'array')
                           for name, v in (('vp', vp), ('vs', vs), ('rho', rho), ('eps', eps),
                                           ('delta', delta), ('theta', theta),
@@ -1500,6 +1528,7 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
         deck.update({'shot': k, 'nshot': nshot, 'settings': asdict(sk),
                      'written': time.strftime('%Y-%m-%d %H:%M %Z'), 'gabbro': __version__,
                      'seconds': round(time.time() - t_start, 1)})
+        _write_files(sd, files)
         (sd / 'deck.json').write_text(json.dumps(deck, indent=1, default=_json) + '\n')
         decks.append(deck)
     return decks

@@ -731,6 +731,53 @@ def test_curve_pinch(tmp):
             'x = 610 m')
 
 
+def tree(deck):
+    '''every file under a deck folder, its bytes by path.'''
+    return {str(f.relative_to(deck)): f.read_bytes() for f in sorted(Path(deck).rglob('*'))
+            if f.is_file()}
+
+
+def test_refused_writes_nothing(tmp):
+    ## a refused deck writes nothing, and a folder that held a deck holds
+    ## it still, its files and its deck.json in agreement: interfaces.dat,
+    ## tomo_file.xyz and STATIONS were written before the resolution, the
+    ## receiver and the source checks (#211). the basement is a gradient,
+    ## a tomographic layer, so tomo_file.xyz is written
+    d  = tmp / 'nothing'
+    three_layer(d)
+    zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
+    vp = np.where(zz >= MID, 2400.0 + 0.5 * (zz - MID),
+                  np.where(zz >= WATER, LAYERS[1][0], LAYERS[0][0]))
+    write(d / 'vp.rsf', vp, [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(NZ, DZ, 0.0, 'z', 'm')],
+          {'unit': 'm/s'})
+    deck_of(d, out='kept')
+    was = tree(d / 'kept')
+    check('DATA/tomo_file.xyz' in was and 'DATA/STATIONS' in was,
+          f'[control] the tomographic deck\'s files: {sorted(was)}')
+    rec = REC.copy()
+    rec[0] = (5000.0, 10.0)
+    for out, what, sett, sou, rc, needle in (
+            ('res', 'its resolution', settings(fpeak=40.0), [[300.0, 10.0]], REC,
+             'under-resolved'),
+            ('rec', 'a receiver', settings(), [[300.0, 10.0]], rec, 'a receiver lies outside'),
+            ('sou', 'the source', settings(), [[5000.0, 10.0]], REC, 'the source (5000, 10)'),
+            ('shots', 'its second shot\'s source', settings(), [[300.0, 10.0], [5000.0, 10.0]],
+             REC, 'the source (5000, 10)')):
+        points(d / 'sou.rsf', sou, 'source')
+        points(d / 'rec.rsf', rc, 'receiver')
+        refuses(lambda out=out, sett=sett: deck_of(d, out=out, sett=sett),
+                f'a deck refused for {what}', needle)
+        check(not (d / out).exists(), f'a deck refused for {what} wrote {sorted(tree(d / out))}')
+        ## the folder that holds a deck, rebuilt with the receivers 50 m
+        ## deeper and refused, holds it still
+        points(d / 'rec.rsf', rc + np.array([0.0, 50.0]), 'receiver')
+        refuses(lambda sett=sett: deck_of(d, out='kept', sett=sett),
+                f'a rebuild refused for {what}', needle)
+        now = tree(d / 'kept')
+        check(now == was, f'a rebuild refused for {what} changed '
+              f'{sorted(k for k in set(now) | set(was) if now.get(k) != was.get(k))}')
+
+
 def test_paths(tmp, base):
     ## a (z, x)-labelled model builds the same deck as the (x, z) one
     zx = tmp / 'zx'
@@ -1070,6 +1117,7 @@ def main():
             test_resolution(tmp)
             test_relief(tmp)
             test_curve_pinch(tmp)
+            test_refused_writes_nothing(tmp)
             test_paths(tmp, base)
             test_install_and_run(tmp, base)
             test_import(tmp, base)
