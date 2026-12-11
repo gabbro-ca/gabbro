@@ -1176,14 +1176,22 @@ check "smooth rejects rect below one" "1" \
 # in the period 2n, not one axis length per step, and a constant is
 # still exactly constant under it. a watchdog stands in for
 # timeout(1), which macOS lacks; a run it has to kill exits 143.
-"$GB"spike n1=5 | "$GB"smooth rect1=1000000 > "$WORK/sm_wide.rsf" 2>/dev/null &
-sm_pid=$!
-( sleep 10; kill "$sm_pid" 2>/dev/null ) &
-sm_dog=$!
-wait "$sm_pid"
-sm_rc=$?
-kill "$sm_dog" 2>/dev/null
-wait "$sm_dog" 2>/dev/null
+# the shell reports the killed watchdog ("Terminated: 15") when it
+# reaps it, which can fall outside a single command's redirection;
+# the whole dance runs in a subshell whose stderr is /dev/null
+sm_rc=$(
+    (
+        "$GB"spike n1=5 | "$GB"smooth rect1=1000000 > "$WORK/sm_wide.rsf" &
+        sm_pid=$!
+        ( sleep 10; kill "$sm_pid" ) > /dev/null &
+        sm_dog=$!
+        wait "$sm_pid"
+        rc=$?
+        kill "$sm_dog"
+        wait "$sm_dog"
+        echo "$rc"
+    ) 2>/dev/null
+)
 check "smooth returns at once on a rect far wider than the axis" "0 1" \
     "$sm_rc $("$GB"attr want=max < "$WORK/sm_wide.rsf" 2>/dev/null)"
 
