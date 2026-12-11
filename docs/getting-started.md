@@ -365,7 +365,7 @@ the reporting verbs.
 ## Where next
 
 - [The tutorials](tutorials/README.md), five pages followed in order.
-- [The examples](../examples/README.md), eleven flows that each check
+- [The examples](../examples/README.md), twelve flows that each check
   their own answer.
 - [The guide](guide/README.md), one topic per page, from
   [looking at data](guide/looking-at-data.md) and

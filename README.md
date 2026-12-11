@@ -107,7 +107,7 @@ which is safe to skip. Then, in order:
 
 1. `docs/getting-started.md` to use the software.
 2. `docs/tutorials/README.md`, five tutorials meant to be followed in
-   order, and `examples/README.md`, eleven flows that each hold their
+   order, and `examples/README.md`, twelve flows that each hold their
    outputs to a known answer; `examples/shot_gather` makes a gather,
    windows it, filters it, and plots it.
 3. `docs/guide/README.md` for looking at data, formats and bringing
