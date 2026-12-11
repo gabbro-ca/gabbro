@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `de9f96c6` (2026-12-11) specfem2d: a layer's thickness, and so its element heights, are measured on the mesher's curves, not at the grid's columns (closes #212)
 - `5499ba1d` (2026-12-11) specfem2d: every check before any file is written, so a refused deck writes nothing and a refused rebuild leaves the deck there as it was (closes #211)
 - `371fef0a` (2026-12-11) specfem2d: the warning of the kept rows says the guard would refuse the others, which holds also under resolution=False (the maintainer's review of #209, 2026-12-11)
 - `49950382` (2026-12-11) Merge main into ahmed/specfem2d-pr8-review-fixes: main of 0.1.0 and after under #209
