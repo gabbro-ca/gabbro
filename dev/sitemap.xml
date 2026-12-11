@@ -2,566 +2,566 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://docs.gabbro.ca/dev/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/getting-started/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/help/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/install/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/license/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/m8r-differences/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/maintaining/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/release-checklist/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/versioning/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/api/c/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/api/cli/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/api/python/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/axis-ordering/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/data-model/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/formats/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/looking-at-data/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/provenance/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/python-cookbook/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/rebuild-model/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/resources-and-executors/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/guide/writing-a-tool/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/migrating/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/migrating/build-file-to-flow/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/migrating/from-madagascar/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/specs/chunkstore-v1/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/specs/gabbro-prov-1/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/specs/gabbro-tool-1/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/specs/rsf-v1/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/specs/segy-v1/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/add/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/agc/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/attr/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/backproject/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/bandpass/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/beamsteer/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/cat/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/clip/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/convert/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/convolve/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/correlate/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/cp/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/cut/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/datavec/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/dd/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/ddreloc/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/deburst/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/deco/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/detrend/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/dip/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/disfil/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/dispersion/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/dix/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/eikonal/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/elevslice/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/envelope/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/eventmask/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/fft1/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/fft3/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/filter/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/ftan/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/gain/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/graph/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/grey/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/headermath/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/histogram/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/hypoloc/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/in/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/inmo/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/interleave/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/jointvs/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/mask/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/math/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/membrane/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/mutter/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/nmo/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/noise/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/noisecorr/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/noisesrc/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/offgather/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/pad/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/pairasym/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/pickdisp/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/pickheatmap/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/pickpanel/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/psd/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/put/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/pwd/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/pwsmooth/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/quantile/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/rayleigh/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/raytomo/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/recovery/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/refrhead/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/resamp/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/reverse/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/rotate/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/scale/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/segment/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/slant/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/smooth/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/sort/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/spike/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/spray/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/srclocate/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/stack/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/stretch/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/taper/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/threshold/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/transp/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/ttfield/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/velan/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/velbody/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/volgrid/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/vsgate/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/wavelet/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/wiggle/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/window/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/winselect/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tools/zerocross/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tutorials/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tutorials/01-read-and-plot/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tutorials/02-first-flow/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tutorials/03-same-flow-on-slurm/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tutorials/04-first-tool/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/tutorials/05-reproducible-result/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/contributing/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/clean-room/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/deconvolution/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/dip_smoothing/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/earthquake_location/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/fk_3d/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/gain_agc/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/segy_roundtrip/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/shot_gather/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/slant_stack/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/smooth_vs_filter/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/spectra/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://docs.gabbro.ca/dev/examples/velocity_analysis/</loc>
-         <lastmod>2026-12-08</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
 </urlset>
