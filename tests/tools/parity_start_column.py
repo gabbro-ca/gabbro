@@ -2,7 +2,8 @@
 # parity of the jointvs start column with the maintainer's Kilauea program.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
-# Colorado School of Mines, December 2026.
+# Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
