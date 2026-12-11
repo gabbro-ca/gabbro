@@ -30,8 +30,10 @@ sampling and the nearest distance are written here to the definitions
 SciPy documents for RBFInterpolator(kernel='thin_plate_spline'),
 ndimage.gaussian_filter (truncate 4) and map_coordinates(order=1).
 
-run() reports on the logger at INFO when the cells' layers differ, and
-the summary; the command line prints both.
+run() reports on the logger at INFO when the cells' layers differ, the
+DEM's samples that held no value and took the median, the nodes and
+cells beyond the DEM that took its edge, and the summary; the command
+line prints each.
 '''
 import sys
 
@@ -47,6 +49,7 @@ OUTPUTS = ('fillout', 'surfout')
 FLOATS  = ('x0', 'y0', 'dx', 'ztop', 'zbot', 'dz', 'rbf', 'sig', 'maskr', 'demsig', 'rawrbf')
 HANGS   = ('cells', 'dem')
 EPS     = 1e-6              # [m] a node at maskr= exactly is inside: the positions come from axes rounded in their last bits
+DEM_TOL = 1e-6              # [samples] a node this far past the DEM's edge is on it, for the same reason
 
 
 ## ---------------------------------------------------------------- the numerics
@@ -173,7 +176,7 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
     Args:
         f      (str or Store): the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it
         top    (str or Store): the layer tops of jointvs (topout=), elevation [m], on the field's axes
-        dem    (str or Store): the ground's elevation [m] on an x, y grid of the field's frame; its key nodata (default -9999) marks a hole, filled with the median
+        dem    (str or Store): the ground's elevation [m] on an x, y grid of the field's frame; its key nodata (default -9999) marks a hole, filled with the median and counted; a node beyond it takes its nearest edge and is counted
         x0     (float):        the first grid node's x [m]
         y0     (float):        the first grid node's y [m]
         dx     (float):        the grid step in x and y [m]
@@ -242,13 +245,40 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
     da  = np.array(ds.array, '=f8').reshape(ds.axes[1].n, ds.axes[0].n)
     nod = float(str(ds.header.get('nodata', '-9999')).strip('"'))
     da[(da <= nod + 1e-6) | ~np.isfinite(da)] = np.nan
-    da  = np.where(np.isfinite(da), da, np.nanmedian(da))
     ddx, ddy = ds.axes[0].d, ds.axes[1].d
+    dex = [rsf._fmt(float(a.o + a.d * k)) for a in ds.axes[:2] for k in (0, a.n - 1)]
+
+    def dem_ix(qx, qy):
+        return (qy - ds.axes[1].o) / ddy, (qx - ds.axes[0].o) / ddx
+
+    def beyond(qx, qy):
+        fy, fx = dem_ix(qx, qy)
+        return int(np.sum((fy < -DEM_TOL) | (fy > da.shape[0] - 1 + DEM_TOL)
+                          | (fx < -DEM_TOL) | (fx > da.shape[1] - 1 + DEM_TOL)))
+    ## the samples the nodes read, the clamp included: with none of them
+    ## finite, the ground of every node would be the median of samples
+    ## from elsewhere, or nothing (#374)
+    hole = ~np.isfinite(da)
+    if not np.any(bilinear((~hole).astype(float), *dem_ix(gx, gy)) > 0):
+        fail(f'dem= holds no finite sample under the grid: it spans x {dex[0]} to {dex[1]} m and '
+             f'y {dex[2]} to {dex[3]} m, the grid x {rsf._fmt(xax[0])} to {rsf._fmt(xax[-1])} m and '
+             f'y {rsf._fmt(yax[0])} to {rsf._fmt(yax[-1])} m, and every sample the nodes read is nodata '
+             f'({rsf._fmt(nod)}) or not finite; give a DEM that holds elevations there')
+    if hole.any():
+        note.info(f'{int(hole.sum())} of {hole.size} samples of dem= are nodata ({rsf._fmt(nod)}) or not finite '
+                  f'and took the median of the others, {rsf._fmt(float(np.nanmedian(da)))} m')
+    off = [f'{n} of {m} {what}' for n, m, what in ((beyond(gx, gy), gx.size, 'grid nodes'),
+                                                   (beyond(px, py) if hang == 'cells' else 0, len(px), 'cells'))
+           if n]
+    if off:
+        note.info(f'dem= (x {dex[0]} to {dex[1]} m, y {dex[2]} to {dex[3]} m) does not cover '
+                  f'{" and ".join(off)}, which took the elevation of its nearest edge')
+    da  = np.where(np.isfinite(da), da, np.nanmedian(da))
     if demsig > 0:
         da = gauss2(da, demsig / ddx, 'reflect')
 
     def dem_at(qx, qy):
-        return bilinear(da, (qy - ds.axes[1].o) / ddy, (qx - ds.axes[0].o) / ddx)
+        return bilinear(da, *dem_ix(qx, qy))
     zdem = dem_at(gx, gy)
     if hang == 'cells':
         dzc   = zc - dem_at(px, py)
@@ -273,7 +303,7 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, tool=PROG)
         t     = sg.Tool(PROG, opt)
         pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []
@@ -298,7 +328,7 @@ def main(argv):
             if opt.get(name):
                 store.write(opt[name], res[name], history=line, pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

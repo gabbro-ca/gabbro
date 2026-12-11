@@ -98,7 +98,7 @@ int gb_tool_gain(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("gain", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        fprintf(stderr, "gain: " GB_REAL_REFUSE "\n");
+        gb_refuse_type("gain", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }

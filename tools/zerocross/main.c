@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -409,26 +410,70 @@ static int skip_slabs(gb_file *f, int nslab, float *buf, size_t n, gb_error *e)
     return 0;
 }
 
-/* the block named or numbered by blk among nblk, pickdisp's rule */
-static int block_index(const char *names, const char *blk, int nblk)
+/* the name at idx of a comma-separated list, trimmed of spaces: its
+ * start in *p and its length, or 0 past the end */
+static size_t list_item(const char *names, int idx, const char **p)
 {
-    int ib = -1;
+    const char *s = names;
+    const char *c;
+    size_t      ln;
+    int         q;
 
+    for (q = 0; q < idx; q++) {
+        c = strchr(s, ',');
+        if (c == NULL) { *p = s; return 0; }
+        s = c + 1;
+    }
+    c  = strchr(s, ',');
+    ln = c ? (size_t)(c - s) : strlen(s);
+    while (ln > 0 && *s == ' ') { s++; ln--; }
+    while (ln > 0 && s[ln - 1] == ' ') ln--;
+    *p = s;
+    return ln;
+}
+
+/* the block named or numbered by blk among nblk, pickdisp's rule; a
+ * list whose count of names is not nblk, as a window of axis 4
+ * leaves, is refused (issue #368). with no block= (blk null) it is
+ * ZZ where the list names it, the only block of a volume of one
+ * block whatever its name, and block 0 where there is no list;
+ * several blocks with no ZZ are refused with the values to give
+ * (issue #270). bname gets the block's name in the list, or "" when
+ * the volume has none */
+static int block_index(const char *src, const char *names, const char *blk, int nblk,
+                       int n4, char *bname, size_t nbn)
+{
+    int ib = -1, given = (blk != NULL);
+
+    if (bname != NULL && nbn > 0) bname[0] = '\0';
+    if (!given) blk = names ? "ZZ" : "0";
     if (names != NULL) {
-        const char *p   = names;
-        size_t      lb  = strlen(blk);
-        int         idx = 0;
+        const char *p;
+        size_t      lb = strlen(blk);
+        int         nn = 1, idx;
 
-        for (;;) {
-            const char *c  = strchr(p, ',');
-            size_t      ln = c ? (size_t)(c - p) : strlen(p);
+        for (p = names; *p != '\0'; p++) if (*p == ',') nn++;
+        if (nn != nblk) {
+            fprintf(stderr, PROG ": %s names %d blocks in xcorr_blocks= but holds %d (n4=%d): "
+                    "the list no longer matches its blocks, as after a window of axis 4; select the "
+                    "block with block= on the whole volume, or put xcorr_blocks= to name the "
+                    "blocks kept\n",
+                    src, nn, nblk, n4);
+            return -1;
+        }
+        for (idx = 0; idx < nn; idx++) {
+            size_t ln = list_item(names, idx, &p);
 
-            while (ln > 0 && *p == ' ') { p++; ln--; }
-            while (ln > 0 && p[ln - 1] == ' ') ln--;
             if (ln == lb && strncmp(p, blk, lb) == 0) { ib = idx; break; }
-            if (c == NULL) break;
-            p = c + 1;
-            idx++;
+        }
+        if (ib < 0 && !given) {
+            if (nblk > 1) {
+                fprintf(stderr, PROG ": block= is not given and the default ZZ is not among %s: "
+                        "give block= one of those names, or an index from 0 to %d\n", names,
+                        nblk - 1);
+                return -1;
+            }
+            ib = 0;
         }
     }
     if (ib < 0) {
@@ -449,6 +494,14 @@ static int block_index(const char *names, const char *blk, int nblk)
     if (ib >= nblk) {
         fprintf(stderr, PROG ": block %s is index %d, outside %d blocks\n", blk, ib, nblk);
         return -1;
+    }
+    if (names != NULL && bname != NULL && nbn > 0) {
+        const char *p;
+        size_t      ln = list_item(names, ib, &p);
+
+        if (ln >= nbn) ln = nbn - 1;
+        memcpy(bname, p, ln);
+        bname[ln] = '\0';
     }
     return ib;
 }
@@ -477,6 +530,7 @@ int gb_tool_zerocross(int argc, char **argv)
     gb_error     e;
     gb_file     *in = NULL, *rf = NULL, *out = NULL, *side_f[NSIDE];
     const char  *names = NULL, *blk, *opath[NSIDE], *kname = NULL, *fname;
+    char         bname[32];
     float       *xy = NULL, *slab = NULL, *kz = NULL, *rr = NULL, *o_mask = NULL, *o_pair = NULL;
     gb_complex  *o_dots = NULL, *o_curv = NULL, *o_gv = NULL;
     int         *pm = NULL, *pr = NULL, *mstart = NULL;
@@ -558,7 +612,7 @@ int gb_tool_zerocross(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     if (gb_format_get(in) != GB_NATIVE_FLOAT && gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+        rc = gb_refuse_type("zerocross", in, NULL, "float data only");
         goto done;
     }
     nd = gb_ndim(in);
@@ -582,30 +636,36 @@ int gb_tool_zerocross(int argc, char **argv)
         goto done;
     }
     (void)gb_get_string(in, "xcorr_blocks", &names);
-    blk = gbcli_str(&a, "block", names ? "ZZ" : "0");
-    ib  = block_index(names, blk, nblk);
+    blk = gbcli_str(&a, "block", NULL);
+    ib  = block_index(gbcli_input(&a, 0) ? gbcli_input(&a, 0) : "stdin", names, blk, nblk,
+                      nd >= 4 ? gb_axis_get(in, 4).n : 1, bname, sizeof bname);
     if (ib < 0) { rc = 1; goto done; }
+    if (blk == NULL) blk = names ? bname : "0";    /* no block=: the block read, by its name */
 
-    /* ---- the kernel and the fold: a named block decides its kernel ---- */
+    /* ---- the kernel and the fold: a block the list names decides its
+     * kernel, by name or by index (ADR 0072, issue #368) ---- */
     {
         static const char *const kn[3] = { "j0", "dj1", "j1" };
         const char *want = NULL;
+        char        lbl[80];
 
+        if (strcmp(blk, bname) == 0) snprintf(lbl, sizeof lbl, "%s", bname);
+        else snprintf(lbl, sizeof lbl, "%.32s (%s)", blk, bname);
         if (names != NULL) {
-            if (strcmp(blk, "ZZ") == 0) want = "j0";
-            else if (strcmp(blk, "RR") == 0 || strcmp(blk, "TT") == 0) want = "dj1";
-            else if (strcmp(blk, "ZR") == 0 || strcmp(blk, "RZ") == 0) want = "j1";
-            else if (strcmp(blk, "RT") == 0 || strcmp(blk, "TR") == 0 ||
-                     strcmp(blk, "ZT") == 0 || strcmp(blk, "TZ") == 0) {
+            if (strcmp(bname, "ZZ") == 0) want = "j0";
+            else if (strcmp(bname, "RR") == 0 || strcmp(bname, "TT") == 0) want = "dj1";
+            else if (strcmp(bname, "ZR") == 0 || strcmp(bname, "RZ") == 0) want = "j1";
+            else if (strcmp(bname, "RT") == 0 || strcmp(bname, "TR") == 0 ||
+                     strcmp(bname, "ZT") == 0 || strcmp(bname, "TZ") == 0) {
                 fprintf(stderr, PROG ": block %s has no diffuse-field kernel: it vanishes in "
-                        "a diffuse field (ADR 0072)\n", blk);
+                        "a diffuse field (ADR 0072)\n", lbl);
                 rc = 1;
                 goto done;
             }
         }
         kname = gbcli_has(&a, "kernel") ? gbcli_str(&a, "kernel", "j0") : (want ? want : "j0");
         if (want != NULL && strcmp(kname, want) != 0) {
-            fprintf(stderr, PROG ": block %s reads with kernel=%s, not kernel=%s\n", blk, want,
+            fprintf(stderr, PROG ": block %s reads with kernel=%s, not kernel=%s\n", lbl, want,
                     kname);
             rc = 1;
             goto done;

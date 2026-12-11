@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-03 14:56 MST
+Updated 2026-12-06 23:19 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -139,7 +139,7 @@ Declare it in your PR:
 or
 
 > I have read Madagascar source code within the last 12 months. My
-> contribution is confined to <area>, which does not intersect the
+> contribution is confined to `<area>`, which does not intersect the
 > RSF I/O or `libgb` implementation, and I have not read the
 > Madagascar counterpart of any tool it touches.
 
@@ -155,14 +155,33 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   cli prefix written as `{gb}` (`"{gb}window n1=400 in.rsf out.rsf"`).
 - `description`: the prose a user reads in `--help`, in `gb doc`,
   and in `docs/tools/<name>.md`. What it computes, what it refuses,
-  what it holds in memory.
+  what it holds in memory. It is at most 4095 characters long: it
+  becomes one C string of the registry, C99 guarantees a string
+  literal no more than that, and every build compiles with
+  `-Wpedantic`. `scripts/codegen.py` and its `--check` refuse a
+  longer one, with the tool and its length named. The count is the
+  compiler's, `{gb}` as the prefix it stands for and a character
+  outside ASCII as its UTF-8 bytes.
 - one `[[input]]` per kind of input, with `count` (`none`, `one`,
   `one or none`, `one or more`, `two or more`, `any number`),
   `format` (`float`, `any`, `int or float`, and what the inputs must
   share), and `doc`. This is the answer to "what does this tool
   expect of its files", stated once and printed everywhere. A
-  generator declares one input with `count = "none"`.
-- one `[[param]]` per parameter with `type`, `default`, and `doc`.
+  generator declares one input with `count = "none"`. A file read
+  through a parameter (`vel=` of `nmo`) is declared by its
+  `[[param]]`, below; a block for it here, named `key=file`
+  (`vel=vrms.rsf`), lists it among the inputs of the manual, and
+  until 0.2.0 it may be left out (issue #306).
+- one `[[param]]` per parameter with `type`, `default`, and `doc`. A
+  parameter that names a file says so and in which direction:
+  `file = "in"` for a file the tool reads through it (`vel=` of
+  `nmo`), `file = "out"` for one it writes (`maskout=` of
+  `eventmask`). The command line holds every such file to the
+  same-file rule by this key, so no call can write over a file one of
+  its own parameters reads, and the manual, `gb doc` and `--describe`
+  show it (`docs/specs/gabbro-tool-1.md`). `scripts/check_docs.py`
+  reads the tool's source and fails a parameter it opens as a file
+  that has no key, or the key of the other direction.
 - at least one `[[example]]`: a `title`, a shell `cmd` that makes its
   own input (`{gb}spike ... | {gb}window ... | {gb}in`), and
   `expect`, a line the command prints. `refuses = true` marks an
@@ -189,7 +208,13 @@ The independent reference test is a function in
 `tests/tools/test_reference.py` (analytic or numpy), with a few
 hand-checkable lines in `src/cli/tests/tools_smoke.sh`. No parity
 test against Madagascar in ci (PLAN sect. 5.5). `scripts/check_docs.py`
-fails the build for a tool missing any of the above.
+fails the build for a tool missing any of the above. A tool also has
+its own line in `PROVENANCE.md`, in name order, which
+`scripts/check_citations.py` (`make checkcite`) holds to the tool's
+header and its `references`; the line of `tools/clip/` is the form
+for original work that cites no published method.
+`docs/guide/writing-a-tool.md` walks a second tool after tutorial 4,
+and `docs/api/cli.md` lists the calls of `gbcli.h` and `gbutil.h`.
 
 A tool whose work is done by the python package (ADR 0046: a
 translation that should stay close to its source, or sparse linear
@@ -204,7 +229,8 @@ on stderr through `gabbro.cliargs.notes`.
 `python/gabbro/passive/velbody.py` is the pattern.
 `tests/tools/test_functions.py` holds `run()` to the command line
 byte for byte, and `scripts/check_seam.py` fails the build for a
-python-backed tool without `run()`.
+python-backed tool without `run()`, and for a `run()` that
+`tests/tools/test_functions.py` never imports and takes.
 
 ## 4. PR checklist
 
@@ -214,7 +240,10 @@ these are the maintainer's self-hosted machines; once it is public
 they are GitHub's runners, with Rocky 9 and RHEL 8 as containers. The
 header comment of `.github/workflows/ci.yml` names each and what it
 carries.
-Before pushing, run locally what ci will: `make -j"$(nproc)"` and
+The scripts under `scripts/` need python 3.11 or newer, as the
+package does; an older `python3` stops them with
+`ModuleNotFoundError: No module named 'tomllib'`. Before pushing, run
+locally what ci will: `make -j4` and
 `make test WERROR=1` (the quick gate), `make check` (every suite,
 about seven minutes), and the policy scripts ci runs first
 (`scripts/check_provenance.py`, `scripts/check_third_party.py`,
@@ -222,7 +251,11 @@ about seven minutes), and the policy scripts ci runs first
 `scripts/check_hardcoded_name.py`, `scripts/check_version.py`,
 `scripts/check_abi.py`, `scripts/check_history.py`, `scripts/check_build_lists.py`,
 `scripts/codegen.py --check`, `scripts/check_docs.py`,
-`scripts/stamp_headers.py --check`, and `reuse lint` from a venv). New C compiles with
+`scripts/check_citations.py`, `scripts/check_seam.py`,
+`scripts/stamp_headers.py --check`, `scripts/check_python_floor.py`,
+and `reuse lint` from a venv). The scripts need python 3.11 or newer,
+as the package does (they read toml with `tomllib`); an older
+`python3` stops each with one sentence that names both versions. New C compiles with
 `-Werror=sign-conversion` on the cmake legs, which the Makefile does
 not always apply.
 
@@ -242,10 +275,20 @@ ci's `lint` job does.
 **Coverage.** `make coverage` (after `pip install coverage`) runs
 every suite of `make check` on a build compiled for coverage and
 prints the share of the C and the python lines the suites run, by
-directory. ci's `coverage` workflow puts the same table in its
-summary and, once the repository is public, Codecov comments it on
-the pull request. It reports and never gates: a test that runs a new
-line is welcome, never required.
+directory. ci's `coverage` workflow runs it on main after each
+merge, not on a pull request, and puts the same table in its summary
+(once the repository is public, Codecov keeps it over time); for a
+pull request's own coverage, run `make coverage` locally. It reports
+and never gates: a test that runs a new line is welcome, never
+required.
+
+**The website.** `make site` builds it into `build-site/site` from
+the pages under `docs/` and the examples, in strict mode: a page that
+does not build, or a link that does not resolve, fails it, and ci's
+"build and check the website" runs the same. It needs the package's
+`docs` and `plot` extras, which nothing else in the build does:
+`python3 -m pip install -e ".[plot,docs]"` in the venv. `make
+checksite` then runs the site's gates.
 
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
@@ -275,7 +318,7 @@ line is welcome, never required.
 Clean up with `gb clean --all` in each example directory before
 running the repository's policy scripts: `scripts/check_no_m8r.py`
 reads every file in the tree, binary outputs included, and after an
-in-place run of all ten examples it failed on 19 outputs whose random
+in-place run of the ten examples there were then it failed on 19 outputs whose random
 bytes happened to spell an identifier it looks for.
 
 **Opening the pull request.** The template asks for a description, a

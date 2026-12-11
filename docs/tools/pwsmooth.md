@@ -14,7 +14,7 @@ Each sample is replaced by a triangle-weighted average of its
 neighbours along the local plane: the walk follows the slope
 field trace by trace, rect=r reaching r-1 traces to each side,
 reading each visited trace at the walked position with the
-three-point shift pwd uses. Structure survives and what cuts
+three-point shift pwd uses. Structure is kept and what cuts
 across it blurs. The slope grammar is pwd's: grid slope in time
 samples per trace, one p= or a dip= file of the input's exact
 shape and axes (dip as the tool of that name writes). At the
@@ -25,14 +25,17 @@ Each step from trace j to j+1 adds the slope of trace j at the
 walked position, and the step back subtracts it, the same pairing
 pwd destroys. Axes beyond the second index panels. The whole
 input is held in memory, with the output and any dip= field
-beside it. Float data only; run dd first for anything else.
+beside it. Float or double data; run dd first for anything else.
+The output is double (native_double) when the input or dip= is
+double, a float one promoted, and float when both are float, as
+it always was.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | time on axis 1, trace on axis 2; stdin when no file is named |
-| `dip=dip.rsf` | one or none | float | grid slope in samples per trace, the input's exact shape and axes; or give one p= |
+| `in.rsf` | one | float or double | time on axis 1, trace on axis 2; stdin when no file is named |
+| `dip=dip.rsf` | one or none | float or double | grid slope in samples per trace, the input's exact shape and axes; or give one p= |
 
 ## Parameters
 
@@ -40,16 +43,18 @@ beside it. Float data only; run dd first for anything else.
 |---|---|---|---|
 | `rect=` | int | 3 | triangle half-width plus one across traces; 1 changes nothing and is refused |
 | `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan or inf is refused |
-| `dip=` | string | none | a dip file: grid slope per sample, the input's exact shape and axes |
+| `dip=` | string, file in | none | a dip file: grid slope per sample, the input's exact shape and axes |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A ramp at its own dip passes through unchanged**
 
 ```sh
-gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbpwsmooth p=0.5 rect=2 | gbdisfil
+gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" |
+gbpwsmooth p=0.5 rect=2 |
+gbdisfil
 ```
 
 prints:

@@ -29,7 +29,7 @@ finite stack of K spectral estimates:
 
 then the coherency S_mr / sqrt(S_mm S_rr), a cosine taper over the
 first and last ntaper= frequencies, and the sum to lags. A wave from
-the master to the receiver lands at negative lag: energy that reaches
+the master to the receiver is at negative lag: energy that reaches
 the master later is at positive lag, as xcorr writes it. numpy only.
 
 run() reports each frequency on the logger at DEBUG and the summary
@@ -220,7 +220,7 @@ def run(g, *, srcs=None, seed=1, pow1=0.0, pow2=None, f1=None, f2=None, nstack=0
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, tool=PROG)
         t    = sg.Tool(PROG, opt)
         pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         verb = opt.get('verbose', 'n').lower() in ('y', '1', 'true')
@@ -246,7 +246,7 @@ def main(argv):
             res = run(files[0], **kw)
         store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

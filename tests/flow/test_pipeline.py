@@ -26,12 +26,18 @@ behind.
 '''
 import argparse
 import atexit
+import contextlib
+import hashlib
+import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 
@@ -52,8 +58,13 @@ atexit.register(tidy, GB_DATAPATH_DIR)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
-from gabbro.flow import (Cache, Flow, FlowError, ProcError,        # noqa: E402
-                         ProcExecutor, Task, ToolInfo, describe, resolve)
+from gabbro import tools as T                                      # noqa: E402
+from gabbro.flow import (Cache, DispatchExecutor, Flow,            # noqa: E402
+                         FlowError, ProcError, ProcExecutor, Task, ToolInfo,
+                         describe, resolve)
+from gabbro.flow import cache as cache_mod                         # noqa: E402
+from gabbro.flow import graph as graph_mod                         # noqa: E402
+from gabbro.flow.graph import ActionError, Interrupted             # noqa: E402
 
 fails  = []
 checks = 0
@@ -110,6 +121,366 @@ def chatty_child(work):
     return 0
 
 
+def stderr_kept(build, sw):
+    '''a succeeded task's stderr in a local run (issue #245): said on
+    the driver's stderr as the task finishes, each line led by the
+    task's name, and kept whole in <workdir>/logs/<task>/, for a
+    pipeline task (cat over two inputs whose origins differ) and a
+    plain one (histogram dropping values) alike, side by side in the
+    pool; a task that says nothing leaves nothing.'''
+    sw.mkdir(parents=True)
+    for name, o1 in (('a', 0), ('b', 5), ('c', 0)):
+        with open(sw / f'{name}.rsf', 'wb') as fh:
+            subprocess.run([str(build / 'gbspike'), 'n1=10', 'n2=3',
+                            f'o1={o1}', 'pack=y'], stdout=fh, check=True)
+    flow = Flow(workdir=sw / '.gabbro')
+    flow.resolver = resolve
+    flow.tool(resolve('histogram'))
+    flow.run(str(sw / 'piped.rsf'), inputs=[str(sw / 'a.rsf'), str(sw / 'b.rsf')],
+             pipeline=[('cat', {'axis': 3})])
+    flow.add(Task(name='hist', tool='histogram', inputs=[str(sw / 'c.rsf')],
+                  output=str(sw / 'hist.rsf'),
+                  params={'n1': 4, 'min': 0, 'max': 0.5}))
+    flow.run(str(sw / 'quiet.rsf'), pipeline=[('spike', {'n1': 10})])
+    said = io.StringIO()
+    with contextlib.redirect_stderr(said):
+        done = flow.run(executor=DispatchExecutor(flow, jobs=2, gpus=0),
+                        jobs=2)
+    lines = sorted(said.getvalue().splitlines())
+    want  = {'piped': "cat: input 2 has o1=5, the first has o1=0; the "
+                      "output keeps the first's origins",
+             'hist':  'histogram: 30 values outside [0, 0.5] dropped'}
+    check('a succeeded task\'s stderr is said, led by the task\'s name',
+          done == 3 and lines == sorted(f'{k}: {v}' for k, v in want.items()),
+          f'ran {done}: {lines}')
+    for task, text in want.items():
+        kept = sorted((sw / '.gabbro' / 'logs' / task).glob('local-*.err'))
+        check(f'{task}: its stderr is kept whole under logs/{task}/',
+              len(kept) == 1 and kept[0].read_text() == text + '\n',
+              str(kept))
+    check('a task that says nothing leaves no log',
+          not (sw / '.gabbro' / 'logs' / 'quiet').exists())
+
+    ## a log that cannot be written does not fail a task that succeeded;
+    ## the block says where it is not kept.
+    (sw / 'hist.rsf').unlink()
+    shutil.rmtree(sw / '.gabbro' / 'logs' / 'hist', ignore_errors=True)
+    (sw / '.gabbro' / 'logs').mkdir(exist_ok=True)
+    (sw / '.gabbro' / 'logs' / 'hist').write_text('in the way\n')
+    said = io.StringIO()
+    with contextlib.redirect_stderr(said):
+        done = flow.run(executor=ProcExecutor(flow))
+    lines = said.getvalue().splitlines()
+    check('a log in the way is said, and the task still succeeds',
+          done == 1 and len(lines) == 2
+          and lines[0] == f'hist: {want["hist"]}'
+          and lines[1].startswith('hist: this stderr is not kept in '),
+          f'ran {done}: {lines}')
+
+
+def plain_stdin(sw):
+    '''a plain task does not read the stdin of whatever started the
+    run (part of issue #248): its tool is started on /dev/null, as
+    the first stage of a pipeline is. the driver's stdin is made a
+    pipe holding a line, and a stand-in tool that copies its stdin to
+    its output must write nothing.'''
+    sw.mkdir(parents=True)
+    grab = sw / 'grab'
+    grab.write_text('#!/bin/sh\ncat > "$1"\n')
+    grab.chmod(0o755)
+    flow = Flow(workdir=sw / '.gabbro')
+    flow.tool(ToolInfo(name='grab', tool_id='grab@1', binary=str(grab)))
+    flow.add(Task(name='plain', tool='grab', inputs=[],
+                  output=str(sw / 'got.txt'), params={}))
+    r, w = os.pipe()
+    os.write(w, b"the driver's stdin\n")
+    os.close(w)
+    keep = os.dup(0)
+    os.dup2(r, 0)
+    try:
+        done = flow.run(executor=ProcExecutor(flow))
+    finally:
+        os.dup2(keep, 0)
+        os.close(keep)
+        os.close(r)
+    got = (sw / 'got.txt').read_bytes()
+    check('a plain task is started on an empty stdin, not the driver\'s',
+          done == 1 and got == b'', f'ran {done}, its tool read {got!r}')
+
+
+def whole_second():
+    '''the whole second the clock is in, in ns: the time a filesystem
+    that keeps whole seconds (HFS+, BeeGFS) gives a write made now.'''
+    return time.time_ns() // 10**9 * 10**9
+
+
+class WholeSeconds(ProcExecutor):
+    '''the local executor on a filesystem that keeps whole seconds,
+    simulated on any as adversarial a38 to a40 do: each output is given
+    the whole second the clock is in as its task ends, the time such a
+    filesystem gives the write, before the engine records it.'''
+
+    def run(self, task, gpus=None, cpus=None):
+        got = super().run(task, gpus=gpus, cpus=cpus)
+        sec = whole_second()
+        os.utime(task.output, ns=(sec, sec))
+        return got
+
+
+class Watch:
+    '''what the cache did while it was watched: reads, by path, the
+    times Cache.content_hash opened a file to read it in full; waits,
+    the length [s] of each sleep the cache module took; and during,
+    callables run one per wait, inside it, each given True before the
+    sleep and False after it.'''
+
+    def __init__(self):
+        self.reads  = {}
+        self.waits  = []
+        self.during = []
+
+
+@contextlib.contextmanager
+def watched(large):
+    '''the cache module watched (Watch) for the length of a block,
+    every file counted as large when asked, else none: SETTLE_BYTES
+    is the one thing changed, and the clock and the time rule are the
+    module's own.'''
+    w      = Watch()
+    inside = []
+    keep   = Cache.content_hash
+    size   = cache_mod.SETTLE_BYTES
+
+    def content_hash(self, path, verify='stat'):
+        inside.append(path)
+        try:
+            return keep(self, path, verify=verify)
+        finally:
+            inside.pop()
+
+    def opened(path, *args, **kw):
+        if inside:
+            w.reads[inside[-1]] = w.reads.get(inside[-1], 0) + 1
+        return open(path, *args, **kw)
+
+    class Clock:
+        def __getattr__(self, name):
+            return getattr(time, name)
+
+        def sleep(self, secs):
+            w.waits.append(secs)
+            act = w.during.pop(0) if w.during else None
+            if act:
+                act(True)
+            time.sleep(secs)
+            if act:
+                act(False)
+
+    Cache.content_hash     = content_hash
+    cache_mod.open         = opened
+    cache_mod.time         = Clock()
+    cache_mod.SETTLE_BYTES = 1 if large else 1 << 62
+    try:
+        yield w
+    finally:
+        Cache.content_hash     = keep
+        cache_mod.time         = time
+        cache_mod.SETTLE_BYTES = size
+        del cache_mod.open
+
+
+def read_once(sw):
+    '''a filesystem that keeps whole seconds, and the wait that keeps
+    a large fresh output from being read twice (issue #336): the stat
+    tier waits for the clock to pass such a file's time by two seconds
+    before it reads it, so the fingerprint keeps its time and the next
+    plan reads nothing. the time rule of issue #221 is as it was: a
+    time is kept only from a stat taken after the wait, and the read
+    follows that stat.'''
+    def kept(cache, path):
+        return cache.conn.execute('SELECT mtime_ns FROM fingerprint '
+                                  'WHERE path=?', (str(path),)).fetchone()
+
+    def b2(data):
+        return hashlib.blake2b(data, digest_size=16).hexdigest()
+
+    ## a packed pipeline output and the task that reads it, run and
+    ## planned twice at once. the engine records each output's digest
+    ## as it is written (Cache.remember), with no time while the clock
+    ## is within two seconds of the output's.
+    counts = {}
+    for size, large in (('large', True), ('small', False)):
+        d = sw / size
+        d.mkdir(parents=True)
+        flow = build_flow(d)
+        took = {}
+        keep = flow.cache.remember
+
+        def remember(path, digest, keep=keep, flow=flow, took=took):
+            keep(path, digest)
+            took[path] = (os.stat(path).st_mtime_ns, kept(flow.cache, path))
+
+        flow.cache.remember = remember
+        with watched(large) as w:
+            done  = flow.run(executor=WholeSeconds(flow))
+            plans = [flow.stale(), flow.stale()]
+        outs = [str(d / 'wind.rsf'), str(d / 'sm.rsf')]
+        check(f'[control] {size}: each output was recorded as it was '
+              f'written, with a whole-second time and no time in its row',
+              done == 2 and all(o in took and took[o][0] % 10**9 == 0
+                                and took[o][1] == (None,) for o in outs),
+              f'ran {done}: {took}')
+        check(f'[control] {size}: the run and both plans leave nothing to '
+              f'rebuild', plans == [set(), set()], repr(plans))
+        counts[size] = ([w.reads.get(o, 0) for o in outs], list(w.waits),
+                        [kept(flow.cache, o) for o in outs],
+                        [(os.stat(o).st_mtime_ns,) for o in outs])
+    reads, waits, rows, times = counts['large']
+    check('a large fresh output with a whole-second time is read once by '
+          'the stat tier, not again at the next plan',
+          reads == [1, 1], f'reads of wind.rsf and sm.rsf: {reads}')
+    check('each was waited for, two seconds at most',
+          len(waits) >= 2 and 0 < sum(waits) <= 2 * 2.0, repr(waits))
+    check('and its fingerprint keeps its time', rows == times,
+          f'{rows} against {times}')
+    reads, waits, rows, times = counts['small']
+    check('a small one is not waited for, and is read again',
+          waits == [] and reads[0] >= 2 and reads[1] >= 1,
+          f'waits {waits}, reads {reads}')
+
+    ## the time rule under the wait, at the cache. a rewrite in place
+    ## at the file's size while the cache waits, given the second of
+    ## the file's time as a filesystem that keeps whole seconds gives
+    ## it early in the wait: the read comes after the wait, so the
+    ## digest is that of the bytes on disk.
+    f = sw / 'raw.bin'
+    c = Cache(sw / 'probe.db')
+    f.write_bytes(bytes(range(64)))
+    sec = whole_second()
+    os.utime(f, ns=(sec, sec))
+
+    def early(before, sec=sec):
+        if before:
+            f.write_bytes(bytes(reversed(range(64))))
+            os.utime(f, ns=(sec, sec))
+
+    with watched(True) as w:
+        w.during.append(early)
+        got = c.content_hash(str(f))
+    check('a rewrite during the wait, in the second of the file\'s time, '
+          'is what is read',
+          0 < sum(w.waits) <= 2.0 and got == b2(f.read_bytes())
+          and kept(c, f) == (sec,),
+          f'waits {w.waits}, digest {got}, on disk {b2(f.read_bytes())}, '
+          f'row {kept(c, f)}')
+
+    ## a rewrite as the wait ends has the second the clock is in then:
+    ## it is what is read, its time is not kept, nothing is waited for
+    ## again, and a rewrite in that second is read at the next look.
+    f.write_bytes(bytes(range(64)))
+    sec = whole_second()
+    os.utime(f, ns=(sec, sec))
+    late = []
+
+    def at_end(before):
+        if not before:
+            late.append(whole_second())
+            f.write_bytes(b'x' * 64)
+            os.utime(f, ns=(late[0], late[0]))
+
+    c.forget()
+    with watched(True) as w:
+        w.during.append(at_end)
+        got = c.content_hash(str(f))
+    check('a rewrite as the wait ends is read, and its time is not kept',
+          0 < sum(w.waits) <= 2.0 and got == b2(b'x' * 64)
+          and kept(c, f) == (None,),
+          f'waits {w.waits}, digest {got}, row {kept(c, f)}')
+    sec = late[0] if late else whole_second()
+    f.write_bytes(b'y' * 64)
+    os.utime(f, ns=(sec, sec))
+    c.forget()
+    with watched(False) as w:
+        got = c.content_hash(str(f))
+    check('so a rewrite in its second is read at the next look',
+          got == b2(b'y' * 64), got)
+
+    ## no wait where none would settle the time, or where the digest
+    ## is older than the wait: a time ahead of the clock, and a digest
+    ## handed to Cache.remember (adversarial a40 holds that one to a
+    ## rewrite in its second).
+    ahead = whole_second() + 10 * 10**9
+    os.utime(f, ns=(ahead, ahead))
+    c.forget()
+    with watched(True) as w:
+        c.content_hash(str(f))
+    check('a time ahead of the clock is not waited for, nor kept',
+          w.waits == [] and kept(c, f) == (None,),
+          f'waits {w.waits}, row {kept(c, f)}')
+    sec = whole_second()
+    os.utime(f, ns=(sec, sec))
+    with watched(True) as w:
+        c.remember(str(f), b2(f.read_bytes()))
+    check('a digest taken as the file was written is recorded without a '
+          'wait, and without its time',
+          w.waits == [] and kept(c, f) == (None,),
+          f'waits {w.waits}, row {kept(c, f)}')
+    c.close()
+
+
+def second_interrupt(sw):
+    '''a second interrupt that comes while the wavefront says it is
+    waiting for the tasks running ends the run as one that comes
+    during the wait does (issue #427): the Interrupted naming the task
+    and saying it was left, its output removed, not a bare
+    KeyboardInterrupt with the partial output kept. no signal is
+    sent: the first interrupt is raised from the wavefront's wait once
+    the task has written and holds, the second from the print of the
+    waiting line, the two statements a signal would reach. the task
+    is run by an executor of the test's own, in a thread of the pool
+    as a python action is.'''
+    sw.mkdir(parents=True)
+    began, go = threading.Event(), threading.Event()
+    said      = []
+
+    class Holds:
+        def run(self, task, **kw):
+            Path(task.output).write_text('partial\n')
+            began.set()
+            go.wait(60)
+
+    def first(*a, **k):
+        began.wait(60)
+        raise KeyboardInterrupt
+
+    def second(*a, **k):
+        said.append(str(a[0]) if a else '')
+        raise KeyboardInterrupt
+
+    f = Flow(workdir=sw / '.gabbro')
+    f.tool(ToolInfo(name='stub', tool_id='stub@1', binary_hash='0' * 64))
+    f.add(Task(name='held', tool='stub', inputs=[],
+               output=str(sw / 'held.txt')))
+    real = graph_mod.wait
+    graph_mod.wait, graph_mod.print = first, second
+    try:
+        f.run(executor=Holds(), jobs=2)
+        err = None
+    except BaseException as exc:                              # noqa: BLE001
+        err = exc
+    finally:
+        graph_mod.wait = real
+        del graph_mod.print
+        go.set()
+    check('a second interrupt at the waiting line ends the run as the '
+          'second interrupt does',
+          isinstance(err, Interrupted) and err.running == ['held']
+          and err.abandoned == ['held'] and not (sw / 'held.txt').exists()
+          and len(said) == 1 and said[0].startswith('interrupted; waiting'),
+          f'{type(err).__name__} {vars(err) if err else ""}, said {said}, '
+          f'output kept: {(sw / "held.txt").exists()}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -148,6 +519,28 @@ def main():
     check('f.run returns the task and wires inputs',
           flow.by_name['sm'].inputs == [str(work / 'wind.rsf')],
           str(flow.by_name['sm'].inputs))
+
+    ## f.add takes the Task f.run returned as f.run does, edge and all,
+    ## and refuses what is neither a path nor a Task (issue #291).
+    tdir  = Path(tempfile.mkdtemp(prefix='gb-taskin-'))
+    tflow = build_flow(tdir)
+    tflow.add(Task(name='copy', tool='py', inputs=[tflow.by_name['wind']],
+                   output=str(tdir / 'copy.rsf'),
+                   action=lambda i, o, p: None))
+    reasons = {t.name: r for t, _, r in tflow.plan()}
+    check('Task(inputs=[task]) is the task output, with the edge',
+          tflow.by_name['copy'].inputs == [str(tdir / 'wind.rsf')]
+          and reasons['copy'] == 'upstream wind will rebuild',
+          f'{tflow.by_name["copy"].inputs} {reasons["copy"]}')
+    try:
+        tflow.add(Task(name='odd', tool='py', inputs=[3], output='odd.txt'))
+        got = None
+    except FlowError as exc:
+        got = str(exc)
+    check('an input neither a path nor a Task is refused, named',
+          got == 'task odd: input 3 is neither a path nor a Task; inputs '
+                 'are paths, or the Task f.run returned', str(got))
+    shutil.rmtree(tdir, ignore_errors=True)
 
     done = flow.run(executor=ProcExecutor(flow))
     check('both pipeline nodes run', done == 2, f'ran {done}')
@@ -280,6 +673,63 @@ def main():
         check('a named input runs off the positional list', False, str(exc))
     check('the named input is still an input of the task',
           str(work / 'idx.rsf') in fn.by_name['kept'].inputs)
+
+    ## an input the first tool does not read is refused at declaration
+    ## (issue #232). a pipeline's output is the redirect, so a tool
+    ## that reads one input and is handed a second by position takes
+    ## it for its output: before the refusal the run wrote the window
+    ## of raw1 over raw2 and nothing to the target.
+    raw1, raw2 = work / 'raw1.rsf', work / 'raw2.rsf'
+    fr = Flow(workdir=work / '.gabbro')
+    fr.resolver = resolve
+    fr.run(str(raw1), pipeline=[('spike', {'n1': 8, 'mag': 1})])
+    fr.run(str(raw2), pipeline=[('spike', {'n1': 8, 'mag': 5})])
+    fr.run(executor=ProcExecutor(fr))
+    before = raw2.read_bytes()
+
+    fx = Flow(workdir=work / '.gabbro')
+    fx.resolver = resolve
+    try:
+        fx.run(str(work / 'extra.rsf'), inputs=[str(raw1), str(raw2)],
+               pipeline=[('window', {'n1': 2})])
+        check('an input the first tool does not read raises at declaration',
+              False, 'no error')
+    except FlowError as exc:
+        check('an input the first tool does not read raises at declaration',
+              'reads one input by position' in str(exc), str(exc))
+        check('the refusal names the file that would be written over',
+              repr(str(raw2)) in str(exc), str(exc))
+    try:
+        fx.run(str(work / 'gen.rsf'), inputs=[str(raw2)],
+               pipeline=[('spike', {'n1': 4})])
+        check('an input handed to a generator raises at declaration',
+              False, 'no error')
+    except FlowError as exc:
+        check('an input handed to a generator raises at declaration',
+              'reads no input by position' in str(exc), str(exc))
+    check('the refused input keeps its bytes', raw2.read_bytes() == before)
+
+    ## what each kind of tool says it reads by position: one, none,
+    ## two, any number, and one beside a file a parameter names.
+    reads = {t: resolve(t).max_inputs
+             for t in ('window', 'spike', 'convolve', 'add', 'nmo', 'math')}
+    want  = {'window': 1, 'spike': 0, 'convolve': 2, 'add': None,
+             'nmo': 1, 'math': 1}
+    check('the positional inputs of a tool are read from --describe',
+          reads == want, f'{reads}')
+
+    ## a tool of several inputs still takes them all.
+    fy = Flow(workdir=work / '.gabbro')
+    fy.resolver = resolve
+    fy.run(str(work / 'sum.rsf'), inputs=[str(raw1), str(raw2)],
+           pipeline=[('add', {})])
+    try:
+        done = fy.run(executor=ProcExecutor(fy))
+        check('a tool of several inputs takes them all',
+              done == 1 and attr(build, 'max', work / 'sum.rsf') == '6',
+              f'ran {done}, max {attr(build, "max", work / "sum.rsf")}')
+    except (FlowError, ProcError) as exc:
+        check('a tool of several inputs takes them all', False, str(exc))
 
     ## a stage flooding stderr past the pipe buffer must not deadlock
     ## the pipe: stderr spools to files, never to pipes nobody is
@@ -612,6 +1062,333 @@ def main():
           and prov['output_hash'] ==
           fresh.file_digest(str(hw / 'big.rsf'), verify='hash'),
           f'ran {done}')
+
+    ## a file one task writes through a stage's parameter and another
+    ## lists in inputs= (issue #243): winselect keepout= writes which
+    ## windows it kept, drop= reads them. the reader is declared
+    ## first; the engine orders it after the writer, serial and in
+    ## the pool, and after a change to the writer one run leaves the
+    ## reader current. six windows of rms 1 to 6.
+    sw = work / 'side'
+    sw.mkdir()
+    win, idx = sw / 'win.rsf', sw / 'idx.rsf'
+    with open(win, 'wb') as fh:
+        subprocess.run([str(build / 'gbspike'), 'n1=2', 'n2=1', 'n3=6',
+                        'nsp=6', 'k3=1,2,3,4,5,6', 'mag=1,2,3,4,5,6',
+                        'pack=y'], stdout=fh, check=True)
+
+    def side_flow(keep=50, writers=1):
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.run(str(sw / 'loud.rsf'), inputs=[str(win), str(idx)],
+              pipeline=[('winselect', dict(keep=100, drop=str(idx)))])
+        for n in range(writers):
+            f.run(str(sw / f'quiet{n or ""}.rsf'), inputs=[str(win)],
+                  pipeline=[('winselect', dict(keep=keep,
+                                               keepout=str(idx)))])
+        return f
+
+    def windows(path):
+        p = subprocess.run([str(build / 'gbin'), str(path)],
+                           capture_output=True, text=True)
+        m = re.search(r'n3=(\d+)', p.stdout)
+        return int(m.group(1)) if m else None
+
+    for jobs in (1, 2, 2, 2):
+        for p in sw.iterdir():
+            if p.name == '.gabbro':
+                shutil.rmtree(p)
+            elif p != win:
+                p.unlink()
+        f = side_flow()
+        try:
+            done, err = f.run(executor=ProcExecutor(f), jobs=jobs), ''
+        except (FlowError, ProcError) as exc:
+            done, err = 0, str(exc)
+        check(f'the reader of a side file, declared first, runs after its '
+              f'writer (jobs={jobs})',
+              done == 2 and windows(sw / 'loud.rsf') == 3, f'ran {done}: {err}')
+    f = side_flow(keep=34)
+    reasons = {t.name: r for t, _, r in f.plan()}
+    try:
+        done, err = f.run(executor=ProcExecutor(f), jobs=2), ''
+    except (FlowError, ProcError) as exc:
+        done, err = 0, str(exc)
+    check('a change to the writer reruns the reader after it, in one run',
+          reasons.get('loud') == 'upstream quiet will rebuild' and done == 2
+          and side_flow(keep=34).stale() == set()
+          and windows(sw / 'loud.rsf') == 4,
+          f'{reasons} ran {done}: {err}')
+    try:
+        side_flow(writers=2).plan()
+        got = 'no error'
+    except FlowError as exc:
+        got = str(exc)
+    check('two tasks writing one file through a parameter are refused',
+          got == f"tasks 'quiet' and 'quiet1' both write {idx} through a "
+                 f"parameter, and task 'loud' reads it; one task per "
+                 f"output", got)
+
+    ## a plain task and an action write through a parameter as a stage
+    ## does (ruled 2026-12-05): the reader, declared first, runs after
+    ## either writer.
+    def clear_side():
+        for p in sw.iterdir():
+            if p.name == '.gabbro':
+                shutil.rmtree(p)
+            elif p != win:
+                p.unlink()
+
+    def plain_writer():
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.run(str(sw / 'loud.rsf'), inputs=[str(win), str(idx)],
+              pipeline=[('winselect', dict(keep=100, drop=str(idx)))])
+        f.add(Task(name='quiet', tool='winselect', inputs=[str(win)],
+                   output=str(sw / 'quiet.rsf'),
+                   params={'keep': 50, 'keepout': str(idx)}))
+        return f
+
+    def write_side(inputs, output, params):
+        Path(params['side']).write_text('side\n')
+        Path(output).write_text('main\n')
+
+    def read_side(inputs, output, params):
+        Path(output).write_text(Path(inputs[0]).read_text().upper())
+
+    def action_writer():
+        f = Flow(workdir=sw / '.gabbro')
+        f.resolver = resolve
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=read_side))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=write_side))
+        return f
+
+    for what, make, done_ok in (
+            ('a plain task', plain_writer,
+             lambda: windows(sw / 'loud.rsf') == 3),
+            ('an action', action_writer,
+             lambda: (sw / 'read.txt').read_text() == 'SIDE\n')):
+        for jobs in (1, 2):
+            clear_side()
+            f = make()
+            try:
+                done, err = f.run(executor=DispatchExecutor(f), jobs=jobs), ''
+            except (FlowError, ProcError, ActionError) as exc:
+                done, err = 0, str(exc)
+            check(f'the reader of a file {what} writes through a parameter '
+                  f'runs after it (jobs={jobs})',
+                  done == 2 and done_ok() and make().stale() == set(),
+                  f'ran {done}: {err}')
+
+    ## a side output deleted is made again by its writer, as a lost
+    ## output is (ruled 2026-12-05, item 11): the plan names it, the
+    ## run reruns the writer, and the reader is judged on the file
+    ## the writer made, the same bytes here, so it is up to date.
+    clear_side()
+    f = side_flow()
+    f.run(executor=ProcExecutor(f))
+    idx.unlink()
+    f = side_flow()
+    reasons = {t.name: r for t, _, r in f.plan()}
+    try:
+        done, err = f.run(executor=ProcExecutor(f)), ''
+    except (FlowError, ProcError) as exc:
+        done, err = 0, str(exc)
+    check('a deleted side output reruns its writer; its reader, given '
+          'the same bytes, stays current',
+          reasons.get('quiet') == f'its side output {idx} is missing'
+          and reasons.get('loud') == 'upstream quiet will rebuild'
+          and done == 1 and idx.exists() and side_flow().stale() == set()
+          and windows(sw / 'loud.rsf') == 3,
+          f'{reasons} ran {done}: {err}')
+
+    ## a writer that leaves its side file unwritten is run again by
+    ## every run: its reader fails, and the next plan names the file
+    def never_side(inputs, output, params):
+        Path(output).write_text('main\n')
+
+    def unwritten():
+        f = Flow(workdir=sw / '.gabbro')
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=read_side))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=never_side))
+        return f
+
+    clear_side()
+    said = []
+    for _ in range(2):
+        f = unwritten()
+        try:
+            f.run(executor=DispatchExecutor(f), jobs=1)
+        except ActionError:
+            pass
+        said.append({t.name: r for t, _, r in unwritten().plan()}
+                    .get('writer'))
+    check('a writer that leaves its side file unwritten reruns each run',
+          said == [f'its side output {sw / "side.txt"} is missing'] * 2
+          and (sw / 'main.txt').exists(), repr(said))
+
+    ## a task that ran to its end with an input missing before and
+    ## after it has no key (issue #295): a reader that does not read
+    ## the side file its writer left unwritten, and a task whose input
+    ## the task before it removed. it fails in the sentence of a
+    ## failed task naming the input, its output is removed, and it is
+    ## on record as failed, not as made.
+    def no_read(inputs, output, params):
+        Path(output).write_text('made without reading\n')
+
+    def eats(inputs, output, params):
+        Path(inputs[0]).unlink()
+        Path(output).write_text('first\n')
+
+    def unread():
+        f = Flow(workdir=sw / '.gabbro')
+        f.add(Task(name='reader', tool='py', inputs=[str(sw / 'side.txt')],
+                   output=str(sw / 'read.txt'), action=no_read))
+        f.add(Task(name='writer', tool='py', inputs=[],
+                   output=str(sw / 'main.txt'),
+                   params={'side': str(sw / 'side.txt')}, action=never_side))
+        return f
+
+    def eaten():
+        f = Flow(workdir=sw / '.gabbro')
+        f.add(Task(name='first', tool='py', inputs=[str(sw / 'extra.txt')],
+                   output=str(sw / 'first.txt'), action=eats))
+        f.add(Task(name='reader', tool='py',
+                   inputs=[str(sw / 'first.txt'), str(sw / 'extra.txt')],
+                   output=str(sw / 'read.txt'), action=no_read))
+        return f
+
+    for what, make, gone, by in (
+            ('its writer left unwritten', unread, sw / 'side.txt',
+             ', which task writer writes,'),
+            ('the task before it removed', eaten, sw / 'extra.txt', '')):
+        for jobs in (1, 2):
+            clear_side()
+            (sw / 'extra.txt').write_text('extra\n')
+            f = make()
+            try:
+                f.run(executor=DispatchExecutor(f), jobs=jobs)
+                err = None
+            except Exception as exc:                          # noqa: BLE001
+                err = exc
+            fail = f.failures().get('reader', {})
+            check(f'a task that does not read an input {what} fails in a '
+                  f'sentence naming it, and is not recorded (jobs={jobs})',
+                  isinstance(err, ActionError)
+                  and str(err).startswith(f'task reader: input {gone}{by} '
+                                          f'was missing before the task ran')
+                  and not (sw / 'read.txt').exists()
+                  and not (sw / 'read.txt.prov.json').exists()
+                  and fail.get('key', '') is None
+                  and 'reader' in make().stale(),
+                  f'{type(err).__name__}: {err}; on record {fail}')
+
+    ## the same of a task with no action, run by an executor of the
+    ## caller's own: the error is the one a tool task fails with
+    class Stub:
+        def run(self, task, **kw):
+            if task.name == 'first':
+                (sw / 'extra.txt').unlink()
+            Path(task.output).write_text('made\n')
+
+    clear_side()
+    (sw / 'extra.txt').write_text('extra\n')
+    f = Flow(workdir=sw / '.gabbro')
+    f.tool(ToolInfo(name='stub', tool_id='stub@1', binary_hash='0' * 64))
+    f.add(Task(name='first', tool='stub', inputs=[str(sw / 'extra.txt')],
+               output=str(sw / 'first.txt')))
+    f.add(Task(name='reader', tool='stub',
+               inputs=[str(sw / 'first.txt'), str(sw / 'extra.txt')],
+               output=str(sw / 'read.txt')))
+    try:
+        f.run(executor=Stub())
+        err = None
+    except Exception as exc:                                  # noqa: BLE001
+        err = exc
+    check('a tool task whose input is missing before and after it fails '
+          'as a tool task does, and is not recorded',
+          isinstance(err, ProcError)
+          and str(err).startswith(f'task reader: input {sw / "extra.txt"} '
+                                  f'was missing before the task ran')
+          and not (sw / 'read.txt').exists()
+          and f.failures().get('reader', {}).get('key', '') is None,
+          f'{type(err).__name__}: {err}')
+
+    ## the universal options in a pipeline stage (issue #289): out= and
+    ## output= are taken on the last stage naming the task's output,
+    ## verbose= as a parameter like any other, which reaches the tool
+    ## and the key; input=, pack= and binary= are refused, the
+    ## engine's to set in a pipeline, in a sentence saying what to
+    ## write instead. out= is the control, taken before as now.
+    uw = work / 'universal'
+    uw.mkdir()
+
+    def uflow(**opt):
+        f = Flow(workdir=uw / '.gabbro')
+        f.resolver = resolve
+        raw = f.run(str(uw / 'raw.rsf'),
+                    pipeline=[T.spike(n1=100, n2=4, k1=50)])
+        f.run(str(uw / 'sm.rsf'), inputs=[raw],
+              pipeline=[T.smooth(rect1=5, **opt)])
+        return f
+
+    def refusal(**opt):
+        try:
+            uflow(**opt)
+            return 'no error'
+        except FlowError as exc:
+            return str(exc)
+
+    for opt in ('out', 'output'):
+        try:
+            f = uflow(**{opt: str(uw / 'sm.rsf')})
+            done, err = f.run(executor=ProcExecutor(f)), ''
+        except (FlowError, ProcError) as exc:
+            done, err = 0, str(exc)
+        check(f'{opt}= naming the task output on the last stage is taken',
+              done == 2 and attr(build, 'max', uw / 'sm.rsf') == '0.2'
+              and f.stale() == set(), f'ran {done}: {err}')
+        shutil.rmtree(uw)
+        uw.mkdir()
+        got = refusal(**{opt: str(uw / 'other.rsf')})
+        check(f'{opt}= naming another file is refused',
+              got == f"smooth: {opt}= may only name the task output "
+                     f"{str(uw / 'sm.rsf')!r}, on the last stage", got)
+    try:
+        f = uflow()
+        f.run(executor=ProcExecutor(f))
+        fv = uflow(verbose=True)
+        stale = fv.stale()
+        done, err = fv.run(executor=ProcExecutor(fv)), ''
+    except (FlowError, ProcError) as exc:
+        stale, done, err = None, 0, str(exc)
+    side = json.loads((uw / 'sm.rsf.prov.json').read_text()) \
+        if (uw / 'sm.rsf.prov.json').exists() else {}
+    check('verbose= is taken, reaches the tool, and is part of the key',
+          stale == {'sm'} and done == 1
+          and side.get('stages', [{}])[0].get('params', {}).get('verbose')
+          == 'y', f'{stale} ran {done}: {err}')
+    for opt, val, instead in (
+            ('input', str(uw / 'raw.rsf'), 'list the file in inputs= instead'),
+            ('pack', True, "write f.run(..., pack=False) to split the "
+                           "task's output instead"),
+            ('binary', 'beside', "write f.run(..., pack=False) to split "
+                                 "the task's output instead")):
+        got = refusal(**{opt: val})
+        check(f'{opt}= in a stage is refused as the engine\'s to set',
+              got == f'smooth: {opt}= is a universal option the engine '
+                     f'sets in a pipeline; {instead}', got)
+
+    stderr_kept(build, work / 'stderr')
+    plain_stdin(work / 'stdin')
+    read_once(work / 'settle')
+    second_interrupt(work / 'second')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

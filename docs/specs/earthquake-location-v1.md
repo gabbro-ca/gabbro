@@ -1,6 +1,202 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-03 15:31 MST
+Updated 2026-12-06 07:38 MST
+
+**Changed 2026-12-06 07:38 MST, issue #429: `ddreloc` ties the mean of
+each cluster.** The four rows of sect. 5 item 3 were one tie for the
+catalogue, which let each cluster move where the pairs made several
+(the note below). They are now written once for each connected cluster
+of the events in the system, the clusters that the note below counts:
+found in each iteration from the rows in use in it, each with four
+rows that tie the sum of the changes of its events to zero, of the
+weight the one tie had, `wcon=` times the median row weight of the
+system. A catalogue of several clusters is then written as its
+clusters run alone are. On L26's catalogue the three centroids are
+written 0.0 m from those of their starts with exact picks, with noise
+of 5 ms on P and 10 ms on S, and with twice that noise, where they
+were written 21.6, 9.3 and 15.1 m, 62.9, 191.3 and 138.5 m, and 437.8,
+620.2 and 192.3 m from them. At 5 and 10 ms the events are 27.8, 25.3
+and 19.0 m from where they are in the median, where they were 78.6,
+205.5 and 145.0 m, and each cluster run alone gives 27.8, 25.3 and
+18.9 m; at each noise every event is written within 1.1 m of where the
+run of its cluster alone writes it. The two differ at all because the
+median row weight, and the median and the deviation of the
+reweighting, are taken over the system. By conjugate gradients
+(`densemax=4`) the catalogue is written as by the dense solution, to
+the float table. An event in the system with no row in use, each of
+its rows of weight being with an event that has left the system, is a
+cluster of one. Its own tie holds it: its change is zero, and it is
+written where `hypo=` gives it, as relocated, with its rows of weight
+in column 6. Under the one tie the change of such an event cost the
+rows nothing and it took whatever made the sum of the catalogue zero,
+as an event with no derivative did before #112 (D17): with one such
+event added to L26's catalogue the sixty were written up to 290 m from
+where they are without it, and the event was driven out of the system;
+now the sixty are within 0.05 m, and the event stays. A catalogue
+whose rows join its events into one cluster in every iteration has the
+equations it had, term for term, and is written the same to the byte:
+every file that the two tools write in the location group of the
+reference suite as it was before #429, in the examples of their
+manuals, by the command lines of the functions test and in
+`examples/earthquake_location`; each cluster of L26 run alone, at each
+noise; and the tools' side of the parity run L7, whose forty events
+make one cluster in each of its twenty iterations (sect. 6). The
+summary line counts the clusters as in the note below. L26 (sect. 6)
+is the test.
+
+**Changed 2026-12-06 06:59 MST, issue #429: `ddreloc` counts the
+clusters that no pair joins.** The four rows of sect. 5 item 3 are one
+tie for the catalogue: they hold the sum of the changes of every event
+in the system at zero. Nothing in item 1 makes the pairs one cluster,
+and where they make several, with no pair between two of them, the tie
+holds the mean of them all and nothing holds a cluster. Each is then
+placed by its own differences, which see a shift of all its events
+together only weakly, and the noise of the picks goes into that shift.
+On a cube of 31 nodes of 100 m with sixteen stations and three
+clusters of twenty events 1100 m or more apart (L26): with noise of
+5 ms on P and 10 ms on S the three centroids are written 62.9, 191.3
+and 138.5 m from those of their starts, and with exact picks 21.6, 9.3
+and 15.1 m, at exit 0 with all sixty relocated, where each cluster run
+alone keeps its centroid to 0.0 m. It needs no small `maxsep=`: the
+ten nearest of each event (`maxngh=10`) are of its own cluster of
+twenty, so two swarms of more than `maxngh=` events each are two
+clusters at any `maxsep=`. A larger `wcon=` mends nothing, the mean of
+the catalogue being held already, to 0.00 m. The arithmetic is not
+changed here. The connected clusters of the events in the system are
+found in each iteration from the rows in use in it, those with weight
+between two events in the system, and not from the pairs as found: the
+rows in use are what the system of that iteration holds. An event in
+the system with no row in use is a cluster of one. The summary line on
+stderr counts the clusters of the last iteration when there is more
+than one, "3 clusters that no pair joins", and says nothing of one
+(sect. 2, sect. 5 item 3, D6, D17). Such a catalogue is to be run one
+cluster at a time; `pairsout=` gives the rows to find the clusters
+from. No location changes: every file that the two tools write in the
+location group of the reference suite as it was, in the examples of
+their manuals, by the command lines of the functions test and in
+`examples/earthquake_location` is the same to the byte, and no summary
+line of those runs gains a count, each being of one cluster. L26
+(sect. 6) is the test.
+
+**Changed 2026-12-06 00:55 MST, issue #371, ruled by the maintainer on
+2026-12-05: a station table says whether it holds depth or elevation.**
+`ttfield stations=` and `datavec recs=` are both n1 = 3 by stations,
+depth down in one and elevation up in the other, and a table given to
+the wrong one ran with every height negated. The header key `vertical`
+says which a table holds (sect. 2): `ttfield` refuses a table of
+elevations, and reads one that says nothing as depth, as before, with
+one line on stderr. `test_ttfield` holds it.
+
+**Changed 2026-12-05 22:54 MST, issue #229: an event that `ddreloc` leaves
+out is in no pair.** The pairs were found from the positions of
+`hypo=` (sect. 5 item 1) before the events off the grid were known, so
+an event left out was paired as any other, its rows without weight. It
+took a neighbour's place among the `maxngh=` of the events near it,
+and its pairs and rows were counted in the summary line and in
+`ddreloc_pairs=`, and written by `pairsout=`. The events that take no
+part, those that `hypo=` gives off the grid or over a column with no
+ground (sect. 5 item 4), are now found first, and item 1 makes no pair
+with one: it is no neighbour and takes none. `pairhypo=` changes
+nothing in this: it gives the positions the distances are taken from,
+and `hypo=` says which events take part. Rows given with `pairs=` are
+kept as given, those of such an event without weight (sect. 5 item 6).
+On L5's inputs with event 3 of `hypo=` off the grid the counts were 10
+pairs and 160 differential times and are 6 and 96, those of the other
+four. With `maxngh=1`, the pairs found from the planted positions and
+event 0 of `hypo=` below the last node, event 2, whose nearest
+neighbour is event 0, was left with no row of weight and was not
+relocated, 3 of 5 from 4 pairs; it now pairs with the next one, 4 of 5
+from 3 pairs. On the cube of 31 nodes of 100 m (D17), twenty events
+within 150 m of the bottom with three of `hypo=` given 10 to 60 m
+below the last node: 129 pairs were counted and 103 are, the seventeen
+others move by 5.4 m at most, and their error about the centroid goes
+from 16.3 m in the median and 29.9 m at most to 15.3 and 29.5 m; by
+the x face, 120 pairs and 102, 2.6 m at most, 14.2 and 25.0 m to 14.1
+and 25.0 m. On valid input nothing changes: with no event left out the
+pairs are those found before, and every file that the two tools write
+in the location group of the reference suite, in the examples of their
+manuals, by the command lines of the functions test and in
+`examples/earthquake_location` is the same to the byte. The three runs
+of L24 with an event of `hypo=` off the grid write the same values
+under a header that counts 6 pairs where it counted 10 (D17). L24 and
+L16 (sect. 6) are the test.
+
+**Changed 2026-12-05 22:47 MST, issue #229: `ddreloc` leaves out an event
+that `hypo=` gives over a column with no ground.** The ground limit of
+such a column is minus infinity. An event given over one was put on
+it, and the run ended at the last guard of #113, after a line of
+numpy's warning, with the words "event 0 has a location that is not
+finite": one event stopped the catalogue. Where a step took such an
+event out of its column it went on from the last node of the fields:
+with no ground under any of the five events of L5 and two of them
+given below the last node, the run exited 0 with 3 of 5 relocated,
+written 1201 to 1254 m from where they are. `hypoloc` refuses a start
+over such a column (sect. 4 item 8), and the notes of #113 and #116
+left a check like it with #112, which did not make it. The check is
+now that of #112 for an event off the grid, by the same steer ("a flag
+is fine, don't narrow or over-reject"): the event is out of the system
+from the start, its rows carry no weight, it is written as given with
+columns 5 and 6 at 0, and the summary line counts it, apart from the
+events off the grid (sect. 2, sect. 5 item 4, D17). When no pair is
+left without an event of either kind the run is refused in one line
+that counts them and names the kinds. On L5's inputs with no ground in
+the column under event 0 of `hypo=`, the run is taken and says one
+line, "4 of 5 events relocated", and the other four are found to
+0.00 m where their start errors have zero mean. Two things stay as
+they were: a step that takes an event over such a column is still
+taken, and that event still ends at the last guard (`ddreloc` has not
+the rule of #85); and times are still interpolated across such columns
+(D12). On valid input nothing changes: every file that the two tools
+write in the location group of the reference suite, in the examples of
+their manuals, by the command lines of the functions test and in
+`examples/earthquake_location` is the same to the byte, and the one
+run of those that differs is L16's, which was refused and is taken.
+L16 (sect. 6) is the test.
+
+**Changed 2026-12-05 22:42 MST, issue #229: `ddreloc` says which events it
+holds.** Since #112 a step is cut at a face of the grid of the fields
+and at the ground limit (sect. 5 item 4), so an event whose picks put
+it past a face is written on the face, with column 5, relocated, at 1,
+and nothing in the output said that it was held there: `hypoloc` says
+as much by not marking such an event converged, and by its column 10
+at the ground limit. The summary line on stderr now counts the events
+held, from the solution written, as column 10 of `hypoloc` is (D12):
+those relocated onto a face of the grid (the first or the last node of
+x or y, or the last depth node), and those relocated onto the ground
+limit of their column, apart, each count given when it is not zero
+(sect. 2, sect. 5 item 4, D17). The output table is not changed: it
+has no column for the mark, and a reader finds the same events from
+the rows, as sect. 2 says. With one of five events 100 m past the x
+face or below the bottom by its picks, the line ends "1 held on a face
+of the grid of the fields"; with `below=1700` under the ground of L23,
+"5 held on a face of the grid of the fields"; with `below=650` over
+the cluster of L5, "1 held on the ground limit", the other four
+written 81 to 93 m deeper than they are, which is flag (b) of D17 at
+the ground limit. On valid input nothing changes: every file that the
+two tools write in the location group of the reference suite, in the
+examples of their manuals, by the command lines of the functions test
+and in `examples/earthquake_location` is the same to the byte, and in
+none of those runs is an event held but in the three of L24 named
+here, whose line gains its count. L24 (sect. 6) is the test.
+
+**Changed 2026-12-04 17:52 MST, issue #195: double picks or fields
+give double output.** `hypoloc` read double picks and fields and computed in
+float64, but narrowed its locations and `residout=` to float32 at the
+write. The picks, `ttp=` and `tts=` are its data: when one of them is
+double, both outputs are now written as `native_double`, computed in
+double throughout as before; otherwise they are float, the same to the
+byte. `ground=` and `hypo=` are tables and do not decide: the cube is
+read for which nodes are air, and the starts are where the search
+begins, not values that reach the output; `ground=` is read as
+float32 for that test, as before (sect. 3 item 1). A warning numpy
+prints for float input names the lines it did (2026-12-04 18:00 MST). L25
+(sect. 6) is the test. `ddreloc` does the same
+(2026-12-04 17:53 MST): its data are the picks, `ttp=`, `tts=` and `hypo=`,
+whose values an event left out is written with; `ground=`,
+`pairhypo=` and `pairs=` are tables. `pairsout=` follows the output:
+in a double run it is double, which holds every pick index exactly,
+so its refusal at $2^{24}$ picks is a float run's only (sect. 5
+item 6). L25 holds `ddreloc` too.
 
 **Changed 2026-12-03 15:07 MST, issue #112: `ddreloc` holds an event
 to the grid of the fields.** It had no rule at the faces of the
@@ -68,6 +264,30 @@ write in the reference suite, in the examples of their manuals and in
 `examples/earthquake_location` is the same to the byte (D16).
 `ddreloc` reads the limit in a routine of its own, which is changed
 with #112. L23 (sect. 6) is the test.
+
+**Changed 2026-12-03 13:14 MST: the rows of the double difference given.**
+`ddreloc` takes `pairs=`, the rows as a table of pick indices, in
+place of finding them (sect. 5 item 6), and `pairsout=`, where it
+writes the rows it used. The matched-filter detections of the Kilauea
+relocation are tied to their template events and to each other by
+cross-correlation times, rows that no distance rule finds; their
+caller builds those rows and adds them to the catalogue's, which
+`pairsout=` writes. Without the options nothing changes. Written on
+2026-11-30 as draft #110, where the test was L13.
+
+**Changed 2026-12-03 13:03 MST: the bootstrap of the arrivals.** Sect. 7 left
+it out of scope; the Kilauea relocation of record quotes its errors
+(Aaron 2026-11-30: the relocation is adopted through gabbro, its
+dependents with it). `hypoloc` and `ddreloc` take `boot=`, a seed:
+each event's picks are drawn with replacement under it (sect. 4 item
+9) and every pick is weighed by its count, a row of the double
+difference by the root of its two counts (sect. 5 item 5).
+`ddreloc` takes `pairhypo=`, the positions the pairs are found from,
+so that the replicates keep the pairs of the full-data run. Without
+the two options both tools are as before, bit for bit. D15 records
+where the source's bootstrap differs and why this one does not
+follow it, as the maintainer ruled on 2026-12-03. Written on
+2026-11-30 as draft #109, where these were item 7, D12 and L12.
 
 **Changed 2026-12-01 00:06 MST, issue #116: an event that starts or
 ends beside a column with no ground is not marked converged.** Every
@@ -394,18 +614,41 @@ replaced (D5).
 
 **The frame.** Every position is in the velocity cube's frame: x and
 y in metres on its axes 2 and 3, depth in metres, positive down, on
-its axis 1. The tables are float32, so coordinates are kept local:
-a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m (D1).
+its axis 1. The tables of a float run are float32, so coordinates are
+kept local: a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m
+(D1); a run with double data holds them in double (added 2026-12-04
+18:55 MST, issue #195).
 
 **`ttfield`**: the input is the velocity in m/s, n1 = depth, n2 = x,
-n3 = y, every spacing positive. `stations=` must be given: float,
-n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
+n3 = y, every spacing positive. `stations=` must be given: float
+or double, n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
 `r0=` (10), `fine=` (0, off), `boxh=` (50), `boxup=` (10),
 `boxdown=` (60), `r0f=` (3), `frac=` (0.8), `step=` (1), `mem=`.
-Output: float, axes 1 to 3 of the cube sampled every `step=` nodes,
-the station on axis 4, seconds.
+Output: float (double when the cube or `stations=` is), axes 1 to 3
+of the cube sampled every `step=` nodes, the station on axis 4,
+seconds. The velocity and `stations=` are
+read as float or double (`native_double`) and the fields are computed
+in double either way: both float give float, the same bytes as
+before, and either double gives the fields as double (added
+2026-12-04 17:45 MST, issue #195, where `ttfield` took float only).
+The third column of `stations=` is depth, positive down, where
+`datavec recs=` (`data-vector-v1.md` sect. 2), a table of the same
+shape, reads elevation, positive up. The header key `vertical`, a
+quoted string as `epoch<i>` of `rsf-v1.md` is, says which one a table
+holds, `vertical="depth"` or `vertical="elevation"`, and `ttfield`
+reads `stations=` by it: `"depth"` is read and nothing is said;
+`"elevation"` is refused in one sentence that says the table holds
+elevation and `ttfield` reads depth (the column is not negated: an
+elevation's datum is not the cube's); any other value is refused, the
+value named; and a table without the key is read as depth, as before
+the key, to the same bytes, with one line on stderr saying it does not
+say and was taken for depth. No tool of gabbro writes a station table
+today, so its maker sets the key: `keys={'vertical': 'depth'}` in
+`gabbro.io.rsf.create`, or `gbput vertical=depth` on a table that
+exists (added 2026-12-06 00:55 MST, issue #371, ruled by the maintainer on
+2026-12-05).
 
-**`hypoloc`**: the input is the picks, named: float, n1 = 5 (event,
+**`hypoloc`**: the input is the picks, named: float or double, n1 = 5 (event,
 station, phase 0 P or 1 S, travel time in s after the event's
 catalogue origin time, uncertainty in s). `ttp=`, `ground=` (the
 cube, for its surface) and `hypo=` (n1 at least 3: x, y, depth of
@@ -413,10 +656,13 @@ each event's start) must be given; `tts=` or `vpvs=`; `zstarts=`
 (none), `catalog=` (y), `tol=` (0.002 s), `maxiter=` (20),
 `steptol=` (5 m), `rwfrom=` (3), `biweight=` (4.685), `madfloor=`
 (0.1), `below=` (25 m), `maxstep=` (500 m), `h=` (50 m), `air=`
-(0), `residout=`. Output: float, n1 = 13 (x, y, depth, origin shift,
-weighted rms, median absolute residual, picks with weight,
-iterations, converged, held at the ground, start kept, shallowest and
-deepest near-best depth), n2 = events.
+(0), `residout=`, `boot=` (none, sect. 4 item 9). Output: float,
+double when the picks, `ttp=` or `tts=` are double (as is
+`residout=`; `ground=` and `hypo=` do not decide, #195), n1 = 13
+(x, y, depth, origin shift, weighted rms, median absolute residual,
+picks with weight, iterations, converged, held at the
+ground, start kept, shallowest and deepest near-best depth), n2 =
+events.
 
 `hypoloc` refuses, in one line each:
 
@@ -438,7 +684,8 @@ deepest near-best depth), n2 = events.
   half the extent of the fields on an axis, named with the axis (#119,
   D14);
 - a `below=` deeper than the fields under every column of `ground=`,
-  named with the depth they reach under the ground (#122, D16).
+  named with the depth they reach under the ground (#122, D16);
+- a negative `boot=`: it is a seed (sect. 4 item 9).
 
 Column 10, held at the ground, is 1 when the solution written is on
 the ground limit of its column, the depth of the surface plus
@@ -457,9 +704,15 @@ depth, origin shift) must be given, with `ttp=` and `ground=`;
 (8), `niter=` (10), `cut=` (0.5 s), `iterc6=` (4), `iterc4=` (7),
 `c6=` (6), `c4=` (4), `wcon=` (100), `damp=` (0.01), `mindt=`
 (8), `densemax=` (6000), and `madfloor=`, `below=`, `maxstep=`,
-`h=`, `air=` as `hypoloc`. Output: float, n1 = 6 (x, y, depth,
-origin shift, relocated, rows of weight), n2 = events; the header
-keys `ddreloc_rms=` and `ddreloc_pairs=`.
+`h=`, `air=` as `hypoloc`; `boot=` (none) and `pairhypo=` (none:
+`hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5;
+`pairs=` (none) and `pairsout=` (none), sect. 5 item 6.
+Output: float, double when the picks, `ttp=`, `tts=` or `hypo=`
+are double (as is `pairsout=`; `ground=`, `pairhypo=` and `pairs=`
+do not decide, #195), n1 = 6 (x, y, depth, origin shift, relocated,
+rows of weight), n2 = events; the header keys `ddreloc_rms=` and
+`ddreloc_pairs=`, and `hypoloc_boot=` and `ddreloc_boot=` with the
+seed of a replicate.
 
 `ddreloc` refuses, in one line each:
 
@@ -474,16 +727,48 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
   half the extent of the fields on an axis, as `hypoloc` (#119, D14);
 - a `below=` deeper than the fields under every column, as `hypoloc`
   (#122, D16);
-- a `hypo=` whose events off the grid of `ttp=` leave no pair of
-  events without one, with their count (#112).
+- a `hypo=` whose events off the grid of `ttp=`, or over a column of
+  `ground=` with no ground, leave no pair of events without one, with
+  their count (#112, #229);
+- a negative `boot=`, as `hypoloc`, and a `pairhypo=` that holds
+  another number of events than `hypo=` (sect. 5 item 5);
+- a `pairs=` that is not n1 = 2, holds no row, an index that is not a
+  whole number or is outside the picks table, or a row of two picks of
+  one event or of different stations or phases; `pairs=` with
+  `pairhypo=`; and, in a float run, `pairsout=` with $2^{24}$ picks
+  or more, which float32 indices do not hold exactly, before anything
+  is written (sect. 5 item 6).
 
 An event of `hypo=` off the grid of `ttp=`, its x or y before the
 first or past the last node or its depth below the last node, is not
 refused. It is left out of the relocation and written as `hypo=` gives
 it, with column 5, relocated, at 0 and column 6, its rows of weight,
-at 0 (#112, sect. 5 item 4). The summary line on stderr counts the
-events relocated; it does not say which of the others were off the
-grid and which had too few rows.
+at 0 (#112, sect. 5 item 4). So is an event of `hypo=` that is on the
+grid over a column of `ground=` with no ground, where no depth is
+under the ground (#229). An event left out is in no pair that the tool
+finds: `ddreloc_pairs=`, `pairsout=` and the counts of the summary
+line hold nothing of it (#229). The summary line on stderr counts the events
+relocated and, when there are any, those of `hypo=` off the grid and
+those over a column with no ground, apart; the others not relocated
+had too few rows of weight.
+
+An event relocated onto a face of the grid of `ttp=`, or onto the
+ground limit of its column, is held there: its picks may put it
+further, and it is written on the face or on the limit with column 5
+at 1 (sect. 5 item 4). The table has no column that says so, as
+`hypoloc` has its column 10. The summary line counts such events, when
+there are any: those on a face, which is the first or the last node of
+x or y or the last depth node, and those on the ground limit, apart. A
+reader finds them from the rows: an x or y equal to the first or the
+last node of `ttp=`, a depth equal to its last node, or a depth that
+is `below=` under the ground surface of its column (#229).
+
+The summary line counts the clusters too, when there is more than one:
+the connected clusters of the events in the system under the rows in
+use at the last iteration, no pair joining two of them (sect. 5 item
+3, #429). Each has its own tie of the mean and is written as it is
+when run alone. An event in the system with no row in use is one of
+them, and is written where `hypo=` gives it.
 
 ## 3. The travel times, pinned (`ttfield`)
 
@@ -663,6 +948,15 @@ grid and which had too few rows.
    the ground, above the grid's first depth node included, is put on
    the ground limit, the limit of item 3 (#84). A start over a column
    of `ground=` with no ground is refused (#85).
+9. **A bootstrap replicate.** With `boot=` $s$, each event's $n_e$
+   picks, in the order of the table, are drawn $n_e$ times with
+   replacement by numpy's default generator seeded with $s$, the
+   events in order, and pick $k$ is counted $m_k$ times (0 when not
+   drawn), as $m_k$ copies of the pick: its weight becomes
+   $\sqrt{m_k}/\sigma_k$, and the median and the deviation of item 4
+   (of $r_k/\sigma_k$) and the residual of item 6 are taken over the
+   drawn picks, each $m_k$ times. Run on the picks written out $m_k$
+   times each, items 1 to 6 give the same solution (L21).
 
 ## 5. The double difference, pinned (`ddreloc`)
 
@@ -670,7 +964,10 @@ grid and which had too few rows.
    neighbours by distance up to `maxngh=` within `maxsep=`, skipping
    those that share fewer than `minlnk=` station-phase picks; each
    shared pick is a row, the difference of the two picks, weighed
-   $1/\sqrt{\sigma_a^2 + \sigma_b^2}$.
+   $1/\sqrt{\sigma_a^2 + \sigma_b^2}$. An event that is out of the
+   system from the start (item 4) is no neighbour and takes none: it
+   is in no pair, it takes no place among the `maxngh=` of another
+   event, and no row of its picks is made (#229).
 2. **The iterations.** Before `iterc6=`, rows with a residual over
    `cut=` are left out; then the biweight of the weighted residual
    about its median with a cutoff of `c6=` (until `iterc4=`) or
@@ -679,16 +976,27 @@ grid and which had too few rows.
    leaves the system for that iteration.
 3. **The system.** The rows' derivatives in s/km, by central
    differences of `h=` on the interpolant everywhere, without the
-   exceptions of sect. 4 item 1 (D10, D12, D17); four rows of weight
-   `wcon=` times the median row weight tying the sum of the changes of
-   the events in the system to zero, a damping of `damp=` times the
-   median row weight; solved through its normal equations, dense up to
-   `densemax=` unknowns, by conjugate gradients to a relative residual
-   of $10^{-12}$ above (D5). The tie is a weighted row, not an exact
-   constraint (D6). A time or a derivative that is not finite stops
-   the run as in sect. 4 item 1; until #118 a row that read one lost
-   its weight without a word. `h=` and `below=` are held as in sect. 4
-   items 1 and 3 (#119).
+   exceptions of sect. 4 item 1 (D10, D12, D17); for each connected
+   cluster of the events in the system, four rows of weight `wcon=`
+   times the median row weight of the system tying the sum of the
+   changes of the cluster's events to zero; a damping of `damp=` times
+   the median row weight; solved through its normal equations, dense
+   up to `densemax=` unknowns, by conjugate gradients to a relative
+   residual of $10^{-12}$ above (D5). The tie is a weighted row, not
+   an exact constraint (D6). The clusters are those of the iteration:
+   the rows in use in it, those with weight between two events in the
+   system, join those events into connected clusters, and a pair of
+   item 1 whose rows have no weight, or one of whose events has left
+   the system, joins nothing. With one cluster the rows are the four
+   of one tie for every event in the system, as before #429; with
+   several, each cluster keeps the mean of its own events, as it does
+   run alone. An event in the system with no row in use is a cluster
+   of one: its tie and the damping hold it, and its change is zero
+   (#429, D6). The clusters of the last iteration are counted in the
+   summary line when there is more than one (sect. 2). A time
+   or a derivative that is not finite stops the run as in sect. 4 item
+   1; until #118 a row that read one lost its weight without a word.
+   `h=` and `below=` are held as in sect. 4 items 1 and 3 (#119).
 4. **The steps** are capped, held to the grid of the fields and kept
    below the ground as in sect. 4 item 3, the origin shift scaled with
    the position. A step longer than `maxstep=` is shortened to it; a
@@ -699,20 +1007,53 @@ grid and which had too few rows.
    the limit is put on it. The limit is that item's, never under the
    last node of the fields (#122). Each rule is applied to an event's
    step after the system is solved, so a step that is cut is no longer
-   the one the tie of item 3 balanced (D17). An event out of the
+   the one the tie of item 3 balanced (D17). An event in the system
+   at the end whose position is on a face of the grid (the first or
+   the last node of x or y, or the last depth node), or else on the
+   ground limit of its column, a coordinate within the rounding of the
+   float table of a face or of the limit being on it, is held there:
+   it is written there as relocated, and the summary line counts it,
+   the faces and the limit apart (sect. 2, #229). An event out of the
    system at the end keeps its absolute position and shift. An event
    that `hypo=` gives off the grid of the fields is out of the system
-   from the start: its rows carry no weight in any iteration, it is
+   from the start: it is in no pair that item 1 finds (#229), the rows
+   that `pairs=` gives of it carry no weight in any iteration, it is
    not relocated, and it is written as given (#112, D17). Off the grid
    is as in sect. 4 item 8: an x or y before the first or past the
    last node of `ttp=`, or a depth below its last node, a coordinate
    within the rounding of the float table of a face being on it. An
    event above the grid's first depth node is above the ground and is
-   put on the ground limit. Where no pair is left without an event off
-   the grid, the run is refused (sect. 2). `ddreloc` does not keep an
-   event off a column with no ground (#85, D12). An event that ends at
-   a depth that is not finite is not written: the run is refused
-   (sect. 2, #113).
+   put on the ground limit. An event that `hypo=` gives on the grid
+   over a column of `ground=` with no ground, the nearest column as in
+   sect. 4 item 1, is out of the system from the start in the same
+   way, and written as given: no depth there is under the ground
+   (#229). Where no pair is left without an event off the grid or over
+   such a column, the run is refused (sect. 2). `ddreloc` does not
+   keep an event off a column with no ground (#85, D12): a step that
+   takes an event over one is taken. An event that ends at a depth
+   that is not finite is not written: the run is refused (sect. 2,
+   #113).
+5. **A bootstrap replicate.** With `boot=` the counts $m$ are those
+   of sect. 4 item 9 under the same seed (the same picks give the
+   same counts in both tools); the row of picks $a$ and $b$ weighs
+   $\sqrt{m_a m_b}/\sqrt{\sigma_a^2 + \sigma_b^2}$, its $m_a m_b$
+   copies, and counts $m_a m_b$ times in item 2's median and
+   deviation, of its residual over $\sqrt{\sigma_a^2 + \sigma_b^2}$;
+   0 leaves it out. With `pairhypo=` item 1 runs on
+   those positions in place of `hypo=`'s; `hypo=` stays the start.
+   The bootstrap of a relocation is then one `hypoloc` and one
+   `ddreloc` per seed, the latter with `pairhypo=` the full-data
+   `hypoloc` table; the spread of the replicates is the caller's.
+6. **Given rows.** With `pairs=` (float or double, n1 = 2: pick $a$, pick $b$,
+   indices into the picks table) the rows are those, in that order,
+   and item 1 is not run (`maxsep=`, `maxngh=`, `minlnk=`,
+   `pairhypo=` unused; `pairhypo=` with it is refused). A row's two
+   picks must be of two events and of one station and phase; a pair
+   is the two events of its rows, counted in `ddreloc_pairs=`. With
+   `pairsout=` the rows used, found or given, are written in that
+   layout, so the rows of one run can be given to another with rows
+   added: float, exact below $2^{24}$ picks, or double in a double run
+   (#195), exact for any count.
 
 ## 6. Verification, the plan this spec is
 
@@ -763,7 +1104,13 @@ this spec, and `tests/tools/parity_location.py` for the source:
   less (checked on the script's inputs, the picks' times read by
   `hypocore`). `hypoloc` now refuses that depth, and the script runs
   the five. The parity with the source was not run again: it needs the
-  source tree.
+  source tree. **Changed 2026-12-06 07:38 MST** (#429): the tie is one
+  for each connected cluster of the rows in use (sect. 5 item 3). The
+  tools' side of the script was run again on its draws, the picks'
+  times read by `hypocore` as above, with the tree before the change
+  and with it: 252 pairs, the forty events one cluster in each of the
+  twenty iterations, and the forty rows that `ddreloc` writes the same
+  to the byte. The parity with the source was not run again.
 - **L8, real data.** The fields: eight of the 207 stations (rows 0,
   1, 50, 100, 120, 150, 200, 206) on the 25 m Kilauea cube on gpu2,
   2026-11-16, two levels, stored every fourth node, against the
@@ -832,12 +1179,27 @@ this spec, and `tests/tools/parity_location.py` for the source:
   was 1 before the change. An event 100 m deep, above the limit, ends
   at 200 m with column 10 = 1.
 - **L16, `ddreloc` and a `ground=` without ground** (#113,
-  2026-11-30): on L5's inputs, `air=nan` and `air=1e9` are each
+  2026-11-30; #229, 2026-12-05): on L5's inputs, `air=nan` and
+  `air=1e9` are each
   refused in one line, in the words of `hypoloc`; before the change
   both ran and wrote every depth as inf. With no ground in the one
-  column of `ground=` under event 0 of `hypo=`, the run is refused,
-  the event named, and nothing is written; before the change that
-  event was written with depth = inf, relocated.
+  column of `ground=` that a step takes event 0 to, from a start 30 m
+  away over the next column, the run is refused, the event named, and
+  nothing is written; before the change that event was written with
+  depth = inf, relocated. Until #229 the column was the one under
+  event 0 of `hypo=`. With no ground in that column (#229,
+  2026-12-05), and the start errors of the other four of zero mean,
+  the run is taken and says one line: event 0 is written as given with
+  columns 5 and 6 at 0, the
+  line counts 4 of 5 relocated and one of `hypo=` over a column with
+  no ground, from the 6 pairs and the 96 differential times of the
+  other four, which are within 1 m of their planted
+  hypocentres; before #229 the run was refused at the last guard,
+  after a warning of numpy. With no ground under every event of
+  `hypo=`, and with two of those five given below the last node as
+  well, the run is refused in one line that counts the five and names
+  the kinds, and nothing is written; before #229 the first was refused
+  at the last guard and the second ran, exit 0.
 - **L17, fields that hold a nan or an inf** (#118, 2026-11-30): L3's
   fields with a block of nan, then of inf, about event 0 and its
   start, and L3's S fields with the nan: `hypoloc` refuses each in one
@@ -871,6 +1233,22 @@ this spec, and `tests/tools/parity_location.py` for the source:
   after it, and counted. An event and a start clear of the band: found
   within 0.5 m, converged. The summary line says one converged and two
   beside a column with no ground.
+- **L21, the bootstrap** (`test_locboot`, 2026-11-30): the three events of L3
+  with 10 ms of noise and every seventh pick 150 ms late, three starts:
+  `hypoloc boot=7` gives, within 1 mm and 1 us and with the same
+  start, the solution of the same run on the drawn picks written out
+  as often as drawn (counts made in the test from item 9's text), and
+  not the full-data one; `ddreloc boot=7` on the exact picks of L5
+  gives the planted events within 1 m; with `pairhypo=` moving one
+  event 5 km off, that event has no pair and keeps its start (6 pairs
+  against 10); a `pairhypo=` of another length and a negative seed
+  are refused.
+- **L22, given rows** (`test_locpairs`, 2026-11-30): on the five events of L5
+  with 5 ms of noise, the 160 rows `pairsout=` writes, given back
+  with `pairs=`, give the same relocation to the bit; the rows
+  without the fifth event leave it at its start (6 pairs); a row of
+  one event, of two stations or beyond the table, a table of n1 = 3,
+  and `pairs=` with `pairhypo=` are refused.
 - **L23, a `below=` deeper than the fields** (#122, 2026-12-03): on
   L3's inputs, whose ground is at depth 0 and whose last node is
   1900 m deep. `below=5000` and `below=1901` are each refused in one
@@ -885,8 +1263,8 @@ this spec, and `tests/tools/parity_location.py` for the source:
   1900 m deep, on the last node, held at the ground (column 10 = 1)
   and not marked converged, and numpy warns of nothing.
 - **L24, `ddreloc` and the faces of the grid** (#112, #122,
-  2026-12-03): on L5's inputs, whose fields end at x and y of 2000 m
-  and 1900 m deep. With event 3 of `hypo=` 90 m below the last depth
+  2026-12-03; #229, 2026-12-05): on L5's inputs, whose fields end at x
+  and y of 2000 m and 1900 m deep. With event 3 of `hypo=` 90 m below the last depth
   node, 90 m past the last x node or 60 m before the first y node, and
   the start errors of the other four of zero mean: that event is
   written as given with columns 5 and 6 at 0, the summary line counts
@@ -902,20 +1280,98 @@ this spec, and `tests/tools/parity_location.py` for the source:
   fifth is written on the face, x = 2000 m, relocated, and no event is
   off the grid; the same at the bottom, with a cube four nodes deeper.
   Before the change the fifth was written 378 m past the x face and
-  369 m below the bottom, relocated. `below=5000` and `below=1901`
+  369 m below the bottom, relocated. The summary line of each of the
+  two runs ends with the count of that event, one held on a face of
+  the grid; that of the run with `below=1700` below counts its five;
+  with `below=650` on L5's inputs, a limit inside the cluster, no
+  event is written above 650 m and the line counts those written on
+  it, relocated, as held on the ground limit, and none on a face; and
+  on L5's inputs alone it counts none held [control]. Before #229 the
+  line counted none of them. An event left out is in no pair (#229):
+  in the three runs with event 3 of `hypo=` off the grid the header
+  and the summary line count the 6 pairs and the 96 differential times
+  of the other four, where they counted 10 and 160, and with every
+  event on the grid 10 and 160 [control]. With `maxngh=1`, the pairs
+  found from a `pairhypo=` of the planted positions, and event 0 of
+  `hypo=` below the last node: event 2, whose nearest neighbour event
+  0 is, pairs with the next one and is relocated, the line counts 4 of
+  5 relocated from 3 pairs and 48 differential times, and `pairsout=`
+  holds no row of event 0; before #229 event 2 had no row of weight
+  and was not relocated, 3 of 5 from 4 pairs and 64. With event 0 on
+  the grid the four pairs of the nearest neighbours are found, two of
+  them with event 0, and all five are relocated [control].
+  `below=5000` and `below=1901`
   are each refused in one line, as in L23, and nothing is written;
   before the change every event was written 5000 m deep, and 1901 m
   deep with one at 6510 m. With `below=1700` and the `ground=` of L23
   whose surface is 500 m deeper over the cluster, every event is
   written on the last node, 1900 m deep.
+- **L25, double through** (#195, 2026-12-04 17:52 MST): the three
+  events of L3, their picks with 10 ms of noise, and L3's fields moved by 1 to 2 ns,
+  each value one float32 cannot hold. `hypoloc` with double picks, a
+  double `ttp=`, a double `tts=`, and double picks and fields, the
+  others float: the locations and `residout=` are `native_double`,
+  each pick's residual equals the fields read trilinearly in float64
+  (sect. 4 item 1) at the location written, less its origin shift, to
+  $10^{-12}$ of the times, and column 6 equals the median of their
+  absolute values to a relative $10^{-12}$. A double `ground=` and a
+  double `hypo=` of the same values, with float picks and fields,
+  write `native_float`, the float run to the byte [control]. The five
+  events of L5 moved off the nodes by up to 20 m, by amounts float32
+  cannot hold, their picks read from the moved fields at those places
+  in float64, and `hypo=` the places and origin shifts themselves, but
+  event 3 given 90 m below the last node: `ddreloc` with double picks,
+  `ttp=` and `hypo=` writes the relocations and `pairsout=` as
+  `native_double`, each other event relocated and written where it is
+  to a relative $10^{-12}$, its origin shift to $10^{-12}$ s, and event
+  3 exactly as given; its double `pairsout=` given back as `pairs=`
+  gives the same relocation to the byte. Double picks, `ttp=`,
+  `hypo=` or `tts=` alone among float inputs write `native_double`. A
+  double `ground=` and `pairhypo=`, or a double `pairs=`, of the
+  values of the float run's, write `native_float`, the float run to
+  the byte [control].
+- **L26, a catalogue of several clusters** (#429, 2026-12-06 06:59
+  MST, `test_ddreloc_clusters`): a cube of 31 nodes of 100 m at
+  3000 m/s under one layer of air nodes, sixteen stations on the
+  ground, and three clusters of twenty events 1100 m or more apart and
+  700 m or more from every face, from starts about 40 m off on each
+  axis, the picks read from the fields between the nodes with noise of
+  5 ms on P and 10 ms on S. With `maxsep=600` and with `maxsep=` at
+  its default the 383 pairs join no two clusters: every event is
+  relocated and the summary line ends "3 clusters that no pair joins",
+  where it said nothing before #429. With `maxngh=25` pairs join the
+  three, and each cluster run alone is one: the line counts none
+  [control]. A sixty-first event between two of the clusters, given
+  rows to one event of each with `pairs=`: with three rows to each it
+  has fewer than `mindt=8` and leaves the system, 60 of 61 are
+  relocated and the line still counts three, the clusters being those
+  of the rows in use; with eight to each it is in the system and joins
+  the two, 61 of 61, and the line counts two. Each cluster has its own
+  tie (2026-12-06 07:38 MST): with exact picks, with the noise and
+  with twice the noise, each cluster of the catalogue is written with
+  its centroid within 5 m of that of its starts (0.0 m; under the one
+  tie 9 to 22 m, 63 to 191 m and 192 to 620 m), as each cluster run
+  alone is [control]; every event is within 2 m of where the run of
+  its cluster alone writes it (1.1 m at most); and by conjugate
+  gradients (`densemax=4`) the centroids are held the same and every
+  event is within 1 cm of the dense solution. Three more events given
+  with `pairs=`, the first with five rows to each of the other two:
+  those two have fewer than `mindt=8` rows and leave the system, and
+  the first, with ten rows of weight and none in use, is a cluster of
+  one. 61 of 63 are relocated and the line counts four clusters; the
+  event is written where `hypo=` gives it, relocated, the other two as
+  given, not relocated; and the sixty are within 1 m of where they are
+  without the three (0.05 m; under the one tie up to 290 m, with 60 of
+  63 relocated), dense and by conjugate gradients.
 
 ## 7. Out of scope, on purpose
 
 The source's `sphere` start, its pykonal solver (GPL-3, never
 crossing), the polynomial station corrections of its L14r model, the
-bootstrap of the arrivals, the cross-correlation differential times
-of the matched-filter detections, and every figure and table of the
-Kilauea reports. Each can follow as an option of these tools.
+cross-correlation differential times of the matched-filter
+detections, and every figure and table of the Kilauea reports. Each
+can follow as an option of these tools. (The bootstrap of the
+arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
 
 ## 8. Decisions taken here, and what is flagged
 
@@ -956,7 +1412,21 @@ Kilauea reports. Each can follow as an option of these tools.
   hold no time. With the cube at 1600 m no event of the example leaves
   the grid and the centroid moves 0.0005 m, so the example no longer
   shows the tie moving the mean. The flag is left for a case that
-  does.
+  does. **Changed 2026-12-06 06:59 MST** (#429): a case that does, and
+  not by `wcon=`. The tie is one for the catalogue, and where the rows
+  make several clusters that no pair joins, the mean of each moves
+  under a mean of the catalogue held to 0.00 m: 62.9, 191.3 and
+  138.5 m on L26's catalogue with noise of 5 and 10 ms, and 62.9,
+  191.4 and 138.5 m with `wcon=10000`. The rows hold the sum they are
+  given, and for such a catalogue it is the sum over clusters that
+  nothing joins. The summary line counts them (sect. 5 item 3); the
+  tie is as it was. **Changed 2026-12-06 07:38 MST** (#429): the tie
+  is one for each connected cluster of the rows in use (sect. 5 item
+  3), still a weighted row and of the same weight. On that catalogue
+  each centroid is then written 0.0 m from that of its starts, with
+  `wcon=` at its default as with `wcon=10000`. With one cluster the
+  rows are those of the one tie, and the default of `wcon=` is as it
+  was.
 - **D7, the source's constants are defaults**, the scale-dependent
   ones included (`below=`, `maxstep=`, `maxsep=`, `h=`, `steptol=`,
   `r0=` in node spacings): they are the published workflow's.
@@ -1365,6 +1835,25 @@ Kilauea reports. Each can follow as an option of these tools.
   that leaves no ground, an event of `hypo=` over a column with no
   ground, `vpvs=inf`, and fields with a nan, which it used to pass
   over.
+- **D15, a drawn pick is that many copies, in the robust weights
+  too** (2026-11-30 22:33 MST, draft #109's D12; kept by the
+  maintainer's ruling of 2026-12-03 11:00 MST). The source (`loc_lib.locate_abs` with
+  `mult`) sets a pick not drawn to NaN before the per-event median
+  of the reweighting; numpy's median of a group with a NaN is NaN, the
+  deviation becomes infinite and the biweight gives every pick of
+  that event weight 1. Almost every event of a replicate has a pick
+  not drawn, so the source's replicates are least squares without the
+  reweighting of the full-data run, a different estimator from the
+  one whose spread they are meant to measure; where it does reweight
+  (the double difference, whose median is global) it reads the
+  residual scaled by the root of the count, once. Here a pick drawn
+  $m$ times is $m$ copies throughout: the weight of the source, and
+  the median and deviation of each copy's residual over its
+  uncertainty, counted $m$ times (sect. 4 item 9, sect. 5 item 5), the
+  full-data estimator on the replicate; L21 checks it against the
+  copies written out. The counts, the weights and the start choice
+  are the source's. Without `boot=` nothing changes.
+
 - **D16, the ground limit and the last node of the fields** (#122,
   2026-12-03 14:45 MST). The fault was the order of two rules and a
   limit that took no account of the grid: an event was held to the
@@ -1536,7 +2025,55 @@ Kilauea reports. Each can follow as an option of these tools.
   over one ends in the refusal of #113 after a warning of numpy, and
   times are interpolated across them (D12). The notes of #113 and #116
   left a check of `hypo=` there and that mending with #112; neither is
-  part of this change.
+  part of this change. **Changed 2026-12-05 22:42 MST** (#229), of
+  (a): the summary line counts the events held, those relocated onto a
+  face of the grid and those relocated onto the ground limit, apart
+  (sect. 2, sect. 5 item 4). Held is said from the solution written,
+  to the rounding of the float table, as column 10 of `hypoloc` is
+  (D12): an event on a face that its picks put there is counted with
+  one that they put further, and the row cannot tell the two apart
+  either. The table keeps its six columns. A seventh would change the
+  shape that every reader of the table depends on, and a third value
+  of column 5 would change what "relocated" reads as (the check of
+  `examples/earthquake_location` sums that column); a header key could
+  carry the two counts, and is left for the maintainer to ask for.
+  **Changed 2026-12-05 22:47 MST** (#229), of (d): an event that
+  `hypo=` gives over a column with no ground is left out as one off
+  the grid is, and counted (sect. 5 item 4), where it stopped the run
+  at the guard of #113. The three ways of an event off the grid were
+  at hand again, and the reasons are the same: `hypoloc` refuses such
+  a start, the notes of #113 and #116 asked for a check like it, and
+  the steer takes the flag over the refusal, so that one event does
+  not stop a catalogue. The rest of (d) stands: `ddreloc` does not
+  keep an event off such a column on the way, and times are
+  interpolated across them. **Changed 2026-12-05 22:54 MST** (#229),
+  the pairs: an event left out is in no pair that sect. 5 item 1
+  finds, so that it takes no neighbour's place and is not counted. The
+  trials of this item on the cube of 31 nodes were made again, with
+  the tree of main at 2aae0498 and with the three changes of #229: 32
+  runs, 9 of `hypoloc` and 23 of `ddreloc`, four of them new (the
+  cluster past the bottom with two interior clusters in one catalogue,
+  in both cubes, and twenty events 25 to 175 m deep, with exact picks
+  and with the noise). Thirty give the same bytes, three of them
+  refusals in the same words. The two that move are those with three
+  events of `hypo=` just off the grid and near the others (the note at
+  the top has the numbers); the run with three of `hypo=` more than
+  `maxsep=` from every other event, which no pair held, does not move.
+  **Changed 2026-12-06 06:59 MST** (#429), of the centroid: "the
+  double difference keeps the centroid of its starts" is true of a
+  catalogue whose rows join its events into one cluster, and of a
+  catalogue of several only for all its events together (sect. 5 item
+  3). The sixty events in three clusters of the trials below were
+  compared byte for byte between two builds that carry the same tie,
+  and not with where the events are: issue #429 made that catalogue
+  again from its seeds and found the three centroids written 255.9,
+  55.1 and 261.0 m from those of their starts, and 0.0 m with each
+  cluster run alone. The summary line now counts the clusters of such
+  a catalogue (L26). **Changed 2026-12-06 07:38 MST** (#429): each
+  cluster has its own tie, so the sentence is true of each cluster of
+  a catalogue (sect. 5 item 3). The runs of the trials below that hold
+  three clusters in one catalogue are then no longer written as they
+  were; they were not made again.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:

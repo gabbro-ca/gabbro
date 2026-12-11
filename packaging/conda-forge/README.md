@@ -1,6 +1,6 @@
 # The conda-forge recipe
 
-Updated 2026-11-12 20:03 MST
+Updated 2026-12-06 23:13 MST
 
 `recipe.yaml` packages the python distribution for conda-forge, in the
 v1 recipe format (rattler-build) that staged-recipes accepts. It builds

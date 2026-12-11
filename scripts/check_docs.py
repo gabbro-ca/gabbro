@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,7 +17,9 @@ Every tool.toml must carry a summary, a description, at least one
 usage line, at least one [[input]] block (a generator declares one
 with count "none"), at least one [[example]] whose expect is a line
 of at least eight characters (a shorter one is a digit or a key
-name that any output contains), and a doc of more than one word on
+name that any output contains) and whose cmd has no line over 80
+characters (a command per line, a long list broken with a
+backslash), and a doc of more than one word on
 every [[param]]; a description or a doc that names the reference
 package, or that hardcodes the cli prefix before a tool name instead
 of {gb}, fails too. codegen refuses most of this as well; this gate
@@ -28,15 +30,40 @@ from a published source, so its tool.toml must carry references, the
 list the manual prints; without it the attribution reaches no reader
 (the 2026-10-10 review, C1).
 
+A parameter that names a file says so in its [[param]], file = "in"
+for a file the tool reads and file = "out" for one it writes, since
+the command line holds such files to the same-file rule by that key
+(issue #306): without it a call can write over a file one of its own
+parameters reads, at exit 0. The gate takes its evidence from the
+source, as the survey of that issue did. In a C tool, a string
+parameter whose gbcli_str() value reaches gb_open_read is read, and
+one that reaches gb_open_write or gbcli_output_named is written,
+directly, through the variable it is assigned to, or through an
+array of names. In a python-backed tool, a keyword of the module's
+run() documented as (str or Store), the package's form for a file or
+a store read, is read, and a name in the module's OUTPUTS is written.
+A parameter with that evidence and without the key of that direction
+fails by name. A key the source gives no evidence for is the author's
+statement and is let through (a picture's out=, a directory); a
+module with no run() gives none for what it reads (convert).
+
     scripts/check_docs.py [--root DIR]
     scripts/check_docs.py --self-test     the gate fails a tool it should
 '''
 import argparse
+import ast
 import re
 import shutil
 import sys
 import tempfile
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:
+    ## python older than 3.11 (#301): one sentence, not a traceback
+    from platform import python_version
+    raise SystemExit(f'{__file__.rsplit("/", 1)[-1]}: needs python 3.11 or '
+                     f'newer, which carries tomllib; this is python '
+                     f'{python_version()}') from None
 from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent
@@ -49,6 +76,7 @@ with open(repo_root / 'meta/project.toml', 'rb') as _fp:
 reference = re.compile(r'\b(?:madagascar|m8r)\b', re.IGNORECASE)
 
 EXPECT_MIN = 8          # [chars] the shortest expect that names a line
+CMD_WIDTH  = 80         # [chars] the longest line of an example's cmd
 
 fails = []
 
@@ -65,6 +93,109 @@ def cites_algorithm(tool_dir):
     '''does the tool's main.c carry an Algorithm: header line?'''
     main_c = tool_dir / 'main.c'
     return main_c.is_file() and ALGORITHM.search(main_c.read_text()) is not None
+
+
+## ---- the file key of a parameter (issue #306) ------------------------
+
+## the launcher call of a python-backed tool, and the getter of a
+## string parameter's value in a C tool
+SEAM = re.compile(r'gbcli_python_tool\(\s*"[^"]+"\s*,\s*"([^"]+)"')
+GETS = r'gbcli_str\s*\(\s*&?\w+\s*,\s*"(\w+)"'
+
+
+def c_files(src):
+    '''the parameters a C tool opens as files, by its main.c.
+
+    Args:
+        src (str): the text of main.c
+
+    Returns:
+        (set, set): the names read (the value reaches gb_open_read)
+                    and written (gb_open_write, gbcli_output_named)
+    '''
+    reads  = set(re.findall(r'gb_open_read\s*\(\s*' + GETS, src))
+    writes = set(re.findall(r'gb_open_write\s*\(\s*' + GETS, src))
+    for var, key in re.findall(r'(\w+)\s*=\s*' + GETS, src):
+        if re.search(r'gb_open_read\s*\(\s*%s\b' % re.escape(var), src):
+            reads.add(key)
+        if re.search(r'gb_open_write\s*\(\s*%s\b' % re.escape(var), src):
+            writes.add(key)
+    named   = r'gbcli_output_named\s*\(\s*&?\w+\s*,\s*'
+    writes |= set(re.findall(named + r'"(\w+)"', src))
+    ## the names in an array the call indexes (eikonal's okey[q])
+    for arr in set(re.findall(named + r'(\w+)\s*\[', src)):
+        m = re.search(r'\b%s\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}' % re.escape(arr), src)
+        if m:
+            writes |= set(re.findall(r'"(\w+)"', m.group(1)))
+    return reads, writes
+
+
+def py_files(text):
+    '''the parameters a python-backed tool opens as files, by its
+    module.
+
+    Args:
+        text (str): the text of the module
+
+    Returns:
+        (set, set): the names read (a keyword of run() documented as
+                    (str or Store)) and written (the module's OUTPUTS)
+    '''
+    reads, writes = set(), set()
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.Assign) and \
+                any(getattr(t, 'id', '') == 'OUTPUTS' for t in node.targets):
+            try:
+                writes |= set(ast.literal_eval(node.value))
+            except ValueError:
+                pass
+        if isinstance(node, ast.FunctionDef) and node.name == 'run':
+            doc    = ast.get_docstring(node) or ''
+            reads |= set(re.findall(r'^\s*(\w+)\s*\((?:str or Store|Store or str)\b',
+                                    doc, re.M))
+    return reads, writes
+
+
+def file_evidence(root, tool_dir):
+    '''the parameters of a tool that its source opens as files.
+
+    Args:
+        root     (Path): the tree
+        tool_dir (Path): tools/<name>
+
+    Returns:
+        (set, set, str): the names read, the names written, and the
+                         file the evidence is in, for the message
+    '''
+    main_c = tool_dir / 'main.c'
+    if not main_c.is_file():
+        return set(), set(), ''
+    src  = main_c.read_text()
+    seam = SEAM.search(src)
+    if seam is None:
+        return (*c_files(src), 'main.c')
+    tail = '/'.join(seam.group(1).split('.')) + '.py'
+    mods = sorted((root / 'python').glob('*/' + tail))
+    if not mods:
+        return set(), set(), ''
+    return (*py_files(mods[0].read_text()), str(mods[0].relative_to(root)))
+
+
+def check_files(root, toml_path, t, where):
+    '''every parameter the source opens as a file carries the file key
+    of that direction; the failures go to fails.'''
+    reads, writes, src = file_evidence(root, toml_path.parent)
+    for p in t.get('param', []):
+        name = p.get('name')
+        if p.get('type') != 'string' or (name in reads and name in writes):
+            continue
+        for kind, found, verb in (('in', reads, 'reads'), ('out', writes, 'writes')):
+            if name in found and p.get('file') != kind:
+                has = f'file = "{p["file"]}"' if 'file' in p else 'no file key'
+                fail(where, f'param {name!r} names a file the tool {verb} ({src}) '
+                            f'and its [[param]] has {has}; write file = "{kind}", '
+                            f'by which the command line refuses a call that would '
+                            f'write over the file')
 
 
 def check_tree(root):
@@ -104,12 +235,19 @@ def check_tree(root):
                 fail(where, f'example {e.get("title")!r} expects {want!r}, '
                             f'shorter than {EXPECT_MIN} characters; expect '
                             f'the whole line the tool prints')
+            for line in str(e.get('cmd', '')).split('\n'):
+                if len(line) > CMD_WIDTH:
+                    fail(where, f'example {e.get("title")!r} has a cmd line '
+                                f'of {len(line)} characters, over '
+                                f'{CMD_WIDTH}; write a command per line and '
+                                f'break a long list with a backslash')
         for p in t.get('param', []):
             doc = str(p.get('doc', '')).strip()
             if not doc:
                 fail(where, f'param {p.get("name")!r} has no doc')
             elif len(doc.split()) < 2:
                 fail(where, f'param {p.get("name")!r} doc is one word: {doc!r}')
+        check_files(root, toml_path, t, where)
         prose = [t.get('description', '')] + list(t.get('usage', []))
         prose += [e.get('cmd', '') + ' ' + e.get('title', '') for e in t.get('example', [])]
         prose += [str(p.get('doc', '')) for p in t.get('param', [])]
@@ -147,12 +285,68 @@ MAIN_C = '''/* the foo tool.
 '''
 
 
+## a C tool that reads tab= and writes side= and more=, and a
+## python-backed one that does the same, for the file key's cases
+FILES_C = '''/* the foo tool.
+ *
+ * Provenance: original work.
+ */
+static const char *const okey[] = { "more" };
+int gb_tool_foo(int argc, char **argv)
+{
+    const char *tpath = gbcli_str(&a, "tab", NULL);
+
+    if (gbcli_output_named(&a, "side", &spath, &e) != 0 ||
+        gbcli_output_named(&a, okey[0], &mpath, &e) != 0) return 1;
+    tf = gb_open_read(tpath, &e);
+}
+'''
+
+FILES_SEAM = '''/* the foo tool.
+ *
+ * Provenance: original work.
+ */
+int gb_tool_foo(int argc, char **argv)
+{
+    return gbcli_python_tool("foo", "sub.foo", 0, argc, argv);
+}
+'''
+
+FILES_PY = """OUTPUTS = ('side', 'more')
+
+
+def run(data, tab=None, n=1):
+    '''
+    Does foo.
+
+    Args:
+        data (str or Store): the data
+        tab  (str or Store): a table
+        n    (int):          a count
+    '''
+"""
+
+
+def files_toml(tab=None, side=None, more=None):
+    '''the stand-in tool.toml with three string parameters and one
+    int, each file key as given.'''
+    out = TOOL_TOML
+    for name, kind in (('tab', tab), ('side', side), ('more', more)):
+        key  = f'file = "{kind}"\n' if kind else ''
+        out += f'\n[[param]]\nname = "{name}"\ntype = "string"\n{key}doc  = "a file named"\n'
+    return out + '\n[[param]]\nname = "n"\ntype = "int"\ndoc  = "a count kept"\n'
+
+
 def self_test():
     '''a tool whose main.c names an Algorithm: fails without references
-    and passes with them; one whose main.c names none passes without.
+    and passes with them; one whose main.c names none passes without;
+    an example cmd with a line over 80 characters fails, and the same
+    command over several lines passes; a parameter the source opens
+    as a file fails without the file key of its direction, in a C
+    tool and in a python-backed one, and passes with it.
 
     Returns:
-        0 when all three hold, 1 otherwise
+        0 when every case holds, 1 otherwise
     '''
     work = Path(tempfile.mkdtemp(prefix='gb-check-docs-'))
     tool = work / 'tools/foo'
@@ -172,12 +366,50 @@ def self_test():
     (tool / 'tool.toml').write_text(TOOL_TOML)
     (tool / 'main.c').write_text(MAIN_C.replace(' * Algorithm:  Someone (1999), Some Journal, 1, 1-2.\n', ''))
     no_algo = run()
+    long_cmd = '{gb}foo ' + ' '.join(f'k{i}=1' for i in range(20))
+    (tool / 'tool.toml').write_text(TOOL_TOML.replace('"{gb}foo"', f'"{long_cmd}"'))
+    one_line = run()
+    split = long_cmd[:40] + ' \\\n    ' + long_cmd[41:]
+    (tool / 'tool.toml').write_text(TOOL_TOML.replace('"{gb}foo"', f"'''\n{split}'''"))
+    two_lines = run()
+
+    ## the file key: a planted parameter of each kind, in C and in python
+    keyed = {}
+    mod   = work / 'python/pkg/sub/foo.py'
+    mod.parent.mkdir(parents=True)
+    mod.write_text(FILES_PY)
+    for lang, main_c in (('C', FILES_C), ('python', FILES_SEAM)):
+        (tool / 'main.c').write_text(main_c)
+        for what, kw in (('none',  {}),
+                         ('all',   {'tab': 'in', 'side': 'out', 'more': 'out'}),
+                         ('wrong', {'tab': 'out', 'side': 'out', 'more': 'out'}),
+                         ('part',  {'tab': 'in', 'side': 'out'})):
+            (tool / 'tool.toml').write_text(files_toml(**kw))
+            keyed[lang, what] = run()
     fails.clear()
     shutil.rmtree(work, ignore_errors=True)
     cases = [('an Algorithm: line without references fails, by name',
               any('no references' in f for f in without), without),
              ('the same tool with references passes', not with_refs, with_refs),
-             ('a tool with no Algorithm: line needs none', not no_algo, no_algo)]
+             ('a tool with no Algorithm: line needs none', not no_algo, no_algo),
+             ('an example cmd line over 80 characters fails, by name',
+              any('cmd line of' in f for f in one_line), one_line),
+             ('the same cmd over two lines passes', not two_lines, two_lines)]
+    for lang in ('C', 'python'):
+        none, part = keyed[lang, 'none'], keyed[lang, 'part']
+        cases += [
+            (f'a {lang} tool that opens three parameters as files fails without the file key, each by name',
+             len(none) == 3 and any("param 'tab' names a file the tool reads" in f
+                                    and 'has no file key; write file = "in"' in f for f in none)
+             and any("param 'side' names a file the tool writes" in f for f in none)
+             and any("param 'more' names a file the tool writes" in f for f in none), none),
+            (f'the same {lang} tool with the three keys passes',
+             not keyed[lang, 'all'], keyed[lang, 'all']),
+            (f'a key of the wrong direction on a file the {lang} tool reads fails, the key named',
+             len(keyed[lang, 'wrong']) == 1 and 'has file = "out"; write file = "in"' in keyed[lang, 'wrong'][0],
+             keyed[lang, 'wrong']),
+            (f'one parameter of the {lang} tool left without its key fails alone',
+             len(part) == 1 and "param 'more'" in part[0], part)]
     for name, ok, why in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
         if not ok:

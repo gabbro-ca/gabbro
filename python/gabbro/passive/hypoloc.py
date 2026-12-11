@@ -182,7 +182,7 @@ def check_starts(model, tab, zs, cat):
 
 def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts=None,
         catalog=True, tol=0.002, maxiter=20, steptol=5.0, rwfrom=3, biweight=4.685,
-        madfloor=0.1, below=25.0, maxstep=500.0, h=50.0, air=0.0):
+        madfloor=0.1, below=25.0, maxstep=500.0, h=50.0, air=0.0, boot=None):
     '''
     Absolute earthquake locations in 3D travel-time fields, from one
     start or several.
@@ -206,9 +206,10 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         maxstep  (float):        a longer step is shortened to this [m]
         h        (float):        the step of the travel-time gradient's differences [m]
         air      (float):        a node of ground whose velocity is at most this, or not finite, is air [m/s]
+        boot     (int):          a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9); the full data when None
 
     Returns:
-        (dict): out, the locations, float32, n1 = 13 (x, y, depth, tau, rms, misfit, nused, niter, conv, clamped, start, zshallow, zdeep), events on axis 2, hypoloc_columns naming them; then residout, each pick's residual at its event's kept solution [s], float32, picks on axis 1
+        (dict): out, the locations, float32, n1 = 13 (x, y, depth, tau, rms, misfit, nused, niter, conv, clamped, start, zshallow, zdeep), events on axis 2, hypoloc_columns naming them and hypoloc_boot the seed of a replicate; then residout, each pick's residual at its event's kept solution [s], float32, picks on axis 1; both float64 when picks, ttp or tts is double (ground and hypo do not decide)
 
     Raises:
         ToolError: the refusal the command line prints
@@ -220,7 +221,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
                 hypo=None if hypo is None else cliargs.name_of(hypo),
                 zstarts=None if zstarts is None else [float(z) for z in np.atleast_1d(zstarts)],
                 catalog=bool(catalog), tol=tol, maxiter=maxiter, steptol=steptol, rwfrom=rwfrom,
-                biweight=biweight, madfloor=madfloor, below=below, maxstep=maxstep, h=h, air=air)
+                biweight=biweight, madfloor=madfloor, below=below, maxstep=maxstep, h=h, air=air,
+                boot=boot)
     with refusals(PROG), contextlib.ExitStack() as stack:
         path = input_paths(stack, PROG)
         if hypo is None:
@@ -234,6 +236,10 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
             hc.fail('catalog=n needs zstarts=: there would be no start')
         if not tol >= 0:
             hc.fail('tol= must not be negative')
+        if boot is not None:
+            boot = int(boot)
+            if boot < 0:
+                hc.fail('boot= takes a seed, 0 or more')
 
         opt = {k: path(v, k) for k, v in (('ttp', ttp), ('tts', tts), ('ground', ground))
                if v is not None}
@@ -262,8 +268,9 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         check_starts(model, tab, zs, cat)
         xy     = tab[:, :2]
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
-        res    = hc.locate_multi(model, pk, xy, starts, par, n_ev, tol)
-
+        mult   = None if boot is None else hc.boot_mult(pk['iev'], n_ev, boot)
+        res    = hc.locate_multi(model, pk, xy, starts, par, n_ev, tol, mult)
+        odt    = data_type(picks, ttp, tts)
         p   = res['pos']
         row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
                         res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
@@ -272,24 +279,50 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
     line = cliargs.stamp_call(PROG, call, [picks])
     axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
     keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
+    if boot is not None:
+        keys['hypoloc_boot'] = str(boot)
     rng  = -res['z_lo'] - -res['z_hi']
-    msg  = (f'{n_ev} events, {len(pk["tt"])} picks, {len(starts)} start'
-            f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
+    msg  = (f'{n_ev} events, {len(pk["tt"])} picks, {len(starts)} start{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
             f'median misfit {np.median(res["misfit_s"]):.4f} s')
     if res['void'].any():
         msg += f'; {int(res["void"].sum())} beside a column with no ground, not marked converged'
     if len(starts) > 1:
         msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
     log.info(msg)
-    return {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line]),
-            'residout': store.MemoryStore(res['resid'].astype('=f4'),
-                                          [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
+    if odt == '=f4':
+        return {'out': store.MemoryStore(row.astype('=f4'), axes, header=keys, history=[line]),
+                'residout': store.MemoryStore(res['resid'].astype('=f4'),
+                                              [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
+                                              history=[line])}
+    ## a double input (issue #195): both outputs in double. the float lines above keep their text and
+    ## their line numbers, so that a warning numpy prints for float input is as before
+    return {'out': store.MemoryStore(row, axes, header=keys, history=[line]),
+            'residout': store.MemoryStore(res['resid'], [rsf.Axis(len(pk['tt']), 1.0, 0.0, 'Pick', None)],
                                           history=[line])}
+
+
+def data_type(*srcs):
+    '''
+    The type the outputs are written in (issue #195): float64 when any
+    data input given, a path or a store, holds double, float32
+    otherwise, as corrpairs.out_type judges a store. A table is not
+    passed: it does not decide.
+
+    Args:
+        srcs (str or Store): the data inputs, None for one not given
+
+    Returns:
+        (str): '=f8' or '=f4'
+    '''
+    dts = [rsf.open(s).dtype if isinstance(s, (str, os.PathLike))
+           else np.dtype(s.dtype) if hasattr(s, 'dtype') else np.asarray(s.array).dtype
+           for s in srcs if s is not None]
+    return '=f8' if any(d.kind == 'f' and d.itemsize == 8 for d in dts) else '=f4'
 
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=hc.fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=hc.fail, doc=__doc__, tool=PROG)
         pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []
         files += pos
@@ -303,6 +336,8 @@ def main(argv):
         kw = {k: opt[k] for k in ('ttp', 'tts', 'ground', 'hypo') if k in opt}
         kw.update({k: (getf(opt, k) if how == 'f' else geti(opt, k, None))
                    for k, how in NUMBERS if k in opt})
+        if opt.get('boot') not in (None, ''):
+            kw['boot'] = geti(opt, 'boot', None)
         if 'catalog' in opt:
             kw['catalog'] = opt['catalog'].lower() in ('y', '1', 'true', 'yes')
         if opt.get('zstarts'):

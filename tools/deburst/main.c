@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -334,7 +334,7 @@ int gb_tool_deburst(int argc, char **argv)
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+        rc = gb_refuse_type("deburst", in, NULL, "float data only");
         goto done;
     }
 

@@ -16,11 +16,12 @@ here and pushed with gh on the day the repositories go public.
 GitHub refuses a ruleset on a private repository of an organization
 on the free plan, so main is protected when it is public
 (docs/maintaining.md, "Once, at going public", step 2). Ruled by the
-maintainer 2026-12-02: a pull request is required, with no approval
-counted, and the checks below must pass; a force push and a deletion
-of main are refused; the organization's owners bypass the rules, so
-a maintainer's local merge (signed off, its commits the ones
-HISTORY.md names) still goes onto main.
+maintainer 2026-12-02, amended 2026-12-07: a pull request is
+required, with one approval by a code owner (.github/CODEOWNERS names
+the organization's owners), and the checks below must pass; a force
+push and a deletion of main are refused; the organization's owners
+bypass the rules, so a maintainer's local merge (signed off, its
+commits the ones HISTORY.md names) still goes onto main.
 
 The owners are the bypass actor because GitHub's documentation gives
 no id for the built-in repository role Admin; on 2026-12-02 the
@@ -36,7 +37,14 @@ import argparse
 import json
 import subprocess
 import sys
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:
+    ## python older than 3.11 (#301): one sentence, not a traceback
+    from platform import python_version
+    raise SystemExit(f'{__file__.rsplit("/", 1)[-1]}: needs python 3.11 or '
+                     f'newer, which carries tomllib; this is python '
+                     f'{python_version()}') from None
 from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent
@@ -86,9 +94,9 @@ def body(checks):
             {'type': 'non_fast_forward'},
             {'type': 'pull_request',
              'parameters': {'dismiss_stale_reviews_on_push':     False,
-                            'require_code_owner_review':         False,
+                            'require_code_owner_review':         True,
                             'require_last_push_approval':        False,
-                            'required_approving_review_count':   0,
+                            'required_approving_review_count':   1,
                             'required_review_thread_resolution': False}},
             {'type': 'required_status_checks',
              'parameters': {'strict_required_status_checks_policy': False,
@@ -139,9 +147,10 @@ def same(want, got):
             need = {c['context'] for c in r['parameters']['required_status_checks']}
             if have != need:
                 out.append(f'required checks {sorted(have)}, not {sorted(need)}')
-        elif r['type'] == 'pull_request' and \
-                rules[r['type']]['required_approving_review_count'] != 0:
-            out.append('a pull request needs approvals')
+        elif r['type'] == 'pull_request':
+            for k in ('required_approving_review_count', 'require_code_owner_review'):
+                if rules[r['type']].get(k) != r['parameters'][k]:
+                    out.append(f'{k} is {rules[r["type"]].get(k)}')
     return out
 
 
@@ -162,6 +171,9 @@ def self_test():
     broken = json.loads(json.dumps(want))
     broken['bypass_actors'] = []
     cases.append(('an empty bypass list is caught', len(same(want, broken)) == 1))
+    broken = json.loads(json.dumps(want))
+    broken['rules'][2]['parameters']['required_approving_review_count'] = 0
+    cases.append(('a pull request with no approval is caught', len(same(want, broken)) == 1))
     broken = json.loads(json.dumps(want))
     broken['rules'] = broken['rules'][1:]
     cases.append(('a missing rule is caught', len(same(want, broken)) == 1))
@@ -221,8 +233,8 @@ def main():
         if diff:
             bad += 1
         else:
-            print(f'ok   {repo}: main needs a pull request and {len(checks)} checks; '
-                  f'the owners bypass')
+            print(f'ok   {repo}: main needs a pull request, a code owner\'s approval and '
+                  f'{len(checks)} checks; the owners bypass')
     return 1 if bad else 0
 
 

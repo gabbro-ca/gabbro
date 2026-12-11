@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -70,7 +70,7 @@ def parse_args(argv):
     (gabbro.cliargs); an unknown option is refused here too, since
     this module also runs on its own.'''
     return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
-                              fail=fail, doc=__doc__)
+                              fail=fail, doc=__doc__, tool=PROG)
 
 
 def truthy(val, name):
@@ -280,23 +280,68 @@ def _delrt_tscal(o1, src):
          f'bytes); give a header table with hdr= or shift the origin')
 
 
+def _row_list(rows):
+    '''row numbers in prose: "row 92", "rows 1 and 12 to 14".'''
+    runs, k = [], 0
+    while k < len(rows):
+        j = k
+        while j + 1 < len(rows) and rows[j + 1] == rows[j] + 1:
+            j += 1
+        runs.append(str(rows[k]) if j == k else f'{rows[k]} to {rows[j]}')
+        k = j + 1
+    head = ', '.join(runs[:-1])
+    return ('row ' if len(rows) == 1 else 'rows ') \
+        + (f'{head} and {runs[-1]}' if head else runs[-1])
+
+
 def _table_from_file(path, kind='rsf'):
-    h = _cube_source(kind, path)
-    if h.rsf_shape[0] != len(segy.TRACE_ROWS):
+    '''the header table a write is given, [trace, row] in the fixed
+    order of segy.TRACE_ROWS. each row is placed by its key<k> name
+    (spec, the three header kinds), so named rows may come in any
+    order; a table with no names at all is taken in the fixed order,
+    and says so; one with some names missing is refused.'''
+    h    = _cube_source(kind, path)
+    nrow = len(segy.TRACE_ROWS)
+    if h.rsf_shape[0] != nrow:
         fail(f'{path}: a full header table has '
-             f'{len(segy.TRACE_ROWS)} rows on axis 1, not '
+             f'{nrow} rows on axis 1, not '
              f'{h.rsf_shape[0]}; windowed tables cannot rebuild a '
              f'trace header')
-    for k, (name, _, _) in enumerate(segy.TRACE_ROWS, start=1):
-        stated = h.header.get(f'key{k}')
-        if stated is not None and stated != name:
-            fail(f'{path}: row {k} is named {stated}, the trace '
-                 f'header table calls it {name}; reorder the table '
-                 f'to the standard order before writing')
     table = np.asarray(h.array[:])
     if table.ndim == 1:
         table = table.reshape(1, -1)
-    return table.reshape(-1, len(segy.TRACE_ROWS))
+    table = table.reshape(-1, nrow)
+
+    names = [h.header.get(f'key{k}') for k in range(1, nrow + 1)]
+    bare  = [k for k, name in enumerate(names, start=1) if name is None]
+    if len(bare) == nrow:
+        print(f'{PROG}: {path}: no row of the header table is named '
+              f'(key1= to key{nrow}=); the rows are taken in the fixed '
+              f'order of the trace header table, {segy.TRACE_ROWS[0][0]} '
+              f'first', file=sys.stderr)
+        return table
+    if bare:
+        fail(f'{path}: {_row_list(bare)} of the header table '
+             f'{"has" if len(bare) == 1 else "have"} no name; name every '
+             f'row (key<k>=, through keys= of rsf.create or with put) so '
+             f'that each is placed by its name, or none to have the rows '
+             f'taken in the fixed order')
+    at = {}
+    for k, name in enumerate(names, start=1):
+        if name not in segy.TRACE_NAMES:
+            fail(f'{path}: row {k} is named {name}, a name the trace '
+                 f'header table does not hold; a table written back '
+                 f'carries the {nrow} names of the SEG-Y specification, '
+                 f'each once')
+        if name in at:
+            fail(f'{path}: rows {at[name]} and {k} are both named '
+                 f'{name}; a table written back carries the {nrow} names '
+                 f'of the SEG-Y specification, each once')
+        at[name] = k
+    order = [at[name] - 1 for name, _, _ in segy.TRACE_ROWS]
+    if order == list(range(nrow)):
+        return table
+    return table[:, order]
 
 
 def _store_to_segy(src, dst, opt, kind):
@@ -481,12 +526,23 @@ def su_to_rsf(src, dst, opt):
               f'-> {dst}', file=sys.stderr)
 
 
+def _dd_advice(fmt):
+    '''what a file of an element type that is not taken is told, as
+    the C tools say it (gb_dd_advice in src/cli/gbutil.c, issue #260):
+    for complex data no dd call keeps the data.'''
+    if fmt != 'native_complex':
+        return 'run dd first'
+    from ..tools import CLI_PREFIX
+    return (f'complex data is not taken, and {CLI_PREFIX}dd type=float '
+            f'would keep only the real part')
+
+
 def rsf_to_su(src, dst, opt):
     f = rsf.open(src)
     if f.data_format not in ('native_float', 'xdr_float',
                              'ascii_float'):
         fail(f'{src} is {f.data_format}; SU holds 4-byte floats only. '
-             f'run dd first')
+             f'{_dd_advice(f.data_format)}')
     arr = np.asarray(f).astype(np.float32)
     ns = f.rsf_shape[0]
     data = arr.reshape(-1, ns)
@@ -580,8 +636,8 @@ def main(argv):
     except (ConvertError, segy.SegyError, rsf.RsfError) as exc:
         print(f'{PROG}: {exc}', file=sys.stderr)
         return 1
-    except FileNotFoundError as exc:
-        print(f'{PROG}: {exc.filename}: no such file', file=sys.stderr)
+    except OSError as exc:
+        print(f'{PROG}: {cliargs.os_line(exc)}', file=sys.stderr)
         return 1
 
 

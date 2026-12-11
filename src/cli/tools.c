@@ -19,35 +19,36 @@
 
 const gb_param gb_universal_params[] = {
     { "input",    "string", NULL,
-      "read from this file instead of stdin", NULL },
+      "read from this file instead of stdin", NULL, "in" },
     { "output",   "string", NULL,
-      "write to this file instead of stdout", NULL },
+      "write to this file instead of stdout", NULL, "out" },
     { "out",      "string", NULL,
-      "same as output, in the older grammar", NULL },
-    { "help",     "bool",   "false", "print usage and exit", NULL },
-    { "version",  "bool",   "false", "print the tool version and exit", NULL },
+      "same as output, in the older grammar", NULL, "out" },
+    { "help",     "bool",   "false", "print usage and exit", NULL, NULL },
+    { "version",  "bool",   "false",
+      "print the tool version and exit", NULL, NULL },
     { "describe", "bool",   "false",
-      "print this schema as json and exit", NULL },
+      "print this schema as json and exit", NULL, NULL },
     { "verbose",  "bool",   "false",
-      "report more about what is happening", NULL },
+      "report more about what is happening", NULL, NULL },
     { "pack",     "bool",   "false",
       "write the binary inline after the header, one self-contained "
-      "file; unset, a named output splits under GB_DATAPATH", NULL },
+      "file; unset, a named output splits under GB_DATAPATH", NULL, NULL },
     { "binary",   "string", NULL,
       "beside: put the binary next to the header as <name>@ (rare; "
-      "packed is better when the two travel together)", NULL },
+      "packed is better when the two travel together)", NULL, NULL },
 };
 const int gb_universal_count =
     (int)(sizeof gb_universal_params / sizeof gb_universal_params[0]);
 
 static const gb_param params_add[] = {
-    { "mode",  "enum",   "add", "add, mul, or div", "add,mul,div" },
+    { "mode",  "enum",   "add", "add, mul, or div", "add,mul,div", NULL },
     { "scale", "string", "1",
       "factors, comma-separated, one per input; a short list "
-      "repeats its last entry", NULL },
+      "repeats its last entry", NULL, NULL },
     { "add",   "string", "0",
       "constants added to each input before its factor, same list "
-      "rules", NULL },
+      "rules", NULL, NULL },
 };
 static const char desc_add[] =
     "Each input becomes scale*(value+add) and the results are\n"
@@ -56,8 +57,11 @@ static const char desc_add[] =
     "shape on different grids sample different points), and a float\n"
     "format; a difference is refused by name, and dd converts the\n"
     "format. The standard\n"
-    "input joins only where a '-' names it. The inputs stream block\n"
-    "by block; nothing is held whole.\n";
+    "input joins only where a '-' names it: without one, a pipe or a\n"
+    "file on the standard input is not read, and one line on stderr\n"
+    "says so. Positionals are all inputs, and a file -i (input=)\n"
+    "names is read first, before them. The inputs stream block by\n"
+    "block; nothing is held whole.\n";
 static const char *const usage_add[] = {
     "" GB_CLI_PREFIX "add a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "add mode=mul scale=1,-1 - b.rsf > out.rsf",
@@ -68,34 +72,36 @@ static const gb_input inputs_add[] = {
 };
 static const gb_example examples_add[] = {
     { "Subtract one file from another",
-      "" GB_CLI_PREFIX "spike n1=4 mag=1 > a.rsf; " GB_CLI_PREFIX "spike n1=4 mag=2 > b.rsf; " GB_CLI_PREFIX "add scale=1,-1 a.rsf b.rsf | " GB_CLI_PREFIX "disfil",
-      "0:            -1           -1           -1           -1", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 mag=1 > a.rsf\n" GB_CLI_PREFIX "spike n1=4 mag=2 > b.rsf\n" GB_CLI_PREFIX "add scale=1,-1 a.rsf b.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:            -1           -1           -1           -1", 0,
+      NULL, NULL },
     { "Shapes that differ are refused",
       "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "spike n1=5 > b.rsf; " GB_CLI_PREFIX "add a.rsf b.rsf",
-      "add: input 2 has n1=5, the first has 4", 1 },
+      "add: input 2 has n1=5, the first has 4", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_agc[] = {
     { "level", "float", "1",
-      "the rms the output is scaled to, in data units", NULL },
+      "the rms the output is scaled to, in data units", NULL, NULL },
     { "rect1", "int",   "1",
-      "window half-width plus one on axis 1; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 1; 1 leaves the axis out", NULL, NULL },
     { "rect2", "int",   "1",
-      "window half-width plus one on axis 2; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 2; 1 leaves the axis out", NULL, NULL },
     { "rect3", "int",   "1",
-      "window half-width plus one on axis 3; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 3; 1 leaves the axis out", NULL, NULL },
     { "rect4", "int",   "1",
-      "window half-width plus one on axis 4; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 4; 1 leaves the axis out", NULL, NULL },
     { "rect5", "int",   "1",
-      "window half-width plus one on axis 5; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 5; 1 leaves the axis out", NULL, NULL },
     { "rect6", "int",   "1",
-      "window half-width plus one on axis 6; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 6; 1 leaves the axis out", NULL, NULL },
     { "rect7", "int",   "1",
-      "window half-width plus one on axis 7; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 7; 1 leaves the axis out", NULL, NULL },
     { "rect8", "int",   "1",
-      "window half-width plus one on axis 8; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 8; 1 leaves the axis out", NULL, NULL },
     { "rect9", "int",   "1",
-      "window half-width plus one on axis 9; 1 leaves the axis out", NULL },
+      "window half-width plus one on axis 9; 1 leaves the axis out", NULL, NULL },
 };
 static const char desc_agc[] =
     "Each sample is divided by the rms amplitude around it: rect<k>=r\n"
@@ -124,10 +130,12 @@ static const gb_input inputs_agc[] = {
 static const gb_example examples_agc[] = {
     { "A lone spike is raised to sqrt(3) by its 3-sample window",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "agc rect1=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0    1.7320508            0            0", 0 },
+      "0:             0            0    1.7320508            0            0", 0,
+      NULL, NULL },
     { "A window needs a width",
       "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "agc",
-      "agc: no rect= is 2 or more, so the window is one sample and the output would be all level=", 1 },
+      "agc: no rect= is 2 or more, so the window is one sample and the output would be all level=", 1,
+      NULL, NULL },
 };
 static const char *const refs_agc[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (gain types, rms AGC).",
@@ -136,14 +144,16 @@ static const char *const refs_agc[] = {
 static const gb_param params_attr[] = {
     { "want", "enum", NULL,
       "print one statistic bare: rms, mean, norm, variance, stddev, "
-      "min, max, nonzero, or total", "rms,mean,norm,variance,stddev,min,max,nonzero,total" },
-    { "json", "bool", "false", "emit a json object instead", NULL },
+      "min, max, nonzero, or total", "rms,mean,norm,variance,stddev,min,max,nonzero,total", NULL },
+    { "json", "bool", "false", "emit a json object instead", NULL, NULL },
 };
 static const char desc_attr[] =
     "For complex data the scalar statistics are taken over\n"
     "amplitude, and the extremes are reported separately for the\n"
     "real and the imaginary part. The input streams block by\n"
-    "block; nothing is held whole.\n";
+    "block; nothing is held whole. The report is text on the\n"
+    "standard output, or in the file output= (out=, -o) names. It\n"
+    "is of one file: a second is refused.\n";
 static const char *const usage_attr[] = {
     "" GB_CLI_PREFIX "attr [file]",
     "" GB_CLI_PREFIX "attr < file",
@@ -155,10 +165,20 @@ static const gb_input inputs_attr[] = {
 static const gb_example examples_attr[] = {
     { "Statistics of a cube with one spike",
       "" GB_CLI_PREFIX "spike n1=6 k1=3 mag=2 | " GB_CLI_PREFIX "attr",
-      "max = 2 at 3", 0 },
+      "max = 2 at 3", 0,
+      NULL, NULL },
     { "One statistic, bare, for a script",
       "" GB_CLI_PREFIX "spike n1=6 k1=3 | " GB_CLI_PREFIX "attr want=rms",
-      "0.4082483", 0 },
+      "0.4082483", 0,
+      NULL, NULL },
+    { "The report in a file, with output= (out= and -o do the same)",
+      "" GB_CLI_PREFIX "spike n1=6 k1=3 mag=2 pack=y > a.rsf\n" GB_CLI_PREFIX "attr a.rsf output=report.txt\ncat report.txt",
+      "max = 2 at 3", 0,
+      NULL, NULL },
+    { "A second file is refused: a report is of one file",
+      "" GB_CLI_PREFIX "spike n1=6 pack=y > a.rsf\n" GB_CLI_PREFIX "spike n1=6 pack=y > b.rsf\n" GB_CLI_PREFIX "attr a.rsf b.rsf",
+      "attr: expected one input, got 2: a report is of one file, and output= names where it is written", 1,
+      NULL, NULL },
 };
 static const char *const refs_attr[] = {
     "Bendat, J. S., and Piersol, A. G., 2010, Random Data: Analysis and Measurement Procedures, 4th ed.: Wiley (the sample mean, mean square, and variance).",
@@ -168,58 +188,67 @@ static const char *const refs_attr[] = {
 static const gb_param params_backproject[] = {
     { "recs",    "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, "in" },
     { "block",   "string", NULL,
-      "the block stacked, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "the block stacked, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "flo",     "float",  "none",
-      "the band's low corner, Hz; must be given", NULL },
+      "the band's low corner, Hz; must be given", NULL, NULL },
     { "fhi",     "float",  "none",
       "the band's high corner, Hz, below the Nyquist frequency; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vlo",     "float",  "none",
       "the slowest velocity of interest, m/s: the gate and the "
-      "normalisation look within d/vlo of zero lag; must be given", NULL },
+      "normalisation look within d/vlo of zero lag; must be given", NULL, NULL },
     { "vels",    "string", NULL,
-      "the velocities stacked, a comma list in m/s; must be given", NULL },
+      "the velocities stacked, a comma list in m/s; must be given", NULL, NULL },
     { "dx",      "float",  "none",
-      "the grid step in x, metres; must be given", NULL },
-    { "dy",      "float",  "dx",       "the grid step in y, metres", NULL },
+      "the grid step in x, metres; must be given", NULL, NULL },
+    { "dy",      "float",  "dx",
+      "the grid step in y, metres", NULL, NULL },
     { "margin",  "float",  "0",
       "metres the grid reaches beyond the stations' extent on every "
-      "side", NULL },
+      "side", NULL, NULL },
     { "taper",   "float",  "0.1",
       "each corner's raised-cosine flank as a fraction of the "
-      "corner frequency, between 0 and 1", NULL },
+      "corner frequency, between 0 and 1", NULL, NULL },
     { "dmin",    "float",  "0",
-      "the shortest pair kept, metres", NULL },
-    { "dmax",    "float",  "no limit", "the longest pair kept, metres", NULL },
+      "the shortest pair kept, metres", NULL, NULL },
+    { "dmax",    "float",  "no limit",
+      "the longest pair kept, metres", NULL, NULL },
     { "guard",   "float",  "2",
-      "seconds beyond d/vlo before the noise of the ratio begins", NULL },
+      "seconds beyond d/vlo before the noise of the ratio begins", NULL, NULL },
     { "nnoise",  "int",    "10",
       "the fewest noise samples for a ratio; fewer give a ratio of "
-      "zero", NULL },
+      "zero", NULL, NULL },
     { "smin",    "float",  "3",
-      "the smallest signal-to-noise ratio of a pair kept", NULL },
+      "the smallest signal-to-noise ratio of a pair kept", NULL, NULL },
     { "nsub",    "int",    "400000",
       "the most pairs stacked; more are subsampled without "
-      "replacement", NULL },
+      "replacement", NULL, NULL },
     { "seed",    "int",    "2",
       "the seed of the subsample's generator, zero or more; used "
-      "only when a subset is drawn", NULL },
+      "only when a subset is drawn", NULL, NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
-      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
+      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both", NULL },
     { "peakout", "string", NULL,
-      "where to write each map's peak: float, n1 = 6 (velocity, "
-      "sign, x, y, peak, peak over the map's median), n2 = maps", NULL },
+      "where to write each map's peak: float, double for a double "
+      "volume, n1 = 6 (velocity, sign, x, y, peak, peak over the "
+      "map's median), n2 = maps", NULL, "out" },
 };
 static const char desc_backproject[] =
     "Locating a noise source by stacking the correlations themselves\n"
     "(docs/specs/source-location-v1.md). The input is what xcorr\n"
     "domain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,\n"
     "masters on axis 3, blocks on axis 4, every station a master (n3 =\n"
-    "n2), block= by the name in xcorr_blocks= (default ZZ) or by index;\n"
+    "n2), block= by name (default ZZ, or the only block) or by index;\n"
     "recs= is the station coordinates (n1 = 2, x and y in metres). Per\n"
     "pair, master m and receiver r above it at distance d between dmin=\n"
     "and dmax= (a pair of stations at one point, whose lag is zero for\n"
@@ -245,10 +274,13 @@ static const char desc_backproject[] =
     "normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,\n"
     "peak, peak over the map's median) per map, and stderr says each and\n"
     "which is sharpest. Runs in the python package (numpy only); the\n"
-    "kept envelopes are held whole, pairs times lags in float32, and the\n"
-    "stack visits every node once per map, with a progress line on a\n"
-    "terminal; the outputs are named files. Real data (float, double or\n"
-    "int); complex is refused.\n";
+    "kept envelopes are held whole, pairs times lags in float32 (float64\n"
+    "for a double volume), and the stack visits every node once per map,\n"
+    "with a progress line on a terminal; the outputs are named files.\n"
+    "Real data (float, double or int); complex is refused. A double\n"
+    "volume gives the maps and peakout= as double (native_double),\n"
+    "computed in double throughout; any other gives float, as before.\n"
+    "recs= is a table and vels= a parameter: neither decides the type.\n";
 static const char *const usage_backproject[] = {
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=... fhi=... vlo=... vels=... dx=... [block=ZZ] [dy=dx] [margin=0] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] [smin=3] [nsub=400000] [seed=2] [sign=1] [peakout=peaks.rsf] c.rsf maps.rsf",
     "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=1.2 fhi=2 vlo=250 vels=600,800,1000,1200,1500 dx=250 margin=1000 out=maps.rsf < c.rsf",
@@ -259,11 +291,13 @@ static const gb_input inputs_backproject[] = {
 };
 static const gb_example examples_backproject[] = {
     { "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | " GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=4 < peaks.rsf | " GB_CLI_PREFIX "disfil",
-      "0:          1000            1            0            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 \\\n    margin=500 peakout=peaks.rsf out=maps.rsf &&\n" GB_CLI_PREFIX "window n1=4 < peaks.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:          1000            1            0            0", 0,
+      NULL, NULL },
     { "The velocities must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | " GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf",
-      "backproject: vels= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf",
+      "backproject: vels= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_backproject[] = {
     "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
@@ -273,17 +307,17 @@ static const char *const refs_backproject[] = {
 static const gb_param params_bandpass[] = {
     { "flo", "float", "none",
       "low corner, in cycles per axis-1 unit (Hz when d1 is in "
-      "seconds): cut below it; the response is 1/sqrt(2) there", NULL },
+      "seconds): cut below it; the response is 1/sqrt(2) there", NULL, NULL },
     { "fhi", "float", "none",
       "high corner, in cycles per axis-1 unit (Hz when d1 is in "
-      "seconds): cut above it; must sit below the Nyquist 1/(2 d1)", NULL },
+      "seconds): cut above it; must be below the Nyquist 1/(2 d1)", NULL, NULL },
     { "nlo", "int",   "4",
-      "order of the low cut; steeper is closer to a wall", NULL },
-    { "nhi", "int",   "4",     "order of the high cut", NULL },
+      "order of the low cut; steeper is closer to a wall", NULL, NULL },
+    { "nhi", "int",   "4",     "order of the high cut", NULL, NULL },
     { "pad", "bool",  "false",
       "zero-pad each trace to a fast length at least n plus the "
       "filter's effective length and trim back: the linear "
-      "convolution, where the default is circular", NULL },
+      "convolution, where the default is circular", NULL, NULL },
 };
 static const char desc_bandpass[] =
     "Each trace's spectrum is scaled by a Butterworth amplitude\n"
@@ -291,7 +325,7 @@ static const char desc_bandpass[] =
     "moves no event. flo= cuts below itself, |H| =\n"
     "1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts\n"
     "above itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is\n"
-    "a high-pass or low-pass, both are a bandpass, and a corner sits\n"
+    "a high-pass or low-pass, both are a bandpass, and a corner is\n"
     "where the response is 1/sqrt(2). nlo= and nhi= are the orders,\n"
     "4 unless said, and steeper is closer to a wall. A call with\n"
     "neither corner, a corner at or past the Nyquist 1/(2 d1), or\n"
@@ -307,7 +341,7 @@ static const char desc_bandpass[] =
     "effective length L and trims back, so the product is the linear\n"
     "convolution. L is the time the slowest corner's envelope,\n"
     "exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\n"
-    "magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real\n"
+    "magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real\n"
     "axis), and at least n for an odd nlo=, whose |f|^n kink at zero\n"
     "frequency leaves a tail falling only as a power of t. The linear\n"
     "convolution of a trace that starts or ends away from zero still has\n"
@@ -327,11 +361,13 @@ static const gb_input inputs_bandpass[] = {
 };
 static const gb_example examples_bandpass[] = {
     { "A cosine exactly at the high corner drops to 1/sqrt(2)",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "bandpass fhi=0.25 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:    0.70710677            0  -0.70710677            0   0.70710677", 0 },
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "bandpass fhi=0.25 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:    0.70710677            0  -0.70710677            0   0.70710677", 0,
+      NULL, NULL },
     { "A filter with no corner is refused",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "bandpass",
-      "bandpass: no flo= or fhi= names a corner", 1 },
+      "bandpass: no flo= or fhi= names a corner", 1,
+      NULL, NULL },
 };
 static const char *const refs_bandpass[] = {
     "Butterworth, S., 1930, On the theory of filter amplifiers: Experimental Wireless and the Wireless Engineer, 7, 536-541.",
@@ -339,30 +375,30 @@ static const char *const refs_bandpass[] = {
 
 static const gb_param params_beamsteer[] = {
     { "recs",  "string", NULL,
-      "receiver coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receiver coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL, "in" },
     { "pmax",  "float",  "none",
       "the grid's half-width in slowness, s/m; must be given and "
-      "positive", NULL },
+      "positive", NULL, NULL },
     { "np",    "int",    "51",
-      "grid points per slowness axis; odd, at least 3", NULL },
+      "grid points per slowness axis; odd, at least 3", NULL, NULL },
     { "fmin",  "float",  "0",
-      "the lowest frequency summed, Hz", NULL },
+      "the lowest frequency summed, Hz", NULL, NULL },
     { "fmax",  "float",  "nyquist",
-      "the highest frequency summed, Hz", NULL },
+      "the highest frequency summed, Hz", NULL, NULL },
     { "ref",   "int",    "the centroid",
       "the reference receiver's index, 0-based, the centroid when "
       "omitted; a negative index is refused; the panel does not "
-      "depend on it", NULL },
+      "depend on it", NULL, NULL },
     { "stack", "bool",   "false",
-      "sum the panels over the windows into one", NULL },
+      "sum the panels over the windows into one", NULL, NULL },
 };
 static const char desc_beamsteer[] =
     "Beam steering after Cole (1995), the thesis's fourth QC output\n"
     "(docs/specs/surface-wave-v1.md sect. 4). The input is the\n"
     "windowed volume of the QC chain, time on axis 1, receivers on\n"
     "axis 2, windows on axis 3, with recs= the receiver coordinates as\n"
-    "xcorr takes them: float, n1 = 2 (x then y, in metres), n2 =\n"
+    "xcorr takes them: float or double, n1 = 2 (x then y, in metres), n2 =\n"
     "receivers. For every point of a square grid of horizontal\n"
     "slowness p = (px, py), each in -pmax= to pmax= over np= points\n"
     "(odd, so the grid has a centre at zero), the beam undoes the\n"
@@ -382,22 +418,28 @@ static const char desc_beamsteer[] =
     "the hour. The polar picture, apparent velocity 1/|p| and\n"
     "backazimuth, is the plot's. Each window's own circular transform\n"
     "is used; taper first when wrap matters. The whole input is held\n"
-    "in memory. Float data only; run dd first for anything else.\n";
+    "in memory. Float or double data, and the output keeps the input's\n"
+    "type: a double input is held and its panels summed in double,\n"
+    "where a float one sums float panels under stack=y, as it always\n"
+    "has. recs= is a table of coordinates, so its type does not set\n"
+    "the output's. Run dd first for anything else.\n";
 static const char *const usage_beamsteer[] = {
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=... [np=51] [fmin=0] [fmax=nyquist] [ref=centroid] [stack=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=5e-4 stack=y < win.rsf > pwds.rsf",
 };
 static const gb_input inputs_beamsteer[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named" },
 };
 static const gb_example examples_beamsteer[] = {
     { "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 | " GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=3 | " GB_CLI_PREFIX "disfil",
-      "0:           0.5            1          0.5          0.5            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 |\n" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=3 |\n" GB_CLI_PREFIX "disfil",
+      "0:           0.5            1          0.5          0.5            1", 0,
+      NULL, NULL },
     { "The grid needs a centre, so np= is odd",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 | " GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=4",
-      "beamsteer: np=4 must be odd and at least 3, so the grid has a centre", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 |\n" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=4",
+      "beamsteer: np=4 must be odd and at least 3, so the grid has a centre", 1,
+      NULL, NULL },
 };
 static const char *const refs_beamsteer[] = {
     "Cole, S. P., 1995, Passive seismic and drill-bit experiments using 2-D arrays: PhD thesis, Stanford University (SEP-86).",
@@ -410,7 +452,7 @@ static const char *const refs_beamsteer[] = {
 static const gb_param params_cat[] = {
     { "axis", "int", "one past the last axis",
       "axis to concatenate along; a new axis unless the inputs "
-      "already have it", NULL },
+      "already have it", NULL, NULL },
 };
 static const char desc_cat[] =
     "Every other axis must agree across the inputs in n and in its\n"
@@ -422,9 +464,12 @@ static const char desc_cat[] =
     "first input: on the joined axis n is the sum and d and o are the\n"
     "first input's, and a d that differs there is said in one line.\n"
     "A created axis gets d=1 and o=0. The standard input\n"
-    "joins only where a '-' names it. The output is the standard\n"
-    "output or -o; positionals are all inputs. Each input streams\n"
-    "block by block; nothing is held whole.\n";
+    "joins only where a '-' names it: without one, a pipe or a file\n"
+    "on the standard input is not read, and one line on stderr says\n"
+    "so. The output is the standard output or -o; positionals are\n"
+    "all inputs, and a file -i (input=) names is read first, before\n"
+    "them. Each input streams block by block; nothing is held\n"
+    "whole.\n";
 static const char *const usage_cat[] = {
     "" GB_CLI_PREFIX "cat [axis=...] a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "cat axis=2 - b.rsf > out.rsf",
@@ -435,21 +480,23 @@ static const gb_input inputs_cat[] = {
 };
 static const gb_example examples_cat[] = {
     { "Join two traces side by side on a new axis",
-      "" GB_CLI_PREFIX "spike n1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "cat axis=2 a.rsf b.rsf | " GB_CLI_PREFIX "in",
-      "n2=2           d2=1           o2=0", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf\n" GB_CLI_PREFIX "cat axis=2 a.rsf b.rsf |\n" GB_CLI_PREFIX "in",
+      "n2=2           d2=1           o2=0", 0,
+      NULL, NULL },
     { "A pipe joins where - names it",
-      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "cat axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            2            2", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf\n" GB_CLI_PREFIX "spike n1=3 |\n" GB_CLI_PREFIX "cat axis=1 - b.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            1            1            2            2", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_clip[] = {
     { "clip",  "float", "none",
       "the symmetric bound, in data units: values outside [-clip, "
-      "clip] are replaced by it", NULL },
+      "clip] are replaced by it", NULL, NULL },
     { "lower", "float", "none",
-      "replace every value below this with it, in data units", NULL },
+      "replace every value below this with it, in data units", NULL, NULL },
     { "upper", "float", "none",
-      "replace every value above this with it, in data units", NULL },
+      "replace every value above this with it, in data units", NULL, NULL },
 };
 static const char desc_clip[] =
     "clip=c replaces every value below -c with -c and above c with c.\n"
@@ -473,45 +520,47 @@ static const gb_input inputs_clip[] = {
 static const gb_example examples_clip[] = {
     { "A ramp of 0 1 2 3 clipped at 2",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "clip clip=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            2", 0 },
+      "0:             0            1            2            2", 0,
+      NULL, NULL },
     { "The two grammars do not mix",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "clip clip=1 upper=2",
-      "clip: clip= and lower=/upper= are two grammars; use one", 1 },
+      "clip: clip= and lower=/upper= are two grammars; use one", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_convert[] = {
     { "from",   "enum",   NULL,
-      "the input format: rsf, segy, su, or zarr", "rsf,segy,su,zarr" },
+      "the input format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "to",     "enum",   NULL,
-      "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr" },
+      "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "hdr",    "string", NULL,
       "the trace header table: a destination when reading segy (or "
-      "none to drop, stated), a source when writing it", NULL },
+      "none to drop, stated), a source when writing it", NULL, NULL },
     { "text",   "string", NULL,
       "the 3,200-byte textual header as ascii text: a dump "
-      "destination when reading, a source when writing", NULL },
+      "destination when reading, a source when writing", NULL, NULL },
     { "xtext",  "string", NULL,
       "the extended textual records, 40 lines each: a dump "
-      "destination when reading, a source when writing", NULL },
+      "destination when reading, a source when writing", NULL, NULL },
     { "bin",    "string", NULL,
       "reading only: dump the binary reel header, by name, to this "
-      "file", NULL },
+      "file", NULL, "out" },
     { "format", "int",    NULL,
       "writing segy: the data sample format code; unset, the "
       "segy_format key a SEG-Y read left on the cube, else 5 (IEEE, "
       "exact) for float and 2 for int; 1 (IBM) rounds a float32 no "
-      "IBM word holds", NULL },
+      "IBM word holds", NULL, NULL },
     { "endian", "enum",   NULL,
       "reading segy: force big or little; unset, the rev 2 constant "
-      "then the format code settle it", "big,little" },
+      "then the format code settle it", "big,little", NULL },
     { "d1",     "float",  NULL,
       "reading segy: the sample interval in seconds, for a file "
-      "that states none", NULL },
+      "that states none", NULL, NULL },
     { "chunk",  "string", NULL,
       "writing zarr: samples per chunk, a comma list in RSF axis "
       "order; unset means automatic chunking, chosen by size alone. "
       "the ChunkStore spec's Choosing chunks paragraph says how to "
-      "pick", NULL },
+      "pick", NULL, NULL },
 };
 static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
@@ -536,7 +585,11 @@ static const char desc_convert[] =
     "takes the cube, the table (hdr=, or a minimal one is built), and\n"
     "writes big-endian rev 1 unless the segy_ keys say otherwise, with\n"
     "float samples as IEEE (format 5, exact) unless the cube was read\n"
-    "from SEG-Y as IBM (format 1) or format= asks for another. The\n"
+    "from SEG-Y as IBM (format 1) or format= asks for another. Each\n"
+    "row of a table given with hdr= goes to its bytes by its name\n"
+    "(key<k>), whatever the order of the rows; a table with no names\n"
+    "is taken in the fixed order of the specification, in one line\n"
+    "that says so, and one with some names missing is refused. The\n"
     "implementation lives in the python package, so this command needs\n"
     "a python3 with numpy on PATH. The cube passes through numpy: a\n"
     "memory-mapped read where the format allows, a whole copy where\n"
@@ -551,17 +604,21 @@ static const gb_input inputs_convert[] = {
 };
 static const gb_example examples_convert[] = {
     { "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact",
-      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && " GB_CLI_PREFIX "disfil < back.rsf",
-      "0:           2.5          2.5          2.5          2.5          2.5", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y &&\n" GB_CLI_PREFIX "disfil < back.rsf",
+      "0:           2.5          2.5          2.5          2.5          2.5", 0,
+      NULL, NULL },
     { "SU is the same traces with no reel header, native endian",
-      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=1.5 pack=y > s.rsf && " GB_CLI_PREFIX "convert from=rsf to=su s.rsf s.su && " GB_CLI_PREFIX "convert from=su to=rsf s.su sb.rsf hdr=none pack=y && " GB_CLI_PREFIX "disfil < sb.rsf | head -1",
-      "0:           1.5          1.5          1.5          1.5          1.5", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=1.5 pack=y > s.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=su s.rsf s.su &&\n" GB_CLI_PREFIX "convert from=su to=rsf s.su sb.rsf hdr=none pack=y &&\n" GB_CLI_PREFIX "disfil < sb.rsf |\nhead -1",
+      "0:           1.5          1.5          1.5          1.5          1.5", 0,
+      NULL, NULL },
     { "A zarr store carries the cube, its keys, and its history",
-      "" GB_CLI_PREFIX "spike n1=6 n2=2 mag=3 pack=y > z.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && " GB_CLI_PREFIX "convert from=zarr to=rsf z.zarr zb.rsf pack=y && " GB_CLI_PREFIX "disfil < zb.rsf | head -1",
-      "0:             3            3            3            3            3", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=2 mag=3 pack=y > z.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 &&\n" GB_CLI_PREFIX "convert from=zarr to=rsf z.zarr zb.rsf pack=y &&\n" GB_CLI_PREFIX "disfil < zb.rsf |\nhead -1",
+      "0:             3            3            3            3            3", 0,
+      "zarr", "zarr (pip install zarr, or the zarr extra: pip install " GB_NAME "[zarr])" },
     { "Dropping trace headers is a choice, not an accident",
-      "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
-      "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
+      "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1,
+      NULL, NULL },
 };
 static const char *const refs_convert[] = {
     "Barry, K.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended standards for digital tape formats: Geophysics, 40, 344-352.",
@@ -572,13 +629,13 @@ static const char *const refs_convert[] = {
 };
 
 static const gb_param params_convolve[] = {
-    { NULL, NULL, NULL, NULL, NULL },
+    { NULL, NULL, NULL, NULL, NULL, NULL },
 };
 static const char desc_convolve[] =
     "Each trace of the first input is convolved with the one-trace\n"
     "second input: out(t) = sum over taps of flt(tau) in(t - tau).\n"
-    "The filter's own axis says where its taps sit: its o1 is the lag\n"
-    "of the first tap and must land on the data's grid (a multiple of\n"
+    "The filter's own axis says where its taps are: its o1 is the lag\n"
+    "of the first tap and must be on the data's grid (a multiple of\n"
     "the data's d1), so a filter made with o1=0 is causal and one\n"
     "centred with a negative o1 is zero phase. The output stays on the\n"
     "input's grid; what the sum needs outside the input is zero (the\n"
@@ -598,11 +655,13 @@ static const gb_input inputs_convolve[] = {
 };
 static const gb_example examples_convolve[] = {
     { "A delta passes the filter through at its lag",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 | " GB_CLI_PREFIX "convolve a.rsf - | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            1            2            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 |\n" GB_CLI_PREFIX "convolve a.rsf - |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            2            0", 0,
+      NULL, NULL },
     { "A filter off the data's grid is refused",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 | " GB_CLI_PREFIX "convolve a.rsf -",
-      "convolve: the filter's o1=0.5 does not land on the data's grid of d1=1", 1 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 |\n" GB_CLI_PREFIX "convolve a.rsf -",
+      "convolve: the filter's o1=0.5 is not on the data's grid of d1=1", 1,
+      NULL, NULL },
 };
 static const char *const refs_convolve[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (discrete convolution).",
@@ -611,7 +670,7 @@ static const char *const refs_convolve[] = {
 static const gb_param params_correlate[] = {
     { "maxlag", "int", "the longer length less one",
       "largest lag in samples; the lag axis holds 2 maxlag + 1 of "
-      "them", NULL },
+      "them", NULL, NULL },
 };
 static const char desc_correlate[] =
     "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\n"
@@ -624,32 +683,37 @@ static const char desc_correlate[] =
     "is in samples and is the longer length less one unless said,\n"
     "every lag at which the two lengths overlap; one past any overlap\n"
     "is refused. The intervals must match exactly. Both inputs are\n"
-    "held whole in memory, and the output beside them. Float data\n"
-    "only; run dd first for anything else.\n";
+    "held whole in memory, and the output beside them. Float or double\n"
+    "data; run dd first for anything else. The sums are double either\n"
+    "way; two float inputs give a float output, and a double input, or\n"
+    "one of each, gives a double output (native_double), the float one\n"
+    "widened exactly.\n";
 static const char *const usage_correlate[] = {
     "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
 };
 static const gb_input inputs_correlate[] = {
-    { "a.rsf", "one", "float",
+    { "a.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
-    { "b.rsf", "one", "float",
+    { "b.rsf", "one", "float or double",
       "one trace, or the first input's shape exactly; its d1 must match" },
 };
 static const gb_example examples_correlate[] = {
     { "Two deltas one sample apart correlate to a spike at lag one",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=5 d1=1 k1=2 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=5 d1=1 k1=2 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=2 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            1            0", 0,
+      NULL, NULL },
     { "A lag past any overlap is refused",
-      "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf; " GB_CLI_PREFIX "spike n1=3 d1=1 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
-      "correlate: maxlag=5 is past any overlap of 3 and 3 samples", 1 },
+      "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 d1=1 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
+      "correlate: maxlag=5 is past any overlap of 3 and 3 samples", 1,
+      NULL, NULL },
 };
 static const char *const refs_correlate[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (cross-correlation and autocorrelation).",
 };
 
 static const gb_param params_cp[] = {
-    { NULL, NULL, NULL, NULL, NULL },
+    { NULL, NULL, NULL, NULL, NULL, NULL },
 };
 static const char desc_cp[] =
     "The binary is copied byte for byte and the header is\n"
@@ -667,118 +731,128 @@ static const gb_input inputs_cp[] = {
 static const gb_example examples_cp[] = {
     { "Copy, and the copy states its own binary",
       "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "cp a.rsf b.rsf; " GB_CLI_PREFIX "in b.rsf",
-      "n1=4           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=4           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_cut[] = {
-    { "n1",   "int",   "all that remain", "samples to zero on axis 1", NULL },
-    { "n2",   "int",   "all that remain", "samples to zero on axis 2", NULL },
-    { "n3",   "int",   "all that remain", "samples to zero on axis 3", NULL },
-    { "n4",   "int",   "all that remain", "samples to zero on axis 4", NULL },
-    { "n5",   "int",   "all that remain", "samples to zero on axis 5", NULL },
-    { "n6",   "int",   "all that remain", "samples to zero on axis 6", NULL },
-    { "n7",   "int",   "all that remain", "samples to zero on axis 7", NULL },
-    { "n8",   "int",   "all that remain", "samples to zero on axis 8", NULL },
-    { "n9",   "int",   "all that remain", "samples to zero on axis 9", NULL },
+    { "n1",   "int",   "all that remain",
+      "samples to zero on axis 1", NULL, NULL },
+    { "n2",   "int",   "all that remain",
+      "samples to zero on axis 2", NULL, NULL },
+    { "n3",   "int",   "all that remain",
+      "samples to zero on axis 3", NULL, NULL },
+    { "n4",   "int",   "all that remain",
+      "samples to zero on axis 4", NULL, NULL },
+    { "n5",   "int",   "all that remain",
+      "samples to zero on axis 5", NULL, NULL },
+    { "n6",   "int",   "all that remain",
+      "samples to zero on axis 6", NULL, NULL },
+    { "n7",   "int",   "all that remain",
+      "samples to zero on axis 7", NULL, NULL },
+    { "n8",   "int",   "all that remain",
+      "samples to zero on axis 8", NULL, NULL },
+    { "n9",   "int",   "all that remain",
+      "samples to zero on axis 9", NULL, NULL },
     { "f1",   "int",   "0",
       "first sample to zero on axis 1, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f2",   "int",   "0",
       "first sample to zero on axis 2, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f3",   "int",   "0",
       "first sample to zero on axis 3, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f4",   "int",   "0",
       "first sample to zero on axis 4, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f5",   "int",   "0",
       "first sample to zero on axis 5, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f6",   "int",   "0",
       "first sample to zero on axis 6, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f7",   "int",   "0",
       "first sample to zero on axis 7, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f8",   "int",   "0",
       "first sample to zero on axis 8, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f9",   "int",   "0",
       "first sample to zero on axis 9, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "j1",   "int",   "1",
-      "zero every j-th sample on axis 1", NULL },
+      "zero every j-th sample on axis 1", NULL, NULL },
     { "j2",   "int",   "1",
-      "zero every j-th sample on axis 2", NULL },
+      "zero every j-th sample on axis 2", NULL, NULL },
     { "j3",   "int",   "1",
-      "zero every j-th sample on axis 3", NULL },
+      "zero every j-th sample on axis 3", NULL, NULL },
     { "j4",   "int",   "1",
-      "zero every j-th sample on axis 4", NULL },
+      "zero every j-th sample on axis 4", NULL, NULL },
     { "j5",   "int",   "1",
-      "zero every j-th sample on axis 5", NULL },
+      "zero every j-th sample on axis 5", NULL, NULL },
     { "j6",   "int",   "1",
-      "zero every j-th sample on axis 6", NULL },
+      "zero every j-th sample on axis 6", NULL, NULL },
     { "j7",   "int",   "1",
-      "zero every j-th sample on axis 7", NULL },
+      "zero every j-th sample on axis 7", NULL, NULL },
     { "j8",   "int",   "1",
-      "zero every j-th sample on axis 8", NULL },
+      "zero every j-th sample on axis 8", NULL, NULL },
     { "j9",   "int",   "1",
-      "zero every j-th sample on axis 9", NULL },
+      "zero every j-th sample on axis 9", NULL, NULL },
     { "min1", "float", "axis start",
       "lowest coordinate to zero on axis 1, inclusive; f1 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min2", "float", "axis start",
       "lowest coordinate to zero on axis 2, inclusive; f2 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min3", "float", "axis start",
       "lowest coordinate to zero on axis 3, inclusive; f3 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min4", "float", "axis start",
       "lowest coordinate to zero on axis 4, inclusive; f4 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min5", "float", "axis start",
       "lowest coordinate to zero on axis 5, inclusive; f5 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min6", "float", "axis start",
       "lowest coordinate to zero on axis 6, inclusive; f6 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min7", "float", "axis start",
       "lowest coordinate to zero on axis 7, inclusive; f7 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min8", "float", "axis start",
       "lowest coordinate to zero on axis 8, inclusive; f8 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min9", "float", "axis start",
       "lowest coordinate to zero on axis 9, inclusive; f9 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "max1", "float", "axis end",
       "highest coordinate to zero on axis 1, inclusive; n1 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max2", "float", "axis end",
       "highest coordinate to zero on axis 2, inclusive; n2 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max3", "float", "axis end",
       "highest coordinate to zero on axis 3, inclusive; n3 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max4", "float", "axis end",
       "highest coordinate to zero on axis 4, inclusive; n4 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max5", "float", "axis end",
       "highest coordinate to zero on axis 5, inclusive; n5 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max6", "float", "axis end",
       "highest coordinate to zero on axis 6, inclusive; n6 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max7", "float", "axis end",
       "highest coordinate to zero on axis 7, inclusive; n7 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max8", "float", "axis end",
       "highest coordinate to zero on axis 8, inclusive; n8 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max9", "float", "axis end",
       "highest coordinate to zero on axis 9, inclusive; n9 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
 };
 static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
@@ -799,98 +873,103 @@ static const gb_input inputs_cut[] = {
 static const gb_example examples_cut[] = {
     { "Zero the first three samples of six",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "cut f1=0 n1=3 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1            1", 0 },
+      "0:             0            0            0            1            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_datavec[] = {
     { "eik",      "string", NULL,
       "the eikonal phase velocity, m/s, zero where none: x, y, "
-      "band; must be given", NULL },
+      "band; must be given", NULL, "in" },
     { "eikscat",  "string", NULL,
       "the scatter of the phase slowness over the sources, a "
-      "fraction, on eik='s grid; must be given", NULL },
+      "fraction, on eik='s grid; must be given", NULL, "in" },
     { "eikhits",  "string", NULL,
-      "the sources per cell, on eik='s grid; must be given", NULL },
+      "the sources per cell, on eik='s grid; must be given", NULL, "in" },
     { "eikgroup", "string", NULL,
       "the eikonal group velocity, m/s, on eik='s grid; needed by "
-      "group=", NULL },
+      "group=", NULL, "in" },
     { "tomo",     "string", NULL,
       "the path-tomography phase velocity, m/s, non-positive where "
-      "the cell is not covered, on eik='s grid; needs tomoerr=", NULL },
+      "the cell is not covered, on eik='s grid; needs tomoerr=", NULL, "in" },
     { "checker",  "string", NULL,
       "the checkerboard recovery of each cell, recovered over true, "
-      "on eik='s grid; needed by holes=", NULL },
+      "on eik='s grid; needed by holes=", NULL, "in" },
     { "holes",    "string", NULL,
       "one plane of eik='s grid, 1 where a cell without a station "
-      "may enter on the tomography alone; none by default", NULL },
+      "may enter on the tomography alone; none by default", NULL, "in" },
     { "recs",     "string", NULL,
-      "the stations: n1 = 3 (x m, y m, elevation m) in the grid's "
-      "frame, n2 = stations; must be given", NULL },
+      "the stations: n1 = 3 (x m, y m, elevation m, positive up) in "
+      "the grid's frame, n2 = stations; must be given; "
+      "vertical=elevation in its header says the third column is "
+      "elevation (put vertical=elevation sets it), a table that "
+      "says vertical=depth is refused, and one that says neither is "
+      "taken for elevation, with one line on stderr", NULL, "in" },
     { "hv",       "string", NULL,
       "per station, in recs='s order: n1 = 2 (site peak Hz, nan "
       "where none; 1 inside the reference set, 0 outside); no H/V "
-      "row without it", NULL },
+      "row without it", NULL, "in" },
     { "dem",      "string", NULL,
       "the surface elevation, m, x on axis 1 and y on axis 2 in the "
-      "grid's frame, any spacing, nan where none", NULL },
+      "grid's frame, any spacing, nan where none", NULL, "in" },
     { "array",    "string", NULL,
       "array-scale rows in the table's form: n1 = 7, cell -1, "
-      "appended as given", NULL },
+      "appended as given", NULL, "in" },
     { "mode1",    "string", NULL,
       "grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, "
-      "group), each error scaled by its group's size; needs lines=", NULL },
+      "group), each error scaled by its group's size; needs lines=", NULL, "in" },
     { "lines",    "string", NULL,
-      "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells", NULL },
+      "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells", NULL, "in" },
     { "phase",    "string", "every band of eik=",
       "the bands where the eikonal phase enters, Hz, separated by "
-      "commas; each must be on eik='s axis 3", NULL },
+      "commas; each must be on eik='s axis 3", NULL, NULL },
     { "group",    "string", "none",
       "the bands where the eikonal group enters, Hz, separated by "
-      "commas", NULL },
+      "commas", NULL, NULL },
     { "tomoerr",  "string", "none",
       "band:error pairs separated by commas, the bands where the "
-      "tomography is compared and its relative error there", NULL },
+      "tomography is compared and its relative error there", NULL, NULL },
     { "tomodrop", "string", "none",
       "the bands whose tomography row is withheld, Hz; the eikonal "
-      "row of an agreed cell enters at the carried error", NULL },
+      "row of an agreed cell enters at the carried error", NULL, NULL },
     { "onephase", "bool",   "n",
       "one phase row per agreed cell and band, the tomography's; n "
-      "adds the eikonal row at the same error", NULL },
+      "adds the eikonal row at the same error", NULL, NULL },
     { "floorc",   "float",  "0.05",
-      "the relative error floor of a phase row", NULL },
+      "the relative error floor of a phase row", NULL, NULL },
     { "flooru",   "float",  "0.08",
-      "the relative error of a group row", NULL },
+      "the relative error of a group row", NULL, NULL },
     { "floorh",   "float",  "0.10",
       "the relative error of an H/V row with a station in the "
-      "reference set", NULL },
+      "reference set", NULL, NULL },
     { "floorh2",  "float",  "0.20",
-      "the same without one", NULL },
+      "the same without one", NULL, NULL },
     { "agreek",   "float",  "1",
       "the agreement factor: the cell and band agree within agreek "
-      "times the quadrature sum of the two errors", NULL },
+      "times the quadrature sum of the two errors", NULL, NULL },
     { "nmin",     "int",    "10",
-      "the sources an eikonal cell needs", NULL },
+      "the sources an eikonal cell needs", NULL, NULL },
     { "chkmin",   "float",  "0.5",
-      "the checker recovery a hole cell's band needs", NULL },
+      "the checker recovery a hole cell's band needs", NULL, NULL },
     { "nnz",      "int",    "3",
       "the nearest stations whose mean elevation a hole cell takes "
-      "where the DEM has no value", NULL },
+      "where the DEM has no value", NULL, NULL },
     { "psig",     "float",  "as given",
-      "the relative error of a P refraction row of array=", NULL },
+      "the relative error of a P refraction row of array=", NULL, NULL },
     { "m1sig",    "float",  "the row's own",
       "the error of a mode1= row before the square root of its "
-      "group's size; a row at another error is refused", NULL },
+      "group's size; a row at another error is refused", NULL, NULL },
     { "bandtol",  "float",  "0.006",
-      "Hz within which two band frequencies are one band", NULL },
+      "Hz within which two band frequencies are one band", NULL, NULL },
     { "cellsout", "string", NULL,
       "where to write the cells: n1 = 5 (ix, iy, x m, y m, surface "
-      "m), n2 = cells, jointvs's cells=", NULL },
+      "m), n2 = cells, jointvs's cells=", NULL, "out" },
     { "agreeout", "string", NULL,
       "where to write the agreement: n1 = 8 (c_e, s, n, c_t, "
-      "checker, ratio, spread, admitted), n2 = bands, n3 = stations", NULL },
+      "checker, ratio, spread, admitted), n2 = bands, n3 = stations", NULL, "out" },
     { "textout",  "string", NULL,
       "where to write the table as text: f value sigma_rel type "
-      "mode cell depth_m # source, the cell named cIII_JJJ or array", NULL },
+      "mode cell depth_m # source, the cell named cIII_JJJ or array", NULL, "out" },
 };
 static const char desc_datavec[] =
     "The data vector of the joint shear-velocity inversion\n"
@@ -947,27 +1026,33 @@ static const gb_input inputs_datavec[] = {
 };
 static const gb_example examples_datavec[] = {
     { "One station on a two-cell grid, one band of eikonal phase: one phase row",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf; " GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; " GB_CLI_PREFIX "datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf 2>/dev/null && grep datavec_rows t.rsf",
-      "datavec_rows=\"1\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf\n" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 |\n" GB_CLI_PREFIX "put vertical=elevation > r.rsf\n" GB_CLI_PREFIX "datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf &&\ngrep datavec_rows t.rsf",
+      "datavec_rows=\"1\"", 0,
+      NULL, NULL },
     { "The eikonal maps must be said",
-      "" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; " GB_CLI_PREFIX "datavec recs=r.rsf t.rsf",
-      "datavec: eik= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf\n" GB_CLI_PREFIX "datavec recs=r.rsf t.rsf",
+      "datavec: eik= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_dd[] = {
     { "type",        "enum",   NULL,
-      "float, complex, int, uchar, double, or short", "float,complex,int,uchar,double,short" },
+      "float, complex, int, uchar, double, or short", "float,complex,int,uchar,double,short", NULL },
     { "form",        "enum",   NULL,
-      "native, ascii, or xdr", "native,ascii,xdr" },
+      "native, ascii, or xdr", "native,ascii,xdr", NULL },
     { "data_format", "string", NULL,
-      "name the type and form together, e.g. xdr_float", NULL },
+      "name the type and form together, e.g. xdr_float", NULL, NULL },
 };
 static const char desc_dd[] =
     "type and form default to the input's. Only float has an\n"
     "ascii and an xdr form; naming either for another type is an\n"
     "error rather than a silent no-op.\n"
     "\n"
-    "Converting complex to a real type keeps the real part.\n"
+    "Converting complex to a real type keeps the real part, and\n"
+    "says so in one line on stderr (\"dd: complex data written as\n"
+    "native_float keeps the real part only; the imaginary part\n"
+    "is dropped\"); the line changes neither the output nor the\n"
+    "exit status, and no other conversion prints one.\n"
     "Converting a real type to complex sets the imaginary part\n"
     "to zero. Narrowing to int or short truncates toward zero;\n"
     "narrowing to uchar also clamps to 0..255; past the range of\n"
@@ -988,80 +1073,101 @@ static const gb_input inputs_dd[] = {
 static const gb_example examples_dd[] = {
     { "Convert float data to int",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "dd type=int | " GB_CLI_PREFIX "in",
-      "esize=4 type=int form=native", 0 },
+      "esize=4 type=int form=native", 0,
+      NULL, NULL },
     { "Write the values as text",
       "" GB_CLI_PREFIX "spike n1=3 mag=2.5 | " GB_CLI_PREFIX "dd form=ascii | tr -d '\\014\\004'",
-      "2.5 2.5 2.5", 0 },
+      "2.5 2.5 2.5", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_ddreloc[] = {
     { "ttp",      "string", NULL,
       "the P travel-time fields ttfield wrote; must be given; a nan "
       "or an inf in them where an event reads it stops the run in "
-      "one line that names the event", NULL },
+      "one line that names the event", NULL, "in" },
     { "tts",      "string", NULL,
       "the S travel-time fields, the grid and stations of ttp=; a "
-      "nan or an inf in them is refused as in ttp=", NULL },
+      "nan or an inf in them is refused as in ttp=", NULL, "in" },
     { "vpvs",     "float",  "off",
       "S times as this times the P times, when there is no tts=; "
-      "positive and finite", NULL },
+      "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL },
+      "surface; must be given", NULL, "in" },
     { "hypo",     "string", NULL,
-      "the absolute locations: float, n1 at least 4 (x, y, depth in "
-      "m, origin shift in s), one column per event, as hypoloc "
-      "writes; must be given; an event off the grid of the fields "
-      "is left out and written as given", NULL },
+      "the absolute locations: float or double, n1 at least 4 (x, "
+      "y, depth in m, origin shift in s), one column per event, as "
+      "hypoloc writes; must be given; an event off the grid of the "
+      "fields, or over a column of ground= with no ground, is left "
+      "out, written as given and counted on stderr", NULL, "in" },
     { "maxsep",   "float",  "2000",
-      "a neighbour farther than this is not paired, m", NULL },
+      "a neighbour farther than this is not paired, m", NULL, NULL },
     { "maxngh",   "int",    "10",
-      "the nearest neighbours paired with each event at most", NULL },
+      "the nearest neighbours paired with each event at most", NULL, NULL },
     { "minlnk",   "int",    "8",
-      "the station-phase picks two events must share to be paired", NULL },
-    { "niter",    "int",    "10",   "the iterations of the relocation", NULL },
+      "the station-phase picks two events must share to be paired", NULL, NULL },
+    { "niter",    "int",    "10",
+      "the iterations of the relocation", NULL, NULL },
     { "cut",      "float",  "0.5",
       "before iterc6=, a differential time whose residual is larger "
-      "than this is left out, s", NULL },
+      "than this is left out, s", NULL, NULL },
     { "iterc6",   "int",    "4",
       "the first iteration reweighted by the biweight with cutoff "
-      "c6=", NULL },
+      "c6=", NULL, NULL },
     { "iterc4",   "int",    "7",
-      "the first iteration reweighted with cutoff c4=", NULL },
+      "the first iteration reweighted with cutoff c4=", NULL, NULL },
     { "c6",       "float",  "6",
       "the biweight's first cutoff in normalised median absolute "
-      "deviations", NULL },
+      "deviations", NULL, NULL },
     { "c4",       "float",  "4",
       "the biweight's later cutoff in normalised median absolute "
-      "deviations", NULL },
+      "deviations", NULL, NULL },
     { "wcon",     "float",  "100",
-      "the weight of the four rows that hold the mean change at "
-      "zero, in median row weights", NULL },
+      "the weight of the four rows that hold the mean change of "
+      "each cluster at zero, in median row weights", NULL, NULL },
     { "damp",     "float",  "0.01",
-      "the damping, in median row weights", NULL },
+      "the damping, in median row weights", NULL, NULL },
     { "mindt",    "int",    "8",
       "an event with fewer weighted rows leaves the system and "
-      "keeps its absolute position", NULL },
+      "keeps its absolute position", NULL, NULL },
     { "densemax", "int",    "6000",
       "unknowns (four an event) up to which the normal equations "
-      "are solved dense; conjugate gradients above", NULL },
+      "are solved dense; conjugate gradients above", NULL, NULL },
     { "madfloor", "float",  "0.1",
       "the floor on the normalised median absolute deviation of the "
-      "weighted residuals", NULL },
+      "weighted residuals", NULL, NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
       "m; finite; where the fields end above that depth their last "
       "node is the limit; refused when deeper than the fields under "
-      "every column", NULL },
+      "every column", NULL, NULL },
     { "maxstep",  "float",  "500",
-      "a longer step is shortened to this, m", NULL },
+      "a longer step is shortened to this, m", NULL, NULL },
     { "h",        "float",  "50",
       "the central-difference step of the travel-time gradient, m; "
-      "finite, and at most half the extent of ttp= on each axis", NULL },
+      "finite, and at most half the extent of ttp= on each axis", NULL, NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
-      "cube, as in hypoloc", NULL },
+      "cube, as in hypoloc", NULL, NULL },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: the picks drawn as hypoloc's boot= "
+      "with the same seed, a row weighed by the root of its two "
+      "counts (sect. 5 item 5)", NULL, NULL },
+    { "pairhypo", "string", NULL,
+      "an event table (n1 >= 3: x, y, depth) the pairs are found "
+      "from in place of hypo=, the full-data positions of a "
+      "bootstrap", NULL, "in" },
+    { "pairs",    "string", NULL,
+      "the rows as given in place of finding them: float or double, "
+      "a table that does not decide the type, n1 = 2 (pick a, pick "
+      "b, indices into the picks table), one row each; maxsep=, "
+      "maxngh=, minlnk= and pairhypo= unused", NULL, "in" },
+    { "pairsout", "string", NULL,
+      "where to write the rows used, found or given: float, double "
+      "in a double run (then for any count of picks), n1 = 2 (pick "
+      "a, pick b), the layout of pairs=", NULL, "out" },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1076,10 +1182,19 @@ static const char desc_ddreloc[] =
     "squares of their uncertainties. Each of niter= iterations solves for\n"
     "every event's change of position and origin shift by damped least\n"
     "squares (damp= times the median weight) through the normal\n"
-    "equations, with four rows of wcon= times the median weight tying the\n"
-    "mean change of the events in the system to zero, so the cluster stays\n"
-    "near where the absolute locations put it: the tie is a weighted row,\n"
-    "not an exact constraint, and a larger wcon= holds it harder. The first iterations, below\n"
+    "equations, with four rows of wcon= times the median weight for each\n"
+    "connected cluster of events, tying the mean change of the cluster to\n"
+    "zero, so each cluster stays near where the absolute locations put it:\n"
+    "the tie is a weighted row, not an exact constraint, and a larger wcon=\n"
+    "holds it harder. A cluster is the events in the system that the rows\n"
+    "in use of an iteration join. Where the pairs make several clusters\n"
+    "with no pair between two of them, as two swarms of more than maxngh=\n"
+    "events each do at any maxsep=, each has its own tie and is written as\n"
+    "it is when run alone, and the summary line on stderr counts them,\n"
+    "those of the last iteration. An event in the system with no row to\n"
+    "another event in it is a cluster of one: it stays where hypo= gives it\n"
+    "and is written as relocated. The\n"
+    "first iterations, below\n"
     "iterc6=, keep the rows whose residual is at most cut= seconds; then\n"
     "Tukey's biweight about the median weighted residual, with a cutoff of\n"
     "c6= normalised median absolute deviations (floored at madfloor=) until\n"
@@ -1087,8 +1202,13 @@ static const char desc_ddreloc[] =
     "weight leaves the system and keeps its absolute position. Steps are\n"
     "capped at maxstep= metres, cut at a face of the grid of the fields and\n"
     "kept below= metres under the ground, as in hypoloc, so no event in the\n"
-    "system leaves the grid. An event that hypo= gives off the grid is left\n"
-    "out of the system and written as given, not relocated. The equations\n"
+    "system leaves the grid. An event relocated onto a face of the grid or\n"
+    "onto the ground limit is held there: it is written as relocated, and\n"
+    "the summary line on stderr counts the events held on a face and those\n"
+    "held on the ground limit. An event that hypo= gives off the grid, or\n"
+    "over a column of ground= with no ground, is left out of the system: it\n"
+    "is in no pair and takes no neighbour's place, it is written as given,\n"
+    "not relocated, and the summary line counts it. The equations\n"
     "are solved dense up to densemax= unknowns\n"
     "(four an event) and by conjugate gradients above that. Output: float,\n"
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
@@ -1098,22 +1218,26 @@ static const char desc_ddreloc[] =
     "that ends at a depth that is not finite stops the run. verbose=y\n"
     "prints each iteration on stderr. Runs in the python package (numpy\n"
     "only), the fields read as a memory map; the output is a named file.\n"
-    "Float data only.\n";
+    "Float or double data: double picks, ttp=, tts= or hypo= give the\n"
+    "output and pairsout= as double (native_double), computed in double;\n"
+    "ground=, pairhypo= and pairs= are tables and do not decide the type.\n";
 static const char *const usage_ddreloc[] = {
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
 };
 static const gb_input inputs_ddreloc[] = {
-    { "picks.rsf", "one", "float",
+    { "picks.rsf", "one", "float or double",
       "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
 };
 static const gb_example examples_ddreloc[] = {
     { "Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; " GB_CLI_PREFIX "spike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > picks.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > abs.rsf; " GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf dd.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 f1=2 < dd.rsf | " GB_CLI_PREFIX "math result=\"floor(input+0.5)\" | " GB_CLI_PREFIX "disfil",
-      "0:           500          400", 0 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \\\n    mag=1000,1000,1000,1000,500,500,0 > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf\n" GB_CLI_PREFIX "spike n1=5 n2=10 nsp=33 \\\n    k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 \\\n    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 \\\n    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\\\n0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,\\\n0.05,0.05,0.05,0.05 > picks.rsf\n" GB_CLI_PREFIX "spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 \\\n    mag=500,500,530,500,500,370 > abs.rsf\n" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf \\\n    dd.rsf &&\n" GB_CLI_PREFIX "window n1=1 f1=2 < dd.rsf |\n" GB_CLI_PREFIX "math result=\"floor(input+0.5)\" |\n" GB_CLI_PREFIX "disfil",
+      "0:           500          400", 0,
+      NULL, NULL },
     { "The start must be given",
-      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf; " GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf",
-      "ddreloc: hypo= must be given, the absolute locations of hypoloc", 1 },
+      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf\n" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf",
+      "ddreloc: hypo= must be given, the absolute locations of hypoloc", 1,
+      NULL, NULL },
 };
 static const char *const refs_ddreloc[] = {
     "Waldhauser, F., and Ellsworth, W. L., 2000, A double-difference earthquake location algorithm: method and application to the northern Hayward fault, California: Bulletin of the Seismological Society of America, 90, 1353-1368, doi:10.1785/0120000006.",
@@ -1123,30 +1247,30 @@ static const char *const refs_ddreloc[] = {
 static const gb_param params_deburst[] = {
     { "domain", "enum",  "none",
       "time gains the envelope, freq the spectral magnitude; must "
-      "be given", "time,freq" },
+      "be given", "time,freq", NULL },
     { "pct",    "float", "70",
-      "percentile of each trace's amplitude that sets its threshold", NULL },
+      "percentile of each trace's amplitude that sets its threshold", NULL, NULL },
     { "thresh", "float", "none",
       "the threshold in amplitude units instead of a percentile; "
-      "overrides pct=", NULL },
+      "overrides pct=", NULL, NULL },
     { "clip",   "enum",  "hard",
       "hard brings amplitudes above R to exactly R and leaves the "
-      "rest; soft is Claerbout's 1/sqrt(1+(a/R)^2)", "hard,soft" },
+      "rest; soft is Claerbout's 1/sqrt(1+(a/R)^2)", "hard,soft", NULL },
     { "back",   "enum",  "global",
       "domain=freq: global uses one R per trace; local a threshold "
-      "per bin, ratio= times the running median over rect= bins", "global,local" },
+      "per bin, ratio= times the running median over rect= bins", "global,local", NULL },
     { "rect",   "int",   "none",
       "back=local: half-width plus one of the running median, in "
-      "bins; must be given", NULL },
+      "bins; must be given", NULL, NULL },
     { "ratio",  "float", "3",
       "back=local: the threshold is this many times the running "
-      "median", NULL },
+      "median", NULL, NULL },
     { "niter",  "int",   "1",
       "domain=time: passes; each recomputes the envelope of the "
-      "last and stops early within tol= of R", NULL },
+      "last and stops early within tol= of R", NULL, NULL },
     { "tol",    "float", "1e-3",
       "domain=time: stop once the envelope's maximum is within this "
-      "fraction of the threshold", NULL },
+      "fraction of the threshold", NULL, NULL },
 };
 static const char desc_deburst[] =
     "Steps 3 and 4 of the ambient QC chain (docs/specs/qc-chain-v1.md):\n"
@@ -1193,19 +1317,24 @@ static const gb_input inputs_deburst[] = {
 static const gb_example examples_deburst[] = {
     { "A spike's envelope is brought to the threshold, and the spike with it",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst domain=time thresh=0.5 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0          0.5            0", 0 },
+      "0:             0            0            0          0.5            0", 0,
+      NULL, NULL },
     { "A spike at zero has a flat spectrum, so every bin comes down together",
       "" GB_CLI_PREFIX "spike n1=8 k1=1 | " GB_CLI_PREFIX "deburst domain=freq thresh=0.5 | " GB_CLI_PREFIX "disfil",
-      "0:           0.5            0            0            0            0", 0 },
+      "0:           0.5            0            0            0            0", 0,
+      NULL, NULL },
     { "clip=soft bends the spike through 0.71 of a threshold equal to its envelope",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst domain=time thresh=1 clip=soft | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0   0.70710677            0", 0 },
+      "0:             0            0            0   0.70710677            0", 0,
+      NULL, NULL },
     { "back=local brings a lone tone down to its empty neighbourhood",
-      "" GB_CLI_PREFIX "math n1=16 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "deburst domain=freq back=local rect=3 ratio=2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "" GB_CLI_PREFIX "math n1=16 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "deburst domain=freq back=local rect=3 ratio=2 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "The domain must be said",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst pct=70",
-      "deburst: domain= must be time or freq", 1 },
+      "deburst: domain= must be time or freq", 1,
+      NULL, NULL },
 };
 static const char *const refs_deburst[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -1215,15 +1344,15 @@ static const char *const refs_deburst[] = {
 
 static const gb_param params_deco[] = {
     { "nf",       "int",   "none",
-      "prediction filter taps; must be given and positive", NULL },
+      "prediction filter taps; must be given and positive", NULL, NULL },
     { "gap",      "int",   "1",
-      "prediction distance in samples; 1 is spiking deconvolution", NULL },
+      "prediction distance in samples; 1 is spiking deconvolution", NULL, NULL },
     { "eps",      "float", "0.001",
       "prewhitening: this fraction of the zero lag is added to it; "
-      "0 turns it off", NULL },
+      "0 turns it off", NULL, NULL },
     { "ensemble", "bool",  "false",
       "design one filter from the summed autocorrelation of every "
-      "trace", NULL },
+      "trace", NULL, NULL },
 };
 static const char desc_deco[] =
     "For each trace a prediction filter of nf= taps is designed from\n"
@@ -1239,24 +1368,28 @@ static const char desc_deco[] =
     "autocorrelation of every trace and applies it to all, for data\n"
     "whose wavelet is shared. A dead trace stays dead. The filter is\n"
     "applied causally with zeros before the trace starts, so the\n"
-    "output sits on the input's own grid. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "output is on the input's own grid. The whole input is held in\n"
+    "memory, and the output beside it. Float or double data; run dd\n"
+    "first for anything else. The autocorrelation, the solve and the\n"
+    "filter are double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_deco[] = {
     "" GB_CLI_PREFIX "deco nf=... [gap=1] [eps=0.001] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deco nf=80 gap=12 ensemble=y < in.rsf > out.rsf",
 };
 static const gb_input inputs_deco[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_deco[] = {
     { "A one-tap filter on the wavelet (1, 0.5): p = r1/r0 = 0.4",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 nsp=2 k1=1,2 mag=1,0.5 | " GB_CLI_PREFIX "deco nf=1 eps=0 | " GB_CLI_PREFIX "disfil",
-      "0:             1          0.1         -0.2            0", 0 },
+      "0:             1          0.1         -0.2            0", 0,
+      NULL, NULL },
     { "A deconvolution with no filter length is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "deco",
-      "deco: no nf= says how many taps the filter has", 1 },
+      "deco: no nf= says how many taps the filter has", 1,
+      NULL, NULL },
 };
 static const char *const refs_deco[] = {
     "Peacock, K. L., and Treitel, S., 1969, Predictive deconvolution: theory and practice: Geophysics, 34, 155-169.",
@@ -1266,25 +1399,25 @@ static const char *const refs_deco[] = {
 static const gb_param params_detrend[] = {
     { "type",     "enum",   "spline",
       "spline draws the natural cubic spline through smoothed "
-      "knots; gauss takes the Gaussian running mean", "spline,gauss" },
+      "knots; gauss takes the Gaussian running mean", "spline,gauss", NULL },
     { "knot",     "float",  "none",
-      "type=spline: knot spacing in axis-1 units; must be given", NULL },
+      "type=spline: knot spacing in axis-1 units; must be given", NULL, NULL },
     { "smooth",   "float",  "knot/2",
       "the Gaussian's standard deviation in axis-1 units; spline: "
       "for the knot values (0 takes the sample); gauss: the running "
-      "mean's", NULL },
+      "mean's", NULL, NULL },
     { "npass",    "int",    "1",
-      "passes at most, each on the residual of the last", NULL },
+      "passes at most, each on the residual of the last", NULL, NULL },
     { "conv",     "float",  "1e-4",
       "stop after a pass whose trend rms is below this fraction of "
-      "the data rms; 0 never stops early", NULL },
+      "the data rms; 0 never stops early", NULL, NULL },
     { "taper",    "float",  "0",
       "cosine taper at both ends, in axis-1 units, on the copy the "
-      "trend is estimated from", NULL },
+      "trend is estimated from", NULL, NULL },
     { "subtract", "bool",   "true",
-      "y writes the residual, n the trend", NULL },
+      "y writes the residual, n the trend", NULL, NULL },
     { "trendout", "string", NULL,
-      "where to write the trend beside the residual", NULL },
+      "where to write the trend beside the residual", NULL, "out" },
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "traces it detrends in parallel (each thread holds three "
@@ -1295,7 +1428,7 @@ static const gb_param params_detrend[] = {
       "extended trace, so twelve to twenty trace copies in all when "
       "smooth= is short against the trace); the default is 70 "
       "percent of the tightest of the cgroup, SLURM, and node "
-      "limits", NULL },
+      "limits", NULL, NULL },
 };
 static const char desc_detrend[] =
     "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\n"
@@ -1337,10 +1470,12 @@ static const gb_input inputs_detrend[] = {
 static const gb_example examples_detrend[] = {
     { "A line is its own spline through any knots, so the residual is zero",
       "" GB_CLI_PREFIX "math n1=10 d1=1 result=\"2*x1+1\" | " GB_CLI_PREFIX "detrend knot=3 smooth=0 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "A trace needs two knots",
       "" GB_CLI_PREFIX "spike n1=10 d1=1 | " GB_CLI_PREFIX "detrend knot=20 smooth=0",
-      "detrend: a trace of 9 is shorter than two knots at knot=20", 1 },
+      "detrend: a trace of 9 is shorter than two knots at knot=20", 1,
+      NULL, NULL },
 };
 static const char *const refs_detrend[] = {
     "de Boor, C., 1978, A Practical Guide to Splines: Springer, chap. 4 (cubic spline interpolation).",
@@ -1348,15 +1483,17 @@ static const char *const refs_detrend[] = {
 
 static const gb_param params_dip[] = {
     { "rect1", "int",   "5",
-      "update-smoothing half-width plus one on the time axis", NULL },
+      "smoothing half-width plus one on the time axis, of the "
+      "update's box and the slope's triangle", NULL, NULL },
     { "rect2", "int",   "1",
-      "update-smoothing half-width plus one across traces", NULL },
-    { "niter", "int",   "5", "Gauss-Newton passes", NULL },
+      "smoothing half-width plus one across traces, of the update's "
+      "box and the slope's triangle", NULL, NULL },
+    { "niter", "int",   "5", "Gauss-Newton passes", NULL, NULL },
     { "p0",    "float", "0",
-      "starting slope, in time samples per trace", NULL },
+      "starting slope, in time samples per trace", NULL, NULL },
     { "pmax",  "float", "2",
       "the estimate is clipped to |p| <= pmax, in time samples per "
-      "trace; must be positive", NULL },
+      "trace; must be positive", NULL, NULL },
 };
 static const char desc_dip[] =
     "The slope that pwd would need to destroy the data, estimated per\n"
@@ -1364,11 +1501,20 @@ static const char desc_dip[] =
     "destruction residual in the slope, averages the update over a\n"
     "rect1= by rect2= box (clipped at the edges, agc's convention; a\n"
     "box wider than its axis is refused, as agc refuses it),\n"
-    "steps by at most one sample per trace per pass, and repeats\n"
-    "niter= times; the result is clipped to |p| <= pmax=. The output\n"
+    "steps by at most one sample per trace, clips to |p| <= pmax=,\n"
+    "and then averages the slope field itself over a triangle of the\n"
+    "same half-widths, weights rect-|lag|, renormalized where the\n"
+    "panel edge clips it; niter= sets the passes. The estimate is a\n"
+    "smooth field and stays bounded: on clean data the loop settles\n"
+    "within a few passes and more passes leave it where it is. On\n"
+    "noisy data a larger box settles too, while a small one can end\n"
+    "by alternating between two nearby fields: on a noisy plane wave\n"
+    "rect1=10 rect2=5 settles, and the default rect1=5 rect2=1\n"
+    "alternates by up to about a sample per trace at a few samples.\n"
+    "With rect1=1 rect2=1 nothing is averaged. The output\n"
     "is the input's shape, in grid slope, time samples per trace,\n"
     "which is what pwd and pwsmooth read; on a clean constant-dip\n"
-    "ramp one pass lands the exact answer. The last trace of a panel\n"
+    "ramp one pass gives the exact answer. The last trace of a panel\n"
     "has no residual of its own and carries its neighbour's slope.\n"
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"
@@ -1376,23 +1522,27 @@ static const char desc_dip[] =
     "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
     "Axes beyond the\n"
     "second index panels. The whole input is held in memory, and the\n"
-    "slope field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "slope field beside it. Float or double data, and the output keeps\n"
+    "the input's type: a double input is computed and its slopes are\n"
+    "carried in double between passes, where a float one stores them\n"
+    "as float, as it always has. Run dd first for anything else.\n";
 static const char *const usage_dip[] = {
     "" GB_CLI_PREFIX "dip [rect1=5] [rect2=1] [niter=5] in.rsf dip.rsf",
     "" GB_CLI_PREFIX "dip rect1=10 rect2=3 < in.rsf > dip.rsf",
 };
 static const gb_input inputs_dip[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_dip[] = {
     { "A ramp dipping half a sample per trace reads 0.5 everywhere",
-      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "dip rect1=2 | " GB_CLI_PREFIX "disfil",
-      "0:           0.5          0.5          0.5          0.5          0.5", 0 },
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" |\n" GB_CLI_PREFIX "dip rect1=2 |\n" GB_CLI_PREFIX "disfil",
+      "0:           0.5          0.5          0.5          0.5          0.5", 0,
+      NULL, NULL },
     { "A slope cap below the start is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "dip p0=3 pmax=2",
-      "dip: p0=3 starts outside |p| <= pmax=2", 1 },
+      "dip: p0=3 starts outside |p| <= pmax=2", 1,
+      NULL, NULL },
 };
 static const char *const refs_dip[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -1402,16 +1552,18 @@ static const char *const refs_dip[] = {
 static const gb_param params_disfil[] = {
     { "number", "int", NULL,
       "values per line, at least one; 5 for real data, 3 for "
-      "complex", NULL },
+      "complex", NULL, NULL },
     { "count",  "int", "0",
       "stop after this many elements; 0 means all, and a negative "
-      "count is refused", NULL },
+      "count is refused", NULL, NULL },
 };
 static const char desc_disfil[] =
     "Values are printed in storage order, axis 1 varying fastest,\n"
     "each line prefixed with the index of its first element. A\n"
     "negative count and a number below one are refused. The input\n"
-    "streams block by block; nothing is held whole.\n";
+    "streams block by block; nothing is held whole. The listing is\n"
+    "text on the standard output, or in the file output= (out=, -o)\n"
+    "names. It is of one file: a second is refused.\n";
 static const char *const usage_disfil[] = {
     "" GB_CLI_PREFIX "disfil [file]",
     "" GB_CLI_PREFIX "disfil < file",
@@ -1423,42 +1575,54 @@ static const gb_input inputs_disfil[] = {
 static const gb_example examples_disfil[] = {
     { "Print a short trace with its indices",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            1            0            0", 0 },
+      "0:             0            0            1            0            0", 0,
+      NULL, NULL },
+    { "The listing in a file, with output= (out= and -o do the same)",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 pack=y > a.rsf\n" GB_CLI_PREFIX "disfil a.rsf output=values.txt\ncat values.txt",
+      "0:             0            0            1            0            0", 0,
+      NULL, NULL },
+    { "A second file is refused: a listing is of one file",
+      "" GB_CLI_PREFIX "spike n1=5 pack=y > a.rsf\n" GB_CLI_PREFIX "spike n1=5 pack=y > b.rsf\n" GB_CLI_PREFIX "disfil a.rsf b.rsf",
+      "disfil: expected one input, got 2: a report is of one file, and output= names where it is written", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_dispersion[] = {
     { "vmin",    "float",  "none",
       "the lowest phase velocity of the panel, in offset units per "
-      "time unit; must be given", NULL },
+      "time unit; must be given", NULL, NULL },
     { "vmax",    "float",  "none",
-      "the highest phase velocity; must be given and exceed vmin=", NULL },
+      "the highest phase velocity; must be given and exceed vmin=", NULL, NULL },
     { "nv",      "int",    "none",
       "phase velocities from vmin= to vmax=, uniform in velocity; "
-      "must be given, at least 2", NULL },
+      "must be given, at least 2", NULL, NULL },
     { "fmin",    "float",  "0",
-      "the lowest frequency kept, in cycles per time unit", NULL },
+      "the lowest frequency kept, in cycles per time unit", NULL, NULL },
     { "fmax",    "float",  "nyquist",
-      "the highest frequency kept, in cycles per time unit", NULL },
+      "the highest frequency kept, in cycles per time unit", NULL, NULL },
     { "x",       "string", NULL,
-      "a float file of one offset per trace, in place of o2 and d2", NULL },
+      "a float or double file of one offset per trace, in place of "
+      "o2 and d2; without it an axis 2 that carries no unit (a "
+      "Receiver or Trace axis counts traces) is still read as the "
+      "offsets, and one line on stderr says so", NULL, "in" },
     { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
       "the branches are of offset sign, not of lag (a lag axis "
       "before zero is refused); required when the offsets carry "
-      "both signs, ignored when they do not", "fold,causal,acausal" },
+      "both signs, ignored when they do not", "fold,causal,acausal", NULL },
     { "side",    "alias",  "offsets",
       "the name offsets= had before 2026-09-26, kept as an alias: "
-      "side=fold is offsets=fold", NULL },
+      "side=fold is offsets=fold", NULL, NULL },
     { "norm",    "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
-      "summing, so the panel is a coherence", NULL },
+      "summing, so the panel is a coherence", NULL, NULL },
     { "fnorm",   "bool",   "false",
       "divide each frequency row of the panel by its maximum, for "
-      "display", NULL },
+      "display", NULL, NULL },
     { "pad",     "int",    "n1",
       "transform length; longer than n1 zero-pads for a finer "
-      "frequency axis", NULL },
+      "frequency axis", NULL, NULL },
 };
 static const char desc_dispersion[] =
     "The phase-shift transform of Park, Miller and Xia (1998), the\n"
@@ -1469,7 +1633,7 @@ static const char desc_dispersion[] =
     "offgather writes one, would have its acausal lags taken for\n"
     "arrivals, so window min1=0 first. The offsets come from o2 and d2\n"
     "or from x=, a\n"
-    "float file of one offset per trace, so an irregular gather needs\n"
+    "float or double file of one offset per trace, so an irregular gather needs\n"
     "no resampling. Each trace is transformed along time, its\n"
     "spectrum divided by its magnitude (norm=y; norm=n keeps the\n"
     "amplitudes), multiplied by exp(+i w |x| / c) for every trial phase\n"
@@ -1479,7 +1643,8 @@ static const char desc_dispersion[] =
     "under either norm=, the traces whose spectrum is nonzero there,\n"
     "since a dead trace adds nothing to the sum (Park, Miller and Xia\n"
     "1998); the fewest at any frequency is written to the output header\n"
-    "as dispersion_live=. Offsets enter\n"
+    "as dispersion_live=, and norm= and fnorm= as dispersion_norm= and\n"
+    "dispersion_fnorm=. Offsets enter\n"
     "by magnitude, so either branch of a virtual-shot gather images the\n"
     "same moveout; where the offsets carry both signs, offsets= says\n"
     "which to image, fold, causal (positive offsets) or acausal\n"
@@ -1523,26 +1688,31 @@ static const char desc_dispersion[] =
     "unnormalised panel. Fewer than two traces, two traces at one\n"
     "offset, an empty band, or a missing vmin=, vmax=, or nv= is\n"
     "refused. The tool never gains, mutes, or filters; do that first.\n"
-    "The gather is held whole in memory. Float data only; run dd\n"
-    "first for anything else.\n";
+    "The gather is held whole in memory. Float or double data: a\n"
+    "double gather's panel is kept and fnorm= divided in double, a\n"
+    "float one's in float, as always; the output takes the gather's\n"
+    "type, not x='s. Run dd first for anything else.\n";
 static const char *const usage_dispersion[] = {
     "" GB_CLI_PREFIX "dispersion vmin=... vmax=... nv=... [fmin=0] [fmax=nyquist] [x=offsets.rsf] [norm=y] [fnorm=n] [pad=n1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "dispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf",
 };
 static const gb_input inputs_dispersion[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_dispersion[] = {
     { "Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | " GB_CLI_PREFIX "disfil",
-      "0:             1   0.98078525", 0 },
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 |\n" GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1   0.98078525", 0,
+      NULL, NULL },
     { "The velocity axis must be said",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2",
-      "dispersion: nv= must be given, the count of phase velocities", 1 },
+      "dispersion: nv= must be given, the count of phase velocities", 1,
+      NULL, NULL },
     { "A two-sided gather must say what to do with its branches",
       "" GB_CLI_PREFIX "spike n1=32 n2=5 d1=1 d2=1 o2=-2 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=4",
-      "dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1 },
+      "dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1,
+      NULL, NULL },
 };
 static const char *const refs_dispersion[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -1553,7 +1723,7 @@ static const char *const refs_dispersion[] = {
 
 static const gb_param params_dix[] = {
     { "inv", "bool", "false",
-      "inverse: interval velocity in, rms velocity out", NULL },
+      "inverse: interval velocity in, rms velocity out", NULL, NULL },
 };
 static const char desc_dix[] =
     "Dix's inversion along axis 1: with w(t) = t vrms(t)^2, the\n"
@@ -1566,22 +1736,26 @@ static const char desc_dix[] =
     "interval velocity negative is refused by name of the sample,\n"
     "never clamped into something that looks plausible. Each trace of\n"
     "a multi-trace input is treated on its own. The whole input is\n"
-    "held in memory. Float data only; run dd first for anything else.\n";
+    "held in memory. Float or double data; run dd first for anything\n"
+    "else. The arithmetic is double either way, and the output keeps\n"
+    "the input's type: double in, double out.\n";
 static const char *const usage_dix[] = {
     "" GB_CLI_PREFIX "dix vrms.rsf vint.rsf",
     "" GB_CLI_PREFIX "dix inv=y < vint.rsf > vrms.rsf",
 };
 static const gb_input inputs_dix[] = {
-    { "vrms.rsf", "one", "float",
+    { "vrms.rsf", "one", "float or double",
       "velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named" },
 };
 static const gb_example examples_dix[] = {
     { "Two layers by hand: vrms 1 and sqrt(5/2) on t = 1, 2 give vint 1 and 2",
       "" GB_CLI_PREFIX "spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=1,1.5811388 | " GB_CLI_PREFIX "dix | " GB_CLI_PREFIX "disfil",
-      "0:             1            2", 0 },
+      "0:             1            2", 0,
+      NULL, NULL },
     { "An rms profile that falls too fast is refused",
       "" GB_CLI_PREFIX "spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | " GB_CLI_PREFIX "dix",
-      "dix: trace 1 falls too fast into sample 2: Dix gives a negative squared interval velocity there", 1 },
+      "dix: trace 1 falls too fast into sample 2: Dix gives a negative squared interval velocity there", 1,
+      NULL, NULL },
 };
 static const char *const refs_dix[] = {
     "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86.",
@@ -1589,157 +1763,172 @@ static const char *const refs_dix[] = {
 
 static const gb_param params_eikonal[] = {
     { "recs",            "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given; a double one makes "
+      "the outputs double, as a double volume does", NULL, "in" },
     { "ref",             "string", NULL,
-      "the reference phase-velocity curve, pickdisp's: float, n1 = "
-      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
-      "frequency; it chooses the phase cycle, the near field, the "
+      "the reference phase-velocity curve, pickdisp's: float or "
+      "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
+      "in increasing frequency, as pickpanel refout= writes it; or "
+      "one axis with unit1=Hz, a velocity per frequency bin (bin k "
+      "at o1 + k d1), the curve pickpanel writes, where a bin of "
+      "zero is outside the curve and is left out and counted on "
+      "stderr; a point or bin whose frequency or velocity is not "
+      "finite is left out and counted on stderr too; one axis with "
+      "another unit or none is refused, since it cannot be told "
+      "from pairs written in a row; a double one making the outputs "
+      "double; it chooses the phase cycle, the near field, the "
       "stack's moveout, the continuity's reduced time and the "
-      "source-aware model; must be given", NULL },
+      "source-aware model; must be given", NULL, "in" },
     { "block",           "string", NULL,
-      "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "the block measured, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "fmin",            "float",  "none",
-      "the lowest centre frequency, Hz; must be given", NULL },
+      "the lowest centre frequency, Hz; must be given", NULL, NULL },
     { "fmax",            "float",  "none",
       "the highest centre frequency, Hz, below the Nyquist "
-      "frequency; must be given", NULL },
+      "frequency; must be given", NULL, NULL },
     { "nf",              "int",    "30",
-      "centre frequencies, evenly spaced from fmin= to fmax=", NULL },
+      "centre frequencies, evenly spaced from fmin= to fmax=", NULL, NULL },
     { "vmin",            "float",  "none",
       "the slow edge of the window and of the slownesses kept, m/s; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vmax",            "float",  "none",
       "the fast edge of the window and of the slownesses kept, m/s; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "nx",              "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
-      "or ox= is given, since the default grid takes three", NULL },
+      "or ox= is given, since the default grid takes three", NULL, NULL },
     { "ny",              "int",    "none",
       "cells along y; must be given; 1 or 2 is refused unless dy= "
-      "or oy= is given, since the default grid takes three", NULL },
+      "or oy= is given, since the default grid takes three", NULL, NULL },
     { "dx",              "float",  "the box over nx-2",
-      "cell width, metres", NULL },
+      "cell width, metres", NULL, NULL },
     { "dy",              "float",  "the box over ny-2",
-      "cell height, metres", NULL },
+      "cell height, metres", NULL, NULL },
     { "ox",              "float",  "one cell below the box",
-      "the left edge of cell 0, metres", NULL },
+      "the left edge of cell 0, metres", NULL, NULL },
     { "oy",              "float",  "one cell below the box",
-      "the bottom edge of cell 0, metres", NULL },
+      "the bottom edge of cell 0, metres", NULL, NULL },
     { "radius",          "float",  "800",
       "the neighbourhood of the continuity and of each gradient "
-      "fit, metres", NULL },
+      "fit, metres", NULL, NULL },
     { "nfit",            "int",    "6",
-      "the fewest stations in a gradient fit, at least 3", NULL },
+      "the fewest stations in a gradient fit, at least 3", NULL, NULL },
     { "tres",            "float",  "0.25",
       "the largest rms residual of a phase-time fit, seconds; "
-      "group-time fits allow twice it", NULL },
+      "group-time fits allow twice it", NULL, NULL },
     { "nmin",            "int",    "10",
-      "the fewest sources for a cell to be mapped", NULL },
+      "the fewest sources for a cell to be mapped", NULL, NULL },
     { "cov",             "float",  "0.5",
       "the fraction of eight 45 degree azimuth sectors the phase "
-      "azimuths must fill for the anisotropy fit", NULL },
+      "azimuths must fill for the anisotropy fit", NULL, NULL },
     { "bw",              "float",  "0.2",
       "the gaussian band's half-width as a fraction of its centre "
-      "frequency", NULL },
+      "frequency", NULL, NULL },
     { "side",            "string", "auto",
       "auto, sym, pos or neg, as ftan takes it; srcmode=point and "
-      "plane use the whole trace", NULL },
+      "plane use the whole trace", NULL, NULL },
     { "amin",            "float",  "0.3",
       "side=auto: the |asymmetry| at which the more energetic side "
-      "replaces the fold", NULL },
+      "replaces the fold", NULL, NULL },
     { "smin",            "float",  "3",
-      "the smallest signal-to-noise ratio of a station's pick", NULL },
+      "the smallest signal-to-noise ratio of a station's pick", NULL, NULL },
     { "noise",           "enum",   "both",
       "where the ratio's noise is taken: beyond the window by 2 s "
-      "on both sides (both, the program's), or from 2 s after it to "
-      "the end of the trace (after, METHODS.md sect. 5 item 2); at "
-      "least 10 samples or the pick is rejected", "both,after" },
+      "on both sides (both), or from 2 s after it to the end of the "
+      "trace (after); at least 10 samples or the pick is rejected. "
+      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after", NULL },
     { "nwl",             "float",  "1",
       "the near field, in wavelengths of the reference; the stack's "
-      "neighbours keep half as many from the source", NULL },
+      "neighbours keep half as many from the source", NULL, NULL },
     { "phi0",            "float",  "0.125",
       "the phase offset of the arrival in cycles; 1/8 is the "
-      "far-field pi/4", NULL },
+      "far-field pi/4", NULL, NULL },
     { "vwin",            "float",  "0",
       "in virtual mode: the window is the lags of the reference "
       "velocity times 1 plus and minus vwin=, at least a period "
-      "wide; 0 keeps vmin= to vmax=", NULL },
+      "wide; 0 keeps vmin= to vmax=", NULL, NULL },
     { "pad",             "int",    "4 n1",
-      "the transform length, rounded up to a power of two", NULL },
+      "the transform length, rounded up to a power of two", NULL, NULL },
     { "t0mute",          "int",    "2",
       "samples zeroed at zero lag against a deconvolution spike, "
-      "ramped back over as many", NULL },
+      "ramped back over as many", NULL, NULL },
     { "mutev",           "float",  "0",
       "m/s; above zero, a gaussian notch at zero lag replaces the "
-      "fixed mute, of width (d - muter0)/mutev seconds", NULL },
+      "fixed mute, of width (d - muter0)/mutev seconds", NULL, NULL },
     { "muter0",          "float",  "300",
       "metres; the distance at which the gaussian notch has no "
-      "width", NULL },
+      "width", NULL, NULL },
     { "mutesmax",        "float",  "0.5",
-      "seconds; the gaussian notch's largest width", NULL },
+      "seconds; the gaussian notch's largest width", NULL, NULL },
     { "stackr",          "float",  "800",
       "the receiver-side stack's radius, metres; 0 measures each "
-      "station alone", NULL },
+      "station alone", NULL, NULL },
     { "stackwl",         "float",  "1",
       "the stack radius's cap in wavelengths at the reference "
-      "velocity", NULL },
+      "velocity", NULL, NULL },
     { "srcmode",         "string", "virtual",
       "virtual, point or plane: the arrival at r/c of a virtual "
       "source, or one real source's moveout from a point (xsrc=, "
-      "ysrc=) or a plane wave (az=)", NULL },
+      "ysrc=) or a plane wave (az=)", NULL, NULL },
     { "xsrc",            "float",  "none",
       "the point source's x, metres; srcmode=point, or the axis of "
-      "cone= in virtual mode", NULL },
+      "cone= in virtual mode", NULL, NULL },
     { "ysrc",            "float",  "none",
       "the point source's y, metres; srcmode=point, or the axis of "
-      "cone= in virtual mode", NULL },
+      "cone= in virtual mode", NULL, NULL },
     { "az",              "float",  "none",
       "srcmode=plane: the plane wave's propagation azimuth, degrees "
-      "from x toward y", NULL },
+      "from x toward y", NULL, NULL },
     { "sign",            "float",  "1",
       "srcmode=point and plane: 1 for xcorr's lag convention, -1 "
-      "for the opposite one", NULL },
+      "for the opposite one", NULL, NULL },
     { "cone",            "float",  "0",
       "a half-angle in degrees: only the stations within it of the "
       "line from the source through xsrc=, ysrc= are measured, and "
-      "the slope is fitted along that line; 0 takes every station", NULL },
+      "the slope is fitted along that line; 0 takes every station", NULL, NULL },
     { "msub",            "int",    "1",
-      "take only the sources whose index is moff= modulo msub=", NULL },
+      "take only the sources whose index is moff= modulo msub=", NULL, NULL },
     { "moff",            "int",    "0",
-      "the offset of the sources taken, below msub=", NULL },
+      "the offset of the sources taken, below msub=", NULL, NULL },
     { "master",          "int",    "all",
       "take this source alone, a 0-based station index; timesout= "
-      "then writes its times", NULL },
+      "then writes its times", NULL, NULL },
     { "groupout",        "string", NULL,
-      "where to write the group velocity map, m/s", NULL },
+      "where to write the group velocity map, m/s", NULL, "out" },
     { "scatterout",      "string", NULL,
       "where to write the phase slowness's standard deviation over "
-      "the sources over its mean", NULL },
+      "the sources over its mean", NULL, "out" },
     { "groupscatterout", "string", NULL,
       "where to write the group slowness's standard deviation over "
-      "the sources over its mean", NULL },
+      "the sources over its mean", NULL, "out" },
     { "hitsout",         "string", NULL,
       "where to write the sources in each cell's phase sums, the "
-      "map's axes", NULL },
+      "map's axes; a count, float whatever the input", NULL, "out" },
     { "anisout",         "string", NULL,
       "where to write the phase anisotropy amplitude over the "
-      "isotropic slowness, zero where no fit was made", NULL },
+      "isotropic slowness, zero where no fit was made", NULL, "out" },
     { "fastout",         "string", NULL,
       "where to write the phase fast azimuth, degrees from x toward "
-      "y, zero where no fit was made", NULL },
+      "y, zero where no fit was made", NULL, "out" },
     { "groupanisout",    "string", NULL,
       "where to write the group anisotropy amplitude over the "
-      "isotropic slowness, zero where no fit was made", NULL },
+      "isotropic slowness, zero where no fit was made", NULL, "out" },
     { "groupfastout",    "string", NULL,
       "where to write the group fast azimuth, degrees from x toward "
-      "y, zero where no fit was made", NULL },
+      "y, zero where no fit was made", NULL, "out" },
     { "timesout",        "string", NULL,
       "with master=: where to write its times, n1 = stations, n2 = "
       "frequency, n3 = 4 (group time, phase time, phase time after "
       "the continuity, the phase velocity of the station's fit), "
-      "zero where none", NULL },
+      "zero where none", NULL, "out" },
 };
 static const char desc_eikonal[] =
     "Eikonal tomography of a correlation volume\n"
@@ -1750,11 +1939,12 @@ static const char desc_eikonal[] =
     "cycle is fixed by continuity outward from the source. The input is\n"
     "what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\n"
     "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
-    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "(n3 = n2), block= by name (default ZZ, or the only block) or by\n"
     "index; recs= is the station coordinates (n1 = 2, x and y in metres);\n"
-    "ref= is the reference phase velocity c(f), pickdisp's curve, and\n"
-    "must be given. Per source and centre frequency the arrival times at\n"
-    "every other station are measured as ftan measures a pair, on the\n"
+    "ref= is the reference phase velocity c(f), pickdisp's curve\n"
+    "(pickpanel writes one), and must be given. Per source and\n"
+    "centre frequency the arrival times at every other station are\n"
+    "measured as ftan measures a pair, on the\n"
     "receiver-side stack about the station (its manual and the spec's\n"
     "sect. 3): the group time at the envelope peak inside the window from\n"
     "r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time\n"
@@ -1800,25 +1990,33 @@ static const char desc_eikonal[] =
     "fastout=, groupanisout= and groupfastout= the anisotropy and fast\n"
     "azimuth where the fit was made, zero elsewhere. The sources run in\n"
     "sequence, a master's slab at a time, and their stations in parallel\n"
-    "(OpenMP) with the same bytes at any thread count. Float data only.\n";
+    "(OpenMP) with the same bytes at any thread count. Float or double;\n"
+    "double in, double out.\n";
 static const char *const usage_eikonal[] = {
     "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [noise=both] [groupout=...] [hitsout=...] c.rsf phase.rsf",
     "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 nx=60 ny=60 groupout=group.rsf hitsout=hits.rsf out=phase.rsf < c.rsf",
 };
 static const gb_input inputs_eikonal[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_eikonal[] = {
     { "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | " GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
-      "0:             0            0            0            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |\n" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 \\\n    nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf &&\n" GB_CLI_PREFIX "disfil map.rsf",
+      "0:             0            0            0            0", 0,
+      NULL, NULL },
+    { "The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \\\n    result=\"exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.2 > curve.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |\n" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=curve.rsf fmin=2 fmax=2 nf=1 vmin=500 \\\n    vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>&1 |\ngrep left",
+      "eikonal: ref=curve.rsf: 13 of its 28 frequency bins are zero, outside the curve, and left out", 0,
+      NULL, NULL },
     { "The reference must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf",
-      "eikonal: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 \\\n    out=phase.rsf",
+      "eikonal: ref= must be given", 1,
+      NULL, NULL },
     { "The grid must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf",
-      "eikonal: nx= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf",
+      "eikonal: nx= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_eikonal[] = {
     "Lin, F.-C., Ritzwoller, M. H., and Snieder, R., 2009, Eikonal tomography: surface wave tomography by phase front tracking across a regional broad-band seismic array: Geophysical Journal International, 177, 1091-1110, doi:10.1111/j.1365-246X.2009.04105.x.",
@@ -1828,13 +2026,13 @@ static const char *const refs_eikonal[] = {
 static const gb_param params_elevslice[] = {
     { "th", "string", NULL,
       "layer thicknesses, metres, the input's axes, the last layer "
-      "a half space; must be given", NULL },
+      "a half space; must be given", NULL, "in" },
     { "zs", "string", NULL,
       "each cell's surface elevation, metres, one slice on the "
-      "input's x and y; must be given", NULL },
+      "input's x and y; must be given", NULL, "in" },
     { "at", "string", "none",
       "the elevations read, metres, separated by commas; must be "
-      "given", NULL },
+      "given", NULL, NULL },
 };
 static const char desc_elevslice[] =
     "A layered model of the shallow crust, one column per cell hung from\n"
@@ -1862,16 +2060,18 @@ static const gb_input inputs_elevslice[] = {
 };
 static const gb_example examples_elevslice[] = {
     { "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s",
-      "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; " GB_CLI_PREFIX "elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < s.rsf",
-      "0:          1000         2000         3000", 0 },
+      "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf\n" GB_CLI_PREFIX "elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf &&\n" GB_CLI_PREFIX "disfil < s.rsf",
+      "0:          1000         2000         3000", 0,
+      NULL, NULL },
     { "The thicknesses must be given",
       "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 > v.rsf; " GB_CLI_PREFIX "elevslice zs=v.rsf at=0 v.rsf s.rsf",
-      "elevslice: th= must be given", 1 },
+      "elevslice: th= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_envelope[] = {
     { "hilbert", "bool", "false",
-      "write the quadrature trace H(x) instead of the envelope", NULL },
+      "write the quadrature trace H(x) instead of the envelope", NULL, NULL },
 };
 static const char desc_envelope[] =
     "The analytic signal of each trace along axis 1 is built in the\n"
@@ -1898,10 +2098,12 @@ static const gb_input inputs_envelope[] = {
 static const gb_example examples_envelope[] = {
     { "The envelope of a cosine is one, everywhere",
       "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            1            1", 0 },
+      "0:             1            1            1            1            1", 0,
+      NULL, NULL },
     { "The quadrature of that cosine is the sine",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope hilbert=y | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            0           -1            0", 0 },
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "envelope hilbert=y |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            1            0           -1            0", 0,
+      NULL, NULL },
 };
 static const char *const refs_envelope[] = {
     "Taner, M. T., Koehler, F., and Sheriff, R. E., 1979, Complex seismic trace analysis: Geophysics, 44, 1041-1063.",
@@ -1910,18 +2112,18 @@ static const char *const refs_envelope[] = {
 static const gb_param params_eventmask[] = {
     { "pct",     "float",  "20",
       "percent of each window's samples to zero, the loudest by "
-      "stacked envelope; 0 is refused", NULL },
+      "stacked envelope; 0 is refused", NULL, NULL },
     { "ramp",    "float",  "10",
       "percent of samples below the zeroed ones that get a cosine "
-      "ramp; pct+ramp must stay below 100", NULL },
+      "ramp; pct+ramp must stay below 100", NULL, NULL },
     { "len",     "int",    "150",
       "samples of raised-cosine taper on the excess at each end of "
-      "the window; 0 for none", NULL },
+      "the window; 0 for none", NULL, NULL },
     { "rect",    "int",    "1",
       "box half-width plus one for smoothing the stacked excess; 1 "
-      "leaves it unsmoothed", NULL },
+      "leaves it unsmoothed", NULL, NULL },
     { "maskout", "string", NULL,
-      "where to write the masks: float, n1 = samples, n2 = windows", NULL },
+      "where to write the masks: float, n1 = samples, n2 = windows", NULL, "out" },
 };
 static const char desc_eventmask[] =
     "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -1940,7 +2142,9 @@ static const char desc_eventmask[] =
     "trace per window, so a panel can show what went. A quiet window\n"
     "loses its loudest pct= percent like any other; that is the\n"
     "published method. pct=0 and a window shorter than twice len= are\n"
-    "refused. The input streams a window at a time: a file is read\n"
+    "refused, and so is an input whose axis 2 is labelled Window, as\n"
+    "segment writes it, since its windows lie where the receivers\n"
+    "belong; transp plane=23 puts them last. The input streams a window at a time: a file is read\n"
     "twice, a block of traces each time, once for the stack and once\n"
     "for the mask, so only a few traces are in memory; a pipe, which\n"
     "cannot be read twice, holds one window whole in memory. Float\n"
@@ -1955,14 +2159,21 @@ static const gb_input inputs_eventmask[] = {
 };
 static const gb_example examples_eventmask[] = {
     { "The mask itself: one everywhere but at the spike",
-      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null && " GB_CLI_PREFIX "disfil m.rsf",
-      "0:             1            1            1            0            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 |\n" GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null &&\n" GB_CLI_PREFIX "disfil m.rsf",
+      "0:             1            1            1            0            1", 0,
+      NULL, NULL },
     { "A lone spike is the loudest thing in its window, and goes",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "The default taper needs a window of at least 300 samples",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask",
-      "eventmask: len=150 tapers 300 samples of a window of 8", 1 },
+      "eventmask: len=150 tapers 300 samples of a window of 8", 1,
+      NULL, NULL },
+    { "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last",
+      "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "eventmask len=0",
+      "eventmask: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1,
+      NULL, NULL },
 };
 static const char *const refs_eventmask[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -1972,17 +2183,17 @@ static const char *const refs_eventmask[] = {
 
 static const gb_param params_fft1[] = {
     { "inv",  "bool", "false",
-      "inverse: complex half spectrum in, real trace out", NULL },
+      "inverse: complex half spectrum in, real trace out", NULL, NULL },
     { "norm", "enum", "backward",
       "backward, ortho, or forward: which direction carries the "
-      "1/n, as in numpy", "backward,ortho,forward" },
+      "1/n, as in numpy", "backward,ortho,forward", NULL },
     { "n1",   "int",  "the input's n1",
       "forward: zero-pad each trace to this length before "
       "transforming; inverse: the real length to restore when the "
-      "header does not say", NULL },
+      "header does not say", NULL, NULL },
     { "opt",  "bool", "false",
       "forward: round the transform length up to the next one whose "
-      "prime factors are 2, 3, 5, 7, and 11", NULL },
+      "prime factors are 2, 3, 5, 7, and 11", NULL, NULL },
 };
 static const char desc_fft1[] =
     "Forward, a real trace of n samples becomes the n/2+1 complex\n"
@@ -2031,16 +2242,20 @@ static const gb_input inputs_fft1[] = {
 static const gb_example examples_fft1[] = {
     { "A constant trace has its whole spectrum in the zero bin",
       "" GB_CLI_PREFIX "spike n1=8 d1=0.1 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "in",
-      "n1=5           d1=1.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0 },
+      "n1=5           d1=1.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0,
+      NULL, NULL },
     { "The inverse restores the axis the forward replaced",
       "" GB_CLI_PREFIX "spike n1=8 d1=0.1 o1=0.5 k1=3 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "fft1 inv=y | " GB_CLI_PREFIX "in",
-      "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A prime length is rounded up to a composite one on request",
       "" GB_CLI_PREFIX "spike n1=13 | " GB_CLI_PREFIX "fft1 opt=y | " GB_CLI_PREFIX "in",
-      "n1=8           d1=17.8571428571429 o1=0     label1=\"Frequency\" unit1=\"Hz\"", 0 },
+      "n1=8           d1=17.8571428571429 o1=0     label1=\"Frequency\" unit1=\"Hz\"", 0,
+      NULL, NULL },
     { "The inverse wants a spectrum, and says so",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "fft1 inv=y",
-      "fft1: inv=y wants a complex half spectrum; this input is not complex (a forward fft1 makes one)", 1 },
+      "fft1: inv=y wants a complex half spectrum; this input is not complex (a forward fft1 makes one)", 1,
+      NULL, NULL },
 };
 static const char *const refs_fft1[] = {
     "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
@@ -2049,27 +2264,27 @@ static const char *const refs_fft1[] = {
 
 static const gb_param params_fft3[] = {
     { "axis",  "int",  "2",
-      "the axis to transform, 1 to the input's count", NULL },
+      "the axis to transform, 1 to the input's count", NULL, NULL },
     { "inv",   "bool", "false",
-      "inverse: spectrum in, data out, the recorded axis restored", NULL },
+      "inverse: spectrum in, data out, the recorded axis restored", NULL, NULL },
     { "norm",  "enum", "backward",
       "backward, ortho, or forward: which direction carries the "
-      "1/n, as in numpy", "backward,ortho,forward" },
+      "1/n, as in numpy", "backward,ortho,forward", NULL },
     { "n",     "int",  "the axis's length",
       "forward: zero-pad the axis to this length before "
-      "transforming", NULL },
+      "transforming", NULL, NULL },
     { "opt",   "bool", "false",
       "forward: round the transform length up to the next one whose "
-      "prime factors are 2, 3, 5, 7, and 11", NULL },
+      "prime factors are 2, 3, 5, 7, and 11", NULL, NULL },
     { "shift", "bool", "true",
       "zero frequency in the middle of the output axis; the inverse "
-      "reads the recorded choice when there is one", NULL },
+      "reads the recorded choice when there is one", NULL, NULL },
 };
 static const char desc_fft3[] =
     "The complex transform along one axis, axis 2 unless told: every\n"
     "line along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),\n"
     "the negative exponent, as numpy.fft. With shift=y, the default,\n"
-    "the zero frequency sits in the middle of the output axis, so the\n"
+    "the zero frequency is in the middle of the output axis, so the\n"
     "axis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).\n"
     "shift=n leaves the bins in transform order with o=0. The axis is\n"
     "labelled Frequency with unit Hz when it was time (unit \"s\", or a\n"
@@ -2109,16 +2324,20 @@ static const gb_input inputs_fft3[] = {
 static const gb_example examples_fft3[] = {
     { "A wavenumber axis runs from minus Nyquist up",
       "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "in",
-      "n2=8           d2=0.25        o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0 },
+      "n2=8           d2=0.25        o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0,
+      NULL, NULL },
     { "fft1 then fft3 is the f-k transform",
       "" GB_CLI_PREFIX "spike n1=8 n2=4 d1=0.1 d2=0.5 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "in",
-      "n2=4           d2=0.5         o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0 },
+      "n2=4           d2=0.5         o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0,
+      NULL, NULL },
     { "The inverse restores the axis the forward replaced",
-      "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 o2=3 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "fft3 inv=y | " GB_CLI_PREFIX "in",
-      "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 o2=3 |\n" GB_CLI_PREFIX "dd type=complex |\n" GB_CLI_PREFIX "fft3 |\n" GB_CLI_PREFIX "fft3 inv=y |\n" GB_CLI_PREFIX "in",
+      "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\"", 0,
+      NULL, NULL },
     { "Real data is refused, and told where to go",
       "" GB_CLI_PREFIX "spike n1=4 n2=4 | " GB_CLI_PREFIX "fft3",
-      "fft3: complex data only; run dd type=complex first, or fft1 for a real-to-complex transform along axis 1", 1 },
+      "fft3: complex data only; run dd type=complex first, or fft1 for a real-to-complex transform along axis 1", 1,
+      NULL, NULL },
 };
 static const char *const refs_fft3[] = {
     "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
@@ -2128,14 +2347,14 @@ static const char *const refs_fft3[] = {
 static const gb_param params_filter[] = {
     { "f",   "string", "none",
       "breakpoint frequencies, comma-separated, strictly ascending, "
-      "at or below Nyquist", NULL },
+      "at or below Nyquist", NULL, NULL },
     { "a",   "string", "none",
       "breakpoint amplitudes, comma-separated, one per frequency, "
-      "none negative", NULL },
+      "none negative", NULL, NULL },
     { "pad", "bool",   "false",
       "zero-pad each trace to a fast length at least n plus the "
       "response's effective length and trim back: the linear "
-      "convolution, where the default is circular", NULL },
+      "convolution, where the default is circular", NULL, NULL },
 };
 static const char desc_filter[] =
     "f= and a= are matched lists of breakpoints: at frequency f[k] the\n"
@@ -2174,11 +2393,13 @@ static const gb_input inputs_filter[] = {
 };
 static const gb_example examples_filter[] = {
     { "A ramp response through one leaves a cosine at that frequency alone",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "filter f=0,0.5 a=0,2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             1            0           -1            0            1", 0 },
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "filter f=0,0.5 a=0,2 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            0           -1            0            1", 0,
+      NULL, NULL },
     { "Mismatched lists are refused",
       "" GB_CLI_PREFIX "spike n1=8 d1=1 | " GB_CLI_PREFIX "filter f=0,0.25,0.5 a=1,0",
-      "filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency", 1 },
+      "filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency", 1,
+      NULL, NULL },
 };
 static const char *const refs_filter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.1 (frequency filtering).",
@@ -2186,104 +2407,118 @@ static const char *const refs_filter[] = {
 
 static const gb_param params_ftan[] = {
     { "recs",      "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL, "in" },
     { "ref",       "string", NULL,
-      "the reference phase-velocity curve, pickdisp's: float, n1 = "
-      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
-      "frequency; it chooses the phase cycle, drops pairs shorter "
-      "than nwl= wavelengths and sets the stack's moveout and "
-      "radius; must be given", NULL },
+      "the reference phase-velocity curve, pickdisp's: float or "
+      "double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points "
+      "in increasing frequency, as pickpanel refout= writes it; or "
+      "one axis with unit1=Hz, a velocity per frequency bin (bin k "
+      "at o1 + k d1), the curve pickpanel writes, where a bin of "
+      "zero is outside the curve and is left out and counted on "
+      "stderr; a point or bin whose frequency or velocity is not "
+      "finite is left out and counted on stderr too; one axis with "
+      "another unit or none is refused, since it cannot be told "
+      "from pairs written in a row; it chooses the phase cycle, "
+      "drops pairs shorter than nwl= wavelengths and sets the "
+      "stack's moveout and radius; must be given", NULL, "in" },
     { "block",     "string", NULL,
-      "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "the block measured, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "fmin",      "float",  "none",
-      "the lowest centre frequency, Hz; must be given", NULL },
+      "the lowest centre frequency, Hz; must be given", NULL, NULL },
     { "fmax",      "float",  "none",
       "the highest centre frequency, Hz, below the Nyquist "
-      "frequency; must be given", NULL },
+      "frequency; must be given", NULL, NULL },
     { "nf",        "int",    "30",
-      "centre frequencies, evenly spaced from fmin= to fmax=", NULL },
+      "centre frequencies, evenly spaced from fmin= to fmax=", NULL, NULL },
     { "vmin",      "float",  "none",
       "the slow edge of the window, m/s: the window ends at d/vmin; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vmax",      "float",  "none",
       "the fast edge of the window, m/s: the window starts at "
-      "d/vmax; must be given", NULL },
+      "d/vmax; must be given", NULL, NULL },
     { "bw",        "float",  "0.2",
       "the gaussian band's half-width as a fraction of its centre "
-      "frequency", NULL },
+      "frequency", NULL, NULL },
     { "side",      "string", "auto",
       "auto, sym, pos or neg: the fold unless one side holds amin= "
       "of the asymmetry (auto), the fold, the positive lags, or the "
       "negative lags, of the pair's trace in its master's gather; "
       "the receiver's gather reads the same arrival on its reversed "
-      "lags", NULL },
+      "lags", NULL, NULL },
     { "amin",      "float",  "0.3",
       "side=auto: the |asymmetry| at which the more energetic side "
-      "replaces the fold", NULL },
+      "replaces the fold", NULL, NULL },
     { "smin",      "float",  "3",
-      "the smallest signal-to-noise ratio measured", NULL },
+      "the smallest signal-to-noise ratio measured", NULL, NULL },
     { "noise",     "enum",   "both",
       "where the ratio's noise is taken: beyond the window by 2 s "
-      "on both sides (both, the program's), or from 2 s after it to "
-      "the end of the trace (after, METHODS.md sect. 5 item 2); at "
-      "least 10 samples or the pick is rejected", "both,after" },
+      "on both sides (both), or from 2 s after it to the end of the "
+      "trace (after); at least 10 samples or the pick is rejected. "
+      "The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5", "both,after", NULL },
     { "nwl",       "float",  "1",
       "the shortest pair measured, in wavelengths of the reference; "
       "the stack's neighbours keep half as many wavelengths from "
-      "the master", NULL },
+      "the master", NULL, NULL },
     { "phi0",      "float",  "0.125",
-      "the phase offset of the arrival in cycles; 1/8 is the "
-      "far-field pi/4", NULL },
+      "the phase offset of the arrival in cycles; the default 1/8 "
+      "is the far-field pi/4 (Lin and others 2008)", NULL, NULL },
     { "pad",       "int",    "4 n1",
       "the transform length, rounded up to a power of two; at least "
-      "the lags from zero", NULL },
+      "the lags from zero", NULL, NULL },
     { "t0mute",    "int",    "2",
       "samples zeroed at zero lag against a deconvolution spike, "
-      "ramped back over as many", NULL },
+      "ramped back over as many", NULL, NULL },
     { "mutev",     "float",  "0",
       "m/s; above zero, a gaussian notch at zero lag replaces the "
-      "fixed mute, of width (d - muter0)/mutev seconds", NULL },
+      "fixed mute, of width (d - muter0)/mutev seconds", NULL, NULL },
     { "muter0",    "float",  "300",
       "metres; the pair distance at which the gaussian notch has no "
-      "width", NULL },
+      "width", NULL, NULL },
     { "mutesmax",  "float",  "0.5",
-      "seconds; the gaussian notch's largest width", NULL },
+      "seconds; the gaussian notch's largest width", NULL, NULL },
     { "stackr",    "float",  "800",
       "the receiver-side stack's radius, metres; 0 measures the "
-      "pair's trace alone in each gather", NULL },
+      "pair's trace alone in each gather", NULL, NULL },
     { "stackwl",   "float",  "1",
       "the stack radius's cap in wavelengths at the reference "
-      "velocity", NULL },
+      "velocity", NULL, NULL },
     { "dmin",      "float",  "0",
-      "the shortest pair kept, metres", NULL },
+      "the shortest pair kept, metres", NULL, NULL },
     { "dmax",      "float",  "no limit",
-      "the longest pair kept, metres", NULL },
+      "the longest pair kept, metres", NULL, NULL },
     { "phaseout",  "string", NULL,
       "where to write the phase velocity, m/s: frequency by pair, "
-      "zero where not measured", NULL },
+      "zero where not measured", NULL, "out" },
     { "snrout",    "string", NULL,
       "where to write the signal-to-noise ratio of each "
       "measurement, the mean of the two gathers' where both "
-      "measured: frequency by pair", NULL },
+      "measured: frequency by pair", NULL, "out" },
     { "asymout",   "string", NULL,
       "where to write the energy asymmetry (E+ - E-)/(E+ + E-) of "
       "every pair and band, of the pair's trace in its master's "
-      "gather", NULL },
+      "gather", NULL, "out" },
     { "energyout", "string", NULL,
       "where to write the window energy E+ + E- of every pair and "
-      "band", NULL },
+      "band", NULL, "out" },
     { "margout",   "string", NULL,
       "where to write the phase time's distance from the reference "
-      "in cycles, 0 to 0.5: frequency by pair", NULL },
+      "in cycles, 0 to 0.5: frequency by pair", NULL, "out" },
     { "nstkout",   "string", NULL,
       "where to write the traces stacked in each measurement, "
-      "summed over the two gathers: frequency by pair, zero where "
-      "not measured", NULL },
+      "summed over the two gathers: float whatever the input, "
+      "frequency by pair, zero where not measured", NULL, "out" },
     { "pairout",   "string", NULL,
-      "where to write the pair geometry: float, n1 = 6 (master, "
-      "receiver, master x, y, receiver x, y), n2 = pairs", NULL },
+      "where to write the pair geometry: n1 = 6 (master, receiver, "
+      "master x, y, receiver x, y), n2 = pairs; double when the "
+      "volume or recs= is, float when both are", NULL, "out" },
 };
 static const char desc_ftan[] =
     "Frequency-time analysis of a correlation volume\n"
@@ -2294,12 +2529,13 @@ static const char desc_ftan[] =
     "block, phi0= carrying the block's phase offset. The input is what\n"
     "xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis\n"
     "2, masters on axis 3, blocks on axis 4, every station a master\n"
-    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "(n3 = n2), block= by name (default ZZ, or the only block) or by\n"
     "index; recs= is the station coordinates (n1 = 2, x and y in\n"
     "metres); ref= is the reference phase velocity c(f), pickdisp's\n"
-    "curve (linear between its points, its end values beyond them), and\n"
-    "must be given. Per master the two sides of every receiver's\n"
-    "correlation, the positive lags and the negative lags reversed, are\n"
+    "curve (pickpanel writes one; linear between its points, its\n"
+    "end values beyond them), and must be given. Per master the two sides\n"
+    "of every receiver's correlation, the positive lags and the negative\n"
+    "lags reversed, are\n"
     "muted at zero lag (t0mute= samples zeroed and ramped back over as\n"
     "many or, with mutev= above zero, a gaussian notch of width\n"
     "(d - muter0=)/mutev= seconds, at most mutesmax=, d the distance),\n"
@@ -2324,8 +2560,7 @@ static const char desc_ftan[] =
     "the window by 2 s, on both sides (noise=both) or after it\n"
     "(noise=after); the phase time is the group time less (the phase at\n"
     "the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The\n"
-    "default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others\n"
-    "2008). The two gathers' group times are averaged, and their phase\n"
+    "two gathers' group times are averaged, and their phase\n"
     "times as phases, then put on the cycle nearest d/c(f); a gather\n"
     "that measures nothing leaves the other's. A trace of zeros or with\n"
     "a sample that is not finite is no trace: it is not measured and\n"
@@ -2341,31 +2576,43 @@ static const char desc_ftan[] =
     "pair's trace in m's gather, for every pair and band. xcorr puts\n"
     "energy that reaches the master later at positive lag, so a source\n"
     "nearer the receiver makes the asymmetry positive. pairout= writes\n"
-    "n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's\n"
-    "pairs=. The volume is read once, a master at a time, with one\n"
-    "master's spectra in memory, about 32 n2 (pad + n1) bytes, and the\n"
-    "outputs, 44 bytes a pair and band; the receivers run in parallel\n"
-    "(OpenMP) with the same bytes at any thread count. stderr says the\n"
-    "fraction measured, how much in both gathers, and the mean stack.\n"
-    "Float data only.\n";
+    "raytomo's pairs= (n1 = 6), double when the volume or recs= is. The\n"
+    "volume is read once, a master at a time, with one master's spectra\n"
+    "in memory, about 32 n2 (pad + n1) bytes, and the outputs, 44 bytes\n"
+    "a pair and band (68 double); the receivers run in parallel (OpenMP)\n"
+    "with the same bytes at any thread count. stderr says the fraction\n"
+    "measured, how much in both gathers, and the mean stack. Float or\n"
+    "double: the velocities and measurements take the volume's type;\n"
+    "nstkout= stays float.\n";
 static const char *const usage_ftan[] = {
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [nf=30] [block=ZZ] [side=auto] [noise=both] [stackr=800] [phaseout=...] [snrout=...] [pairout=...] c.rsf group.rsf",
     "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 phaseout=phase.rsf pairout=pairs.rsf out=group.rsf < c.rsf",
 };
 static const gb_input inputs_ftan[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_ftan[] = {
     { "A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | " GB_CLI_PREFIX "bandpass fhi=8 | " GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 phaseout=phase.rsf out=group.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil phase.rsf",
-      "0:          1000         1000         1000         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 \\\n    phi0=0 phaseout=phase.rsf out=group.rsf &&\n" GB_CLI_PREFIX "disfil phase.rsf",
+      "0:          1000         1000         1000         1000", 0,
+      NULL, NULL },
+    { "A volume whose only block is named self, as xcorr names one component, needs no block=",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "put xcorr_blocks=self |\n" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf nf=4 fmin=1 fmax=4 vmin=500 vmax=2000 \\\n    phi0=0 phaseout=phase.rsf out=group.rsf &&\n" GB_CLI_PREFIX "disfil phase.rsf",
+      "0:          1000         1000         1000         1000", 0,
+      NULL, NULL },
+    { "The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \\\n    result=\"exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.2 > curve.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf ref=curve.rsf nf=4 fmin=1 fmax=4 vmin=500 vmax=2000 \\\n    phi0=0 phaseout=phase.rsf out=group.rsf &&\n" GB_CLI_PREFIX "disfil phase.rsf",
+      "0:          1000         1000         1000         1000", 0,
+      NULL, NULL },
     { "The reference must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "ftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf",
-      "ftan: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf",
+      "ftan: ref= must be given", 1,
+      NULL, NULL },
     { "The band must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "ftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf",
-      "ftan: fmin= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |\n" GB_CLI_PREFIX "ftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf",
+      "ftan: fmin= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_ftan[] = {
     "Dziewonski, A., Bloch, S., and Landisman, M., 1969, A technique for the analysis of transient seismic signals: Bulletin of the Seismological Society of America, 59, 427-444, doi:10.1785/BSSA0590010427.",
@@ -2376,11 +2623,11 @@ static const char *const refs_ftan[] = {
 static const gb_param params_gain[] = {
     { "tpow", "float", "0",
       "multiply by t^tpow; samples at t <= 0 go to zero when tpow "
-      "is nonzero", NULL },
-    { "epow", "float", "0", "multiply by exp(epow * t)", NULL },
+      "is nonzero", NULL, NULL },
+    { "epow", "float", "0", "multiply by exp(epow * t)", NULL, NULL },
     { "gpow", "float", "1",
       "raise to this power with the sign kept: out = sgn(v) "
-      "|v|^gpow; 0 stays 0", NULL },
+      "|v|^gpow; 0 stays 0", NULL, NULL },
 };
 static const char desc_gain[] =
     "Each sample is multiplied by t^tpow and exp(epow * t), with t the\n"
@@ -2406,10 +2653,12 @@ static const gb_input inputs_gain[] = {
 static const gb_example examples_gain[] = {
     { "tpow=1 writes the time axis itself onto a constant",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            3", 0 },
+      "0:             0            1            2            3", 0,
+      NULL, NULL },
     { "A gain of nothing is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "gain",
-      "gain: tpow=0 epow=0 gpow=1 changes nothing", 1 },
+      "gain: tpow=0 epow=0 gpow=1 changes nothing", 1,
+      NULL, NULL },
 };
 static const char *const refs_gain[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (programmed gain).",
@@ -2418,20 +2667,23 @@ static const char *const refs_gain[] = {
 static const gb_param params_graph[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL },
-    { "title",  "string", NULL,  "a title over the axes", NULL },
-    { "width",  "float",  "6",   "figure width in inches", NULL },
-    { "height", "float",  "6",   "figure height in inches", NULL },
-    { "dpi",    "int",    "150", "raster resolution for .png", NULL },
+      ".pdf, .svg)", NULL, "out" },
+    { "title",  "string", NULL,  "a title over the axes", NULL, NULL },
+    { "width",  "float",  "6",   "figure width in inches", NULL, NULL },
+    { "height", "float",  "6",   "figure height in inches", NULL, NULL },
+    { "dpi",    "int",    "150", "raster resolution for .png", NULL, NULL },
 };
 static const char desc_graph[] =
     "The axis-1 coordinate runs across and the value up, one curve per\n"
     "trace of a 2-D cube (a 1-D file is one curve). The picture file\n"
     "is the product, named by out= (or the last positional) and\n"
-    "written by its extension: .png, .pdf, or .svg. Axis labels come\n"
-    "from the header. Length-1 axes are dropped; a cube with more than\n"
-    "two live axes is refused (window it down first). Needs a python3\n"
-    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+    "written by its extension: .png, .pdf, or .svg. pack= and binary=\n"
+    "stay among the universal options and are ignored here: they place\n"
+    "an rsf binary, and the picture is the one file written. Axis\n"
+    "labels come from the header. Length-1 axes are dropped; a cube\n"
+    "with more than two live axes is refused (window it down first).\n"
+    "Needs a python3 with numpy and matplotlib on PATH; no tool ever\n"
+    "opens a window.\n";
 static const char *const usage_graph[] = {
     "" GB_CLI_PREFIX "graph trace.rsf fig.png",
     "" GB_CLI_PREFIX "graph title=\"amplitude\" out=fig.svg < curves.rsf",
@@ -2443,26 +2695,28 @@ static const gb_input inputs_graph[] = {
 static const gb_example examples_graph[] = {
     { "A wavelet becomes a curve",
       "" GB_CLI_PREFIX "wavelet n1=50 freq=25 d1=0.004 | " GB_CLI_PREFIX "graph out=trace.png && ls trace.png",
-      "trace.png", 0 },
+      "trace.png", 0,
+      NULL, NULL },
     { "The picture is the product and must be named",
       "" GB_CLI_PREFIX "spike n1=9 | " GB_CLI_PREFIX "graph",
-      "graph: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1 },
+      "graph: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_grey[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL },
+      ".pdf, .svg)", NULL, "out" },
     { "clip",   "float",  "0.99",
       "the amplitude quantile the color scale saturates at, above 0 "
-      "and at most 1", NULL },
+      "and at most 1", NULL, NULL },
     { "cmap",   "string", "gray_r",
       "the matplotlib colormap; the default draws positive values "
-      "dark", NULL },
-    { "title",  "string", NULL,     "a title over the axes", NULL },
-    { "width",  "float",  "6",      "figure width in inches", NULL },
-    { "height", "float",  "6",      "figure height in inches", NULL },
-    { "dpi",    "int",    "150",    "raster resolution for .png", NULL },
+      "dark", NULL, NULL },
+    { "title",  "string", NULL,     "a title over the axes", NULL, NULL },
+    { "width",  "float",  "6",      "figure width in inches", NULL, NULL },
+    { "height", "float",  "6",      "figure height in inches", NULL, NULL },
+    { "dpi",    "int",    "150",    "raster resolution for .png", NULL, NULL },
 };
 static const char desc_grey[] =
     "Axis 1 runs down, axis 2 across, and the color scale is clipped\n"
@@ -2472,7 +2726,9 @@ static const char desc_grey[] =
     "so zero is the background). Positive values are dark under the\n"
     "default map. The picture file is the product, named by out= (or\n"
     "the last positional) and written by its extension: .png, .pdf, or\n"
-    ".svg. Axis labels and units come from the header. Length-1 axes\n"
+    ".svg. pack= and binary= stay among the universal options and are\n"
+    "ignored here: they place an rsf binary, and the picture is the one\n"
+    "file written. Axis labels and units come from the header. Length-1 axes\n"
     "are dropped; a cube with more than two live axes is refused\n"
     "(window it down first). Needs a python3 with numpy and matplotlib\n"
     "on PATH; no tool ever opens a window.\n";
@@ -2487,16 +2743,18 @@ static const gb_input inputs_grey[] = {
 static const gb_example examples_grey[] = {
     { "A spike section becomes a png",
       "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey out=stack.png && ls stack.png",
-      "stack.png", 0 },
+      "stack.png", 0,
+      NULL, NULL },
     { "The picture is the product and must be named",
       "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey",
-      "grey: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1 },
+      "grey: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_headermath[] = {
     { "expr", "string", NULL,
       "the expression; rows go by the names key1..keyN give them, "
-      "and N is the trace index", NULL },
+      "and N is the trace index", NULL, NULL },
 };
 static const char desc_headermath[] =
     "Axis 1 holds one header row per trace; a header key\n"
@@ -2516,25 +2774,26 @@ static const gb_input inputs_headermath[] = {
 };
 static const gb_example examples_headermath[] = {
     { "Double a named header row and add the trace index",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "put key1=offset key2=cdp | " GB_CLI_PREFIX "headermath expr=\"offset*2+N\" | " GB_CLI_PREFIX "disfil",
-      "0:             2            3            4", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 |\n" GB_CLI_PREFIX "put key1=offset key2=cdp |\n" GB_CLI_PREFIX "headermath expr=\"offset*2+N\" |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            3            4", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_histogram[] = {
-    { "n1",  "int",   "101",                "how many bins", NULL },
+    { "n1",  "int",   "101",                "how many bins", NULL, NULL },
     { "min", "float", "the data's minimum",
       "left edge of the first bin, in data units; values below it "
-      "are dropped", NULL },
+      "are dropped", NULL, NULL },
     { "max", "float", "the data's maximum",
       "right edge of the last bin, in data units, which is closed; "
-      "values above it are dropped", NULL },
+      "values above it are dropped", NULL, NULL },
 };
 static const char desc_histogram[] =
     "The whole input, every axis flattened, is counted into n1= bins\n"
     "of equal width across [min=, max=], which default to the data's\n"
     "own extremes. The bins follow numpy.histogram: each spans\n"
-    "[edge, next edge) and the last is closed, so the maximum lands in\n"
-    "the top bin. With an explicit range, values outside it are\n"
+    "[edge, next edge) and the last is closed, so the maximum is counted\n"
+    "in the top bin. With an explicit range, values outside it are\n"
     "dropped from the count, and the tally printed on stderr says how\n"
     "many. The output is one axis of n1 int counts whose coordinates\n"
     "are the bin centres. A nan value is neither below nor above any\n"
@@ -2543,23 +2802,32 @@ static const char desc_histogram[] =
     "with min at or above max is refused, and so is a nan or inf min=\n"
     "or max=, a range too wide for its width to be finite, and a\n"
     "constant input with no explicit range, whose bins would all be\n"
-    "one point. The whole input is held in memory. Float data only;\n"
-    "run dd first for anything else.\n";
+    "one point. The whole input is held in memory, in its own type.\n"
+    "Float or double data; run dd first for anything else. A double\n"
+    "input is binned at its own precision, with the extremes and the\n"
+    "bin edges taken in double; the counts are int whatever the\n"
+    "input's type, since a count is not a value of the data. The\n"
+    "bin centres and width on the output's axis are in the input's\n"
+    "unit: a float input's are written in the header to fifteen\n"
+    "significant figures, a double input's at full double precision,\n"
+    "so the centres of a narrow double range stay on its bins.\n";
 static const char *const usage_histogram[] = {
     "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
     "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",
 };
 static const gb_input inputs_histogram[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened into the count" },
 };
 static const gb_example examples_histogram[] = {
     { "The ramp 0 1 2 3 in two bins of two",
-      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "histogram n1=2 min=0 max=4 | " GB_CLI_PREFIX "disfil",
-      "0:             2            2", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 |\n" GB_CLI_PREFIX "gain tpow=1 |\n" GB_CLI_PREFIX "histogram n1=2 min=0 max=4 |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            2", 0,
+      NULL, NULL },
     { "An empty range is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "histogram n1=2 min=3 max=1",
-      "histogram: min=3 is not below max=1", 1 },
+      "histogram: min=3 is not below max=1", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_hypoloc[] = {
@@ -2567,69 +2835,75 @@ static const gb_param params_hypoloc[] = {
       "the P travel-time fields ttfield wrote: depth, x, y, station "
       "on axes 1 to 4; must be given; a nan or an inf in them where "
       "an event reads it stops the run in one line that names the "
-      "event", NULL },
+      "event", NULL, "in" },
     { "tts",      "string", NULL,
       "the S travel-time fields, the grid and stations of ttp=; a "
-      "nan or an inf in them is refused as in ttp=", NULL },
+      "nan or an inf in them is refused as in ttp=", NULL, "in" },
     { "vpvs",     "float",  "off",
       "S times as this times the P times, when there is no tts=; "
-      "positive and finite", NULL },
+      "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given; an event that starts or ends within "
       "a node spacing plus h= of a column with no ground is not "
-      "marked converged: the fields hold no travel time there", NULL },
+      "marked converged: the fields hold no travel time there", NULL, "in" },
     { "hypo",     "string", NULL,
-      "the start positions: float, n1 at least 3 (x, y, depth in "
-      "metres), one column per event, each on the grid of ttp= or "
-      "above it and over a column with ground; must be given", NULL },
+      "the start positions: float or double, a table that does not "
+      "decide the type, n1 at least 3 (x, y, depth in metres), one "
+      "column per event, each on the grid of ttp= or above it and "
+      "over a column with ground; must be given", NULL, "in" },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "
-      "lowest median absolute residual", NULL },
+      "lowest median absolute residual", NULL, NULL },
     { "catalog",  "bool",   "true",
       "with zstarts=, also start from hypo='s own depths, the last "
-      "start", NULL },
+      "start", NULL, NULL },
     { "tol",      "float",  "0.002",
       "with zstarts=, the starts whose median absolute residual is "
-      "within this of the best bound the systematic depth range, s", NULL },
-    { "maxiter",  "int",    "20",    "Gauss-Newton iterations at most", NULL },
+      "within this of the best bound the systematic depth range, s", NULL, NULL },
+    { "maxiter",  "int",    "20",
+      "Gauss-Newton iterations at most", NULL, NULL },
     { "steptol",  "float",  "5",
       "an event has converged when its full step is shorter than "
       "this after the reweighting began, m; give less for events "
       "near the ground surface or on a coarse grid, which the "
-      "default finds to one or two metres", NULL },
+      "default finds to one or two metres", NULL, NULL },
     { "rwfrom",   "int",    "3",
-      "the iteration from which the biweight reweights the picks", NULL },
+      "the iteration from which the biweight reweights the picks", NULL, NULL },
     { "biweight", "float",  "4.685",
       "the biweight's cutoff in normalised median absolute "
-      "deviations", NULL },
+      "deviations", NULL, NULL },
     { "madfloor", "float",  "0.1",
       "the floor on the normalised median absolute deviation of the "
       "weighted residuals, so that noise-free picks keep their "
-      "weight", NULL },
+      "weight", NULL, NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
       "m; finite; where the fields end above that depth their last "
       "node is the limit, and an event on it is held at the ground "
       "and not converged; refused when deeper than the fields under "
-      "every column", NULL },
+      "every column", NULL, NULL },
     { "maxstep",  "float",  "500",
-      "a longer step is shortened to this, m", NULL },
+      "a longer step is shortened to this, m", NULL, NULL },
     { "h",        "float",  "50",
       "the step of the travel-time gradient's differences, m: "
       "central, the vertical one one-sided downward where the upper "
       "point would be above the ground surface, and any one "
       "one-sided where a point would be off the grid; finite, and "
       "at most half the extent of ttp= on each axis; give less for "
-      "events near the ground surface or on a coarse grid", NULL },
+      "events near the ground surface or on a coarse grid", NULL, NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
-      "cube", NULL },
+      "cube", NULL, NULL },
     { "residout", "string", NULL,
       "where to write each pick's residual at its event's kept "
-      "solution, s: n1 = picks", NULL },
+      "solution, s: n1 = picks", NULL, "out" },
+    { "boot",     "int",    NULL,
+      "a bootstrap replicate: each event's picks drawn with "
+      "replacement under this seed, each pick weighed by its count "
+      "(sect. 4 item 9)", NULL, NULL },
 };
 static const char desc_hypoloc[] =
     "The second step of locating earthquakes in a 3D model\n"
@@ -2694,22 +2968,24 @@ static const char desc_hypoloc[] =
     "centimetres: a smaller h=, a smaller steptol=, or both find it, each\n"
     "at a cost (see h= and steptol= below, and D13 of the spec). Runs in\n"
     "the python package (numpy only), the fields read as a memory map; the\n"
-    "outputs are named files. Float data only.\n";
+    "outputs are named files. Float or double data.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",
 };
 static const gb_input inputs_hypoloc[] = {
-    { "picks.rsf", "one", "float",
-      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
+    { "picks.rsf", "one", "float or double",
+      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type" },
 };
 static const gb_example examples_hypoloc[] = {
     { "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; " GB_CLI_PREFIX "spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > picks.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf; " GB_CLI_PREFIX "hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=3 < hypo.rsf | " GB_CLI_PREFIX "math result=\"floor(input+0.5)\" | " GB_CLI_PREFIX "disfil",
-      "0:           500          500          500", 0 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 \\\n    mag=1000,1000,1000,1000,500,500,0 > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf\n" GB_CLI_PREFIX "spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 \\\n    k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 \\\n    mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,\\\n0.05,0.05 > picks.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf\n" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf &&\n" GB_CLI_PREFIX "window n1=3 < hypo.rsf |\n" GB_CLI_PREFIX "math result=\"floor(input+0.5)\" |\n" GB_CLI_PREFIX "disfil",
+      "0:           500          500          500", 0,
+      NULL, NULL },
     { "The P fields must be given",
-      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 > start.rsf; " GB_CLI_PREFIX "hypoloc hypo=start.rsf picks.rsf hypo.rsf",
-      "hypoloc: ttp= must be given, the P travel-time fields of ttfield", 1 },
+      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 > start.rsf\n" GB_CLI_PREFIX "hypoloc hypo=start.rsf picks.rsf hypo.rsf",
+      "hypoloc: ttp= must be given, the P travel-time fields of ttfield", 1,
+      NULL, NULL },
 };
 static const char *const refs_hypoloc[] = {
     "Geiger, L., 1912, Probability method for the determination of earthquake epicenters from the arrival time only: Bulletin of Saint Louis University, 8, 60-71.",
@@ -2718,17 +2994,25 @@ static const char *const refs_hypoloc[] = {
 
 static const gb_param params_in[] = {
     { "json", "bool", "false",
-      "emit one json object per file instead of the text report", NULL },
+      "emit one json object per file instead of the text report", NULL, NULL },
 };
 static const char desc_in[] =
     "With no file arguments the header is read from stdin. A named\n"
     "input may also be a zarr chunkstore (a directory holding one\n"
     "converted cube; docs/specs/chunkstore-v1.md): the report then\n"
     "adds the chunk grid, the codecs, and the bytes actually stored,\n"
-    "in the same layout, and --json carries the keys and the history.\n"
+    "in the same layout. The report of an rsf file lists its free\n"
+    "keys (any key that is not an axis or the storage, such as one set\n"
+    "with put or segy_format= left by a SEG-Y read) after the axes, one\n"
+    "per line and each as its last binding, the one a reader takes: a\n"
+    "number bare, anything else quoted. For either, --json also carries\n"
+    "the free keys under \"keys\" and the history lines under \"history\".\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
-    "measured, never loaded.\n";
+    "measured, never loaded. Every file named is reported on, in\n"
+    "order, the one -i (input=) names first when it is given beside\n"
+    "others, as text on the standard output, or in the file output=\n"
+    "(out=, -o) names.\n";
 static const char *const usage_in[] = {
     "" GB_CLI_PREFIX "in [file ...]",
     "" GB_CLI_PREFIX "in < file",
@@ -2740,51 +3024,91 @@ static const gb_input inputs_in[] = {
 static const gb_example examples_in[] = {
     { "Describe a file",
       "" GB_CLI_PREFIX "spike n1=100 d1=0.004 | " GB_CLI_PREFIX "in",
-      "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
+    { "A key set with put is listed after the axes",
+      "" GB_CLI_PREFIX "spike n1=100 | " GB_CLI_PREFIX "put shot=7 note=field | " GB_CLI_PREFIX "in",
+      "note=\"field\"", 0,
+      NULL, NULL },
+    { "The report in a file, with -o (output= and out= do the same)",
+      "" GB_CLI_PREFIX "spike n1=100 d1=0.004 pack=y > a.rsf\n" GB_CLI_PREFIX "in a.rsf -o report.txt\ncat report.txt",
+      "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A chunkstore answers the same question in the same shape",
-      "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && " GB_CLI_PREFIX "in c.zarr",
-      "zarr v3 array, chunks of 3x2 (bytes,zstd)", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 &&\n" GB_CLI_PREFIX "in c.zarr",
+      "zarr v3 array, chunks of 3x2 (bytes,zstd)", 0,
+      "zarr", "zarr (pip install zarr, or the zarr extra: pip install " GB_NAME "[zarr])" },
 };
 
 static const gb_param params_inmo[] = {
     { "v",   "float",  "none",
       "one rms velocity for the whole gather, in offset units per "
-      "time unit", NULL },
+      "time unit", NULL, NULL },
     { "vel", "string", "none",
       "a velocity file: one trace of rms velocity on the input's "
-      "exact time axis", NULL },
+      "exact time axis", NULL, "in" },
 };
 static const char desc_inmo[] =
-    "The inverse of nmo under the same velocity: an event sitting flat\n"
+    "The inverse of nmo under the same velocity: an event lying flat\n"
     "at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\n"
     "For each output time the corrected time is found by inverting\n"
     "that map on the trace's own grid and the input is interpolated\n"
     "linearly there; before the earliest moveout time and past the end\n"
     "the output is zero. The velocity grammar is nmo's exactly: one\n"
     "v= or vel=, a single trace on the input's exact time axis, one of\n"
-    "them and not both. A velocity that makes the moveout non-monotone\n"
-    "at some offset cannot be inverted and is refused. nmo then inmo\n"
-    "is close, not bit-exact: both directions interpolate. The time\n"
-    "axis must start at or after zero. The whole input is held in\n"
-    "memory, and the output beside it. Float data only; run dd first\n"
-    "for anything else.\n";
+    "them and not both.\n"
+    "\n"
+    "A velocity that rises from zero time makes the map fall before\n"
+    "it rises, at each offset past a small one: two zero-offset times\n"
+    "then share one moveout time, and only one of them can be put\n"
+    "back. The map is inverted from its turn on (the last sample of\n"
+    "its minimum), and the input samples before the turn, the folded\n"
+    "corner, are zeroed: no output time reads them. They are the far,\n"
+    "shallow corner that the stretch mute of nmo (str=) usually\n"
+    "takes, so nmo then inmo with such a velocity returns the gather\n"
+    "from each offset's earliest moveout time on. One line on stderr\n"
+    "counts the samples zeroed and the offsets that fold, and names\n"
+    "the zero-offset time the fold reaches at its deepest and the\n"
+    "offset where it does. An offset whose map never rises again is\n"
+    "zero throughout and counted whole. A map that rises everywhere\n"
+    "is inverted as it always was, and nothing is printed. A map that\n"
+    "turns back once more past its minimum, as a velocity that jumps\n"
+    "upward at depth can make it at a far offset, has no inverse on\n"
+    "that branch either and is refused, the offset and the time in\n"
+    "the message.\n"
+    "\n"
+    "nmo then inmo is close, not bit-exact: both directions\n"
+    "interpolate. The time axis must start at or after zero. The\n"
+    "whole input is held in memory, and the output beside it. Float\n"
+    "or double data, the gather and vel= alike; run dd first for\n"
+    "anything else. The inversion is double either way; the output is\n"
+    "double when the gather or vel= is, and float, as it always was,\n"
+    "when both are float.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_inmo[] = {
     "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
     "" GB_CLI_PREFIX "inmo vel=vrms.rsf < flat.rsf > gather.rsf",
 };
 static const gb_input inputs_inmo[] = {
-    { "flat.rsf", "one", "float",
+    { "flat.rsf", "one", "float or double",
       "a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
-    { "vel=vrms.rsf", "one or none", "float",
+    { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_inmo[] = {
-    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | " GB_CLI_PREFIX "inmo v=1 | " GB_CLI_PREFIX "window f2=1 | " GB_CLI_PREFIX "disfil",
-      "5:             1            0            0", 0 },
+    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 comes out at t=5 on the x=4 trace",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 |\n" GB_CLI_PREFIX "inmo v=1 |\n" GB_CLI_PREFIX "window f2=1 |\n" GB_CLI_PREFIX "disfil",
+      "5:             1            0            0", 0,
+      NULL, NULL },
     { "A gather with no velocity is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "inmo",
-      "inmo: no v= or vel= names a velocity", 1 },
+      "inmo: no v= or vel= names a velocity", 1,
+      NULL, NULL },
 };
 static const char *const refs_inmo[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
@@ -2792,15 +3116,17 @@ static const char *const refs_inmo[] = {
 
 static const gb_param params_interleave[] = {
     { "axis", "int", "2",
-      "axis whose planes alternate between the inputs", NULL },
+      "axis whose planes alternate between the inputs", NULL, NULL },
 };
 static const char desc_interleave[] =
     "Every input must share one shape and one format; the axis\n"
     "grows by the input count, its planes alternating a1 b1 a2\n"
-    "b2 ... The standard input joins only where a '-' names it.\n"
-    "The output is the standard output or -o; positionals are\n"
-    "all inputs. The inputs stream one plane at a time; nothing is\n"
-    "held whole.\n";
+    "b2 ... The standard input joins only where a '-' names it:\n"
+    "without one, a pipe or a file on the standard input is not\n"
+    "read, and one line on stderr says so. The output is the\n"
+    "standard output or -o; positionals are all inputs, and a file\n"
+    "-i (input=) names is read first, before them. The inputs\n"
+    "stream one plane at a time; nothing is held whole.\n";
 static const char *const usage_interleave[] = {
     "" GB_CLI_PREFIX "interleave [axis=2] a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "interleave axis=1 - b.rsf > out.rsf",
@@ -2811,222 +3137,238 @@ static const gb_input inputs_interleave[] = {
 };
 static const gb_example examples_interleave[] = {
     { "Alternate the samples of two traces",
-      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "interleave axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1            2            1            2            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf\n" GB_CLI_PREFIX "spike n1=3 |\n" GB_CLI_PREFIX "interleave axis=1 - b.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            2            1            2            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_jointvs[] = {
     { "start",     "string", NULL,
       "the start column: Vs in m/s per layer, the half space last; "
-      "every cell starts there with Vp/Vs kappa0=; must be given", NULL },
+      "every cell starts there with Vp/Vs kappa0=; must be given "
+      "unless startrule=powerlaw", NULL, "in" },
     { "cells",     "string", NULL,
       "the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), "
-      "n2 = cells; without it the array rows are one column", NULL },
+      "n2 = cells; without it the array rows are one column", NULL, "in" },
     { "th",        "string", "30,40,50,60,80,100,120,150,180,220,250,270,300,350,400,400",
-      "the upper layers' thicknesses, metres, separated by commas", NULL },
+      "the upper layers' thicknesses, metres, separated by commas", NULL, NULL },
     { "thdeep",    "float",  "400",
-      "the thickness of the layers below them, metres", NULL },
+      "the thickness of the layers below them, metres", NULL, NULL },
     { "ndeep",     "int",    "5",
-      "how many such layers", NULL },
+      "how many such layers", NULL, NULL },
     { "hang",      "enum",   "abs",
       "abs stretches each cell's last finite layer so the half "
-      "space tops at zbottom=; fixed keeps the thicknesses", "abs,fixed" },
+      "space tops at zbottom=; fixed keeps the thicknesses", "abs,fixed", NULL },
     { "zbottom",   "float",  "-4000",
-      "hang=abs: the elevation of the half space's top, metres", NULL },
+      "hang=abs: the elevation of the half space's top, metres", NULL, NULL },
     { "zsurf",     "float",  "none",
       "without cells=: the surface elevation of the single column, "
-      "metres; must be given under hang=abs", NULL },
+      "metres; must be given under hang=abs", NULL, NULL },
     { "kappa0",    "float",  "1.8",
-      "the Vp/Vs the field is pulled toward and starts at", NULL },
+      "the Vp/Vs the field is pulled toward and starts at", NULL, NULL },
     { "alphak",    "float",  "3",
       "the weight of (ln Vp/Vs - ln kappa0)^2 per layer in a cell "
-      "with a P datum", NULL },
+      "with a P datum", NULL, NULL },
     { "alphaknop", "float",  "alphak",
-      "the same in a cell without one", NULL },
+      "the same in a cell without one", NULL, NULL },
+    { "alphav",    "float",  "0",
+      "the weight of (ln Vs - ln start)^2 per layer, the pull "
+      "toward the start column; 0 is none", NULL, NULL },
+    { "startrule", "enum",   "file",
+      "file reads start=; powerlaw makes the start of a single "
+      "column (no cells=, no start=): ln Vs linear in ln depth "
+      "through its fundamental phase velocities, each c at f put at "
+      "Vs = c/0.92 and depth c/(3f), taken at the layers' "
+      "mid-depths and 500 m below the half space's top, within "
+      "vmin= and vmax= (spec sect. 4, D4)", "file,powerlaw", NULL },
     { "arraypall", "bool",   "y",
       "an array-scale P refraction counts as a P datum in every "
-      "cell", NULL },
+      "cell", NULL, NULL },
     { "ksmooth",   "float",  "1",
-      "the Vp/Vs field's smoothing weight relative to the Vs field", NULL },
+      "the Vp/Vs field's smoothing weight relative to the Vs field", NULL, NULL },
     { "rnb",       "float",  "2.5",
-      "the lateral neighbourhood radius, in cells", NULL },
+      "the lateral neighbourhood radius, in cells", NULL, NULL },
     { "lapnorm",   "bool",   "y",
       "the lateral term is the deviation from the neighbour mean; n "
-      "is the sum of the differences", NULL },
+      "is the sum of the differences", NULL, NULL },
     { "betas",     "string", "0.3,1,3,10,30,100,300",
-      "the ladder of smoothing weights, separated by commas", NULL },
+      "the ladder of smoothing weights, separated by commas", NULL, NULL },
     { "betalat",   "float",  "the ladder",
       "a fixed lateral weight in place of the ladder (with "
-      "betaver=)", NULL },
+      "betaver=)", NULL, NULL },
     { "betaver",   "float",  "the ladder",
       "a fixed vertical weight in place of the ladder (with "
-      "betalat=)", NULL },
+      "betalat=)", NULL, NULL },
     { "ladder",    "enum",   "alt",
       "alt scans the diagonal, then the lateral, then the vertical "
-      "weight; grid runs every pair", "alt,grid" },
+      "weight; grid runs every pair", "alt,grid", NULL },
     { "disctol",   "float",  "1.1",
       "the pick is the smoothest rung within this factor of the "
-      "best rms", NULL },
+      "best rms", NULL, NULL },
     { "flat",      "enum",   "keep",
       "a pick at an end of the ladder keeps the incoming weight, or "
-      "takes the L-curve corner", "keep,corner" },
+      "takes the L-curve corner", "keep,corner", NULL },
     { "warm",      "bool",   "y",
-      "each rung starts from the previous rung's model", NULL },
+      "each rung starts from the previous rung's model", NULL, NULL },
     { "desc",      "bool",   "y",
-      "each scan runs from the smoothest rung down", NULL },
+      "each scan runs from the smoothest rung down", NULL, NULL },
     { "budget",    "float",  "0",
       "seconds for the ladder: the vertical scan is skipped when it "
-      "would not fit; 0 is no budget", NULL },
+      "would not fit; 0 is no budget", NULL, NULL },
     { "companion", "bool",   "n",
       "also invert at the picked weights over compdiv=, from the "
-      "pick", NULL },
+      "pick", NULL, NULL },
     { "compdiv",   "float",  "10",
-      "the companion's weights are the pick's over this", NULL },
+      "the companion's weights are the pick's over this", NULL, NULL },
     { "fewin",     "float",  "2",
       "the H/V peak is searched from the measured peak over this to "
-      "the peak times this; 0 uses felo= to fehi=", NULL },
+      "the peak times this; 0 uses felo= to fehi=", NULL, NULL },
     { "fegrow",    "int",    "0",
       "times the H/V search grows by fewin= on the side where its "
-      "largest ellipticity sits at an end of the window; a peak "
-      "still at an end is no prediction; 0 takes the end as the "
-      "peak", NULL },
+      "largest ellipticity is at an end of the window; a peak still "
+      "at an end is no prediction; 0 takes the end as the peak", NULL, NULL },
     { "felo",      "float",  "0.2",
-      "fewin=0: the lowest frequency of the H/V search, Hz", NULL },
+      "fewin=0: the lowest frequency of the H/V search, Hz", NULL, NULL },
     { "fehi",      "float",  "3",
-      "fewin=0: the highest, Hz", NULL },
+      "fewin=0: the highest, Hz", NULL, NULL },
     { "ne",        "int",    "24",
-      "the H/V search's log-spaced frequencies, at least 3", NULL },
+      "the H/V search's log-spaced frequencies, at least 3", NULL, NULL },
     { "refrpm",    "int",    "1",
       "the layers either side of a refractor depth averaged into a "
-      "refraction datum", NULL },
+      "refraction datum", NULL, NULL },
     { "misssig",   "float",  "3",
       "a datum in play that the model cannot predict counts this "
-      "many sigma", NULL },
+      "many sigma", NULL, NULL },
     { "maskfail",  "bool",   "y",
       "a datum whose forward fails at the start of an iteration is "
-      "out of play for that iteration", NULL },
+      "out of play for that iteration", NULL, NULL },
     { "halffloor", "enum",   "none",
       "the half-space Vs floored at the layer above it or at the "
       "column's fastest layer (a half space slower than the phase "
-      "velocity has no guided Rayleigh mode); none leaves it free", "none,above,max" },
+      "velocity has no guided Rayleigh mode); none leaves it free", "none,above,max", NULL },
     { "mindisp",   "int",    "2",
-      "the dispersion rows a cell needs; one with fewer is dropped", NULL },
+      "the dispersion rows a cell needs; one with fewer is dropped", NULL, NULL },
     { "fdvs",      "float",  "0.02",
-      "the finite-difference step in ln Vs", NULL },
+      "the finite-difference step in ln Vs", NULL, NULL },
     { "fdk",       "float",  "0.02",
-      "the finite-difference step in ln(Vp/Vs)", NULL },
+      "the finite-difference step in ln(Vp/Vs)", NULL, NULL },
     { "vmin",      "float",  "150",
-      "the least Vs, m/s", NULL },
+      "the least Vs, m/s", NULL, NULL },
     { "vmax",      "float",  "5000",
-      "the greatest Vs, m/s", NULL },
+      "the greatest Vs, m/s", NULL, NULL },
     { "kmin",      "float",  "1.5",
-      "the least Vp/Vs, above 2/sqrt(3)", NULL },
+      "the least Vp/Vs, above 2/sqrt(3)", NULL, NULL },
     { "kmax",      "float",  "2.6",
-      "the greatest Vp/Vs", NULL },
+      "the greatest Vp/Vs", NULL, NULL },
     { "stepcap",   "float",  "0.3",
-      "the largest step of any unknown, ln units", NULL },
+      "the largest step of any unknown, ln units", NULL, NULL },
     { "nhalf",     "int",    "6",
-      "halvings of the step before a damped retry", NULL },
+      "halvings of the step before a damped retry", NULL, NULL },
     { "nlm",       "int",    "3",
       "Levenberg-Marquardt retries, the damping 0.01 times the "
-      "diagonal then ten times more each", NULL },
+      "diagonal then ten times more each", NULL, NULL },
     { "niter",     "int",    "12",
       "Gauss-Newton iterations per rung (0 with init=: the model "
-      "evaluated, not moved)", NULL },
+      "evaluated, not moved)", NULL, NULL },
     { "tolstep",   "float",  "0.001",
-      "stop when the largest step is below this, ln units", NULL },
+      "stop when the largest step is below this, ln units", NULL, NULL },
     { "tolcost",   "float",  "0.002",
       "stop when the objective falls by less than this fraction "
-      "with an uncapped step; 0 is off", NULL },
+      "with an uncapped step; 0 is off", NULL, NULL },
     { "tolrms",    "float",  "0",
-      "stop when the rms moves by less than this fraction; 0 is off", NULL },
+      "stop when the rms moves by less than this fraction; 0 is off", NULL, NULL },
     { "finaljac",  "bool",   "n",
       "a fresh Jacobian at the solution for the posterior and the "
-      "sensitivity; n keeps the last iteration's", NULL },
+      "sensitivity; n keeps the last iteration's", NULL, NULL },
     { "cgtol",     "float",  "1e-6",
       "the conjugate gradients stop at this residual relative to "
-      "the right-hand side", NULL },
+      "the right-hand side", NULL, NULL },
     { "cgmaxit",   "int",    "10000",
-      "their iteration limit", NULL },
+      "their iteration limit", NULL, NULL },
     { "pcfloor",   "float",  "1e-6",
       "the floor on each preconditioner block, relative to its "
-      "largest diagonal", NULL },
+      "largest diagonal", NULL, NULL },
     { "nprobe",    "int",    "256",
-      "Hutchinson probes for sdout= and sdkout=; 0 writes the "
-      "block-Jacobi estimate there", NULL },
+      "Hutchinson probes for sdout= and sdkout=, run only when one "
+      "of them is named; 0 writes the block-Jacobi estimate there", NULL, NULL },
     { "hutmaxit",  "int",    "2000",
-      "conjugate-gradient iterations per probe", NULL },
+      "conjugate-gradient iterations per probe", NULL, NULL },
     { "seed",      "int",    "11",
-      "the probes' generator seed", NULL },
+      "the probes' generator seed", NULL, NULL },
     { "sensanom",  "float",  "0.2",
-      "the sensitivity floor is its inverse, written to the header", NULL },
+      "the sensitivity floor is its inverse, written to the header", NULL, NULL },
     { "garda",     "float",  "0.31",
       "Gardner's factor: density in g/cm^3 is garda (Vp in "
-      "m/s)^gardb", NULL },
+      "m/s)^gardb", NULL, NULL },
     { "gardb",     "float",  "0.25",
-      "Gardner's exponent", NULL },
+      "Gardner's exponent", NULL, NULL },
     { "dc",        "float",  "0.005",
-      "the relative step of the kernel's root scan, as rayleigh's", NULL },
+      "the relative step of the kernel's root scan, as rayleigh's", NULL, NULL },
     { "quiet",     "bool",   "n",
-      "leave out the lines per iteration, per rung and per pick", NULL },
+      "leave out the lines per iteration, per rung and per pick", NULL, NULL },
     { "kappaout",  "string", NULL,
-      "where to write Vp/Vs, the volume's axes", NULL },
+      "where to write Vp/Vs, the volume's axes", NULL, "out" },
     { "sdout",     "string", NULL,
       "where to write the posterior standard deviation of ln Vs, "
-      "the volume's axes", NULL },
+      "the volume's axes", NULL, "out" },
     { "sdkout",    "string", NULL,
       "where to write the posterior standard deviation of ln Vp/Vs, "
-      "the volume's axes", NULL },
+      "the volume's axes", NULL, "out" },
     { "sdbjout",   "string", NULL,
       "where to write the block-Jacobi standard deviation of ln Vs, "
-      "the volume's axes", NULL },
+      "the volume's axes", NULL, "out" },
     { "sensout",   "string", NULL,
-      "where to write the sensitivity of Vs, the volume's axes", NULL },
+      "where to write the sensitivity of Vs, the volume's axes", NULL, "out" },
     { "senskout",  "string", NULL,
-      "where to write the sensitivity of Vp/Vs, the volume's axes", NULL },
+      "where to write the sensitivity of Vp/Vs, the volume's axes; "
+      "zero under vpfix=, as sdkout= is, since Vp/Vs then has no "
+      "unknown of its own", NULL, "out" },
     { "topout",    "string", NULL,
       "where to write each layer top's elevation, metres, the "
-      "volume's axes", NULL },
+      "volume's axes", NULL, "out" },
     { "predout",   "string", NULL,
       "where to write the prediction and the residual of every "
-      "input row: n1 = 2, n2 = rows", NULL },
+      "input row: n1 = 2, n2 = rows", NULL, "out" },
     { "compout",   "string", NULL,
       "companion=y: where to write the companion's Vs, the volume's "
-      "axes", NULL },
+      "axes; companion=y runs the companion whether or not this is "
+      "named", NULL, "out" },
     { "ladderout", "string", NULL,
       "where to write the ladder: n1 = 6 (betalat, betaver, rms, "
-      "lateral and vertical roughness, iterations), n2 = rungs", NULL },
+      "lateral and vertical roughness, iterations), n2 = rungs", NULL, "out" },
     { "ckpt",      "string", NULL,
       "a directory for every rung's model (ln Vs and ln Vp/Vs per "
-      "cell), written as each rung ends", NULL },
+      "cell), written as each rung ends", NULL, "out" },
     { "polish",    "int",    "0",
       "the pick carried on at its weights for up to this many more "
-      "iterations, tolcost= off (0: none; the ladder only)", NULL },
+      "iterations, tolcost= off (0: none; the ladder only)", NULL, NULL },
     { "init",      "string", NULL,
       "the model to start from, at betalat= and betaver=: a rung of "
       "ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a "
-      "run's Vs cube (with initk=)", NULL },
+      "run's Vs cube (with initk=)", NULL, "in" },
     { "initk",     "string", NULL,
-      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL },
+      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL, "in" },
     { "funcs",     "string", NULL,
       "linear functionals of ln Vs: n1 = 4 (functional, cell, "
       "elevation m, side +1 or -1), n2 = rows; each the mean over "
       "its elevations of the plus cells' mean less the minus cells' "
       "in the layer holding the elevation, a cell whose surface "
-      "lies below it left out", NULL },
+      "lies below it left out", NULL, "in" },
     { "funcout",   "string", NULL,
       "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg "
       "iterations, residual, elevations), n2 = functionals: the "
       "value at the result and its exact posterior sigma, sqrt(w^T "
       "A^-1 w) with A the normal operator at the result, one "
-      "conjugate-gradient solve each to cgtol=", NULL },
+      "conjugate-gradient solve each to cgtol=; funcs= solves the "
+      "functionals, and prints their lines, whether or not this is "
+      "named", NULL, "out" },
     { "vpfix",     "string", NULL,
       "a Vp cube (m/s, the layout of init=) held fixed: the "
       "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
-      "and betaver=, nprobe=0", NULL },
+      "and betaver=, nprobe=0", NULL, "in" },
     { "kfloor",    "float",  "kmin",
       "with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at "
-      "least Vp / kmax)", NULL },
+      "least Vp / kmax)", NULL, NULL },
 };
 static const char desc_jointvs[] =
     "The joint shear-velocity inversion of the 2023 Kilauea summit array\n"
@@ -3039,7 +3381,8 @@ static const char desc_jointvs[] =
     "or sigma, or a refraction without a depth, is refused with the row\n"
     "named. cells= holds n1 = 5 (ix, iy, x m, y m, surface elevation m) on\n"
     "a regular grid; without it the array rows are one column with its\n"
-    "surface at zsurf=. start= is the start column, Vs in m/s per layer.\n"
+    "surface at zsurf=. start= is the start column, Vs in m/s per layer,\n"
+    "or startrule=powerlaw makes it (D4).\n"
     "\n"
     "Unknowns: ln Vs and ln(Vp/Vs) per layer per cell, the layers th= and\n"
     "ndeep= of thdeep= (m) over a half space, hung from each cell's surface\n"
@@ -3047,12 +3390,13 @@ static const char desc_jointvs[] =
     "density. The objective: the squared residuals (ln data - ln\n"
     "prediction) over sigma, betalat times the squared lateral Laplacian\n"
     "over cells within rnb= cells, betaver times the squared vertical\n"
-    "second difference (Vp/Vs weighted ksmooth=), and alphak= times (ln\n"
+    "second difference (Vp/Vs weighted ksmooth=), alphak= times (ln\n"
     "Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P\n"
-    "datum). The forward is rayleigh's kernel; the H/V peak is searched\n"
-    "within the measured peak over and times fewin=, grown fegrow= times\n"
-    "by fewin= on the side where the largest ellipticity sits at an end of\n"
-    "the window; a refraction is the\n"
+    "datum) and alphav= times (ln Vs - ln start)^2 per layer. The forward\n"
+    "is rayleigh's kernel; the H/V peak is searched within the measured\n"
+    "peak over and times fewin=, grown fegrow= times by fewin= on the side\n"
+    "where the largest ellipticity is at an end of the window; a\n"
+    "refraction is the\n"
     "thickness-weighted mean Vs or Vp over the layer holding the depth and\n"
     "refrpm= layers either side; an array row is the mean of the cells'\n"
     "predictions. A cell with fewer than mindisp= dispersion rows is\n"
@@ -3086,7 +3430,8 @@ static const char desc_jointvs[] =
     "block-Jacobi one, biased low; sensout= and senskout= the column norm\n"
     "of the weighted Jacobian (floor 1/sensanom=); predout= the prediction\n"
     "and residual of every row; ladderout= the rungs; ckpt= a directory of\n"
-    "rung models. The header carries the weights, the rms (and the rms of\n"
+    "rung models. Side outputs are made when named; see funcout=,\n"
+    "compout=. The header carries the weights, the rms (and the rms of\n"
     "each data type), the objective, whether the pick was selected, and\n"
     "the polish or init= that made the model; stderr the counts, every iteration, rung and pick,\n"
     "and the H/V gate. Runs in the python package (numpy only), the cells\n"
@@ -3096,6 +3441,7 @@ static const char *const usage_jointvs[] = {
     "" GB_CLI_PREFIX "jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] [polish=40] table.rsf vs.rsf",
     "" GB_CLI_PREFIX "jointvs start=start.rsf cells=cells.rsf betalat=3 betaver=30 init=ckpt/rung_3_30.rsf niter=40 tolcost=0 table.rsf vs.rsf",
     "" GB_CLI_PREFIX "jointvs start=start.rsf zsurf=1090 table.rsf column.rsf",
+    "" GB_CLI_PREFIX "jointvs startrule=powerlaw alphav=0.3 zsurf=1090 table.rsf column.rsf",
 };
 static const gb_input inputs_jointvs[] = {
     { "table.rsf", "one", "float",
@@ -3103,11 +3449,13 @@ static const gb_input inputs_jointvs[] = {
 };
 static const gb_example examples_jointvs[] = {
     { "Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used",
-      "" GB_CLI_PREFIX "spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; " GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; " GB_CLI_PREFIX "jointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf 2>/dev/null && grep jointvs_beta_ver vs.rsf",
-      "jointvs_beta_ver=\"1\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 \\\n    mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf\n" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf\n" GB_CLI_PREFIX "jointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 \\\n    quiet=y t.rsf vs.rsf &&\ngrep jointvs_beta_ver vs.rsf",
+      "jointvs_beta_ver=\"1\"", 0,
+      NULL, NULL },
     { "The start column must be said",
-      "" GB_CLI_PREFIX "spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; " GB_CLI_PREFIX "jointvs t.rsf vs.rsf",
-      "jointvs: start= must be given: the start column, Vs in m/s per layer", 1 },
+      "" GB_CLI_PREFIX "spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf\n" GB_CLI_PREFIX "jointvs t.rsf vs.rsf",
+      "jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)", 1,
+      NULL, NULL },
 };
 static const char *const refs_jointvs[] = {
     "Marquardt, D. W., 1963, An algorithm for least-squares estimation of nonlinear parameters: Journal of the Society for Industrial and Applied Mathematics, 11, 431-441, doi:10.1137/0111030.",
@@ -3119,9 +3467,9 @@ static const char *const refs_jointvs[] = {
 
 static const gb_param params_mask[] = {
     { "min", "float", NULL,
-      "lowest value inside, inclusive, in data units", NULL },
+      "lowest value inside, inclusive, in data units", NULL, NULL },
     { "max", "float", NULL,
-      "highest value inside, inclusive, in data units", NULL },
+      "highest value inside, inclusive, in data units", NULL, NULL },
 };
 static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
@@ -3141,96 +3489,106 @@ static const gb_input inputs_mask[] = {
 static const gb_example examples_mask[] = {
     { "One where a value is at least 5, the bound included",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 mag=5 | " GB_CLI_PREFIX "mask min=5 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            1            0            0", 0 },
+      "0:             0            0            1            0            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_math[] = {
     { "result", "string", NULL,
       "the expression; input is the data, x1..x9 the coordinates, "
-      "pi itself", NULL },
+      "pi itself", NULL, NULL },
     { "expr",   "string", NULL,
-      "same as result, the traditional spelling", NULL },
+      "same as result, the traditional spelling", NULL, NULL },
     { "n1",     "int",    NULL,
-      "samples on axis 1 when generating without an input", NULL },
+      "samples on axis 1 when generating without an input", NULL, NULL },
     { "n2",     "int",    "1",
-      "samples on axis 2 when generating without an input", NULL },
+      "samples on axis 2 when generating without an input", NULL, NULL },
     { "n3",     "int",    "1",
-      "samples on axis 3 when generating without an input", NULL },
+      "samples on axis 3 when generating without an input", NULL, NULL },
     { "n4",     "int",    "1",
-      "samples on axis 4 when generating without an input", NULL },
+      "samples on axis 4 when generating without an input", NULL, NULL },
     { "n5",     "int",    "1",
-      "samples on axis 5 when generating without an input", NULL },
+      "samples on axis 5 when generating without an input", NULL, NULL },
     { "n6",     "int",    "1",
-      "samples on axis 6 when generating without an input", NULL },
+      "samples on axis 6 when generating without an input", NULL, NULL },
     { "n7",     "int",    "1",
-      "samples on axis 7 when generating without an input", NULL },
+      "samples on axis 7 when generating without an input", NULL, NULL },
     { "n8",     "int",    "1",
-      "samples on axis 8 when generating without an input", NULL },
+      "samples on axis 8 when generating without an input", NULL, NULL },
     { "n9",     "int",    "1",
-      "samples on axis 9 when generating without an input", NULL },
+      "samples on axis 9 when generating without an input", NULL, NULL },
     { "d1",     "float",  "0.004",
-      "sampling interval on axis 1 when generating", NULL },
+      "sampling interval on axis 1 when generating", NULL, NULL },
     { "d2",     "float",  "0.1",
-      "sampling interval on axis 2 when generating", NULL },
+      "sampling interval on axis 2 when generating", NULL, NULL },
     { "d3",     "float",  "0.1",
-      "sampling interval on axis 3 when generating", NULL },
+      "sampling interval on axis 3 when generating", NULL, NULL },
     { "d4",     "float",  "0.1",
-      "sampling interval on axis 4 when generating", NULL },
+      "sampling interval on axis 4 when generating", NULL, NULL },
     { "d5",     "float",  "0.1",
-      "sampling interval on axis 5 when generating", NULL },
+      "sampling interval on axis 5 when generating", NULL, NULL },
     { "d6",     "float",  "0.1",
-      "sampling interval on axis 6 when generating", NULL },
+      "sampling interval on axis 6 when generating", NULL, NULL },
     { "d7",     "float",  "0.1",
-      "sampling interval on axis 7 when generating", NULL },
+      "sampling interval on axis 7 when generating", NULL, NULL },
     { "d8",     "float",  "0.1",
-      "sampling interval on axis 8 when generating", NULL },
+      "sampling interval on axis 8 when generating", NULL, NULL },
     { "d9",     "float",  "0.1",
-      "sampling interval on axis 9 when generating", NULL },
+      "sampling interval on axis 9 when generating", NULL, NULL },
     { "o1",     "float",  "0",
-      "origin of axis 1 when generating", NULL },
+      "origin of axis 1 when generating", NULL, NULL },
     { "o2",     "float",  "0",
-      "origin of axis 2 when generating", NULL },
+      "origin of axis 2 when generating", NULL, NULL },
     { "o3",     "float",  "0",
-      "origin of axis 3 when generating", NULL },
+      "origin of axis 3 when generating", NULL, NULL },
     { "o4",     "float",  "0",
-      "origin of axis 4 when generating", NULL },
+      "origin of axis 4 when generating", NULL, NULL },
     { "o5",     "float",  "0",
-      "origin of axis 5 when generating", NULL },
+      "origin of axis 5 when generating", NULL, NULL },
     { "o6",     "float",  "0",
-      "origin of axis 6 when generating", NULL },
+      "origin of axis 6 when generating", NULL, NULL },
     { "o7",     "float",  "0",
-      "origin of axis 7 when generating", NULL },
+      "origin of axis 7 when generating", NULL, NULL },
     { "o8",     "float",  "0",
-      "origin of axis 8 when generating", NULL },
+      "origin of axis 8 when generating", NULL, NULL },
     { "o9",     "float",  "0",
-      "origin of axis 9 when generating", NULL },
+      "origin of axis 9 when generating", NULL, NULL },
     { "label1", "string", "Time",
-      "label of axis 1 when generating", NULL },
+      "label of axis 1 when generating", NULL, NULL },
     { "label2", "string", "Distance",
-      "label of axis 2 when generating", NULL },
+      "label of axis 2 when generating", NULL, NULL },
     { "label3", "string", "Distance",
-      "label of axis 3 when generating", NULL },
+      "label of axis 3 when generating", NULL, NULL },
     { "label4", "string", "Distance",
-      "label of axis 4 when generating", NULL },
+      "label of axis 4 when generating", NULL, NULL },
     { "label5", "string", "Distance",
-      "label of axis 5 when generating", NULL },
+      "label of axis 5 when generating", NULL, NULL },
     { "label6", "string", "Distance",
-      "label of axis 6 when generating", NULL },
+      "label of axis 6 when generating", NULL, NULL },
     { "label7", "string", "Distance",
-      "label of axis 7 when generating", NULL },
+      "label of axis 7 when generating", NULL, NULL },
     { "label8", "string", "Distance",
-      "label of axis 8 when generating", NULL },
+      "label of axis 8 when generating", NULL, NULL },
     { "label9", "string", "Distance",
-      "label of axis 9 when generating", NULL },
-    { "unit1",  "string", "s",        "unit of axis 1 when generating", NULL },
-    { "unit2",  "string", "km",       "unit of axis 2 when generating", NULL },
-    { "unit3",  "string", "km",       "unit of axis 3 when generating", NULL },
-    { "unit4",  "string", "km",       "unit of axis 4 when generating", NULL },
-    { "unit5",  "string", "km",       "unit of axis 5 when generating", NULL },
-    { "unit6",  "string", "km",       "unit of axis 6 when generating", NULL },
-    { "unit7",  "string", "km",       "unit of axis 7 when generating", NULL },
-    { "unit8",  "string", "km",       "unit of axis 8 when generating", NULL },
-    { "unit9",  "string", "km",       "unit of axis 9 when generating", NULL },
+      "label of axis 9 when generating", NULL, NULL },
+    { "unit1",  "string", "s",
+      "unit of axis 1 when generating", NULL, NULL },
+    { "unit2",  "string", "km",
+      "unit of axis 2 when generating", NULL, NULL },
+    { "unit3",  "string", "km",
+      "unit of axis 3 when generating", NULL, NULL },
+    { "unit4",  "string", "km",
+      "unit of axis 4 when generating", NULL, NULL },
+    { "unit5",  "string", "km",
+      "unit of axis 5 when generating", NULL, NULL },
+    { "unit6",  "string", "km",
+      "unit of axis 6 when generating", NULL, NULL },
+    { "unit7",  "string", "km",
+      "unit of axis 7 when generating", NULL, NULL },
+    { "unit8",  "string", "km",
+      "unit of axis 8 when generating", NULL, NULL },
+    { "unit9",  "string", "km",
+      "unit of axis 9 when generating", NULL, NULL },
 };
 static const char desc_math[] =
     "Any name in the expression that is not input, x1..x9, or\n"
@@ -3243,8 +3601,13 @@ static const char desc_math[] =
     "\n"
     "Operators + - * / ^ and the functions sin cos tan asin\n"
     "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
-    "ceil. Arithmetic runs in double. Float or double data; run\n"
-    "dd first for anything else. The output is float when every\n"
+    "ceil. Arithmetic runs in double. Float or double data: for\n"
+    "int, short or uchar data, run dd first. Complex data is not\n"
+    "taken, and the refusal says so (\"complex data is not taken,\n"
+    "and " GB_CLI_PREFIX "dd type=float would keep only the real part\"), for\n"
+    "the input and for a bound file: for a power spectrum use\n"
+    "psd, for a conjugate product correlate, each on the real\n"
+    "traces. The output is float when every\n"
     "operand is float and double (native_double) when the input\n"
     "or any bound file is double, so a float64 chain stays float64\n"
     "and a float one writes what it always wrote. With n1= and no\n"
@@ -3265,49 +3628,52 @@ static const gb_input inputs_math[] = {
 static const gb_example examples_math[] = {
     { "Generate a ramp from the coordinate",
       "" GB_CLI_PREFIX "math n1=4 d1=1 result=\"x1*2\" | " GB_CLI_PREFIX "disfil",
-      "0:             0            2            4            6", 0 },
+      "0:             0            2            4            6", 0,
+      NULL, NULL },
     { "Bind a second file to a name",
-      "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math y=y.rsf result=\"input+y\" | " GB_CLI_PREFIX "disfil",
-      "0:             6            6            6", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf\n" GB_CLI_PREFIX "spike n1=3 |\n" GB_CLI_PREFIX "math y=y.rsf result=\"input+y\" |\n" GB_CLI_PREFIX "disfil",
+      "0:             6            6            6", 0,
+      NULL, NULL },
     { "An unbound name is refused, not read from stdin",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math result=\"input+z\"",
-      "math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf", 1 },
+      "math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_membrane[] = {
     { "recs",   "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "stations; must be given", NULL },
+      "stations; must be given", NULL, "in" },
     { "srcs",   "string", NULL,
       "the targets: float, n1 >= 2 (x, y in metres, as noisesrc "
-      "writes them), n2 = targets; must be given", NULL },
+      "writes them), n2 = targets; must be given", NULL, "in" },
     { "ppw",    "float",  "12",
-      "grid steps per slowest wavelength, at least 4", NULL },
+      "grid steps per slowest wavelength, at least 4", NULL, NULL },
     { "hmax",   "float",  "200",
-      "the coarsest grid step, metres", NULL },
+      "the coarsest grid step, metres", NULL, NULL },
     { "margin", "float",  "500",
       "metres of interior beyond the farthest station or target, "
-      "when half= is not given", NULL },
+      "when half= is not given", NULL, NULL },
     { "xc",     "float",  "the middle of the stations' and targets' box",
-      "x of the grid's centre, metres", NULL },
+      "x of the grid's centre, metres", NULL, NULL },
     { "yc",     "float",  "the middle of the stations' and targets' box",
-      "y of the grid's centre, metres", NULL },
+      "y of the grid's centre, metres", NULL, NULL },
     { "half",   "float",  "the farthest station or target from the centre plus margin=",
       "the interior's half width, metres; it must reach every "
-      "station and target", NULL },
+      "station and target", NULL, NULL },
     { "pmlwl",  "float",  "1",
-      "the absorbing layer's thickness in background wavelengths", NULL },
+      "the absorbing layer's thickness in background wavelengths", NULL, NULL },
     { "pmlmin", "int",    "12",
-      "the absorbing layer's least thickness in grid steps", NULL },
+      "the absorbing layer's least thickness in grid steps", NULL, NULL },
     { "rpml",   "float",  "1e-6",
-      "the absorbing layer's nominal reflection, between 0 and 1", NULL },
+      "the absorbing layer's nominal reflection, between 0 and 1", NULL, NULL },
     { "leaf",   "int",    "64",
-      "nodes in a leaf of the nested-dissection order", NULL },
+      "nodes in a leaf of the nested-dissection order", NULL, NULL },
     { "chunk",  "int",    "64",
-      "stations solved together", NULL },
+      "stations solved together", NULL, NULL },
     { "nproc",  "int",    "1",
       "frequencies solved at once, each in its own process with its "
-      "own factor", NULL },
+      "own factor", NULL, NULL },
 };
 static const char desc_membrane[] =
     "The first step of a synthetic noise test\n"
@@ -3353,11 +3719,13 @@ static const gb_input inputs_membrane[] = {
 };
 static const gb_example examples_membrane[] = {
     { "A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf; " GB_CLI_PREFIX "math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 | " GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf; " GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null && " GB_CLI_PREFIX "dd type=float < g.rsf | " GB_CLI_PREFIX "math result='floor(1000*input+0.5)' | " GB_CLI_PREFIX "disfil",
-      "0:            40", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf\n" GB_CLI_PREFIX "math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 |\n" GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf\n" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf &&\n" GB_CLI_PREFIX "dd type=float < g.rsf |\n" GB_CLI_PREFIX "math result='floor(1000*input+0.5)' |\n" GB_CLI_PREFIX "disfil",
+      "0:            40", 0,
+      "scipy", "scipy (pip install scipy, or the sim extra: pip install " GB_NAME "[sim])" },
     { "The stations must be said",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 | " GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf; " GB_CLI_PREFIX "membrane srcs=c.rsf c.rsf g.rsf",
-      "membrane: recs= must be given", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 |\n" GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf\n" GB_CLI_PREFIX "membrane srcs=c.rsf c.rsf g.rsf",
+      "membrane: recs= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_membrane[] = {
     "Tanimoto, T., 1990, Modelling curved surface wave paths: membrane surface wave synthetics: Geophysical Journal International, 102, 89-100, doi:10.1111/j.1365-246X.1990.tb00532.x.",
@@ -3368,28 +3736,28 @@ static const char *const refs_membrane[] = {
 
 static const gb_param params_mutter[] = {
     { "t0",    "float", "0",
-      "the mute time at x = x0, in axis-1 units", NULL },
+      "the mute time at x = x0, in axis-1 units", NULL, NULL },
     { "slope", "float", "0",
       "the line's slope in time per offset unit; v0= says the same "
-      "as a velocity", NULL },
+      "as a velocity", NULL, NULL },
     { "v0",    "float", "none",
       "the line's slope as a velocity, slope = 1/v0; not with "
-      "slope=", NULL },
+      "slope=", NULL, NULL },
     { "x0",    "float", "0",
       "the offset the line is centred on, in axis-2 units; the line "
-      "uses |x - x0|", NULL },
+      "uses |x - x0|", NULL, NULL },
     { "tlen",  "float", "0",
       "linear taper length past the line, in axis-1 units; 0 cuts "
-      "sharp", NULL },
+      "sharp", NULL, NULL },
     { "inner", "bool",  "false",
-      "zero after the line instead of before it", NULL },
+      "zero after the line instead of before it", NULL, NULL },
 };
 static const char desc_mutter[] =
     "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\n"
     "coordinate and x the axis-2 coordinate; v0= is the same line said\n"
     "as a velocity, slope = 1/v0, and the two spellings do not mix.\n"
     "The default zeroes every sample before the line (an outer mute; a\n"
-    "sample exactly on it survives), inner=y zeroes every sample after\n"
+    "sample exactly on it is kept), inner=y zeroes every sample after\n"
     "it. tlen= widens the cut into a linear taper over that much of\n"
     "the time axis, from zero on the line to one tlen past it. A call\n"
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
@@ -3397,7 +3765,13 @@ static const char desc_mutter[] =
     "x0=, slope=, v0=, or tlen= that is nan or inf. The whole input\n"
     "is held in memory. Float or double data; run dd first for\n"
     "anything else. The weights are double either way, and the output\n"
-    "keeps the input's type: double in, double out.\n";
+    "keeps the input's type: double in, double out.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
@@ -3409,10 +3783,12 @@ static const gb_input inputs_mutter[] = {
 static const gb_example examples_mutter[] = {
     { "The line t = x on a constant gather of ones",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 | " GB_CLI_PREFIX "mutter t0=0 slope=1 | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            1            0", 0 },
+      "0:             1            1            1            1            0", 0,
+      NULL, NULL },
     { "A mute with no line is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "mutter",
-      "mutter: no t0=, slope=, or v0= names a mute line", 1 },
+      "mutter: no t0=, slope=, or v0= names a mute line", 1,
+      NULL, NULL },
 };
 static const char *const refs_mutter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (muting).",
@@ -3421,13 +3797,13 @@ static const char *const refs_mutter[] = {
 static const gb_param params_nmo[] = {
     { "v",   "float",  "none",
       "one rms velocity for the whole gather, in offset units per "
-      "time unit", NULL },
+      "time unit", NULL, NULL },
     { "vel", "string", "none",
       "a velocity file: one trace of rms velocity on the input's "
-      "exact time axis", NULL },
+      "exact time axis", NULL, "in" },
     { "str", "float",  "0",
       "stretch mute: zero a sample whose input time exceeds str "
-      "times its output time; above 1, or 0 for none", NULL },
+      "times its output time; above 1, or 0 for none", NULL, NULL },
 };
 static const char desc_nmo[] =
     "Each sample of the output is read from its hyperbola: at\n"
@@ -3446,25 +3822,35 @@ static const char desc_nmo[] =
     "1, and 0 (the default) mutes nothing. The time axis must start at\n"
     "or after zero, the offset axis must exist, and every velocity\n"
     "must be positive. The whole input is held in memory, and the\n"
-    "output beside it. Float data only; run dd first for anything\n"
-    "else.\n";
+    "output beside it. Float or double data, the gather and vel=\n"
+    "alike; run dd first for anything else. The moveout is double\n"
+    "either way; the output is double when the gather or vel= is, and\n"
+    "float, as it always was, when both are float.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_nmo[] = {
     "" GB_CLI_PREFIX "nmo v=... [str=...] gather.rsf out.rsf",
     "" GB_CLI_PREFIX "nmo vel=vrms.rsf < gather.rsf > flat.rsf",
 };
 static const gb_input inputs_nmo[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
-    { "vel=vrms.rsf", "one or none", "float",
+    { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
 };
 static const gb_example examples_nmo[] = {
-    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "nmo v=1 | " GB_CLI_PREFIX "disfil",
-      "10:    0.47213596            1   0.34314576            0            0", 0 },
+    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |\n" GB_CLI_PREFIX "nmo v=1 |\n" GB_CLI_PREFIX "disfil",
+      "10:    0.47213596            1   0.34314576            0            0", 0,
+      NULL, NULL },
     { "A gather with no velocity is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "nmo",
-      "nmo: no v= or vel= names a velocity", 1 },
+      "nmo: no v= or vel= names a velocity", 1,
+      NULL, NULL },
 };
 static const char *const refs_nmo[] = {
     "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86, doi:10.1190/1.1438126.",
@@ -3476,15 +3862,17 @@ static const gb_param params_noise[] = {
     { "seed",  "int",   "0",
       "random seed; the same seed always makes the same noise, and "
       "with no seed= given it is 0 every run: two runs without a "
-      "seed are identical, so give each realisation its own seed", NULL },
-    { "type",  "enum",  "normal", "normal or uniform", "normal,uniform" },
+      "seed are identical, so give each realisation its own seed", NULL, NULL },
+    { "type",  "enum",  "normal",
+      "normal or uniform", "normal,uniform", NULL },
     { "var",   "float", "1",
-      "variance of the normal noise, in squared data units", NULL },
+      "variance of the normal noise, in squared data units", NULL, NULL },
     { "range", "float", "1",
-      "half-width of the uniform noise, in data units", NULL },
-    { "mean",  "float", "0",      "mean of the noise, in data units", NULL },
+      "half-width of the uniform noise, in data units", NULL, NULL },
+    { "mean",  "float", "0",
+      "mean of the noise, in data units", NULL, NULL },
     { "rep",   "bool",  "false",
-      "replace the data instead of adding to it", NULL },
+      "replace the data instead of adding to it", NULL, NULL },
 };
 static const char desc_noise[] =
     "Deterministic by construction: runs repeat exactly, and\n"
@@ -3511,7 +3899,8 @@ static const gb_input inputs_noise[] = {
 static const gb_example examples_noise[] = {
     { "Noise is repeatable: the same seed, the same rms",
       "" GB_CLI_PREFIX "spike n1=1000 mag=0 | " GB_CLI_PREFIX "noise seed=7 var=0.01 | " GB_CLI_PREFIX "attr want=rms",
-      "0.09750341", 0 },
+      "0.09750341", 0,
+      NULL, NULL },
 };
 static const char *const refs_noise[] = {
     "Marsaglia, G., and Bray, T. A., 1964, A convenient method for generating normal variables: SIAM Review, 6, 260-264, doi:10.1137/1006063.",
@@ -3521,32 +3910,32 @@ static const char *const refs_noise[] = {
 static const gb_param params_noisecorr[] = {
     { "srcs",   "string", NULL,
       "the target table membrane was given: float, n1 >= 3 (x, y, "
-      "group), n2 = the input's targets; must be given", NULL },
+      "group), n2 = the input's targets; must be given", NULL, "in" },
     { "seed",   "int",    "1",
       "the group of annulus sources summed; also seeds the cross "
-      "terms", NULL },
+      "terms", NULL, NULL },
     { "pow1",   "float",  "0",
       "the local source's power at and below f1=, relative to the "
-      "annulus total", NULL },
+      "annulus total", NULL, NULL },
     { "pow2",   "float",  "pow1",
-      "the local source's power at and above f2=", NULL },
+      "the local source's power at and above f2=", NULL, NULL },
     { "f1",     "float",  "the first frequency",
-      "Hz; below it the local power is pow1=", NULL },
+      "Hz; below it the local power is pow1=", NULL, NULL },
     { "f2",     "float",  "the last frequency",
-      "Hz; above it the local power is pow2=", NULL },
+      "Hz; above it the local power is pow2=", NULL, NULL },
     { "nstack", "int",    "0",
       "K, the spectral estimates the stack holds; 0 makes the "
-      "sources exactly uncorrelated", NULL },
+      "sources exactly uncorrelated", NULL, NULL },
     { "seedph", "int",    "2000",
-      "added to the seed to seed the cross terms' generator", NULL },
+      "added to the seed to seed the cross terms' generator", NULL, NULL },
     { "ntaper", "int",    "2",
-      "frequencies tapered by a cosine at each end", NULL },
+      "frequencies tapered by a cosine at each end", NULL, NULL },
     { "maxlag", "float",  "half the period of the frequency step",
-      "the largest lag written, seconds", NULL },
+      "the largest lag written, seconds", NULL, NULL },
     { "dt",     "float",  "a quarter period of the highest frequency",
-      "the lag step, seconds", NULL },
+      "the lag step, seconds", NULL, NULL },
     { "chunk",  "int",    "64",
-      "masters summed to lags at once", NULL },
+      "masters summed to lags at once", NULL, NULL },
 };
 static const char desc_noisecorr[] =
     "The second step of a synthetic noise test\n"
@@ -3569,7 +3958,7 @@ static const char desc_noisecorr[] =
     "tapered by a cosine over the first and last ntaper= frequencies and\n"
     "summed to lags from -maxlag= to maxlag= seconds every dt=, 2 df\n"
     "times the real part of the sum of coherency times exp(2 pi i f t).\n"
-    "Energy that reaches the master later lands at positive lag, as xcorr\n"
+    "Energy that reaches the master later is at positive lag, as xcorr\n"
     "puts it, so a wave from the master to the receiver is at negative\n"
     "lag. Output: float, lag on axis 1 (seconds), receivers on axis 2,\n"
     "masters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;\n"
@@ -3586,14 +3975,17 @@ static const gb_input inputs_noisecorr[] = {
 };
 static const gb_example examples_noisecorr[] = {
     { "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf; " GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf 2>/dev/null; " GB_CLI_PREFIX "math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 result=1000 > c.rsf; " GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null; " GB_CLI_PREFIX "noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 f1=10 < cc.rsf | " GB_CLI_PREFIX "math result='floor(1000*input+0.5)' | " GB_CLI_PREFIX "disfil",
-      "0:          1600", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf\n" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf\n" GB_CLI_PREFIX "math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 \\\n    result=1000 > c.rsf\n" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf\n" GB_CLI_PREFIX "noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf &&\n" GB_CLI_PREFIX "window n1=1 f1=10 < cc.rsf |\n" GB_CLI_PREFIX "math result='floor(1000*input+0.5)' |\n" GB_CLI_PREFIX "disfil",
+      "0:          1600", 0,
+      "scipy", "scipy (pip install scipy, or the sim extra: pip install " GB_NAME "[sim])" },
     { "The source table must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 n3=4 > g.rsf; " GB_CLI_PREFIX "noisecorr g.rsf c.rsf",
-      "noisecorr: srcs= must be given", 1 },
+      "noisecorr: srcs= must be given", 1,
+      NULL, NULL },
     { "A real volume is not a membrane output",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 n3=4 > g.rsf; " GB_CLI_PREFIX "noisecorr srcs=g.rsf g.rsf c.rsf",
-      "noisecorr: the input must be what membrane writes: complex, stations on axis 1, targets on axis 2, frequency on axis 3", 1 },
+      "noisecorr: the input must be what membrane writes: complex, stations on axis 1, targets on axis 2, frequency on axis 3", 1,
+      NULL, NULL },
 };
 static const char *const refs_noisecorr[] = {
     "Snieder, R., 2004, Extracting the Green's function from the correlation of coda waves: A derivation based on stationary phase: Physical Review E, 69, 046610, doi:10.1103/PhysRevE.69.046610.",
@@ -3602,24 +3994,24 @@ static const char *const refs_noisecorr[] = {
 
 static const gb_param params_noisesrc[] = {
     { "x0",      "float",  "none",
-      "x of the annulus's centre, metres; must be given", NULL },
+      "x of the annulus's centre, metres; must be given", NULL, NULL },
     { "y0",      "float",  "none",
-      "y of the annulus's centre, metres; must be given", NULL },
+      "y of the annulus's centre, metres; must be given", NULL, NULL },
     { "r1",      "float",  "none",
       "the annulus's inner radius, metres, at least 0; must be "
-      "given", NULL },
+      "given", NULL, NULL },
     { "r2",      "float",  "none",
-      "the annulus's outer radius, metres, above r1=; must be given", NULL },
-    { "nsrc",    "int",    "1000", "sources per seed", NULL },
+      "the annulus's outer radius, metres, above r1=; must be given", NULL, NULL },
+    { "nsrc",    "int",    "1000", "sources per seed", NULL, NULL },
     { "seeds",   "string", "1",
       "the seeds, integers of at least 1 separated by commas; each "
-      "is its sources' group", NULL },
+      "is its sources' group", NULL, NULL },
     { "seedpos", "int",    "1000",
-      "added to each seed to seed its generator", NULL },
+      "added to each seed to seed its generator", NULL, NULL },
     { "xloc",    "float",  "off",
-      "x of the local source, metres, with yloc=", NULL },
+      "x of the local source, metres, with yloc=", NULL, NULL },
     { "yloc",    "float",  "off",
-      "y of the local source, metres, with xloc=", NULL },
+      "y of the local source, metres, with xloc=", NULL, NULL },
 };
 static const char desc_noisesrc[] =
     "The sources of a synthetic noise field\n"
@@ -3645,34 +4037,36 @@ static const gb_input inputs_noisesrc[] = {
 };
 static const gb_example examples_noisesrc[] = {
     { "Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0",
-      "" GB_CLI_PREFIX "noisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf 2>/dev/null && " GB_CLI_PREFIX "window f2=2 < srcs.rsf | " GB_CLI_PREFIX "disfil",
-      "0:           100          500            0", 0 },
+      "" GB_CLI_PREFIX "noisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf &&\n" GB_CLI_PREFIX "window f2=2 < srcs.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:           100          500            0", 0,
+      NULL, NULL },
     { "The annulus must be said",
       "" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r2=1000 out=srcs.rsf",
-      "noisesrc: r1= must be given", 1 },
+      "noisesrc: r1= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_offgather[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, "in" },
     { "doff",     "float",  "the 10th percentile of the distances",
-      "the offset bin width, metres", NULL },
+      "the offset bin width, metres", NULL, NULL },
     { "maxoff",   "float",  "the largest distance",
-      "the largest offset kept, metres", NULL },
+      "the largest offset kept, metres", NULL, NULL },
     { "maxgap",   "int",    "0",
       "the longest run of empty bins interpolated across, between "
-      "filled ones; 0 fills none", NULL },
+      "filled ones; 0 fills none", NULL, NULL },
     { "minfold",  "int",    "1",
-      "a stacked trace with a smaller fold is zeroed", NULL },
+      "a stacked trace with a smaller fold is zeroed", NULL, NULL },
     { "norm",     "bool",   "false",
-      "divide every gathered trace by its own rms", NULL },
+      "divide every gathered trace by its own rms", NULL, NULL },
     { "foldout",  "string", NULL,
-      "where to write the fold: float, n1 = receivers, n2 = bins", NULL },
+      "where to write the fold: float, n1 = receivers, n2 = bins", NULL, "out" },
     { "stackout", "string", NULL,
       "where to write the gather summed over the receivers with a "
       "nonzero fold in each bin, over their count: lag, bins, "
-      "blocks", NULL },
+      "blocks", NULL, "out" },
 };
 static const char desc_offgather[] =
     "The correlation post-processing of docs/specs/chain-tools-v1.md\n"
@@ -3684,7 +4078,7 @@ static const char desc_offgather[] =
     "width (default the 10th percentile of the nonzero distances, said\n"
     "on stderr), maxoff= the largest offset kept (default the largest\n"
     "distance, the bins reaching the one maxoff rounds to); a pair\n"
-    "lands in bin round(offset/doff). For every\n"
+    "goes to bin round(offset/doff). For every\n"
     "receiver and bin the output trace is the mean over the masters in\n"
     "that bin and the fold is their count; a trace with fold below\n"
     "minfold= is zeroed with its fold; then, along each receiver's\n"
@@ -3710,11 +4104,13 @@ static const gb_input inputs_offgather[] = {
 };
 static const gb_example examples_offgather[] = {
     { "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 | " GB_CLI_PREFIX "offgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf && " GB_CLI_PREFIX "disfil fold.rsf",
-      "0:             1            1            1            1", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 |\n" GB_CLI_PREFIX "offgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf &&\n" GB_CLI_PREFIX "disfil fold.rsf",
+      "0:             1            1            1            1", 0,
+      NULL, NULL },
     { "The coordinates must be named",
       "" GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 | " GB_CLI_PREFIX "offgather doff=100",
-      "offgather: recs= must be given, the station coordinates", 1 },
+      "offgather: recs= must be given, the station coordinates", 1,
+      NULL, NULL },
 };
 static const char *const refs_offgather[] = {
     "Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249 (virtual-shot and offset gathers in practice).",
@@ -3722,50 +4118,50 @@ static const char *const refs_offgather[] = {
 
 static const gb_param params_pad[] = {
     { "beg1",  "int", "0",
-      "zeros before axis 1; the origin moves with them", NULL },
+      "zeros before axis 1; the origin moves with them", NULL, NULL },
     { "beg2",  "int", "0",
-      "zeros before axis 2; the origin moves with them", NULL },
+      "zeros before axis 2; the origin moves with them", NULL, NULL },
     { "beg3",  "int", "0",
-      "zeros before axis 3; the origin moves with them", NULL },
+      "zeros before axis 3; the origin moves with them", NULL, NULL },
     { "beg4",  "int", "0",
-      "zeros before axis 4; the origin moves with them", NULL },
+      "zeros before axis 4; the origin moves with them", NULL, NULL },
     { "beg5",  "int", "0",
-      "zeros before axis 5; the origin moves with them", NULL },
+      "zeros before axis 5; the origin moves with them", NULL, NULL },
     { "beg6",  "int", "0",
-      "zeros before axis 6; the origin moves with them", NULL },
+      "zeros before axis 6; the origin moves with them", NULL, NULL },
     { "beg7",  "int", "0",
-      "zeros before axis 7; the origin moves with them", NULL },
+      "zeros before axis 7; the origin moves with them", NULL, NULL },
     { "beg8",  "int", "0",
-      "zeros before axis 8; the origin moves with them", NULL },
+      "zeros before axis 8; the origin moves with them", NULL, NULL },
     { "beg9",  "int", "0",
-      "zeros before axis 9; the origin moves with them", NULL },
-    { "end1",  "int", "0",         "zeros after axis 1", NULL },
-    { "end2",  "int", "0",         "zeros after axis 2", NULL },
-    { "end3",  "int", "0",         "zeros after axis 3", NULL },
-    { "end4",  "int", "0",         "zeros after axis 4", NULL },
-    { "end5",  "int", "0",         "zeros after axis 5", NULL },
-    { "end6",  "int", "0",         "zeros after axis 6", NULL },
-    { "end7",  "int", "0",         "zeros after axis 7", NULL },
-    { "end8",  "int", "0",         "zeros after axis 8", NULL },
-    { "end9",  "int", "0",         "zeros after axis 9", NULL },
+      "zeros before axis 9; the origin moves with them", NULL, NULL },
+    { "end1",  "int", "0",         "zeros after axis 1", NULL, NULL },
+    { "end2",  "int", "0",         "zeros after axis 2", NULL, NULL },
+    { "end3",  "int", "0",         "zeros after axis 3", NULL, NULL },
+    { "end4",  "int", "0",         "zeros after axis 4", NULL, NULL },
+    { "end5",  "int", "0",         "zeros after axis 5", NULL, NULL },
+    { "end6",  "int", "0",         "zeros after axis 6", NULL, NULL },
+    { "end7",  "int", "0",         "zeros after axis 7", NULL, NULL },
+    { "end8",  "int", "0",         "zeros after axis 8", NULL, NULL },
+    { "end9",  "int", "0",         "zeros after axis 9", NULL, NULL },
     { "n1out", "int", "beg+n+end",
-      "total samples on axis 1; sets end1 when that is not given", NULL },
+      "total samples on axis 1; sets end1 when that is not given", NULL, NULL },
     { "n2out", "int", "beg+n+end",
-      "total samples on axis 2; sets end2 when that is not given", NULL },
+      "total samples on axis 2; sets end2 when that is not given", NULL, NULL },
     { "n3out", "int", "beg+n+end",
-      "total samples on axis 3; sets end3 when that is not given", NULL },
+      "total samples on axis 3; sets end3 when that is not given", NULL, NULL },
     { "n4out", "int", "beg+n+end",
-      "total samples on axis 4; sets end4 when that is not given", NULL },
+      "total samples on axis 4; sets end4 when that is not given", NULL, NULL },
     { "n5out", "int", "beg+n+end",
-      "total samples on axis 5; sets end5 when that is not given", NULL },
+      "total samples on axis 5; sets end5 when that is not given", NULL, NULL },
     { "n6out", "int", "beg+n+end",
-      "total samples on axis 6; sets end6 when that is not given", NULL },
+      "total samples on axis 6; sets end6 when that is not given", NULL, NULL },
     { "n7out", "int", "beg+n+end",
-      "total samples on axis 7; sets end7 when that is not given", NULL },
+      "total samples on axis 7; sets end7 when that is not given", NULL, NULL },
     { "n8out", "int", "beg+n+end",
-      "total samples on axis 8; sets end8 when that is not given", NULL },
+      "total samples on axis 8; sets end8 when that is not given", NULL, NULL },
     { "n9out", "int", "beg+n+end",
-      "total samples on axis 9; sets end9 when that is not given", NULL },
+      "total samples on axis 9; sets end9 when that is not given", NULL, NULL },
 };
 static const char desc_pad[] =
     "Padding never removes anything: an n#out smaller than what\n"
@@ -3782,45 +4178,54 @@ static const gb_input inputs_pad[] = {
 static const gb_example examples_pad[] = {
     { "Pad one zero before and two after",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pad beg1=1 end1=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            1            1            0", 0 },
+      "0:             0            1            1            1            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_pairasym[] = {
     { "recs",   "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, "in" },
     { "block",  "string", NULL,
-      "the block measured, by name from xcorr_blocks= (default ZZ) "
-      "or by index (default 0)", NULL },
+      "the block measured, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a volume whose "
+      "xcorr_blocks= holds another count of names than it has "
+      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
     { "flo",    "float",  "none",
-      "the band's low corner, Hz; must be given", NULL },
+      "the band's low corner, Hz; must be given", NULL, NULL },
     { "fhi",    "float",  "none",
       "the band's high corner, Hz, below the Nyquist frequency; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vlo",    "float",  "none",
       "the slow edge of the window, m/s: the window ends at d/vlo; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "vhi",    "float",  "none",
       "the fast edge of the window, m/s: the window starts at "
-      "d/vhi; must be given", NULL },
+      "d/vhi; must be given", NULL, NULL },
     { "taper",  "float",  "0.1",
       "each corner's raised-cosine flank as a fraction of the "
-      "corner frequency, between 0 and 1", NULL },
-    { "dmin",   "float",  "0",        "the shortest pair kept, metres", NULL },
-    { "dmax",   "float",  "no limit", "the longest pair kept, metres", NULL },
+      "corner frequency, between 0 and 1", NULL, NULL },
+    { "dmin",   "float",  "0",
+      "the shortest pair kept, metres", NULL, NULL },
+    { "dmax",   "float",  "no limit",
+      "the longest pair kept, metres", NULL, NULL },
     { "guard",  "float",  "2",
       "seconds beyond the window's slow edge before the noise of "
-      "the ratio begins", NULL },
+      "the ratio begins", NULL, NULL },
     { "nnoise", "int",    "10",
       "the fewest noise samples for a ratio; fewer write a ratio of "
-      "zero", NULL },
+      "zero", NULL, NULL },
 };
 static const char desc_pairasym[] =
     "The first step of locating a noise source from the correlations\n"
     "themselves (docs/specs/source-location-v1.md). The input is what\n"
     "xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\n"
     "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
-    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "(n3 = n2), block= by name (default ZZ, or the only block) or by\n"
     "index; recs= is the station coordinates as xcorr takes them (n1 = 2,\n"
     "x and y in metres). Per pair, master m and receiver r above it at\n"
     "distance d between dmin= and dmax=, the correlation is band passed\n"
@@ -3851,7 +4256,10 @@ static const char desc_pairasym[] =
     "median asymmetry and apparent velocity. Runs in the python package\n"
     "(numpy only), a master at a time, with a progress line on a\n"
     "terminal; the output is a named file. Real data (float, double or\n"
-    "int); complex is refused.\n";
+    "int); complex is refused. A double volume gives a double table\n"
+    "(native_double), computed in double throughout; any other gives\n"
+    "float, as before. recs=, a table of the stations, does not decide\n"
+    "the type.\n";
 static const char *const usage_pairasym[] = {
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=... fhi=... vlo=... vhi=... [block=ZZ] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] c.rsf table.rsf",
     "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=1.2 fhi=2 vlo=250 vhi=3000 out=table.rsf < c.rsf",
@@ -3862,11 +4270,13 @@ static const gb_input inputs_pairasym[] = {
 };
 static const gb_example examples_pairasym[] = {
     { "Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | " GB_CLI_PREFIX "pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out=table.rsf 2>/dev/null && " GB_CLI_PREFIX "window f1=4 n1=2 < table.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 \\\n    out=table.rsf &&\n" GB_CLI_PREFIX "window f1=4 n1=2 < table.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1         1000", 0,
+      NULL, NULL },
     { "The band must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | " GB_CLI_PREFIX "pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf",
-      "pairasym: flo= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 |\n" GB_CLI_PREFIX "pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf",
+      "pairasym: flo= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_pairasym[] = {
     "Stehly, L., Campillo, M., and Shapiro, N. M., 2006, A study of the seismic noise from its long-range correlation properties: Journal of Geophysical Research, 111, B10306, doi:10.1029/2005JB004237.",
@@ -3876,59 +4286,67 @@ static const char *const refs_pairasym[] = {
 static const gb_param params_pickdisp[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
+      "receivers; must be given", NULL, "in" },
     { "ref",      "string", NULL,
-      "the reference curve: float, n1 = 2 (frequency Hz, velocity "
-      "m/s), n2 = points; must be given, every velocity positive", NULL },
+      "the reference curve: float or double, n1 = 2 (frequency Hz, "
+      "velocity m/s), n2 = points, as pickpanel refout= writes it; "
+      "or one axis with unit1=Hz, a velocity per frequency bin (bin "
+      "k at o1 + k d1), the curve pickpanel writes, where a bin of "
+      "zero is outside the curve and is left out and counted on "
+      "stderr; a point or bin whose frequency or velocity is not "
+      "finite is left out and counted on stderr too; one axis with "
+      "another unit or none is refused, since it cannot be told "
+      "from pairs written in a row; must be given, every velocity "
+      "positive", NULL, "in" },
     { "fmin",     "float",  "none",
-      "the lowest frequency picked, Hz; must be given and positive", NULL },
+      "the lowest frequency picked, Hz; must be given and positive", NULL, NULL },
     { "fmax",     "float",  "none",
-      "the highest frequency picked, Hz; must be given", NULL },
+      "the highest frequency picked, Hz; must be given", NULL, NULL },
     { "vmin",     "float",  "none",
-      "the lowest phase velocity searched, m/s; must be given", NULL },
+      "the lowest phase velocity searched, m/s; must be given", NULL, NULL },
     { "vmax",     "float",  "none",
-      "the highest phase velocity searched, m/s; must be given", NULL },
+      "the highest phase velocity searched, m/s; must be given", NULL, NULL },
     { "df",       "float",  "the transform's bin",
-      "the output frequency step, Hz", NULL },
+      "the output frequency step, Hz", NULL, NULL },
     { "dmin",     "float",  "0",
-      "the shortest pair distance kept, metres", NULL },
+      "the shortest pair distance kept, metres", NULL, NULL },
     { "minlam",   "float",  "0",
       "the shortest pair distance kept at each frequency, in "
       "wavelengths of the reference curve; fractions allowed, 0 is "
-      "off", NULL },
+      "off", NULL, NULL },
     { "minlam2",  "float",  "minlam",
       "the same gate for the tier 2 fallback, usually looser since "
-      "the Bessel picture holds below a wavelength", NULL },
+      "the Bessel picture holds below a wavelength", NULL, NULL },
     { "dmax",     "float",  "unbounded",
-      "the longest pair distance kept, metres", NULL },
+      "the longest pair distance kept, metres", NULL, NULL },
     { "vfmin",    "float",  "vmin",
       "the velocity filter's lowest velocity for the zero-crossing "
-      "trace, m/s", NULL },
+      "trace, m/s", NULL, NULL },
     { "vfmax",    "float",  "vmax",
       "the velocity filter's highest velocity, and the zero-lag "
-      "mute's, m/s", NULL },
+      "mute's, m/s", NULL, NULL },
     { "pad",      "int",    "n1",
       "transform length; longer zero-pads for a finer frequency "
-      "axis", NULL },
+      "axis", NULL, NULL },
     { "nv",       "int",    "300",
-      "velocity samples of the per-pair image", NULL },
+      "velocity samples of the per-pair image", NULL, NULL },
     { "sigma",    "float",  "500",
       "the proximity width's cap, m/s; the width is half the local "
-      "cycle jump within sigmin= and sigma=", NULL },
+      "cycle jump within sigmin= and sigma=", NULL, NULL },
     { "sigmin",   "float",  "50",
       "the proximity width's floor, m/s, never above the local "
       "cycle jump; where a cycle is narrower than this the next "
       "alias falls inside the width and the column is refused, so "
-      "lower it only for a reference that close", NULL },
+      "lower it only for a reference that close", NULL, NULL },
     { "jump",     "float",  "0.65",
       "a pick further than this many widths from the last is "
-      "skipped", NULL },
+      "skipped", NULL, NULL },
     { "amin",     "float",  "0.25",
       "a column's local maxima below this fraction of its maximum "
-      "are ignored", NULL },
+      "are ignored", NULL, NULL },
     { "mute",     "float",  "0.2",
       "the zero-lag mute's cosine roll-on, as a fraction of the "
-      "mute length", NULL },
+      "mute length", NULL, NULL },
     { "kernel",   "enum",   "j0",
       "the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; "
       "dj1, J0 - J2, for RR and TT, the form of their Love and "
@@ -3941,24 +4359,34 @@ static const gb_param params_pickdisp[] = {
       "xcorr_blocks= must match its kernel: ZR and RZ (J1) are "
       "refused, their sign following the Rayleigh wave's "
       "ellipticity, which both tiers need, and RT, TR, ZT and TZ "
-      "vanish in a diffuse field; a block given by index is the "
-      "user's to match. The curves' header records pickdisp_kernel=", "j0,dj1" },
+      "vanish in a diffuse field; a block given by index meets the "
+      "rule of its name in the list, and one the list does not name "
+      "(self, an unrotated block, or no list) is the user's to "
+      "match. The curves' header records pickdisp_kernel=", "j0,dj1", NULL },
     { "tier",     "enum",   "auto",
       "auto follows the ridge and falls back to the kernel-density "
-      "picker; 1 or 2 forces one", "auto,1,2" },
+      "picker; 1 or 2 forces one", "auto,1,2", NULL },
     { "xstep",    "float",  "0.05",
       "tier 2: the smallest x-step of the schedule, in "
-      "zero-crossing spacings", NULL },
+      "zero-crossing spacings", NULL, NULL },
     { "nstep",    "int",    "6",
-      "tier 2: steps in the geometric x-step schedule", NULL },
+      "tier 2: steps in the geometric x-step schedule", NULL, NULL },
     { "maxiter",  "int",    "4",
       "tier 2: refinement passes with the reference blended toward "
-      "the picks", NULL },
+      "the picks", NULL, NULL },
     { "minpicks", "int",    "4",
-      "a pair with fewer picks is dropped", NULL },
+      "a pair with fewer picks is dropped", NULL, NULL },
     { "block",    "string", NULL,
-      "the block picked, by name from xcorr_blocks= (default ZZ) or "
-      "by index (default 0)", NULL },
+      "the block picked, by name from xcorr_blocks= or by index; "
+      "when it is not given, ZZ where the list names it, the only "
+      "block of a volume of one block (xcorr names the block of one "
+      "component self), or block 0 where the volume has no list; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a block given by index, "
+      "or read as the only block, meets the kernel of its name in "
+      "the list; a volume whose xcorr_blocks= holds another count "
+      "of names than it has blocks, as a window of axis 4 leaves, "
+      "is refused", NULL, NULL },
     { "qout",     "string", NULL,
       "the quality of every pick, on the curves' axes, zero where "
       "there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 "
@@ -3966,7 +4394,7 @@ static const gb_param params_pickdisp[] = {
       "4/T of the pick, T the folded trace's length, v_k the pick "
       "moved along ref='s shape, near one on a ridge and 1/9 for "
       "noise; tier 2: the kernel-density amplitude; the two are not "
-      "comparable, so read tierout= alongside", NULL },
+      "comparable, so read tierout= alongside", NULL, "out" },
     { "qfloor",   "float",  "off",
       "drop a tier 1 pair whose mean quality over its picks (qout=) "
       "is under this, named on stderr, without trying the fallback "
@@ -3974,7 +4402,7 @@ static const gb_param params_pickdisp[] = {
       "synthetics of docs/design/critic-review-2026-09-26.md, "
       "noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 "
       "and above, which is guidance for choosing one, not a value "
-      "to copy", NULL },
+      "to copy", NULL, NULL },
     { "repick",   "bool",   "false",
       "re-pick a tier 1 column more than half a cycle from ref= on "
       "the reference's branch, held to jump= against it, and move a "
@@ -3983,15 +4411,15 @@ static const gb_param params_pickdisp[] = {
       "picks; stderr counts both. Only for a reference within half "
       "a cycle of the pair's true curve, as one picked from these "
       "data can be; a poorer one pulls correct picks onto its own "
-      "branch, so it is off by default", NULL },
+      "branch, so it is off by default", NULL, NULL },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
-      "for the fallback, one value per pair", NULL },
+      "for the fallback, one value per pair", NULL, "out" },
     { "pairout",  "string", NULL,
-      "where to write the pair geometry: float, n1 = 6, n2 = pairs", NULL },
+      "where to write the pair geometry: float, n1 = 6, n2 = pairs", NULL, "out" },
     { "zcout",    "string", NULL,
       "where to write the zero crossings and branches: float, n1 = "
-      "4, n2 = crossings", NULL },
+      "4, n2 = crossings", NULL, "out" },
 };
 static const char desc_pickdisp[] =
     "Two-station picking, docs/specs/two-station-v1.md: tier 1 is the\n"
@@ -4003,13 +4431,13 @@ static const char desc_pickdisp[] =
     "falls back; tier=1 and tier=2 force one. The input\n"
     "is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers\n"
     "on axis 2, masters on axis 3, blocks on axis 4; v1 needs every\n"
-    "station as a master (n3 = n2) and takes block= by the name in\n"
-    "xcorr_blocks= (default ZZ) or by index, with kernel= (ADR\n"
+    "station as a master (n3 = n2) and takes block= by name (default\n"
+    "ZZ, or the only block) or by index, with kernel= (ADR\n"
     "0072). recs= is the station\n"
     "coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\n"
     "is a reference dispersion curve, n1 = 2 (frequency in Hz, phase\n"
-    "velocity in m/s), n2 = points, and must be given: pickpanel on a\n"
-    "dispersion panel of the virtual-shot gather makes one. There is\n"
+    "velocity in m/s), n2 = points, and must be given: pickpanel\n"
+    "writes one from a dispersion panel (examples). There is\n"
     "no default on purpose. A two-station phase measurement is\n"
     "ambiguous by whole cycles and the reference is what chooses the\n"
     "branch, so a reference from the wrong setting does not fail\n"
@@ -4074,11 +4502,29 @@ static const gb_input inputs_pickdisp[] = {
 };
 static const gb_example examples_pickdisp[] = {
     { "A pulse one second out at one kilometre: one pair kept, its geometry written",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | " GB_CLI_PREFIX "bandpass fhi=8 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil pairs.rsf",
-      "0:             0            1            0            0         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 \\\n    out=curves.rsf pairout=pairs.rsf &&\n" GB_CLI_PREFIX "disfil pairs.rsf",
+      "0:             0            1            0            0         1000", 0,
+      NULL, NULL },
+    { "The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out and counted",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \\\n    result=\"exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.2 > curve.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \\\n    df=1 out=curves.rsf pairout=pairs.rsf &&\n" GB_CLI_PREFIX "disfil pairs.rsf",
+      "0:             0            1            0            0         1000", 0,
+      NULL, NULL },
+    { "One axis that is not in Hz cannot be told from pairs written in a row, and is refused",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=20 d1=0.25 o1=1 result=\"900+20*x1\" > curve.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=curve.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \\\n    out=curves.rsf",
+      "pickdisp: ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), n2 >= 2 points, or one axis of a velocity per frequency bin, unit1=Hz; ref=curve.rsf has one axis of 20 values and unit1=s, so give it unit1=Hz with put if o1 and d1 place its bins in Hz", 1,
+      NULL, NULL },
+    { "The pairs pickpanel refout= writes from a panel, its bins past qmin= left out, taken as ref=",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "math n1=28 d1=0.25 o1=0.5 n2=76 d2=20 o2=500 \\\n    result=\"exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.2 refout=ref.rsf > curve.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "bandpass fhi=8 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \\\n    df=1 out=curves.rsf pairout=pairs.rsf &&\n" GB_CLI_PREFIX "disfil pairs.rsf",
+      "0:             0            1            0            0         1000", 0,
+      NULL, NULL },
     { "The reference curve must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
-      "pickdisp: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
+      "pickdisp: ref= must be given", 1,
+      NULL, NULL },
+    { "A block given by index meets the kernel of its name",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 |\n" GB_CLI_PREFIX "put xcorr_blocks=ZZ,RR |\n" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 \\\n    block=1 out=curves.rsf",
+      "pickdisp: block 1 (RR) reads with kernel=dj1, not kernel=j0", 1,
+      NULL, NULL },
 };
 static const char *const refs_pickdisp[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
@@ -4095,116 +4541,119 @@ static const gb_param params_pickheatmap[] = {
       "the pair table: float, n1 = 6 (master, receiver, master x, "
       "y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in "
       "km, the program's pairs=), n2 = the dots' pairs; must be "
-      "given", NULL },
+      "given", NULL, "in" },
     { "curves",   "string", NULL,
       "the diagonal-offset curves the reference is seeded from, as "
-      "the maintainer's Mbessel_disp.c writes out=: complex (f in "
-      "Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = "
-      "pairs; this or ref= must be given", NULL },
+      "zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 "
+      "= the dots' branches, n2 = offsets, n3 = pairs; this or ref= "
+      "must be given", NULL, "in" },
     { "ref",      "string", NULL,
       "a reference curve: float, frequency on axis 1; n2 = 1 the "
       "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
       "rows (an HVSR envelope's median and 95th percentile) blended "
       "by p95wt=; m/s, or km/s when its largest value is below 50, "
-      "which stderr says", NULL },
+      "which stderr says. Refused: two or more rows on an axis 2 "
+      "labelled Pair (the picks of pickdisp, ftan and this tool), "
+      "n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), "
+      "and n2 = 2", NULL, "in" },
     { "recs",     "string", NULL,
       "station coordinates for pairout= when pairs= has n1 = 3: "
-      "float, n1 = 2 (x, y in metres), n2 = stations", NULL },
+      "float, n1 = 2 (x, y in metres), n2 = stations", NULL, "in" },
     { "fmin",     "float",  NULL,
-      "the first pick frequency, Hz; must be given", NULL },
+      "the first pick frequency, Hz; must be given", NULL, NULL },
     { "fmax",     "float",  NULL,
-      "the last pick frequency, Hz; must be given", NULL },
+      "the last pick frequency, Hz; must be given", NULL, NULL },
     { "nf",       "int",    "40",
-      "the pick frequencies, fmin= to fmax= evenly; at least 2", NULL },
+      "the pick frequencies, fmin= to fmax= evenly; at least 2", NULL, NULL },
     { "cmin",     "float",  "200",
-      "the slowest velocity of the map, m/s", NULL },
+      "the slowest velocity of the map, m/s", NULL, NULL },
     { "cmax",     "float",  "5000",
-      "the fastest velocity of the map, m/s", NULL },
+      "the fastest velocity of the map, m/s", NULL, NULL },
     { "nc",       "int",    "400",
-      "the velocities of the map, cmin= to cmax= evenly; at least 2", NULL },
+      "the velocities of the map, cmin= to cmax= evenly; at least 2", NULL, NULL },
     { "fwidth",   "float",  "3",
       "the kernel's half-width in frequency, times the distance to "
       "the nearest dot of its branch (0.05 Hz for a branch's only "
-      "dot)", NULL },
+      "dot)", NULL, NULL },
     { "cheight",  "float",  "1.2",
       "the kernel's half-height in velocity, times the program's "
       "estimate of the spacing to the neighbouring branches (spec "
-      "D6)", NULL },
+      "D6)", NULL, NULL },
     { "vmin",     "float",  "100",
       "dots slower than this are dropped and no pick is slower, "
-      "m/s; positive", NULL },
+      "m/s; positive", NULL, NULL },
     { "vmax",     "float",  "5000",
-      "dots faster than this are dropped and no pick is faster, m/s", NULL },
+      "dots faster than this are dropped and no pick is faster, m/s", NULL, NULL },
     { "priorup",  "float",  "0.15 with curves=, 2 with ref=",
       "the prior's width above the reference, a fraction of it; "
-      "zero here or in priordn= turns the prior off", NULL },
+      "zero here or in priordn= turns the prior off", NULL, NULL },
     { "priordn",  "float",  "0.5 with curves=, 1 with ref=",
-      "the prior's width below the reference, a fraction of it", NULL },
+      "the prior's width below the reference, a fraction of it", NULL, NULL },
     { "hwup",     "float",  "300 with curves=, 800 with ref=",
-      "the window above the prediction, m/s", NULL },
+      "the window above the prediction, m/s", NULL, NULL },
     { "hwdn",     "float",  "2000 with curves=, 300 with ref=",
-      "the window below the prediction, m/s", NULL },
+      "the window below the prediction, m/s", NULL, NULL },
     { "slopetol", "float",  "25 with curves=, 0 with ref=",
-      "a pick more than this above the last pick is skipped, m/s", NULL },
+      "a pick more than this above the last pick is skipped, m/s", NULL, NULL },
     { "refwt",    "float",  "0.8",
       "after the first pick, the prediction is this times the "
-      "reference plus the rest times the last pick", NULL },
+      "reference plus the rest times the last pick", NULL, NULL },
     { "reflo",    "float",  "100",
       "no pick is taken below this, m/s; with curves= the reference "
-      "is clamped to it too", NULL },
+      "is clamped to it too", NULL, NULL },
     { "refhi",    "float",  "5000",
       "with curves=, and between passes, the reference is clamped "
-      "to this, m/s", NULL },
+      "to this, m/s", NULL, NULL },
     { "p95wt",    "float",  "0.92",
       "ref= with n2 >= 4: the fourth row's weight at fmin=, falling "
-      "linearly to zero at fmax=", NULL },
+      "linearly to zero at fmax=", NULL, NULL },
     { "niter",    "int",    "1",
       "passes; between two, the reference becomes the 75th "
-      "percentile of the picks, smoothed and clamped", NULL },
+      "percentile of the picks, smoothed and clamped", NULL, NULL },
     { "pick",     "enum",   "max",
       "max takes the window's maximum, refined by a parabola (the "
       "program's pick_mode=0); draw draws a velocity in proportion "
       "to the map above its floor, jittered inside the cell "
-      "(pick_mode=1)", "max,draw" },
+      "(pick_mode=1)", "max,draw", NULL },
     { "ireal",    "int",    "0",
       "under pick=draw, the realization: change it to draw an "
-      "ensemble", NULL },
+      "ensemble", NULL, NULL },
     { "seed",     "int",    "42",
-      "under pick=draw, the base of every pair's stream", NULL },
+      "under pick=draw, the base of every pair's stream", NULL, NULL },
     { "spacing",  "enum",   "program",
       "the branch spacing the kernel height scales: program, the "
       "program's f r / b and f r / (b + 2), which reproduces its "
       "picks; zeros, the neighbouring branches' velocities 2 pi f r "
-      "/ z from the zeros of kernel= (spec D6)", "program,zeros" },
+      "/ z from the zeros of kernel= (spec D6)", "program,zeros", NULL },
     { "kernel",   "enum",   "j0",
       "under spacing=zeros, whose zeros the branches are: j0 for "
       "ZZ, dj1 (J0 - J2) for RR and TT, j1 for ZR and RZ, as the "
       "program that made the dots matched them; when not given, the "
-      "dots' own kernel= key decides, as Mbessel_disp.c writes it, "
-      "and j0 without one", "j0,dj1,j1" },
+      "dots' own kernel= key decides, as zerocross writes it, and "
+      "j0 without one", "j0,dj1,j1", NULL },
     { "pairout",  "string", NULL,
       "where to write the pair table: float, n1 = 6 (master, "
       "receiver, master x, y, receiver x, y in metres), n2 = pairs; "
       "with a three-row pairs= the master is i3, as the dots' "
-      "correlation had it", NULL },
+      "correlation had it", NULL, "out" },
     { "qout",     "string", NULL,
       "where to write each pick's ridge dominance on the map "
       "without the prior, in [0, 1], zero where there is no pick: "
-      "the picks' layout", NULL },
+      "the picks' layout", NULL, "out" },
     { "refout",   "string", NULL,
       "where to write the reference curve of the last pass: float, "
-      "n1 = nf, m/s", NULL },
+      "n1 = nf, m/s", NULL, "out" },
 };
 static const char desc_pickheatmap[] =
     "The heatmap picker of the 2023 Kilauea chain\n"
     "(docs/specs/crossing-heatmap-v1.md), ported from the maintainer's\n"
-    "Mheatmap_dispersion.c. The input is the dots of zero-crossing\n"
-    "picking: per pair, every zero crossing of the cross-spectrum matched\n"
-    "to every zero of the kernel, each a candidate on one branch. It is\n"
-    "complex, frequency in Hz as the real part and phase velocity in m/s\n"
+    "own unpublished program for that chain (the program, below). The\n"
+    "input is the dots of zero-crossing picking: per pair, every zero\n"
+    "crossing of the cross-spectrum matched to every zero of the kernel,\n"
+    "each a candidate on one branch. It is complex, frequency in Hz as the real part and phase velocity in m/s\n"
     "as the imaginary part, crossings on axis 1, branches on axis 2\n"
     "(branch b is the kernel's zero b + 1), pairs on axis 3, zero where\n"
-    "there is no dot: what the maintainer's Mbessel_disp.c writes as dots=.\n"
+    "there is no dot: what zerocross writes.\n"
     "pairs= is the pair table, n1 = 6 as ftan's pairout= (master,\n"
     "receiver, their x and y in metres), or n1 = 3 as the program's\n"
     "pairs= (indices i2 and i3, separation in km), recs= then giving the\n"
@@ -4252,10 +4701,20 @@ static const gb_input inputs_pickheatmap[] = {
 static const gb_example examples_pickheatmap[] = {
     { "The pair table is required",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "pickheatmap fmin=1 fmax=2 ref=r.rsf",
-      "pickheatmap: pairs= must be given", 1 },
+      "pickheatmap: pairs= must be given", 1,
+      NULL, NULL },
     { "One reference: curves= or ref=, not both",
-      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf",
-      "pickheatmap: give curves= or ref=, not both", 1 },
+      "" GB_CLI_PREFIX "spike n1=4 |\n" GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf",
+      "pickheatmap: give curves= or ref=, not both", 1,
+      NULL, NULL },
+    { "A reference built for pickdisp, n1 = 2 (frequency, velocity), is not a curve on frequency",
+      "" GB_CLI_PREFIX "spike n1=6 nsp=1 k1=5 mag=1000 > p.rsf\n" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf\n" GB_CLI_PREFIX "spike n1=4 n2=2 |\n" GB_CLI_PREFIX "dd type=complex |\n" GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 ref=ref.rsf",
+      "pickheatmap: ref=ref.rsf has n1 = 2 and axis 1 not in Hz, the (frequency, velocity) points pickdisp and ftan take as ref=; give the velocities along a frequency axis, unit1=Hz", 1,
+      NULL, NULL },
+    { "Picks of several pairs are not one reference",
+      "" GB_CLI_PREFIX "spike n1=6 nsp=1 k1=5 mag=1000 > p.rsf\n" GB_CLI_PREFIX "spike n1=21 n2=4 |\n" GB_CLI_PREFIX "put label2=Pair > picks.rsf\n" GB_CLI_PREFIX "spike n1=4 n2=2 |\n" GB_CLI_PREFIX "dd type=complex |\n" GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 ref=picks.rsf",
+      "pickheatmap: ref=picks.rsf holds 4 curves on a Pair axis, as pickdisp, ftan and pickheatmap write their picks, not one reference; window one pair out (window n2=1 f2=...) or give a curve", 1,
+      NULL, NULL },
 };
 static const char *const refs_pickheatmap[] = {
     "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",
@@ -4264,67 +4723,76 @@ static const char *const refs_pickheatmap[] = {
 static const gb_param params_pickpanel[] = {
     { "f0",     "float",  "the panel's maximum",
       "the frequency the curve starts from, in axis-1 units; under "
-      "method=ridge the bin the seed is taken in", NULL },
+      "method=ridge the bin the seed is taken in", NULL, NULL },
     { "corr",   "float",  "0.2",
       "method=guided: the corridor, each pick within this fraction "
-      "of the previous pick on either side", NULL },
+      "of the previous pick on either side", NULL, NULL },
     { "qmin",   "float",  "0",
       "method=guided: a pick below this fraction of the panel's "
-      "largest value ends the curve on its side", NULL },
+      "largest value ends the curve on its side", NULL, NULL },
+    { "nfac",   "float",  "0",
+      "method=guided: a pick below this many times the panel's "
+      "noise floor, 1/sqrt(m) for the m live traces of "
+      "dispersion_live=, ends the curve on its side; 0 sets no such "
+      "floor", NULL, NULL },
     { "vmin",   "float",  "the axis",
-      "the lowest velocity searched, in axis-2 units", NULL },
+      "the lowest velocity searched, in axis-2 units", NULL, NULL },
     { "vmax",   "float",  "the axis",
-      "the highest velocity searched, in axis-2 units", NULL },
+      "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
       "where to write the panel value at every pick: float, the "
-      "curve's axes", NULL },
+      "curve's axes", NULL, "out" },
+    { "refout", "string", NULL,
+      "where to write the curve as (frequency, velocity) pairs, the "
+      "ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the "
+      "bins on the curve, a bin outside it left out; one panel only", NULL, "out" },
     { "method", "enum",   "guided",
       "guided, the corridor-guided maximum; ridge, the "
       "continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A "
-      "parameter of the other method is refused", "guided,ridge" },
+      "parameter of the other method is refused", "guided,ridge", NULL },
     { "lam",    "float",  "6",
       "method=ridge: the penalty on (d ln c)^2 per bin, against a "
-      "bin's value over its maximum", NULL },
+      "bin's value over its maximum", NULL, NULL },
     { "dlmax",  "float",  "0.2",
-      "method=ridge: the largest |d ln c| a step may take per bin", NULL },
+      "method=ridge: the largest |d ln c| a step may take per bin", NULL, NULL },
     { "ngap",   "int",    "2",
       "method=ridge: the bins a link may bridge, and the run of "
-      "weak bins that ends the ridge when exceeded", NULL },
+      "weak bins that ends the ridge when exceeded", NULL, NULL },
     { "gpen",   "float",  "0.3",
-      "method=ridge: the score paid per bin bridged", NULL },
+      "method=ridge: the score paid per bin bridged", NULL, NULL },
     { "bias",   "float",  "0.5",
       "method=ridge: subtracted from each state's value over its "
       "bin's maximum, so a bin rewards the path only above this "
-      "fraction", NULL },
+      "fraction", NULL, NULL },
     { "bfac",   "float",  "3",
       "method=ridge: the ridge ends where its value stays below "
-      "this times the bin's median", NULL },
+      "this times the bin's median", NULL, NULL },
     { "bmin",   "float",  "0.02",
       "method=ridge: and where it stays below this, in the panel's "
-      "units", NULL },
+      "units", NULL, NULL },
     { "cfac",   "float",  "3",
       "method=ridge: a state is at least this times its bin's "
-      "median", NULL },
+      "median", NULL, NULL },
     { "prom",   "float",  "0.05",
       "method=ridge: a state's prominence over the higher of its "
-      "flanking minima is at least this fraction of its value", NULL },
+      "flanking minima is at least this fraction of its value", NULL, NULL },
     { "edge",   "int",    "3",
       "method=ridge: velocity samples at either end of the axis "
-      "that are never states", NULL },
+      "that are never states", NULL, NULL },
     { "hwmax",  "float",  "0.9",
       "method=ridge: a state's half-width at half height is at most "
-      "this times its velocity", NULL },
+      "this times its velocity", NULL, NULL },
     { "ridge",  "int",    "1",
       "method=ridge: 1 writes the first ridge; 2 the second, seeded "
       "at the strongest state outside the bins of the first (f0= "
-      "seeds the first only)", NULL },
+      "seeds the first only)", NULL, NULL },
     { "hwout",  "string", NULL,
       "method=ridge: where to write the half-width at half height "
       "at every pick, in axis-2 units, the panel's resolution and "
-      "not an error; the curve's layout", NULL },
+      "not an error; the curve's layout", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
-      "elsewhere; the curve's layout", NULL },
+      "elsewhere; the curve's layout", NULL, "out" },
 };
 static const char desc_pickpanel[] =
     "A dispersion curve from a panel, by one of two pickers. The input is\n"
@@ -4333,7 +4801,12 @@ static const char desc_pickpanel[] =
     "search is held to vmin= to vmax= (default the whole axis). Outside\n"
     "the curve the output is zero; qout= writes the panel value at every\n"
     "pick. Axis 1 of the output is the panel's frequency axis, one\n"
-    "velocity per bin; the panel axes beyond 2 follow.\n"
+    "velocity per bin; the panel axes beyond 2 follow. refout= writes the\n"
+    "same curve as (frequency, velocity) pairs, the ref= of pickdisp,\n"
+    "ftan and eikonal: n1 = 2, n2 = the bins on the curve, each frequency\n"
+    "that of its bin on axis 1, and a bin outside the curve left out.\n"
+    "Pairs carry one curve, so refout= takes one panel; window one out of\n"
+    "an input of more.\n"
     "\n"
     "method=guided (the default) is the guided maximum of MASW practice,\n"
     "made automatic by a corridor (docs/specs/surface-wave-v1.md sect.\n"
@@ -4345,9 +4818,17 @@ static const char desc_pickpanel[] =
     "value, ends the curve there, and the seed must clear it. Under\n"
     "norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for\n"
     "the m traces live at a frequency (dispersion writes the fewest as\n"
-    "dispersion_live=), so check that qmin= times the panel maximum lands\n"
-    "above that floor, or the curve can follow noise while appearing\n"
-    "guarded.\n"
+    "dispersion_live=), and on a weak panel qmin= times the panel\n"
+    "maximum can be below that floor, so the curve follows noise while\n"
+    "appearing guarded. nfac= sets a second floor in units of that noise\n"
+    "floor: a pick below nfac/sqrt(m) ends the curve as well, the larger\n"
+    "of the two floors deciding, and nfac=0, the default, sets none. It\n"
+    "reads m from dispersion_live= and is refused on a panel without it,\n"
+    "on one made with norm=n (dispersion_norm=n), whose values are in the\n"
+    "data's units, and on one made with fnorm=y (dispersion_fnorm=y),\n"
+    "whose rows are each divided by their own maximum: neither has that\n"
+    "noise floor. A panel whose header does not say how it was normalized\n"
+    "is read as norm=y, and one line on stderr says so.\n"
     "\n"
     "method=ridge is the maintainer's continuity-tracked ridge, a path\n"
     "search (docs/specs/panel-ridge-v1.md, ADR 0073). Its states are each\n"
@@ -4372,8 +4853,8 @@ static const char desc_pickpanel[] =
     "it came from. The whole input is held in memory. Float data\n"
     "only; run dd first for anything else.\n";
 static const char *const usage_pickpanel[] = {
-    "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
-    "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
+    "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [nfac=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
+    "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
 };
 static const gb_input inputs_pickpanel[] = {
@@ -4382,17 +4863,29 @@ static const gb_input inputs_pickpanel[] = {
 };
 static const gb_example examples_pickpanel[] = {
     { "A ridge at velocity 2 on every frequency picks 2 everywhere",
-      "" GB_CLI_PREFIX "math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | " GB_CLI_PREFIX "pickpanel | " GB_CLI_PREFIX "disfil",
-      "0:             2            2            2", 0 },
+      "" GB_CLI_PREFIX "math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" |\n" GB_CLI_PREFIX "pickpanel |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            2            2", 0,
+      NULL, NULL },
     { "The tracked ridge of the same kind of panel picks 2 everywhere",
-      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" | " GB_CLI_PREFIX "pickpanel method=ridge | " GB_CLI_PREFIX "disfil",
-      "0:             2            2            2", 0 },
+      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" |\n" GB_CLI_PREFIX "pickpanel method=ridge |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            2            2", 0,
+      NULL, NULL },
+    { "The curve as (frequency, velocity) pairs for ref=, the bins past qmin= left out",
+      "" GB_CLI_PREFIX "math n1=4 n2=4 d1=1 o1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2-x1)\" |\n" GB_CLI_PREFIX "pickpanel qmin=0.3 refout=ref.rsf > curve.rsf &&\n" GB_CLI_PREFIX "disfil ref.rsf",
+      "0:             1            2            2            2", 0,
+      NULL, NULL },
+    { "A weak panel of 131 traces: nfac=1 ends the curve at the noise floor, 0.087, before the bin at 0.08 that qmin=0.3 keeps",
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 d2=1 o2=1 result=\"exp(-0.57*x1-9*(x2-2)^2)/4\" |\n" GB_CLI_PREFIX "put dispersion_live=131 dispersion_norm=y > weak.rsf\n" GB_CLI_PREFIX "pickpanel nfac=1 qmin=0.3 < weak.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             2            2            0            0", 0,
+      NULL, NULL },
     { "A parameter of the other method is refused",
-      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" | " GB_CLI_PREFIX "pickpanel method=ridge corr=0.1",
-      "pickpanel: corr= and qmin= belong to method=guided; method=ridge ends on bfac= and bmin=", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=41 d1=1 d2=0.1 o2=0 result=\"exp(-((x2-2)/0.3)^2)\" |\n" GB_CLI_PREFIX "pickpanel method=ridge corr=0.1",
+      "pickpanel: corr= and qmin= belong to method=guided; method=ridge ends on bfac= and bmin=", 1,
+      NULL, NULL },
     { "A panel needs a velocity axis",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pickpanel",
-      "pickpanel: a panel needs phase velocity on axis 2", 1 },
+      "pickpanel: a panel needs phase velocity on axis 2", 1,
+      NULL, NULL },
 };
 static const char *const refs_pickpanel[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -4407,7 +4900,7 @@ static const char *const refs_pickpanel[] = {
 static const gb_param params_psd[] = {
     { "taper", "enum", "hann",
       "hann multiplies each trace by the full-length raised cosine; "
-      "none leaves it flat", "hann,none" },
+      "none leaves it flat", "hann,none", NULL },
 };
 static const char desc_psd[] =
     "The first QC output of the ambient QC chain\n"
@@ -4428,25 +4921,30 @@ static const char desc_psd[] =
     "overlaps or segments; one input window is one spectrum. A d1 of\n"
     "zero or less, or one that is not finite, is refused. Traces\n"
     "stream through block by block, so the input may be larger than\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "memory. Float or double data; run dd first for anything else. The\n"
+    "transform is double either way, and the output keeps the input's\n"
+    "type: double in, double out.\n";
 static const char *const usage_psd[] = {
     "" GB_CLI_PREFIX "psd [taper=hann] in.rsf out.rsf",
     "" GB_CLI_PREFIX "psd taper=none < win.rsf > psd.rsf",
 };
 static const gb_input inputs_psd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_psd[] = {
     { "A spike has a flat spectrum: 2 d1/n1 per bin, half at the two ends",
       "" GB_CLI_PREFIX "spike n1=8 d1=1 k1=1 | " GB_CLI_PREFIX "psd taper=none | " GB_CLI_PREFIX "disfil",
-      "0:         0.125         0.25         0.25         0.25        0.125", 0 },
+      "0:         0.125         0.25         0.25         0.25        0.125", 0,
+      NULL, NULL },
     { "The frequency axis replaces the time axis",
       "" GB_CLI_PREFIX "spike n1=8 d1=0.5 | " GB_CLI_PREFIX "psd | " GB_CLI_PREFIX "in",
-      "n1=5           d1=0.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0 },
+      "n1=5           d1=0.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0,
+      NULL, NULL },
     { "A taper must be hann or none",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "psd taper=tukey",
-      "psd: taper=tukey is not one of hann or none", 1 },
+      "psd: taper=tukey is not one of hann or none", 1,
+      NULL, NULL },
 };
 static const char *const refs_psd[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -4456,7 +4954,7 @@ static const char *const refs_psd[] = {
 };
 
 static const gb_param params_put[] = {
-    { NULL, NULL, NULL, NULL, NULL },
+    { NULL, NULL, NULL, NULL, NULL, NULL },
 };
 static const char desc_put[] =
     "  key=value     any header key; numbers stay numbers and\n"
@@ -4482,22 +4980,25 @@ static const gb_input inputs_put[] = {
 static const gb_example examples_put[] = {
     { "Reshape six samples into three by two, and label the axis",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=3 n2=2 label1=Time | " GB_CLI_PREFIX "in",
-      "n1=3           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=3           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A name that is not a key is refused: written, it would bind n2",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put '--foo n2=3'",
-      "put: a parameter name is letters, digits and underscores, not starting with a digit; this one would be read from a header as something else", 1 },
+      "put: a parameter name is letters, digits and underscores, not starting with a digit; this one would be read from a header as something else", 1,
+      NULL, NULL },
     { "A reshape that changes the element count is refused",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=4",
-      "put: the axes multiply to 4 elements but the binary holds 6; put never resizes", 1 },
+      "put: the axes multiply to 4 elements but the binary holds 6; put never resizes", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_pwd[] = {
     { "p",   "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL },
+      "trace; nan or inf is refused", NULL, NULL },
     { "dip", "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL },
+      "and axes", NULL, "in" },
 };
 static const char desc_pwd[] =
     "Each trace is predicted from its left neighbour shifted along the\n"
@@ -4513,25 +5014,29 @@ static const char desc_pwd[] =
     "follows. The last trace of each panel has no right neighbour to\n"
     "predict and is written as zero. Axes beyond the second index\n"
     "panels. The whole input is held in memory, with the output and\n"
-    "any dip= field beside it. Float data only; run dd first for\n"
-    "anything else.\n";
+    "any dip= field beside it. Float or double data; run dd first for\n"
+    "anything else. The output is double (native_double) when the\n"
+    "input or dip= is double, a float one promoted, and float when\n"
+    "both are float, as it always was.\n";
 static const char *const usage_pwd[] = {
     "" GB_CLI_PREFIX "pwd p=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwd dip=dip.rsf < in.rsf > residual.rsf",
 };
 static const gb_input inputs_pwd[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwd[] = {
     { "A dipping ramp at its own slope is destroyed exactly",
-      "" GB_CLI_PREFIX "math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "pwd p=0.5 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            0            0", 0 },
+      "" GB_CLI_PREFIX "math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" |\n" GB_CLI_PREFIX "pwd p=0.5 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0,
+      NULL, NULL },
     { "A destructor with no dip is refused",
       "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "pwd",
-      "pwd: no p= or dip= names the slope", 1 },
+      "pwd: no p= or dip= names the slope", 1,
+      NULL, NULL },
 };
 static const char *const refs_pwd[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -4541,20 +5046,20 @@ static const char *const refs_pwd[] = {
 static const gb_param params_pwsmooth[] = {
     { "rect", "int",    "3",
       "triangle half-width plus one across traces; 1 changes "
-      "nothing and is refused", NULL },
+      "nothing and is refused", NULL, NULL },
     { "p",    "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL },
+      "trace; nan or inf is refused", NULL, NULL },
     { "dip",  "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL },
+      "and axes", NULL, "in" },
 };
 static const char desc_pwsmooth[] =
     "Each sample is replaced by a triangle-weighted average of its\n"
     "neighbours along the local plane: the walk follows the slope\n"
     "field trace by trace, rect=r reaching r-1 traces to each side,\n"
     "reading each visited trace at the walked position with the\n"
-    "three-point shift pwd uses. Structure survives and what cuts\n"
+    "three-point shift pwd uses. Structure is kept and what cuts\n"
     "across it blurs. The slope grammar is pwd's: grid slope in time\n"
     "samples per trace, one p= or a dip= file of the input's exact\n"
     "shape and axes (dip as the tool of that name writes). At the\n"
@@ -4565,24 +5070,29 @@ static const char desc_pwsmooth[] =
     "walked position, and the step back subtracts it, the same pairing\n"
     "pwd destroys. Axes beyond the second index panels. The whole\n"
     "input is held in memory, with the output and any dip= field\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "beside it. Float or double data; run dd first for anything else.\n"
+    "The output is double (native_double) when the input or dip= is\n"
+    "double, a float one promoted, and float when both are float, as\n"
+    "it always was.\n";
 static const char *const usage_pwsmooth[] = {
     "" GB_CLI_PREFIX "pwsmooth dip=dip.rsf [rect=3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwsmooth p=0.5 rect=4 < in.rsf > out.rsf",
 };
 static const gb_input inputs_pwsmooth[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "time on axis 1, trace on axis 2; stdin when no file is named" },
-    { "dip=dip.rsf", "one or none", "float",
+    { "dip=dip.rsf", "one or none", "float or double",
       "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
 };
 static const gb_example examples_pwsmooth[] = {
     { "A ramp at its own dip passes through unchanged",
-      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "pwsmooth p=0.5 rect=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            3         -0.5", 0 },
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" |\n" GB_CLI_PREFIX "pwsmooth p=0.5 rect=2 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            1            2            3         -0.5", 0,
+      NULL, NULL },
     { "A smoother with no slope is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "pwsmooth",
-      "pwsmooth: no p= or dip= names the slope", 1 },
+      "pwsmooth: no p= or dip= names the slope", 1,
+      NULL, NULL },
 };
 static const char *const refs_pwsmooth[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -4591,9 +5101,9 @@ static const char *const refs_pwsmooth[] = {
 
 static const gb_param params_quantile[] = {
     { "pct", "string", "50",
-      "percentiles to read, comma-separated, each from 0 to 100", NULL },
+      "percentiles to read, comma-separated, each from 0 to 100", NULL, NULL },
     { "abs", "bool",   "false",
-      "take the percentiles of |x| instead of x", NULL },
+      "take the percentiles of |x| instead of x", NULL, NULL },
 };
 static const char desc_quantile[] =
     "The whole input, every axis flattened, is sorted and read at the\n"
@@ -4602,7 +5112,12 @@ static const char desc_quantile[] =
     "as numpy.percentile does by default. abs=y takes the percentiles\n"
     "of |x| instead, which is how a clip for the loudest one percent\n"
     "is found: quantile pct=99 abs=y, then clip. The output is one\n"
-    "float per requested percentile on a bare index axis. A value\n"
+    "value per requested percentile on a bare index axis, in the\n"
+    "input's type: float for a float input, and double\n"
+    "(native_double) for a double one, which is held, sorted and\n"
+    "interpolated in double, in numpy's form (from the lower value\n"
+    "below the midpoint, from the upper one above it), so a run of\n"
+    "tied values gives the tied value exactly. A value\n"
     "that is nan or inf is not an order statistic: every such value\n"
     "is left out before the sort, how many were left out is said on\n"
     "stderr, and the percentiles are those of the finite values.\n"
@@ -4611,55 +5126,72 @@ static const char desc_quantile[] =
     "level of nan is no level at all, where the finite statistics\n"
     "with the count are what that flow needs. A percentile outside 0\n"
     "to 100 (nan included) is refused, and so is an input with no\n"
-    "finite value. The whole input is held in memory and sorted in\n"
-    "place. Float data only; run dd first for anything else.\n";
+    "finite value. The whole input is held in memory, in its own\n"
+    "type, and sorted in place. Float or double data; run dd first\n"
+    "for anything else. pct= is a parameter, not a data input: its\n"
+    "numbers are read in double for either type of input.\n";
 static const char *const usage_quantile[] = {
     "" GB_CLI_PREFIX "quantile pct=50 in.rsf out.rsf",
     "" GB_CLI_PREFIX "quantile pct=5,50,95 [abs=n] < in.rsf > q.rsf",
 };
 static const gb_input inputs_quantile[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. every axis is flattened" },
 };
 static const gb_example examples_quantile[] = {
     { "The median and the ends of the ramp 0 1 2 3 4",
-      "" GB_CLI_PREFIX "spike n1=5 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "quantile pct=0,50,100 | " GB_CLI_PREFIX "disfil",
-      "0:             0            2            4", 0 },
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 o1=0 |\n" GB_CLI_PREFIX "gain tpow=1 |\n" GB_CLI_PREFIX "quantile pct=0,50,100 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            2            4", 0,
+      NULL, NULL },
     { "A percentile past 100 is refused",
       "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "quantile pct=150",
-      "quantile: pct=150 is not between 0 and 100", 1 },
+      "quantile: pct=150 is not between 0 and 100", 1,
+      NULL, NULL },
 };
 static const char *const refs_quantile[] = {
     "Hyndman, R. J., and Fan, Y., 1996, Sample quantiles in statistical packages: The American Statistician, 50, 361-365, doi:10.2307/2684934 (definition 7, linear interpolation between order statistics).",
 };
 
 static const gb_param params_rayleigh[] = {
-    { "kind",  "enum",  "phase",
+    { "kind",      "enum",   "phase",
       "phase or group velocity (m/s), the ellipticity (signed, its "
-      "magnitude H/V), or the frequency of the H/V peak (Hz)", "phase,group,ellipticity,hvpeak" },
-    { "fmin",  "float", "none",
-      "the lowest frequency, Hz; must be given", NULL },
-    { "fmax",  "float", "none",
-      "the highest frequency, Hz; must be given", NULL },
-    { "nf",    "int",   "none",
+      "magnitude H/V), or the frequency of the H/V peak (Hz)", "phase,group,ellipticity,hvpeak", NULL },
+    { "fmin",      "float",  "none",
+      "the lowest frequency, Hz; must be given", NULL, NULL },
+    { "fmax",      "float",  "none",
+      "the highest frequency, Hz; must be given", NULL, NULL },
+    { "nf",        "int",    "none",
       "frequencies, evenly spaced from fmin= to fmax=; must be "
-      "given except under kind=hvpeak", NULL },
-    { "ne",    "int",   "24",
+      "given except under kind=hvpeak", NULL, NULL },
+    { "ne",        "int",    "24",
       "kind=hvpeak: log-spaced frequencies the ellipticity is "
-      "searched on, at least 3", NULL },
-    { "mode",  "int",   "0",
+      "searched on, at least 3", NULL, NULL },
+    { "mode",      "int",    "0",
       "the mode, 0 the fundamental; kind=ellipticity and "
-      "kind=hvpeak take 0 only", NULL },
-    { "dc",    "float", "0.005",
+      "kind=hvpeak take 0 only", NULL, NULL },
+    { "dc",        "float",  "0.005",
       "the relative step of the root scan in phase velocity; two "
-      "roots closer than this can be missed", NULL },
-    { "clo",   "float", "0.85",
+      "roots closer than this can be missed", NULL, NULL },
+    { "clo",       "float",  "0.85",
       "the scan starts at this fraction of the least Vs of the "
-      "column", NULL },
-    { "garda", "float", "0.31",
+      "column", NULL, NULL },
+    { "garda",     "float",  "0.31",
       "with n1 = 3, Gardner's factor: density in g/cm^3 is garda "
-      "(Vp in m/s)^gardb", NULL },
-    { "gardb", "float", "0.25",  "with n1 = 3, Gardner's exponent", NULL },
+      "(Vp in m/s)^gardb", NULL, NULL },
+    { "gardb",     "float",  "0.25",
+      "with n1 = 3, Gardner's exponent", NULL, NULL },
+    { "solver",    "enum",   "kernel",
+      "kernel (the propagator of surfwave.py) or fe (the "
+      "fundamental by finite elements, an independent check; "
+      "kind=phase|group, mode=0)", "kernel,fe", NULL },
+    { "kernelout", "string", NULL,
+      "where to write d ln v / d ln p of each layer's Vp, Vs and "
+      "density (n1 = 3, n2 = layers, then frequency and the "
+      "columns): variational under solver=fe, forward differences "
+      "of fdstep= otherwise", NULL, "out" },
+    { "fdstep",    "float",  "0.02",
+      "the step in the log of each parameter of the "
+      "forward-difference kernels (the joint inversion's fdvs=)", NULL, NULL },
 };
 static const char desc_rayleigh[] =
     "The forward model of the joint shear-velocity inversion\n"
@@ -4682,6 +5214,19 @@ static const char desc_rayleigh[] =
     "refined by a parabola in log frequency through the log magnitudes of\n"
     "the three samples about the largest (the largest sample itself at\n"
     "either end of the grid), which is the H/V datum of the inversion.\n"
+    "\n"
+    "solver=fe computes the fundamental mode's phase or group velocity by\n"
+    "finite elements instead, an independent check of the method below\n"
+    "(after Lysmer 1970): quadratic elements, 60 to the local S wavelength,\n"
+    "the base held rigid six half-space S wavelengths below the half-space\n"
+    "top, the pencil reduced through the Cholesky factor of the mass matrix\n"
+    "and solved densely, the wavenumber found by Brent's method; the group\n"
+    "velocity is variational. kernelout= writes d ln v / d ln p of each\n"
+    "layer's Vp, Vs and density, the other two held: float64, n1 = 3 (Vp,\n"
+    "Vs, density), n2 = layers, then the output's axes; variational under\n"
+    "solver=fe, forward differences of fdstep= in the log otherwise. Both\n"
+    "are of the fundamental's phase or group velocity alone; another kind\n"
+    "or mode is refused.\n"
     "\n"
     "The method: in each layer the motion-stress vector obeys a real\n"
     "first-order system whose propagator is written from the hyperbolic\n"
@@ -4706,6 +5251,7 @@ static const char desc_rayleigh[] =
 static const char *const usage_rayleigh[] = {
     "" GB_CLI_PREFIX "rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
     "" GB_CLI_PREFIX "rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf",
+    "" GB_CLI_PREFIX "rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.02] model.rsf curves.rsf",
 };
 static const gb_input inputs_rayleigh[] = {
     { "model.rsf", "one", "float",
@@ -4713,11 +5259,13 @@ static const gb_input inputs_rayleigh[] = {
 };
 static const gb_example examples_rayleigh[] = {
     { "A uniform half space with Vp/Vs sqrt(3): the Rayleigh velocity 0.9194 Vs at any frequency",
-      "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 | " GB_CLI_PREFIX "rayleigh fmin=1 fmax=1 nf=1 out=c.rsf && " GB_CLI_PREFIX "disfil c.rsf",
-      "0:     1838.8033", 0 },
+      "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 |\n" GB_CLI_PREFIX "rayleigh fmin=1 fmax=1 nf=1 out=c.rsf &&\n" GB_CLI_PREFIX "disfil c.rsf",
+      "0:     1838.8033", 0,
+      NULL, NULL },
     { "The frequencies must be said",
       "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464,2000 | " GB_CLI_PREFIX "rayleigh out=c.rsf",
-      "rayleigh: fmin= must be given", 1 },
+      "rayleigh: fmin= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_rayleigh[] = {
     "Thomson, W. T., 1950, Transmission of elastic waves through a stratified solid medium: Journal of Applied Physics, 21, 89-93, doi:10.1063/1.1699629.",
@@ -4725,75 +5273,77 @@ static const char *const refs_rayleigh[] = {
     "Dunkin, J. W., 1965, Computation of modal solutions in layered, elastic media at high frequencies: Bulletin of the Seismological Society of America, 55, 335-358, doi:10.1785/BSSA0550020335.",
     "Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd edition: University Science Books.",
     "Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974, Formation velocity and density: the diagnostic basics for stratigraphic traps: Geophysics, 39, 770-780, doi:10.1190/1.1440465.",
+    "Lysmer, J., 1970, Lumped mass method for Rayleigh waves: Bulletin of the Seismological Society of America, 60, 89-104, doi:10.1785/BSSA0600010089.",
+    "Brent, R. P., 1973, Algorithms for Minimization without Derivatives: Prentice-Hall, ch. 4.",
 };
 
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
-      "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; "
-      "must be given", NULL },
+      "the pair geometry pickdisp wrote: float or double, n1 = 6, "
+      "n2 = pairs; must be given", NULL, "in" },
     { "nx",        "int",    "none",
       "cells along x; must be given; 1 or 2 is refused unless dx= "
-      "or ox= is given, since the default grid takes three", NULL },
+      "or ox= is given, since the default grid takes three", NULL, NULL },
     { "ny",        "int",    "none",
       "cells along y; must be given; 1 or 2 is refused unless dy= "
-      "or oy= is given, since the default grid takes three", NULL },
+      "or oy= is given, since the default grid takes three", NULL, NULL },
     { "dx",        "float",  "the box over nx-2",
-      "cell width, metres", NULL },
+      "cell width, metres", NULL, NULL },
     { "dy",        "float",  "the box over ny-2",
-      "cell height, metres", NULL },
+      "cell height, metres", NULL, NULL },
     { "ox",        "float",  "one cell below the box",
-      "the left edge of cell 0, metres", NULL },
+      "the left edge of cell 0, metres", NULL, NULL },
     { "oy",        "float",  "one cell below the box",
-      "the bottom edge of cell 0, metres", NULL },
+      "the bottom edge of cell 0, metres", NULL, NULL },
     { "vref",      "string", "mean",
       "the reference velocity the perturbation is about: mean or "
-      "median of each frequency's picks, or a velocity in m/s", NULL },
+      "median of each frequency's picks, or a velocity in m/s", NULL, NULL },
     { "reg",       "enum",   "laplacian",
       "laplacian penalises the 5-point Laplacian with Neumann "
-      "edges; diff the first differences between neighbours", "laplacian,diff" },
+      "edges; diff the first differences between neighbours", "laplacian,diff", NULL },
     { "rdamp",     "float",  "0",
       "the roughness weight, in metres, under epsmode=fixed; under "
       "epsmode=coverage the base weight; not read under "
-      "epsmode=lcurve, the default", NULL },
+      "epsmode=lcurve, the default", NULL, NULL },
     { "epsmode",   "enum",   "lcurve",
       "lcurve picks the weight per frequency at the L-curve corner, "
       "and rdamp= is not read; fixed uses rdamp=; coverage scales "
-      "it by the picked fraction", "lcurve,fixed,coverage" },
+      "it by the picked fraction", "lcurve,fixed,coverage", NULL },
     { "corner",    "enum",   "triangle",
       "epsmode=lcurve: triangle, the point farthest from the chord, "
-      "or curvature", "triangle,curvature" },
+      "or curvature", "triangle,curvature", NULL },
     { "epsmin",    "float",  "100",
-      "epsmode=lcurve: the smallest weight swept, in metres", NULL },
+      "epsmode=lcurve: the smallest weight swept, in metres", NULL, NULL },
     { "epsmax",    "float",  "1e7",
-      "epsmode=lcurve: the largest weight swept, in metres", NULL },
+      "epsmode=lcurve: the largest weight swept, in metres", NULL, NULL },
     { "neps",      "int",    "25",
-      "epsmode=lcurve: weights in the sweep, log-spaced", NULL },
+      "epsmode=lcurve: weights in the sweep, log-spaced", NULL, NULL },
     { "ndamp",     "float",  "0",
-      "the norm weight on the slowness perturbation, in metres", NULL },
+      "the norm weight on the slowness perturbation, in metres", NULL, NULL },
     { "niter",     "int",    "200",
-      "CGLS iterations at most", NULL },
+      "CGLS iterations at most", NULL, NULL },
     { "tol",       "float",  "1e-8",
-      "CGLS stops when the relative residual falls below this", NULL },
+      "CGLS stops when the relative residual falls below this", NULL, NULL },
     { "minrays",   "int",    "4",
-      "a frequency with fewer picked pairs is written as zeros", NULL },
+      "a frequency with fewer picked pairs is written as zeros", NULL, NULL },
     { "vmin",      "float",  "off",
-      "a floor on the output velocity, m/s", NULL },
+      "a floor on the output velocity, m/s", NULL, NULL },
     { "vmax",      "float",  "off",
-      "a ceiling on the output velocity, m/s", NULL },
+      "a ceiling on the output velocity, m/s", NULL, NULL },
     { "slowout",   "string", NULL,
-      "where to write the slowness map, s/m, the map's axes", NULL },
+      "where to write the slowness map, s/m, the map's axes", NULL, "out" },
     { "hitsout",   "string", NULL,
       "where to write the rays per cell, the map's axes; a cell "
-      "whose slowness was set to the reference holds -(1 + rays)", NULL },
+      "whose slowness was set to the reference holds -(1 + rays)", NULL, "out" },
     { "resout",    "string", NULL,
       "where to write the RMS traveltime residual per frequency: n1 "
-      "= frequency, n2 = 2 (before, after)", NULL },
+      "= frequency, n2 = 2 (before, after)", NULL, "out" },
     { "epsout",    "string", NULL,
       "where to write the roughness weight used per frequency: n1 = "
-      "frequency", NULL },
+      "frequency", NULL, "out" },
     { "lcurveout", "string", NULL,
       "epsmode=lcurve: where to write the curves: n1 = 2 (log10 "
-      "misfit, log10 roughness), n2 = neps, n3 = frequency", NULL },
+      "misfit, log10 roughness), n2 = neps, n3 = frequency", NULL, "out" },
 };
 static const char desc_raytomo[] =
     "The last link of the ambient-noise chain (docs/specs/tomography-v1.md).\n"
@@ -4853,22 +5403,25 @@ static const char desc_raytomo[] =
     "are inverted by as many worker processes as the task's cpus\n"
     "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
     "the ray operator, with the same bytes at any count. The outputs are\n"
-    "named files. Float data only.\n";
+    "named files. Float or double curves; double curves give every\n"
+    "output but hitsout= (a count) as double. pairs= does not decide.\n";
 static const char *const usage_raytomo[] = {
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
 };
 static const gb_input inputs_raytomo[] = {
-    { "curves.rsf", "one", "float",
+    { "curves.rsf", "one", "float or double",
       "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_raytomo[] = {
     { "One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000",
-      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 d1=1 o1=1 | " GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
-      "0:          1000         1000", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 d1=1 o1=1 |\n" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 \\\n    out=map.rsf &&\n" GB_CLI_PREFIX "disfil map.rsf",
+      "0:          1000         1000", 0,
+      NULL, NULL },
     { "The grid must be said",
-      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 | " GB_CLI_PREFIX "raytomo pairs=pairs.rsf out=map.rsf",
-      "raytomo: nx= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf\n" GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 |\n" GB_CLI_PREFIX "raytomo pairs=pairs.rsf out=map.rsf",
+      "raytomo: nx= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_raytomo[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
@@ -4881,31 +5434,31 @@ static const char *const refs_raytomo[] = {
 static const gb_param params_recovery[] = {
     { "ref",  "string", NULL,
       "the reference field, a true or an observed model, the "
-      "input's x and y; must be given", NULL },
+      "input's x and y; must be given", NULL, "in" },
     { "rec0", "string", NULL,
       "a recovered field whose anomaly is taken from the input's: "
-      "the inverted null model", NULL },
+      "the inverted null model", NULL, "in" },
     { "ref0", "string", NULL,
       "a reference field whose anomaly is taken from ref='s: the "
-      "true null model", NULL },
+      "true null model", NULL, "in" },
     { "xz",   "string", "none",
       "x of each zone's centre, metres, separated by commas; must "
-      "be given", NULL },
+      "be given", NULL, NULL },
     { "yz",   "string", "none",
-      "y of each zone's centre, metres; must be given", NULL },
+      "y of each zone's centre, metres; must be given", NULL, NULL },
     { "rz",   "string", "none",
-      "each zone's radius, metres; must be given", NULL },
+      "each zone's radius, metres; must be given", NULL, NULL },
     { "xr",   "float",  "none",
-      "x of the reference ring's centre, metres; must be given", NULL },
+      "x of the reference ring's centre, metres; must be given", NULL, NULL },
     { "yr",   "float",  "none",
-      "y of the reference ring's centre, metres; must be given", NULL },
+      "y of the reference ring's centre, metres; must be given", NULL, NULL },
     { "r1",   "float",  "none",
-      "the ring's inner radius, metres; must be given", NULL },
+      "the ring's inner radius, metres; must be given", NULL, NULL },
     { "r2",   "float",  "none",
-      "the ring's outer radius, metres; must be given", NULL },
+      "the ring's outer radius, metres; must be given", NULL, NULL },
     { "amin", "float",  "0",
       "the least size of the reference anomaly a ratio is taken "
-      "over", NULL },
+      "over", NULL, NULL },
 };
 static const char desc_recovery[] =
     "The last step of a synthetic recovery test\n"
@@ -4943,62 +5496,66 @@ static const gb_input inputs_recovery[] = {
 };
 static const gb_example examples_recovery[] = {
     { "A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9",
-      "" GB_CLI_PREFIX "math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; " GB_CLI_PREFIX "recovery ref=w.rsf rz=50 xz=0 yz=0 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < t.rsf",
-      "0:  -0.105360515 -0.105360515            1            1            1", 0 },
+      "" GB_CLI_PREFIX "math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf\n" GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf\n" GB_CLI_PREFIX "recovery ref=w.rsf rz=50 xz=0 yz=0 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf &&\n" GB_CLI_PREFIX "disfil < t.rsf",
+      "0:  -0.105360515 -0.105360515            1            1            1", 0,
+      NULL, NULL },
     { "The reference must be given",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 v.rsf t.rsf",
-      "recovery: ref= must be given", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf\n" GB_CLI_PREFIX "recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 v.rsf t.rsf",
+      "recovery: ref= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_refrhead[] = {
     { "vwin",      "string", "none",
       "the apparent velocities kept, m/s, low and high separated by "
-      "a comma; must be given", NULL },
+      "a comma; must be given", NULL, NULL },
     { "band",      "string", "none",
       "the band, Hz, low and high separated by a comma; must be "
-      "given", NULL },
+      "given", NULL, NULL },
     { "roff",      "string", "none",
       "the offsets fitted, m, near and far separated by a comma; "
-      "must be given", NULL },
+      "must be given", NULL, NULL },
     { "tmin",      "float",  "0.5",
-      "the earliest lag an envelope is searched at, s", NULL },
+      "the earliest lag an envelope is searched at, s", NULL, NULL },
     { "tallow",    "float",  "1.5",
-      "the envelope is searched to r/vlo plus this, s", NULL },
+      "the envelope is searched to r/vlo plus this, s", NULL, NULL },
     { "side",      "enum",   "pos",
-      "pos the causal lags, neg the acausal lags reversed", "pos,neg" },
+      "pos the causal lags, neg the acausal lags reversed", "pos,neg", NULL },
     { "fold",      "string", NULL,
       "pairs per offset bin: n1 = offsets; without it every bin is "
-      "kept", NULL },
-    { "minfold",   "float",  "3",    "the pairs a bin needs", NULL },
+      "kept", NULL, "in" },
+    { "minfold",   "float",  "3",    "the pairs a bin needs", NULL, NULL },
     { "fktaper",   "float",  "0.15",
-      "the f-k window's edge width, a fraction of the slowness", NULL },
+      "the f-k window's edge width, a fraction of the slowness", NULL, NULL },
     { "cmin",      "float",  "500",
-      "the slowest slant-stack velocity, m/s", NULL },
-    { "cmax",      "float",  "8000", "the fastest, m/s", NULL },
-    { "nc",        "int",    "751",  "the slant-stack velocities", NULL },
+      "the slowest slant-stack velocity, m/s", NULL, NULL },
+    { "cmax",      "float",  "8000", "the fastest, m/s", NULL, NULL },
+    { "nc",        "int",    "751",
+      "the slant-stack velocities", NULL, NULL },
     { "nboot",     "int",    "200",
-      "bootstrap draws of the moveout stack", NULL },
+      "bootstrap draws of the moveout stack", NULL, NULL },
     { "nbootc",    "int",    "50",
-      "bootstrap draws of the slant stack, on 301 velocities", NULL },
-    { "seed",      "int",    "0",    "the bootstrap generator's seed", NULL },
-    { "shift",     "float",  "0.1",  "the shift gate's fraction", NULL },
+      "bootstrap draws of the slant stack, on 301 velocities", NULL, NULL },
+    { "seed",      "int",    "0",
+      "the bootstrap generator's seed", NULL, NULL },
+    { "shift",     "float",  "0.1",  "the shift gate's fraction", NULL, NULL },
     { "column",    "string", NULL,
       "the overburden for the depth: n1 = 2 (thickness m, velocity "
-      "m/s), n2 = layers, the last continued", NULL },
+      "m/s), n2 = layers, the last continued", NULL, "in" },
     { "vfac",      "float",  "1",
       "the column's velocities are multiplied by this (1.8 for a P "
-      "refractor under a Vs column)", NULL },
+      "refractor under a Vs column)", NULL, NULL },
     { "split",     "string", NULL,
       "two gathers of independent halves of the virtual sources on "
-      "axis 3, the gather's axes below", NULL },
+      "axis 3, the gather's axes below", NULL, "in" },
     { "splitfold", "string", NULL,
-      "their folds: n1 = offsets, n2 = 2", NULL },
+      "their folds: n1 = offsets, n2 = 2", NULL, "in" },
     { "stackout",  "string", NULL,
       "where to write the moveout stack: n1 = intercept s, n2 = "
-      "moveout velocity m/s", NULL },
+      "moveout velocity m/s", NULL, "out" },
     { "beamout",   "string", NULL,
       "where to write the slant stack: n1 = phase velocity m/s, n2 "
-      "= frequency Hz", NULL },
+      "= frequency Hz", NULL, "out" },
 };
 static const char desc_refrhead[] =
     "The refraction measurement of the Kilauea joint inversion\n"
@@ -5050,21 +5607,26 @@ static const char desc_refrhead[] =
     "refraction; zero for a value that does not exist. stackout= writes\n"
     "S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =\n"
     "frequency). stderr says the measurement and why a depth is missing.\n"
-    "Runs in the python package (numpy only). Float data only.\n";
+    "Runs in the python package (numpy only). Float or double: a double\n"
+    "gather or split= gives every output as double (native_double),\n"
+    "computed in double throughout; fold=, splitfold= and column= are\n"
+    "tables and do not decide the type.\n";
 static const char *const usage_refrhead[] = {
     "" GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,10000 [tmin=0.5] [side=pos] [fold=fold.rsf] [column=col.rsf] [vfac=1] [split=halves.rsf] [splitfold=hf.rsf] [nboot=200] [nbootc=50] [stackout=s.rsf] [beamout=b.rsf] gather.rsf refr.rsf",
 };
 static const gb_input inputs_refrhead[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_refrhead[] = {
     { "A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid",
-      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | " GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out=r.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 < r.rsf | " GB_CLI_PREFIX "disfil",
-      "0:          4440", 0 },
+      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 \\\n    result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' |\n" GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 \\\n    nbootc=5 out=r.rsf &&\n" GB_CLI_PREFIX "window n1=1 < r.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:          4440", 0,
+      NULL, NULL },
     { "The velocity window must be said",
-      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | " GB_CLI_PREFIX "refrhead band=1.2,1.9 roff=3000,8000 out=r.rsf",
-      "refrhead: vwin= must be given, two numbers separated by a comma", 1 },
+      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' |\n" GB_CLI_PREFIX "refrhead band=1.2,1.9 roff=3000,8000 out=r.rsf",
+      "refrhead: vwin= must be given, two numbers separated by a comma", 1,
+      NULL, NULL },
 };
 static const char *const refs_refrhead[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -5076,13 +5638,13 @@ static const char *const refs_refrhead[] = {
 static const gb_param params_resamp[] = {
     { "d1", "float", "none",
       "the output sampling interval, in axis-1 units; must be given "
-      "and positive", NULL },
+      "and positive", NULL, NULL },
     { "o1", "float", "the input's o1",
       "the output origin, in axis-1 units; must lie inside the "
-      "input's span", NULL },
+      "input's span", NULL, NULL },
     { "n1", "int",   "as many as fit",
       "the output sample count; the last sample must lie inside the "
-      "input's span", NULL },
+      "input's span", NULL, NULL },
 };
 static const char desc_resamp[] =
     "The output grid is o1= (the input's origin unless said), stepped\n"
@@ -5112,10 +5674,12 @@ static const gb_input inputs_resamp[] = {
 static const gb_example examples_resamp[] = {
     { "The ramp 0 1 2 at twice the sampling",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "resamp d1=0.5 | " GB_CLI_PREFIX "disfil",
-      "0:             0          0.5            1          1.5            2", 0 },
+      "0:             0          0.5            1          1.5            2", 0,
+      NULL, NULL },
     { "A grid past the end of the data is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "resamp d1=1 n1=4",
-      "resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates", 1 },
+      "resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates", 1,
+      NULL, NULL },
 };
 static const char *const refs_resamp[] = {
     "Shannon, C. E., 1949, Communication in the presence of noise: Proceedings of the IRE, 37, 10-21, doi:10.1109/JRPROC.1949.232969 (the sampling theorem behind the coarser-grid notice).",
@@ -5124,10 +5688,10 @@ static const char *const refs_resamp[] = {
 static const gb_param params_reverse[] = {
     { "which", "int",  "1",
       "bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is "
-      "both, and so on", NULL },
+      "both, and so on", NULL, NULL },
     { "opt",   "bool", "true",
       "rewrite d and o so the coordinates follow the flip; opt=n "
-      "leaves the header alone", NULL },
+      "leaves the header alone", NULL, NULL },
 };
 static const char desc_reverse[] =
     "With opt=y a flipped axis keeps its coordinates: d becomes\n"
@@ -5143,28 +5707,29 @@ static const gb_input inputs_reverse[] = {
 static const gb_example examples_reverse[] = {
     { "Flip axis 1",
       "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "reverse which=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1", 0 },
+      "0:             0            0            0            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_rotate[] = {
     { "rot1", "int", "0",
-      "samples to rotate axis 1 by; negative rotates the other way", NULL },
+      "samples to rotate axis 1 by; negative rotates the other way", NULL, NULL },
     { "rot2", "int", "0",
-      "samples to rotate axis 2 by; negative rotates the other way", NULL },
+      "samples to rotate axis 2 by; negative rotates the other way", NULL, NULL },
     { "rot3", "int", "0",
-      "samples to rotate axis 3 by; negative rotates the other way", NULL },
+      "samples to rotate axis 3 by; negative rotates the other way", NULL, NULL },
     { "rot4", "int", "0",
-      "samples to rotate axis 4 by; negative rotates the other way", NULL },
+      "samples to rotate axis 4 by; negative rotates the other way", NULL, NULL },
     { "rot5", "int", "0",
-      "samples to rotate axis 5 by; negative rotates the other way", NULL },
+      "samples to rotate axis 5 by; negative rotates the other way", NULL, NULL },
     { "rot6", "int", "0",
-      "samples to rotate axis 6 by; negative rotates the other way", NULL },
+      "samples to rotate axis 6 by; negative rotates the other way", NULL, NULL },
     { "rot7", "int", "0",
-      "samples to rotate axis 7 by; negative rotates the other way", NULL },
+      "samples to rotate axis 7 by; negative rotates the other way", NULL, NULL },
     { "rot8", "int", "0",
-      "samples to rotate axis 8 by; negative rotates the other way", NULL },
+      "samples to rotate axis 8 by; negative rotates the other way", NULL, NULL },
     { "rot9", "int", "0",
-      "samples to rotate axis 9 by; negative rotates the other way", NULL },
+      "samples to rotate axis 9 by; negative rotates the other way", NULL, NULL },
 };
 static const char desc_rotate[] =
     "What falls off one end comes back on the other. The header\n"
@@ -5181,17 +5746,19 @@ static const gb_input inputs_rotate[] = {
 static const gb_example examples_rotate[] = {
     { "Rotate axis 1 by one sample",
       "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "rotate rot1=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            0            0", 0 },
+      "0:             0            1            0            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_scale[] = {
-    { "dscale", "float", "1", "multiply every value by this", NULL },
-    { "rscale", "float", "1", "same as dscale, in the older spelling", NULL },
+    { "dscale", "float", "1", "multiply every value by this", NULL, NULL },
+    { "rscale", "float", "1",
+      "same as dscale, in the older spelling", NULL, NULL },
     { "axis",   "int",   "0",
       "normalize instead of scaling: the input is cut into blocks, "
       "each spanning axes 1 through axis, and every block is "
       "divided by its own largest magnitude (axis=1 normalizes each "
-      "trace, axis=2 each panel); 0 normalizes nothing", NULL },
+      "trace, axis=2 each panel); 0 normalizes nothing", NULL, NULL },
 };
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
@@ -5211,17 +5778,19 @@ static const gb_input inputs_scale[] = {
 static const gb_example examples_scale[] = {
     { "Multiply by a constant",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "scale dscale=2.5 | " GB_CLI_PREFIX "disfil",
-      "0:           2.5          2.5          2.5", 0 },
+      "0:           2.5          2.5          2.5", 0,
+      NULL, NULL },
     { "Normalize each trace by its own peak",
       "" GB_CLI_PREFIX "spike n1=3 k1=2 mag=4 | " GB_CLI_PREFIX "scale axis=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            0", 0 },
+      "0:             0            1            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_segment[] = {
     { "len", "int", "-",
-      "samples per segment; must be given, positive, and at most n1", NULL },
+      "samples per segment; must be given, positive, and at most n1", NULL, NULL },
     { "hop", "int", "-",
-      "samples between segment starts; must be given and positive", NULL },
+      "samples between segment starts; must be given and positive", NULL, NULL },
 };
 static const char desc_segment[] =
     "Every trace of axis 1 is cut into segments of len= samples\n"
@@ -5229,7 +5798,9 @@ static const char desc_segment[] =
     "segments become a new axis 2 with the axes above shifted up by\n"
     "one. The segment's own time axis starts at zero; the segment axis\n"
     "carries the start times, o2 the input's origin and d2 hop= times\n"
-    "d1, labelled Window. A disjoint cut (hop= equal to len=) is what\n"
+    "d1, labelled Window. The input's epoch1, the absolute time of its\n"
+    "axis 1, moves with it to epoch2 and an epoch of a higher axis\n"
+    "moves up by one, so axis 1 carries none. A disjoint cut (hop= equal to len=) is what\n"
     "put achieves by relabelling; an overlapping one duplicates\n"
     "samples, so the output is larger than the input and this tool\n"
     "writes it, one trace in and its segments out, from a file or a\n"
@@ -5246,32 +5817,35 @@ static const gb_input inputs_segment[] = {
 static const gb_example examples_segment[] = {
     { "Ten samples into segments of four every two: four segments",
       "" GB_CLI_PREFIX "spike n1=10 d1=0.1 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "in",
-      "n2=4           d2=0.2         o2=0          label2=\"Window\" unit2=\"s\"", 0 },
+      "n2=4           d2=0.2         o2=0          label2=\"Window\" unit2=\"s\"", 0,
+      NULL, NULL },
     { "The samples of a ramp, segment by segment",
       "" GB_CLI_PREFIX "math n1=6 d1=1 result=x1 | " GB_CLI_PREFIX "segment len=3 hop=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0            1            2            2            3", 0 },
+      "0:             0            1            2            2            3", 0,
+      NULL, NULL },
     { "A segment longer than the axis is refused",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "segment len=5 hop=1",
-      "segment: len=5 is more than the 3 samples of axis 1", 1 },
+      "segment: len=5 is more than the 3 samples of axis 1", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_slant[] = {
     { "p0",  "float", "none",
-      "first slope, in time per offset unit; forward only", NULL },
+      "first slope, in time per offset unit; forward only", NULL, NULL },
     { "dp",  "float", "none",
-      "slope step, in time per offset unit; forward only", NULL },
+      "slope step, in time per offset unit; forward only", NULL, NULL },
     { "np",  "int",   "none",
-      "how many slopes; forward only", NULL },
+      "how many slopes; forward only", NULL, NULL },
     { "inv", "bool",  "false",
-      "the adjoint: spread the tau-p panel back to offset", NULL },
+      "the adjoint: spread the tau-p panel back to offset", NULL, NULL },
     { "x0",  "float", "the recorded slant_o2",
       "inv=y: offset origin to restore, in offset units, when the "
-      "header does not say", NULL },
+      "header does not say", NULL, NULL },
     { "dx",  "float", "the recorded slant_d2",
       "inv=y: offset interval to restore, in offset units, when the "
-      "header does not say", NULL },
+      "header does not say", NULL, NULL },
     { "nx",  "int",   "the recorded slant_n2",
-      "inv=y: offset count to restore when the header does not say", NULL },
+      "inv=y: offset count to restore when the header does not say", NULL, NULL },
 };
 static const char desc_slant[] =
     "The forward sums each gather along lines t = tau + p x, offset x\n"
@@ -5279,7 +5853,11 @@ static const char desc_slant[] =
     "three needed, in time per offset unit): a linear event maps to a\n"
     "point at its intercept and slope. Values off the grid are shared\n"
     "between the two neighbouring time samples by linear weights, and\n"
-    "what the sum needs outside the data is zero.\n"
+    "what the sum needs outside the data is zero, the sample just past\n"
+    "either end of a trace included: a line that leaves a trace less\n"
+    "than one sample outside still takes the end sample by its weight,\n"
+    "so the panel moves with the slope no more than its lines do, and no\n"
+    "sample is kept or dropped whole on the last digit of p0= or dp=.\n"
     "\n"
     "inv=y is the exact adjoint, spreading each tau-p value back along\n"
     "its line with the same weights, so the pair passes a dot-product\n"
@@ -5289,7 +5867,13 @@ static const char desc_slant[] =
     "axis it replaced as slant_ keys and inv=y restores it as typed,\n"
     "or takes x0=/dx=/nx= when the keys are absent; a contradiction is\n"
     "refused. The whole input is held in memory, and the output\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "beside it. Float data only; run dd first for anything else.\n"
+    "\n"
+    "When axis 2 of the forward's input is still the trace number of a\n"
+    "SEG-Y or SU read (label2=\"Trace\" and no unit2, as convert leaves\n"
+    "it), the tool says so in one line on stderr and runs on it as it\n"
+    "is, o2 and d2 taken for the offsets; put o2= d2= label2=Offset\n"
+    "unit2= sets the offsets first.\n";
 static const char *const usage_slant[] = {
     "" GB_CLI_PREFIX "slant p0=... dp=... np=... gather.rsf taup.rsf",
     "" GB_CLI_PREFIX "slant inv=y < taup.rsf > gather.rsf",
@@ -5300,53 +5884,64 @@ static const gb_input inputs_slant[] = {
 };
 static const gb_example examples_slant[] = {
     { "A linear event of three spikes stacks to 3 at its intercept and slope",
-      "" GB_CLI_PREFIX "spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 | " GB_CLI_PREFIX "slant p0=0 dp=1 np=2 | " GB_CLI_PREFIX "window f2=1 f1=2 n1=1 | " GB_CLI_PREFIX "disfil",
-      "0:             3", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 |\n" GB_CLI_PREFIX "slant p0=0 dp=1 np=2 |\n" GB_CLI_PREFIX "window f2=1 f1=2 n1=1 |\n" GB_CLI_PREFIX "disfil",
+      "0:             3", 0,
+      NULL, NULL },
     { "A stack with no slope axis is refused",
       "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "slant",
-      "slant: p0=, dp=, and np= lay out the slope axis; all three are needed", 1 },
+      "slant: p0=, dp=, and np= lay out the slope axis; all three are needed", 1,
+      NULL, NULL },
 };
 static const char *const refs_slant[] = {
     "Stoffa, P. L., Buhl, P., Diebold, J. B., and Wenzel, F., 1981, Direct mapping of seismic data to the domain of intercept time and ray parameter: Geophysics, 46, 255-267.",
 };
 
 static const gb_param params_smooth[] = {
-    { "rect1",  "int", "1",
+    { "rect1",  "int",   "1",
       "triangle half-width plus one on axis 1, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect2",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect2",  "int",   "1",
       "triangle half-width plus one on axis 2, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect3",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect3",  "int",   "1",
       "triangle half-width plus one on axis 3, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect4",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect4",  "int",   "1",
       "triangle half-width plus one on axis 4, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect5",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect5",  "int",   "1",
       "triangle half-width plus one on axis 5, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect6",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect6",  "int",   "1",
       "triangle half-width plus one on axis 6, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect7",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect7",  "int",   "1",
       "triangle half-width plus one on axis 7, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect8",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect8",  "int",   "1",
       "triangle half-width plus one on axis 8, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "rect9",  "int", "1",
+      "the axis alone", NULL, NULL },
+    { "rect9",  "int",   "1",
       "triangle half-width plus one on axis 9, in samples; 1 leaves "
-      "the axis alone", NULL },
-    { "repeat", "int", "1",
-      "apply the whole smoothing this many times", NULL },
+      "the axis alone", NULL, NULL },
+    { "repeat", "int",   "1",
+      "apply the whole smoothing this many times", NULL, NULL },
+    { "mem",    "float", "70 percent of the memory limit",
+      "gigabytes the tool may hold at once: the input, 4 bytes a "
+      "sample, and a scratch of at most 40 bytes for each sample of "
+      "the widest rect plus 33 kilobytes; an input past it is "
+      "refused. the default is 70 percent of the tightest of the "
+      "cgroup, SLURM, and node limits", NULL, NULL },
 };
 static const char desc_smooth[] =
     "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
     "-(r-1)..r-1, one axis at a time. The edges mirror, so a\n"
-    "constant stays exactly constant. The whole input is held in\n"
-    "memory, and a working copy beside it. Float data only; run dd\n"
-    "first for anything else.\n";
+    "constant stays exactly constant. The triangle is two boxes of\n"
+    "r in a row, each a running sum made by additions alone, so the\n"
+    "time does not grow with rect and no rounding is carried along\n"
+    "a line. The whole input is held in memory, once, and smoothed\n"
+    "in place; an input that does not fit mem= is refused before it\n"
+    "is read. Float data only; run dd first for anything else.\n";
 static const char *const usage_smooth[] = {
     "" GB_CLI_PREFIX "smooth rect1=... [rect2=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "smooth rect1=3 < in.rsf > out.rsf",
@@ -5358,17 +5953,18 @@ static const gb_input inputs_smooth[] = {
 static const gb_example examples_smooth[] = {
     { "A spike becomes a triangle",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "smooth rect1=2 | " GB_CLI_PREFIX "disfil",
-      "0:             0         0.25          0.5         0.25            0", 0 },
+      "0:             0         0.25          0.5         0.25            0", 0,
+      NULL, NULL },
 };
 static const char *const refs_smooth[] = {
     "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 1 (smoothing with box and triangle).",
 };
 
 static const gb_param params_sort[] = {
-    { "order",    "enum", "desc", "desc or asc", "desc,asc" },
+    { "order",    "enum", "desc", "desc or asc", "desc,asc", NULL },
     { "absolute", "bool", "true",
       "sort and write magnitudes; absolute=n keeps the signed "
-      "values", NULL },
+      "values", NULL, NULL },
 };
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
@@ -5387,95 +5983,97 @@ static const gb_input inputs_sort[] = {
 static const gb_example examples_sort[] = {
     { "Sort a whole file, largest first",
       "" GB_CLI_PREFIX "spike n1=4 k1=2 mag=3 | " GB_CLI_PREFIX "sort | " GB_CLI_PREFIX "disfil",
-      "0:             3            0            0            0", 0 },
+      "0:             3            0            0            0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_spike[] = {
-    { "n1",     "int",    NULL,       "samples on axis 1, required", NULL },
-    { "n2",     "int",    "1",        "samples on axis 2", NULL },
-    { "n3",     "int",    "1",        "samples on axis 3", NULL },
-    { "n4",     "int",    "1",        "samples on axis 4", NULL },
-    { "n5",     "int",    "1",        "samples on axis 5", NULL },
-    { "n6",     "int",    "1",        "samples on axis 6", NULL },
-    { "n7",     "int",    "1",        "samples on axis 7", NULL },
-    { "n8",     "int",    "1",        "samples on axis 8", NULL },
-    { "n9",     "int",    "1",        "samples on axis 9", NULL },
+    { "n1",     "int",    NULL,
+      "samples on axis 1, required", NULL, NULL },
+    { "n2",     "int",    "1",        "samples on axis 2", NULL, NULL },
+    { "n3",     "int",    "1",        "samples on axis 3", NULL, NULL },
+    { "n4",     "int",    "1",        "samples on axis 4", NULL, NULL },
+    { "n5",     "int",    "1",        "samples on axis 5", NULL, NULL },
+    { "n6",     "int",    "1",        "samples on axis 6", NULL, NULL },
+    { "n7",     "int",    "1",        "samples on axis 7", NULL, NULL },
+    { "n8",     "int",    "1",        "samples on axis 8", NULL, NULL },
+    { "n9",     "int",    "1",        "samples on axis 9", NULL, NULL },
     { "d1",     "float",  "0.004",
-      "sampling interval on axis 1; must be positive", NULL },
+      "sampling interval on axis 1; must be positive", NULL, NULL },
     { "d2",     "float",  "0.1",
-      "sampling interval on axis 2; must be positive", NULL },
+      "sampling interval on axis 2; must be positive", NULL, NULL },
     { "d3",     "float",  "0.1",
-      "sampling interval on axis 3; must be positive", NULL },
+      "sampling interval on axis 3; must be positive", NULL, NULL },
     { "d4",     "float",  "0.1",
-      "sampling interval on axis 4; must be positive", NULL },
+      "sampling interval on axis 4; must be positive", NULL, NULL },
     { "d5",     "float",  "0.1",
-      "sampling interval on axis 5; must be positive", NULL },
+      "sampling interval on axis 5; must be positive", NULL, NULL },
     { "d6",     "float",  "0.1",
-      "sampling interval on axis 6; must be positive", NULL },
+      "sampling interval on axis 6; must be positive", NULL, NULL },
     { "d7",     "float",  "0.1",
-      "sampling interval on axis 7; must be positive", NULL },
+      "sampling interval on axis 7; must be positive", NULL, NULL },
     { "d8",     "float",  "0.1",
-      "sampling interval on axis 8; must be positive", NULL },
+      "sampling interval on axis 8; must be positive", NULL, NULL },
     { "d9",     "float",  "0.1",
-      "sampling interval on axis 9; must be positive", NULL },
-    { "o1",     "float",  "0",        "origin of axis 1", NULL },
-    { "o2",     "float",  "0",        "origin of axis 2", NULL },
-    { "o3",     "float",  "0",        "origin of axis 3", NULL },
-    { "o4",     "float",  "0",        "origin of axis 4", NULL },
-    { "o5",     "float",  "0",        "origin of axis 5", NULL },
-    { "o6",     "float",  "0",        "origin of axis 6", NULL },
-    { "o7",     "float",  "0",        "origin of axis 7", NULL },
-    { "o8",     "float",  "0",        "origin of axis 8", NULL },
-    { "o9",     "float",  "0",        "origin of axis 9", NULL },
-    { "label1", "string", "Time",     "label of axis 1", NULL },
-    { "label2", "string", "Distance", "label of axis 2", NULL },
-    { "label3", "string", "Distance", "label of axis 3", NULL },
-    { "label4", "string", "Distance", "label of axis 4", NULL },
-    { "label5", "string", "Distance", "label of axis 5", NULL },
-    { "label6", "string", "Distance", "label of axis 6", NULL },
-    { "label7", "string", "Distance", "label of axis 7", NULL },
-    { "label8", "string", "Distance", "label of axis 8", NULL },
-    { "label9", "string", "Distance", "label of axis 9", NULL },
-    { "unit1",  "string", "s",        "unit of axis 1", NULL },
-    { "unit2",  "string", "km",       "unit of axis 2", NULL },
-    { "unit3",  "string", "km",       "unit of axis 3", NULL },
-    { "unit4",  "string", "km",       "unit of axis 4", NULL },
-    { "unit5",  "string", "km",       "unit of axis 5", NULL },
-    { "unit6",  "string", "km",       "unit of axis 6", NULL },
-    { "unit7",  "string", "km",       "unit of axis 7", NULL },
-    { "unit8",  "string", "km",       "unit of axis 8", NULL },
-    { "unit9",  "string", "km",       "unit of axis 9", NULL },
-    { "nsp",    "int",    "1",        "number of spikes", NULL },
+      "sampling interval on axis 9; must be positive", NULL, NULL },
+    { "o1",     "float",  "0",        "origin of axis 1", NULL, NULL },
+    { "o2",     "float",  "0",        "origin of axis 2", NULL, NULL },
+    { "o3",     "float",  "0",        "origin of axis 3", NULL, NULL },
+    { "o4",     "float",  "0",        "origin of axis 4", NULL, NULL },
+    { "o5",     "float",  "0",        "origin of axis 5", NULL, NULL },
+    { "o6",     "float",  "0",        "origin of axis 6", NULL, NULL },
+    { "o7",     "float",  "0",        "origin of axis 7", NULL, NULL },
+    { "o8",     "float",  "0",        "origin of axis 8", NULL, NULL },
+    { "o9",     "float",  "0",        "origin of axis 9", NULL, NULL },
+    { "label1", "string", "Time",     "label of axis 1", NULL, NULL },
+    { "label2", "string", "Distance", "label of axis 2", NULL, NULL },
+    { "label3", "string", "Distance", "label of axis 3", NULL, NULL },
+    { "label4", "string", "Distance", "label of axis 4", NULL, NULL },
+    { "label5", "string", "Distance", "label of axis 5", NULL, NULL },
+    { "label6", "string", "Distance", "label of axis 6", NULL, NULL },
+    { "label7", "string", "Distance", "label of axis 7", NULL, NULL },
+    { "label8", "string", "Distance", "label of axis 8", NULL, NULL },
+    { "label9", "string", "Distance", "label of axis 9", NULL, NULL },
+    { "unit1",  "string", "s",        "unit of axis 1", NULL, NULL },
+    { "unit2",  "string", "km",       "unit of axis 2", NULL, NULL },
+    { "unit3",  "string", "km",       "unit of axis 3", NULL, NULL },
+    { "unit4",  "string", "km",       "unit of axis 4", NULL, NULL },
+    { "unit5",  "string", "km",       "unit of axis 5", NULL, NULL },
+    { "unit6",  "string", "km",       "unit of axis 6", NULL, NULL },
+    { "unit7",  "string", "km",       "unit of axis 7", NULL, NULL },
+    { "unit8",  "string", "km",       "unit of axis 8", NULL, NULL },
+    { "unit9",  "string", "km",       "unit of axis 9", NULL, NULL },
+    { "nsp",    "int",    "1",        "number of spikes", NULL, NULL },
     { "mag",    "string", "1",
       "spike magnitudes, comma-separated, one per spike; a short "
-      "list repeats its last entry", NULL },
+      "list repeats its last entry", NULL, NULL },
     { "k1",     "string", "0",
       "1-based spike positions on axis 1, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k2",     "string", "0",
       "1-based spike positions on axis 2, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k3",     "string", "0",
       "1-based spike positions on axis 3, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k4",     "string", "0",
       "1-based spike positions on axis 4, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k5",     "string", "0",
       "1-based spike positions on axis 5, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k6",     "string", "0",
       "1-based spike positions on axis 6, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k7",     "string", "0",
       "1-based spike positions on axis 7, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k8",     "string", "0",
       "1-based spike positions on axis 8, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
     { "k9",     "string", "0",
       "1-based spike positions on axis 9, comma-separated, one per "
-      "spike; 0 means every sample", NULL },
+      "spike; 0 means every sample", NULL, NULL },
 };
 static const char desc_spike[] =
     "Coincident spikes add. A magnitude or position list shorter\n"
@@ -5494,23 +6092,29 @@ static const gb_input inputs_spike[] = {
 static const gb_example examples_spike[] = {
     { "One spike of height 3 at sample 2",
       "" GB_CLI_PREFIX "spike n1=5 k1=2 mag=3 | " GB_CLI_PREFIX "disfil",
-      "0:             0            3            0            0            0", 0 },
+      "0:             0            3            0            0            0", 0,
+      NULL, NULL },
     { "Plain spike is all ones",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            1            1", 0 },
+      "0:             1            1            1            1", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_spray[] = {
     { "axis",  "int",    "2",
-      "where the new axis goes; the ones above shift up", NULL },
-    { "n",     "int",    NULL, "length of the new axis, required", NULL },
-    { "d",     "float",  "1",  "sampling interval of the new axis", NULL },
-    { "o",     "float",  "0",  "origin of the new axis", NULL },
-    { "label", "string", NULL, "label of the new axis", NULL },
-    { "unit",  "string", NULL, "unit of the new axis", NULL },
+      "where the new axis goes; the ones above shift up", NULL, NULL },
+    { "n",     "int",    NULL,
+      "length of the new axis, required", NULL, NULL },
+    { "d",     "float",  "1",
+      "sampling interval of the new axis", NULL, NULL },
+    { "o",     "float",  "0",  "origin of the new axis", NULL, NULL },
+    { "label", "string", NULL, "label of the new axis", NULL, NULL },
+    { "unit",  "string", NULL, "unit of the new axis", NULL, NULL },
 };
 static const char desc_spray[] =
-    "Every value is copied n times along the new axis. Works on\n"
+    "Every value is copied n times along the new axis. The axes\n"
+    "from axis= up move up by one, and epoch<i>, coord<i>, and the\n"
+    "axis coord_<name>_axis names move with them. Works on\n"
     "any element type; the binary is moved by raw bytes, one block\n"
     "below the new axis at a time.\n";
 static const char *const usage_spray[] = {
@@ -5524,50 +6128,52 @@ static const gb_input inputs_spray[] = {
 static const gb_example examples_spray[] = {
     { "Copy a trace three times along a new axis",
       "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "spray axis=2 n=3 | " GB_CLI_PREFIX "in",
-      "n2=3           d2=1           o2=0", 0 },
+      "n2=3           d2=1           o2=0", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_srclocate[] = {
     { "recs",    "string", NULL,
       "station coordinates: real, n1 = 2 (x, y in metres), n2 = "
-      "stations, those of the table; must be given", NULL },
+      "stations, those of the table; must be given", NULL, "in" },
     { "dx",      "float",  "none",
-      "the grid step in x, metres; must be given", NULL },
-    { "dy",      "float",  "dx",    "the grid step in y, metres", NULL },
+      "the grid step in x, metres; must be given", NULL, NULL },
+    { "dy",      "float",  "dx",    "the grid step in y, metres", NULL, NULL },
     { "margin",  "float",  "0",
       "metres the grid reaches beyond the stations' extent on every "
-      "side", NULL },
+      "side", NULL, NULL },
     { "vmin",    "float",  "none",
-      "the slowest velocity scanned, m/s; must be given", NULL },
+      "the slowest velocity scanned, m/s; must be given", NULL, NULL },
     { "vmax",    "float",  "none",
-      "the fastest velocity scanned, m/s; must be given", NULL },
+      "the fastest velocity scanned, m/s; must be given", NULL, NULL },
     { "nv",      "int",    "17",
-      "velocities scanned, evenly from vmin= to vmax=", NULL },
+      "velocities scanned, evenly from vmin= to vmax=", NULL, NULL },
     { "amin",    "float",  "0.5",
       "a pair is one-sided when its asymmetry is at least this in "
-      "size", NULL },
+      "size", NULL, NULL },
     { "smin",    "float",  "3",
-      "the smallest signal-to-noise ratio of a pair fitted", NULL },
+      "the smallest signal-to-noise ratio of a pair fitted", NULL, NULL },
     { "nsub",    "int",    "40000",
       "the most pairs fitted; more are subsampled without "
-      "replacement", NULL },
+      "replacement", NULL, NULL },
     { "seed",    "int",    "1",
       "the seed of the subsample's generator, zero or more; used "
-      "only when a subset is drawn", NULL },
+      "only when a subset is drawn", NULL, NULL },
     { "sign",    "enum",   "1",
       "1 is xcorr's lag convention, energy reaching the master "
-      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
+      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both", NULL },
     { "refx",    "float",  "off",
       "x of a reference point, metres, with refy=: its cost and the "
-      "sign test", NULL },
+      "sign test", NULL, NULL },
     { "refy",    "float",  "off",
-      "y of the reference point, metres, with refx=", NULL },
+      "y of the reference point, metres, with refx=", NULL, NULL },
     { "vout",    "string", NULL,
       "where to write each node's best velocity times its sign, the "
-      "map's axes", NULL },
+      "map's axes", NULL, "out" },
     { "bestout", "string", NULL,
-      "where to write the best fit: float, n1 = 8 (x, y, velocity, "
-      "sign, cost, diffuse cost, reference cost, pairs fitted)", NULL },
+      "where to write the best fit: float, double for a double "
+      "table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, "
+      "reference cost, pairs fitted)", NULL, "out" },
 };
 static const char desc_srclocate[] =
     "The second step of locating a noise source from the correlations\n"
@@ -5598,7 +6204,11 @@ static const char desc_srclocate[] =
     "velocity, sign, cost, diffuse cost, reference cost or zero, pairs\n"
     "fitted). Runs in the python package (numpy only), a row of nodes at\n"
     "a time, with a progress line on a terminal; the outputs are named\n"
-    "files. Real data (float, double or int); complex is refused.\n";
+    "files. Real data (float, double or int); complex is refused. A\n"
+    "double table gives the cost map, vout= and bestout= as double\n"
+    "(native_double), computed in double throughout; any other gives\n"
+    "float, as before. recs=, a table of the stations, does not decide\n"
+    "the type.\n";
 static const char *const usage_srclocate[] = {
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=... vmin=... vmax=... [nv=17] [dy=dx] [margin=0] [amin=0.5] [smin=3] [nsub=40000] [seed=1] [sign=1] [refx=...] [refy=...] [vout=v.rsf] [bestout=best.rsf] table.rsf cost.rsf",
     "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=250 margin=1000 vmin=400 vmax=2000 bestout=best.rsf table.rsf cost.rsf",
@@ -5609,11 +6219,13 @@ static const gb_input inputs_srclocate[] = {
 };
 static const gb_example examples_srclocate[] = {
     { "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; " GB_CLI_PREFIX "srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=5 < best.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             0            0         1000            1            0", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 \\\n    k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 \\\n    mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf\n" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 \\\n    bestout=best.rsf table.rsf cost.rsf &&\n" GB_CLI_PREFIX "window n1=5 < best.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0         1000            1            0", 0,
+      NULL, NULL },
     { "The grid step must be said",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=9 n2=1 > table.rsf; " GB_CLI_PREFIX "srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf",
-      "srclocate: dx= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf\n" GB_CLI_PREFIX "spike n1=9 n2=1 > table.rsf\n" GB_CLI_PREFIX "srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf",
+      "srclocate: dx= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_srclocate[] = {
     "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
@@ -5621,24 +6233,26 @@ static const char *const refs_srclocate[] = {
 };
 
 static const gb_param params_stack[] = {
-    { "axis",  "int",  "2",    "axis to collapse", NULL },
+    { "axis",  "int",  "2",    "axis to collapse", NULL, NULL },
     { "op",    "enum", "mean",
-      "mean, sum, rms, min, max, prod, or median", "mean,sum,rms,min,max,prod,median" },
+      "mean, sum, rms, min, max, prod, or median", "mean,sum,rms,min,max,prod,median", NULL },
     { "count", "enum", "all",
       "which samples mean, rms, and median take: all, or live, the "
       "samples that are not exactly zero, dividing by the fold at "
-      "each sample", "all,live" },
+      "each sample", "all,live", NULL },
 };
 static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
     "The row names key1=, key2=, ... of a header table name the rows\n"
     "of axis 1, so a stack along axis 1 drops them, and a stack along\n"
-    "another axis keeps them. Arithmetic runs in double. Float data only; run dd first\n"
+    "another axis keeps them. Arithmetic runs in double. Float or\n"
+    "double data, and the output keeps the input's type, so a double\n"
+    "input is stacked and written at its own precision; run dd first\n"
     "for anything else. The input streams one block below the\n"
     "stacked axis at a time; nothing is held whole, except under\n"
     "op=median, which holds the blocks along the stacked axis at\n"
-    "once (for axis=2, the whole gather at each position above it)\n"
-    "to sort the values of each sample; an even count takes the mean\n"
+    "once (for axis=2, the whole gather at each position above it),\n"
+    "in the input's type, to sort the values of each sample; an even count takes the mean\n"
     "of the middle two, and a nan among them gives nan, as the mean\n"
     "would. min and max give nan too when any sample along the axis is\n"
     "nan, wherever it falls.\n"
@@ -5661,16 +6275,18 @@ static const char *const usage_stack[] = {
     "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",
 };
 static const gb_input inputs_stack[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_stack[] = {
     { "Sum three traces into one",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 mag=2 | " GB_CLI_PREFIX "stack axis=2 op=sum | " GB_CLI_PREFIX "disfil",
-      "0:             6            6", 0 },
+      "0:             6            6", 0,
+      NULL, NULL },
     { "A dead trace left out of the mean",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k2=1,3 mag=2,4 | " GB_CLI_PREFIX "stack count=live | " GB_CLI_PREFIX "disfil",
-      "0:             3            3", 0 },
+      "0:             3            3", 0,
+      NULL, NULL },
 };
 static const char *const refs_stack[] = {
     "Mayne, W. H., 1962, Common reflection point horizontal data stacking techniques: Geophysics, 27, 927-938, doi:10.1190/1.1439118.",
@@ -5678,15 +6294,15 @@ static const char *const refs_stack[] = {
 
 static const gb_param params_stretch[] = {
     { "rule",  "enum",  "pow",
-      "pow (s = t^power) or log (s = log t)", "pow,log" },
+      "pow (s = t^power) or log (s = log t)", "pow,log", NULL },
     { "power", "float", "2",
-      "the exponent of rule=pow; must be positive", NULL },
+      "the exponent of rule=pow; must be positive", NULL, NULL },
     { "n1",    "int",   "the input's n1",
       "forward: output samples across the stretched axis; inverse: "
-      "the count to restore when the header does not say", NULL },
+      "the count to restore when the header does not say", NULL, NULL },
     { "inv",   "bool",  "false",
       "inverse: back from the stretched coordinate to the recorded "
-      "grid", NULL },
+      "grid", NULL, NULL },
 };
 static const char desc_stretch[] =
     "The axis-1 coordinate t is mapped to s = t^power (rule=pow) or\n"
@@ -5720,10 +6336,12 @@ static const gb_input inputs_stretch[] = {
 static const gb_example examples_stretch[] = {
     { "The ramp t on t = 1..4 under t^2: samples at s = 1 6 11 16",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=1 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "stretch | " GB_CLI_PREFIX "disfil",
-      "0:             1    2.4494898    3.3166249            4", 0 },
+      "0:             1    2.4494898    3.3166249            4", 0,
+      NULL, NULL },
     { "A log stretch needs a positive axis",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "stretch rule=log",
-      "stretch: rule=log needs an axis that starts after t=0", 1 },
+      "stretch: rule=log needs an axis that starts after t=0", 1,
+      NULL, NULL },
 };
 static const char *const refs_stretch[] = {
     "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48 (the stretched coordinate).",
@@ -5732,38 +6350,38 @@ static const char *const refs_stretch[] = {
 
 static const gb_param params_taper[] = {
     { "type", "enum", "hann",
-      "hann or linear: the shape of the taper", "hann,linear" },
+      "hann or linear: the shape of the taper", "hann,linear", NULL },
     { "beg",  "bool", "true",
-      "taper the near end of every tapered axis", NULL },
+      "taper the near end of every tapered axis", NULL, NULL },
     { "end",  "bool", "true",
-      "taper the far end of every tapered axis", NULL },
+      "taper the far end of every tapered axis", NULL, NULL },
     { "len1", "int",  "0",
       "samples tapered at each end of axis 1; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len2", "int",  "0",
       "samples tapered at each end of axis 2; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len3", "int",  "0",
       "samples tapered at each end of axis 3; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len4", "int",  "0",
       "samples tapered at each end of axis 4; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len5", "int",  "0",
       "samples tapered at each end of axis 5; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len6", "int",  "0",
       "samples tapered at each end of axis 6; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len7", "int",  "0",
       "samples tapered at each end of axis 7; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len8", "int",  "0",
       "samples tapered at each end of axis 8; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "len9", "int",  "0",
       "samples tapered at each end of axis 9; 0 leaves the axis "
-      "alone", NULL },
+      "alone", NULL, NULL },
 };
 static const char desc_taper[] =
     "len<k>=L multiplies the first and last L samples of axis k by\n"
@@ -5787,10 +6405,12 @@ static const gb_input inputs_taper[] = {
 static const gb_example examples_taper[] = {
     { "A ramp of a quarter per sample",
       "" GB_CLI_PREFIX "spike n1=7 | " GB_CLI_PREFIX "taper len1=3 type=linear | " GB_CLI_PREFIX "disfil",
-      "0:          0.25          0.5         0.75            1         0.75", 0 },
+      "0:          0.25          0.5         0.75            1         0.75", 0,
+      NULL, NULL },
     { "A taper longer than the axis is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "taper len1=5",
-      "taper: len1=5 reaches past the axis, which holds 4 samples", 1 },
+      "taper: len1=5 reaches past the axis, which holds 4 samples", 1,
+      NULL, NULL },
 };
 static const char *const refs_taper[] = {
     "Harris, F. J., 1978, On the use of windows for harmonic analysis with the discrete Fourier transform: Proceedings of the IEEE, 66, 51-83, doi:10.1109/PROC.1978.10837 (the Hann and the triangle weights).",
@@ -5799,15 +6419,15 @@ static const char *const refs_taper[] = {
 static const gb_param params_threshold[] = {
     { "value", "float", "none",
       "the threshold, in data units; |x| below it goes to zero. "
-      "must be given and positive", NULL },
+      "must be given and positive", NULL, NULL },
     { "mode",  "enum",  "hard",
-      "hard keeps survivors as they are; soft shrinks them by the "
-      "threshold", "hard,soft" },
+      "hard leaves the values it keeps as they are; soft shrinks "
+      "them by the threshold", "hard,soft", NULL },
 };
 static const char desc_threshold[] =
     "mode=hard zeroes every value with |x| below value= and keeps the\n"
-    "rest as they are; a sample exactly at the threshold survives.\n"
-    "mode=soft also shrinks what survives toward zero by the\n"
+    "rest as they are; a sample exactly at the threshold is kept.\n"
+    "mode=soft also shrinks what is kept toward zero by the\n"
     "threshold, out = sgn(x) (|x| - value), which is the estimator of\n"
     "Donoho's de-noising. value= must be given, finite, and not\n"
     "negative; value=0 changes nothing under either mode and is\n"
@@ -5824,12 +6444,14 @@ static const gb_input inputs_threshold[] = {
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_threshold[] = {
-    { "Hard keeps the survivors whole, soft shrinks them",
-      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "threshold value=2 mode=soft | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1", 0 },
+    { "Hard leaves what it keeps whole, soft shrinks it",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 |\n" GB_CLI_PREFIX "gain tpow=1 |\n" GB_CLI_PREFIX "threshold value=2 mode=soft |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            1", 0,
+      NULL, NULL },
     { "A threshold of nothing is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "threshold value=0",
-      "threshold: value=0 changes nothing", 1 },
+      "threshold: value=0 changes nothing", 1,
+      NULL, NULL },
 };
 static const char *const refs_threshold[] = {
     "Donoho, D. L., 1995, De-noising by soft-thresholding: IEEE Transactions on Information Theory, 41, 613-627.",
@@ -5837,16 +6459,18 @@ static const char *const refs_threshold[] = {
 
 static const gb_param params_transp[] = {
     { "plane", "int",   "12",
-      "the two axes to swap, as two digits, e.g. 13", NULL },
+      "the two axes to swap, as two digits, e.g. 13", NULL, NULL },
     { "mem",   "float", "70 percent of the memory limit",
       "gigabytes the tool may hold at once; the default is 70 "
       "percent of the tightest of the cgroup, SLURM, and node "
-      "limits", NULL },
+      "limits", NULL, NULL },
 };
 static const char desc_transp[] =
     "The axes trade places whole: n, d, o, label, and unit move\n"
-    "together. The row names key1=, key2=, ... of a header table name\n"
-    "the rows of axis 1, so a swap that moves axis 1 drops them, and\n"
+    "together, and with them the keys bound to an axis by number:\n"
+    "epoch<i>, coord<i>, and the axis coord_<name>_axis names. The\n"
+    "row names key1=, key2=, ... of a header table name the rows of\n"
+    "axis 1, so a swap that moves axis 1 drops them, and\n"
     "one that leaves it in place keeps them. Naming an axis past the input's last treats it as\n"
     "length one, so plane=13 on a 2-D file makes a 3-D one. An\n"
     "input that fits mem= is read in one sequence, from a file or a\n"
@@ -5867,52 +6491,57 @@ static const gb_input inputs_transp[] = {
 static const gb_example examples_transp[] = {
     { "Swap the first two axes",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "transp plane=12 | " GB_CLI_PREFIX "in",
-      "n1=3           d1=0.1         o1=0          label1=\"Distance\" unit1=\"km\"", 0 },
+      "n1=3           d1=0.1         o1=0          label1=\"Distance\" unit1=\"km\"", 0,
+      NULL, NULL },
 };
 
 static const gb_param params_ttfield[] = {
     { "stations", "string", NULL,
-      "the station coordinates: float, n1 = 3 (x, y, depth in "
-      "metres), n2 = stations; must be given", NULL },
+      "the station coordinates: float or double, n1 = 3 (x, y, "
+      "depth in metres, positive down), n2 = stations; must be "
+      "given; vertical=depth in its header says the third column is "
+      "depth (put vertical=depth sets it), a table that says "
+      "vertical=elevation is refused, and one that says neither is "
+      "taken for depth, with one line on stderr", NULL, "in" },
     { "air",      "float",  "0",
       "a node whose velocity is at most this, or not finite, is "
-      "air, m/s", NULL },
+      "air, m/s", NULL, NULL },
     { "r0",       "float",  "10",
       "the radius of the straight-ray start in node spacings, "
       "raised to the station's height above its ground plus a "
       "spacing; one level only; give less where relief or a sharp "
-      "change of velocity lies that close to a station", NULL },
+      "change of velocity lies that close to a station", NULL, NULL },
     { "fine",     "float",  "0",
       "the near-field box's spacing in metres; 0 starts on the cube "
-      "alone", NULL },
+      "alone", NULL, NULL },
     { "boxh",     "int",    "50",
-      "with fine=, the box's half width in fine spacings", NULL },
+      "with fine=, the box's half width in fine spacings", NULL, NULL },
     { "boxup",    "int",    "10",
       "with fine=, the box's extent above the station in fine "
       "spacings; ground above the box brings the coarse march's "
-      "start in, so let it reach the air", NULL },
+      "start in, so let it reach the air", NULL, NULL },
     { "boxdown",  "int",    "60",
       "with fine=, the box's extent below the station in fine "
-      "spacings", NULL },
+      "spacings", NULL, NULL },
     { "r0f",      "float",  "3",
       "with fine=, the box's straight-ray start in fine spacings, "
-      "raised as r0= is", NULL },
+      "raised as r0= is", NULL, NULL },
     { "frac",     "float",  "0.8",
       "with fine=, the isochron the coarse march starts from, as a "
-      "fraction of the earliest time on the box's sides and bottom", NULL },
+      "fraction of the earliest time on the box's sides and bottom", NULL, NULL },
     { "order",    "int",    "2",
       "the marcher's upwind stencil: 2, second order where the "
-      "nodes allow it, or 1", NULL },
+      "nodes allow it, or 1", NULL, NULL },
     { "step",     "int",    "1",
       "keep every step-th node along each of axes 1 to 3 in the "
       "output, as window j1= j2= j3= would, without holding the "
-      "full fields", NULL },
+      "full fields", NULL, NULL },
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "stations it solves in parallel (each thread holds about 25 "
       "bytes a node of the cube, and 50 a node of the box with "
       "fine=); the default is 70 percent of the tightest of the "
-      "cgroup, SLURM, and node limits", NULL },
+      "cgroup, SLURM, and node limits", NULL, NULL },
 };
 static const char desc_ttfield[] =
     "The first step of locating earthquakes in a 3D model\n"
@@ -5921,7 +6550,7 @@ static const char desc_ttfield[] =
     "in metres, every spacing positive. A node is air when its velocity is\n"
     "not finite or at most air= (default 0), and the rest is ground: the\n"
     "topography is the shallowest ground node of each column. stations= is\n"
-    "float, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
+    "float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
     "stations. By reciprocity each station is a source: its field is the\n"
     "first-arrival time from the station to every node, which is the time\n"
     "from an event at that node to the station. The times are solved by\n"
@@ -5967,29 +6596,32 @@ static const char desc_ttfield[] =
     "height at its slowness, so that the field interpolates smoothly up to\n"
     "the surface; a node without a time otherwise (a column with no ground,\n"
     "air below the ground, ground the march cannot reach) takes the field's\n"
-    "largest time, and stderr counts them. Output: float, the cube's axes\n"
-    "1 to 3 sampled every step= nodes, the station on axis 4, seconds.\n"
+    "largest time, and stderr counts them. Output: float (double when the\n"
+    "cube or stations= is), the cube's axes 1 to 3 sampled every step=\n"
+    "nodes, the station on axis 4, seconds.\n"
     "The cube, its slowness, and one set of marcher arrays per thread\n"
     "(about 25 bytes a node, more with fine=) are held in memory, with the\n"
     "output; the stations run in parallel, as many at once as mem= allows,\n"
     "the same bytes at any thread count. A station whose column has no\n"
     "ground, or whose start finds none, refuses the run and is named.\n"
-    "Float data only.\n";
+    "Float or double data.\n";
 static const char *const usage_ttfield[] = {
     "" GB_CLI_PREFIX "ttfield stations=sta.rsf [air=0] [r0=10] [fine=0] [boxh=50] [boxup=10] [boxdown=60] [r0f=3] [frac=0.8] [order=2] [step=1] [mem=...] vel.rsf tt.rsf",
     "" GB_CLI_PREFIX "ttfield stations=sta.rsf fine=10 step=4 < vp.rsf > ttp.rsf",
 };
 static const gb_input inputs_ttfield[] = {
-    { "vel.rsf", "one", "float",
+    { "vel.rsf", "one", "float or double",
       "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named" },
 };
 static const gb_example examples_ttfield[] = {
     { "A station at the surface of 1000 m/s: one second to the node a kilometre below",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf tt.rsf 2>/dev/null && " GB_CLI_PREFIX "window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | " GB_CLI_PREFIX "disfil",
-      "0:             1", 0 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf\n" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 |\n" GB_CLI_PREFIX "put vertical=depth > sta.rsf\n" GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf tt.rsf &&\n" GB_CLI_PREFIX "window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1", 0,
+      NULL, NULL },
     { "The stations must be given",
-      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 | " GB_CLI_PREFIX "ttfield > tt.rsf",
-      "ttfield: stations= must be given, the station coordinates", 1 },
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 |\n" GB_CLI_PREFIX "ttfield > tt.rsf",
+      "ttfield: stations= must be given, the station coordinates", 1,
+      NULL, NULL },
 };
 static const char *const refs_ttfield[] = {
     "Sethian, J. A., 1996, A fast marching level set method for monotonically advancing fronts: Proceedings of the National Academy of Sciences, 93, 1591-1595, doi:10.1073/pnas.93.4.1591.",
@@ -6000,14 +6632,14 @@ static const char *const refs_ttfield[] = {
 static const gb_param params_velan[] = {
     { "v0",   "float", "none",
       "first trial velocity, in offset units per time unit; must be "
-      "given and positive", NULL },
+      "given and positive", NULL, NULL },
     { "dv",   "float", "none",
       "trial velocity step, in offset units per time unit; must be "
-      "given and positive", NULL },
+      "given and positive", NULL, NULL },
     { "nv",   "int",   "none",
-      "how many trial velocities; must be given and positive", NULL },
+      "how many trial velocities; must be given and positive", NULL, NULL },
     { "rect", "int",   "5",
-      "semblance window half-width plus one on the time axis", NULL },
+      "semblance window half-width plus one on the time axis", NULL, NULL },
 };
 static const char desc_velan[] =
     "For each trial velocity the gather is moveout-corrected as nmo\n"
@@ -6021,22 +6653,36 @@ static const char desc_velan[] =
     "said. The gather's grammar is nmo's: time on axis 1 starting at\n"
     "or after zero, offset on axis 2; a third axis means one panel per\n"
     "gather. The whole gather is held in memory, and the panel beside\n"
-    "it. Float data only; run dd first for anything else.\n";
+    "it. Float or double data; run dd first for anything else. The\n"
+    "stack, the energy and their sums are double either way, and the\n"
+    "panel keeps the gather's type: double in, double out. With a double\n"
+    "gather each window is summed from its own samples alone, so a quiet\n"
+    "window late in a decaying trace keeps double accuracy; a float\n"
+    "gather's window sums are differences of running sums over the whole\n"
+    "trace and lose accuracy there.\n"
+    "\n"
+    "When axis 2 is still the trace number of a SEG-Y or SU read\n"
+    "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
+    "says so in one line on stderr and runs on it as it is, o2 and d2\n"
+    "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
+    "offsets first.\n";
 static const char *const usage_velan[] = {
     "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
 };
 static const gb_input inputs_velan[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_velan[] = {
     { "The 3-4-5 spike gather scores semblance one at its own velocity",
-      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "velan v0=0.5 dv=0.5 nv=2 rect=1 | " GB_CLI_PREFIX "window n2=1 f2=1 f1=3 n1=1 | " GB_CLI_PREFIX "disfil",
-      "0:             1", 0 },
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |\n" GB_CLI_PREFIX "velan v0=0.5 dv=0.5 nv=2 rect=1 |\n" GB_CLI_PREFIX "window n2=1 f2=1 f1=3 n1=1 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1", 0,
+      NULL, NULL },
     { "A scan with no velocity axis is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "velan",
-      "velan: v0=, dv=, and nv= lay out the velocity axis; all three are needed", 1 },
+      "velan: v0=, dv=, and nv= lay out the velocity axis; all three are needed", 1,
+      NULL, NULL },
 };
 static const char *const refs_velan[] = {
     "Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency measures for multichannel data: Geophysics, 36, 482-497.",
@@ -6046,32 +6692,32 @@ static const char *const refs_velan[] = {
 static const gb_param params_velbody[] = {
     { "op",    "enum",   "null",
       "null: the disk set to the ring's geometric mean; scale: the "
-      "disk times fac= over a range; column: one column everywhere", "null,scale,column" },
+      "disk times fac= over a range; column: one column everywhere", "null,scale,column", NULL },
     { "x0",    "float",  "none",
       "x of the disk's centre, metres; must be given for null and "
-      "scale", NULL },
+      "scale", NULL, NULL },
     { "y0",    "float",  "none",
       "y of the disk's centre, metres; must be given for null and "
-      "scale", NULL },
+      "scale", NULL, NULL },
     { "rad",   "float",  "none",
       "the disk's radius, metres, cells at most this far from the "
-      "centre; must be given for null and scale", NULL },
+      "centre; must be given for null and scale", NULL, NULL },
     { "r1",    "float",  "rad",
-      "op=null: the ring takes cells farther than this, metres", NULL },
+      "op=null: the ring takes cells farther than this, metres", NULL, NULL },
     { "r2",    "float",  "none",
       "op=null: the ring takes cells at most this far, metres; must "
-      "be given", NULL },
+      "be given", NULL, NULL },
     { "fac",   "float",  "none",
-      "op=scale: the factor, above 0; must be given", NULL },
+      "op=scale: the factor, above 0; must be given", NULL, NULL },
     { "amin",  "float",  "no limit",
-      "op=scale: the least coordinate scaled", NULL },
+      "op=scale: the least coordinate scaled", NULL, NULL },
     { "amax",  "float",  "no limit",
-      "op=scale: the greatest coordinate scaled", NULL },
+      "op=scale: the greatest coordinate scaled", NULL, NULL },
     { "coord", "string", NULL,
       "op=scale: a volume of the field's shape whose samples are "
-      "the coordinates amin= and amax= test, instead of axis 3's", NULL },
+      "the coordinates amin= and amax= test, instead of axis 3's", NULL, "in" },
     { "col",   "string", NULL,
-      "op=column: the column, float, n1 = the field's slices", NULL },
+      "op=column: the column, float, n1 = the field's slices", NULL, "in" },
 };
 static const char desc_velbody[] =
     "The true models of a synthetic recovery test\n"
@@ -6103,58 +6749,62 @@ static const gb_input inputs_velbody[] = {
 };
 static const gb_example examples_velbody[] = {
     { "A 15 per cent slow cell at the centre of a uniform 1000 m/s field",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < w.rsf",
-      "0:          1000         1000         1000         1000          850", 0 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf\n" GB_CLI_PREFIX "velbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf &&\n" GB_CLI_PREFIX "disfil < w.rsf",
+      "0:          1000         1000         1000         1000          850", 0,
+      NULL, NULL },
     { "A null needs the ring's outer radius",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf",
-      "velbody: r2= must be given", 1 },
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf\n" GB_CLI_PREFIX "velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf",
+      "velbody: r2= must be given", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_volgrid[] = {
     { "top",     "string", NULL,
       "jointvs's layer tops (topout=), elevation in metres, the "
-      "field's axes; must be given", NULL },
+      "field's axes; must be given", NULL, "in" },
     { "dem",     "string", NULL,
       "the ground's elevation in metres on an x, y grid of the "
-      "field's frame; must be given", NULL },
+      "field's frame, with a finite sample under the grid; must be "
+      "given", NULL, "in" },
     { "x0",      "float",  NULL,
-      "the first grid node's x, metres; must be given", NULL },
+      "the first grid node's x, metres; must be given", NULL, NULL },
     { "y0",      "float",  NULL,
-      "the first grid node's y, metres; must be given", NULL },
+      "the first grid node's y, metres; must be given", NULL, NULL },
     { "dx",      "float",  NULL,
-      "the grid step in x and y, metres; must be given", NULL },
+      "the grid step in x and y, metres; must be given", NULL, NULL },
     { "nx",      "int",    NULL,
-      "the grid's nodes in x; must be given", NULL },
+      "the grid's nodes in x; must be given", NULL, NULL },
     { "ny",      "int",    NULL,
-      "the grid's nodes in y; must be given", NULL },
+      "the grid's nodes in y; must be given", NULL, NULL },
     { "ztop",    "float",  "1300",
-      "the highest sample of elevation, metres", NULL },
+      "the highest sample of elevation, metres", NULL, NULL },
     { "zbot",    "float",  "-4000",
-      "the lowest sample of elevation, metres", NULL },
-    { "dz",      "float",  "25",    "the step of elevation, metres", NULL },
+      "the lowest sample of elevation, metres", NULL, NULL },
+    { "dz",      "float",  "25",
+      "the step of elevation, metres", NULL, NULL },
     { "rbf",     "float",  "1",
-      "the thin-plate spline's smoothing", NULL },
+      "the thin-plate spline's smoothing", NULL, NULL },
     { "sig",     "float",  "300",
-      "the gaussian after the spline, metres (0: none)", NULL },
+      "the gaussian after the spline, metres (0: none)", NULL, NULL },
     { "maskr",   "float",  "600",
-      "a node farther than this from a cell is left empty, metres", NULL },
+      "a node farther than this from a cell is left empty, metres", NULL, NULL },
     { "demsig",  "float",  "100",
       "the gaussian of the DEM before it is read on the grid, "
-      "metres", NULL },
+      "metres", NULL, NULL },
     { "rawrbf",  "float",  "0.05",
       "hang=cells: the smoothing of the spline of the cells' "
-      "surface less the DEM", NULL },
+      "surface less the DEM", NULL, NULL },
     { "hang",    "string", "cells",
       "cells: the DEM corrected to the cells' surfaces; dem: the "
-      "DEM itself", NULL },
+      "DEM itself", NULL, NULL },
     { "log",     "bool",   "y",
       "the spline of the natural log of the field (a positive "
-      "field)", NULL },
+      "field)", NULL, NULL },
     { "fillout", "string", NULL,
       "where to write the fill class of the nodes: 1 a cell's node, "
-      "2 interpolated, 0 empty", NULL },
+      "2 interpolated, 0 empty", NULL, "out" },
     { "surfout", "string", NULL,
-      "where to write the ground the columns hang from, metres", NULL },
+      "where to write the ground the columns hang from, metres", NULL, "out" },
 };
 static const char desc_volgrid[] =
     "The volumes of a joint shear-velocity inversion on a regular grid\n"
@@ -6165,7 +6815,10 @@ static const char desc_volgrid[] =
     "is jointvs's layer tops (topout=), which give each cell's surface and\n"
     "the layers' depths below it; dem= the ground's elevation in metres on\n"
     "an x and y grid of the same frame (nodata= in its header, default\n"
-    "-9999, filled with the median). Each finite layer is carried onto the\n"
+    "-9999, filled with the median of the other samples; a node beyond the\n"
+    "DEM takes its nearest edge; one line on stderr counts the samples\n"
+    "filled and one the nodes beyond it, and a DEM with no finite sample\n"
+    "under the grid is refused). Each finite layer is carried onto the\n"
     "grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\n"
     "smoothing rbf= (of the natural log when log=y), a gaussian of sig=\n"
     "metres (edges held), and left empty beyond maskr= of the nearest cell.\n"
@@ -6189,8 +6842,9 @@ static const gb_input inputs_volgrid[] = {
 };
 static const gb_example examples_volgrid[] = {
     { "The layer tops must be given",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=3 > v.rsf; " GB_CLI_PREFIX "volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf",
-      "volgrid: top= must be given", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=3 > v.rsf\n" GB_CLI_PREFIX "volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf",
+      "volgrid: top= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_volgrid[] = {
     "Duchon, J., 1977, Splines minimizing rotation-invariant semi-norms in Sobolev spaces, in Constructive Theory of Functions of Several Variables: Springer, 85-100, doi:10.1007/BFb0086566.",
@@ -6199,22 +6853,22 @@ static const char *const refs_volgrid[] = {
 
 static const gb_param params_vsgate[] = {
     { "ref",    "string", NULL,
-      "the volume compared against, the input's axes; must be given", NULL },
+      "the volume compared against, the input's axes; must be given", NULL, "in" },
     { "top",    "string", NULL,
       "the input's layer tops, elevation in metres, the input's "
-      "axes (jointvs topout=); must be given", NULL },
+      "axes (jointvs topout=); must be given", NULL, "in" },
     { "reftop", "string", NULL,
-      "ref='s layer tops, the input's axes; default top=", NULL },
+      "ref='s layer tops, the input's axes; default top=", NULL, "in" },
     { "sens",   "string", NULL,
       "the input's sensitivity, the input's axes (jointvs "
       "sensout=): the cells at or above floor= counted and "
-      "correlated apart", NULL },
+      "correlated apart", NULL, "in" },
     { "floor",  "float",  "the input's jointvs_sens_floor",
-      "the sensitivity floor of sens=", NULL },
+      "the sensitivity floor of sens=", NULL, NULL },
     { "at",     "string", "900,500,0,-500,-1000,-1500,-2000,-3000",
-      "the elevations compared, metres, separated by commas", NULL },
+      "the elevations compared, metres, separated by commas", NULL, NULL },
     { "tol",    "float",  "0.05",
-      "the band about a ratio of 1", NULL },
+      "the band about a ratio of 1", NULL, NULL },
 };
 static const char desc_vsgate[] =
     "The stability gates of a joint shear-velocity inversion\n"
@@ -6248,7 +6902,8 @@ static const gb_input inputs_vsgate[] = {
 static const gb_example examples_vsgate[] = {
     { "The volume compared against must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=1 > v.rsf; " GB_CLI_PREFIX "vsgate top=v.rsf v.rsf t.rsf",
-      "vsgate: ref= must be given", 1 },
+      "vsgate: ref= must be given", 1,
+      NULL, NULL },
 };
 static const char *const refs_vsgate[] = {
     "Pearson, K., 1895, Note on regression and inheritance in the case of two parents: Proceedings of the Royal Society of London, 58, 240-242, doi:10.1098/rspl.1895.0041.",
@@ -6256,26 +6911,27 @@ static const char *const refs_vsgate[] = {
 
 static const gb_param params_wavelet[] = {
     { "n1",   "int",    "none",
-      "samples in the trace; must be given", NULL },
+      "samples in the trace; must be given", NULL, NULL },
     { "d1",   "float",  "0.004",
-      "sampling interval in seconds", NULL },
+      "sampling interval in seconds", NULL, NULL },
     { "o1",   "float",  "0",
-      "origin of the time axis, in seconds", NULL },
+      "origin of the time axis, in seconds", NULL, NULL },
     { "t0",   "float",  "the middle of the axis",
-      "where the peak sits, in seconds", NULL },
+      "where the peak is, in seconds", NULL, NULL },
     { "type", "enum",   "ricker",
-      "ricker or ormsby", "ricker,ormsby" },
+      "ricker or ormsby", "ricker,ormsby", NULL },
     { "freq", "float",  "25",
-      "ricker peak frequency in Hz; must sit below the Nyquist 1/(2 "
-      "d1)", NULL },
+      "ricker peak frequency in Hz; must be below the Nyquist 1/(2 "
+      "d1)", NULL, NULL },
     { "f",    "string", "none",
       "ormsby corner frequencies f1,f2,f3,f4, comma-separated, "
-      "strictly ascending, f4 below Nyquist", NULL },
-    { "mag",  "float",  "1",                      "the peak amplitude", NULL },
+      "strictly ascending, f4 below Nyquist", NULL, NULL },
+    { "mag",  "float",  "1",
+      "the peak amplitude", NULL, NULL },
 };
 static const char desc_wavelet[] =
     "One float trace of n1= samples at d1= from o1=, holding a wavelet\n"
-    "whose peak of mag= sits at t0= (the middle of the axis unless\n"
+    "whose peak of mag= is at t0= (the middle of the axis unless\n"
     "said). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq\n"
     "(t-t0))^2 and freq= the peak frequency; type=ormsby is the\n"
     "sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,\n"
@@ -6294,10 +6950,12 @@ static const gb_input inputs_wavelet[] = {
 static const gb_example examples_wavelet[] = {
     { "The peak is mag= at t0, here the middle sample",
       "" GB_CLI_PREFIX "wavelet n1=3 d1=1 o1=0 freq=0.1 | " GB_CLI_PREFIX "disfil",
-      "0:    0.72717726            1   0.72717726", 0 },
+      "0:    0.72717726            1   0.72717726", 0,
+      NULL, NULL },
     { "A peak frequency past Nyquist is refused",
       "" GB_CLI_PREFIX "wavelet n1=101 d1=0.004 freq=200",
-      "wavelet: freq=200 is at or past the Nyquist 1/(2 d1) = 125", 1 },
+      "wavelet: freq=200 is at or past the Nyquist 1/(2 d1) = 125", 1,
+      NULL, NULL },
 };
 static const char *const refs_wavelet[] = {
     "Ricker, N., 1953, The form and laws of propagation of seismic wavelets: Geophysics, 18, 10-40.",
@@ -6307,18 +6965,18 @@ static const char *const refs_wavelet[] = {
 static const gb_param params_wiggle[] = {
     { "out",    "string", NULL,
       "the picture file; the extension picks the format (.png, "
-      ".pdf, .svg)", NULL },
+      ".pdf, .svg)", NULL, "out" },
     { "clip",   "float",  "0.99",
       "the amplitude quantile the excursion saturates at, above 0 "
-      "and at most 1", NULL },
+      "and at most 1", NULL, NULL },
     { "xcur",   "float",  "1",
-      "the excursion of a clipped amplitude, in trace spacings", NULL },
-    { "skip",   "int",    "1",    "draw every skip-th trace", NULL },
-    { "fill",   "bool",   "true", "fill the positive lobes", NULL },
-    { "title",  "string", NULL,   "a title over the axes", NULL },
-    { "width",  "float",  "6",    "figure width in inches", NULL },
-    { "height", "float",  "6",    "figure height in inches", NULL },
-    { "dpi",    "int",    "150",  "raster resolution for .png", NULL },
+      "the excursion of a clipped amplitude, in trace spacings", NULL, NULL },
+    { "skip",   "int",    "1",    "draw every skip-th trace", NULL, NULL },
+    { "fill",   "bool",   "true", "fill the positive lobes", NULL, NULL },
+    { "title",  "string", NULL,   "a title over the axes", NULL, NULL },
+    { "width",  "float",  "6",    "figure width in inches", NULL, NULL },
+    { "height", "float",  "6",    "figure height in inches", NULL, NULL },
+    { "dpi",    "int",    "150",  "raster resolution for .png", NULL, NULL },
 };
 static const char desc_wiggle[] =
     "Each trace is a curve at its axis-2 coordinate, time running down,\n"
@@ -6327,7 +6985,9 @@ static const char desc_wiggle[] =
     "amplitude swings; skip= draws every skip-th trace when there are\n"
     "too many to see. The picture file is the product, named by out=\n"
     "(or the last positional) and written by its extension: .png,\n"
-    ".pdf, or .svg. Length-1 axes are dropped; a cube with more than\n"
+    ".pdf, or .svg. pack= and binary= stay among the universal options\n"
+    "and are ignored here: they place an rsf binary, and the picture is\n"
+    "the one file written. Length-1 axes are dropped; a cube with more than\n"
     "two live axes is refused (window it down first). Needs a python3\n"
     "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
 static const char *const usage_wiggle[] = {
@@ -6341,136 +7001,138 @@ static const gb_input inputs_wiggle[] = {
 static const gb_example examples_wiggle[] = {
     { "A spike gather becomes wiggles",
       "" GB_CLI_PREFIX "spike n1=30 n2=6 k1=15 | " GB_CLI_PREFIX "wiggle out=gather.png && ls gather.png",
-      "gather.png", 0 },
+      "gather.png", 0,
+      NULL, NULL },
     { "Every skip-th trace must still be at least every trace",
       "" GB_CLI_PREFIX "spike n1=30 n2=6 | " GB_CLI_PREFIX "wiggle skip=0 out=w.png",
-      "wiggle: skip= draws every skip-th trace and must be 1 or more, not 0", 1 },
+      "wiggle: skip= draws every skip-th trace and must be 1 or more, not 0", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_window[] = {
     { "n1",      "int",    "all that remain",
-      "samples to keep on axis 1", NULL },
+      "samples to keep on axis 1", NULL, NULL },
     { "n2",      "int",    "all that remain",
-      "samples to keep on axis 2", NULL },
+      "samples to keep on axis 2", NULL, NULL },
     { "n3",      "int",    "all that remain",
-      "samples to keep on axis 3", NULL },
+      "samples to keep on axis 3", NULL, NULL },
     { "n4",      "int",    "all that remain",
-      "samples to keep on axis 4", NULL },
+      "samples to keep on axis 4", NULL, NULL },
     { "n5",      "int",    "all that remain",
-      "samples to keep on axis 5", NULL },
+      "samples to keep on axis 5", NULL, NULL },
     { "n6",      "int",    "all that remain",
-      "samples to keep on axis 6", NULL },
+      "samples to keep on axis 6", NULL, NULL },
     { "n7",      "int",    "all that remain",
-      "samples to keep on axis 7", NULL },
+      "samples to keep on axis 7", NULL, NULL },
     { "n8",      "int",    "all that remain",
-      "samples to keep on axis 8", NULL },
+      "samples to keep on axis 8", NULL, NULL },
     { "n9",      "int",    "all that remain",
-      "samples to keep on axis 9", NULL },
+      "samples to keep on axis 9", NULL, NULL },
     { "f1",      "int",    "0",
       "first sample to keep on axis 1, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f2",      "int",    "0",
       "first sample to keep on axis 2, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f3",      "int",    "0",
       "first sample to keep on axis 3, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f4",      "int",    "0",
       "first sample to keep on axis 4, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f5",      "int",    "0",
       "first sample to keep on axis 5, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f6",      "int",    "0",
       "first sample to keep on axis 6, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f7",      "int",    "0",
       "first sample to keep on axis 7, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f8",      "int",    "0",
       "first sample to keep on axis 8, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "f9",      "int",    "0",
       "first sample to keep on axis 9, 0-based; negative counts "
-      "from the end", NULL },
+      "from the end", NULL, NULL },
     { "j1",      "int",    "1",
-      "keep every j-th sample on axis 1", NULL },
+      "keep every j-th sample on axis 1", NULL, NULL },
     { "j2",      "int",    "1",
-      "keep every j-th sample on axis 2", NULL },
+      "keep every j-th sample on axis 2", NULL, NULL },
     { "j3",      "int",    "1",
-      "keep every j-th sample on axis 3", NULL },
+      "keep every j-th sample on axis 3", NULL, NULL },
     { "j4",      "int",    "1",
-      "keep every j-th sample on axis 4", NULL },
+      "keep every j-th sample on axis 4", NULL, NULL },
     { "j5",      "int",    "1",
-      "keep every j-th sample on axis 5", NULL },
+      "keep every j-th sample on axis 5", NULL, NULL },
     { "j6",      "int",    "1",
-      "keep every j-th sample on axis 6", NULL },
+      "keep every j-th sample on axis 6", NULL, NULL },
     { "j7",      "int",    "1",
-      "keep every j-th sample on axis 7", NULL },
+      "keep every j-th sample on axis 7", NULL, NULL },
     { "j8",      "int",    "1",
-      "keep every j-th sample on axis 8", NULL },
+      "keep every j-th sample on axis 8", NULL, NULL },
     { "j9",      "int",    "1",
-      "keep every j-th sample on axis 9", NULL },
+      "keep every j-th sample on axis 9", NULL, NULL },
     { "min1",    "float",  "axis start",
       "lowest coordinate to keep on axis 1, inclusive; f1 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min2",    "float",  "axis start",
       "lowest coordinate to keep on axis 2, inclusive; f2 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min3",    "float",  "axis start",
       "lowest coordinate to keep on axis 3, inclusive; f3 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min4",    "float",  "axis start",
       "lowest coordinate to keep on axis 4, inclusive; f4 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min5",    "float",  "axis start",
       "lowest coordinate to keep on axis 5, inclusive; f5 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min6",    "float",  "axis start",
       "lowest coordinate to keep on axis 6, inclusive; f6 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min7",    "float",  "axis start",
       "lowest coordinate to keep on axis 7, inclusive; f7 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min8",    "float",  "axis start",
       "lowest coordinate to keep on axis 8, inclusive; f8 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "min9",    "float",  "axis start",
       "lowest coordinate to keep on axis 9, inclusive; f9 wins when "
-      "both are given", NULL },
+      "both are given", NULL, NULL },
     { "max1",    "float",  "axis end",
       "highest coordinate to keep on axis 1, inclusive; n1 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max2",    "float",  "axis end",
       "highest coordinate to keep on axis 2, inclusive; n2 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max3",    "float",  "axis end",
       "highest coordinate to keep on axis 3, inclusive; n3 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max4",    "float",  "axis end",
       "highest coordinate to keep on axis 4, inclusive; n4 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max5",    "float",  "axis end",
       "highest coordinate to keep on axis 5, inclusive; n5 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max6",    "float",  "axis end",
       "highest coordinate to keep on axis 6, inclusive; n6 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max7",    "float",  "axis end",
       "highest coordinate to keep on axis 7, inclusive; n7 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max8",    "float",  "axis end",
       "highest coordinate to keep on axis 8, inclusive; n8 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "max9",    "float",  "axis end",
       "highest coordinate to keep on axis 9, inclusive; n9 wins "
-      "when both are given", NULL },
+      "when both are given", NULL, NULL },
     { "rows",    "string", NULL,
       "axis-1 rows to keep by name, comma-separated, in the order "
       "given; needs the keyN= row names of a header table; excludes "
-      "n1, f1, j1, min1, max1", NULL },
+      "n1, f1, j1, min1, max1", NULL, NULL },
     { "squeeze", "bool",   "true",
-      "move length-1 axes behind the others", NULL },
+      "move length-1 axes behind the others", NULL, NULL },
 };
 static const char desc_window[] =
     "Each output axis starts at o+f*d and is sampled at j*d.\n"
@@ -6482,7 +7144,9 @@ static const char desc_window[] =
     "replaces f1, j1, n1, min1, and max1. A window of axis 1 by\n"
     "those renames the rows kept the same way. Where squeeze moves a\n"
     "single kept row behind the other axes, no key1..keym is written.\n"
-    "Other keys are kept as they were. A min or max on an axis whose\n"
+    "Where squeeze moves an axis, epoch<i>, coord<i>, and the axis\n"
+    "coord_<name>_axis names move with it. Other keys are kept as\n"
+    "they were. A min or max on an axis whose\n"
     "d is 0, or one that is not a number, is refused too. The input\n"
     "streams one row of axis 1 at a time.\n";
 static const char *const usage_window[] = {
@@ -6496,58 +7160,63 @@ static const gb_input inputs_window[] = {
 static const gb_example examples_window[] = {
     { "Keep three samples starting at the third",
       "" GB_CLI_PREFIX "spike n1=10 d1=0.1 | " GB_CLI_PREFIX "window f1=2 n1=3 | " GB_CLI_PREFIX "in",
-      "n1=3           d1=0.1         o1=0.2        label1=\"Time\" unit1=\"s\"", 0 },
+      "n1=3           d1=0.1         o1=0.2        label1=\"Time\" unit1=\"s\"", 0,
+      NULL, NULL },
     { "A window past the end is refused before anything is written",
       "" GB_CLI_PREFIX "spike n1=10 | " GB_CLI_PREFIX "window f1=8 n1=5",
-      "window: n1=5 wants more than the axis holds", 1 },
+      "window: n1=5 wants more than the axis holds", 1,
+      NULL, NULL },
     { "Header rows by name, kept in the order asked",
-      "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 | " GB_CLI_PREFIX "math expr=x1 | " GB_CLI_PREFIX "put key1=year key2=day key3=hour key4=minute | " GB_CLI_PREFIX "window rows=hour,minute | " GB_CLI_PREFIX "disfil",
-      "0:             2            3            2            3", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 |\n" GB_CLI_PREFIX "math expr=x1 |\n" GB_CLI_PREFIX "put key1=year key2=day key3=hour key4=minute |\n" GB_CLI_PREFIX "window rows=hour,minute |\n" GB_CLI_PREFIX "disfil",
+      "0:             2            3            2            3", 0,
+      NULL, NULL },
     { "A name no key holds is refused",
       "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "put key1=year | " GB_CLI_PREFIX "window rows=offset",
-      "window: rows= names \"offset\" but no key1=..key2= holds it", 1 },
+      "window: rows= names \"offset\" but no key1=..key2= holds it", 1,
+      NULL, NULL },
 };
 
 static const gb_param params_winselect[] = {
     { "keep",    "float",  "60",
       "percentile of the window rms values that sets the level; "
-      "windows at or below it survive", NULL },
+      "windows at or below it are kept", NULL, NULL },
     { "thresh",  "float",  "none",
       "the level in amplitude units instead of a percentile; "
-      "overrides keep=", NULL },
+      "overrides keep=", NULL, NULL },
     { "stat",    "enum",   "rms",
       "rms ranks windows by their rms; stalta by rms over the mean "
-      "rms of the lta= windows around them", "rms,stalta" },
+      "rms of the lta= windows around them", "rms,stalta", NULL },
     { "lta",     "int",    "120",
       "stat=stalta: windows in the long-term average, centred on "
-      "each window and clipped at the ends", NULL },
+      "each window and clipped at the ends", NULL, NULL },
     { "drop",    "string", NULL,
       "an int file of window indices to exclude before the level is "
-      "set", NULL },
+      "set", NULL, "in" },
     { "keepout", "string", NULL,
-      "where to write the surviving windows' original indices: int, "
-      "n1 = survivors", NULL },
+      "where to write the kept windows' original indices: int, n1 = "
+      "windows kept", NULL, "out" },
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
-      "ratio, in input order: float, n1 = windows", NULL },
+      "ratio, in input order: the input's type, float or double, n1 "
+      "= windows", NULL, "out" },
     { "mem",     "float",  "70 percent of the memory limit",
       "gigabytes a piped input may be held in; past it the windows "
-      "are spilled to a scratch file under GB_DATAPATH and the "
-      "survivors read back from there. a file input is read twice "
-      "and never held", NULL },
+      "are spilled to a scratch file under GB_DATAPATH and the kept "
+      "windows read back from there. a file input is read twice and "
+      "never held", NULL, NULL },
 };
 static const char desc_winselect[] =
     "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
     "input is a windowed volume, one window per index of axis 3, and\n"
     "each window's rms is taken over every sample of its n1 by n2\n"
     "plane. The windows whose rms is at or below one global level\n"
-    "survive, in their original order, compacted along axis 3; the\n"
+    "are kept, in their original order, compacted along axis 3; the\n"
     "axis keeps its origin and spacing, and keepout= records which\n"
-    "original indices survived (int, one per survivor) since the\n"
+    "original indices were kept (int, one per window kept) since the\n"
     "header cannot say the spacing is no longer uniform. keep=K sets\n"
     "the level at the K-th percentile of the window rms values of this\n"
     "input, linearly interpolated as quantile does, so about K percent\n"
-    "of the windows survive and a tie at the level survives; thresh=T\n"
+    "of the windows are kept and a tie at the level is kept too; thresh=T\n"
     "sets the level in amplitude units instead and overrides keep=,\n"
     "which is how a level found on one hour is applied unchanged to\n"
     "the rest of a survey. stat=stalta ranks each window by its rms\n"
@@ -6562,31 +7231,50 @@ static const char desc_winselect[] =
     "input order, before any refusal, so the diagnostic outlives a run\n"
     "that keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
     "more than one index is refused; put the windows on axis 3 first.\n"
+    "So is an input whose axis 2 is labelled Window, as segment writes\n"
+    "it, since its windows lie where the receivers belong; transp\n"
+    "plane=23 puts them on axis 3.\n"
     "A file input is read twice and never held whole, a few windows\n"
     "at a time in the ranking pass and one in the copying pass; a\n"
     "piped input is held whole within mem= and spilled to a scratch\n"
-    "file past it. Float data only; run dd first for anything else.\n";
+    "file past it. Float or double data; run dd first for anything\n"
+    "else. Each sample is held, spilled and copied in the input's own\n"
+    "type, so mem= counts four bytes a sample for float and eight for\n"
+    "double, and the kept windows are written in the input's type.\n"
+    "rmsout= is a statistic of the samples, an rms in the data's unit\n"
+    "or a ratio of two, so it follows the input's type too: float for\n"
+    "a float input, double (native_double) for a double one. keepout=\n"
+    "holds window indices and is int for either, and drop= is an int\n"
+    "file of indices for either.\n";
 static const char *const usage_winselect[] = {
     "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",
 };
 static const gb_input inputs_winselect[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, one window per index of axis 3; stdin when no file is named" },
 };
 static const gb_example examples_winselect[] = {
-    { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect keep=50 | " GB_CLI_PREFIX "disfil",
-      "0:             1            1            2            2", 0 },
-    { "An absolute level keeps only what sits below it",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=1.5 | " GB_CLI_PREFIX "in",
-      "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0 },
+    { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two are kept",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |\n" GB_CLI_PREFIX "winselect keep=50 |\n" GB_CLI_PREFIX "disfil",
+      "0:             1            1            2            2", 0,
+      NULL, NULL },
+    { "An absolute level keeps only what is below it",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |\n" GB_CLI_PREFIX "winselect thresh=1.5 |\n" GB_CLI_PREFIX "in",
+      "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0,
+      NULL, NULL },
     { "stat=stalta judges each window against its neighbours",
-      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect stat=stalta lta=3 thresh=1 | " GB_CLI_PREFIX "in",
-      "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 |\n" GB_CLI_PREFIX "winselect stat=stalta lta=3 thresh=1 |\n" GB_CLI_PREFIX "in",
+      "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0,
+      NULL, NULL },
     { "Keeping nothing is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=0.5",
-      "winselect: no window has rms at or below 0.5; the quietest is 1", 1 },
+      "winselect: no window has rms at or below 0.5; the quietest is 1", 1,
+      NULL, NULL },
+    { "Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last",
+      "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "winselect keep=50",
+      "winselect: stdin has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 and windows last; run transp plane=23 first", 1,
+      NULL, NULL },
 };
 static const char *const refs_winselect[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -6596,81 +7284,89 @@ static const char *const refs_winselect[] = {
 static const gb_param params_zerocross[] = {
     { "recs",      "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL },
-    { "block",     "string", "ZZ when the blocks are named, else 0",
-      "the block, by its name in xcorr_blocks= or by index; RT, TR, "
-      "ZT and TZ are refused, having no diffuse-field kernel", NULL },
+      "receivers; must be given", NULL, "in" },
+    { "block",     "string", "ZZ where the list names it, the only block of a volume of one block, else 0",
+      "the block, by its name in xcorr_blocks= or by index; a "
+      "volume of several blocks, none of them ZZ, needs block= and "
+      "is refused with the values to give; a block given by index, "
+      "or read as the only block (xcorr names the block of one "
+      "component self), takes the kernel of its name in the list; "
+      "RT, TR, ZT and TZ are refused, having no diffuse-field "
+      "kernel; a volume whose xcorr_blocks= holds another count of "
+      "names than it has blocks, as a window of axis 4 leaves, is "
+      "refused", NULL, NULL },
     { "kernel",    "enum",   "j0",
       "the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - "
       "J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a "
-      "named block decides it, and another kernel= is refused there", "j0,dj1,j1" },
+      "named block decides it, and another kernel= is refused there", "j0,dj1,j1", NULL },
     { "fold",      "enum",   "even",
       "the fold about zero lag: half the sum of the two sides "
       "(even), half their difference (odd), or the causal side "
       "alone (none); when not given, the kernel's parity, odd for "
       "j1; stderr says when the fold does not match the kernel, "
-      "which cancels the signal", "even,odd,none" },
+      "which cancels the signal", "even,odd,none", NULL },
     { "fmin",      "float",  "0.05",
-      "the lowest crossing frequency, Hz", NULL },
+      "the lowest crossing frequency, Hz", NULL, NULL },
     { "fmax",      "float",  "2",
       "the highest crossing frequency, Hz; below the Nyquist "
-      "frequency", NULL },
+      "frequency", NULL, NULL },
     { "dmin",      "float",  "0",
       "the shortest pair, metres; pairs at zero separation are "
-      "dropped and counted", NULL },
+      "dropped and counted", NULL, NULL },
     { "dmax",      "float",  "no limit",
-      "the longest pair, metres", NULL },
+      "the longest pair, metres", NULL, NULL },
     { "pad",       "int",    "four times n1, rounded up to a power of 2",
-      "the transform length, rounded up to a power of 2", NULL },
+      "the transform length, rounded up to a power of 2", NULL, NULL },
     { "ncross",    "int",    "58",
-      "the crossings kept per branch, at most 256", NULL },
+      "the crossings kept per branch, at most 256", NULL, NULL },
     { "nbranch",   "int",    "40",
-      "the branches, the kernel's first zeros, at most 256", NULL },
+      "the branches, the kernel's first zeros, at most 256", NULL, NULL },
     { "smin",      "float",  "2",
       "a crossing whose narrowband ratio is below this is dropped; "
-      "zero keeps every crossing", NULL },
+      "zero keeps every crossing", NULL, NULL },
     { "vmin",      "float",  "0",
       "a dot slower than this is not kept, m/s; zero keeps every "
-      "dot", NULL },
+      "dot", NULL, NULL },
     { "v0min",     "float",  "0",
       "the first point of a curve is at least this, m/s; zero "
-      "leaves it free", NULL },
+      "leaves it free", NULL, NULL },
     { "slopemax",  "float",  "0",
       "the largest dc/df a curve's step may have, m/s per Hz; zero, "
-      "the default, admits no rise", NULL },
+      "the default, admits no rise", NULL, NULL },
     { "kmin",      "int",    "0",
-      "the first diagonal offset of curvesout=", NULL },
+      "the first diagonal offset of curvesout=", NULL, NULL },
     { "kmax",      "int",    "0",
-      "the last diagonal offset of curvesout=", NULL },
+      "the last diagonal offset of curvesout=", NULL, NULL },
     { "t0mute",    "int",    "0",
       "samples zeroed at zero lag, then ramped back by a half "
-      "cosine over as many", NULL },
+      "cosine over as many", NULL, NULL },
     { "t0half",    "bool",   "n",
       "halve the zero-lag sample before the transform, which "
       "removes the constant offset x(0)/2 from the folded trace's "
-      "spectrum; the ratio sees the trace unhalved", NULL },
+      "spectrum; the ratio sees the trace unhalved", NULL, NULL },
     { "curvesout", "string", NULL,
       "where to write the diagonal-offset curves: complex (f, c), "
       "n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the "
-      "points packed from the first", NULL },
+      "points packed from the first", NULL, "out" },
     { "maskout",   "string", NULL,
       "where to write 1 for each dot a curve's rules dropped, 0 "
-      "elsewhere: float, curvesout='s layout", NULL },
+      "elsewhere: float, curvesout='s layout", NULL, "out" },
     { "pairout",   "string", NULL,
       "where to write the pair geometry: float, n1 = 6 (master, "
-      "receiver, master x, y, receiver x, y), n2 = pairs", NULL },
+      "receiver, master x, y, receiver x, y), n2 = pairs", NULL, "out" },
     { "gvelout",   "string", NULL,
       "where to write each kept crossing's group velocity: complex "
       "(f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the "
-      "time of the ratio's envelope peak", NULL },
+      "time of the ratio's envelope peak", NULL, "out" },
 };
 static const char desc_zerocross[] =
     "The zero-crossing candidates of the 2023 Kilauea chain\n"
     "(docs/specs/crossing-heatmap-v1.md sect. 9), ported from the\n"
-    "maintainer's Mbessel_disp.c, for pickheatmap. The input is what\n"
-    "xcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3\n"
-    "(every station a master), blocks on axis 4, block= by the name in\n"
-    "xcorr_blocks= (default ZZ) or by index; recs= is the station\n"
+    "maintainer's own unpublished program for that chain (the program,\n"
+    "below), for pickheatmap. The input is what xcorr writes: lag on\n"
+    "axis 1, receivers on axis 2, masters on axis 3 (every station a\n"
+    "master), blocks on axis 4, block= by name (default ZZ, or the\n"
+    "only block) or by index; recs= is the station\n"
     "coordinates (n1 = 2, x and y in metres). Every pair between dmin= and\n"
     "dmax= metres is taken in the program's order, master i3 and the\n"
     "receivers i2 below it. Its trace is folded about zero lag (fold=even,\n"
@@ -6712,10 +7408,16 @@ static const gb_input inputs_zerocross[] = {
 static const gb_example examples_zerocross[] = {
     { "The stations are required",
       "" GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "zerocross",
-      "zerocross: recs= must be given", 1 },
+      "zerocross: recs= must be given", 1,
+      NULL, NULL },
     { "A block that vanishes in a diffuse field has no kernel",
-      "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf; " GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RT | " GB_CLI_PREFIX "zerocross recs=r.rsf block=RT",
-      "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)", 1 },
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf\n" GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |\n" GB_CLI_PREFIX "put xcorr_blocks=ZZ,RT |\n" GB_CLI_PREFIX "zerocross recs=r.rsf block=RT",
+      "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)", 1,
+      NULL, NULL },
+    { "A window of axis 4 that kept every block name is refused",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf\n" GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 |\n" GB_CLI_PREFIX "put xcorr_blocks=ZZ,RR |\n" GB_CLI_PREFIX "window n4=1 f4=1 |\n" GB_CLI_PREFIX "zerocross recs=r.rsf",
+      "zerocross: stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): the list no longer matches its blocks, as after a window of axis 4; select the block with block= on the whole volume, or put xcorr_blocks= to name the blocks kept", 1,
+      NULL, NULL },
 };
 static const char *const refs_zerocross[] = {
     "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",
@@ -7253,7 +7955,7 @@ const gb_tool gb_tools[] = {
       inputs_window, NP(inputs_window),
       examples_window, NP(examples_window),
       NULL, 0, 0, gb_tool_window, NULL },
-    { "winselect",  "Keep the windows whose rms sits below a global threshold.",
+    { "winselect",  "Keep the windows whose rms is below a global threshold.",
       desc_winselect, usage_winselect, NP(usage_winselect),
       params_winselect, NP(params_winselect),
       inputs_winselect, NP(inputs_winselect),

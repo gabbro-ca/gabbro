@@ -41,17 +41,17 @@ the elevations; nan where a statistic has too few cells. numpy only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ref=` | string | `-` | the volume compared against, the input's axes; must be given |
-| `top=` | string | `-` | the input's layer tops, elevation in metres, the input's axes (jointvs topout=); must be given |
-| `reftop=` | string | `-` | ref='s layer tops, the input's axes; default top= |
-| `sens=` | string | `-` | the input's sensitivity, the input's axes (jointvs sensout=): the cells at or above floor= counted and correlated apart |
+| `ref=` | string, file in | `-` | the volume compared against, the input's axes; must be given |
+| `top=` | string, file in | `-` | the input's layer tops, elevation in metres, the input's axes (jointvs topout=); must be given |
+| `reftop=` | string, file in | `-` | ref='s layer tops, the input's axes; default top= |
+| `sens=` | string, file in | `-` | the input's sensitivity, the input's axes (jointvs sensout=): the cells at or above floor= counted and correlated apart |
 | `floor=` | float | the input's jointvs_sens_floor | the sensitivity floor of sens= |
 | `at=` | string | 900,500,0,-500,-1000,-1500,-2000,-3000 | the elevations compared, metres, separated by commas |
 | `tol=` | float | 0.05 | the band about a ratio of 1 |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The volume compared against must be given**
 

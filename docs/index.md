@@ -6,6 +6,14 @@ hide:
   - toc
 ---
 
+[Install](install.md) ·
+[Getting started](getting-started.md) ·
+[Coming from Madagascar](migrating/from-madagascar.md) ·
+[Tutorials](tutorials/README.md) ·
+[Tools](tools/index.md) ·
+[Examples](../examples/README.md) ·
+[Help](help.md)
+
 ## What it is
 
 A framework for processing large multidimensional arrays, seismic
@@ -13,17 +21,6 @@ data first. Small command-line tools read and write RSF files and
 chain in shell pipes; a Python flow engine runs the same tools as a
 graph, on a laptop or a SLURM cluster, rebuilds only what changed,
 and records how every output was made.
-
-## Why it is not Madagascar
-
-It reads and writes the same RSF files, so existing data carry over,
-but it shares no code with Madagascar. It is an independent
-implementation, written from published papers and from the file
-format as observed on real files, under the Apache 2.0 licence and
-with no dependency that would put it under a copyleft one. Flows are
-plain Python rather than SCons, and whether an output is rebuilt is
-decided by the content of everything it was made from, not by file
-times.
 
 ## Show me code
 
@@ -52,9 +49,11 @@ gb why sm.rsf      # the causal chain when something rebuilds
 
 ## Install
 
-From a source checkout, with a C99 compiler and make:
+From the source, with a C99 compiler and make:
 
 ```sh
+git clone https://github.com/gabbro-ca/gabbro.git
+cd gabbro
 make
 export PATH="$PWD/build-make:$PATH"
 ```

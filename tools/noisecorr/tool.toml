@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -42,7 +43,7 @@ are exactly uncorrelated. The coherency S_mr/sqrt(S_mm S_rr) is
 tapered by a cosine over the first and last ntaper= frequencies and
 summed to lags from -maxlag= to maxlag= seconds every dt=, 2 df
 times the real part of the sum of coherency times exp(2 pi i f t).
-Energy that reaches the master later lands at positive lag, as xcorr
+Energy that reaches the master later is at positive lag, as xcorr
 puts it, so a wave from the master to the receiver is at negative
 lag. Output: float, lag on axis 1 (seconds), receivers on axis 2,
 masters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;
@@ -64,7 +65,16 @@ doc    = "Green's functions: stations on axis 1, targets on axis 2, frequency on
 
 [[example]]
 title   = "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6"
-cmd     = "{gb}spike n1=2 n2=1 > recs.rsf; {gb}noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf 2>/dev/null; {gb}math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 result=1000 > c.rsf; {gb}membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null; {gb}noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf 2>/dev/null && {gb}window n1=1 f1=10 < cc.rsf | {gb}math result='floor(1000*input+0.5)' | {gb}disfil"
+cmd     = '''
+{gb}spike n1=2 n2=1 > recs.rsf
+{gb}noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf
+{gb}math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 \
+    result=1000 > c.rsf
+{gb}membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf
+{gb}noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf &&
+{gb}window n1=1 f1=10 < cc.rsf |
+{gb}math result='floor(1000*input+0.5)' |
+{gb}disfil'''
 expect  = "0:          1600"
 needs   = ["scipy"]
 
@@ -83,6 +93,7 @@ refuses = true
 [[param]]
 name = "srcs"
 type = "string"
+file = "in"
 doc  = "the target table membrane was given: float, n1 >= 3 (x, y, group), n2 = the input's targets; must be given"
 
 [[param]]

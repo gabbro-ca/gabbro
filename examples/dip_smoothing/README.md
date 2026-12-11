@@ -1,11 +1,11 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-05 21:57 MST
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
 it with `smooth` across traces, which ignores the slope: along the dip
-the events survive and the noise goes, across traces the events are
+the events remain and the noise goes, across traces the events are
 filtered away in time by a response we can predict exactly.
 
 ## Run it
@@ -43,9 +43,9 @@ noisy panel.
 clean                 run  this task has not run before
 |-- noisy             run  upstream clean will rebuild
 |   |-- dip           run  upstream noisy will rebuild
-|   |   |-- along-0   run  upstream clean will rebuild
-|   |   |-- along-1   run  upstream noisy will rebuild
-|   |   |   `-- draw  run  upstream noisy will rebuild
+|   |   |-- along-0   run  upstream clean and dip will rebuild
+|   |   |-- along-1   run  upstream noisy and dip will rebuild
+|   |   |   `-- draw  run  upstream noisy, dip, along-1 and across-1 will rebuild
 |   |   `-- draw      ...  shown above
 |   |-- along-1       ...  shown above
 |   |-- across-1      run  upstream noisy will rebuild
@@ -59,9 +59,9 @@ clean                 run  this task has not run before
 ## What check.py asserts, and why
 
 ```
-ok   dip estimate: median 0.7425 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
-ok   along the dip, signal kept: 0.9949 of the rms, at least 0.95
-ok   along the dip, error left: 0.397 of the input error, at most 0.5; across traces leaves 0.565
+ok   dip estimate: median 0.7277 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
+ok   along the dip, signal kept: 0.9960 of the rms, at least 0.95
+ok   along the dip, error left: 0.386 of the input error, at most 0.5; across traces leaves 0.565
 ok   across traces, a time filter: largest difference from the predicted filter 3.8e-08 of the peak, at most 1e-05; it keeps 0.6162 of the rms
 ```
 
@@ -69,16 +69,16 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   at least a tenth of its peak), the median estimate must be the true
   0.75 samples per trace within 0.05. The median, because the
   estimate is noisy sample by sample: between the tenth and ninetieth
-  percentiles it spans about 0.62 to 0.87.
+  percentiles it spans about 0.68 to 0.76.
 - **Along the dip, the events stay.** `pwsmooth` over the noise-free
   panel keeps at least 95% of its rms where the window is whole: a
   plane wave at the given dip passes through, and the estimated dip
   is close enough to the true one that little is lost.
 - **Along the dip, the noise goes.** Over the noisy panel the error
   against the noise-free one falls to at most half of what it was,
-  0.397 measured. A triangle of half-width $r$ leaves white noise at
+  0.386 measured. A triangle of half-width $r$ leaves white noise at
   $\sqrt{(2r^2 + 1)/(3r^3)} = 0.37$ of its rms for $r = 5$; along the
-  estimated dip we measured 0.38 of the noise left where the window
+  estimated dip we measured 0.37 of the noise left where the window
   is whole and 0.46 in the four traces at each side, where it clips.
 - **Across traces, the events are filtered in time, exactly as
   predicted.** For events on parallel lines, trace $j + l$ is trace

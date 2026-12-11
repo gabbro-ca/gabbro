@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -30,6 +30,7 @@ drift apart on the 88-row table.
     su.write('out.su', f.data, headers=f.headers, little=f.little)
 '''
 import builtins
+import os
 import sys
 from pathlib import Path
 
@@ -78,11 +79,12 @@ class SuFile:
 
     def __init__(self, path, endian=None):
         self.path = Path(path)
-        size = self.path.stat().st_size
-        if size < TRACE_HDR + ESIZE:
-            raise SegyError(f'{path}: {size} bytes is shorter than one '
-                            f'trace header and sample')
+        ## opened before it is measured, as the SEG-Y reader does (#395)
         with builtins.open(self.path, 'rb') as fh:
+            size = os.fstat(fh.fileno()).st_size
+            if size < TRACE_HDR + ESIZE:
+                raise SegyError(f'{path}: {size} bytes is shorter than '
+                                f'one trace header and sample')
             first = fh.read(TRACE_HDR)
 
         if endian not in (None, 'big', 'little'):

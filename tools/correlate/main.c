@@ -17,6 +17,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -34,12 +35,42 @@ static const char *num(char *buf, double v)
     return buf;
 }
 
-static int float_format(const gb_file *f)
+/* one trace of c(l) = sum over i of a(i + l) b(i), in double. */
+static void corr_float(const float *pa, const float *pb, float *dst,
+                       int na, int nb, int maxlag)
 {
-    gb_format fmt = gb_format_get(f);
+    int i, l;
 
-    return fmt == GB_NATIVE_FLOAT || fmt == GB_XDR_FLOAT ||
-           fmt == GB_ASCII_FLOAT;
+    for (l = -maxlag; l <= maxlag; l++) {
+        double acc = 0.0;
+
+        for (i = 0; i < nb; i++) {
+            int j = i + l;
+
+            if (j >= 0 && j < na)
+                acc += (double)pa[j] * (double)pb[i];
+        }
+        dst[l + maxlag] = (float)acc;
+    }
+}
+
+/* the same for a double input, written without narrowing. */
+static void corr_double(const double *pa, const double *pb, double *dst,
+                        int na, int nb, int maxlag)
+{
+    int i, l;
+
+    for (l = -maxlag; l <= maxlag; l++) {
+        double acc = 0.0;
+
+        for (i = 0; i < nb; i++) {
+            int j = i + l;
+
+            if (j >= 0 && j < na)
+                acc += pa[j] * pb[i];
+        }
+        dst[l + maxlag] = acc;
+    }
 }
 
 int gb_tool_correlate(int argc, char **argv)
@@ -52,9 +83,12 @@ int gb_tool_correlate(int argc, char **argv)
     float    *da   = NULL;
     float    *db   = NULL;
     float    *res  = NULL;
+    double   *dda  = NULL;      /* the inputs and output when double */
+    double   *ddb  = NULL;
+    double   *dres = NULL;
     gb_axis   axa, axb, oax;
     int64_t   total, ntr, tr;
-    int       na, nb, maxlag, nlag, one_b, i, l;
+    int       na, nb, maxlag, nlag, one_b, dbl;
     ssize_t   got;
     int       rc = 0;
 
@@ -90,10 +124,16 @@ int gb_tool_correlate(int argc, char **argv)
     fb = gb_open_read(gbcli_input(&a, 1), &e);
     if (fb == NULL) { rc = gbcli_fail("correlate", &e); goto done; }
 
-    if (!float_format(fa) || !float_format(fb)) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(fa) == GB_REAL_NONE || gb_real_kind(fb) == GB_REAL_NONE) {
+        rc = gb_refuse_type("correlate",
+                            gb_real_kind(fa) == GB_REAL_NONE ? fa : fb, NULL,
+                            GB_REAL_TAKES);
         goto done;
     }
+    /* either input double: both are held as double and the output is
+     * double, a float input widened exactly */
+    dbl = gb_real_kind(fa) == GB_REAL_DOUBLE ||
+          gb_real_kind(fb) == GB_REAL_DOUBLE;
 
     axa = gb_axis_get(fa, 1);
     axb = gb_axis_get(fb, 1);
@@ -118,7 +158,8 @@ int gb_tool_correlate(int argc, char **argv)
     }
 
     total = gb_size(fa);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the first input holds nothing to correlate");
         goto done;
     }
@@ -146,21 +187,30 @@ int gb_tool_correlate(int argc, char **argv)
     }
     nlag = 2 * maxlag + 1;
 
-    da  = malloc((size_t)total * sizeof *da);
-    db  = malloc((size_t)gb_size(fb) * sizeof *db);
-    res = malloc((size_t)ntr * (size_t)nlag * sizeof *res);
-    if (da == NULL || db == NULL || res == NULL) {
+    if (dbl) {
+        dda  = malloc((size_t)total * sizeof *dda);
+        ddb  = malloc((size_t)gb_size(fb) * sizeof *ddb);
+        dres = malloc((size_t)ntr * (size_t)nlag * sizeof *dres);
+    } else {
+        da   = malloc((size_t)total * sizeof *da);
+        db   = malloc((size_t)gb_size(fb) * sizeof *db);
+        res  = malloc((size_t)ntr * (size_t)nlag * sizeof *res);
+    }
+    if (dbl ? (dda == NULL || ddb == NULL || dres == NULL)
+            : (da == NULL || db == NULL || res == NULL)) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(fa, da, (size_t)total, &e);
+    got = dbl ? gb_read_reals(fa, dda, (size_t)total, &e)
+              : gb_read_floats(fa, da, (size_t)total, &e);
     if (got < (ssize_t)total) {
         rc = got < 0 ? gbcli_fail("correlate", &e)
                      : fail_msg("the first input ended early");
         goto done;
     }
-    got = gb_read_floats(fb, db, (size_t)gb_size(fb), &e);
+    got = dbl ? gb_read_reals(fb, ddb, (size_t)gb_size(fb), &e)
+              : gb_read_floats(fb, db, (size_t)gb_size(fb), &e);
     if (got < (ssize_t)gb_size(fb)) {
         rc = got < 0 ? gbcli_fail("correlate", &e)
                      : fail_msg("the second input ended early");
@@ -168,21 +218,12 @@ int gb_tool_correlate(int argc, char **argv)
     }
 
     for (tr = 0; tr < ntr; tr++) {
-        const float *pa = da + tr * na;
-        const float *pb = one_b ? db : db + tr * nb;
-        float       *dst = res + tr * nlag;
-
-        for (l = -maxlag; l <= maxlag; l++) {
-            double acc = 0.0;
-
-            for (i = 0; i < nb; i++) {
-                int j = i + l;
-
-                if (j >= 0 && j < na)
-                    acc += (double)pa[j] * (double)pb[i];
-            }
-            dst[l + maxlag] = (float)acc;
-        }
+        if (dbl)
+            corr_double(dda + tr * na, one_b ? ddb : ddb + tr * nb,
+                        dres + tr * nlag, na, nb, maxlag);
+        else
+            corr_float(da + tr * na, one_b ? db : db + tr * nb,
+                       res + tr * nlag, na, nb, maxlag);
     }
 
     out = gbcli_open_output(&a, 2, &e);
@@ -195,6 +236,10 @@ int gb_tool_correlate(int argc, char **argv)
         rc = gbcli_fail("correlate", &e);
         goto done;
     }
+    if (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0) {
+        rc = gbcli_fail("correlate", &e);
+        goto done;
+    }
     oax       = axa;
     oax.n     = nlag;
     oax.o     = gb_snap(axa.o - axb.o - (double)maxlag * axa.d);
@@ -203,7 +248,8 @@ int gb_tool_correlate(int argc, char **argv)
         rc = gbcli_fail("correlate", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)ntr * (size_t)nlag, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres, (size_t)ntr * (size_t)nlag, &e)
+             : gb_write_floats(out, res, (size_t)ntr * (size_t)nlag, &e)) < 0) {
         rc = gbcli_fail("correlate", &e);
         goto done;
     }
@@ -212,6 +258,9 @@ done:
     free(da);
     free(db);
     free(res);
+    free(dda);
+    free(ddb);
+    free(dres);
     gb_close(fa, &e);
     gb_close(fb, &e);
     if (rc != 0) gb_discard(out);

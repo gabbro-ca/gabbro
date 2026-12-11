@@ -38,7 +38,11 @@ node's best fit on the same axes; bestout= writes n1 = 8 (x, y,
 velocity, sign, cost, diffuse cost, reference cost or zero, pairs
 fitted). Runs in the python package (numpy only), a row of nodes at
 a time, with a progress line on a terminal; the outputs are named
-files. Real data (float, double or int); complex is refused.
+files. Real data (float, double or int); complex is refused. A
+double table gives the cost map, vout= and bestout= as double
+(native_double), computed in double throughout; any other gives
+float, as before. recs=, a table of the stations, does not decide
+the type.
 
 ## Inputs
 
@@ -50,7 +54,7 @@ files. Real data (float, double or int); complex is refused.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
+| `recs=` | string, file in | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
 | `dx=` | float | none | the grid step in x, metres; must be given |
 | `dy=` | float | dx | the grid step in y, metres |
 | `margin=` | float | 0 | metres the grid reaches beyond the stations' extent on every side |
@@ -64,17 +68,24 @@ files. Real data (float, double or int); complex is refused.
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
 | `refx=` | float | off | x of a reference point, metres, with refy=: its cost and the sign test |
 | `refy=` | float | off | y of the reference point, metres, with refx= |
-| `vout=` | string | `-` | where to write each node's best velocity times its sign, the map's axes |
-| `bestout=` | string | `-` | where to write the best fit: float, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
+| `vout=` | string, file out | `-` | where to write each node's best velocity times its sign, the map's axes |
+| `bestout=` | string, file out | `-` | where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; gbsrclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf 2>/dev/null && gbwindow n1=5 < best.rsf | gbdisfil
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 \
+    k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 \
+    mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf
+gbsrclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 \
+    bestout=best.rsf table.rsf cost.rsf &&
+gbwindow n1=5 < best.rsf |
+gbdisfil
 ```
 
 prints:
@@ -86,7 +97,9 @@ prints:
 **The grid step must be said**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=9 n2=1 > table.rsf; gbsrclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=9 n2=1 > table.rsf
+gbsrclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf
 ```
 
 refuses with:

@@ -134,6 +134,28 @@ def read_table(path, ncol, what):
     return np.asarray(f.array, dtype='=f8').reshape(-1, ncol)
 
 
+def read_stations(path, what):
+    '''
+    the station table: x, y and elevation [m], positive up, float64
+    [stations, 3]. The header key vertical= says what the third column
+    holds: a table of depths ("depth", what ttfield stations= reads) is
+    refused, and one that says nothing is read as elevation, as before,
+    and said on the logger (issue #371).
+    '''
+    f    = open_rsf(path, what)
+    recs = read_table(f, 3, what)
+    vert = str(f.header.get('vertical', '')).strip('"')
+    if vert == 'depth':
+        fail(f'{what} holds depth, positive down (vertical="depth" in its header), and datavec reads elevation, '
+             f'positive up; give the stations\' elevations under vertical="elevation"')
+    if vert not in ('', 'elevation'):
+        fail(f'{what} says vertical="{vert}", which is neither "elevation" nor "depth"')
+    if not vert:
+        cliargs.notes(PROG).info(f'{what} does not say whether its third column is elevation or depth '
+                                 f'(no vertical= in its header) and is taken for elevation, positive up')
+    return recs
+
+
 ## ---------------------------------------------------------------- bands
 
 def band_index(freqs, bands, tol, what, strict=True):
@@ -441,7 +463,7 @@ def text_from(st):
 ## ---------------------------------------------------------------- the tool
 
 def parse_args(argv):
-    return cliargs.parse_args(argv, bools={'onephase'}, fail=fail, doc=__doc__)
+    return cliargs.parse_args(argv, bools={'onephase'}, fail=fail, doc=__doc__, tool=PROG)
 
 
 def getf(opt, name, default):
@@ -582,7 +604,7 @@ def load(opt, par):
         fail('eik=\'s grid needs d1 > 0 and d2 > 0')
     maps.update(nx=ax.n, ny=ay.n, dx=ax.d, dy=ay.d, ex=ax.o - 0.5 * ax.d, ey=ay.o - 0.5 * ay.d)
 
-    recs = read_table(opt['recs'], 3, 'recs=')
+    recs = read_stations(opt['recs'], 'recs=')
     hv   = None
     if opt.get('hv'):
         hv = read_table(opt['hv'], 2, 'hv=')
@@ -651,7 +673,7 @@ def run(*, eik=None, eikscat=None, eikhits=None, eikgroup=None, tomo=None, check
         tomo     (str or Store): the path-tomography phase velocity [m/s], non-positive where none, on eik's grid; needs tomoerr
         checker  (str or Store): the checkerboard recovery of each cell, on eik's grid; needed by holes
         holes    (str or Store): one plane of eik's grid, 1 where a cell without a station may enter on the tomography alone
-        recs     (str or Store): the stations: n1 = 3 (x, y, elevation [m]), n2 = stations
+        recs     (str or Store): the stations: n1 = 3 (x, y, elevation [m], positive up), n2 = stations; its header key vertical says "elevation", a table that says "depth" is refused, and one without the key is taken for elevation and said
         hv       (str or Store): per station, in recs' order: n1 = 2 (site peak [Hz], nan where none; 1 inside the reference set, 0 outside)
         dem      (str or Store): the surface elevation [m], x on axis 1 and y on axis 2, any spacing, nan where none
         array    (str or Store): array-scale rows in the table's form: n1 = 7, cell -1
@@ -755,7 +777,7 @@ def main(argv):
             with open(opt['textout'], 'w') as o:
                 o.write(restamp(text_from(res['textout']), line))
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

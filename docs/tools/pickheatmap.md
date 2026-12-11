@@ -12,13 +12,13 @@ gbpickheatmap pairs=pairs.rsf curves=curves.rsf fmin=0.4 fmax=4 nf=30 nc=2000 fw
 
 The heatmap picker of the 2023 Kilauea chain
 (docs/specs/crossing-heatmap-v1.md), ported from the maintainer's
-Mheatmap_dispersion.c. The input is the dots of zero-crossing
-picking: per pair, every zero crossing of the cross-spectrum matched
-to every zero of the kernel, each a candidate on one branch. It is
-complex, frequency in Hz as the real part and phase velocity in m/s
+own unpublished program for that chain (the program, below). The
+input is the dots of zero-crossing picking: per pair, every zero
+crossing of the cross-spectrum matched to every zero of the kernel,
+each a candidate on one branch. It is complex, frequency in Hz as the real part and phase velocity in m/s
 as the imaginary part, crossings on axis 1, branches on axis 2
 (branch b is the kernel's zero b + 1), pairs on axis 3, zero where
-there is no dot: what the maintainer's Mbessel_disp.c writes as dots=.
+there is no dot: what zerocross writes.
 pairs= is the pair table, n1 = 6 as ftan's pairout= (master,
 receiver, their x and y in metres), or n1 = 3 as the program's
 pairs= (indices i2 and i3, separation in km), recs= then giving the
@@ -66,10 +66,10 @@ dots volume is held in memory.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `pairs=` | string | `-` | the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given |
-| `curves=` | string | `-` | the diagonal-offset curves the reference is seeded from, as the maintainer's Mbessel_disp.c writes out=: complex (f in Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = pairs; this or ref= must be given |
-| `ref=` | string | `-` | a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says |
-| `recs=` | string | `-` | station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations |
+| `pairs=` | string, file in | `-` | the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given |
+| `curves=` | string, file in | `-` | the diagonal-offset curves the reference is seeded from, as zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = pairs; this or ref= must be given |
+| `ref=` | string, file in | `-` | a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says. Refused: two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2 |
+| `recs=` | string, file in | `-` | station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations |
 | `fmin=` | float | `-` | the first pick frequency, Hz; must be given |
 | `fmax=` | float | `-` | the last pick frequency, Hz; must be given |
 | `nf=` | int | 40 | the pick frequencies, fmin= to fmax= evenly; at least 2 |
@@ -94,14 +94,14 @@ dots volume is held in memory.
 | `ireal=` | int | 0 | under pick=draw, the realization: change it to draw an ensemble |
 | `seed=` | int | 42 | under pick=draw, the base of every pair's stream |
 | `spacing=` | enum | program | the branch spacing the kernel height scales: program, the program's f r / b and f r / (b + 2), which reproduces its picks; zeros, the neighbouring branches' velocities 2 pi f r / z from the zeros of kernel= (spec D6) |
-| `kernel=` | enum | j0 | under spacing=zeros, whose zeros the branches are: j0 for ZZ, dj1 (J0 - J2) for RR and TT, j1 for ZR and RZ, as the program that made the dots matched them; when not given, the dots' own kernel= key decides, as Mbessel_disp.c writes it, and j0 without one |
-| `pairout=` | string | `-` | where to write the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres), n2 = pairs; with a three-row pairs= the master is i3, as the dots' correlation had it |
-| `qout=` | string | `-` | where to write each pick's ridge dominance on the map without the prior, in [0, 1], zero where there is no pick: the picks' layout |
-| `refout=` | string | `-` | where to write the reference curve of the last pass: float, n1 = nf, m/s |
+| `kernel=` | enum | j0 | under spacing=zeros, whose zeros the branches are: j0 for ZZ, dj1 (J0 - J2) for RR and TT, j1 for ZR and RZ, as the program that made the dots matched them; when not given, the dots' own kernel= key decides, as zerocross writes it, and j0 without one |
+| `pairout=` | string, file out | `-` | where to write the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres), n2 = pairs; with a three-row pairs= the master is i3, as the dots' correlation had it |
+| `qout=` | string, file out | `-` | where to write each pick's ridge dominance on the map without the prior, in [0, 1], zero where there is no pick: the picks' layout |
+| `refout=` | string, file out | `-` | where to write the reference curve of the last pass: float, n1 = nf, m/s |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The pair table is required**
 
@@ -118,13 +118,47 @@ pickheatmap: pairs= must be given
 **One reference: curves= or ref=, not both**
 
 ```sh
-gbspike n1=4 | gbpickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf
+gbspike n1=4 |
+gbpickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf
 ```
 
 refuses with:
 
 ```
 pickheatmap: give curves= or ref=, not both
+```
+
+**A reference built for pickdisp, n1 = 2 (frequency, velocity), is not a curve on frequency**
+
+```sh
+gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=4 n2=2 |
+gbdd type=complex |
+gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=ref.rsf
+```
+
+refuses with:
+
+```
+pickheatmap: ref=ref.rsf has n1 = 2 and axis 1 not in Hz, the (frequency, velocity) points pickdisp and ftan take as ref=; give the velocities along a frequency axis, unit1=Hz
+```
+
+**Picks of several pairs are not one reference**
+
+```sh
+gbspike n1=6 nsp=1 k1=5 mag=1000 > p.rsf
+gbspike n1=21 n2=4 |
+gbput label2=Pair > picks.rsf
+gbspike n1=4 n2=2 |
+gbdd type=complex |
+gbpickheatmap pairs=p.rsf fmin=1 fmax=2 ref=picks.rsf
+```
+
+refuses with:
+
+```
+pickheatmap: ref=picks.rsf holds 4 curves on a Pair axis, as pickdisp, ftan and pickheatmap write their picks, not one reference; window one pair out (window n2=1 f2=...) or give a curve
 ```
 
 ## References

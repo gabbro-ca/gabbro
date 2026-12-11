@@ -49,17 +49,19 @@ float; a named file. stderr counts the cells touched. numpy only.
 | `fac=` | float | none | op=scale: the factor, above 0; must be given |
 | `amin=` | float | no limit | op=scale: the least coordinate scaled |
 | `amax=` | float | no limit | op=scale: the greatest coordinate scaled |
-| `coord=` | string | `-` | op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test, instead of axis 3's |
-| `col=` | string | `-` | op=column: the column, float, n1 = the field's slices |
+| `coord=` | string, file in | `-` | op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test, instead of axis 3's |
+| `col=` | string, file in | `-` | op=column: the column, float, n1 = the field's slices |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A 15 per cent slow cell at the centre of a uniform 1000 m/s field**
 
 ```sh
-gbmath n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; gbvelbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf 2>/dev/null && gbdisfil < w.rsf
+gbmath n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf
+gbvelbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf &&
+gbdisfil < w.rsf
 ```
 
 prints:
@@ -71,7 +73,8 @@ prints:
 **A null needs the ring's outer radius**
 
 ```sh
-gbmath n1=3 n2=3 result=1000 > v.rsf; gbvelbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf
+gbmath n1=3 n2=3 result=1000 > v.rsf
+gbvelbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf
 ```
 
 refuses with:

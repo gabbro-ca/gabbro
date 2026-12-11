@@ -12,9 +12,20 @@
 ## the name, tagline, hero, and palette are read from meta/project.toml
 ## by scripts/site_hooks.py; this placeholder is replaced at build time.
 site_name: project
+## the repository, linked from the header of every page; no edit links,
+## since many pages are made from files outside docs/ or generated.
+repo_url:  https://github.com/gabbro-ca/gabbro
+repo_name: gabbro-ca/gabbro
+edit_uri:  ""
 docs_dir:  docs
 site_dir:  build-site/site
 strict:    true
+## the address the site is served from. mkdocs writes 404.html, the one
+## page whose addresses start at the host, against its path, and mike
+## adds the version to it (/dev/, /latest/, /<version>/), so a 404 page
+## inside a version loads its own files (issue #276). it also gives the
+## sitemap its addresses and each page its canonical link.
+site_url:  https://docs.gabbro.ca/
 
 ## every kind of bad link is a warning, and strict makes a warning fail
 ## the build (PLAN.md sect. 7.6.5, a broken docs build breaks the build)
@@ -86,6 +97,8 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
 
 extra:
+  ## the logo at the left of the banner goes back to the front door
+  homepage: https://gabbro.ca
   version: {provider: mike}
   generator: false
   gb_pages:
@@ -95,6 +108,8 @@ extra:
   gb_gallery:  build-site/gallery
   gb_figures:  build-site/figures
   gb_manifest: build-site/pages.json
+  gb_names:    migrating/from-madagascar.md
+  gb_synonyms: theme/synonyms.json
 
 markdown_extensions:
   - admonition
@@ -103,11 +118,15 @@ markdown_extensions:
   - tables
   - toc: {permalink: true}
   - pymdownx.arithmatex: {generic: true}
-  - pymdownx.highlight
+  - pymdownx.highlight: {pygments_lang_class: true}
   - pymdownx.superfences
   - pymdownx.snippets: {base_path: ["."], check_paths: true}
 
+## mike is named here, not only injected by `mike deploy`, so that
+## `make checksite` can build a version as mike does
+## (MIKE_DOCS_VERSION=dev) and hold its 404 page to its directory.
 plugins:
+  - mike
   - search
   - mkdocstrings:
       handlers:
@@ -119,6 +138,7 @@ plugins:
             heading_level: 3
             members_order: source
             docstring_style: google
+            merge_init_into_class: true
 
 not_in_nav: |
   tools/*.md
@@ -137,16 +157,21 @@ nav:
     - tutorials/05-reproducible-result.md
   - Guide:
     - guide/README.md
+    - guide/looking-at-data.md
+    - guide/formats.md
     - guide/data-model.md
     - guide/axis-ordering.md
+    - guide/python-cookbook.md
     - guide/rebuild-model.md
     - guide/resources-and-executors.md
     - guide/provenance.md
+    - guide/writing-a-tool.md
   - Tools: tools/index.md
   - Examples: examples/index.md
   - API:
     - Python: api/python.md
     - C: api/c.md
+    - The tool layer: api/cli.md
   - Specs:
     - specs/rsf-v1.md
     - specs/gabbro-tool-1.md
@@ -156,7 +181,9 @@ nav:
   - Migrating:
     - migrating/README.md
     - migrating/from-madagascar.md
+    - migrating/build-file-to-flow.md
     - m8r-differences.md
+  - Help and citing: help.md
   - Contributing:
     - contributing.md
     - clean-room.md

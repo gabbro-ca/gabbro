@@ -28,13 +28,15 @@ panel of the thesis is the transpose of that. The tool never
 overlaps or segments; one input window is one spectrum. A d1 of
 zero or less, or one that is not finite, is refused. Traces
 stream through block by block, so the input may be larger than
-memory. Float data only; run dd first for anything else.
+memory. Float or double data; run dd first for anything else. The
+transform is double either way, and the output keeps the input's
+type: double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named |
 
 ## Parameters
 
@@ -44,7 +46,7 @@ memory. Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A spike has a flat spectrum: 2 d1/n1 per bin, half at the two ends**
 

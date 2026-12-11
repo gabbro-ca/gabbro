@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-06 23:13 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -31,15 +31,34 @@ engine decides again after each upstream task finishes, so a producer
 that rebuilds to byte-identical output spares its consumers (an
 example below shows it).
 
+A run can be interrupted at any time, with Ctrl-C or a SIGINT to its
+process group, and `gb run` again continues from where it stopped:
+every task that finished is recorded, and no output is left without
+its record. A tool that was running takes the interrupt and its
+output is removed. A python action cannot be stopped in the middle
+of a pool, so the run says which tasks it waits for and records each
+as it finishes; a second interrupt ends the wait and removes their
+outputs. One task at a time, the action takes the interrupt where it
+is and its output is removed. The run says in a line or two that it
+was interrupted and what was running, and exits with status 130. An
+interrupt that comes earlier, while `gb` is still starting or the flow
+file is being loaded, ends any verb in the one line `interrupted`,
+with the same status.
+
 ## The task key
 
 The key is a digest of six components:
 
-$$\text{key} = H(\text{tool identity} \thinspace\Vert\thinspace \text{canonical params} \thinspace\Vert\thinspace \text{input digests} \thinspace\Vert\thinspace \text{env subset} \thinspace\Vert\thinspace \text{engine version} \thinspace\Vert\thinspace \text{output})$$
+$$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \cr &\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}$$
 
 - **Tool identity**: the tool's name and version (`window@0.1.0`)
-  plus a digest of the binary that runs, so a tool rebuilt without a
-  version bump still invalidates. For a pipeline, one per stage. A
+  plus its build hash, a digest of what the tool is built from (its
+  own folder `tools/<name>/`, all of the shared C code, the compiler
+  and the flags), which the tool reports in its `--describe`; so a
+  tool rebuilt without a version bump still invalidates, and a change
+  to one tool invalidates that tool alone. A tool that reports no
+  build hash (a sibling package's, a third party's) is keyed by the
+  digest of its binary instead. For a pipeline, one per stage. A
   tool that hands its work to the python package (`gbconvert`,
   `gbgrey`, `gbwiggle`, `gbgraph`, `gbpickdisp`, `gbraytomo`, and
   `gbin` on a chunkstore) also carries a digest of the package's
@@ -65,7 +84,8 @@ $$\text{key} = H(\text{tool identity} \thinspace\Vert\thinspace \text{canonical 
 - **Output**: the path the task writes, so two tasks with the same
   computation and different outputs (a duplicate element in `f.map`)
   are two keys and two records. This component joined on 2026-09-26,
-  which is what moved the engine version to 2:
+  which moved the engine version to 2; the build hash took the place
+  of the binary's digest on 2026-12-04, which moved it to 3:
 
 <!-- run -->
 ```sh
@@ -76,21 +96,57 @@ python3 -c "from gabbro.flow import ENGINE_VERSION; print(ENGINE_VERSION)"
 
 <!-- expect -->
 ```text
-2
+3
 ```
 
 The digests are BLAKE2b at 128 bits. Every tool is a name of the one
-`gb` binary, so every tool's identity carries the digest of `gb`: a
-rebuild of `gb` that changes its bytes marks every tool task to run.
-We checked that by planning a two-task flow, built with one `gb`,
-with a second build of the tree (tutorial 4's, which has one more
-tool); this is the output, not a block the runner repeats:
+`gb` binary, but a tool's identity is not the digest of `gb`: it is
+the tool's build hash, which the build writes into `gb` for each tool
+from that tool's folder, all of `src/libgb` and `src/cli`, the
+vendored fft, every header under `tools/`, the build file, and the
+compiler with its version, target and flags (ADR 0076,
+`docs/design/per-tool-hash.md`). Each tool reports its own:
+
+<!-- run -->
+```sh
+gbwindow --describe | tr ',' '\n' | grep build_hash
+```
+
+<!-- output -->
+```text
+"build_hash":"9ca7e36e83dfbfa8264d5c4f48051fcb"
+```
+<!-- expect: "build_hash":" -->
+
+So an edit to one tool's `main.c` reruns the tasks of that tool and
+what is downstream of them, and nothing else. We checked that with a
+finished flow of four tasks: `spk` (`spike`), then `win` (`window`)
+and `sm` (`smooth`) on it, and `wsm` (`scale`) on `win`, planned
+again after an edit to `tools/window/main.c` and a rebuild
+(`tests/flow/test_tool_hash.py` does the same); this is the output,
+not a block the runner repeats:
 
 ```text
-run   w  stage 1 (spike): tool changed; stage 2 (window): tool changed
-run   s  upstream w will rebuild
-2 of 2 task(s) would run
+ok    spk
+run   win  stage 1 (window): tool changed
+ok    sm
+run   wsm  upstream win will rebuild
+2 of 4 task(s) would run
 ```
+
+The shared code is hashed into every tool whole, with no guess at
+which file a tool includes: an edit to anything in `src/libgb` or
+`src/cli`, another compiler, or another flag moves every tool's hash,
+and every tool task reruns. A `tool.toml` edit does the same, since
+it regenerates the shared registry `src/cli/tools.c`. A rebuild with
+no change gives the same hashes, and so does a build of the same tree
+in another directory, although that `gb` has other bytes (its debug
+map holds the path of each object). On macOS a rebuild with no change
+also gives the same `gb`, since the link takes `ZERO_AR_DATE=1` and
+writes no object times into it (`make linkrepro` checks it; #240). A
+rebuild with another compiler or other flags reruns every tool task of
+a finished project; an installed build kept for the length of a
+project avoids that.
 
 ## What `gb why` says, case by case
 
@@ -216,7 +272,9 @@ behind a header that does not change:
 ```sh
 mkdir -p ~/gb-guide/rebuild-model/split && cd ~/gb-guide/rebuild-model/split
 gbspike n1=100 n2=4 k1=30 > raw.rsf
-printf "from gabbro import tools as T\n\n\ndef build(f):\n    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])\n" > flow.py
+printf '%s\n' 'from gabbro import tools as T' '' '' 'def build(f):' \
+    "    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])" \
+    > flow.py
 gb run --jobs 1
 python3 -c "
 from gabbro.io import rsf
@@ -307,7 +365,9 @@ comparison gives way to one phrase:
 
 <!-- run -->
 ```sh
-sed -i.bak 's/pipeline=\[T.smooth(rect1=5)\]/pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]/' flow.py
+old='pipeline=\[T.smooth(rect1=5)\]'
+new='pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]'
+sed -i.bak "s/$old/$new/" flow.py
 gb why smooth.rsf
 ```
 
@@ -389,19 +449,38 @@ we trust the filesystem:
   same size in the second of a fingerprint's time would keep the
   fingerprint (issue #221). A whole-second time is therefore kept in a
   fingerprint only once the clock is two seconds past it. Until then
-  every look at the file reads it, and so does the first look after,
-  which keeps the fingerprint: an intermediate output of `gb run` is
-  read by the task that reads it, by a `gb plan` run at once, and by
-  the first plan after the two seconds, three reads where a filesystem
-  with finer times reads a packed pipeline output not at all
-  (ADR 0019). A time with a fraction of a second is kept at once,
+  every look at a file under 512 MiB reads it, and so does the first
+  look after, which keeps the fingerprint: such an intermediate
+  output of `gb run` is read by the task that reads it, by a
+  `gb plan` run at once, and by the first plan after the two seconds,
+  three reads where a filesystem with finer times reads a packed
+  pipeline output not at all (ADR 0019). A file of 512 MiB or more is
+  waited for instead (issue #336): before the stat tier reads one
+  whose time is less than two seconds old, it waits until the clock
+  is two seconds past that time, two seconds at most, so the read
+  ends in a fingerprint that keeps its time. Such an output is read
+  once, by the first look at it, and not again at the next plan; a
+  smaller one is read again because that costs less than the wait.
+  A time with a fraction of a second is kept at once,
   which takes the filesystem's clock to step finer than the gap
   between a fingerprint and a later write (below).
 - **hash** (`--verify hash` on any verb): every file is read and
   hashed, trusted ones included.
 - **trusted** (`f.fetch(...)`, or `--trust-inputs GLOB`): a raw input
   we declare immutable is hashed once and never re-read by the stat
-  tier, whatever its fingerprint does.
+  tier, whatever its fingerprint does. That holds when its binary is
+  gone too (a scratch purge took the binary of raw data written
+  split): a task that read it stays up to date, since nothing needs
+  the raw data while its outputs stand, and `gb plan`, `gb run` and
+  `gb status` name such inputs in one line on stderr that begins
+  `note: the binary of 2 raw input(s) is gone` and says that the
+  tasks reading them cannot be rebuilt (issue #237). Once such a task
+  would run for another reason, `gb plan` and `gb run` stop before
+  anything runs, naming the task, why it would run, the header and
+  its binary: the task could not run, and its earlier output would
+  go with the failed run. An input that is not trusted makes its
+  task run by being gone, so it stops them at once; so does
+  `--verify hash`, which cannot rehash what is not there.
 - **trusted by stat** (`f.fetch(..., trust='stat')`, or `--trust-by
   stat`): a trusted input whose first fingerprint is its stat alone
   (path, size, mtime), for an input too large to read even once per
@@ -472,7 +551,7 @@ local pool: 2 cpus (--jobs)
 
 The stat tier missed the edit, as designed, and `--verify hash`
 caught it. The run then shows the decision made again at run time:
-the flipped byte sits in sample 1000 of the last trace, which
+the flipped byte is in sample 1000 of the last trace, which
 `window n1=400 j1=2` does not keep, so `wind` rebuilt to the same
 bytes and `smooth2`, planned to run, was spared.
 
@@ -522,8 +601,12 @@ our word until `--verify hash`, which beats trust.
 ## Tasks backed by python callables
 
 A task can run a python function instead of a tool,
-`f.add(Task(..., action=fn))`, with `fn(inputs, output, params)`.
-There is no binary to digest, so the tool slot of its key is the
+`f.add(Task(..., tool='py', action=fn))`, with
+`fn(inputs, output, params)`. Its `tool=` is a label, and a label
+that is the name of a tool is refused when the flow is planned
+(`task twice has an action, and its label tool='smooth' is the name
+of the tool smooth (...); label a task with an action tool='py'`),
+whatever tools the rest of the flow uses. There is no binary to digest, so the tool slot of its key is the
 function's code identity: its source, and the source of what it
 reaches, helper functions, classes, module constants, followed
 through imports into any file that is not the environment: a module
@@ -574,9 +657,13 @@ def build(f):
 ```
 
 Editing the constant in the helper module the flow imports, which
-the action reaches only through `steps.summary`, rebuilds the task;
-the change shows as the tool, and the action's `Path` is the standard
-library's, reached and not followed:
+the action reaches only through `steps.summary`, rebuilds the task.
+`gb why` says that the action's code changed and names the file and
+the function whose digest moved, here `steps.summary`, which reads
+the constant (the record keeps a digest per function and class the
+walk followed, beside the key; a record made before it kept them is
+answered with the first half of the sentence alone). The action's
+`Path` is the standard library's, reached and not followed:
 
 <!-- run -->
 ```sh
@@ -594,7 +681,7 @@ local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 peak 2.0 a
 report will rebuild because:
-  tool changed
+  the action's code changed: steps.py (summary)
 reached and not followed, the environment (installed packages, the standard library, gabbro):
   /usr/lib/python3.11/pathlib.py
 local pool: 1 cpus (--jobs)
@@ -603,7 +690,7 @@ peak 3.0 a
 ```
 <!-- expect: peak 2.0 a -->
 <!-- expect: report will rebuild because: -->
-<!-- expect:   tool changed -->
+<!-- expect:   the action's code changed: steps.py (summary) -->
 <!-- expect: reached and not followed, the environment (installed packages, the standard library, gabbro): -->
 <!-- expect: /pathlib -->
 <!-- expect: peak 3.0 a -->
@@ -616,7 +703,9 @@ way in two processes, so it is refused at plan time, naming it:
 
 <!-- run: refuses -->
 ```sh
-sed -i.bak "s/params={'tag': 'a'}/params={'tag': 'a', 'lock': __import__('threading').Lock()}/" flow.py
+old="params={'tag': 'a'}"
+new="params={'tag': 'a', 'lock': __import__('threading').Lock()}"
+sed -i.bak "s/$old/$new/" flow.py
 gb plan
 ```
 
@@ -627,7 +716,7 @@ error: task report: params['lock']: <unlocked _thread.lock object at 0x7fbb31e4f
 <!-- expect: cannot be folded into a task key -->
 
 The sidecar of an action task records the code identity where a tool
-task records the binary's digest, as `tool_hash`, prefixed `py-`. An
+task records its build hash, as `tool_hash`, prefixed `py-`. An
 action needs a source file to be keyed; one defined at an interactive
 prompt is refused:
 
@@ -654,6 +743,83 @@ except FlowError as exc:
 the action 'mk' has no retrievable source, so its task cannot be keyed; define it in a file
 ```
 
+The text the walk hashes is the file's own, read from the file each
+time a flow takes a key and not from python's cache of source lines,
+and it is held against the code that runs: each function the walk
+follows must be what that text compiles to. Under `gb` it is for the
+flow file and every module it imports, since `gb plan` and `gb run`
+start a process each and compile them from their text, never from a
+bytecode cache. A helper the flow file loads with a loader of its own
+(`importlib.util.spec_from_file_location` and `exec_module`) is read
+through that cache, under `gb` too, and can be older than its file
+there. A flow driven through `gabbro.flow` from
+one long-lived python process (a notebook, a sweep that rewrites its
+helpers) can run code that is older than its file: the file was
+edited after the function was loaded, or the module was loaded again
+from a bytecode cache that python took for current (a `.pyc` is told
+by the size of its source and its time in whole seconds, so a file
+rewritten at its own size within one second keeps its old code
+through `importlib.reload`, and through a new python process too).
+The engine is then unsure, and it rebuilds: the key keeps the text,
+the task runs at every run, and nothing is recorded for it, in the
+cache or in a sidecar, so no output of the old code stands under the
+new text's key. `Flow.why` and the plan say which function it is, and
+loading the file again ends it:
+
+<!-- run -->
+```python
+import importlib
+from pathlib import Path
+from gabbro.flow import Flow, Task
+
+text = "def mk(inputs, output, params):\n    open(output, 'w').write('first')\n"
+Path('act.py').write_text(text)
+import act
+
+Path('act.py').write_text(text.replace('first', 'second'))
+
+
+def session():
+    f = Flow(workdir='.session')
+    f.add(Task(name='t', tool='py', inputs=[], output='t.txt', action=act.mk))
+    return f
+
+
+f = session()
+print(f.why('t'))
+print(f.run(), open('t.txt').read(), sorted(f.stale()))
+importlib.reload(act)
+f = session()
+print(f.run(), open('t.txt').read(), sorted(f.stale()))
+```
+
+<!-- expect -->
+```text
+t will rebuild because:
+  the action's code is not the text of its file: act.py (mk); the task runs and nothing is recorded for it, so load the file again (under python -B if a bytecode cache holds its old code)
+1 first ['t']
+1 second []
+```
+
+Where a bytecode cache holds the old code, loading the file again
+takes `python -B` (or `PYTHONDONTWRITEBYTECODE=1`), or the removal of
+its `__pycache__` entry. A function whose code a tool rewrote as it
+was imported is not the text of its file either, and its task runs at
+every run: pytest rewrites the `assert` statements of a test module,
+so an action with an `assert` in it is better kept in a module beside
+the test.
+
+An action is held to what a tool is held to. One that raises stops
+the run with one line naming the task and the exception, and the
+engine removes what it left at `output`. One that returns without
+writing `output` stops the run with one line too,
+`error: task <name>: its action returned without writing its output
+<output>`, and nothing is recorded for it. One that changes the
+working directory is put back and refused in one line, its output
+removed: the engine names its files relative to that directory, the
+run lock among them, and in a pool the directory is that of every
+task running beside it.
+
 ## What the engine does not track
 
 The engine is exact about what is in the key and blind, by decision,
@@ -676,31 +842,58 @@ a way to make it wrong if we do not know it:
 - **Files a task reads without declaring them.** The engine digests
   the `inputs=` of a task and nothing else. A file a tool reads through
   a parameter (`winselect drop=idx.rsf`) must also be listed in
-  `inputs=`, or editing it rebuilds nothing.
+  `inputs=`, or editing it rebuilds nothing. A file a task writes
+  through a parameter (a stage's `winselect keepout=idx.rsf`, a plain
+  task's `convert hdr=hdr.rsf`, a path an action is handed in
+  `params`) is that task's product once another task lists it in
+  `inputs=`: the engine
+  orders the reader after the writer, in the pool too, and digests the
+  file after the writer has run, so a change to the writer reruns the
+  reader in the same run. The file gets no record and no sidecar of
+  its own, and two tasks writing one file so are refused. Deleted, it
+  is made again: the plan says `its side output idx.rsf is missing`
+  and the run reruns the writer, as for a lost output (the reader then
+  reruns only if the file comes back different). A tool that writes
+  such a file only sometimes is therefore run again by every run
+  that finds the file absent.
 - **Installed code an action imports.** A new numpy under an action
   is the environment, not the flow, and does not rebuild it.
 - **A module named only at run time.** An action that imports a module
   by a name it computes (`importlib.import_module(name)`) reaches code
   the walk cannot see before the task runs. List that file among the
   task's `inputs=`, and an edit to it rebuilds the task.
-- **An action's file under one long-lived process.** A flow driven
-  from one python process, not through `gb`, reads an action's source
-  through python's `linecache`, which tells a file by its size and
-  modification time. On a filesystem that keeps whole seconds, the
-  action's file rewritten at its own size in the second of the last
-  plan keeps the action's identity until the process ends (adversarial
-  a16 with its temp root on HFS+; seen with issue #221 and not fixed
-  there). `gb plan` and `gb run` start a process each and are not
-  affected.
+- **A class body, or a module taken whole, under one long-lived
+  process.** A flow driven from one python process, not through `gb`,
+  can run code older than its file, and the engine holds each
+  function it follows against the file's text (see "Tasks backed by
+  python callables"). It cannot hold the rest so: the statements of a
+  class body outside its methods (a class attribute), and the
+  module-level statements of a module taken whole (one an action
+  reads through `getattr`), run once when the module loads and leave
+  no code to compare. A session that edits such a statement and does
+  not load the file again records the old value's output under the
+  new text's key, and `gb` then calls it up to date (seen with issue
+  #338 and not fixed there). `gb plan` and `gb run` start a process
+  each, compile the text they key, and are not affected.
+- **The libraries a tool loads when it runs.** A tool's build hash
+  covers what it is compiled from, not the C library, the maths
+  library or the OpenMP runtime the system gives it at run time; the
+  digest of the binary did not cover them either. After a system
+  upgrade that could change a result, `gb clean` and `gb run` compute
+  it again.
+- **A source edit not built yet.** The build hash is written when
+  `gb` is built, so an edit to a tool's source changes nothing until
+  the tools are built again.
 - **A tool that is not deterministic.** The model assumes the same
-  inputs, parameters, and binary make the same bytes. The tools keep
+  inputs, parameters, and tool build make the same bytes. The tools keep
   their side of that (`gbnoise` is seeded, 0 when unseeded, and no
   header line reads a clock); a tool of our own that reads a clock or
   an unseeded random source would defeat the model silently.
 - **What the stat tier cannot see.** An edit that keeps size, inode,
   and the modification time of a fingerprint it trusts, and any edit
   to a trusted input, is invisible until `--verify hash`, as shown
-  above. A rewrite at the same size in the second of a whole-second
+  above. A trusted input whose binary is gone makes no task stale
+  either, but it is named, in one line on stderr. A rewrite at the same size in the second of a whole-second
   time is seen, since such a fingerprint is not trusted until the
   clock is two seconds past its time (issue #221). Keeping a trusted
   fingerprint's time takes a time put back, a filesystem whose clock

@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-12-06 23:13 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -8,13 +8,13 @@ beside it, trace it back to the data it came from, and then prove it:
 output to its record. We watch it pass, break it on purpose in five
 ways and read what it says each time, and end with what it cannot
 prove and with what a reader needs to reproduce the result from a
-paper. It takes about twenty minutes and needs nothing beyond tutorial
-1's setup, with matplotlib for the figure as in tutorial 2.
+paper. It takes about forty-five minutes and needs nothing beyond
+tutorial 1's setup, with matplotlib for the figure as in tutorial 2.
 
 The flow is tutorial 2's, changed in two ways a real result needs:
 the gather becomes recorded data that the flow reads rather than
 makes, and a python action measures one number from the filtered
-gather. We use it rather than one of the ten flows under `examples/`
+gather. We use it rather than one of the eleven flows under `examples/`
 because we wrote it line by line in tutorial 2 and its three tasks
 keep every report below short enough to read whole. Every block
 marked as run below is executed in ci by
@@ -45,7 +45,8 @@ on we treat `gather.rsf` as recorded data:
 tx='sqrt(0.16+(x2/2)^2)'                # [s] traveltime at offset x2
 arg="(pi*20*(x1-$tx))^2"                # ricker argument at 20 Hz
 gbmath n1=500 d1=0.004 n2=48 d2=0.025 label2=Offset unit2=km \
-       result="(1-2*$arg)*exp(-$arg)" | gbnoise seed=1 var=0.04 pack=y > gather.rsf
+       result="(1-2*$arg)*exp(-$arg)" |
+    gbnoise seed=1 var=0.04 pack=y > gather.rsf
 ```
 
 The flow reads it, filters it and draws it as tutorial 2 did, and
@@ -151,13 +152,13 @@ tool           window|bandpass
 tool_id        window|bandpass
 tool_hash      None
 params         {}
-stages         window@0.1.0    499ff4dab2552b0fbedb9d100bc5c985  46 params
-stages         bandpass@0.1.0  499ff4dab2552b0fbedb9d100bc5c985  5 params
+stages         window@0.1.0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
+stages         bandpass@0.1.0  build-2b398d93888e6d6666a067706efc5a22  5 params
                {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'}
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
 env            {}
-engine_version 2
+engine_version 3
 key            7975e9e82df838259f92a81a6147397c
 started        2026-09-26T15:50:10Z
 elapsed_s      0.009
@@ -165,8 +166,16 @@ host           vm
 ```
 <!-- expect: schema         gabbro.prov/1 -->
 <!-- expect: tool_id        window|bandpass -->
+
+The digests, the key and the times are those of the run this listing
+was pasted from, and ours differ. Every tool writes its name and
+version into the header's history line, so the digest of an RSF file
+changes with each release of the tools, and the digest of a file
+made on another kind of processor can differ in its last bits
+(`docs/guide/provenance.md`). The names and the parameters are the
+part to compare.
 <!-- expect: {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'} -->
-<!-- expect: engine_version 2 -->
+<!-- expect: engine_version 3 -->
 <!-- expect: 46 params -->
 
 The fields fall into five groups. `docs/specs/gabbro-prov-1.md` is
@@ -193,16 +202,16 @@ the normative table; this is what each group is for.
   run, not the result: they are in no key, and `gb repro` never
   compares them.
 
-The digests are BLAKE2b at 128 bits over the bytes and nothing else,
-so we can check three of them with python's standard library and no
-part of the engine:
+The file digests are BLAKE2b at 128 bits over the bytes and nothing
+else, so we can check two of them with python's standard library and
+no part of the engine, and the tool's identity against what the tool
+says of itself:
 
 <!-- run -->
 ```python
 import hashlib
 import json
-import os
-import shutil
+import subprocess
 
 
 def digest(path):
@@ -210,8 +219,9 @@ def digest(path):
 
 
 prov = json.load(open('filtered.rsf.prov.json'))
-gb   = os.path.realpath(shutil.which('gb'))
-print(digest(gb)             == prov['stages'][0]['tool_hash'])
+desc = json.loads(subprocess.run(['gbwindow', '--describe'],
+                                 capture_output=True, text=True).stdout)
+print('build-' + desc['build_hash'] == prov['stages'][0]['tool_hash'])
 print(digest('gather.rsf')   == prov['inputs'][0]['hash'])
 print(digest('filtered.rsf') == prov['output_hash'])
 ```
@@ -223,10 +233,14 @@ True
 True
 ```
 
-`tool_hash` is the digest of the `gb` binary itself, since every tool
-is a name of it (tutorial 4), and the input and output digests are
-those of the whole files, since both are packed. A split file's digest
-is its header's and its binary's, joined with `+`.
+`tool_hash` is the tool's build hash: every tool is a name of the one
+`gb` binary (tutorial 4), and the build writes into it, for each tool,
+a digest of what that tool is built from (its own folder, the shared
+C code, the compiler and the flags), which `--describe` reports. So
+the two stages above carry two hashes, and an edit to `window` would
+move the first alone. The input and output digests are those of the
+whole files, since both are packed. A split file's digest is its
+header's and its binary's, joined with `+`.
 
 ## Walk the ancestry
 
@@ -272,7 +286,7 @@ head -n 2 gather.rsf
 
 The history names the tools and their parameters, with no digest and
 no clock. That is less than a sidecar says, but it is inside the file
-and survives any copy: here it is the whole command that made the
+and goes with it through any copy: here it is the whole command that made the
 gather.
 
 ## Prove it
@@ -701,11 +715,11 @@ them; in short:
   size and modification time kept changes with nothing to say so.
 - **That a match will last.** One rerun that agrees shows the bytes can
   be made again, not that they always will be. A race between threads,
-  or a read of memory never written, that lands the same way twice
+  or a read of memory never written, that comes out the same way twice
   reads as reproduced. The clock above was caught because it changes
   every run.
 - **A write it was not told about.** A write to a path a parameter
-  names lands in a copy inside the scratch tree; a write to a path
+  names goes to a copy inside the scratch tree; a write to a path
   nothing names, one spelled out in an action's code, reaches the
   original through its link. `gb repro` names every file of the flow
   directory that changed while the rerun ran and exits 1, but it
@@ -806,5 +820,5 @@ agree, with a note on each tool task that its `tool_hash` moved
   through a link, and a run on a cluster.
 - `docs/specs/gabbro-prov-1.md` is the sidecar's normative table, and
   ADR 0021 is the decision behind `gb repro`, its caveats included.
-- `examples/README.md` lists ten flows that the ci gate holds to
+- `examples/README.md` lists eleven flows that the ci gate holds to
   `gb repro` after every change.

@@ -11,6 +11,7 @@
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
 #include <inttypes.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,12 +21,13 @@
 
 #include "fmt.h"
 #include "gbcli.h"
+#include "hdr.h"
 #include "gbutil.h"
 
 /* keys the destination handle derives for itself. copying them across
  * would either be ignored or, worse, point the new header at the old
  * file's binary. */
-static int is_own_key(const char *k)
+int gb_is_own_key(const char *k)
 {
     static const char *stems[] = { "n", "d", "o", "label", "unit" };
     size_t s;
@@ -42,8 +44,61 @@ static int is_own_key(const char *k)
     return 0;
 }
 
+/* the free keys named for the axis they describe (rsf-v1.md,
+ * interchange conventions). */
+static const char *const bound_stems[] = { "epoch", "coord" };
+
+/* the axis a value names, 1..nto, or 0 when it names none of them. */
+static int axis_value(const char *val, int nto)
+{
+    int ax;
+
+    return (gb_parse_int(val, &ax) && ax >= 1 && ax <= nto) ? ax : 0;
+}
+
+/* where a free key goes when the axes move as to says: 0 to leave it
+ * behind, else 1 with *key and *val what the output binds, renamed
+ * into kbuf or renumbered into vbuf when it follows a moved axis. */
+static int moved_key(const gb_file *in, const int *to, int nto,
+                     const char **key, const char **val,
+                     char *kbuf, size_t kcap, char *vbuf, size_t vcap)
+{
+    const char *k = *key;
+    const char *v;
+    size_t      n = strlen(k);
+    size_t      s;
+    int         ax;
+
+    for (s = 0; s < sizeof bound_stems / sizeof bound_stems[0]; s++) {
+        size_t m = strlen(bound_stems[s]);
+
+        if (n != m + 1 || strncmp(k, bound_stems[s], m) != 0 ||
+            k[m] < '1' || k[m] > '9') continue;
+        ax = k[m] - '0';
+        if (ax > nto)          return 1;
+        if (to[ax - 1] == 0)   return 0;
+        snprintf(kbuf, kcap, "%s%d", bound_stems[s], to[ax - 1]);
+        *key = kbuf;
+        return 1;
+    }
+    if (strncmp(k, "coord_", 6) != 0 || n + 6 > kcap) return 1;
+    if (n > 11 && strcmp(k + n - 5, "_axis") == 0) {
+        ax = axis_value(*val, nto);
+        if (ax == 0)           return 1;
+        if (to[ax - 1] == 0)   return 0;
+        snprintf(vbuf, vcap, "%d", to[ax - 1]);
+        *val = vbuf;
+        return 1;
+    }
+    snprintf(kbuf, kcap, "%s_axis", k);
+    if (!gb_get_string(in, kbuf, &v)) return 1;
+    ax = axis_value(v, nto);
+    return ax == 0 || to[ax - 1] != 0;
+}
+
 static int copy_shape_and_keys(const gb_file *in, gb_file *out,
-                               const char *skip, gb_error *err)
+                               const char *skip, const int *to, int nto,
+                               gb_error *err)
 {
     int    nd   = gb_ndim(in);
     size_t slen = skip ? strlen(skip) : 0;
@@ -59,10 +114,15 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
     for (k = 0; k < gb_key_count(in); k++) {
         const char *key = gb_key_at(in, k);
         const char *val;
+        char        kbuf[GB_HDR_KEY_MAX + 8];
+        char        vbuf[16];
 
-        if (is_own_key(key))                   continue;
+        if (gb_is_own_key(key))                   continue;
         if (slen && strncmp(key, skip, slen) == 0) continue;
         if (!gb_get_string(in, key, &val))     continue;
+        if (to != NULL && !moved_key(in, to, nto, &key, &val, kbuf,
+                                     sizeof kbuf, vbuf, sizeof vbuf))
+            continue;
         if (gb_put_string(out, key, val, err) != 0) return -1;
     }
     return 0;
@@ -71,18 +131,25 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err)
 {
     if (gb_format_set(out, gb_format_get(in), err) != 0) return -1;
-    return copy_shape_and_keys(in, out, NULL, err);
+    return copy_shape_and_keys(in, out, NULL, NULL, 0, err);
 }
 
 int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err)
 {
-    return copy_shape_and_keys(in, out, NULL, err);
+    return copy_shape_and_keys(in, out, NULL, NULL, 0, err);
 }
 
 int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
                       gb_error *err)
 {
-    return copy_shape_and_keys(in, out, prefix, err);
+    return copy_shape_and_keys(in, out, prefix, NULL, 0, err);
+}
+
+int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
+                       int nto, const char *skip, gb_error *err)
+{
+    if (gb_format_set(out, gb_format_get(in), err) != 0) return -1;
+    return copy_shape_and_keys(in, out, skip, to, nto, err);
 }
 
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
@@ -97,6 +164,19 @@ void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
         idx[i - 1] = (int)(pos % n) + 1;
         pos       /= n;
     }
+}
+
+void gbcli_warn_trace_axis(const gb_file *f, const char *prog)
+{
+    gb_axis ax = gb_axis_get(f, 2);
+
+    if (ax.label == NULL || strcmp(ax.label, "Trace") != 0 ||
+        (ax.unit != NULL && ax.unit[0] != '\0'))
+        return;
+    fprintf(stderr, "%s: axis 2 of the input is a trace number "
+            "(label2=\"Trace\", no unit2), and its o2 and d2 are taken "
+            "for the offsets as they are; put the offsets on it first: "
+            "%sput o2= d2= label2=Offset unit2=\n", prog, GB_CLI_PREFIX);
 }
 
 int32_t gb_sat_int32(double v)
@@ -344,13 +424,41 @@ static void pkg_pythonpath(void)
  * (an older interpreter dies on the option and ignores the variable),
  * and the variable would also reach every program a flow starts. the
  * flow cli puts the flow file's own directory back itself, last
- * (load_flow), so a flow's helper modules still import. */
+ * (load_flow), so a flow's helper modules still import.
+ * an exception that escapes the module is turned into one line that
+ * names the tool (GB_TOOL, set by gbcli_python_tool and taken out of
+ * the environment here, so no child inherits it): a python older than
+ * the package needs, a missing package such as numpy (issue #255), or
+ * a file that does not exist (issue #262). anything else is raised as
+ * it is, so a defect still shows where it happened. the text is kept
+ * to what every python 3 parses, since an old one must reach it. */
 static const char PY_BOOT[] =
-    "import sys\n"
+    "import sys, os\n"
     "if sys.path and sys.path[0] == '':\n"
     "    del sys.path[0]\n"
-    "import runpy\n"
-    "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)\n";
+    "mod = sys.argv.pop(1)\n"
+    "tool = os.environ.pop('GB_TOOL', '') or os.environ.get('GB_PREFIX', 'gb')\n"
+    "here = '%s (python %d.%d.%d)' % ((sys.executable,) + tuple(sys.version_info[:3]))\n"
+    "def say(msg):\n"
+    "    print('%s: %s' % (tool, msg), file=sys.stderr)\n"
+    "    sys.exit(1)\n"
+    "try:\n"
+    "    import runpy\n"
+    "    runpy.run_module(mod, run_name='__main__', alter_sys=True)\n"
+    "except (SystemExit, KeyboardInterrupt):\n"
+    "    raise\n"
+    "except Exception as exc:\n"
+    "    if sys.version_info < (3, 11):\n"
+    "        say('needs python 3.11 or newer, and the python3 found is ' + here +"
+    " '; set GB_PYTHON to a newer one (docs/install.md)')\n"
+    "    if isinstance(exc, ImportError) and getattr(exc, 'name', None):\n"
+    "        pkg = exc.name.split('.')[0]\n"
+    "        say('needs the python package %s, which ' % pkg + here +"
+    " ' lacks: python3 -m pip install %s (docs/install.md),"
+    " or set GB_PYTHON to a python3 that has it' % pkg)\n"
+    "    if isinstance(exc, FileNotFoundError):\n"
+    "        say('%s: no such file' % (exc.filename or exc))\n"
+    "    raise\n";
 
 int gbcli_exec_python(const char *tail, int argc, char **argv)
 {
@@ -415,4 +523,28 @@ int gbcli_run_python(const char *tail, int argc, char **argv)
     if (waitpid(pid, &status, 0) < 0) return 127;
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     return 127;
+}
+
+const char *gb_dd_advice(const gb_file *f)
+{
+    if (gb_format_get(f) == GB_NATIVE_COMPLEX)
+        return "complex data is not taken, and " GB_CLI_PREFIX "dd "
+               "type=float would keep only the real part";
+    return "run dd first";
+}
+
+int gb_refuse_type(const char *prog, const gb_file *f, const char *hint,
+                   const char *takes, ...)
+{
+    va_list ap;
+
+    fprintf(stderr, "%s: ", prog);
+    va_start(ap, takes);
+    vfprintf(stderr, takes, ap);
+    va_end(ap);
+    fprintf(stderr, "; %s", gb_dd_advice(f));
+    if (hint != NULL && gb_format_get(f) == GB_NATIVE_COMPLEX)
+        fprintf(stderr, " (%s)", hint);
+    fputc('\n', stderr);
+    return 1;
 }

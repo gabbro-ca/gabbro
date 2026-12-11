@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -43,7 +43,9 @@ panel of the thesis is the transpose of that. The tool never
 overlaps or segments; one input window is one spectrum. A d1 of
 zero or less, or one that is not finite, is refused. Traces
 stream through block by block, so the input may be larger than
-memory. Float data only; run dd first for anything else.
+memory. Float or double data; run dd first for anything else. The
+transform is double either way, and the output keeps the input's
+type: double in, double out.
 """
 
 references = [
@@ -56,7 +58,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the traces along axis 1; stdin when no file is named"
 
 [[example]]

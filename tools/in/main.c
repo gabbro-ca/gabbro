@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -149,6 +149,19 @@ static void report_text(gb_file *f, const char *name)
         fputc('\n', stdout);
     }
 
+    /* the free keys after the axes, one per line, each as its last
+     * binding, the one a reader takes: a number bare, anything else
+     * quoted, as put writes them (issue #283). */
+    for (i = 0; i < gb_key_count(f); i++) {
+        const char *key = gb_key_at(f, i);
+        const char *val;
+        double      v;
+
+        if (gb_is_own_key(key) || !gb_get_string(f, key, &val)) continue;
+        if (gb_parse_double(val, &v)) printf("    %s=%s\n", key, val);
+        else                          printf("    %s=\"%s\"\n", key, val);
+    }
+
     if (fmt == GB_ASCII_FLOAT || nelem > INT64_MAX / (int64_t)gb_esize(f)) {
         printf("\t%lld elements\n", (long long)nelem);
     } else {
@@ -269,7 +282,7 @@ static void json_num(const char *tok)
 static void report_json(gb_file *f, const char *name)
 {
     int         nd = gb_ndim(f);
-    int         i;
+    int         i, first;
     const char *in_val;
     gb_format   fmt   = gb_format_get(f);
     int64_t     nelem = gb_size(f);
@@ -302,6 +315,28 @@ static void report_json(gb_file *f, const char *name)
         if (ax.unit  != NULL) { fputs(",\"unit\":",  stdout); json_str(ax.unit);  }
         fputc('}', stdout);
     }
+
+    /* the free keys and the history, under the names the store's
+     * report gives them (the python package's io/info.py), so one reader
+     * serves both (issue #283). a key is reported as its last
+     * binding, the one a reader takes. */
+    fputs("],\"keys\":{", stdout);
+    for (i = 0, first = 1; i < gb_key_count(f); i++) {
+        const char *key = gb_key_at(f, i);
+        const char *val;
+
+        if (gb_is_own_key(key) || !gb_get_string(f, key, &val)) continue;
+        if (!first) fputc(',', stdout);
+        first = 0;
+        json_str(key);
+        fputc(':', stdout);
+        json_str(val);
+    }
+    fputs("},\"history\":[", stdout);
+    for (i = 0; i < gb_history_count(f); i++) {
+        if (i > 0) fputc(',', stdout);
+        json_str(gb_history_at(f, i));
+    }
     fputs("]}\n", stdout);
 }
 
@@ -312,7 +347,9 @@ static void report_json(gb_file *f, const char *name)
  * still says the file is not usable. */
 static int check_binary(gb_file *f, const char *name)
 {
-    const char *pay = gb_binary_path(f);
+    const char *pay  = gb_binary_path(f);
+    const char *kind = NULL;
+    struct stat st;
     int64_t     have;
     int64_t     want;
 
@@ -326,6 +363,27 @@ static int check_binary(gb_file *f, const char *name)
          * can, and is held to the header like a binary beside it. */
         if (pay == NULL) return 0;
         fprintf(stderr, "in: %s: cannot read binary '%s'\n", name, pay);
+        return 1;
+    }
+
+    /* a name that holds no file is said to be what it is, in the
+     * words every reader uses (binary_misfit in src/libgb/file.c): a
+     * directory whatever its size and the format, a device or a
+     * named pipe where it would be refused for its size. */
+    if (pay != NULL && stat(pay, &st) == 0) {
+        const int sized = gb_format_get(f) != GB_ASCII_FLOAT &&
+                          gb_size(f) != 0;
+
+        if (S_ISDIR(st.st_mode))
+            kind = "a directory";
+        else if (sized && (S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)))
+            kind = "a device";
+        else if (sized && S_ISFIFO(st.st_mode))
+            kind = "a named pipe";
+    }
+    if (kind != NULL) {
+        fprintf(stderr, "in: %s: in= names %s, not a file (%s)\n", name,
+                kind, pay);
         return 1;
     }
 
@@ -343,7 +401,19 @@ static int check_binary(gb_file *f, const char *name)
     return 0;
 }
 
-static int report(const char *path, int as_json)
+/* the report goes to the file output= names from the first input
+ * that opens, so a call whose inputs all fail leaves no file. */
+static int begin(const char **out)
+{
+    gb_error e;
+
+    gb_error_clear(&e);
+    if (gbcli_report_begin(*out, &e) != 0) return gbcli_fail("in", &e);
+    *out = NULL;
+    return 0;
+}
+
+static int report(const char *path, int as_json, const char **out)
 {
     gb_error    e;
     gb_file    *f;
@@ -356,6 +426,10 @@ static int report(const char *path, int as_json)
      * would turn a describable broken file into no output at all. */
     f = gb_open_header(path, &e);
     if (f == NULL) return gbcli_fail("in", &e);
+    if (begin(out) != 0) {
+        gb_close(f, &e);
+        return 1;
+    }
 
     if (as_json) report_json(f, name);
     else         report_text(f, name);
@@ -379,12 +453,13 @@ static int is_zarr_store(const char *path)
 
 int gb_tool_in(int argc, char **argv)
 {
-    gb_args  a;
-    gb_error e;
-    int      rc = 0;
-    int      as_json;
-    int      n;
-    int      i;
+    gb_args     a;
+    gb_error    e;
+    const char *out;
+    int         rc = 0;
+    int         as_json;
+    int         n;
+    int         i;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find("in"), argc, argv, &e) != 0) {
@@ -407,6 +482,10 @@ int gb_tool_in(int argc, char **argv)
         return a.help ? 0 : 1;
     }
 
+    if (gbcli_report_output(&a, 0, &out, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("in", &e);
+    }
     as_json = gbcli_bool(&a, "json", 0);
     n       = gbcli_ninput(&a);
     for (i = 0; i < n; i++) {
@@ -423,11 +502,12 @@ int gb_tool_in(int argc, char **argv)
             v[m++] = (char *)in;
             /* the child writes the same stream; flush so a mixed
              * listing comes out in argument order. */
+            if (begin(&out) != 0) { rc = 1; continue; }
             fflush(stdout);
             if (gbcli_run_python("io.info", m, v) != 0) rc = 1;
             continue;
         }
-        if (report(in, as_json) != 0) rc = 1;
+        if (report(in, as_json, &out) != 0) rc = 1;
     }
 
     gbcli_free(&a);

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -252,6 +252,14 @@ int gb_tool_dd(int argc, char **argv)
         rc = gbcli_fail("dd", &e);
         goto done;
     }
+
+    /* complex to a real type keeps the real part, as the manual says;
+     * the reader is told once that the other part is gone, since a
+     * tool that refused the complex file may have sent them here
+     * (issue #260). */
+    if (gb_format_get(in) == GB_NATIVE_COMPLEX && want != GB_NATIVE_COMPLEX)
+        fprintf(stderr, "dd: complex data written as %s keeps the real part "
+                "only; the imaginary part is dropped\n", gb_format_name(want));
 
     /* the count is the header's, not the stream's: a pipe cannot be
      * measured at open, so a short stream and a long one are both

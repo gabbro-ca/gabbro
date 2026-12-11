@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -44,6 +45,21 @@ static int need_finite(const char *key, double v)
     if (isfinite(v)) return 0;
     fprintf(stderr, "dip: %s=%s is not finite\n", key, numstr(b, v));
     return 1;
+}
+
+/* sample k of a buffer held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double val(const float *f, const double *d, int64_t k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
+/* v into sample k: a float buffer takes it narrowed, as the float
+ * path has always stored its slopes between passes. */
+static void put(float *f, double *d, int64_t k, double v)
+{
+    if (d != NULL) d[k] = v;
+    else           f[k] = (float)v;
 }
 
 /* one line of clipped box sums via a prefix sum, as agc does. */
@@ -78,6 +94,55 @@ static void box2(double *v, int n1, int w, int r1, int r2, double *pfx)
             box_line(v, line, n1, w, r2, pfx);
 }
 
+/* one line of clipped triangle sums, weights r-|k| over lags
+ * -(r-1)..r-1, the samples off the line dropped: the r boxes of r
+ * samples ending at i..i+r-1, summed, by two prefix sums. */
+static void tri_line(double *v, int64_t base, int64_t stride, int n,
+                     int r, double *pfx, double *cum)
+{
+    int64_t i, m;
+
+    pfx[0] = 0.0;
+    for (i = 0; i < n; i++)
+        pfx[i + 1] = pfx[i] + v[base + i * stride];
+    cum[0] = 0.0;
+    for (m = 0; m < (int64_t)n + r - 1; m++) {
+        int64_t hi = m < n - 1 ? m : n - 1;
+        int64_t lo = m - r + 1 > 0 ? m - r + 1 : 0;
+
+        cum[m + 1] = cum[m] + (pfx[hi + 1] - pfx[lo]);
+    }
+    for (i = 0; i < n; i++)
+        v[base + i * stride] = cum[i + r] - cum[i];
+}
+
+/* triangle-smooth an n1 x w panel in place over rect1 x rect2. */
+static void tri2(double *v, int n1, int w, int r1, int r2, double *pfx,
+                 double *cum)
+{
+    int64_t line;
+
+    if (r1 > 1)
+        for (line = 0; line < w; line++)
+            tri_line(v, line * n1, 1, n1, r1, pfx, cum);
+    if (r2 > 1)
+        for (line = 0; line < n1; line++)
+            tri_line(v, line, n1, w, r2, pfx, cum);
+}
+
+/* the weight tri_line gives a constant at i of a line of n: r^2 less
+ * the lags off either end. */
+static double tri_wsum(int64_t i, int64_t n, int r)
+{
+    int64_t a = (int64_t)r - 1 - i;
+    int64_t b = i + r - n;
+    double  s = (double)r * (double)r;
+
+    if (a > 0) s -= 0.5 * (double)a * (double)(a + 1);
+    if (b > 0) s -= 0.5 * (double)b * (double)(b + 1);
+    return s;
+}
+
 int gb_tool_dip(int argc, char **argv)
 {
     gb_args   a;
@@ -86,12 +151,15 @@ int gb_tool_dip(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     float    *sfld = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
+    double   *dsfl = NULL;      /* and its slope field, kept double */
     double   *num  = NULL;
     double   *den  = NULL;
     double   *pfx  = NULL;
+    double   *cum  = NULL;
     gb_axis   ax1, ax2;
     double    p0, pmax;
-    int       rect1, rect2, niter, n1, n2, w, i, j, it;
+    int       rect1, rect2, niter, n1, n2, w, i, j, it, dbl;
     int64_t   total, nrest, rest;
     ssize_t   got;
     int       rc = 0;
@@ -151,12 +219,11 @@ int gb_tool_dip(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("dip", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = fail_msg("float data only; run dd first");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("dip", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (gb_ndim(in) < 2) {
         rc = fail_msg("the input has no axis 2 to estimate across");
         goto done;
@@ -191,18 +258,25 @@ int gb_tool_dip(int argc, char **argv)
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
-    data  = malloc((size_t)total * sizeof *data);
-    sfld  = malloc((size_t)total * sizeof *sfld);
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dsfl = malloc((size_t)total * sizeof *dsfl);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        sfld = malloc((size_t)total * sizeof *sfld);
+    }
     num   = malloc((size_t)n1 * (size_t)w * sizeof *num);
     den   = malloc((size_t)n1 * (size_t)w * sizeof *den);
     pfx   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * sizeof *pfx);
-    if (data == NULL || sfld == NULL || num == NULL || den == NULL ||
-        pfx == NULL) {
+    cum   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * 2 * sizeof *cum);
+    if ((dbl ? ddat == NULL || dsfl == NULL : data == NULL || sfld == NULL) ||
+        num == NULL || den == NULL || pfx == NULL || cum == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("dip", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -210,22 +284,25 @@ int gb_tool_dip(int argc, char **argv)
     }
 
     for (rest = 0; rest < nrest; rest++) {
-        float *panel = data + rest * n1 * n2;
-        float *sp    = sfld + rest * n1 * n2;
+        /* the panel and its slopes, float or double as the input */
+        const float  *pf = dbl ? NULL : data + rest * n1 * n2;
+        const double *pd = dbl ? ddat + rest * n1 * n2 : NULL;
+        float        *sf = dbl ? NULL : sfld + rest * n1 * n2;
+        double       *sd = dbl ? dsfl + rest * n1 * n2 : NULL;
 
         for (j = 0; j < n2; j++)
             for (i = 0; i < n1; i++)
-                sp[j * n1 + i] = (float)p0;
+                put(sf, sd, j * n1 + i, p0);
 
         for (it = 0; it < niter; it++) {
             /* the residual and its slope derivative per sample: the
              * update is the smoothed gauss-newton step. */
             for (j = 0; j < w; j++) {
-                const float *left  = panel + j * n1;
-                const float *right = left + n1;
+                int64_t left  = (int64_t)j * n1;
+                int64_t right = left + n1;
 
                 for (i = 0; i < n1; i++) {
-                    double s = sp[j * n1 + i];
+                    double s = val(sf, sd, j * n1 + i);
                     int    c = i;
                     double u, r, g;
                     double w0, w1, w2, g0, g1, g2;
@@ -240,13 +317,13 @@ int gb_tool_dip(int argc, char **argv)
                     g0 = -(u - 0.5);
                     g1 = 2.0 * u;
                     g2 = -(u + 0.5);
-                    r = (double)right[i]
-                      - (w0 * (double)left[c - 1]
-                       + w1 * (double)left[c]
-                       + w2 * (double)left[c + 1]);
-                    g = -(g0 * (double)left[c - 1]
-                        + g1 * (double)left[c]
-                        + g2 * (double)left[c + 1]);
+                    r = val(pf, pd, right + i)
+                      - (w0 * val(pf, pd, left + c - 1)
+                       + w1 * val(pf, pd, left + c)
+                       + w2 * val(pf, pd, left + c + 1));
+                    g = -(g0 * val(pf, pd, left + c - 1)
+                        + g1 * val(pf, pd, left + c)
+                        + g2 * val(pf, pd, left + c + 1));
                     num[j * n1 + i] = -r * g;
                     den[j * n1 + i] = g * g;
                 }
@@ -261,16 +338,24 @@ int gb_tool_dip(int argc, char **argv)
 
                     if (ds >  1.0) ds =  1.0;
                     if (ds < -1.0) ds = -1.0;
-                    s = (double)sp[j * n1 + i] + ds;
+                    s = val(sf, sd, j * n1 + i) + ds;
                     if (s >  pmax) s =  pmax;
                     if (s < -pmax) s = -pmax;
-                    sp[j * n1 + i] = (float)s;
+                    num[j * n1 + i] = s;
                 }
             }
+            /* the slope field itself, averaged over a triangle of the
+             * same half-widths: no wavelength of its error is answered
+             * with the opposite sign, so the passes converge. */
+            tri2(num, n1, w, rect1, rect2, pfx, cum);
+            for (j = 0; j < w; j++)
+                for (i = 0; i < n1; i++)
+                    put(sf, sd, j * n1 + i, num[j * n1 + i] /
+                        (tri_wsum(i, n1, rect1) * tri_wsum(j, w, rect2)));
         }
         /* the last trace has no residual of its own. */
         for (i = 0; i < n1; i++)
-            sp[(n2 - 1) * n1 + i] = sp[(n2 - 2) * n1 + i];
+            put(sf, sd, (n2 - 1) * n1 + i, val(sf, sd, (n2 - 2) * n1 + i));
     }
 
     out = gbcli_open_output(&a, 1, &e);
@@ -283,7 +368,8 @@ int gb_tool_dip(int argc, char **argv)
         rc = gbcli_fail("dip", &e);
         goto done;
     }
-    if (gb_write_floats(out, sfld, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dsfl, (size_t)total, &e)
+             : gb_write_floats(out, sfld, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("dip", &e);
         goto done;
     }
@@ -291,9 +377,12 @@ int gb_tool_dip(int argc, char **argv)
 done:
     free(data);
     free(sfld);
+    free(ddat);
+    free(dsfl);
     free(num);
     free(den);
     free(pfx);
+    free(cum);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("dip", &e);

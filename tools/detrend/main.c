@@ -526,7 +526,7 @@ int gb_tool_detrend(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("detrend", &e); goto done; }
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE);
+        rc = gb_refuse_type("detrend", in, NULL, GB_REAL_TAKES);
         goto done;
     }
     ax1 = gb_axis_get(in, 1);

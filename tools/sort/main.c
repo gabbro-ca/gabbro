@@ -97,7 +97,7 @@ int gb_tool_sort(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("sort", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        fprintf(stderr, "sort: " GB_REAL_REFUSE "\n");
+        gb_refuse_type("sort", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }

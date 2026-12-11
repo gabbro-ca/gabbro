@@ -12,10 +12,12 @@ gbinterleave [axis=2] a.rsf b.rsf ... > out.rsf
 
 Every input must share one shape and one format; the axis
 grows by the input count, its planes alternating a1 b1 a2
-b2 ... The standard input joins only where a '-' names it.
-The output is the standard output or -o; positionals are
-all inputs. The inputs stream one plane at a time; nothing is
-held whole.
+b2 ... The standard input joins only where a '-' names it:
+without one, a pipe or a file on the standard input is not
+read, and one line on stderr says so. The output is the
+standard output or -o; positionals are all inputs, and a file
+-i (input=) names is read first, before them. The inputs
+stream one plane at a time; nothing is held whole.
 
 ## Inputs
 
@@ -31,12 +33,15 @@ held whole.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Alternate the samples of two traces**
 
 ```sh
-gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbinterleave axis=1 - b.rsf | gbdisfil
+gbspike n1=3 mag=2 > b.rsf
+gbspike n1=3 |
+gbinterleave axis=1 - b.rsf |
+gbdisfil
 ```
 
 prints:

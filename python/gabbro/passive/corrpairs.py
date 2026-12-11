@@ -109,7 +109,7 @@ def read_block(vol, block, fail):
 
     Args:
         vol   (Store):    lag, receiver, master, block axes
-        block (str):      the block, by name or index; None for ZZ or 0
+        block (str):      the block, by name or index; None for ZZ, the only block, or 0
         fail  (callable): raises the tool's error
 
     Returns:
@@ -124,9 +124,55 @@ def read_block(vol, block, fail):
         fail(f'every station must be a master: n3={n3} but n2={n2}')
     if ax[0].d <= 0 or ax[0].o >= 0:
         fail('axis 1 must be lag with o1 < 0 and d1 > 0, as xcorr domain=time writes')
+    ib, _ = block_of(vol, block, nblk, fail)
+    data  = np.asarray(vol.array).reshape(nblk, n3, n2, n1)[ib]
+    return data, float(ax[0].o), float(ax[0].d)
+
+
+def vol_name(vol):
+    '''the volume as a refusal names it: its path, or stdin.'''
+    if isinstance(vol, Piped):
+        return 'stdin'
+    name = cliargs.name_of(vol)
+    head, tail = os.path.split(name)
+    if tail == 'stdin.rsf' and os.path.basename(head).startswith('gb-'):
+        return 'stdin'
+    return name
+
+
+def block_of(vol, block, nblk, fail):
+    '''
+    The block block= picks, pickdisp's rule: by its name in
+    xcorr_blocks= or by index. With no block= it is ZZ where the list
+    names it, the only block of a volume of one block whatever its
+    name (xcorr's single-component self), and block 0 where there is
+    no list; several blocks with no ZZ are refused with the values to
+    give (issue #270). A list whose count of names is not the count
+    of blocks, as a window of axis 4 leaves, is refused (issue #368).
+
+    Args:
+        vol   (Store):    the volume, blocks on axis 4 and up
+        block (str):      the block, by name or index; None for ZZ, the only block, or 0
+        nblk  (int):      the count of blocks
+        fail  (callable): raises the tool's error
+
+    Returns:
+        tuple: the block's index, and its name in xcorr_blocks= (None when the volume has no list)
+    '''
     names = vol.header.get('xcorr_blocks')
     names = [s.strip() for s in names.split(',')] if names else None
-    blk   = ('ZZ' if names else '0') if block is None else str(block)
+    if names and len(names) != nblk:
+        n4 = vol.axes[3].n if len(vol.axes) > 3 else 1
+        fail(f'{vol_name(vol)} names {len(names)} blocks in xcorr_blocks= but holds {nblk} '
+             f'(n4={n4}): the list no longer matches its blocks, as after a window of axis 4; '
+             f'select the block with block= on the whole volume, or put xcorr_blocks= to '
+             f'name the blocks kept')
+    if block is None and names and 'ZZ' not in names:
+        if nblk > 1:
+            fail(f'block= is not given and the default ZZ is not among {",".join(names)}: '
+                 f'give block= one of those names, or an index from 0 to {nblk - 1}')
+        return 0, names[0]
+    blk = ('ZZ' if names else '0') if block is None else str(block)
     if names and blk in names:
         ib = names.index(blk)
     else:
@@ -136,8 +182,7 @@ def read_block(vol, block, fail):
             fail(f'block={blk} is not among {names}')
     if not (0 <= ib < nblk):
         fail(f'block index {ib} outside {nblk} blocks')
-    data = np.asarray(vol.array).reshape(nblk, n3, n2, n1)[ib]
-    return data, float(ax[0].o), float(ax[0].d)
+    return ib, (names[ib] if names else None)
 
 
 def as_pairs(f, key, name, fail):
@@ -395,3 +440,13 @@ def notes_on_stderr(prog, verbose):
                 log.removeHandler(bar)
         for line in held:
             print(f'{prog}: {line}', file=sys.stderr)
+
+
+def out_type(*srcs):
+    '''the type a tool writes its samples in (issue #195): float64 when
+    any of its data inputs holds double, float32 otherwise, as before.
+    a table (recs=, a fold, a column) is not passed: it does not decide.
+    a store that answers only the Store interface, which has no dtype,
+    is judged by its array's.'''
+    dts = [np.dtype(s.dtype) if hasattr(s, 'dtype') else np.asarray(s.array).dtype for s in srcs]
+    return '=f8' if any(d.kind == 'f' and d.itemsize == 8 for d in dts) else '=f4'

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -45,7 +46,12 @@ doc    = "the column model: x and y on axes 1 and 2 in metres, layers from the t
 
 [[example]]
 title   = "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s"
-cmd     = "{gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; {gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; {gb}spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; {gb}elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf 2>/dev/null && {gb}disfil < s.rsf"
+cmd     = '''
+{gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf
+{gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf
+{gb}spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf
+{gb}elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf &&
+{gb}disfil < s.rsf'''
 expect  = "0:          1000         2000         3000"
 
 [[example]]
@@ -57,11 +63,13 @@ refuses = true
 [[param]]
 name = "th"
 type = "string"
+file = "in"
 doc  = "layer thicknesses, metres, the input's axes, the last layer a half space; must be given"
 
 [[param]]
 name = "zs"
 type = "string"
+file = "in"
 doc  = "each cell's surface elevation, metres, one slice on the input's x and y; must be given"
 
 [[param]]

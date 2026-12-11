@@ -206,8 +206,9 @@ int gb_tool_bandpass(int argc, char **argv)
     if (in == NULL) { rc = gbcli_fail("bandpass", &e); goto done; }
 
     if (gb_real_kind(in) == GB_REAL_NONE) {
-        rc = fail_msg(GB_REAL_REFUSE " (a complex spectrum already "
-                      "has fft1's axis to window)");
+        fprintf(stderr, "bandpass: " GB_REAL_TAKES "; %s (a complex spectrum "
+                "already has fft1's axis to window)\n", gb_dd_advice(in));
+        rc = 1;
         goto done;
     }
     dbl = gb_real_kind(in) == GB_REAL_DOUBLE;

@@ -36,11 +36,12 @@ matrix, no regularisation weight and no branch integer: the phase
 cycle is fixed by continuity outward from the source. The input is
 what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
 axis 2, masters on axis 3, blocks on axis 4, every station a master
-(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
+(n3 = n2), block= by name (default ZZ, or the only block) or by
 index; recs= is the station coordinates (n1 = 2, x and y in metres);
-ref= is the reference phase velocity c(f), pickdisp's curve, and
-must be given. Per source and centre frequency the arrival times at
-every other station are measured as ftan measures a pair, on the
+ref= is the reference phase velocity c(f), pickdisp's curve
+(pickpanel writes one), and must be given. Per source and
+centre frequency the arrival times at every other station are
+measured as ftan measures a pair, on the
 receiver-side stack about the station (its manual and the spec's
 sect. 3): the group time at the envelope peak inside the window from
 r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time
@@ -86,7 +87,8 @@ scatters, hitsout= the sources in each cell's phase sums, anisout=,
 fastout=, groupanisout= and groupfastout= the anisotropy and fast
 azimuth where the fit was made, zero elsewhere. The sources run in
 sequence, a master's slab at a time, and their stations in parallel
-(OpenMP) with the same bytes at any thread count. Float data only.
+(OpenMP) with the same bytes at any thread count. Float or double;
+double in, double out.
 """
 
 references = [
@@ -97,40 +99,68 @@ references = [
 [[input]]
 name   = "c.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
 [[example]]
 title   = "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; {gb}spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | {gb}eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && {gb}disfil map.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+{gb}spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+{gb}eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 \
+    nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf &&
+{gb}disfil map.rsf'''
 expect  = "0:             0            0            0            0"
 
 [[example]]
+title   = "The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out"
+cmd     = '''
+{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+{gb}math n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \
+    result="exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)" |
+{gb}pickpanel qmin=0.2 > curve.rsf
+{gb}spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+{gb}eikonal recs=recs.rsf ref=curve.rsf fmin=2 fmax=2 nf=1 vmin=500 \
+    vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>&1 |
+grep left'''
+expect  = "eikonal: ref=curve.rsf: 13 of its 28 frequency bins are zero, outside the curve, and left out"
+
+[[example]]
 title   = "The reference must be given"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | {gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+{gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 \
+    out=phase.rsf'''
 expect  = "eikonal: ref= must be given"
 refuses = true
 
 [[example]]
 title   = "The grid must be said"
-cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | {gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf"
+cmd     = '''
+{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+{gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+{gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf'''
 expect  = "eikonal: nx= must be given"
 refuses = true
 
 [[param]]
 name = "recs"
 type = "string"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+file = "in"
+doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a double one makes the outputs double, as a double volume does"
 
 [[param]]
 name = "ref"
 type = "string"
-doc  = "the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given"
+file = "in"
+doc  = "the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given"
 
 [[param]]
 name = "block"
 type = "string"
-doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+doc  = "the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused"
 
 [[param]]
 name = "fmin"
@@ -257,7 +287,7 @@ name = "noise"
 type = "enum"
 choices = ["both", "after"]
 default = "both"
-doc  = "where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected"
+doc  = "where the ratio's noise is taken: beyond the window by 2 s on both sides (both), or from 2 s after it to the end of the trace (after); at least 10 samples or the pick is rejected. The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5"
 
 [[param]]
 name = "nwl"
@@ -376,44 +406,53 @@ doc  = "take this source alone, a 0-based station index; timesout= then writes i
 [[param]]
 name = "groupout"
 type = "string"
+file = "out"
 doc  = "where to write the group velocity map, m/s"
 
 [[param]]
 name = "scatterout"
 type = "string"
+file = "out"
 doc  = "where to write the phase slowness's standard deviation over the sources over its mean"
 
 [[param]]
 name = "groupscatterout"
 type = "string"
+file = "out"
 doc  = "where to write the group slowness's standard deviation over the sources over its mean"
 
 [[param]]
 name = "hitsout"
 type = "string"
-doc  = "where to write the sources in each cell's phase sums, the map's axes"
+file = "out"
+doc  = "where to write the sources in each cell's phase sums, the map's axes; a count, float whatever the input"
 
 [[param]]
 name = "anisout"
 type = "string"
+file = "out"
 doc  = "where to write the phase anisotropy amplitude over the isotropic slowness, zero where no fit was made"
 
 [[param]]
 name = "fastout"
 type = "string"
+file = "out"
 doc  = "where to write the phase fast azimuth, degrees from x toward y, zero where no fit was made"
 
 [[param]]
 name = "groupanisout"
 type = "string"
+file = "out"
 doc  = "where to write the group anisotropy amplitude over the isotropic slowness, zero where no fit was made"
 
 [[param]]
 name = "groupfastout"
 type = "string"
+file = "out"
 doc  = "where to write the group fast azimuth, degrees from x toward y, zero where no fit was made"
 
 [[param]]
 name = "timesout"
 type = "string"
+file = "out"
 doc  = "with master=: where to write its times, n1 = stations, n2 = frequency, n3 = 4 (group time, phase time, phase time after the continuity, the phase velocity of the station's fit), zero where none"

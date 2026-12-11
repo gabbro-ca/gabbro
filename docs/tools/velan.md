@@ -21,13 +21,25 @@ velocity axis and must all be given, positive; rect= is 5 unless
 said. The gather's grammar is nmo's: time on axis 1 starting at
 or after zero, offset on axis 2; a third axis means one panel per
 gather. The whole gather is held in memory, and the panel beside
-it. Float data only; run dd first for anything else.
+it. Float or double data; run dd first for anything else. The
+stack, the energy and their sums are double either way, and the
+panel keeps the gather's type: double in, double out. With a double
+gather each window is summed from its own samples alone, so a quiet
+window late in a decaying trace keeps double accuracy; a float
+gather's window sums are differences of running sums over the whole
+trace and lose accuracy there.
+
+When axis 2 is still the trace number of a SEG-Y or SU read
+(label2="Trace" and no unit2, as convert leaves it), the tool
+says so in one line on stderr and runs on it as it is, o2 and d2
+taken for the offsets; put o2= d2= label2=Offset unit2= sets the
+offsets first.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `gather.rsf` | one | float or double | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
 
 ## Parameters
 
@@ -40,12 +52,15 @@ it. Float data only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **The 3-4-5 spike gather scores semblance one at its own velocity**
 
 ```sh
-gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | gbvelan v0=0.5 dv=0.5 nv=2 rect=1 | gbwindow n2=1 f2=1 f1=3 n1=1 | gbdisfil
+gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 |
+gbvelan v0=0.5 dv=0.5 nv=2 rect=1 |
+gbwindow n2=1 f2=1 f1=3 n1=1 |
+gbdisfil
 ```
 
 prints:

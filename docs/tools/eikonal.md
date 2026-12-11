@@ -18,11 +18,12 @@ matrix, no regularisation weight and no branch integer: the phase
 cycle is fixed by continuity outward from the source. The input is
 what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
 axis 2, masters on axis 3, blocks on axis 4, every station a master
-(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
+(n3 = n2), block= by name (default ZZ, or the only block) or by
 index; recs= is the station coordinates (n1 = 2, x and y in metres);
-ref= is the reference phase velocity c(f), pickdisp's curve, and
-must be given. Per source and centre frequency the arrival times at
-every other station are measured as ftan measures a pair, on the
+ref= is the reference phase velocity c(f), pickdisp's curve
+(pickpanel writes one), and must be given. Per source and
+centre frequency the arrival times at every other station are
+measured as ftan measures a pair, on the
 receiver-side stack about the station (its manual and the spec's
 sect. 3): the group time at the envelope peak inside the window from
 r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time
@@ -68,21 +69,22 @@ scatters, hitsout= the sources in each cell's phase sums, anisout=,
 fastout=, groupanisout= and groupfastout= the anisotropy and fast
 azimuth where the fit was made, zero elsewhere. The sources run in
 sequence, a master's slab at a time, and their stations in parallel
-(OpenMP) with the same bytes at any thread count. Float data only.
+(OpenMP) with the same bytes at any thread count. Float or double;
+double in, double out.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float or double | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
+| `recs=` | string, file in | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a double one makes the outputs double, as a double volume does |
+| `ref=` | string, file in | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
 | `nf=` | int | 30 | centre frequencies, evenly spaced from fmin= to fmax= |
@@ -103,7 +105,7 @@ sequence, a master's slab at a time, and their stations in parallel
 | `side=` | string | auto | auto, sym, pos or neg, as ftan takes it; srcmode=point and plane use the whole trace |
 | `amin=` | float | 0.3 | side=auto: the &#124;asymmetry&#124; at which the more energetic side replaces the fold |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a station's pick |
-| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
+| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both), or from 2 s after it to the end of the trace (after); at least 10 samples or the pick is rejected. The rule is docs/specs/ftan-eikonal-v1.md sect. 3 item 5 |
 | `nwl=` | float | 1 | the near field, in wavelengths of the reference; the stack's neighbours keep half as many from the source |
 | `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
 | `vwin=` | float | 0 | in virtual mode: the window is the lags of the reference velocity times 1 plus and minus vwin=, at least a period wide; 0 keeps vmin= to vmax= |
@@ -123,24 +125,29 @@ sequence, a master's slab at a time, and their stations in parallel
 | `msub=` | int | 1 | take only the sources whose index is moff= modulo msub= |
 | `moff=` | int | 0 | the offset of the sources taken, below msub= |
 | `master=` | int | all | take this source alone, a 0-based station index; timesout= then writes its times |
-| `groupout=` | string | `-` | where to write the group velocity map, m/s |
-| `scatterout=` | string | `-` | where to write the phase slowness's standard deviation over the sources over its mean |
-| `groupscatterout=` | string | `-` | where to write the group slowness's standard deviation over the sources over its mean |
-| `hitsout=` | string | `-` | where to write the sources in each cell's phase sums, the map's axes |
-| `anisout=` | string | `-` | where to write the phase anisotropy amplitude over the isotropic slowness, zero where no fit was made |
-| `fastout=` | string | `-` | where to write the phase fast azimuth, degrees from x toward y, zero where no fit was made |
-| `groupanisout=` | string | `-` | where to write the group anisotropy amplitude over the isotropic slowness, zero where no fit was made |
-| `groupfastout=` | string | `-` | where to write the group fast azimuth, degrees from x toward y, zero where no fit was made |
-| `timesout=` | string | `-` | with master=: where to write its times, n1 = stations, n2 = frequency, n3 = 4 (group time, phase time, phase time after the continuity, the phase velocity of the station's fit), zero where none |
+| `groupout=` | string, file out | `-` | where to write the group velocity map, m/s |
+| `scatterout=` | string, file out | `-` | where to write the phase slowness's standard deviation over the sources over its mean |
+| `groupscatterout=` | string, file out | `-` | where to write the group slowness's standard deviation over the sources over its mean |
+| `hitsout=` | string, file out | `-` | where to write the sources in each cell's phase sums, the map's axes; a count, float whatever the input |
+| `anisout=` | string, file out | `-` | where to write the phase anisotropy amplitude over the isotropic slowness, zero where no fit was made |
+| `fastout=` | string, file out | `-` | where to write the phase fast azimuth, degrees from x toward y, zero where no fit was made |
+| `groupanisout=` | string, file out | `-` | where to write the group anisotropy amplitude over the isotropic slowness, zero where no fit was made |
+| `groupfastout=` | string, file out | `-` | where to write the group fast azimuth, degrees from x toward y, zero where no fit was made |
+| `timesout=` | string, file out | `-` | with master=: where to write its times, n1 = stations, n2 = frequency, n3 = 4 (group time, phase time, phase time after the continuity, the phase velocity of the station's fit), zero where none |
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | gbeikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && gbdisfil map.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf
+gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+gbeikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 \
+    nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf &&
+gbdisfil map.rsf
 ```
 
 prints:
@@ -149,10 +156,32 @@ prints:
 0:             0            0            0            0
 ```
 
+**The curve pickpanel writes, one axis in Hz, taken as ref=, its bins past qmin= left out**
+
+```sh
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf
+gbmath n1=28 d1=0.25 o1=0.5 unit1=Hz n2=76 d2=20 o2=500 \
+    result="exp(-((x2-1000)/60)^2-((x1-3)/1.5)^2)" |
+gbpickpanel qmin=0.2 > curve.rsf
+gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 |
+gbeikonal recs=recs.rsf ref=curve.rsf fmin=2 fmax=2 nf=1 vmin=500 \
+    vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>&1 |
+grep left
+```
+
+prints:
+
+```
+eikonal: ref=curve.rsf: 13 of its 28 frequency bins are zero, outside the curve, and left out
+```
+
 **The reference must be given**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 \
+    out=phase.rsf
 ```
 
 refuses with:
@@ -164,7 +193,9 @@ eikonal: ref= must be given
 **The grid must be said**
 
 ```sh
-gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf
+gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 |
+gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf
 ```
 
 refuses with:

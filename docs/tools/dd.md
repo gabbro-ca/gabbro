@@ -14,7 +14,11 @@ type and form default to the input's. Only float has an
 ascii and an xdr form; naming either for another type is an
 error rather than a silent no-op.
 
-Converting complex to a real type keeps the real part.
+Converting complex to a real type keeps the real part, and
+says so in one line on stderr ("dd: complex data written as
+native_float keeps the real part only; the imaginary part
+is dropped"); the line changes neither the output nor the
+exit status, and no other conversion prints one.
 Converting a real type to complex sets the imaginary part
 to zero. Narrowing to int or short truncates toward zero;
 narrowing to uchar also clamps to 0..255; past the range of
@@ -41,7 +45,7 @@ nothing is held whole.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **Convert float data to int**
 

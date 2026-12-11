@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-03 16:16 MST
+Updated 2026-12-06 00:28 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -124,6 +124,47 @@ frequency on axis 1 (one sample under hvpeak), the input's columns
 above. Refused: a layer with Vp at or below $2/\sqrt3$ Vs, density or
 Vs not positive, a finite layer without thickness (the column named).
 
+**An independent solver and the kernels** (added 2026-11-30, for the
+Part II check of the forward model's kernels: Aaron 2026-11-30, R8).
+`solver=fe` computes the fundamental mode's phase or group velocity by
+finite elements (`ferayleigh.py`, the maintainer's
+`REV3/r3_frame/code/fe_rayleigh.py` ported with its constants:
+quadratic elements, 60 per local S wavelength, the rigid base six
+half-space wavelengths below the half-space top, the root by Brent's
+method (Brent, 1973) on the lowest eigenvalue of the pencil
+$(k^2K_2 + kK_1 + K_0)u = \omega^2Mu$ after Lysmer (1970), the pencil
+reduced through the Cholesky factor of $M$ and solved densely); the
+group velocity is variational. `kernelout=` writes $\partial\ln v / \partial\ln p$
+of each layer's Vp, Vs and density with the other two
+held (float64, n1 = 3, n2 = layers, then the frequency and the
+columns): under `solver=fe` the variational kernels (the group
+kernels from the phase kernels and a central difference of
+$10^{-3}$ in $\ln\omega$), under the default solver forward differences
+of `fdstep=` (0.02, the joint inversion's `fdvs=`) in the log of each
+parameter through this kernel. Both are of the fundamental's phase or
+group velocity only; another kind or mode is refused. They are the two
+sides of the program's F1 kernel check: the derivative the inversion
+takes against an independent one.
+
+**Changed 2026-12-04 21:55 MST, pull request #120 rebuilt on main:
+numpy alone, and the options in `run()`.** The program solves the
+pencil sparse, with SciPy's shift-invert eigensolver and its Brent
+root finder. By the ruling of 2026-12-03 (ADR 0074: of the tools only
+`membrane` imports SciPy) `ferayleigh.py` factors $M = LL^T$ once per
+frequency, takes the lowest eigenvalue of the dense
+$L^{-1}(k^2K_2 + kK_1 + K_0)L^{-T}$ from numpy, and writes Brent's
+method out; the constants and the tolerances of K7 are unchanged. On
+the columns of K7 the wavenumbers and velocities move from the sparse
+solver's by less than $10^{-12}$, the phase kernels by less than
+$10^{-11}$ and the group kernels by less than $10^{-9}$ of their
+largest, as much as two runs of the sparse solver differ (its random
+start); two runs now give the same bytes. Each eigenvalue solve costs
+of order $n^3$ in the $n$ unknowns of the mesh. `run()` returns the curves as `out`
+and the kernels as `kernelout`, made the first time they are read, so
+a call without `kernelout=` costs what it did; the curves of the
+default solver carry the keys they did, and only `solver=fe` adds
+`rayleigh_solver`.
+
 ## 4. `jointvs`
 
 **The table.** float, n1 = 7: frequency Hz, value (m/s, Hz for an H/V
@@ -181,14 +222,36 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
   is no prediction (D7). The default 0 is the program's rule.
 - conjugate gradients only: the program's SuperLU path (`solver=splu`)
   needs SciPy and run5 did not use it.
-- the start column is an input: the program's `fit_column` (the array
-  column of `invert_joint.py`, a Dix start and its own L-curve) is not
-  ported (D4).
+- the start column is an input, or for a single column (no `cells=`)
+  `startrule=powerlaw` makes it as the program's `fit_column` (the
+  array column of `invert_joint.py`) starts: ln Vs linear in ln depth
+  through the fundamental phase velocities, each $c$ at $f$ put at
+  $V_s = c/0.92$ and depth $c/(3f)$, taken at the layers' mid-depths and
+  500 m below the half space's top. `alphav=` weights
+  $(\ln V_s - \ln V_{s,\rm start})^2$ per layer, the program's damping
+  toward that start (`col_alpha`); with both, the single-column ladder
+  reproduces `fit_column` (P6, D4). Its Dix option is not ported.
+  `alphav=` pulls toward the start column whatever `init=` starts from,
+  and under `vpfix=` it pulls ln Vs, there the only unknown; without it
+  the pull's Vs half is zero, so a run without the two options is the
+  run it was before them.
 - the dense exact posterior and resolution diagonal of small systems
   are not computed: the program computed them and wrote neither.
 - the outputs are cubes on (layer, x, y) and a prediction table in the
   input's row order, in place of the npz and text files; the H/V gate
   and the counts go to stderr. Each rung's model goes to `ckpt=`.
+- a side output is computed only when its parameter names a file
+  (`run()` makes it when it is first read): the Hutchinson posterior
+  for `sdout=` or `sdkout=`, the block-Jacobi posterior for `sdbjout=`
+  (and for `sdout=` and `sdkout=` at `nprobe=0`), the sensitivity for
+  `sensout=` or `senskout=`. `funcs=` alone asks for the functionals,
+  whose lines on stderr answer it, and `companion=y` for the companion.
+  *Note 2026-12-03 20:20 MST:* until then the command line also made
+  the block-Jacobi posterior and the sensitivity when no output named
+  them, and printed the posterior's line on singular cell blocks before
+  the inversion's; that line now comes only with an output that needs
+  it, after the inversion's line. The bytes of every named output are
+  unchanged.
 - the invert_joint form of a refraction row (`refraction_vs` with the
   depth in the frequency column) is not read: the table has a depth
   column.
@@ -254,8 +317,14 @@ within $\ln$`vmin=` to $\ln$`vmax=` (`kfloor=` defaults to `kmin=`;
 them. It runs at fixed weights (`betalat=`, `betaver=`), with `init=`
 or from the start column, and without probes or functionals (no
 $V_P/V_S$ unknown: the sd and sensitivity of the $V_P/V_S$ half are
-NaN). `kappaout=` is then $V_P/V_S$ = the given Vp over the result. The
-header names `jointvs_vpfix` and `jointvs_kfloor`.
+NaN, so `sdkout=` and `senskout=` hold zero in every cell and layer,
+the value a cube holds where no cell carries data). `kappaout=` is then
+$V_P/V_S$ = the given Vp over the result. The header names
+`jointvs_vpfix` and `jointvs_kfloor`. *Note 2026-12-03 20:16 MST:*
+`senskout=` under `vpfix=` ended in a python traceback after `out=`,
+`kappaout=` and `sdkout=` were written, because its sensitivity had no
+$V_P/V_S$ half; it is now padded as the posterior is, and holds zero
+(J11).
 
 **The gates: `vsgate`** (added 2026-11-29). The stability gates of the
 program (`c17_gates.py`, `run5_gates.py`) compare two volumes cell by
@@ -288,7 +357,24 @@ y) and the cells' surfaces and layer depths from its `topout=` cube
 reaches the bottom), and the ground from a DEM: smoothed by a gaussian
 of `demsig=`, and with `hang=cells` corrected by the spline (at
 `rawrbf=`, no gaussian, masked) of the cells' surface less the DEM, so
-the columns hang where the inversion hung its cells. The SciPy routines
+the columns hang where the inversion hung its cells. Two lenient reads
+of the DEM are kept, and each is counted on stderr (added 2026-12-06 00:28 MST,
+issue #374, ruled by the maintainer on 2026-12-05). A sample that is
+the DEM's `nodata` (a header key, default -9999, and anything at or
+below it) or not finite takes the median of the other samples, and one
+line says how many of the DEM's samples were filled and with what
+value. A node of the grid beyond the DEM's extent takes the elevation
+of the DEM's nearest edge, the bilinear read being clamped there, and
+one line gives the DEM's extent and how many of the grid's nodes it
+does not cover, and with `hang=cells` how many of the cells; a node
+within 1e-6 of a sample step of the edge is on it. A DEM that covers
+the grid and holds no nodata says neither line. One DEM is refused,
+the one that holds no finite sample under the grid: none of the
+samples the nodes read by bilinear weight, the clamp included, is
+finite before the fill, so every node would hang from the median of
+samples that lie elsewhere, or from nothing. A DEM in another frame is
+therefore read at its edge with every node counted, unless that edge
+is nodata. The SciPy routines
 of the program (the thin-plate `RBFInterpolator`, `gaussian_filter`,
 `map_coordinates` of order 1) are written in numpy to their documented
 definitions. A node exactly at `maskr=` from its nearest cell is
@@ -334,7 +420,21 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   refusals. **K6** disba (BSD-3-Clause, never imported by the tools) as
   a black box on random columns of increasing Vs: phase velocity of
   modes 0 and 1 within $10^{-5}$, ellipticity within $10^{-4}$; skipped
-  where disba is not importable.
+  where disba is not importable. **K7** finite elements: the Poisson
+  half space's Rayleigh velocity within $10^{-5}$ (group equal); a
+  four-layer column's phase within $10^{-5}$ and group within $10^{-4}$
+  of the kernel's; the variational phase kernels within $10^{-3}$
+  (relative L1) of the kernel's central differences of $10^{-3}$; the
+  scaling identity $\sum_l(K_{V_P} + K_{V_S}) = 1 - \partial\ln c/ \partial\ln\omega$
+  within $10^{-4}$. **K8** `kernelout=` through the
+  tool: the axes, the variational kernels under `solver=fe` and the
+  forward differences of `fdstep=` otherwise; the refusals (another
+  kind or mode, an unknown solver, `fdstep=` out of range). **K9**
+  numpy alone (added 2026-12-04): `solver=fe` and `kernelout=` of both
+  solvers in a python where SciPy cannot be imported (`None` for it in
+  `sys.modules`, a subprocess) write what K8 wrote, and no SciPy
+  module is loaded; a [control] that an import of its sparse module
+  fails there.
 - **J1** the normal operator against the dense matrix, its diagonal
   and blocks; the conjugate gradients; the block-Jacobi posterior
   against the dense block inverse; Hutchinson with 4000 probes within
@@ -344,6 +444,12 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   recovered within 2 per cent in the upper three layers by the tool.
   **J4** four cells of the same planted column: the same bytes on one
   and two workers, and the planted column in each. **J5** the refusals.
+  **J8** the power-law start against an exact power law, within
+  `vmin=` and `vmax=`; `alphav=` in the operators; a column held by
+  `alphav=1e6` stays at its start, and `run()` makes the column the
+  command line makes; without `alphav=` the operators are those before
+  it, with or without a start column; under `vpfix=` the pull is kept;
+  the refusals of `startrule=`.
   **J9** the continuation: a ladder of one iteration a rung leaves its
   pick short (rms 1.45 on the four planted cells); `polish=` carries it
   to the minimum at the pick's weights, lowering the objective;
@@ -387,7 +493,16 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   $10^{-13}$. **V4** the tool on nine cells of a plane in ln Vs: the
   plane on the grid without smoothing, empty above the ground and
   beyond `maskr=`, each elevation in the layer that holds it, the fill
-  classes. **V5** the refusal without `top=`. Parity with the program
+  classes. **V5** the refusal without `top=`. **V6** (issue #374) a DEM
+  that does not cover the grid: in another frame it runs with every
+  node at its corner and the 49 nodes counted, over half the grid the
+  21 nodes beyond it hold its edge and are counted, with the cells
+  under `hang=cells`; a DEM that covers the grid says the summary
+  alone. **V7** (issue #374) a DEM with nodata under the grid runs on
+  the median with the 35 samples counted; a DEM whose finite samples
+  lie beside the grid, one with none, and one in another frame whose
+  corner toward the grid is nodata are refused with no output; one
+  finite sample under the grid is enough. Parity with the program
   on the model of record (`REV3/run5g/vol_g`, 135 by 135 by 213): the
   same 2,045,111 samples hold a value in Vs, Vp/Vs, the Vs sensitivity
   and the raw Vs; every value within $1.2 \times 10^{-7}$ relative (one
@@ -433,6 +548,28 @@ most where the data say least. P2's companion differs by 8.5e-4: it starts at th
 and takes Levenberg-Marquardt retries on a weakly smoothed rung, where
 $10^{-12}$ is enough to change an accepted step.
 
+Parity of the start column, `tests/tools/parity_start_column.py`
+(outside `make check`), against the start of run1 and run5,
+`REV2/c17_joint/run1/c17_run1_start.npz`, made 2026-10-07 04:26 MDT by
+`fit_column` on the array rows of the c16 rule of that morning: the
+sets c11 (the eikonal array medians, 21 rows), c13 (fjdisp, 7) and c14
+(the GTI H/V median, 1), the c15 P refraction left out
+(`start_skip_types`), Vp/Vs held at 1.8. The vector was rewritten the
+next day with the sets c13 and c15 only (`c16_data.txt`, 2026-10-08
+13:36 MDT), so the start of record comes from array rows that the
+frozen vector no longer holds; on its seven fjdisp rows `fit_column`
+picks 100 and another column. `--rows frozen` makes the column with
+the same settings on those rows instead (the c15 refraction left out
+as above): `jointvs` picks 100 there too. That column is the second
+of the comparison D4 point 2 was ruled on, not a parity check; the script
+then reports how far it lies from the start of record and fails only
+when the tool does. The script writes packed files (the table, the
+column and the ladder, kept with `--work`).
+
+| | what | result |
+|---|---|---|
+| P6 | `jointvs startrule=powerlaw alphav=0.3 alphak=1e6` on those 29 rows, the program's ladder of ten weights (`warm=n flat=corner tolcost=0`, its fixed ellipticity grid) | the same pick (30); Vs within 0.33 per cent (median 0.026); rms 0.700 against the program's 0.711 |
+
 Not run here: the full run5 on Wendian (`jointvs` against
 `c17_run5.npz`, its 2048 cells and the ladder), which the Kilauea flow
 `vs_inversion` sets up.
@@ -451,6 +588,8 @@ methods, tested against disba as a black box").
 
 - Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd
   edition: University Science Books.
+- Brent, R. P., 1973, Algorithms for Minimization without Derivatives:
+  Prentice-Hall.
 - Dunkin, J. W., 1965, Computation of modal solutions in layered,
   elastic media at high frequencies: BSSA, 55, 335-358.
 - Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974,
@@ -464,6 +603,8 @@ methods, tested against disba as a black box").
 - Hutchinson, M. F., 1990, A stochastic estimator of the trace of the
   influence matrix for Laplacian smoothing splines: Communications in
   Statistics, Simulation and Computation, 19, 433-450.
+- Lysmer, J., 1970, Lumped mass method for Rayleigh waves: BSSA, 60,
+  89-104.
 - Marquardt, D. W., 1963, An algorithm for least-squares estimation of
   nonlinear parameters: J. SIAM, 11, 431-441.
 - Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion
@@ -504,6 +645,30 @@ methods, tested against disba as a black box").
 - **D4, the start column.** An input here; `fit_column` could follow
   as a single-column mode, or the single-column ladder already in
   `jointvs` (no `cells=`) can make one.
+  *Amendment proposed 2026-11-29 00:57 MST:* the second, with
+  the two pieces the ladder lacked. `startrule=powerlaw` makes the
+  program's start (the power law through the $\lambda/3$ points) and
+  `alphav=` its pull toward that start; the defaults (`file`, 0) leave
+  every run so far unchanged. On the array rows the start of record
+  was fitted to, the single-column ladder reproduces it within 0.33 per
+  cent (P6). The maintainer asked on 2026-11-28 to state the start in
+  the papers with a note for now and to build the tool; the Kilauea flow
+  makes the column with this and passes it as `start=` of the volume.
+  Two points to rule: (1) the two options as named; (2) whether the
+  flow keeps the rows of 2026-10-07 (the start of record) or fits the
+  frozen vector's array rows (a new start, and a new model).
+  *Ruled 2026-12-03 by the maintainer, point 1:* `startrule=powerlaw`
+  and `alphav=` go in as named; the amendment is no longer a proposal
+  on that point. *Ruled 2026-12-04 by the maintainer, point 2 (recorded
+  2026-12-04 22:52 MST):* the Kilauea start column fits the array rows of
+  2026-10-07, P6's rows, so the flow starts where the model of record
+  started and P2, P3 and P5 still hold; the frozen vector's array rows
+  are not used for it. The ruling followed a comparison of the two
+  columns, each made by `startrule=powerlaw` with P6's settings: on the
+  frozen vector's seven rows, whose $\lambda/3$ points all lie below
+  1194 m, the column differs from the start of record by more than 5
+  per cent in 18 of 22 layers and fits the rows of 2026-10-07 at an rms
+  of 4.28, where the column made on them gives 0.70.
 - **D5, the gathers of `refrhead`.** `offgather` bins every pair; the
   in-line selection about a persistent source (azimuth tolerance,
   master distance from the source, even and odd halves) is the

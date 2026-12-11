@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -353,8 +353,10 @@ def body(work):
           done == 4 and g.peak == 2, f'done {done} peak {g.peak}')
 
     ## no gpu budget stated, no executor tokens: gpus are not weighed.
+    ## the three wait for each other, so a late start cannot hide the
+    ## overlap.
     g = gauge()
-    flow = pool_flow(work / 'h', 3, Resources(gpus=1), g)
+    flow = pool_flow(work / 'h', 3, Resources(gpus=1), g, expect=3)
     done = flow.run(jobs=3)
     check('without a budget the gpu ask is not weighed',
           done == 3 and g.peak == 3, f'done {done} peak {g.peak}')

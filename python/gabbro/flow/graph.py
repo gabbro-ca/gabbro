@@ -30,6 +30,8 @@ inputs do not exist yet in the form they will have. This is what lets
 `plan` show the whole set that will run rather than the first layer of
 it.
 '''
+import __future__
+import ast
 import difflib
 import dis
 import functools
@@ -38,18 +40,21 @@ import importlib
 import importlib.util
 import inspect
 import json
+import linecache
 import platform
 import os
 import re
 import sys
 import sysconfig
 import time
+import warnings
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from stat import S_ISREG
 
 from . import keys
-from .cache import Cache, digester, rsf_binary
+from .cache import HDR_MAX, Cache, await_visible, digester, rsf_binary
 
 
 class FlowError(ValueError):
@@ -63,25 +68,155 @@ class ActionError(RuntimeError):
     '''a python action raised: the task's name, the exception's type
     and its message in one sentence, the way a failed tool is
     reported, so the cli prints a line and not a traceback (review
-    2026-09-26, E28). the original is the cause.'''
+    2026-09-26, E28). the original is the cause. a sentence of the
+    engine's own (an action that wrote no output) is passed as text.'''
 
     def __init__(self, task, exc):
-        super().__init__(f'task {task}: {type(exc).__name__}: {exc}')
+        what = exc if isinstance(exc, str) else \
+            f'{type(exc).__name__}: {exc}'
+        super().__init__(f'task {task}: {what}')
         self.task = task
+
+
+class Interrupted(KeyboardInterrupt):
+    '''a run stopped from the keyboard (issue #238): the tasks that
+    were running when the interrupt came, and those of them still
+    running when the engine stopped waiting (their outputs removed),
+    so the cli says what was stopped in a line and not a traceback.'''
+
+    def __init__(self, running, abandoned=()):
+        super().__init__()
+        self.running   = list(running)
+        self.abandoned = list(abandoned)
+
+
+class _Pool(ThreadPoolExecutor):
+    '''the wavefront's threads. a with block left by an interrupt does
+    not wait at its end for every thread with nothing said, as the
+    base class does: it raises what on_interrupt returns, which the
+    wavefront sets, and shuts down without waiting (issue #238).'''
+    on_interrupt = None
+
+    def __exit__(self, kind, exc, tb):
+        if (kind is not None and issubclass(kind, KeyboardInterrupt)
+                and self.on_interrupt is not None):
+            try:
+                err = self.on_interrupt()
+            finally:
+                self.shutdown(wait=False, cancel_futures=True)
+            raise err from None
+        return super().__exit__(kind, exc, tb)
 
 
 def run_action(task):
     '''call a task's action in-process; what it raises is named, and
     what it left at its output is removed as a failed tool's is
-    (review 2026-10-08), since a partial file would read as data.'''
+    (review 2026-10-08), since a partial file would read as data.
+    an action that changed the working directory is put back and
+    refused (issue #279): the engine names its files relative to that
+    directory, the run lock among them, and in a pool the directory
+    is every task's. an action that returned without writing its
+    output is refused in one sentence (issue #280), as a tool that
+    exits 0 and writes nothing is.'''
+    from .proc import ProcExecutor
+    here = os.getcwd()
     try:
         task.action(task.inputs, task.output, task.params)
     except BaseException as exc:
-        from .proc import ProcExecutor
+        if os.getcwd() != here:
+            os.chdir(here)
         ProcExecutor._discard(task.output)
         if isinstance(exc, Exception):
             raise ActionError(task.name, exc) from exc
         raise
+    went = os.getcwd()
+    if went != here:
+        os.chdir(here)
+        ProcExecutor._discard(task.output)
+        raise ActionError(task.name, f'its action changed the working '
+                                     f'directory (to {went}); the engine '
+                                     f'put it back and removed the output. '
+                                     f'an action must not change directory')
+    if not os.path.lexists(task.output):
+        raise ActionError(task.name, f'its action returned without writing '
+                                     f'its output {task.output}')
+
+
+def positional_inputs(inputs, params):
+    '''the inputs of a task that reach its tool by position: the
+    first always, and after it every input except one a parameter
+    already names (winselect drop=, xcorr recs=), which the tool
+    reads through that parameter. listing such a file among the
+    inputs makes it a dependency and hashes it into the key without
+    also handing it to the tool a second time, where it would be in
+    the output slot. the first input is exempt so a tool reading its
+    data twice (math y=in.rsf over stdin in.rsf) keeps its stream.'''
+    named = {os.path.normpath(str(v)) for v in params.values()
+             if isinstance(v, str) and v}
+    ins = [str(p) for p in inputs]
+    return ins[:1] + [p for p in ins[1:]
+                      if os.path.normpath(p) not in named]
+
+
+def names_its_output(inputs):
+    '''whether a tool reads every positional as an input, from the
+    inputs of its --describe (issue #416): one read by position whose
+    count has no upper end, "one or more" (gbcat, gbadd) or "two or
+    more" (gbinterleave). such a tool has no place among its
+    positionals for an output, so a plain task names it output=.'''
+    for q in inputs or ():
+        if '=' in str(q.get('name', '')):
+            continue
+        if q.get('count') not in ('none', 'one', 'one or none'):
+            return True
+    return False
+
+
+def max_positional_inputs(inputs):
+    '''how many inputs a tool reads by position, from the inputs of
+    its --describe: None when that cannot be said (no declaration, or
+    a count with no upper end). an input whose name is key=file
+    (nmo's vel=vrms.rsf, math's name=file.rsf) is read through that
+    parameter and is not counted.'''
+    if not inputs:
+        return None
+    n = 0
+    for q in inputs:
+        if '=' in str(q.get('name', '')):
+            continue
+        count = q.get('count')
+        if count == 'none':
+            continue
+        if count in ('one', 'one or none'):
+            n += 1
+        else:
+            return None
+    return n
+
+
+## the universal options a pipeline stage may not carry, the engine's
+## to set there, each with what to write instead (issue #289)
+_SPLIT       = "write f.run(..., pack=False) to split the task's output instead"
+_STAGE_SETS  = {'input':  'list the file in inputs= instead',
+                'pack':   _SPLIT,
+                'binary': _SPLIT}
+
+## universal options that are no parameter: each makes a tool say
+## something about itself instead of running
+_NOT_PARAMS  = frozenset(('help', 'version', 'describe'))
+
+## what the plan says of a task whose job completed while its output is
+## not yet visible here (issue #233)
+HELD_REASON = ('its job completed, and its output is not visible here '
+               'yet; the record is kept for two minutes, so ask again')
+
+## what the plan says of a task whose action runs code that is not the
+## text of its file (issue #338); %s is the code, named as gb why
+## names it
+UNSURE_REASON = ("the action's code is not the text of its file: %s; the "
+                 "task runs and nothing is recorded for it, so load the "
+                 "file again (under python -B if a bytecode cache holds "
+                 "its old code)")
 
 
 @dataclass
@@ -92,22 +227,37 @@ class ToolInfo:
     tool_id:     str  = ''
     binary:      str  = None    # path, hashed lazily through the cache
     binary_hash: str  = None    # or a digest supplied outright
+    build_hash:  str  = None    # --describe's build_hash: what the
+                                # tool is built from (ADR 0076)
     defaults:    dict = field(default_factory=dict)
     param_names: tuple = None   # declared params; None or () skips checks
     layout:      bool  = False  # declares pack=; the engine may pass it
+    universal:   tuple = ()     # --describe's universal option names
     device:      dict  = None   # --describe's device object: kinds and
                                 # cuda_built; None means cpu-only
+    max_inputs:  int   = None   # inputs read by position; None is no
+                                # limit known (a tool of several inputs,
+                                # a hand-built ToolInfo)
+    named_output: bool = False  # positionals are all inputs: a plain
+                                # task's output goes by output= (#416)
 
     def identity_hash(self, cache, verify='stat'):
-        '''the binary's digest; None for a tool with no binary, or
-        one not there yet, which a run reaches only to fail at the
-        spawn naming it and whose key changes once it exists (review
-        2026-09-26, 1.10, the binary built while a task runs). a
-        binary that is there and cannot be read is refused: it may
-        still run (an execute-only file) while a key without it
-        would not see it replaced (outside review 2026-10-15, N7).'''
+        '''the tool's identity: a digest supplied outright; else
+        `build-<build_hash>` when the tool reports what it is built
+        from, so a change to one tool of gb moves that tool alone
+        (#240, ADR 0076); else the binary's digest, for a tool that
+        reports none (a sibling's, a third party's, an older gb).
+        None for a tool with no binary, or one not there yet, which a
+        run reaches only to fail at the spawn naming it and whose key
+        changes once it exists (review 2026-09-26, 1.10, the binary
+        built while a task runs). a binary that is there and cannot
+        be read is refused: it may still run (an execute-only file)
+        while a key without it would not see it replaced (outside
+        review 2026-10-15, N7).'''
         if self.binary_hash is not None:
             return self.binary_hash
+        if self.build_hash:
+            return f'build-{self.build_hash}'
         if self.binary is None:
             return None
         try:
@@ -122,6 +272,8 @@ class ToolInfo:
 
 
 ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
+'''Resources(cpus=ALL_CPUS): the task takes the whole cpu budget and
+runs alone (ADR 0020).'''
 
 
 def normpath(path):
@@ -281,6 +433,130 @@ def _source_name(obj, file, root):
     return f'module {getattr(obj, "__module__", "?")}'
 
 
+## the compiler flags a code object keeps of its module's __future__
+## imports; nested_scopes shares its bit with a flag every nested
+## function carries
+_FUTURE = functools.reduce(
+    lambda a, b: a | b,
+    (getattr(__future__, n).compiler_flag
+     for n in __future__.all_feature_names if n != 'nested_scopes'))
+
+## (file, future flags) to (text, {(name, first line): [code objects]}):
+## what a source text compiles to, kept for the life of the process
+## and replaced when the file's text is another, so a text is compiled
+## once however many functions, tasks and flows ask (issue #338)
+_COMPILED = {}
+
+
+def _compiled(file, text, flags):
+    '''the code objects a source text compiles to, by name and first
+    line. compiled as the code that runs was: with the __future__
+    features that code carries (a text run by exec inherits its
+    caller's, a notebook cell an earlier cell's) and a top-level
+    await let through, which a notebook allows. a text that does not
+    compile gives none. the warnings of the compiler were given when
+    the text was first loaded and are not given again.'''
+    memo = _COMPILED.get((file, flags))
+    if memo is not None and memo[0] == text:
+        return memo[1]
+    table = {}
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            top = compile(text, file, 'exec',
+                          flags | ast.PyCF_ALLOW_TOP_LEVEL_AWAIT,
+                          dont_inherit=True)
+    except (SyntaxError, ValueError):
+        top = None
+    for c in (_codes(top) if top is not None else ()):
+        table.setdefault((c.co_name, c.co_firstlineno), []).append(c)
+    _COMPILED[(file, flags)] = (text, table)
+    return table
+
+
+class _Texts:
+    '''the source text one identity walk reads, and the code it found
+    that is not that text.
+
+    the text is the file's own (issue #333). inspect reads through
+    python's linecache, which keeps a file's lines while the file's
+    size and time are the ones it read; where times are whole seconds
+    a file rewritten at its own size in the second of its last read
+    keeps its old lines until the process ends. so the first time a
+    walk asks for a file, an entry that carries a time is dropped and
+    the file read again. an entry with no time is left: it is the
+    text a loader compiled and stored as such (cli._pin_source, a
+    notebook's cell), not a reading of a file.
+
+    the text is then held against what runs (issue #338): a
+    function's code object must be one the text compiles to. it is
+    not when the file was edited after the function was loaded, or
+    when a module was loaded again from a bytecode cache that python
+    took for current (a .pyc is told by its source's size and
+    whole-second time). the key keeps the text, and the function is
+    named in `stale`, for the engine to run its task without
+    recording it (the ruling on #338, 2026-12-03).'''
+
+    def __init__(self):
+        self.fresh  = set()     # the files this walk has read
+        self.stale  = set()     # code that is not the text of its file
+        self.tables = {}        # (file, flags) to (its lines, _compiled)
+
+    def source(self, obj, file):
+        '''inspect.getsource(obj), over the text of `file` as it is
+        now; raises what getsource raises.'''
+        if file and file not in self.fresh:
+            self.fresh.add(file)
+            entry = linecache.cache.get(file)
+            if entry is not None and not (len(entry) == 4
+                                          and entry[1] is None):
+                linecache.cache.pop(file, None)
+        return inspect.getsource(obj)
+
+    def check(self, fn, file, name):
+        '''hold a function whose source was just read against the
+        text of its file, and name it in `stale` when its code is not
+        what that text compiles to.'''
+        code  = fn.__code__
+        flags = code.co_flags & _FUTURE
+        lines = linecache.getlines(file)
+        held  = self.tables.get((file, flags))
+        if held is None or held[0] is not lines:
+            held = (lines, _compiled(file, ''.join(lines), flags))
+            self.tables[(file, flags)] = held
+        if not any(c == code for c in
+                   held[1].get((code.co_name, code.co_firstlineno), ())):
+            self.stale.add(name)
+
+
+class _Ledger:
+    '''the identity digest of an action, and beside it one digest per
+    function or class the walk folded, under the name gb why gives it
+    (issue #292): every byte goes to both, the second filed under the
+    code being walked when it was folded. the identity is the first
+    alone, so a key is what it was. `texts` reads the source the walk
+    folds (_Texts).'''
+
+    def __init__(self):
+        self.h     = digester()
+        self.cur   = 'the action'
+        self.per   = {}
+        self.texts = _Texts()
+
+    def update(self, data):
+        self.h.update(data)
+        if self.cur not in self.per:
+            self.per[self.cur] = digester()
+        self.per[self.cur].update(data)
+
+    def hexdigest(self):
+        return self.h.hexdigest()
+
+    def sources(self):
+        '''{name: digest} of each part of the code folded.'''
+        return {k: v.hexdigest() for k, v in sorted(self.per.items())}
+
+
 def _label(obj):
     '''how code is named inside a folded value: the stand-in the
     digest sees where the walk later hashes the code itself.'''
@@ -427,7 +703,7 @@ def _fold_whole(mod, mfile, h, root, out):
     _source_name names a file, and every function and class defined
     in it, to follow.'''
     try:
-        src = inspect.getsource(mod)
+        src = h.texts.source(mod, inspect.getsourcefile(mod))
     except (OSError, TypeError):
         return
     fp   = Path(mfile).resolve()
@@ -641,6 +917,33 @@ class Resources:
 
 @dataclass
 class Task:
+    '''one step of a flow: a tool run on its inputs to write one
+    output, or a python callable run in the tool's place. a flow takes
+    it through f.add(Task(...)).
+
+    Attributes:
+        name (str): unique in the flow; plan(), why() and the cli
+            name the task by it.
+        tool (str): the name of a tool the flow knows, registered
+            with f.tool() or found by its resolver.
+        inputs (list): the paths the task reads.
+        output (str): the one path the task writes.
+        params (dict): the tool's parameters by name, as its manual
+            names them; part of the task key.
+        action (callable): run in-process in place of the tool's
+            binary, as action(inputs, output, params), with the three
+            fields above; it writes output itself. with no binary
+            registered for the tool, the callable's code is the tool
+            part of the key, so editing it reruns the task.
+        pipeline (list): stages [(tool, params), ...] run as one shell
+            pipe with no intermediate on disk; when set, tool and
+            params are unused and each stage is keyed apart.
+        resources (Resources): what the task needs to run; None takes
+            the flow's default.
+        group (str): set by f.map(); one sbatch --array per group.
+        pack (bool): whether the output is one file with its binary
+            inline; None takes the flow's default (True).
+    '''
     name:     str
     tool:     str
     inputs:   list
@@ -700,9 +1003,20 @@ class Flow:
         ## an action-backed task's code identity, memoized per code
         ## object: getsource tokenizes, and a plan asks per task.
         ## each entry is (identity, the files of the environment the
-        ## walk reached and did not follow); _skipped collects the
-        ## latter while environment_of asks for them.
+        ## walk reached and did not follow, the code it found that is
+        ## not the text of its file); _skipped collects the second
+        ## while environment_of asks for them, _doubt the third for
+        ## the key _parts is taking.
         self._action_ids    = {}
+        self._doubt         = set()
+        ## task name to the code its last key found that is not the
+        ## text of its file (issue #338): such a task runs, and
+        ## nothing is recorded for it
+        self._unsure        = {}
+        ## an action identity's digests per function and class, what
+        ## a record keeps beside its key so gb why can name the code
+        ## that moved (issue #292)
+        self._action_srcs   = {}
         self._skipped       = None
         ## a python-backed tool's package digest, per package directory
         ## and tier: a plan asks per task, and the package is the same.
@@ -711,9 +1025,19 @@ class Flow:
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
         self.resolver = None
+        ## side_outputs(), a path a task writes through a parameter to
+        ## that task; None until asked, dropped by add (issue #243)
+        self._side = None
+        ## an action's label to the binary the resolver found for it,
+        ## or None (issue #281)
+        self._label_bins = {}
         ## f.result: name -> [output paths], the reporting surface
         ## gb status reads (PLAN sect. 6.3). never a plot.
         self.results  = {}
+        ## the errors of the tasks that failed in this run, in the
+        ## order they failed: the first is raised, and the cli names
+        ## the others (issue #290)
+        self.run_errors = []
 
     ## ---- construction ---------------------------------------------
 
@@ -730,8 +1054,21 @@ class Flow:
         `./work/a.txt` and `work/a.txt` are one file. one task per
         name too: a second task under a taken name would shadow the
         first in the registry and drop it from the plan without a
-        word (outside review 2026-10-15, M2).'''
-        task.inputs = [normpath(i) for i in task.inputs]
+        word (outside review 2026-10-15, M2). an input may be the
+        Task that produces it, taken as its output with the edge, as
+        f.run takes it (issue #291); anything that is neither a path
+        nor a Task is refused, naming it, rather than spelled into a
+        file name.'''
+        ins = []
+        for i in task.inputs:
+            if isinstance(i, Task):
+                i = i.output
+            elif not isinstance(i, (str, os.PathLike)):
+                raise FlowError(f'task {task.name}: input {i!r} is neither '
+                                f'a path nor a Task; inputs are paths, or '
+                                f'the Task f.run returned')
+            ins.append(normpath(i))
+        task.inputs = ins
         task.output = normpath(task.output)
         other = self.by_name.get(task.name)
         if other is not None:
@@ -745,6 +1082,7 @@ class Flow:
         self.tasks.append(task)
         self.by_name[task.name] = task
         self.by_out[task.output] = task
+        self._side = None
         return task
 
     def _tool_of(self, task):
@@ -775,8 +1113,10 @@ class Flow:
         immutable; an edit behind it is invisible to plan and run
         until --verify=hash, which rehashes everything, trust
         included (the escape hatch PLAN sect. 6.4 names; review
-        2026-09-25, 2.3). fetch(..., trust=False) exists for data
-        that may move. trust='stat' makes the first
+        2026-09-25, 2.3). a trusted header whose binary is gone
+        makes no task stale either, and is named in a line on stderr
+        (issue #237, check_lost). fetch(..., trust=False) exists
+        for data that may move. trust='stat' makes the first
         fingerprint a stat (path, size, mtime) instead of a read of
         the content (PLAN sect. 6.4, the D-hash ruling): for inputs
         too large to read once per work directory. returns the sorted
@@ -896,19 +1236,23 @@ class Flow:
                         f'itself, or set f.resolver = gabbro.flow.resolve; '
                         f'f.tool(describe(<binary>)) registers one by hand')
                 self.tool(self.resolver(tool))
-            ## out= is every tool's universal option, not a declared
-            ## param: the last stage may name the task's output with it
-            ## and write it by seek (the executor keeps the redirect)
-            if 'out' in params:
+            ## out= and output= are every tool's universal option, not
+            ## a declared param: the last stage may name the task's
+            ## output with either and write it by seek (the executor
+            ## keeps the redirect); issue #289 for output=
+            for opt in ('out', 'output'):
+                if opt not in params:
+                    continue
                 if i != len(stages) - 1 or \
-                        normpath(params['out']) != target:
-                    raise FlowError(f'{tool}: out= may only name the '
+                        normpath(params[opt]) != target:
+                    raise FlowError(f'{tool}: {opt}= may only name the '
                                     f'task output {target!r}, on the '
                                     f'last stage')
-                params = {k: v for k, v in params.items() if k != 'out'}
-            self._check_params(tool, self.tools[tool], params)
+                params = {k: v for k, v in params.items() if k != opt}
+            self._check_params(tool, self.tools[tool], params, stage=True)
 
         tname = name or Path(target).stem
+        self._check_positionals(tname, stages, ins)
         if tname in self.by_name:
             raise FlowError(f'a task named {tname!r} already exists; '
                             f'pass name= to disambiguate')
@@ -918,17 +1262,166 @@ class Flow:
                              pipeline=stages, resources=resources,
                              group=group, pack=pack))
 
+    def validate(self):
+        '''the checks that need the whole flow, made once build(f) has
+        returned (the cli's load_flow) and again before a plan, a why
+        and a run, so that none depends on the order of the lines of
+        build(f). a plain task, with no action, has its tool resolved
+        as a pipeline stage has, when the flow has a resolver, and its
+        parameters checked against the tool's interface (issue #286).
+        a task with an action whose label is the name of a tool is
+        refused, whatever the rest of the flow uses (issue #281): the
+        run would start the tool and never call the function. the
+        files tasks write through a parameter are found afresh, and
+        two writers of one are refused (issue #243).'''
+        self._side = None
+        self.side_outputs()
+        for t in self.tasks:
+            if t.pipeline:
+                continue
+            if t.action is not None:
+                binary = self._binary_of_label(t.tool)
+                if binary is not None:
+                    raise FlowError(f'task {t.name} has an action, and its '
+                                    f'label tool={t.tool!r} is the name of '
+                                    f'the tool {t.tool} ({binary}); label a '
+                                    f"task with an action tool='py'")
+                continue
+            if self.resolver is None:
+                continue
+            if t.tool not in self.tools:
+                self.tool(self.resolver(t.tool))
+            self._check_params(t.tool, self.tools[t.tool], t.params)
+
     @staticmethod
-    def _check_params(tool, info, params):
+    def _param_paths(task):
+        '''the values that may name a file a task writes through a
+        parameter (issue #243): every string parameter of its
+        pipeline's stages, or of a plain task or an action (a tool's
+        convert hdr=, a second file a function writes).'''
+        dicts = [ps for _, ps in task.pipeline] if task.pipeline else \
+            [task.params]
+        return [normpath(v) for d in dicts for v in d.values()
+                if isinstance(v, str) and v]
+
+    def side_outputs(self):
+        '''{path: the task that writes it through a parameter} (issue
+        #243): a file in some task's inputs= that no task outputs and
+        that is the value of a string parameter of another task (of
+        a stage, a plain task or an action), which does not list it
+        among its own inputs. that task is the file's producer: its
+        readers are ordered after it and digest the file after it
+        ran. two tasks writing one file so are refused, naming both
+        and a reader.'''
+        if self._side is not None:
+            return self._side
+        read = {}
+        for t in self.tasks:
+            for i in t.inputs:
+                read.setdefault(i, t)
+        side = {}
+        for t in self.tasks:
+            for p in self._param_paths(t):
+                if p not in read or p in self.by_out or p in t.inputs:
+                    continue
+                other = side.get(p)
+                if other is not None and other is not t:
+                    raise FlowError(f'tasks {other.name!r} and {t.name!r} '
+                                    f'both write {p} through a parameter, '
+                                    f'and task {read[p].name!r} reads it; '
+                                    f'one task per output')
+                side[p] = t
+        self._side = side
+        return side
+
+    def producer(self, path):
+        '''the task that makes a path: its output, else the file its
+        stage writes through a parameter (side_outputs); None for a
+        file no task makes.'''
+        task = self.by_out.get(path)
+        return task if task is not None else self.side_outputs().get(path)
+
+    def producers(self):
+        '''{path: task} of every file a task makes, its outputs and
+        the files written through a parameter: the edges the graph
+        draws.'''
+        return {**self.side_outputs(), **self.by_out}
+
+    def _binary_of_label(self, label):
+        '''the binary of the tool a label names, in a flow with a
+        resolver, as gb gives every flow: registered with a binary,
+        or, when not registered, found by the resolver (memoised per
+        label; a resolver that finds nothing means no tool). a tool
+        registered by a digest alone, as the test adapters register
+        theirs, is no binary. a flow with no resolver, a bare engine
+        whose own run calls an action whatever its label (the
+        adversarial suite's stand-ins for a tool), names none.'''
+        if self.resolver is None:
+            return None
+        info = self.tools.get(label)
+        if info is not None:
+            return info.binary
+        if label not in self._label_bins:
+            from .proc import ProcError
+            try:
+                found = self.resolver(label).binary
+            except (ProcError, FlowError, OSError):
+                found = None
+            self._label_bins[label] = found
+        return self._label_bins[label]
+
+    def _check_positionals(self, tname, stages, ins):
+        '''plan-time refusal of an input the first tool of a pipeline
+        does not read (issue #232). a pipeline's output is the
+        redirect, so its first tool is given the task's inputs by
+        position and nothing after them: one more than the tool reads
+        is in its output slot, and the tool writes its result over
+        that file, a fetched one included, and nothing to the
+        target.'''
+        tool = stages[0][0]
+        most = self.tools[tool].max_inputs
+        if most is None:
+            return
+        named = {}
+        for _, ps in stages:
+            named.update(ps)
+        pos = positional_inputs(ins, named)
+        if len(pos) <= most:
+            return
+        reads = ('no input' if most == 0 else
+                 'one input' if most == 1 else f'{most} inputs')
+        extra = ', '.join(repr(p) for p in pos[most:])
+        raise FlowError(
+            f'task {tname}: {tool} reads {reads} by position and '
+            f'inputs= hands it {len(pos)}: {extra} would be taken as '
+            f'its output and written over. a file the tool reads '
+            f'through a parameter is named by that parameter and '
+            f'listed in inputs= as well; a file it does not read does '
+            f'not belong in inputs=')
+
+    @staticmethod
+    def _check_params(tool, info, params, stage=False):
         '''plan-time validation: a typo fails here, not at hour six of
         a cluster job. only for tools that declare parameters; a tool
         declaring none (the open-parameter tools, and hand-built
-        ToolInfos) is checked by the tool itself at runtime.'''
+        ToolInfos) is checked by the tool itself at runtime. a
+        universal option the tool lists passes as a declared one does
+        (issue #289), except in a pipeline stage, where the engine
+        places the input and lays out the output: there input=,
+        pack= and binary= are refused, open tools included, saying
+        what to write instead.'''
+        uni = set(info.universal or ()) - _NOT_PARAMS
+        if stage:
+            for k in params:
+                if k in uni and k in _STAGE_SETS:
+                    raise FlowError(f'{tool}: {k}= is a universal option '
+                                    f'the engine sets in a pipeline; '
+                                    f'{_STAGE_SETS[k]}')
         known = info.param_names
         if not known:
             return
         for k in params:
-            if k not in known:
+            if k not in known and k not in uni:
                 close = difflib.get_close_matches(k, known, n=1)
                 hint  = f'; did you mean {close[0]!r}' if close else ''
                 raise FlowError(f'{tool} has no parameter {k!r}{hint}')
@@ -965,6 +1458,9 @@ class Flow:
                 for (_, p), info in zip(task.pipeline, infos)]
         else:
             info = self._tool_of(task)
+            ## the code the walks below find that is not the text of
+            ## its file, for _decide and _record (issue #338)
+            self._doubt = set()
             ## a registered binary is the tool's identity; a task
             ## backed by a python callable and no binary is identified
             ## by the callable's code (PLAN sect. 6.3), so that
@@ -986,6 +1482,7 @@ class Flow:
             else:
                 params_part = self._fold_params(
                     task, keys.canonical_params(task.params, info.defaults))
+            self._unsure[task.name] = tuple(sorted(self._doubt))
         ## the output path is a component too (review 2026-09-25,
         ## 2.6): two tasks with the same computation and different
         ## outputs (a duplicate element in f.map) would share one key
@@ -1002,10 +1499,11 @@ class Flow:
         }
 
     def _tool_ident(self, name, info, verify):
-        '''a tool's identity hash: its binary's digest, and for a tool
-        that runs gabbro's python (PYTHON_SEAM) the digest of that
-        package's source beside it, `<binary>+py-<package>`, so a
-        python-only edit rebuilds what the tool wrote.'''
+        '''a tool's identity hash (ToolInfo.identity_hash: its build
+        hash, or its binary's digest), and for a tool that runs
+        gabbro's python (PYTHON_SEAM) the digest of that package's
+        source beside it, `<identity>+py-<package>`, so a python-only
+        edit rebuilds what the tool wrote.'''
         ident = info.identity_hash(self.cache, verify)
         if ident is None or (info.name not in PYTHON_SEAM
                              and name not in PYTHON_SEAM):
@@ -1158,10 +1656,12 @@ class Flow:
         if memo is not None:
             if self._skipped is not None:
                 self._skipped.update(memo[1])
+            self._doubt.update(memo[2])
             return memo[0]
+        h = _Ledger()
         try:
             file = inspect.getsourcefile(target)
-            inspect.getsource(target)
+            h.texts.source(target, file)
         except (OSError, TypeError) as exc:
             raise FlowError(
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
@@ -1172,7 +1672,6 @@ class Flow:
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
         root    = Path(file).resolve().parent
-        h       = digester()
         seen    = set()
         skipped = set()
         stack   = [fn]
@@ -1187,6 +1686,7 @@ class Flow:
                 continue
             seen.add(id(obj))
             if isinstance(obj, functools.partial):
+                h.cur = 'the partial arguments'
                 _fold('partial', (obj.args, obj.keywords), h, code, root)
                 stack.append(obj.func)
             elif inspect.ismethod(obj):
@@ -1198,13 +1698,17 @@ class Flow:
             else:
                 ## a callable instance, or the instance behind a bound
                 ## method: its state now, its class through the walk.
+                h.cur = f'the state of its {type(obj).__name__}'
                 _fold('self', keys._state(obj) or {}, h, code, root)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
+        stale = frozenset(h.texts.stale)
+        self._action_srcs[ident] = h.sources()
         if memo_key is not None:
-            self._action_ids[memo_key] = (ident, frozenset(skipped))
+            self._action_ids[memo_key] = (ident, frozenset(skipped), stale)
         if self._skipped is not None:
             self._skipped.update(skipped)
+        self._doubt.update(stale)
         return ident
 
     @staticmethod
@@ -1227,11 +1731,14 @@ class Flow:
             skipped.add(str(Path(f).resolve()))
             return
         try:
-            src = inspect.getsource(obj.__code__ if fn else obj)
+            src = h.texts.source(obj.__code__ if fn else obj, f)
         except (OSError, TypeError):
             return
-        h.update(f'{_source_name(obj, f, root)}\0{src}\0'.encode())
+        name  = _source_name(obj, f, root)
+        h.cur = f'{name} ({obj.__qualname__})'
+        h.update(f'{name}\0{src}\0'.encode())
         if fn:
+            h.texts.check(obj, f, h.cur)
             wrapped = getattr(obj, '__wrapped__', None)
             if wrapped is not None:
                 stack.append(wrapped)
@@ -1260,7 +1767,7 @@ class Flow:
                 return
             seen.add(t.name)
             for inp in t.inputs:
-                producer = self.by_out.get(inp)
+                producer = self.producer(inp)
                 if producer is not None:
                     visit(producer)
             order.append(t)
@@ -1278,15 +1785,29 @@ class Flow:
         statement that helps nobody.'''
         row = self.cache.get_recent(task.output)
         if row is None:
+            fail = self.failure(task, parts)
+            if fail is not None:
+                return (f'it failed in the last run, at {fail["when"]}: '
+                        f'{fail["error"]}')
             return 'this task has not run before'
         try:
             old = json.loads(row[1])
         except (TypeError, ValueError):
             return 'the previous result cannot be read'
-        changed = keys.explain_difference(old, parts, inputs=task.inputs)
+        changed = keys.explain_difference(old, parts, inputs=task.inputs,
+                                          sources=self._code_sources(parts))
         if not changed:
             return 'the task key changed'
         return '; '.join(changed)
+
+    def _code_sources(self, parts):
+        '''the digests per function and class of an action-backed
+        task's code, for its record and gb why (issue #292); None for
+        any other task.'''
+        tool = parts.get('tool')
+        if not isinstance(tool, dict):
+            return None
+        return self._action_srcs.get(tool.get('binary'))
 
     def _reason(self, task, will_rebuild, verify):
         '''why this task must run, or None if it need not.'''
@@ -1299,7 +1820,7 @@ class Flow:
         from an output stem may hold a space (review 2026-09-26,
         1.7).'''
         for inp in task.inputs:
-            producer = self.by_out.get(inp)
+            producer = self.producer(inp)
             if producer is not None and producer.name in will_rebuild:
                 return producer
         return None
@@ -1310,7 +1831,7 @@ class Flow:
         several is not explained by the first alone.'''
         out = []
         for inp in task.inputs:
-            producer = self.by_out.get(inp)
+            producer = self.producer(inp)
             if (producer is not None and producer.name in will_rebuild
                     and producer not in out):
                 out.append(producer)
@@ -1332,7 +1853,7 @@ class Flow:
             return f'upstream {names} will rebuild', None
 
         for inp in task.inputs:
-            if self.by_out.get(inp) is None and not Path(inp).exists():
+            if self.producer(inp) is None and not Path(inp).exists():
                 return (f'input {inp} is missing and no task produces it',
                         None)
 
@@ -1340,6 +1861,19 @@ class Flow:
             parts = self._parts(task, verify)
         except FileNotFoundError as exc:
             return f'input {exc.filename} is missing', None
+
+        ## an action whose code is not the text the key was taken
+        ## from: the engine is unsure, so the task runs (issue #338)
+        doubt = self._unsure.get(task.name)
+        if doubt:
+            return UNSURE_REASON % ', '.join(doubt), parts
+
+        ## a file the task writes through a parameter that a reader
+        ## needs is its product too (side_outputs): gone, it is made
+        ## again by running the task, as a lost output is
+        for path, writer in self.side_outputs().items():
+            if writer is task and not Path(path).exists():
+                return f'its side output {path} is missing', parts
 
         cached = self.cache.get_task(self._key(parts))
         if cached is None:
@@ -1456,8 +1990,105 @@ class Flow:
             return False
         return True
 
+    def check_inputs(self):
+        '''refuse a flow in which a task reads a file that is missing
+        and that no task produces (issue #295), naming the first such
+        input in dependency order: gb plan says so and exits 1, and
+        gb run starts nothing, where it used to run every task before
+        the one that cannot. plan() itself does not refuse, so that
+        gb status and gb why still report on such a flow. a header
+        that is there while its binary is gone is check_lost's.'''
+        self.validate()
+        for t in self._toposort():
+            for inp in t.inputs:
+                if self.producer(inp) is None and not Path(inp).exists():
+                    raise FlowError(f'task {t.name}: input {inp} is missing '
+                                    f'and no task produces it, as its '
+                                    f'output or through a parameter naming '
+                                    f'it; correct the name in inputs=, or '
+                                    f'put the file in place before the run')
+
+    def check_lost(self, plan=None, verify='stat'):
+        '''refuse a flow in which a task that would run reads a
+        header that no task produces whose binary is gone (issue
+        #237: raw data written split, after a purge of the datapath),
+        before anything is printed as a plan, started or submitted:
+        that task would be started, fail at the tool, and take its
+        earlier output with it, and nothing makes raw data again.
+        where every task that reads such a header is up to date the
+        flow passes as it did, since nothing needs the raw data, and
+        one line on stderr names the inputs (say_lost).
+
+        plan is the plan the caller has just made (gb plan, the slurm
+        submitters): each binary's name is then taken from that
+        plan's memo, and the check costs one stat per raw input and
+        no second read of its header. gb run makes no plan before it
+        starts, so with none given the headers are read here, and the
+        plan is made only when a binary is gone.'''
+        if plan is None:
+            self.cache.forget()
+        lost = self.lost_inputs()
+        if not lost:
+            return
+        if plan is None:
+            plan = self.plan(verify=verify)
+        why = {t.name: reason for t, need, reason in plan if need}
+        for t, inp, side in lost:
+            if t.name not in why:
+                continue
+            ## a reason that is the missing binary itself (an input
+            ## that is not trusted, or --verify hash) is not said twice
+            runs = (':' if str(side) in why[t.name]
+                    else f' would run ({why[t.name]}), and its')
+            raise FlowError(f'task {t.name}{runs} input {inp} names the '
+                            f'binary {side}, which is missing, and no task '
+                            f'produces it; fetch the raw data again, or put '
+                            f'the binary back before the run')
+        self.say_lost(lost)
+
+    def lost_inputs(self):
+        '''[(task, input, binary)] for every header that no task
+        produces whose binary is not there, in dependency order. the
+        binary's name is the one the plan read from the header
+        (Cache.binary_of), so after a plan this is one stat of each
+        binary. a raw input the plan has not read is read now, when
+        it is a regular file no longer than a header may be.'''
+        lost = []
+        for t in self._toposort():
+            for inp in t.inputs:
+                if self.producer(inp) is not None:
+                    continue
+                if not self.cache.knows_binary(inp):
+                    try:
+                        st = os.stat(inp)
+                    except OSError:
+                        continue
+                    if not S_ISREG(st.st_mode) or st.st_size > HDR_MAX:
+                        continue
+                side = self.cache.binary_of(inp)
+                if side is not None and not side.exists():
+                    lost.append((t, inp, side))
+        return lost
+
+    def say_lost(self, lost=None):
+        '''one line on stderr for the raw inputs whose binary is gone
+        (issue #237), the first three by name: the tasks that read
+        them are not made stale by it, and cannot be rebuilt.'''
+        if lost is None:
+            lost = self.lost_inputs()
+        names = list(dict.fromkeys(inp for _, inp, _ in lost))
+        if not names:
+            return
+        more = (f' and {len(names) - 3} more' if len(names) > 3 else '')
+        print(f'note: the binary of {len(names)} raw input(s) is gone '
+              f'({", ".join(names[:3])}{more}): the tasks that read them '
+              f'cannot be rebuilt until the raw data is fetched again or '
+              f'the binaries are put back; gb orphans --headers DIR lists '
+              f'such headers', file=sys.stderr, flush=True)
+
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         self.cache.forget()
         out, will_rebuild = [], set()
@@ -1465,6 +2096,10 @@ class Flow:
             reason = self._reason(t, will_rebuild, verify)
             if reason is not None:
                 will_rebuild.add(t.name)
+                ## a record kept because its output is not visible here
+                ## yet (issue #233) is said for what it is
+                if t.name in self.cache.held:
+                    reason = HELD_REASON
             out.append((t, reason is not None, reason))
         return out
 
@@ -1483,6 +2118,7 @@ class Flow:
         if name not in self.by_name:
             return f'no task named {name}'
 
+        self.validate()
         self.cache.absorb_pending(self._reconcile)
         reasons, will_rebuild = {}, set()
         for t in self._toposort():
@@ -1544,7 +2180,15 @@ class Flow:
 
         **with no target: bring every target up to date.** this is the
         engine's execution entry, what `gb run` calls; a flow file
-        never calls it.
+        never calls it, and a script or a notebook does. returns the
+        count of tasks that ran. executor= runs each task; with none,
+        a DispatchExecutor runs a flow of both kinds as `gb run` does,
+        a tool task through its binary and a python action
+        in-process, against jobs= cpus (one task at a time when not
+        stated) and gpus= cards (none budgeted when not stated).
+        `f.run(executor=DispatchExecutor(f))` takes the budgets of
+        `gb run`, the node's usable cpus less two and the cards it
+        finds. ProcExecutor runs tool tasks only (issue #241).
         '''
         if target is None and pipeline is None:
             if resources is not None or pack is not None:
@@ -1578,10 +2222,21 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
+        self.check_inputs()
+        self.check_lost(verify=verify)
         self.cache.absorb_pending(self._reconcile)
+        self.run_errors = []
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         tokens = self._gpu_tokens(executor, gpus)
+        if executor is None:
+            ## the default (issue #241): gb run's dispatcher, which runs
+            ## a tool task's binary and a python action in-process,
+            ## within the budgets taken above as they always were with
+            ## no executor, so nothing is probed for them.
+            from .proc import DispatchExecutor
+            executor = DispatchExecutor(self, jobs=jobs,
+                                        gpus=len(tokens or ()))
         ## refused at plan time, not queued forever: a card the pool
         ## does not have never materializes.
         if tokens is not None:
@@ -1612,10 +2267,23 @@ class Flow:
             g     = max(0, res.gpus)
             lease = tokens[:g] if (tokens is not None and g > 0) else None
             t0 = time.time()
-            extra = self._execute(task, executor, lease,
-                                  1 if res.takes_all else None)
+            try:
+                extra = self._execute(task, executor, lease,
+                                      1 if res.takes_all else None)
+            except KeyboardInterrupt:
+                ## the task took the interrupt where it was; what it
+                ## wrote is partial (issue #238)
+                from .proc import ProcExecutor
+                ProcExecutor._discard(task.output)
+                raise Interrupted([task.name], [task.name]) from None
+            except Exception as exc:
+                self._failed(task, parts, exc)
+                raise
             wall_ms = int((time.time() - t0) * 1000)
-            self._record(task, parts, t0, wall_ms, extra)
+            err = self._record(task, parts, t0, wall_ms, extra)
+            if err is not None:
+                self._failed(task, parts, err)
+                raise err
             done += 1
         return done
 
@@ -1633,24 +2301,21 @@ class Flow:
         return None
 
     def _execute(self, task, executor, gpu_lease=None, cpus=None):
-        '''run one task. an executor may return a dict of provenance
-        facts only it knows (where the task ran, under which slurm
-        step), plus output_hash when it digested the output as it
-        was written (ADR 0019); the facts ride into the sidecar and
-        nowhere else. a gpu lease goes to executors that take one
-        (the ProcExecutor family), and so does the cpu budget of a
-        task that takes all of it (ADR 0020); an action-backed task
-        runs in-process and gets neither.'''
-        if executor is not None:
-            kw = {}
-            if gpu_lease:
-                kw['gpus'] = gpu_lease
-            if cpus is not None:
-                kw['cpus'] = cpus
-            extra = executor.run(task, **kw)
-            return extra if isinstance(extra, dict) else None
-        run_action(task)
-        return None
+        '''run one task through the executor. an executor may return a
+        dict of provenance facts only it knows (where the task ran,
+        under which slurm step), plus output_hash when it digested
+        the output as it was written (ADR 0019); the facts ride into
+        the sidecar and nowhere else. a gpu lease goes to executors
+        that take one (the ProcExecutor family), and so does the cpu
+        budget of a task that takes all of it (ADR 0020); an
+        action-backed task runs in-process and gets neither.'''
+        kw = {}
+        if gpu_lease:
+            kw['gpus'] = gpu_lease
+        if cpus is not None:
+            kw['cpus'] = cpus
+        extra = executor.run(task, **kw)
+        return extra if isinstance(extra, dict) else None
 
     def _record(self, task, parts, t0, wall_ms, extra=None):
         '''remember what the task produced under its key: the digest
@@ -1661,20 +2326,130 @@ class Flow:
         something else. None only when the decision to run was made
         without them (a named input missing), which no successful
         task can have read; the key is then taken now, as the best
-        that is left.'''
+        that is left. with the input missing still there is no key to
+        take: nothing is recorded, and the error the task fails with
+        is returned (_unkeyed), where a task recorded returns None.'''
         self.cache.forget()
         if parts is None:
-            parts = self._parts(task, 'stat')
+            try:
+                parts = self._parts(task, 'stat')
+            except FileNotFoundError as exc:
+                return self._unkeyed(task, exc.filename)
+        if self._unsure.get(task.name):
+            self._leave_unrecorded(task)
+            return None
         extra    = dict(extra or {})
         out_hash = extra.pop('output_hash', None)
         if out_hash is not None:
             self.cache.remember(task.output, out_hash)
         else:
+            ## an srun step writes on another node, and on NFS the
+            ## output can be out of sight here for a while (issue #233)
+            await_visible(task.output)
             out_hash = self.cache.file_digest(task.output, verify='hash')
+        ## the record keeps an action's digests per source beside the
+        ## parts, outside the key (issue #292)
+        srcs   = self._code_sources(parts)
+        stored = parts if srcs is None else {**parts, 'sources': srcs}
         self.cache.put_task(
             self._key(parts), task.output, out_hash,
-            json.dumps(parts, sort_keys=True, default=str), wall_ms)
+            json.dumps(stored, sort_keys=True, default=str), wall_ms)
         self._write_prov(task, parts, out_hash, t0, wall_ms, extra)
+        d = self.failures()
+        if d.pop(task.name, None) is not None:
+            self._write_failures(d)
+        return None
+
+    def _unkeyed(self, task, gone):
+        '''the error of a task that ran to its end with the input
+        `gone` missing before it and after it, so that what it wrote
+        has no key (an action that does not read a file a task before
+        it removed, or one its writer was to write through a parameter
+        and did not): the sentence of a failed task, of the class a
+        task of its kind fails with, and its output removed, as a
+        failed task's is.'''
+        from .proc import ProcError, ProcExecutor
+        ProcExecutor._discard(task.output)
+        made = self.producer(gone)
+        by   = '' if made is None else f', which task {made.name} writes,'
+        text = (f'input {gone}{by} was missing before the task ran and '
+                f'is missing after it, so nothing is recorded and its '
+                f'output {task.output} is removed; put the file in '
+                f'place, or take it out of inputs= if the task does not '
+                f'read it')
+        if task.action is not None:
+            return ActionError(task.name, text)
+        return ProcError(f'task {task.name}: {text}')
+
+    def _leave_unrecorded(self, task):
+        '''a task that ran code the engine could not tell from its
+        key (issue #338): its output stays, and nothing says it is
+        the key's. no record is kept, and the sidecar of the result
+        it replaced is removed, since a sidecar describes the run
+        that made the bytes beside it and none is written for this
+        one; the next plan, here or under gb, finds no record and
+        rebuilds. a failure on record is cleared: the task ran.'''
+        Path(f'{task.output}.prov.json').unlink(missing_ok=True)
+        d = self.failures()
+        if d.pop(task.name, None) is not None:
+            self._write_failures(d)
+
+    ## ---- failures (issue #290) ---------------------------------------
+
+    def _failures_file(self):
+        return self.workdir / 'failed.json'
+
+    def failures(self):
+        '''{task name: {output, key, when, error}} of the tasks whose
+        last run failed and that have not succeeded since: what gb
+        status and gb why say of a local failure, which leaves no job
+        and no log behind it.'''
+        try:
+            d = json.loads(self._failures_file().read_text())
+        except (OSError, ValueError):
+            return {}
+        return d if isinstance(d, dict) else {}
+
+    def failure(self, task, parts=None, verify='stat'):
+        '''the failure on record for a task, or None: none is kept, or
+        the task now names another output or has another key (its
+        code, parameters or inputs moved since). a key that cannot be
+        taken now (an input missing) leaves the record standing.'''
+        fail = self.failures().get(task.name)
+        if not isinstance(fail, dict) or fail.get('output') != task.output:
+            return None
+        if fail.get('key') is None:
+            return fail
+        if parts is None:
+            try:
+                parts = self._parts(task, verify)
+            except (OSError, FlowError):
+                return fail
+        return fail if self._key(parts) == fail['key'] else None
+
+    def _write_failures(self, d):
+        f   = self._failures_file()
+        tmp = f.with_name(f'{f.name}.{os.getpid()}.tmp')
+        if not d:
+            f.unlink(missing_ok=True)
+            return
+        tmp.write_text(json.dumps(d, sort_keys=True, indent=1) + '\n')
+        os.replace(tmp, f)
+
+    def _failed(self, task, parts, exc):
+        '''a task failed: its error joins this run's, and is kept under
+        the workdir until the task next succeeds or its key moves.'''
+        self.run_errors.append(exc)
+        text = str(exc)
+        pre  = f'task {task.name}: '
+        d    = self.failures()
+        d[task.name] = {
+            'output': task.output,
+            'key':    self._key(parts) if parts is not None else None,
+            'when':   time.strftime('%Y-%m-%d %H:%M:%S'),
+            'error':  text[len(pre):] if text.startswith(pre) else text,
+        }
+        self._write_failures(d)
 
     def _run_pool(self, verify, executor, jobs, gpu_tokens=None):
         '''the wavefront: admit any task whose producers are settled,
@@ -1706,8 +2481,8 @@ class Flow:
         only one.
         '''
         order     = self._toposort()
-        producers = {t.name: {self.by_out[i].name for i in t.inputs
-                              if i in self.by_out}
+        made      = self.producers()
+        producers = {t.name: {made[i].name for i in t.inputs if i in made}
                      for t in order}
         pending      = list(order)
         done, failed = set(), set()
@@ -1717,7 +2492,8 @@ class Flow:
         used         = 0                   # cpus in flight
         free_gpu     = list(gpu_tokens or ())
 
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
+        with _Pool(max_workers=jobs) as pool:
+            pool.on_interrupt = lambda: self._interrupted(running)
             while pending or running:
                 before = len(pending)
                 if first_err is None:
@@ -1762,13 +2538,17 @@ class Flow:
                             free_gpu.extend(lease)
                         wall_ms = int((time.time() - t0) * 1000)
                         try:
-                            extra = fut.result()
+                            extra, err = fut.result(), None
                         except Exception as exc:
+                            err = exc
+                        if err is None:
+                            err = self._record(t, parts, t0, wall_ms, extra)
+                        if err is not None:
                             failed.add(t.name)
+                            self._failed(t, parts, err)
                             if first_err is None:
-                                first_err = exc
+                                first_err = err
                             continue
-                        self._record(t, parts, t0, wall_ms, extra)
                         done.add(t.name)
                         ran += 1
                 elif first_err is not None:
@@ -1781,6 +2561,39 @@ class Flow:
         if first_err is not None:
             raise first_err
         return ran
+
+    def _interrupted(self, running):
+        '''what an interrupt of the wavefront leaves (issue #238). a
+        tool took the interrupt with the process group and fails, its
+        output removed; a python action cannot be stopped in its
+        thread, so the tasks running are waited for, said in a line,
+        and recorded when they finish. a second interrupt ends the
+        wait, and what is still running has its output removed; one
+        that comes while the wait is being said ends it the same way
+        (issue #427). returns the Interrupted the cli reports.'''
+        names = [t.name for t, *_ in running.values()]
+        left  = dict(running)
+        try:
+            if not all(f.done() for f in left):
+                print(f'interrupted; waiting for the task(s) running to '
+                      f'finish: {" ".join(names)} (interrupt again to stop '
+                      f'without them)', file=sys.stderr, flush=True)
+            for fut in list(left):
+                t, t0, _, _, parts = left[fut]
+                try:
+                    extra = fut.result()
+                except Exception:
+                    del left[fut]
+                    continue
+                self._record(t, parts, t0, int((time.time() - t0) * 1000),
+                             extra)
+                del left[fut]
+        except KeyboardInterrupt:
+            pass
+        from .proc import ProcExecutor
+        for t, *_ in left.values():
+            ProcExecutor._discard(t.output)
+        return Interrupted(names, [t.name for t, *_ in left.values()])
 
     def _write_prov(self, task, parts, out_hash, t0, wall_ms, extra=None):
         '''one .prov.json sidecar per output, schema gabbro.prov/1.

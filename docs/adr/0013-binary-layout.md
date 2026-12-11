@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-12-03 10:56 MST
+Updated 2026-12-06 01:32 MST
 
 ## Context
 
@@ -36,7 +36,7 @@ engine), with one knob and one variable:
 
 | output | `pack=` | `GB_DATAPATH` | result |
 |---|---|---|---|
-| a pipe or a terminal | ignored | ignored | packed |
+| a pipe or a terminal | ignored | ignored | packed (a terminal: the header alone; amended 2026-12-06, below) |
 | named file or redirect | `y` | ignored | packed |
 | named file or redirect | unset or `n` | set | header there, binary in the mirror |
 | named file or redirect | unset or `n` | unset | refused |
@@ -74,11 +74,12 @@ engine), with one knob and one variable:
 - **`gb orphans`** walks the root, inverts every `<name>@`, and
   reports `orphan` (header gone), `detached` (header exists but its
   `in=` names another binary), `misplaced` (a header or sidecar
-  living under the root), and `foreign` (anything else), with sizes.
-  `--remove` deletes the orphan and detached binaries and nothing
-  else. No flow file. Together with `gbin` (one file's `in=`) and
-  `gb lineage` (how a file was made) this is the recovery kit the
-  layout exists to make possible.
+  living under the root), and `foreign` (anything else, a `<name>@`
+  that is a symbolic link among them; amended 2026-12-04 17:46 MST,
+  below), with sizes. `--remove` deletes the orphan and detached
+  binaries and nothing else. No flow file. Together with `gbin` (one
+  file's `in=`) and `gb lineage` (how a file was made) this is the
+  recovery kit the layout exists to make possible.
 - **Work never lives under the root.** A header written inside
   `GB_DATAPATH` is placed by the same rule, and the writer attaches a
   caution the cli prints on stderr: binaries live there, work does
@@ -257,3 +258,111 @@ working directory or under the missing home, and `--remove --yes`
 deleted it unless a header under the working tree named it (the
 amendment of 2026-09-26). `tests/flow/test_recovery.py` asks `home`
 itself, and `gb orphans`, with the passwd entry replaced.
+
+## Amendment, 2026-12-04 17:46 MST: a `<name>@` that is a symbolic link is foreign
+
+Both writers refuse to write a binary through a symbolic link at its
+name, since such a link was put there by someone else
+(`src/libgb/file.c`, `gb_flush_header`; `python/gabbro/io/rsf.py`,
+`RsfWriter._map_binary`), so a `<name>@` under the root that is a link
+is no binary gabbro made. `datapath.invert` resolved the binary's path
+before it took it relative to the root, which followed such a link to
+its target. A link to a file outside the root, or a dangling one whose
+target path is outside it, then ended `gb orphans`, its `--json` and
+its `--remove` in a `ValueError` traceback before a line was printed
+(issue #327). A link to a binary under the root read back as its
+target: it was reported under the target's header with the target's
+status, and `--remove --yes` deleted the link whenever the target was
+stale, even where a live header's `in=` named the link (issue #339).
+
+`invert` now reads a binary by its own path: its directory is
+resolved and its name is kept, so a link reads back to the header its
+own path names; `gb repro`, the other caller, reads a link in the
+mirror of its scratch tree the same way, and removes only the link.
+`gb orphans` reports a `<name>@` that is a symbolic
+link `foreign`, with no header, before it inverts anything, wherever
+the link points. It is never stale, so `--remove` never lists it and
+`--remove --yes` never deletes it or what it points at. A target under
+the root is reported and removed by its own path where the walk finds
+it, as on a root with no link, and `--remove` keeps it when a header
+under the working tree names it, through the link or not (the
+amendment of 2026-09-26). A root with no `<name>@` link reports as it
+did, to the byte. `tests/flow/test_recovery.py` plants links to a
+binary in place, to an orphan a live header reads through the link,
+to a file outside the root and to nothing.
+
+## Amendment, 2026-12-05 23:27 MST: `--remove` names the directories it read, and `--read DIR` adds to them
+
+The 2026-09-26 amendment reads the headers under the current working
+tree and no others. After a whole project is moved (`mv proj
+proj_moved`) every split header in it keeps its absolute `in=` and
+reads its binary, the mirror calls every one of those binaries an
+orphan, and a `gb orphans --remove` run from a directory that does not
+hold `proj_moved` listed them all to go; `--remove --yes` there
+deleted them, the data loss of 2026-09-26 one directory over again,
+and the one hint in the listing was the line `read 0 header(s) under
+<directory> for their in=` (the new-user trial of 2026-12-03, issue
+#239). Ruled by the maintainer (2026-12-05 22:43 MST, on issue #239):
+the current directory is read as before, and `--read DIR`, given once
+per directory, adds a directory whose headers are read the same way,
+so `gb orphans --remove --read proj_moved` keeps the moved project's
+binaries wherever it is run from. The listing names every directory
+read, one line each, as it named the one before. Where it lists a
+binary to go it also says, in one sentence that names those
+directories again, that a header moved outside them still needs its
+binary and that `--read DIR` reads the headers under `DIR` as well:
+after the last binary listed in the dry run, just above the line that
+counts them, where it is read before `--yes` is typed, and before the
+first removal under `--yes`. Nothing that ran before is refused, and
+`--remove --yes` deletes exactly what the dry run lists, as it did:
+for a header in a directory that was not read the sentence is the
+whole of the protection, so after a project is moved the command is
+run from a directory that holds it, or with `--read`. `--read` without
+`--remove` is refused as `--yes` without it is, and a `DIR` that is
+not a directory is refused before anything is listed or removed. A
+listing with nothing to go reads as it did, to the byte. `--read` is
+not `--headers DIR`, which asks the reverse question and removes
+nothing (issue #305). `tests/flow/test_recovery.py` moves two
+directories that hold split files and runs `--remove` from a sibling
+directory with neither named, with one, and with both.
+
+## Amendment, 2026-12-06 01:32 MST: a terminal gets the header alone
+
+The table's first row packed a pipe and a terminal alike, so a tool
+whose redirect was forgotten, or a pipeline that ended without one,
+wrote its header and then the binary to the screen: 400,000 bytes
+that are not text for `gbspike n1=1000 n2=100`, at exit 0 and without
+a word (the new-user trial of 2026-12-03, issue #266). A terminal
+cannot keep a binary as data, and raw bytes can leave it in another
+character set. Ruled by the maintainer on 2026-12-05 22:43 MST, for
+release 1.1: when the output is a terminal the header alone is
+written, and the bytes held back are counted.
+
+A pipe packs as before. A writer whose stream is a terminal, the
+standard output or a terminal named as the output (`out=/dev/stdout`
+at a prompt, `/dev/tty`), writes the header text and nothing after it:
+no blank line, no separator, no binary. Every write of the binary
+succeeds and is counted, the exit status is the tool's own, and on
+exit 0 the tool says one line on stderr with the count and the two
+ways to keep the bytes, a redirect or `out=`. An `ascii_float` output
+(`gbdd form=ascii`) is text, which a terminal shows as numbers, and is
+written whole as a pipe receives it. A named output, a redirect and a
+pipe are untouched, to the byte.
+
+libgb prints nothing, so the C writer holds a binary back only for a
+caller that will say so: `gb_hold_terminal(f, &held)`
+(`src/libgb/file.c`) answers whether the handle's stream is a terminal
+and, when it is, counts into the caller's `held` what the writes hold
+back. The tool layer makes the call for every output in `gbcli_stamp`,
+where it already prints the writer's placement note, and the launcher
+prints the line through `gbcli_held_note` when the tool returns
+(`src/cli/gbcli.c`, `src/cli/main.c`). A program that uses libgb
+without that call writes to a terminal as it did. The python writer
+(`python/gabbro/io/rsf.py`, `RsfWriter`) takes a path, so its terminal
+is a path that names one: it writes the header alone, keeps the count
+in `held`, warns with an `RsfLayoutWarning`, makes no binary under
+`GB_DATAPATH` for it (it mirrored one there before, or failed on a
+seek with `pack=True`), and a block that fails no longer tries to
+unlink the device. The smoke suite (`src/cli/tests/tools_smoke.sh`)
+and `tests/io/crosscheck.py` hold both writers to this on a
+pseudo-terminal.

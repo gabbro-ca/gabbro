@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -14,9 +14,9 @@
 the shot-gather example's claim, checked on the flow's outputs.
 
 The window keeps exactly the axes asked for; the bandpass passes the
-white noise in the proportion its own Butterworth response predicts
-and leaves every reflection at its own time; the figure is a png of
-the size asked for. Run after gb run, in the flow's directory; exits
+white noise in the proportion its own Butterworth response predicts,
+leaves every reflection at its own time and wraps nothing onto the
+end of a trace; the figure is a png of the size asked for. Run after gb run, in the flow's directory; exits
 1 when any claim fails.
 '''
 import struct
@@ -33,6 +33,8 @@ sys.dont_write_bytecode = True
 from flow import CFG                                        # noqa: E402
 
 NOISE_TOL = 0.03    # relative tolerance on the noise rms ratio
+WRAP_TOL  = 1e-3    # the end of a trace against its largest sample
+WRAP_WIN  = 0.05    # [s] the end of the trace that must stay empty
 PEAK_WIN  = 0.02    # [s] half-width of the search around each reflection
 PNG_SIG   = b'\x89PNG\r\n\x1a\n'
 
@@ -126,6 +128,18 @@ def main():
         ok &= report(f'reflection at {t0} s', abs(ipk - i0) <= 1,
                      f'peak at {ipk * c["dt"]:.3f} s, want {t0} s within '
                      f'one sample')
+
+    ## the filter wraps nothing: the direct arrival is at t = 0 on the
+    ## near trace, and a filter applied to the trace's own spectrum
+    ## without padding puts the half of its response that reaches
+    ## before zero onto the end of the trace
+    nend = round(WRAP_WIN / c['dt'])
+    tail = float(np.max(np.abs(near[-nend:])))
+    peak = float(np.max(np.abs(near)))
+    ok  &= report('no wrap at the end of the near trace',
+                  tail <= WRAP_TOL * peak,
+                  f'largest of the last {WRAP_WIN} s is {tail / peak:.1e} of '
+                  f'the trace\'s largest sample, at most {WRAP_TOL:.0e}')
 
     ## the figure: a png of the size asked for
     head = Path('shot.png').read_bytes()[:24]

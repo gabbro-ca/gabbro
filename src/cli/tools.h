@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -31,6 +31,8 @@ typedef struct {
     const char *def;        /* default as text; null when derived     */
     const char *doc;
     const char *choices;    /* enum: its values, comma-joined; else null */
+    const char *file;       /* names a file: "in" read, "out" written;
+                             * else null (the file key, issue #306)     */
 } gb_param;
 
 typedef int (*gb_tool_fn)(int argc, char **argv);
@@ -53,6 +55,8 @@ typedef struct {
     const char *cmd;
     const char *expect;     /* a line of the output, or of stderr    */
     int         refuses;    /* the example shows a refusal            */
+    const char *needs;      /* python modules it needs, comma list    */
+    const char *needs_doc;  /* the same, with how to install them     */
 } gb_example;
 
 /* tagged, so that gbcli.h can forward-declare it without pulling this

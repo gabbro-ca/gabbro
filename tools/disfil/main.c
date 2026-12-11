@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -103,16 +103,17 @@ static ssize_t read_one(gb_file *f, gb_format fmt, gb_error *err)
 
 int gb_tool_disfil(int argc, char **argv)
 {
-    gb_args   a;
-    gb_error  e;
-    gb_file  *f;
-    gb_format fmt;
-    writer    w;
-    int64_t   limit;
-    int64_t   left;
-    int       whole;
-    int       ended = 0;
-    int       rc    = 0;
+    gb_args     a;
+    gb_error    e;
+    gb_file    *f;
+    gb_format   fmt;
+    writer      w;
+    const char *out;
+    int64_t     limit;
+    int64_t     left;
+    int         whole;
+    int         ended = 0;
+    int         rc    = 0;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find("disfil"), argc, argv, &e) != 0) {
@@ -136,6 +137,10 @@ int gb_tool_disfil(int argc, char **argv)
         return rc;
     }
 
+    if (gbcli_report_output(&a, 1, &out, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("disfil", &e);
+    }
     f = gb_open_read(gbcli_input(&a, 0), &e);
     if (f == NULL) {
         gbcli_free(&a);
@@ -160,6 +165,12 @@ int gb_tool_disfil(int argc, char **argv)
         gb_close(f, &e);
         gbcli_free(&a);
         return 1;
+    }
+
+    if (gbcli_report_begin(out, &e) != 0) {
+        gb_close(f, &e);
+        gbcli_free(&a);
+        return gbcli_fail("disfil", &e);
     }
 
     /* the count is the header's, not the stream's: a pipe cannot be

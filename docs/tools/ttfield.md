@@ -16,7 +16,7 @@ in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,
 in metres, every spacing positive. A node is air when its velocity is
 not finite or at most air= (default 0), and the rest is ground: the
 topography is the shallowest ground node of each column. stations= is
-float, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =
+float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =
 stations. By reciprocity each station is a source: its field is the
 first-arrival time from the station to every node, which is the time
 from an event at that node to the station. The times are solved by
@@ -62,26 +62,27 @@ above the ground take the time of the ground node below plus their
 height at its slowness, so that the field interpolates smoothly up to
 the surface; a node without a time otherwise (a column with no ground,
 air below the ground, ground the march cannot reach) takes the field's
-largest time, and stderr counts them. Output: float, the cube's axes
-1 to 3 sampled every step= nodes, the station on axis 4, seconds.
+largest time, and stderr counts them. Output: float (double when the
+cube or stations= is), the cube's axes 1 to 3 sampled every step=
+nodes, the station on axis 4, seconds.
 The cube, its slowness, and one set of marcher arrays per thread
 (about 25 bytes a node, more with fine=) are held in memory, with the
 output; the stations run in parallel, as many at once as mem= allows,
 the same bytes at any thread count. A station whose column has no
 ground, or whose start finds none, refuses the run and is named.
-Float data only.
+Float or double data.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `vel.rsf` | one | float | the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named |
+| `vel.rsf` | one | float or double | the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `stations=` | string | `-` | the station coordinates: float, n1 = 3 (x, y, depth in metres), n2 = stations; must be given |
+| `stations=` | string, file in | `-` | the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr |
 | `air=` | float | 0 | a node whose velocity is at most this, or not finite, is air, m/s |
 | `r0=` | float | 10 | the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only; give less where relief or a sharp change of velocity lies that close to a station |
 | `fine=` | float | 0 | the near-field box's spacing in metres; 0 starts on the cube alone |
@@ -96,12 +97,17 @@ Float data only.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A station at the surface of 1000 m/s: one second to the node a kilometre below**
 
 ```sh
-gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; gbspike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; gbttfield stations=sta.rsf vel.rsf tt.rsf 2>/dev/null && gbwindow f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | gbdisfil
+gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf
+gbspike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 |
+gbput vertical=depth > sta.rsf
+gbttfield stations=sta.rsf vel.rsf tt.rsf &&
+gbwindow f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf |
+gbdisfil
 ```
 
 prints:
@@ -113,7 +119,8 @@ prints:
 **The stations must be given**
 
 ```sh
-gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 | gbttfield > tt.rsf
+gbmath n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 |
+gbttfield > tt.rsf
 ```
 
 refuses with:

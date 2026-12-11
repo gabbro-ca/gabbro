@@ -114,7 +114,7 @@ def run(v, *, th=None, zs=None, at=None):
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, tool=PROG)
         t    = sg.Tool(PROG, opt)
         pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []
@@ -134,7 +134,7 @@ def main(argv):
             res = run(files[0], **kw)
         store.write(out, res, history=cliargs.stamp(PROG, opt, files), pack=pack)
         return 0
-    except (ToolError, rsf.RsfError) as e:
+    except (ToolError, OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

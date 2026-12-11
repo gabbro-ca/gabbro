@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -64,21 +65,25 @@ refuses = true
 [[param]]
 name = "ref"
 type = "string"
+file = "in"
 doc  = "the volume compared against, the input's axes; must be given"
 
 [[param]]
 name = "top"
 type = "string"
+file = "in"
 doc  = "the input's layer tops, elevation in metres, the input's axes (jointvs topout=); must be given"
 
 [[param]]
 name = "reftop"
 type = "string"
+file = "in"
 doc  = "ref='s layer tops, the input's axes; default top="
 
 [[param]]
 name = "sens"
 type = "string"
+file = "in"
 doc  = "the input's sensitivity, the input's axes (jointvs sensout=): the cells at or above floor= counted and correlated apart"
 
 [[param]]

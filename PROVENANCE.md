@@ -8,6 +8,8 @@ Updated 2026-11-16 21:06 MST
 Updated 2026-11-16 21:40 MST
 Updated 2026-11-28 17:22 MST
 Updated 2026-12-03 14:56 MST
+Updated 2026-12-04 21:56 MST
+Updated 2026-12-05 00:32 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -647,7 +649,7 @@ have their line here too.
 - `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
-- `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974).
+- `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program; solver=fe, the finite-element pencil after Lysmer (1970), Bulletin of the Seismological Society of America 60(1):89-104, doi:10.1785/BSSA0600010089, and Girard (2026), Kilauea_ambient REV3 r3_frame fe_rayleigh.py, a maintainer's program, its root by Brent's method after Brent (1973), Algorithms for Minimization without Derivatives, Prentice-Hall, ch. 4.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974); Lysmer (1970); Brent (1973).
 - `tools/raytomo/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Boschi and Dziewonski (1999), Journal of Geophysical Research 104(B11): 25567-25594; the solver after Paige and Saunders (1982), ACM TOMS 8(1):43-71; the Laplacian regularization, the coverage rule, and the per-frequency L-curve after Shragge (2026), sraytomofd_freg and its report, a maintainer's program; the L-curve after Hansen (1992), SIAM Review 34(4):561-580, its corner after Castellanos, Gomez and Guerra (2002), Applied Numerical Mathematics 43:359-373.`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
 - `tools/recovery/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e scripts d1_common.py and d1_metrics.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/refrhead/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c15_refr/c15_headwave.py and c15_caldera.py, a maintainer's programs; the slant stack after Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; the intercept-time depth of a refractor after Telford, Geldart and Sheriff (1990), Applied Geophysics, 2nd edition, sect. 4.3; the bootstrap after Efron and Tibshirani (1993), An Introduction to the Bootstrap; the band after Butterworth (1930), Experimental Wireless and the Wireless Engineer 7:536-541.`; its tool.toml cites Park et al. (1998); Telford et al. (1990); Efron and Tibshirani (1993); Butterworth (1930).
@@ -744,8 +746,8 @@ have their line here too.
              the textbook form loses precision.
 - consulted: 2026-10-20
 - by:        aaronjgirard, through an agentic session
-- what:      the update $\bar{x}_k = \bar{x}_{k-1} + (x_k - \bar{x}_{k-1})/k$,
-             $M_k = M_{k-1} + (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k)$, and the
+- what:      the update $\bar x_k = \bar x_{k-1} + (x_k - \bar x_{k-1})/k$,
+             $M_k = M_{k-1} + (x_k - \bar x_{k-1})(x_k - \bar x_k)$, and the
              variance $M_n / (n - 1)$, in place of the sum of squares
              less $n\bar{x}^2$, which reported zero for 4000 values of
              $10^7 + (0, 1, 2, 3)$ (the response to the outside review of
@@ -1058,7 +1060,7 @@ have their line here too.
              with its flag, and the elevation reading its own tool.
 ## 2026-11-16: the Rayleigh kernel of the Kilauea joint inversion
 
-### tools/rayleigh/, python/gabbro/passive/surfwave.py, python/gabbro/passive/rayleigh.py
+### tools/rayleigh/, python/gabbro/passive/surfwave.py, python/gabbro/passive/rayleigh.py, python/gabbro/passive/ferayleigh.py
 - source:    Thomson (1950), Haskell (1953), Dunkin (1965) and Aki and
              Richards (2002, ch. 7), the full citations in the tool's
              tool.toml: the motion-stress vector of a P-SV wave in a
@@ -1092,6 +1094,32 @@ have their line here too.
              no disba source was opened, and disba is not imported by
              anything under python/ (ADR 0001 of gabbro-inversion,
              decision 3).
+- source:    for solver=fe (`ferayleigh.py`, added 2026-11-30): the
+             maintainer's program `REV3/r3_frame/code/fe_rayleigh.py`
+             (r3_frame_fe_rayleigh 1.0, the independent code of the
+             program's F1 kernel check) in
+             github.com/aaronjgirard/Kilauea_ambient, python with numpy
+             and SciPy's sparse eigensolver and root finder, no licence
+             text, his own (audit rule 4), read in full; the pencil of
+             the Rayleigh mode in finite elements after Lysmer (1970);
+             Brent's method after Brent (1973, ch. 4)
+- consulted: 2026-11-30; Brent (1973) 2026-12-04
+- by:        aaronjgirard, through an agentic session
+- what:      the quadratic elements, the pencil, the bracket and Brent
+             root of the fundamental, the variational group velocity
+             and kernels, ported with its constants unchanged. On
+             2026-12-04, by the ruling of 2026-12-03 that the tool
+             imports no SciPy (ADR 0074; pull request #120), the sparse
+             shift-invert eigensolver gave way to the pencil reduced
+             through the Cholesky factor of the mass matrix and solved
+             by numpy's dense eigvalsh and eigh, and the root finder to
+             Brent's method written out from Brent (1973)
+- copied?:   no. The program's routines are ported, as above; Brent's
+             method is written from his book. SciPy's root finder
+             (BSD-3-Clause) was run as a black box in the session's
+             scratch on test functions, to compare roots and counts of
+             evaluations; no SciPy source was opened, and nothing of
+             the tool imports SciPy (test K9 of the spec).
 
 ## 2026-11-16: the Kilauea joint shear-velocity inversion
 
@@ -1524,3 +1552,41 @@ have their line here too.
 - by:        aaronjgirard
 - what:      nothing external beyond the entry above.
 - copied?:   no.
+
+### docs/m8r-differences.md ("Parameters with another name"), docs/migrating/from-madagascar.md (the table of names and the jobs with no tool)
+- source:    the `--help` output (the text each program prints when run
+             with no arguments on a terminal) of the Madagascar 4.2
+             binaries installed on the maintainer's Mac, read only, as
+             CLEANROOM.md sect. 2 allows and as the maintainer ruled
+             for this use on 2026-12-03. The binaries read: `sfadd`, `sfagc`, `sfattr`, `sfbandpass`,
+             `sfcat`, `sfclip`, `sfconvolve`, `sfcp`,
+             `sfcut`, `sfdd`, `sfdip`, `sfdisfil`, `sfdix`,
+             `sfenvelope`, `sffft1`, `sffft3`,
+             `sfheadermath`, `sfhistogram`, `sfin`,
+             `sfinmo`, `sfinterleave`, `sfmask`, `sfmath`,
+             `sfmutter`, `sfnmo`, `sfnoise`, `sfpad`,
+             `sfput`, `sfpwd`, `sfpwsmooth`, `sfquantile`,
+             `sfresamp`, `sfreverse`, `sfrotate`, `sfscale`,
+             `sfslant`, `sfsmooth`, `sfsort`, `sfspike`,
+             `sfspray`, `sfstack`, `sfstretch`,
+             `sfthreshold`, `sftransp`, `sfvelan`,
+             `sfwindow`, `sfgrey`, `sfwiggle`, `sfgraph`.
+             No source, selfdoc HTML, wiki or reference manual was
+             opened. Five names of the migration table were looked up
+             and are not installed there: `sfcorrelate`, `sfdeco`,
+             `sffilter`, `sfgain`, `sfwavelet`. The names of the
+             programs in the table of jobs with no tool were looked up
+             on the path only (`command -v`), not read.
+- consulted: 2026-12-03
+- by:        aaronjgirard
+- what:      each program's parameter names and defaults, compared
+             with the parameters of its gabbro tool; and, for the
+             parameters that decide a counterpart (`sfbandpass` nplo,
+             nphi, phase; `sfnmo` and `sfinmo` velocity, half, offset;
+             `sfmutter` slope0, slopep, tp, half, hyper, abs;
+             `sfheadermath` output, key, segy; `sfdd` format, line, ibm;
+             `sfdisfil` col; `sfenvelope` hilb, phase; `sffft1` sym;
+             `sfslant` adj, p0, dp, np; `sfsort` ascmode; `sfhistogram`
+             o1, d1; `sfquantile` pclip), what each one does.
+- copied?:   no. the pages name the parameters and say in our own words
+             what each corresponds to here; no help text is quoted.

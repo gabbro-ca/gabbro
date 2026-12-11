@@ -12,8 +12,8 @@ gbconvolve - flt.rsf < in.rsf > out.rsf
 
 Each trace of the first input is convolved with the one-trace
 second input: out(t) = sum over taps of flt(tau) in(t - tau).
-The filter's own axis says where its taps sit: its o1 is the lag
-of the first tap and must land on the data's grid (a multiple of
+The filter's own axis says where its taps are: its o1 is the lag
+of the first tap and must be on the data's grid (a multiple of
 the data's d1), so a filter made with o1=0 is causal and one
 centred with a negative o1 is zero phase. The output stays on the
 input's grid; what the sum needs outside the input is zero (the
@@ -31,12 +31,15 @@ only; run dd first for anything else.
 
 ## Examples
 
-Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
 **A delta passes the filter through at its lag**
 
 ```sh
-gbspike n1=5 d1=1 k1=3 > a.rsf; gbspike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 | gbconvolve a.rsf - | gbdisfil
+gbspike n1=5 d1=1 k1=3 > a.rsf
+gbspike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 |
+gbconvolve a.rsf - |
+gbdisfil
 ```
 
 prints:
@@ -48,13 +51,15 @@ prints:
 **A filter off the data's grid is refused**
 
 ```sh
-gbspike n1=5 d1=1 k1=3 > a.rsf; gbspike n1=2 d1=1 o1=0.5 | gbconvolve a.rsf -
+gbspike n1=5 d1=1 k1=3 > a.rsf
+gbspike n1=2 d1=1 o1=0.5 |
+gbconvolve a.rsf -
 ```
 
 refuses with:
 
 ```
-convolve: the filter's o1=0.5 does not land on the data's grid of d1=1
+convolve: the filter's o1=0.5 is not on the data's grid of d1=1
 ```
 
 ## References

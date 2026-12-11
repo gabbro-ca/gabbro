@@ -26,12 +26,12 @@ static gb_error e;
  * the parser reads types from here: bool takes no value, everything
  * else does, and a name absent from the table is refused. */
 static const gb_param test_params[] = {
-    { "json",   "bool",   "false", "a flag", NULL },
-    { "n1",     "int",    NULL,    "an int", NULL },
-    { "j1",     "int",    NULL,    "an int", NULL },
-    { "o1",     "int",    NULL,    "may be negative", NULL },
-    { "o2",     "float",  NULL,    "may be negative", NULL },
-    { "label1", "string", NULL,    "a string", NULL },
+    { "json",   "bool",   "false", "a flag", NULL, NULL },
+    { "n1",     "int",    NULL,    "an int", NULL, NULL },
+    { "j1",     "int",    NULL,    "an int", NULL, NULL },
+    { "o1",     "int",    NULL,    "may be negative", NULL, NULL },
+    { "o2",     "float",  NULL,    "may be negative", NULL, NULL },
+    { "label1", "string", NULL,    "a string", NULL, NULL },
 };
 
 static const char *const test_usage[] = { "t in.rsf out.rsf" };
@@ -55,10 +55,10 @@ static const gb_tool open_tool = {
 /* a stand-in with aliases, as codegen writes them: type "alias", the
  * target's name in the default slot. */
 static const gb_param alias_params[] = {
-    { "offsets", "enum",  "none",    "a parameter", NULL },
-    { "side",    "alias", "offsets", "its old name", NULL },
-    { "json",    "bool",  "false",   "a flag", NULL },
-    { "flag",    "alias", "json",    "a flag's old name", NULL },
+    { "offsets", "enum",  "none",    "a parameter", NULL, NULL },
+    { "side",    "alias", "offsets", "its old name", NULL, NULL },
+    { "json",    "bool",  "false",   "a flag", NULL, NULL },
+    { "flag",    "alias", "json",    "a flag's old name", NULL, NULL },
 };
 
 static const gb_tool alias_tool = {
@@ -66,6 +66,25 @@ static const gb_tool alias_tool = {
     "a description\n", test_usage, 1,
     alias_params, (int)(sizeof alias_params / sizeof alias_params[0]),
     NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
+/* an example written over several lines: a command per line, an
+ * argument list broken after a space, a value list broken mid-word. */
+static const gb_example doc_examples[] = {
+    { "several lines",
+      "gbspike n1=3 > a.rsf\n"
+      "gbspike n1=4 \\\n"
+      "    k1=1,\\\n"
+      "2,3 |\n"
+      "gbdisfil",
+      "0:   1", 0, NULL, NULL },
+};
+
+static const gb_tool doc_tool = {
+    "t", "a tool with a multi-line example that exists only in this test",
+    "a description\n", test_usage, 1,
+    alias_params, (int)(sizeof alias_params / sizeof alias_params[0]),
+    NULL, 0, doc_examples, 1, NULL, 0, 0, NULL, NULL
 };
 
 static void parse(gb_args *a, int argc, char **argv)
@@ -83,10 +102,65 @@ static const char *output_of(const gb_args *a, int pos_idx)
     return path;
 }
 
+/* the destination as output_of gives it, with what gbcli_output said
+ * on stderr in msg: the line for a positional no input reads. a
+ * refusal is "refused". no check runs inside the redirect window. */
+static const char *output_said(const gb_args *a, int pos_idx, char *msg,
+                               size_t cap)
+{
+    const char *path = "unset";
+    FILE       *tmp  = tmpfile();
+    int         rc, saved;
+    size_t      n;
+
+    msg[0] = '\0';
+    if (tmp == NULL) return "no tmpfile";
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    dup2(fileno(tmp), fileno(stderr));
+    rc = gbcli_output(a, pos_idx, &path, &e);
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    fseek(tmp, 0, SEEK_SET);
+    n = fread(msg, 1, cap - 1, tmp);
+    msg[n] = '\0';
+    fclose(tmp);
+    if (rc != 0) {
+        gb_error_clear(&e);
+        return "refused";
+    }
+    return path;
+}
+
+/* a stand-in whose parameters name files, as codegen writes the file
+ * key of a [[param]]: tab= a file the tool reads, side= and more=
+ * files it writes, out= the picture of a plot tool, a destination by
+ * its name. the input row names no parameter: the key alone says
+ * which parameters are files (issue #306). */
+static const gb_param file_params[] = {
+    { "tab",  "string", NULL, "a table read",     NULL, "in"  },
+    { "side", "string", NULL, "a side output",    NULL, "out" },
+    { "more", "string", NULL, "another one",      NULL, "out" },
+    { "out",  "string", NULL, "the picture",      NULL, "out" },
+    { "name", "string", NULL, "no file at all",   NULL, NULL  },
+};
+
+static const gb_input file_inputs[] = {
+    { "in.rsf", "one", "float", "the data" },
+};
+
+static const gb_tool file_tool = {
+    "t", "a tool whose parameters name files, only in this test",
+    "a description\n", test_usage, 1,
+    file_params, (int)(sizeof file_params / sizeof file_params[0]),
+    file_inputs, 1, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
 /* a device-capable stand-in: the [device] table would generate this
  * parameter and this registry field (docs/design/gpu-device-story.md). */
 static const gb_param dev_params[] = {
-    { "device", "string", "auto", "backend", NULL },
+    { "device", "string", "auto", "backend", NULL, NULL },
 };
 
 static const gb_tool dev_tool = {
@@ -153,7 +227,7 @@ static int select_with(const char *kv, gb_device_probe probe,
 /* a stand-in with the one parameter of a memory budget, declared as
  * transp, detrend, ttfield and winselect declare it. */
 static const gb_param mem_params[] = {
-    { "mem", "float", NULL, "gigabytes", NULL },
+    { "mem", "float", NULL, "gigabytes", NULL, NULL },
 };
 
 static const gb_tool mem_tool = {
@@ -334,6 +408,180 @@ int main(void)
         gbcli_free(&a);
     }
 
+    /* `tool -i in.rsf out.rsf`: with the input named, the one
+     * positional is the destination, in either spelling; with two,
+     * the last is, as it always was (the flow engine writes a plain
+     * task so), and a third is one too many. */
+    {
+        char *v[] = { "t", "-i", "in.rsf", "out.rsf" };
+
+        parse(&a, 4, v);
+        CHECK_STR(gbcli_input(&a, 0), "in.rsf");
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+    }
+    {
+        char       *v[] = { "t", "out.rsf", "input=in.rsf" };
+        char       *w[] = { "t", "-i", "in.rsf", "x.rsf", "out.rsf" };
+        char       *z[] = { "t", "-i", "in.rsf", "x.rsf", "out.rsf", "extra.rsf" };
+        const char *path;
+
+        parse(&a, 3, v);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+        parse(&a, 5, w);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        gbcli_free(&a);
+        parse(&a, 6, z);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+    }
+
+    /* the files a call names through parameters are held to the
+     * same-file rule as it is parsed, by the file key of the registry
+     * (issue #306), whether or not the tool calls anything: a file a
+     * parameter reads is no destination of out=, -o or output=, a
+     * file a parameter writes is no input, not the output and not a
+     * file a parameter reads, in the sentences of gbcli_output and
+     * gbcli_output_named. two files the call writes through parameters
+     * are not one file: the later of the two in the table is named,
+     * whichever the call gave first. a parameter with no key is no
+     * file, a - is none either, a parameter named out is the
+     * destination itself, and a call for the help is not looked at. */
+    {
+        char *bad[][5] = {
+            { "t", "tab=v.rsf", "in.rsf", "out=v.rsf",    NULL },
+            { "t", "tab=v.rsf", "in.rsf", "-o",           "v.rsf" },
+            { "t", "tab=v.rsf", "in.rsf", "--output=v.rsf", NULL },
+            { "t", "side=in.rsf", "in.rsf", "o.rsf",      NULL },
+            { "t", "side=o.rsf",  "in.rsf", "o.rsf",      NULL },
+            { "t", "more=in.rsf", "-i",     "in.rsf",     "o.rsf" },
+            { "t", "side=v.rsf",  "tab=v.rsf", "in.rsf",  "o.rsf" },
+            { "t", "side=o.rsf",  "in.rsf", "out=o.rsf",  NULL },
+            { "t", "side=s.rsf",  "more=s.rsf", "in.rsf", "o.rsf" },
+            { "t", "more=s.rsf",  "side=s.rsf", "in.rsf", "o.rsf" },
+        };
+        const char *said[] = {
+            "output 'v.rsf' is also an input; a tool cannot read and "
+            "overwrite one file. write to another name, then mv",
+            "output 'v.rsf' is also an input; ",
+            "output 'v.rsf' is also an input; ",
+            "side='in.rsf' is also an input or the output; a tool cannot "
+            "read and overwrite one file, or write one file twice. write "
+            "to another name, then mv",
+            "side='o.rsf' is also an input or the output; ",
+            "more='in.rsf' is also an input or the output; ",
+            "side='v.rsf' is also an input or the output; ",
+            "side='o.rsf' is also an input or the output; ",
+            "more='s.rsf' is also an input or the output; a tool cannot "
+            "read and overwrite one file, or write one file twice. write "
+            "to another name, then mv",
+            "more='s.rsf' is also an input or the output; ",
+        };
+        char *good[][5] = {
+            { "t", "tab=v.rsf",  "in.rsf", "out=o.rsf",   NULL },
+            { "t", "tab=v.rsf",  "in.rsf", "v.rsf",       NULL },
+            { "t", "tab=in.rsf", "in.rsf", "o.rsf",       NULL },
+            { "t", "name=in.rsf", "in.rsf", "out=in2.rsf", NULL },
+            { "t", "name=o.rsf", "in.rsf", "out=o.rsf",   NULL },
+            { "t", "side=s.rsf", "tab=v.rsf", "in.rsf",   "o.rsf" },
+            { "t", "side=s.rsf", "more=m.rsf", "in.rsf",  "o.rsf" },
+            { "t", "side=s.rsf", "name=s.rsf", "in.rsf",  "o.rsf" },
+            { "t", "side=-",     "more=-",  "in.rsf",     "o.rsf" },
+            { "t", "side=-",     "-",      "o.rsf",       NULL },
+            { "t", "side=",      "in.rsf", "o.rsf",       NULL },
+            { "t", "side=in.rsf", "in.rsf", "--help",     NULL },
+            { "t", "out=o.rsf",  "in.rsf", NULL,          NULL },
+        };
+        char       *empty[] = { "t", "side=", "in.rsf", "o.rsf" };
+        size_t      k;
+        const char *path;
+
+        for (k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+            int n = 0;
+
+            while (n < 5 && bad[k][n] != NULL) n++;
+            CHECK_INT(gbcli_parse(&a, &file_tool, n, bad[k], &e), -1);
+            CHECK(strstr(gb_error_msg(&e), said[k]) != NULL);
+            gb_error_clear(&e);
+            gbcli_free(&a);
+        }
+        for (k = 0; k < sizeof good / sizeof good[0]; k++) {
+            int n = 0;
+
+            while (n < 5 && good[k][n] != NULL) n++;
+            CHECK_INT(gbcli_parse(&a, &file_tool, n, good[k], &e), 0);
+            gb_error_clear(&e);
+            gbcli_free(&a);
+        }
+        /* the destination a positional names is the tool's to find:
+         * parsing lets `t tab=v.rsf in.rsf v.rsf` through, and
+         * gbcli_output refuses it for a tool of the registry (nmo,
+         * below). a side output of - or of no name is
+         * gbcli_output_named's, as before. */
+        CHECK_INT(gbcli_parse(&a, &file_tool, 4, empty, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "side= names no file") != NULL);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+    }
+
+    /* a file a parameter names is an input where its [[param]] says
+     * file = "in" (nmo's vel=): it is no destination and no side
+     * output (found with issue #282). no tool of the tree has both
+     * such a parameter and an output a parameter names, so the side
+     * output is a key bound here by hand. winselect's drop= has the
+     * key and no input row (issue #306), and math's bound files reach
+     * the rule through gbcli_open_output_reads. */
+    {
+        char       *v[] = { "nmo", "vel=v.rsf", "in.rsf", "v.rsf" };
+        char       *w[] = { "nmo", "vel=v.rsf", "in.rsf", "out.rsf" };
+        char       *x[] = { "winselect", "drop=v.rsf", "in.rsf", "v.rsf" };
+        char       *y[] = { "math", "in.rsf", "v.rsf" };
+        const char *reads[] = { "u.rsf", "v.rsf" };
+        const char *path;
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("nmo"), 4, v, &e), 0);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("nmo"), 4, w, &e), 0);
+        CHECK_STR(output_of(&a, 1), "out.rsf");
+        CHECK_INT(gb_dict_set(&a.opt, "side", "v.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "side='v.rsf' is also an input or "
+                                       "the output; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(gb_dict_set(&a.opt, "side", "s.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "side", &path, &e), 0);
+        CHECK_STR(path, "s.rsf");
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("winselect"), 4, x, &e), 0);
+        CHECK_INT(gbcli_output(&a, 1, &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(gb_dict_set(&a.opt, "keepout", "v.rsf", 0, &e), 0);
+        CHECK_INT(gbcli_output_named(&a, "keepout", &path, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "keepout='v.rsf' is also an input "
+                                       "or the output; ") != NULL);
+        gb_error_clear(&e);
+        gbcli_free(&a);
+
+        CHECK_INT(gbcli_parse(&a, gb_tool_find("math"), 3, y, &e), 0);
+        CHECK_NULL(gbcli_open_output_reads(&a, 1, reads, 2, &e));
+        CHECK(strstr(gb_error_msg(&e),
+                     "output 'v.rsf' is also an input; ") != NULL);
+        gb_error_clear(&e);
+        CHECK_INT(access("v.rsf", F_OK), -1);
+        gbcli_free(&a);
+    }
+
     /* a dash in the destination slot is the standard stream, not a
      * file named "-". this is what makes `tool a.rsf - | tool -` work. */
     {
@@ -351,6 +599,50 @@ int main(void)
 
         parse(&a, 5, v);
         CHECK_STR(output_of(&a, 1), "opt.rsf");
+        gbcli_free(&a);
+    }
+
+    /* and it says so: the positional it wins over is read by nothing,
+     * and one line on stderr names it, for a tool of one input, of
+     * none and of two, with -i counted. a tool of two inputs keeps
+     * both beside -o, the destination named again in its own place is
+     * no other file, and a negative pos_idx counts no inputs: nothing
+     * is said of those. the call is never refused for it. */
+    {
+        char *v[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
+        char *w[] = { "t", "-i", "in.rsf", "pos.rsf", "out=opt.rsf" };
+        char *x[] = { "t", "in.rsf", "f.rsf", "pos.rsf", "output=opt.rsf" };
+        char *y[] = { "t", "in.rsf", "f.rsf", "-o", "opt.rsf" };
+        char *z[] = { "t", "in.rsf", "opt.rsf", "-o", "opt.rsf" };
+        char  msg[512];
+
+        parse(&a, 5, v);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "-o or output=, and t reads one input\n");
+        gbcli_free(&a);
+        parse(&a, 5, w);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "out=, and t reads one input, named by -i or input=\n");
+        CHECK_STR(output_said(&a, 0, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "out=, and t reads no input\n");
+        gbcli_free(&a);
+        parse(&a, 5, x);
+        CHECK_STR(output_said(&a, 2, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "t: 'pos.rsf' is not read: the output is named by "
+                  "-o or output=, and t reads two inputs\n");
+        gbcli_free(&a);
+        parse(&a, 5, y);
+        CHECK_STR(output_said(&a, 2, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
+        CHECK_STR(output_said(&a, -1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
+        gbcli_free(&a);
+        parse(&a, 5, z);
+        CHECK_STR(output_said(&a, 1, msg, sizeof msg), "opt.rsf");
+        CHECK_STR(msg, "");
         gbcli_free(&a);
     }
 
@@ -798,6 +1090,90 @@ int main(void)
         for (i = 0; i < 3; i++) free(keep[i]);
     }
 
+    /* gb_copy_meta_moved (issue #367): to = {0, 3, 2} drops axis 1 and
+     * swaps axes 2 and 3. epoch<i> and coord<i> are renamed with their
+     * axis, coord_<name>_axis renumbered, the keys of the dropped axis
+     * left behind (coord_lon with its axis key), and a key on an axis
+     * past nto, one whose axis is no number and every other key stay
+     * as they were, in their order. the output is packed, so no
+     * GB_DATAPATH is needed. */
+    {
+        static const char *const want[][2] = {
+            { "coord3", "c2.rsf" }, { "epoch2", "2017-09-18T00:00:00Z" },
+            { "coord_lat", "lat.rsf" }, { "coord_lat_axis", "3" },
+            { "coord_bad_axis", "abc" }, { "epoch9", "x" },
+            { "note", "kept" },
+        };
+        char        dir[]  = "/tmp/gbt_movedXXXXXX";
+        char        hpath[64], bpath[64], opath[64];
+        const char *val;
+        int         to[3] = { 0, 3, 2 };
+        gb_layout   was   = gb_layout_get();
+        gb_file    *in, *out;
+        FILE       *fp;
+        int         k, nfree = 0;
+
+        CHECK_NOT_NULL(mkdtemp(dir));
+        snprintf(hpath, sizeof hpath, "%s/in.rsf", dir);
+        snprintf(bpath, sizeof bpath, "%s/in.rsf@", dir);
+        snprintf(opath, sizeof opath, "%s/out.rsf", dir);
+        fp = fopen(bpath, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            static const float zero[24];
+
+            CHECK_INT(fwrite(zero, sizeof zero[0], 24, fp), 24);
+            fclose(fp);
+        }
+        fp = fopen(hpath, "w");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            fprintf(fp, "epoch1=\"2017-01-01T00:00:00Z\"\ncoord2=\"c2.rsf\"\n"
+                    "epoch3=\"2017-09-18T00:00:00Z\"\ncoord_lat=\"lat.rsf\"\n"
+                    "coord_lat_axis=2\ncoord_lon=\"lon.rsf\"\n"
+                    "coord_lon_axis=1\ncoord_bad_axis=abc\nepoch9=x\n"
+                    "note=kept\nn1=2 n2=3 n3=4 esize=4\n"
+                    "data_format=\"native_float\" in=\"%s\"\n", bpath);
+            fclose(fp);
+        }
+        gb_layout_set(GB_LAYOUT_PACKED);
+        in  = gb_open_read(hpath, &e);
+        out = gb_open_write(opath, &e);
+        CHECK_NOT_NULL(in);
+        CHECK_NOT_NULL(out);
+        if (in != NULL && out != NULL) {
+            CHECK_INT(gb_copy_meta_moved(in, out, to, 3, NULL, &e), 0);
+            for (k = 0; k < gb_key_count(out); k++) {
+                const char *key = gb_key_at(out, k);
+
+                if (strcmp(key, "in") == 0 || strcmp(key, "esize") == 0 ||
+                    strcmp(key, "data_format") == 0 ||
+                    ((key[0] == 'n' || key[0] == 'd' || key[0] == 'o') &&
+                     key[1] >= '1' && key[1] <= '9' && key[2] == '\0'))
+                    continue;
+                if (nfree < (int)(sizeof want / sizeof want[0])) {
+                    CHECK_STR(key, want[nfree][0]);
+                    CHECK(gb_get_string(out, key, &val) &&
+                          strcmp(val, want[nfree][1]) == 0);
+                }
+                nfree++;
+            }
+            CHECK_INT(nfree, (int)(sizeof want / sizeof want[0]));
+            CHECK_INT(gb_get_string(out, "epoch1", &val), 0);
+            CHECK_INT(gb_get_string(out, "coord_lon", &val), 0);
+            CHECK_INT(gb_get_string(out, "coord_lon_axis", &val), 0);
+        }
+        gb_close(in, &e);
+        gb_discard(out);
+        gb_close(out, &e);
+        gb_layout_set(was);
+        gb_error_clear(&e);
+        unlink(hpath);
+        unlink(bpath);
+        unlink(opath);
+        rmdir(dir);
+    }
+
     /* a cpu-only tool carries no device declaration; the whole
      * registry is cpu-only until the first device-capable tool. */
     CHECK_NULL(gb_tool_find("window")->device);
@@ -842,6 +1218,36 @@ int main(void)
         CHECK_NOT_NULL(strstr(out,
             "{\"name\":\"side\",\"type\":\"enum\",\"default\":null,"
             "\"doc\":\"its old name\",\"alias\":\"offsets\"}"));
+    }
+
+    /* gb doc sets each line of a multi-line example under the first,
+     * past the prompt, and a line that continues a word mid-word at
+     * the margin, so the text pasted runs as the example does. */
+    {
+        char  out[16384];
+        int   saved;
+        size_t n;
+        FILE *tmp = tmpfile();
+
+        CHECK_NOT_NULL(tmp);
+        fflush(stdout);
+        saved = dup(fileno(stdout));
+        dup2(fileno(tmp), fileno(stdout));
+        gbcli_doc(&doc_tool);
+        fflush(stdout);
+        dup2(saved, fileno(stdout));
+        close(saved);
+        fseek(tmp, 0, SEEK_SET);
+        n = fread(out, 1, sizeof out - 1, tmp);
+        out[n] = '\0';
+        fclose(tmp);
+        CHECK_NOT_NULL(strstr(out,
+            "\n    $ gbspike n1=3 > a.rsf\n"
+            "      gbspike n1=4 \\\n"
+            "          k1=1,\\\n"
+            "2,3 |\n"
+            "      gbdisfil\n"
+            "    prints:   0:   1\n"));
     }
 
     /* every registered tool resolves to its own row, in codegen's

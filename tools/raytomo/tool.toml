@@ -87,7 +87,8 @@ python package (numpy only); the frequencies are independent and
 are inverted by as many worker processes as the task's cpus
 (OMP_NUM_THREADS, else the cpus the process may use), each holding
 the ray operator, with the same bytes at any count. The outputs are
-named files. Float data only.
+named files. Float or double curves; double curves give every
+output but hitsout= (a count) as double. pairs= does not decide.
 """
 
 references = [
@@ -101,24 +102,33 @@ references = [
 [[input]]
 name   = "curves.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named"
 
 [[example]]
 title   = "One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000"
-cmd     = "{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; {gb}spike n1=1 n2=1 mag=1000 d1=1 o1=1 | {gb}raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out=map.rsf 2>/dev/null && {gb}disfil map.rsf"
+cmd     = '''
+{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+{gb}spike n1=1 n2=1 mag=1000 d1=1 o1=1 |
+{gb}raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 \
+    out=map.rsf &&
+{gb}disfil map.rsf'''
 expect  = "0:          1000         1000"
 
 [[example]]
 title   = "The grid must be said"
-cmd     = "{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; {gb}spike n1=1 n2=1 mag=1000 | {gb}raytomo pairs=pairs.rsf out=map.rsf"
+cmd     = '''
+{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf
+{gb}spike n1=1 n2=1 mag=1000 |
+{gb}raytomo pairs=pairs.rsf out=map.rsf'''
 expect  = "raytomo: nx= must be given"
 refuses = true
 
 [[param]]
 name = "pairs"
 type = "string"
-doc  = "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; must be given"
+file = "in"
+doc  = "the pair geometry pickdisp wrote: float or double, n1 = 6, n2 = pairs; must be given"
 
 [[param]]
 name = "nx"
@@ -246,24 +256,29 @@ doc  = "a ceiling on the output velocity, m/s"
 [[param]]
 name = "slowout"
 type = "string"
+file = "out"
 doc  = "where to write the slowness map, s/m, the map's axes"
 
 [[param]]
 name = "hitsout"
 type = "string"
+file = "out"
 doc  = "where to write the rays per cell, the map's axes; a cell whose slowness was set to the reference holds -(1 + rays)"
 
 [[param]]
 name = "resout"
 type = "string"
+file = "out"
 doc  = "where to write the RMS traveltime residual per frequency: n1 = frequency, n2 = 2 (before, after)"
 
 [[param]]
 name = "epsout"
 type = "string"
+file = "out"
 doc  = "where to write the roughness weight used per frequency: n1 = frequency"
 
 [[param]]
 name = "lcurveout"
 type = "string"
+file = "out"
 doc  = "epsmode=lcurve: where to write the curves: n1 = 2 (log10 misfit, log10 roughness), n2 = neps, n3 = frequency"

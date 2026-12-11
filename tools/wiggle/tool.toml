@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -25,7 +25,9 @@ quantile, and xcur= says how many trace spacings a clipped
 amplitude swings; skip= draws every skip-th trace when there are
 too many to see. The picture file is the product, named by out=
 (or the last positional) and written by its extension: .png,
-.pdf, or .svg. Length-1 axes are dropped; a cube with more than
+.pdf, or .svg. pack= and binary= stay among the universal options
+and are ignored here: they place an rsf binary, and the picture is
+the one file written. Length-1 axes are dropped; a cube with more than
 two live axes is refused (window it down first). Needs a python3
 with numpy and matplotlib on PATH; no tool ever opens a window.
 """
@@ -50,6 +52,7 @@ refuses = true
 [[param]]
 name = "out"
 type = "string"
+file = "out"
 doc  = "the picture file; the extension picks the format (.png, .pdf, .svg)"
 
 [[param]]

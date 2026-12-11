@@ -33,6 +33,15 @@ from ..io import rsf                                          # noqa: E402
 
 FORMATS = ('.png', '.pdf', '.svg')
 
+## what makes a picture the same bytes each time it is drawn, as a png
+## already is: a pdf and an svg are stamped with the time they were
+## written unless told otherwise, and an svg names its paths and clips
+## with ids salted at random unless given a salt. without this a
+## figure written as either differs on every run, and gb repro
+## reports it so.
+STABLE_META = {'.pdf': {'CreationDate': None}, '.svg': {'Date': None}}
+SVG_SALT    = 'gb-plot'
+
 BOOL_PARAMS  = {'fill'}
 VALUE_PARAMS = {'out', 'clip', 'cmap', 'title', 'xcur', 'skip',
                 'width', 'height', 'dpi'}
@@ -42,12 +51,14 @@ def fail(msg):
     raise rsf.RsfError(msg)
 
 
-def parse_args(argv):
+def parse_args(argv, tool=None):
     '''the C front end's grammar, bound once for every python tool
     (gabbro.cliargs); an unknown option is refused here too, since
-    this module also runs on its own.'''
+    this module also runs on its own. tool is the drawing's name
+    (grey, wiggle, graph), by which the files its parameters name
+    are held to the same-file rule.'''
     return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
-                              fail=fail, doc=__doc__)
+                              fail=fail, doc=__doc__, tool=tool)
 
 
 def truthy(val, name):
@@ -71,7 +82,7 @@ def _open_input(name, scratch):
 def main(argv):
     tool = argv[0]
     try:
-        opt, pos = parse_args(argv[1:])
+        opt, pos = parse_args(argv[1:], tool)
         files = [opt.get('input')] if opt.get('input') else []
         files += pos
         out = opt.get('out', opt.get('output'))
@@ -114,15 +125,18 @@ def main(argv):
             height = float(opt.get('height', 6.0))   # [in]
             fig.set_size_inches(width, height)
             fig.tight_layout()
-            fig.savefig(out, dpi=int(opt.get('dpi', 150)))
+            import matplotlib
+            with matplotlib.rc_context({'svg.hashsalt': SVG_SALT}):
+                fig.savefig(out, dpi=int(opt.get('dpi', 150)),
+                            metadata=STABLE_META.get(suffix))
         if truthy(opt.get('verbose', 'n'), 'verbose'):
             print(f'{tool}: wrote {out}', file=sys.stderr)
         return 0
     except rsf.RsfError as exc:
         print(f'{tool}: {exc}', file=sys.stderr)
         return 1
-    except FileNotFoundError as exc:
-        print(f'{tool}: {exc.filename}: no such file', file=sys.stderr)
+    except OSError as exc:
+        print(f'{tool}: {cliargs.os_line(exc)}', file=sys.stderr)
         return 1
     except ValueError as exc:
         print(f'{tool}: {exc}', file=sys.stderr)
