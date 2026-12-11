@@ -543,6 +543,13 @@ def test_settings(tmp, base):
            for ln in open(d / 'pml10' / 'DATA' / 'Par_file')
            if ln.split('=', 1)[0].strip() == 'NELEM_PML_THICKNESS']
     check(nel == ['10'], f'pml_elems = 10.0 written as {nel}')
+    ## a whole seismos_every given as a float is written as an integer
+    ## (it was written as 500.0 into NTSTEP_BETWEEN_OUTPUT_SEISMOS, #214),
+    ## with the control that the integer gives the same
+    for v in (500.0, np.float64(500.0), 500):
+        deck_of(d, out='seis', sett=settings(seismos_every=v))
+        got = sf.read_par(d / 'seis' / 'DATA' / 'Par_file')['NTSTEP_BETWEEN_OUTPUT_SEISMOS']
+        check(got == '500', f'seismos_every = {v!r} written as {got}')
     rows = [float(r) for r in json.loads((base / 'deck' / 'deck.json').read_text())['rows']]
     deck_of(d, out='same', sett=settings(nt=float(NT), rows=rows, zbot=(NZ - 1) * DZ,
                                          ppw_refuse=0.0, aspect_refuse=inf, msub_refuse=inf))

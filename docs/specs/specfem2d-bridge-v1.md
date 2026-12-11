@@ -243,6 +243,15 @@ built without a word with `ppw_warn` a NaN, and the same for the
 NaN limit is refused as above, naming it. No deck that built with
 numbers for its limits changes.
 
+**Changed 2026-12-11 15:46 MST (issue #214).** `seismos_every` is a
+count of solver steps, written into `NTSTEP_BETWEEN_OUTPUT_SEISMOS`,
+an integer key: a whole one given as a float (`500.0`, or numpy's
+`float64(500.0)`) was written `500.0`. It is written as the integer
+`500`, as `pml_elems` is. A fraction is still cut by the clamp to a
+multiple of the solver steps per output sample (`500.5` gives `500`),
+now written as an integer too. A deck given an integer, or the
+default, is unchanged.
+
 **Changed 2026-12-01 10:48 MST (issue #149).** These ended in an
 error of python's own or in a wrong file: `hx = 0`, a zero or
 infinite `courant` and a wavelet with $d_1 = 0$ and no `fpeak` in a
@@ -430,7 +439,8 @@ that is not finite in each model field, the interfaces, the source,
 the receivers and the wavelet, refused naming the file and the place,
 with the control that the same sample set to its own value builds the
 same deck; `Settings` values that cannot work, a NaN check limit
-among them, each refused naming the value, with the controls that values at the edge of what
+among them, each refused naming the value, and a whole `pml_elems`
+or `seismos_every` given as a float written as an integer, with the controls that values at the edge of what
 works build; the
 resolution guard's warning, refusal, override and its byte-identical
 `DATA/` on a good deck; a sea floor with relief, refused on its tallest elements

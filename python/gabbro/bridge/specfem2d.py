@@ -1380,7 +1380,8 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
                                 dt_bind={'layer': k_dt, 'h': min(hx, hz[k_dt]),
                                          'vmax': vmax[k_dt]})
     t0      = 1.5 / fpeak
-    seis    = max(m, (min(nstep, s.seismos_every) // m) * m)
+    ## a count of solver steps, written as an integer however it is given (#214)
+    seis    = int(max(m, (min(nstep, s.seismos_every) // m) * m))
 
     ## ---- stations (x unchanged; depth to z_sem)
     rec_xz = np.asarray(rec_xz, float).reshape(-1, 2)
