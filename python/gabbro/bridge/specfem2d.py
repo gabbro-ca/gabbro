@@ -1120,8 +1120,8 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             new = _refusals(layers, rows, pml_elems, hx, zbot, cg, fpeak, dt, s)
             if new and not _refusals(layers, thin, pml_elems, hx, zbot, cg, fpeak, dt, s):
                 log(f'warning, rows: rows={rows}, one per hx of each layer\'s largest '
-                    f'thickness, would be refused ({new[0]}); the deck is built with '
-                    f'rows={thin}, one per hx of its smallest thickness, which are '
+                    f'thickness, would be refused by the guard ({new[0]}); the deck is built '
+                    f'with rows={thin}, one per hx of its smallest thickness, which are '
                     f'not. Settings.rows chooses them by hand')
                 rows = thin
     rows = [int(r) for r in rows]
