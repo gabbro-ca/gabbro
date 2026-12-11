@@ -661,10 +661,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-the-examples-and-the-documentation-gate" class="md-nav__link">
+  <a href="#run-the-examples-and-the-documentation-check" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run the examples and the documentation gate
+        Run the examples and the documentation check
       
     </span>
   </a>
@@ -1078,6 +1078,34 @@
     
   
     Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
   
 
     
@@ -2033,10 +2061,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-the-examples-and-the-documentation-gate" class="md-nav__link">
+  <a href="#run-the-examples-and-the-documentation-check" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run the examples and the documentation gate
+        Run the examples and the documentation check
       
     </span>
   </a>
@@ -2106,21 +2134,20 @@
 
 
 <h1 id="tutorial-4-write-your-first-tool">Tutorial 4: write your first tool<a class="headerlink" href="#tutorial-4-write-your-first-tool" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 13:02 MST</p>
+<p>Updated 2026-12-11 12:03 MST</p>
 <p>In this tutorial we add a tool to the toolbox: <code>runsum</code>, a running sum
 along axis 1 that starts again on every trace. We write its
 <code>tool.toml</code>, the one file every piece of its documentation and
 interface is generated from, then its C source, run the generator,
 build, run the examples the manual promises, pass the documentation
-gate, and hold the tool to an independent numpy reference. Axis
+check, and hold the tool to an independent numpy reference. Axis
 ordering appears here a second time, from the C side: the loop order
 that matches axis 1 varying fastest. It takes about forty-five minutes.</p>
 <p>The rules for a contribution are in <code>CONTRIBUTING.md</code> (sect. 3, how
-to add a tool) and <code>CLEANROOM.md</code>, and both bind; this tutorial walks
-through them once with a real tool. Every block marked as run below is
-executed in ci by <code>tests/docs/run_tutorials.py</code>, in a throwaway copy
-of the checkout so the real tree never gains the tool, and every
-output shown is pasted from a real run.</p>
+to add a tool) and <code>CLEANROOM.md</code>; this tutorial follows them once
+with a real tool. Every command on this page is run by the project's
+tests, in a throwaway copy of the checkout so the real tree never
+gains the tool, and every output shown is pasted from a real run.</p>
 <!-- session: tree-copy -->
 
 <h2 id="before-we-start">Before we start<a class="headerlink" href="#before-we-start" title="Permanent link">&para;</a></h2>
@@ -2389,15 +2416,13 @@ A python file's purpose is read from the first sentence of its
 docstring instead, and a comment line above the docstring stays as
 written, unless it is that same sentence, which then goes.
 The attribution names us, the author of a new file, from git's
-<code>user.name</code> (or <code>--author</code>), in the form the maintainer's ruling of
-2026-09-04 gives every file (<code>scripts/gbheader.py</code>); a file that
-already has a header keeps its author. The months are not ours to
-choose: they come from git history, which is why <code>make headers</code> (the
+<code>user.name</code> (or <code>--author</code>); a file that already has a header keeps
+its author. The months come from git history, and <code>make headers</code> (the
 whole tree) and the pre-commit hook keep them true. The line that is
-ours to write is the last:
-<code>Provenance: original work.</code>, which the stamp writes for a new file
-and keeps as we leave it afterwards. For a tool derived from a paper
-we would add <code>Algorithm:</code> with the citation under it.</p>
+ours to write is the last, <code>Provenance: original work.</code>, which the
+stamp writes for a new file and keeps as we leave it afterwards. For
+a tool derived from a paper we would add <code>Algorithm:</code> with the
+citation under it.</p>
 <h2 id="generate">Generate<a class="headerlink" href="#generate" title="Permanent link">&para;</a></h2>
 <p><code>scripts/codegen.py</code> turns every <code>tool.toml</code> into the registry the C
 code parses against (<code>src/cli/tools.c</code>, <code>tools_decl.h</code>), the build
@@ -2422,10 +2447,9 @@ ok: generated files are current (91 tools, 9 universal params).
 <!-- expect: wrote docs/tools/runsum.md -->
 <!-- expect: ok: generated files are current -->
 
-<p>The generated files are committed with the tool, so the build stays
-a C compiler and make and nothing else; python is needed only to
-change an interface. <code>--check</code> is what ci runs, and it fails if a
-committed generated file differs from what the <code>tool.toml</code> files say.</p>
+<p>The generated files are committed with the tool, so building needs
+no python. <code>--check</code> fails if a committed generated file differs from
+what the <code>tool.toml</code> files say.</p>
 <h2 id="build">Build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h2>
 <p>We build as always, with a bounded job count (a bare <code>-j</code> can exhaust
 memory). The new declarations reach every tool, so the whole tree
@@ -2458,11 +2482,11 @@ parameters:
 </code></pre></div>
 <p>The manual is the <code>tool.toml</code>, rendered; we wrote none of it twice.
 <code>gbrunsum</code> is a link to the one <code>gb</code> binary, like every other tool.</p>
-<h2 id="run-the-examples-and-the-documentation-gate">Run the examples and the documentation gate<a class="headerlink" href="#run-the-examples-and-the-documentation-gate" title="Permanent link">&para;</a></h2>
+<h2 id="run-the-examples-and-the-documentation-check">Run the examples and the documentation check<a class="headerlink" href="#run-the-examples-and-the-documentation-check" title="Permanent link">&para;</a></h2>
 <p><code>scripts/test_examples.py</code> runs each <code>[[example]]</code> in a fresh
 directory with the built tools first on <code>PATH</code> and requires its
-<code>expect</code> as a whole line of its output; <code>scripts/check_docs.py</code> is the
-coverage gate every tool must pass:</p>
+<code>expect</code> as a whole line of its output; <code>scripts/check_docs.py</code>
+checks that every tool is documented in full:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>scripts/test_examples.py<span class="w"> </span>--build<span class="w"> </span>build-make<span class="w"> </span>--tool<span class="w"> </span>runsum
 python3<span class="w"> </span>scripts/check_docs.py
@@ -2495,11 +2519,9 @@ part of each sample:</p>
 <div class="language-text highlight"><pre><span></span><code>runsum: float data only; complex data is not taken, and gbdd type=float would keep only the real part
 </code></pre></div>
 <h2 id="the-test-suite-counts-the-tools">The test suite counts the tools<a class="headerlink" href="#the-test-suite-counts-the-tools" title="Permanent link">&para;</a></h2>
-<p><code>make test</code> holds the registry to itself: the C test finds every tool
-the registry lists, and nothing else, and the smoke test counts the
-lines of <code>gb list</code> against the tool list codegen wrote. Both counts
-come from the registry, so a new tool moves them with no edit, and
-the suite passes with ours in it:</p>
+<p><code>make test</code> takes its counts of the tools from the registry codegen
+wrote, so a new tool needs no edit there, and the suite passes with
+ours in it:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>make<span class="w"> </span>-s<span class="w"> </span><span class="nb">test</span><span class="w"> </span><span class="nv">WERROR</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span>
 </code></pre></div>
@@ -2576,7 +2598,7 @@ the reference test added to
 missing, that is the commit series <code>CONTRIBUTING.md</code> sect. 3
 describes, and its PR checklist (sign-off, headers, the declaration
 about prior exposure) applies from there.</p>
-<p>One thing to know before running the project's gate in this
+<p>One thing to know before running the project's checks in this
 checkout: while <code>runsum</code> is in the tree, <code>make tutorials</code>, and so
 <code>make check</code>, fails at this tutorial's own generator block, which
 expects to add the tool and finds it there.
@@ -2584,8 +2606,9 @@ expects to add the tool and finds it there.
 tree again.</p>
 <ul>
 <li><code>docs/guide/writing-a-tool.md</code> goes on from here: a tool for our
-  own use without the gates, one kept outside the checkout, a second
-  input or output, and a tool whose work is done in python.</li>
+  own use without the checks a merge asks for, one kept outside the
+  checkout, a second input or output, and a tool whose work is done
+  in python.</li>
 <li>
 <p><code>docs/api/cli.md</code> lists the calls a tool is written with
   (<code>gbcli_parse</code>, <code>gbcli_int</code>, <code>gbcli_open_output</code>, <code>gb_copy_meta</code>
@@ -2611,7 +2634,7 @@ tree again.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

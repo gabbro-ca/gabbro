@@ -391,34 +391,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-file-format" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The file format
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="The file format">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#where-are-my-binaries-and-what-is-orphaned" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Where are my binaries, and what is orphaned
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#a-first-pipeline" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -469,10 +441,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#six-words-the-engine-uses" class="md-nav__link">
+  <a href="#from-python" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Six words the engine uses
+        From python
       
     </span>
   </a>
@@ -480,10 +452,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#from-python" class="md-nav__link">
+  <a href="#six-words-the-engine-uses" class="md-nav__link">
     <span class="md-ellipsis">
       
-        From python
+        Six words the engine uses
       
     </span>
   </a>
@@ -502,10 +474,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#when-something-refuses" class="md-nav__link">
+  <a href="#where-next" class="md-nav__link">
     <span class="md-ellipsis">
       
-        When something refuses
+        Where next
       
     </span>
   </a>
@@ -1066,6 +1038,34 @@
     
   
     Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
   
 
     
@@ -1944,34 +1944,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-file-format" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The file format
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="The file format">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#where-are-my-binaries-and-what-is-orphaned" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Where are my binaries, and what is orphaned
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#a-first-pipeline" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2022,10 +1994,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#six-words-the-engine-uses" class="md-nav__link">
+  <a href="#from-python" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Six words the engine uses
+        From python
       
     </span>
   </a>
@@ -2033,10 +2005,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#from-python" class="md-nav__link">
+  <a href="#six-words-the-engine-uses" class="md-nav__link">
     <span class="md-ellipsis">
       
-        From python
+        Six words the engine uses
       
     </span>
   </a>
@@ -2055,10 +2027,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#when-something-refuses" class="md-nav__link">
+  <a href="#where-next" class="md-nav__link">
     <span class="md-ellipsis">
       
-        When something refuses
+        Where next
       
     </span>
   </a>
@@ -2084,22 +2056,27 @@
 
 
 <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 08:08 MST</p>
-<p>How to build the tools, run a pipeline, look inside a file, and
-reach the same machinery from python.
-Coming from Madagascar, also read <code>m8r-differences.md</code>.
-The migration guide, <code>migrating/from-madagascar.md</code>, maps the tool names and walks one of our flows.
-After it, the tutorials (<code>tutorials/README.md</code>) and the guide (<code>guide/README.md</code>) go further, and the examples (<code>../examples/README.md</code>) are flows that each check their own answer, the first a shot gather windowed, filtered and plotted.</p>
+<p>Updated 2026-12-11 12:03 MST</p>
+<p>A quick start: we build the tools, run a pipeline and draw it, learn
+the grammar and how to find a tool, and run a first flow. It needs a
+C99 compiler and make, and for the pictures a python 3.11 or newer.
+Coming from Madagascar, the
+<a href="../migrating/from-madagascar/">migration guide</a> maps the tool names
+and walks one of our flows, and
+<a href="../m8r-differences/">where the tools differ</a> lists the parameters and
+defaults that changed. <a href="#where-next">Where next</a>, at the end, says
+where to go after this page.</p>
 <h2 id="build">Build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h2>
-<p>A C99 compiler and make are the only requirements:</p>
+<p>From the root of a clone (<a href="../install/">Install</a> has the <code>git clone</code>
+line):</p>
 <div class="language-sh highlight"><pre><span></span><code>make<span class="w">                            </span><span class="c1"># everything is built in build-make/</span>
 make<span class="w"> </span><span class="nb">test</span><span class="w">                       </span><span class="c1"># optional: the suite that needs nothing else</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span>
 </code></pre></div>
-<p>That is the build: <code>gb list</code> now names every tool. <code>make test</code> is the
-C and shell suite. The python package, which the flows and
-<code>import gabbro</code> use, needs python 3.11 or newer; install it in a
-venv. This is the one install block; the examples page and the
+<p>That is the build: <code>gb list</code> now names every tool. The pictures and
+<code>import gabbro</code> in a script of our own need the python package, with
+python 3.11 or newer, in a venv; the flow verbs need only a stock
+<code>python3</code>. This is the one install block; the examples page and the
 tutorials point here:</p>
 <div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w">                   </span><span class="c1"># a python of its own (3.11 or newer),</span>
 .<span class="w"> </span>.venv/bin/activate<span class="w">                    </span><span class="c1"># used from here on</span>
@@ -2110,332 +2087,91 @@ python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </s
 (3.9), the last line fails; make the venv with a newer one by name,
 <code>python3.11 -m venv .venv</code>, or after loading the site's python
 module.</p>
-<p><code>make check</code> is the gate the project is judged by, and a contributor's
-step, not a user's: it runs <code>make test</code> and then every python suite ci
-runs (the numpy reference suite, the wrappers, the examples, the
-format crosscheck, and the flow engine's suites), each also a target
-of its own. It needs the venv above and two extras more
-(<code>python3 -m pip install -e ".[test,zarr,plot]"</code>), so it comes after
-that block, and it takes several minutes (<code>../CONTRIBUTING.md</code>,
-sect. 4). The python suites are plain runners
-that print a summary and exit nonzero on a failure; pytest collects
-nothing from them, by design.</p>
-<p>There is one binary, <code>gb</code>; <code>gbwindow</code>, <code>gbspike</code>, and the rest are
-links to it, so <code>gb window</code> and <code>gbwindow</code> are the same thing.
-(CMake works too, <code>cmake -B build &amp;&amp; cmake --build build</code>, which
-puts <code>gb</code> and its links in <code>build/src/cli</code>, and ci builds both ways;
-make is the shorter path.)</p>
-<p>To use it from anywhere, install it and put one directory on PATH:</p>
-<div class="language-sh highlight"><pre><span></span><code>make<span class="w"> </span>install<span class="w"> </span><span class="nv">PREFIX</span><span class="o">=</span><span class="nv">$HOME</span>/.local<span class="w">    </span><span class="c1"># or cmake --install build --prefix ...</span>
-</code></pre></div>
-<p>An install over an older one takes away the link of a tool removed
-or renamed since, and leaves alone a link to any other launcher.
-<code>make uninstall PREFIX=$HOME/.local</code> (the same <code>PREFIX</code> and <code>DESTDIR</code>
-as the install) takes out what the install placed and nothing else:
-<code>gb</code> and every link to it, <code>lib/gabbro</code>, the completion file
-<code>share/bash-completion/completions/gb</code>, this version's modulefile,
-<code>include/gb</code>, <code>lib/libgb.a</code> and <code>share/doc/gabbro</code>. After a cmake
-install, <code>xargs rm -f &lt; build/install_manifest.txt</code> does the same.</p>
-<p>Either one places <code>gb</code> and a link per tool (<code>gb list | wc -l</code> counts
-them) in <code>$PREFIX/bin</code>, the python package in
-<code>$PREFIX/lib/gabbro/python</code>, where the launcher looks for it on its
-own, the bash completion, the libgb headers and archive
-under <code>include/gb</code> and <code>lib</code> for a C consumer, and the licence texts
-under <code>share/doc/gabbro</code>. The cmake install also places the shared
-libgb in <code>lib</code> (<code>libgb.so</code> with its versioned names, or
-<code>libgb.dylib</code> on macOS), which nothing in the install uses: a C
-program of our own linked with <code>-lgb</code> against a cmake install takes
-it before the archive and needs it found when it runs, where against
-a make install it takes the archive. Nothing needs sourcing: PATH is
-the whole environment, so <code>gb run</code> works from any directory. The
-install also writes <code>$PREFIX/share/modulefiles/gabbro/&lt;version&gt;</code> for
-sites that use environment modules (<code>module use
-$PREFIX/share/modulefiles</code>, then <code>module load gabbro</code>); it prepends
-<code>bin</code> to PATH and nothing else, so it works beside a Madagascar module
-without touching it. For <code>import gabbro</code> in a script of our own, the
-venv block under Build does it (pure python, numpy only before the
-extras); <code>make install</code> alone does not.</p>
+<p>To use the tools from any shell, <code>make install PREFIX=$HOME/.local</code>
+puts <code>gb</code> and its links in <code>$HOME/.local/bin</code>;
+<a href="../guide/setup-details/#installing-for-every-shell">the setup in detail</a>
+says what else it places.</p>
 <p>One setting completes the setup: where binaries go.</p>
 <div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">GB_DATAPATH</span><span class="o">=</span>/scratch/<span class="nv">$USER</span>/gabbro<span class="w">    </span><span class="c1"># a directory of our own,</span>
 <span class="w">                                            </span><span class="c1"># gabbro's alone</span>
 <span class="c1"># a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead</span>
 </code></pre></div>
-<p><code>/scratch/$USER/gabbro</code> (or the site's spelling of a per-user
-scratch) is the preferred choice on a cluster. A laptop has no
-<code>/scratch</code>, and a tool pointed there stops with <code>cannot create
-directory '/scratch'</code>; any directory of our own does instead, and
-<code>$HOME/gabbro-data</code> is the one these pages use. The tools make the
-directory the first time they write to it. A root shared between
-users, or Madagascar's <code>DATAPATH</code> root itself, puts other people's files and
-other tools' files in <code>gb orphans</code>' scan, under permissions we may
-not hold. Without <code>GB_DATAPATH</code>, a named output is refused until it
-is set or a packed file is asked for.</p>
-<p>New here? The rules that keep data findable, in one place:</p>
-<ul>
-<li><strong><code>GB_DATAPATH</code> is a directory of our own, on scratch, holding
-  gabbro binaries and nothing else.</strong> Set it once in the shell
-  startup. It is the only variable gabbro reads for placement;
-  Madagascar's <code>DATAPATH</code> is ignored. Then <code>du -sh</code> on it is our
-  footprint, <code>gb orphans</code> sees only gabbro's files, and removing it
-  loses only bytes a flow can regenerate, with one exception: raw
-  data written split has its binary there too, and no flow makes raw
-  data again (the last rule below).</li>
-<li><strong>Work in home or a project directory, never inside
-  <code>GB_DATAPATH</code> or any scratch.</strong> Scripts, flow files, and
-  headers stay on backed-up storage; only the large binaries go to
-  scratch, and gabbro puts them there itself. Writing a header
-  inside <code>GB_DATAPATH</code> prints a loud caution.</li>
-<li><strong>Every binary is written at a path that spells out where its header
-  is</strong>: <code>$GB_DATAPATH/myhome/&lt;path under home&gt;/name@</code>, or
-  <code>$GB_DATAPATH/&lt;absolute path&gt;/name@</code> elsewhere (a top-level <code>myhome</code>,
-  <code>myhome_</code> and so on there takes one underscore more). No random names.
-  <code>gbin name.rsf</code> shows it; <code>gb orphans</code> lists the ones whose header
-  is gone.</li>
-<li><strong>A file that must travel, or still be there after a scratch purge: <code>pack=y</code>.</strong>
-  One self-contained file. Raw data is such a file: a redirect with
-  <code>GB_DATAPATH</code> set writes it split, its binary on scratch, and
-  nothing regenerates it once a purge takes that binary. Write raw
-  data with <code>pack=y</code>, or keep it where nothing is purged. After a
-  purge, <code>gb orphans --headers DIR</code> lists every split header under
-  <code>DIR</code> whose binary is gone. A flow whose raw data lost its binary
-  still passes while the tasks that read it are up to date, since
-  nothing needs the raw data then: <code>gb plan</code>, <code>gb run</code> and
-  <code>gb status</code> say what they said before, and add one line on stderr
-  that names the inputs and begins
-  <code>note: the binary of 2 raw input(s) is gone</code>. It means that those
-  tasks cannot be rebuilt. Once one of them would run (its
-  parameters, its tool or its output changed),
-  <code>gb plan</code> and <code>gb run</code> stop before anything runs, naming the task,
-  the header and its binary, and the outputs already made stay as
-  they are until the raw data is fetched again or the binary is put
-  back.</li>
-</ul>
-<h2 id="the-file-format">The file format<a class="headerlink" href="#the-file-format" title="Permanent link">&para;</a></h2>
-<p>An <code>.rsf</code> file is a small text header describing a hypercube: axis
-lengths <code>n1= n2= ...</code> (axis 1 varies fastest), sampling <code>d#=</code>,
-origins <code>o#=</code>, labels, and a <code>data_format</code>. The samples themselves
-are the binary, and the header's <code>in=</code> says where it is: inline
-after the header (<code>in="stdin"</code>, a packed file), or a separate file
-named <code>&lt;name&gt;@</code>. A reader follows <code>in=</code> and nothing else, so every
-layout below reads back with gabbro and with Madagascar alike. Data
-of our own in another format (SEG-Y, SU, SAC, or one gabbro does not
-read) comes in by the routes of <code>guide/formats.md</code>.</p>
-<p>Where a writer puts the binary is one rule, shared by every tool,
-by <code>rsf.create</code> in python, and by the flow engine:</p>
-<table>
-<thead>
-<tr>
-<th>output</th>
-<th><code>pack=</code></th>
-<th><code>GB_DATAPATH</code></th>
-<th>result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>a pipe</td>
-<td>ignored</td>
-<td>ignored</td>
-<td>packed, always</td>
-</tr>
-<tr>
-<td>a terminal</td>
-<td>ignored</td>
-<td>ignored</td>
-<td>the header alone; the binary is held back and counted</td>
-</tr>
-<tr>
-<td>a device or a named pipe given by name (<code>out=/dev/null</code>)</td>
-<td>ignored</td>
-<td>ignored</td>
-<td>packed; a run that fails leaves it where it is</td>
-</tr>
-<tr>
-<td>named file or redirect</td>
-<td><code>y</code></td>
-<td>ignored</td>
-<td>packed</td>
-</tr>
-<tr>
-<td>named file or redirect</td>
-<td>unset or <code>n</code></td>
-<td>set</td>
-<td>header there, binary in the mirror</td>
-</tr>
-<tr>
-<td>named file or redirect</td>
-<td>unset or <code>n</code></td>
-<td>unset</td>
-<td>refused, naming <code>GB_DATAPATH</code> and <code>pack=y</code></td>
-</tr>
-<tr>
-<td>named file or redirect</td>
-<td>any, with <code>binary=beside</code></td>
-<td>ignored</td>
-<td><code>&lt;name&gt;@</code> next to the header, with a warning</td>
-</tr>
-</tbody>
-</table>
-<p>A pipe has nothing to name a binary by, so it packs; that is what
-makes the pipelines below work, and it is why a gabbro pipeline
-never litters scratch with <code>sfwindow349tgiuj5g</code>-style leftovers. A
-shell redirect (<code>&gt; out.rsf</code>) has a file behind it and is treated as
-the named output it is.</p>
-<p>A terminal cannot keep a binary as data, and bytes that are not text
-can leave it in another character set. So a tool whose output goes to
-the screen, because the redirect was left off or a pipeline ends
-without one, writes the header alone and holds the binary back. It
-says so in one line on stderr that counts the bytes, and exits 0:</p>
-<div class="language-text highlight"><pre><span></span><code>spike: the output is a terminal, so the header alone is written and 400000 bytes of binary are held back: redirect it (&gt; out.rsf) or name the output (out=out.rsf) to keep them
-</code></pre></div>
-<p>Nothing of the binary was kept, so the command is run again with the
-redirect or with <code>out=</code>; a pipeline can also end with <code>gbin</code>, <code>gbattr</code>
-or <code>gbdisfil</code>, which print text. An ascii output (<code>gbdd form=ascii</code>)
-is text, and a terminal still receives all of it. <code>rsf.create</code> in
-python does the same for a path that is a terminal, such as
-<code>/dev/stdout</code> at a prompt: the header alone, the count in the
-writer's <code>held</code>, and an <code>RsfLayoutWarning</code> that states it.
-On the input side a tool given parameters and no input, with a
-terminal for its standard input, says so in one line
-(<code>window: no input is named and the standard input is a terminal:
-name an rsf file or pipe one in, or type it here</code>) and then reads
-the terminal, as a tool with a pipe reads the pipe.</p>
-<p>Under <code>GB_DATAPATH</code> the binary's path mirrors the header's own
-location (<code>myhome/&lt;path under home&gt;/name@</code>, or the absolute directory
-elsewhere; home is the passwd entry and a symlinked spelling resolves
-to where the header really is), so a binary names its header, two
-headers with one name in two places never share, and the mapping
-runs backwards exactly, which is what <code>gb orphans</code> relies on. Outside
-the home, a top-level <code>myhome</code>, <code>myhome_</code> and so on takes one
-underscore more, so it never meets the home's place. The
-header records the absolute binary path in <code>in=</code>. A header written
-inside <code>GB_DATAPATH</code> itself earns a loud caution on stderr: binaries
-live there, work does not. A binary is created by its own name and
-never through a symbolic link: one found at the binary's path, or in
-place of a directory of the mirror, is refused by name and nothing
-is written, so <code>GB_DATAPATH</code> should be a directory no other user can
-write to. <code>docs/guide/data-model.md</code> (Where the
-binary lives) walks the three layouts with real files and shows an
-orphan being found; ADR 0013 is the reasoning.</p>
-<h3 id="where-are-my-binaries-and-what-is-orphaned">Where are my binaries, and what is orphaned<a class="headerlink" href="#where-are-my-binaries-and-what-is-orphaned" title="Permanent link">&para;</a></h3>
-<p>The rules above are what the layout exists for. When things are out
-of whack, three tools answer three questions, and none of them needs
-a flow file:</p>
-<ul>
-<li><code>gbin x.rsf</code> says where one file's binary is (<code>in=</code>).</li>
-<li><code>gb orphans</code> walks <code>GB_DATAPATH</code>, inverts every binary to the
-  header it belongs to, and lists the ones whose header is gone or
-  now points elsewhere, with sizes; <code>gb orphans --remove</code> first
-  reads every header under the current directory for its <code>in=</code>,
-  keeps any binary one of them names (a header moved to another
-  directory still reads its binary), and lists what would go;
-  <code>gb orphans --remove --yes</code> deletes that and nothing else.</li>
-<li>After a project is moved (<code>mv proj proj_moved</code>) its headers still
-  read their binaries, and <code>gb orphans --remove</code> keeps those only
-  if it reads the headers: it reads the ones under the current
-  directory and no others. Run it from a directory that holds the
-  moved project, or name the project with <code>--read DIR</code>, once per
-  directory, as in <code>gb orphans --remove --read ~/proj_moved</code>. The
-  listing names every directory it read, and where it lists a
-  binary to go it says that a header moved outside them still
-  needs its binary; when a project was moved to a place the
-  listing does not name, add <code>--read</code> for it before <code>--yes</code>.</li>
-<li><code>gb orphans --headers DIR</code> asks the reverse question, the one a
-  scratch purge raises: it walks <code>DIR</code> for split headers and lists
-  those whose binary is missing, ignores packed files, and exits 1
-  if it finds any, 0 if it finds none. It needs no <code>GB_DATAPATH</code>
-  and removes nothing; a header it lists is regenerated by its flow,
-  or by hand if it was made at the prompt. Raw data it lists has
-  nothing to be regenerated from, and is fetched again from where it
-  came.</li>
-<li><code>gb lineage x.rsf</code> says how a file was made, from its provenance
-  sidecars.</li>
-</ul>
-<p><code>binary=beside</code> is the rare escape for a header and binary that
-must be side by side; a packed file is the better answer whenever
-the two travel together, and the tool says so on stderr.</p>
+<p>We set it once, in the shell's startup file. A pipe, and a file
+written with <code>pack=y</code>, is one self-contained file; a named output or
+a redirect puts its header where we name it and its binary under
+<code>GB_DATAPATH</code>, which the tools create the first time they write.
+Madagascar's <code>DATAPATH</code> is not read.
+<a href="../guide/setup-details/#where-binaries-go">Where binaries go</a> has the
+rules, and what to do when a binary goes missing.</p>
 <h2 id="a-first-pipeline">A first pipeline<a class="headerlink" href="#a-first-pipeline" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span class="c1"># needs GB_DATAPATH, set above: a redirect is a named output</span>
+<p>We work in a directory of our own, not in the checkout:</p>
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-first<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-first
 gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>spikes.rsf
 gbin<span class="w"> </span>spikes.rsf<span class="w">                 </span><span class="c1"># describe: shape, sampling, size</span>
 gbwindow<span class="w"> </span><span class="nv">f1</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">400</span><span class="w"> </span><span class="nv">j2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&lt;<span class="w"> </span>spikes.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbsmooth<span class="w"> </span><span class="nv">rect1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span>&gt;<span class="w"> </span>smooth.rsf
 gbattr<span class="w"> </span>smooth.rsf<span class="w">               </span><span class="c1"># statistics over the values</span>
 gbwindow<span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">f1</span><span class="o">=</span><span class="m">196</span><span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">8</span><span class="w"> </span>&lt;<span class="w"> </span>smooth.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil<span class="w">   </span><span class="c1"># eight values around</span>
 <span class="w">                                                    </span><span class="c1"># the event, as text</span>
-gbgrey<span class="w"> </span><span class="nv">out</span><span class="o">=</span>smooth.png<span class="w"> </span>&lt;<span class="w"> </span>smooth.rsf<span class="w">    </span><span class="c1"># a picture of it</span>
 </code></pre></div>
-<p><code>gbattr</code> ends with <code>max = 0.6666667 at 200 1</code>: the spike of 2 at
-sample 500, smoothed over three samples, is at sample 200 of the
-window, and the eight values printed are 0, 2/9, 4/9, 6/9, 4/9, 2/9,
-0, 0.</p>
-<p>The last line draws the file. Every picture here is a file, written
-as a png, pdf or svg by <code>gbgrey</code>, <code>gbwiggle</code> or <code>gbgraph</code>, and no tool
-opens a window: we look at it with <code>open smooth.png</code> on a Mac or
-<code>xdg-open smooth.png</code> on Linux. The three tools need the python of
-the install block above, for numpy and matplotlib.
-<code>guide/looking-at-data.md</code> has the rest: wiggles, curves and spectra,
-panels, overlays and a colour bar.</p>
-<p>Every value that pipeline reports has a closed form; the derivation
-is in <code>tests/tools/test_reference.py</code> under <code>test_pipeline</code>.</p>
-<p>Nothing here reads a clock. <code>gbnoise</code> with no <code>seed=</code> uses seed 0
-every run, so two runs without a seed are identical; give each
-realisation its own (<code>seed=1</code>, <code>seed=2</code>, ...). Coming from
-Madagascar, where <code>sfnoise</code> seeds from the time of day, this is the
-one habit to change.</p>
+<p>The last two print:</p>
+<div class="language-text highlight"><pre><span></span><code>      rms = 0.048432212
+     mean = 0.005
+   2-norm = 6.849349
+ variance = 0.002320795
+  std dev = 0.04817463
+      max = 0.6666667 at 200 1
+      min = 0 at 1 1
+  nonzero = 250
+    total = 20000
+   0:             0   0.22222222   0.44444445    0.6666667   0.44444445
+   5:    0.22222222            0            0
+</code></pre></div>
+<p>The spike of 2 at sample 500, smoothed over three samples, is at
+sample 200 of the window, which starts at sample 300, and the eight
+values around it are 0, 2/9, 4/9, 6/9, 4/9, 2/9, 0, 0.</p>
+<p>The files are RSF, which Madagascar reads too; data of our own in
+another format (SEG-Y, SU, SAC) comes in by the routes of
+<a href="../guide/formats/">formats</a>. After a redirect, we trust the exit
+status rather than the file: the shell creates the file before the
+tool starts, so a refused command leaves it empty
+(<a href="../guide/setup-details/#when-a-tool-refuses">when a tool refuses</a>).</p>
+<p>A picture is one more line:</p>
+<div class="language-sh highlight"><pre><span></span><code>gbgrey<span class="w"> </span><span class="nv">out</span><span class="o">=</span>smooth.png<span class="w"> </span>&lt;<span class="w"> </span>smooth.rsf<span class="w">    </span><span class="c1"># a picture of it</span>
+</code></pre></div>
+<p>It is a flat event at 2.0 s across the 50 traces. Every picture is a
+file, written as a png, pdf or svg by <code>gbgrey</code>, <code>gbwiggle</code> or
+<code>gbgraph</code>, and no tool opens a window: we look at it with
+<code>open smooth.png</code> on a Mac or <code>xdg-open smooth.png</code> on Linux. The
+three tools need the python of the install block above, for numpy and
+matplotlib. <a href="../guide/looking-at-data/">Looking at data</a> has the rest:
+wiggles, curves and spectra, panels, overlays and a colour bar.</p>
 <h2 id="the-grammar">The grammar<a class="headerlink" href="#the-grammar" title="Permanent link">&para;</a></h2>
 <p>Both of these say the same thing:</p>
-<div class="language-sh highlight"><pre><span></span><code>gbwindow<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">400</span><span class="w"> </span><span class="nv">j1</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&lt;<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>&gt;<span class="w"> </span>out.rsf<span class="w">         </span><span class="c1"># m8r-style</span>
-gbwindow<span class="w"> </span>--n1<span class="w"> </span><span class="m">400</span><span class="w"> </span>--j1<span class="w"> </span><span class="m">2</span><span class="w"> </span>-i<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>-o<span class="w"> </span>out.rsf<span class="w">   </span><span class="c1"># posix-style</span>
+<div class="language-sh highlight"><pre><span></span><code>gbwindow<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">400</span><span class="w"> </span><span class="nv">j1</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&lt;<span class="w"> </span>spikes.rsf<span class="w"> </span>&gt;<span class="w"> </span>out.rsf<span class="w">         </span><span class="c1"># m8r-style</span>
+gbwindow<span class="w"> </span>--n1<span class="w"> </span><span class="m">400</span><span class="w"> </span>--j1<span class="w"> </span><span class="m">2</span><span class="w"> </span>-i<span class="w"> </span>spikes.rsf<span class="w"> </span>-o<span class="w"> </span>out.rsf<span class="w">   </span><span class="c1"># posix-style</span>
 </code></pre></div>
-<p>Positionals are input then output (<code>gbwindow n1=400 in.rsf
+<p>Positionals are input then output (<code>gbwindow n1=400 spikes.rsf
 out.rsf</code>), and a <code>-</code> in either slot means the standard stream, which
 is how a tool in the middle of a pipe also takes a named file:
-<code>gbcat axis=2 - other.rsf</code>. With the input named by <code>-i</code> or <code>input=</code>,
-the one positional is the output (<code>gbwindow n1=400 -i in.rsf
-out.rsf</code>); with two, the last is, as it always was. A positional
-that no input reads, beside an output an option names (<code>gbscale
-a.rsf out=o.rsf b.rsf</code>), does not stop the tool: the option's output
-is written as before, and one line on stderr names the file that is
-not read (<code>scale: 'b.rsf' is not read: the output is named by out=,
-and scale reads one input</code>). Tools that take several inputs (<code>cat</code>,
-<code>add</code>, <code>interleave</code>, <code>math</code>'s bound files) read stdin only where a
-<code>-</code> names it, and every positional of theirs is an input, read after
-the file <code>-i</code> names when there is one: their
-output is the redirect or <code>-o</code>. The three tools that print a report
-(<code>in</code>, <code>attr</code>, <code>disfil</code>) take inputs only as well: <code>in</code> reports on
-every file named, <code>attr</code> and <code>disfil</code> on one, and a second is refused
-(<code>attr: expected one input, got 2: a report is of one file, and
-output= names where it is written</code>). The report is text on stdout, or
-in the file <code>-o</code>, <code>output=</code> or <code>out=</code> names.</p>
-<p>Unknown parameters are refused at parse time, not bound and
-misread. One exception by design: <code>put</code> and <code>math</code> accept keys they
-do not declare, because setting header keys and binding file
-variables is their business. A parameter given twice is refused
-too, in either spelling (<code>n1=2 ... n1=3</code>, <code>-i a.rsf input=b.rsf</code>),
-naming both values: a repeat is a typo more often than an override.</p>
-<p>Numbers are strict on the way in and complete on the way out. An
-integer parameter takes digits only: <code>n1=1e2</code> and <code>n1=100.0</code> are
-refused, an int is an int. A float parameter takes what we type
-(<code>d1=1</code>, <code>d1=0.001</code>, <code>d1=1e-3</code> all work) and the header gets the
-value spelled out in full, <code>d1=0.001</code>. Nothing gabbro writes or
-shows ever uses exponent notation: a header holds <code>0.0000001</code>,
-never <code>1e-07</code>, with every digit that names the value, and <code>gbin</code>,
-<code>gbattr</code>, and <code>gbdisfil</code> show the same digits. Files written by
-Madagascar with <code>1e-07</code> in them read fine.</p>
+<code>gbcat axis=2 - other.rsf</code>. The tools that take several inputs
+(<code>cat</code>, <code>add</code>, <code>interleave</code>, and the files <code>math</code> binds) read the
+standard input only where a <code>-</code> names it, and every positional of
+theirs is an input. A parameter the tool does not have, a parameter
+given twice, and an integer written as <code>1e2</code> are refused before
+anything is written.
+<a href="../guide/setup-details/#the-command-line-in-full">The command line in full</a>
+has the fine points.</p>
 <h3 id="one-binary-two-kinds-of-name">One binary, two kinds of name<a class="headerlink" href="#one-binary-two-kinds-of-name" title="Permanent link">&para;</a></h3>
-<p><code>gb</code> is one binary wearing every name, and the names come in two
-kinds. A tool answers to two spellings of the same program:
-<code>gb window n1=400</code> and <code>gbwindow n1=400</code> are identical, the
-prefixed form being a link <code>make install</code> lays down per tool so
-that most tool names port with a one-letter change (<code>sfwindow</code>
-becomes <code>gbwindow</code>); <code>m8r-differences.md</code> lists where parameters
-and defaults differ. The verbs (<code>list</code>, <code>doc</code>, <code>find</code>, and the
-flow engine's <code>plan</code>, <code>why</code>, <code>run</code>, <code>clean</code>, <code>status</code>, <code>cancel</code>,
-<code>resources</code>, <code>lineage</code>, <code>orphans</code>, <code>repro</code>) belong to the launcher alone:
-<code>gb list</code> works, <code>gblist</code> does not exist, and codegen refuses a
-tool named after a verb so the dispatch is never ambiguous. The
-rule of thumb: if it takes an <code>.rsf</code> in or out, both spellings
-work; if it's about the toolbox or a flow, it's <code>gb &lt;verb&gt;</code> only.</p>
+<p>A tool answers to two spellings: <code>gb window n1=400</code> and
+<code>gbwindow n1=400</code> are the same program, and most tool names port
+from Madagascar by one letter (<code>sfwindow</code> becomes <code>gbwindow</code>);
+<a href="../m8r-differences/">where the tools differ</a> lists the parameters and
+defaults that changed. The verbs (<code>list</code>, <code>doc</code>, <code>find</code>, and the flow
+engine's <code>plan</code>, <code>why</code>, <code>run</code>, <code>clean</code>, <code>status</code>, <code>cancel</code>,
+<code>resources</code>, <code>lineage</code>, <code>orphans</code>, <code>repro</code>) belong to <code>gb</code> alone:
+<code>gb list</code> works, and <code>gblist</code> does not exist. If it takes an <code>.rsf</code>
+in or out, both spellings work; if it is about the toolbox or a flow,
+it is <code>gb &lt;verb&gt;</code>.</p>
 <h2 id="finding-things">Finding things<a class="headerlink" href="#finding-things" title="Permanent link">&para;</a></h2>
 <div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>list<span class="w">                         </span><span class="c1"># every tool and its summary</span>
 gb<span class="w"> </span>doc<span class="w"> </span>window<span class="w">                   </span><span class="c1"># the manual, on stdout: usage, inputs,</span>
@@ -2445,40 +2181,59 @@ gb<span class="w"> </span>find<span class="w"> </span>triangle<span class="w">  
 gbwindow<span class="w"> </span>--help<span class="w">                 </span><span class="c1"># the same manual, from the tool itself:</span>
 <span class="w">                                </span><span class="c1"># gbwindow --help | less pages it</span>
 gbwindow<span class="w"> </span>--describe<span class="w">             </span><span class="c1"># the same reference as json</span>
-<span class="nb">source</span><span class="w"> </span>completions/gb.bash<span class="w">      </span><span class="c1"># tab completion, in bash</span>
 </code></pre></div>
-<p><code>gbwindow --help</code> (or <code>-h</code>, or <code>help=y</code>) prints on stdout exactly what
-<code>gb doc window</code> prints, at exit 0. A bare <code>gbwindow</code> typed at a
-terminal is taken for the same question and answered with the short
-usage (the summary, the usage lines, the description and the inputs)
-on stderr, at exit 1. The launcher answers the same two ways: <code>gb
-help</code> (or <code>gb --help</code>, <code>gb -h</code>) prints its usage, the verbs, on stdout
-at exit 0, and a bare <code>gb</code> prints it on stderr at exit 1.</p>
-<p><code>gb find</code> reads all its words as one pattern, a case-insensitive
-extended regular expression (<code>gb find 'agc|gain'</code> finds either), and
-lists a tool whose name matches before one whose summary, parameters
-or description do; a parameter that matched prints its row, and a
-description the line that matched. When nothing matches it says so,
-and where the programs gabbro does not have are listed.</p>
-<p>In zsh the completion file needs bash's <code>complete</code> first, which two
-lines give, the first only if the startup file does not already run
-it: <code>autoload -U +X compinit &amp;&amp; compinit</code>, then
-<code>autoload -U +X bashcompinit &amp;&amp; bashcompinit</code>, then the <code>source</code> line.
-After <code>make install</code> the file is
-<code>$PREFIX/share/bash-completion/completions/gb</code>; source that one from
-the shell startup file.</p>
-<p>The same manuals live in <code>docs/tools/</code> as markdown. All of it is
-generated from each tool's <code>tool.toml</code>, so none of it can drift from
-what the tool actually accepts, and every example in every manual
-runs in ci and prints what it says it prints.</p>
-<p>Each manual says what the tool expects of its inputs, under
-<code>inputs:</code> in <code>--help</code> and as a table on the page: how many files,
-in what format, and what they must share. <code>gbcat</code> reads one or more
-files of any one format whose other axes agree; <code>gbmath</code> reads one
-float file, or none when generating, plus any number of files bound
-to names in the expression, each the input's shape. If a manual
-does not answer "what does this tool want from me", that is a bug
-in the manual; say so.</p>
+<p>The same manuals are the <a href="../tools/">tool pages</a>. Each says what
+the tool expects of its inputs, under <code>inputs:</code>: how many files, in
+what format, and what they must share. Every example in a manual
+runs, and prints what the manual says it prints. If a manual does not
+answer "what does this tool want from me", that is a bug in the
+manual; <a href="../help/">help</a> says where to report it. Tab completion is in
+<a href="../guide/setup-details/#tab-completion">the setup in detail</a>.</p>
+<h2 id="from-python">From python<a class="headerlink" href="#from-python" title="Permanent link">&para;</a></h2>
+<p>With the venv of <a href="#build">Build</a> active, the package imports from any
+directory. In <code>~/gb-first</code>:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
+<span class="n">f</span> <span class="o">=</span> <span class="n">rsf</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'smooth.rsf'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>                  <span class="c1"># (50, 400): numpy order, slowest axis first</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">array</span>                  <span class="c1"># a numpy view of the binary</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+<span class="n">tools</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">j1</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>      <span class="c1"># ('window', {'n1': 400, 'j1': 2})</span>
+</code></pre></div>
+<p><code>gabbro.io.rsf</code> reads and writes the format (<code>rsf.create</code> to write).
+<code>gabbro.tools</code> holds one typed wrapper per tool; a typo is a
+<code>TypeError</code>, and a tool or a parameter named like a python keyword
+takes a trailing underscore (<code>tools.in_()</code> for <code>gbin</code>,
+<code>tools.convert(from_='segy', to='rsf')</code>). The wrappers feed the flow
+engine, which plans and runs graphs of tools with content-addressed
+caching, and which a script of our own can also drive, with no flow
+file, tool tasks and python actions alike:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">gabbro.flow</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Task</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">peak</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>               <span class="c1"># a python action</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">rsf</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+
+
+<span class="n">f</span> <span class="o">=</span> <span class="n">gabbro</span><span class="o">.</span><span class="n">flow</span><span class="o">.</span><span class="n">Flow</span><span class="p">(</span><span class="n">workdir</span><span class="o">=</span><span class="s1">'.gabbro'</span><span class="p">)</span>         <span class="c1"># where the cache is kept</span>
+<span class="n">f</span><span class="o">.</span><span class="n">resolver</span> <span class="o">=</span> <span class="n">gabbro</span><span class="o">.</span><span class="n">flow</span><span class="o">.</span><span class="n">resolve</span>                <span class="c1"># find the tools on PATH</span>
+<span class="n">sm</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'sm.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">tools</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">k1</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">mag</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
+                               <span class="n">tools</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="mi">3</span><span class="p">)])</span>
+<span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'peak'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'py'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">sm</span><span class="p">],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'peak.txt'</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="n">peak</span><span class="p">))</span>
+<span class="n">done</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>                                  <span class="c1"># 2 the first time, 0 the second</span>
+</code></pre></div>
+<p><code>Flow</code> needs its <code>workdir</code>. <code>f.run()</code> with no target brings the flow
+up to date, and with no executor named it runs both kinds of task as
+<code>gb run</code> does, one at a time; <code>f.run(jobs=4)</code> gives it a budget of
+four cpus. An action needs a source the engine can read: a module, a
+script file or a notebook cell, not the plain <code>python3</code> prompt.
+<a href="../guide/python-cookbook/">The python cookbook</a> has the recipes:
+files, a python function as a task, a tool on an array in memory, a
+notebook.</p>
 <h2 id="six-words-the-engine-uses">Six words the engine uses<a class="headerlink" href="#six-words-the-engine-uses" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>task</strong>: one output and the command that makes it: a tool, a
@@ -2495,244 +2250,117 @@ in the manual; say so.</p>
 <li><strong>sidecar</strong>: the <code>out.rsf.prov.json</code> beside every output, recording
   how it was made.</li>
 </ul>
-<h2 id="from-python">From python<a class="headerlink" href="#from-python" title="Permanent link">&para;</a></h2>
-<p>The python package needs no build; from the checkout's root, with a
-python 3.11 or newer that has numpy, point at <code>python/</code> (or install
-it with the block under Build, and it imports from anywhere):</p>
-<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'python'</span><span class="p">)</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
-<span class="n">f</span> <span class="o">=</span> <span class="n">rsf</span><span class="o">.</span><span class="n">RsfFile</span><span class="p">(</span><span class="s1">'smooth.rsf'</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>                  <span class="c1"># numpy order: slowest axis first</span>
-<span class="n">data</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">array</span>                  <span class="c1"># a numpy view of the binary</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
-<span class="n">tools</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">j1</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>      <span class="c1"># ('window', {'n1': 400, 'j1': 2})</span>
-</code></pre></div>
-<p><code>gabbro.io.rsf</code> reads and writes the format directly (<code>rsf.create</code>
-to write). <code>gabbro.tools</code> holds one typed wrapper per tool, checked
-against the same <code>tool.toml</code>; a typo is a <code>TypeError</code>. A tool or a
-parameter named like a python keyword takes a trailing underscore:
-<code>tools.in_()</code> for <code>gbin</code>, and <code>tools.convert(from_='segy', to='rsf')</code>
-for <code>gbconvert from=segy to=rsf</code>. The wrappers
-feed the flow engine (<code>gabbro.flow</code>), which plans and runs tool
-graphs with content-addressed caching; <code>tests/flow/README.md</code> is its
-tour. The engine runs the C tools and the python package does not
-carry them: build them (Build, above), install them with <code>make
-install</code>, and put them on <code>PATH</code>. <code>gb run</code> finds them itself. A flow
-can also be made and run in a script of our own, with no flow file,
-tool tasks and python actions alike:</p>
-<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">gabbro.flow</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Task</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">rsf</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">peak</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>               <span class="c1"># a python action</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
-        <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">rsf</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
-
-
-<span class="n">f</span> <span class="o">=</span> <span class="n">gabbro</span><span class="o">.</span><span class="n">flow</span><span class="o">.</span><span class="n">Flow</span><span class="p">(</span><span class="n">workdir</span><span class="o">=</span><span class="s1">'.gabbro'</span><span class="p">)</span>         <span class="c1"># where the cache is kept</span>
-<span class="n">f</span><span class="o">.</span><span class="n">resolver</span> <span class="o">=</span> <span class="n">gabbro</span><span class="o">.</span><span class="n">flow</span><span class="o">.</span><span class="n">resolve</span>                <span class="c1"># find the tools on PATH</span>
-<span class="n">sm</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'smooth.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">tools</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">k1</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">mag</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
-                                   <span class="n">tools</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="mi">3</span><span class="p">)])</span>
-<span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'peak'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'py'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">sm</span><span class="p">],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'peak.txt'</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="n">peak</span><span class="p">))</span>
-<span class="n">done</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>                                  <span class="c1"># 2 the first time, 0 the second</span>
-</code></pre></div>
-<p><code>Flow</code> needs its <code>workdir</code>. <code>f.run()</code> with no target brings the flow
-up to date, and with no executor named it runs a flow of both kinds
-as <code>gb run</code> does: the pipeline through the tools' binaries, and
-<code>peak</code>, a python action, in-process. It runs one task at a time;
-<code>f.run(jobs=4)</code> gives it a budget of four cpus, and
-<code>f.run(executor=gabbro.flow.DispatchExecutor(f))</code> takes the budget
-<code>gb run</code> takes. <code>ProcExecutor</code> runs tool tasks only. An action needs
-a source the engine can read: a module, a script file or a notebook
-cell, not the plain <code>python3</code> prompt. <code>guide/python-cookbook.md</code> has
-the recipes: files, a python function as a task, a tool on an array
-in memory, a notebook.</p>
 <h2 id="a-first-flow">A first flow<a class="headerlink" href="#a-first-flow" title="Permanent link">&para;</a></h2>
-<p>A flow is a python file, <code>flow.py</code> by default, defining <code>build(f)</code>
-(ADR 0010); no magic globals, just a module we can import and
-test. A <code>pipeline</code> is a list of tool stages that runs as one shell
-pipe and one DAG node: the intermediates never touch disk
-(PLAN sect. 6.3):</p>
+<p>A flow is a python file, <code>flow.py</code> by default, defining <code>build(f)</code>: a
+module we can import and test, with no magic globals. We give it a
+directory of its own and write the first pipeline as a flow of two
+tasks:</p>
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-first/flow<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-first/flow
+</code></pre></div>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
     <span class="n">wind</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'wind.rsf'</span><span class="p">,</span>
-                 <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span>
-                           <span class="n">T</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">j1</span><span class="o">=</span><span class="mi">2</span><span class="p">)])</span>
-    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'sm.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">wind</span><span class="p">],</span>
-          <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="mi">5</span><span class="p">)])</span>
+                 <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">k1</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">mag</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
+                           <span class="n">T</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">f1</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">j2</span><span class="o">=</span><span class="mi">2</span><span class="p">)])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'sm.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">wind</span><span class="p">],</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="mi">3</span><span class="p">)])</span>
 </code></pre></div>
-<p>The targets are <code>wind.rsf</code> and <code>sm.rsf</code>, names nothing above used, on
-purpose: <code>gb run</code> writes each target whether or not a file of that
-name is already there, and <code>gb clean</code> then removes it, so a target
-should never take the name of a file we made by hand.</p>
-<p>Coming from a build file, each habit (the dry run, the clean, one
-rule per shot, a rule with two targets, forcing a rebuild) is beside
-what replaces it in the table of <code>m8r-differences.md</code>, "The flow
-engine replaces SConstruct".</p>
-<p>Tool names resolve to the binaries beside <code>gb</code> on their own; the
-<code>gabbro.tools</code> wrappers typo-check keywords as we write them, and
-bare <code>('window', {'n1': 400})</code> tuples work too, checked against the
-tool's declared interface at plan time: a tuple's <code>j1x=2</code> dies with
-<em>"window has no parameter 'j1x'; did you mean 'j1'"</em> before anything
-runs, not at hour six (on the command line the tool itself refuses
-it, as <em>"window: no option named 'j1x'. try --help"</em>). A plain task,
-<code>f.add(Task(name=..., tool='window', ...))</code> with no <code>action</code>, is
-resolved and checked the same way, with no <code>f.tool(...)</code> line. A file a tool reads through a parameter
-(<code>winselect drop=idx.rsf</code>, <code>xcorr recs=recs.rsf</code>) is still listed in
-<code>inputs=</code>, after the stream it filters, so the engine tracks it; it
-stays off the command line's positionals because the parameter
-names it. Every other input is handed to the first tool of the
-pipeline by position, and a tool that reads one input takes a second
-positional as its output and writes over it: list a file in
-<code>inputs=</code> only when the first tool reads it or a parameter names it,
-never to order two tasks. A file a task writes through a parameter
-(<code>winselect keepout=idx.rsf</code>, <code>convert hdr=hdr.rsf</code>) needs no
-declaring: a task that lists it in <code>inputs=</code> runs after the task
-whose parameter names it, and reruns when the file changes. An input
-that is missing and that no task makes (a misspelt name) stops
-<code>gb plan</code> and <code>gb run</code> before anything runs, naming the task and the
-file, and so does a header that no task makes whose binary is gone
-(raw data written split, after a scratch purge) once a task that
-reads it would run. Where a pipeline is the
-wrong granularity (an intermediate worth caching or inspecting),
-give it its own <code>f.run</code>, as <code>wind.rsf</code> above; the python-action form
-(<code>f.add(Task(..., tool='py', action=fn))</code>)
-remains for tasks no tool covers, and <code>guide/python-cookbook.md</code>
-says what such a function receives, what it must write, and what
-makes the engine run it again. A flow imports its own helper
-modules from the directory of the flow file, which <code>gb</code> puts last on
-python's path: after the standard library and everything installed,
-so a file lying in a data directory (<code>numpy.py</code>, a <code>gabbro/</code> folder)
-is never run in place of the real one, and a helper should not take
-the name of an installed module.</p>
-<p>The verbs live on <code>gb</code> and need only a stock <code>python3</code>:</p>
-<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan<span class="w">            </span><span class="c1"># what would run, and why</span>
-gb<span class="w"> </span>plan<span class="w"> </span>--tree<span class="w">     </span><span class="c1"># the same, drawn as an ascii DAG (also --boxy, --dot)</span>
-gb<span class="w"> </span>run<span class="w">             </span><span class="c1"># bring every target up to date, on the node's</span>
-<span class="w">                   </span><span class="c1"># usable cpus less two (it says which); a task</span>
-<span class="w">                   </span><span class="c1"># takes its Resources.cpus of that budget</span>
-gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">4</span><span class="w">    </span><span class="c1"># the same against a budget of 4 cpus</span>
-gb<span class="w"> </span>why<span class="w"> </span>wind.rsf<span class="w">    </span><span class="c1"># the causal chain for one target</span>
+<p>Each <code>f.run</code> is one task, and passing <code>wind</code> as an input draws the
+edge between the two. We plan it, run it, and run it again:</p>
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan<span class="w"> </span>--tree<span class="w">     </span><span class="c1"># what would run, and why</span>
+gb<span class="w"> </span>run<span class="w">             </span><span class="c1"># bring every target up to date</span>
+gb<span class="w"> </span>run<span class="w">             </span><span class="c1"># again: nothing to do</span>
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>wind    run  this task has not run before
+`-- sm  run  upstream wind will rebuild
+2 of 2 task(s) would run
+local pool: 12 cpus (14 usable here, less 2 for the driver); --jobs N overrides
+2 task(s) ran, 0 up to date
+local pool: 12 cpus (14 usable here, less 2 for the driver); --jobs N overrides
+0 task(s) ran, 2 up to date
+</code></pre></div>
+<p>The pool is the cpus this machine may use less two, which the driver
+keeps; ours had 14. On a shared login node we say <code>gb run --jobs 2</code>.
+Now we change <code>rect1=3</code> to <code>rect1=5</code> in <code>flow.py</code> and ask why
+<code>sm.rsf</code> would be made again:</p>
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>why<span class="w"> </span>sm.rsf
+gb<span class="w"> </span>run
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>sm will rebuild because:
+  stage 1 (smooth): param rect1 changed (3 -&gt; 5)
+local pool: 12 cpus (14 usable here, less 2 for the driver); --jobs N overrides
+1 task(s) ran, 1 up to date
+</code></pre></div>
+<p>Only <code>sm</code> ran. <a href="../guide/rebuild-model/">The rebuild model</a> explains
+the task key and what <code>gb why</code> says for each kind of change.</p>
+<p>Four rules to know before writing our own:</p>
+<ul>
+<li>The wrappers check a keyword as we write it, and a bare
+  <code>('window', {'n1': 400})</code> tuple is checked when the flow is
+  planned: a tuple's <code>j1x=2</code> stops <code>gb plan</code> with <em>"window has no
+  parameter 'j1x'; did you mean 'j1'"</em> before anything runs.</li>
+<li><code>gb run</code> writes each target over any file of that name, and
+  <code>gb clean</code> removes it, so a target never takes the name of a file
+  we made by hand. A file without a <code>.prov.json</code> sidecar is never
+  touched by <code>gb clean</code>.</li>
+<li>A file goes in <code>inputs=</code> only when the first tool of the pipeline
+  reads it, or when a parameter names it (<code>winselect drop=idx.rsf</code>,
+  after the stream it filters), never to order two tasks: an input no
+  parameter names is handed to the first tool by position, and a tool
+  that reads one input writes its output over a second. A file a
+  task writes through a parameter (<code>winselect keepout=idx.rsf</code>)
+  needs no declaring: a task that lists it in <code>inputs=</code> runs after
+  the task that writes it. An input that is missing and that no task
+  makes stops <code>gb plan</code> and <code>gb run</code> before anything runs.</li>
+<li>A flow output is packed, one file per target, in the directory <code>gb</code>
+  runs from, which is where the cache <code>.gabbro/</code> is kept too.
+  <code>f.pack = False</code> in <code>build(f)</code>, or <code>pack=False</code> on one <code>f.run</code>,
+  sends the binaries to <code>GB_DATAPATH</code> instead.</li>
+</ul>
+<p>The verbs, which need only a stock <code>python3</code>:</p>
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan<span class="w">            </span><span class="c1"># what would run, and why (--tree, --boxy, --dot draw it)</span>
+gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">4</span><span class="w">    </span><span class="c1"># bring it up to date on a budget of 4 cpus</span>
+gb<span class="w"> </span>why<span class="w"> </span>sm.rsf<span class="w">      </span><span class="c1"># the causal chain for one target</span>
+gb<span class="w"> </span>status<span class="w">          </span><span class="c1"># per task: done, stale, or in the queue</span>
 gb<span class="w"> </span>clean<span class="w">           </span><span class="c1"># remove outputs and their sidecars</span>
 gb<span class="w"> </span>clean<span class="w"> </span>--orphans<span class="w"> </span><span class="c1"># remove gabbro-made files no current task claims</span>
+gb<span class="w"> </span>lineage<span class="w"> </span>sm.rsf<span class="w">  </span><span class="c1"># how a file was made, from its sidecars</span>
 </code></pre></div>
-<p>A gabbro-made file is one with a <code>.prov.json</code> sidecar; renaming a
-target mid-project leaves the old output behind, <code>gb clean</code> names
-such orphans, and <code>--orphans</code> removes them. A file without a
-sidecar is somebody else's and <code>gb clean</code> never touches it, and so is a
-subdirectory holding another flow (its own <code>flow.py</code> or work
-directory).</p>
-<p>One <code>gb run</code> at a time per flow. A second <code>gb run</code>, or a <code>gb clean</code>,
-while one is live is refused and names the one that holds the flow
-(<code>.gabbro/run.lock</code>: host, pid, start time, command). <code>gb plan</code> and
-<code>gb status</code> are not held up. A lock left by a run that died on this
-host is taken over on the next run, with a note; one from another
-host cannot be checked from here, so when we know that run is dead,
-remove the file by hand.</p>
-<p>The local budget is the node's cores, bounded by a SLURM
-allocation's cpus and by the cgroup's cpuset where one is smaller,
-less two that the driver keeps for its planning and for hashing
-outputs as they are written. A task declares what its tool uses
-with <code>Resources</code>, which a flow file imports with
-<code>from gabbro.flow import Resources</code>
-(<code>Resources(cpus=8)</code> runs it on eight threads and takes eight of
-the budget); <code>Resources(cpus=0)</code> declares that it takes all of the
-budget, runs alone on the whole of it, and is for a tool that
-scales across the node and for the tail of a run.</p>
-<p>On a SLURM cluster the same flow file runs unchanged; declare what
-tasks need with <code>Resources</code> (per task, or <code>f.resources</code> for the
-flow) and pick an executor. Partition and account are facts about
-the site, not about the flow, so leave them out of <code>Resources</code> and
-let <code>sbatch</code> read its own variables:</p>
-<div class="language-sh highlight"><pre><span></span><code><span class="c1"># once per project shell</span>
-<span class="nb">export</span><span class="w"> </span><span class="nv">SBATCH_PARTITION</span><span class="o">=</span>&lt;partition&gt;<span class="w"> </span><span class="nv">SBATCH_ACCOUNT</span><span class="o">=</span>&lt;account&gt;
+<p>Coming from a build file, each habit (the dry run, the clean, one
+rule per shot, a rule with two targets, forcing a rebuild) is beside
+what replaces it in the table of
+<a href="../m8r-differences/">where the tools differ</a>, "The flow engine
+replaces SConstruct".
+A task no tool covers is a python function:
+<a href="../guide/python-cookbook/">the python cookbook</a> says what it
+receives, what it must write, and what makes the engine run it again.</p>
+<p>On a SLURM cluster the same flow runs unchanged with
+<code>gb run --executor slurm</code>. Partition and account are facts about the
+site, not the flow, so <code>sbatch</code> reads them from its own variables,
+set once per project shell (a <code>Resources</code> value, when set, wins over
+them):</p>
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SBATCH_PARTITION</span><span class="o">=</span>&lt;partition&gt;<span class="w"> </span><span class="nv">SBATCH_ACCOUNT</span><span class="o">=</span>&lt;account&gt;
 </code></pre></div>
-<p>A <code>Resources</code> value, when set, wins over them.</p>
-<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>slurm<span class="w">           </span><span class="c1"># submit and exit: f.map groups as sbatch</span>
-<span class="w">                                  </span><span class="c1"># arrays, afterok between submissions</span>
-gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> </span>srun<span class="w"> </span>--jobs<span class="w"> </span><span class="m">8</span><span class="w">   </span><span class="c1"># inside salloc: one srun step per task,</span>
-<span class="w">                                  </span><span class="c1"># the driver stays and records; the</span>
-<span class="w">                                  </span><span class="c1"># budget defaults to the allocation</span>
-gb<span class="w"> </span>status<span class="w">                         </span><span class="c1"># per task: the cache, the queue, sacct;</span>
-<span class="w">                                  </span><span class="c1"># scrapes peak rss into the sidecars</span>
-gb<span class="w"> </span>cancel<span class="w"> </span>--targets<span class="w"> </span>stack.rsf<span class="w">     </span><span class="c1"># scancel a task and its dependents</span>
-gb<span class="w"> </span>resources<span class="w"> </span>suggest<span class="w">              </span><span class="c1"># sbatch mem and time from the peaks</span>
-</code></pre></div>
-<p>Under sbatch the driver may die at any point; the jobs drop
-records the next <code>gb plan</code> or <code>gb run</code> absorbs, so resuming
-submits only what is missing. <code>f.fetch('raw/s*.rsf')</code> brings raw
-inputs in as trusted (hashed once, never rehashed until <code>--verify=hash</code>) and <code>f.map</code>
-fans one pipeline over them, one task per element, which the
-array executor submits as one <code>sbatch --array</code> per thousand.</p>
-<p>The same drawings answer "where did this file come from" for a
-file found on disk, no flow file needed: <code>gb lineage shot.rsf</code>
-lists its ancestors from the sidecars, <code>--tree</code>, <code>--boxy</code>, and
-<code>--dot</code> draw them, and <code>gbin --boxy shot.rsf</code> is the same thing
-spelled from the tool side. A file without a sidecar contributes
-its header's history lines, a file with neither is a leaf.</p>
-<p><code>--tree</code> carries the rebuild cause on every line, and <code>--dot</code> emits
-a graphviz digraph on stdout (<code>gb plan --dot | dot -Tsvg</code>).
-<code>--boxy</code> is a layered box rendering, one row of boxes per DAG
-depth, that draws the edges when there is room: a stub under each
-parent, a horizontal bus into each multi-parent child (crossings
-marked <code>+</code>), and an edge that skips layers riding a lane down the
-right margin into its child's bus. A layer wider than the terminal
-wraps instead of overflowing and keeps a plain arrow; widen the
-terminal and the full art comes back, and <code>--tree</code> is always the
-exact wiring. All three only print; <code>gb plan</code> never writes a file.</p>
-<p>A second <code>gb run</code> runs nothing; change <code>j1</code> and <code>gb why sm.rsf</code>
-answers <code>upstream wind will rebuild ... stage 2 (window): param j1
-changed (2 -&gt; 4)</code>. Running that edit is refused, correctly:
-decimating 1000 samples by <code>j1=4</code> leaves 250, fewer than the
-<code>n1=400</code> the stage asks to keep, and the error names the stage. The
-refusal is the contract: a mistake costs a clear error, never a
-corrupt output and never a stale one taken for current (<code>gb status</code>
-marks <code>sm.rsf</code> stale until the flow is put right).
-A flow output is packed by default, one file per target; set
-<code>pack=False</code> on a task (<code>f.run(..., pack=False)</code>) or <code>f.pack = False</code>
-for the flow to split it, and the binary goes to the <code>GB_DATAPATH</code>
-mirror by the same rule as above. Never part of a task key: it moves
-bytes, it does not change them.</p>
-<p>Every output gets an <code>out.rsf.prov.json</code> sidecar (schema
-<code>gabbro.prov/1</code>, see <code>docs/specs/gabbro-prov-1.md</code>) recording the
-tool (per stage, for a pipeline), its parameters, input digests,
-and timings. The header itself
-carries a <code># tool version params &lt; inputs</code> history line per tool
-(see <code>docs/specs/rsf-v1.md</code>), deterministic and clock-free, so a
-bare <code>.rsf</code> that loses its sidecar still says how it was made. The
-cache lives in <code>.gabbro/</code> in the directory <code>gb</code> is run from, where the
-outputs go too: <code>-f</code> names a flow file elsewhere and does not change
-directory, so run <code>gb</code> from the flow's own directory. <code>--verify hash</code>
-rehashes everything instead of trusting stat fingerprints.</p>
-<h2 id="when-something-refuses">When something refuses<a class="headerlink" href="#when-something-refuses" title="Permanent link">&para;</a></h2>
-<p>The tools fail loudly and early on purpose: a truncated binary, a
-window outside the input, a shape mismatch between inputs, a value
-that is not what its parameter declares (<code>n1=10.5</code>, <code>n1=1e2</code>), an
-output that
-names an input, or a reshape that changes the element count is an
-error before any output exists, not a corrupt file after. A refusal
-that can only be found once the output is open (a pipe that ends
-early, a header that would pass the 1 MiB cap, a side output that
-cannot be created) removes the output again, so a nonzero exit never
-leaves a plausible file behind. The one exception is a shell redirect
-(<code>gbspike n1=10 &gt; spikes.rsf</code>): the shell creates the file before the
-tool starts, and the tool, holding only the open stream, cannot remove
-it, so a refusal leaves an empty <code>spikes.rsf</code>. Naming the output
-instead (<code>gbspike n1=10 spikes.rsf</code> or <code>out=spikes.rsf</code>) leaves
-nothing; after a redirect, trust the exit status, not the file's
-presence. A tool that writes a header refuses to append it to a file
-that already holds data (<code>&gt;&gt; notes.txt</code>): a header cannot follow
-other bytes and be read, so the file is left as it was. A file an
-earlier command of the same redirect already wrote to is not the
-tool's either: a failure cuts it back to what it held before the tool
-wrote, and never removes it. If a tool says "run dd
-first", it wants float data: <code>gbdd type=float &lt; in.rsf | ...</code>.</p>
+<p><a href="../tutorials/03-same-flow-on-slurm/">Tutorial 3</a> takes a flow through
+a real queue, and
+<a href="../guide/resources-and-executors/">resources and executors</a> covers
+the rest: the local budget, the run lock, arrays, <code>srun</code> steps, and
+the reporting verbs.</p>
+<h2 id="where-next">Where next<a class="headerlink" href="#where-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../tutorials/">The tutorials</a>, five pages followed in order.</li>
+<li><a href="../examples/">The examples</a>, twelve flows that each check
+  their own answer.</li>
+<li><a href="../guide/">The guide</a>, one topic per page, from
+  <a href="../guide/looking-at-data/">looking at data</a> and
+  <a href="../guide/formats/">formats</a> to
+  <a href="../guide/python-cookbook/">the python cookbook</a> and
+  <a href="../guide/setup-details/">the setup in detail</a>.</li>
+<li>Coming from Madagascar, <a href="../migrating/from-madagascar/">the migration guide</a>
+  and <a href="../m8r-differences/">where the tools differ</a>.</li>
+<li><a href="../help/">Help</a>: where to ask and report, how to cite, and the known
+  limits.</li>
+</ul>
 
 
 
@@ -2746,7 +2374,7 @@ first", it wants float data: <code>gbdd type=float &lt; in.rsf | ...</code>.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

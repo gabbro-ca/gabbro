@@ -1,0 +1,2632 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/guide/setup-details/">
+      
+      
+        <link rel="prev" href="../writing-a-tool/">
+      
+      
+        <link rel="next" href="../../tools/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Where binaries go, and other details of the setup - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#where-binaries-go-and-other-details-of-the-setup" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="https://gabbro.ca" title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Where binaries go, and other details of the setup
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="https://gabbro.ca" title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-binaries-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where binaries go
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Where binaries go">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-writes-use-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which writes use it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rules-that-keep-data-findable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The rules that keep data findable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-are-my-binaries-and-what-is-orphaned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where are my binaries, and what is orphaned
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#installing-for-every-shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Installing for every shell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tab-completion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tab completion
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-test-suites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The test suites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-command-line-in-full" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The command line in full
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-tool-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a tool refuses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#details-of-flows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Details of flows
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-binaries-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where binaries go
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Where binaries go">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-writes-use-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which writes use it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rules-that-keep-data-findable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The rules that keep data findable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-are-my-binaries-and-what-is-orphaned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where are my binaries, and what is orphaned
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#installing-for-every-shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Installing for every shell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tab-completion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tab completion
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-test-suites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The test suites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-command-line-in-full" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The command line in full
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-tool-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a tool refuses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#details-of-flows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Details of flows
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="where-binaries-go-and-other-details-of-the-setup">Where binaries go, and other details of the setup<a class="headerlink" href="#where-binaries-go-and-other-details-of-the-setup" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-11 12:26 MST</p>
+<p>This page holds what <a href="../../getting-started/">getting started</a> leaves
+out: where the tools put the binaries of the files they write and
+what to do when one goes missing, what <code>make install</code> places, tab
+completion, the test suites, the command line in full, what a
+refused command leaves behind, and details of flows. Each section
+stands alone. To follow along, from the root of a built checkout,
+with <code>GB_DATAPATH</code> set as getting started asks:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the tools</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/setup<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/setup
+</code></pre></div>
+<h2 id="where-binaries-go">Where binaries go<a class="headerlink" href="#where-binaries-go" title="Permanent link">&para;</a></h2>
+<p><code>GB_DATAPATH</code> is the one variable gabbro reads to place a binary, and
+we set it once, in the shell's startup file:</p>
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">GB_DATAPATH</span><span class="o">=</span>/scratch/<span class="nv">$USER</span>/gabbro<span class="w">    </span><span class="c1"># a directory of our own,</span>
+<span class="w">                                            </span><span class="c1"># gabbro's alone</span>
+<span class="c1"># a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead</span>
+</code></pre></div>
+<p>On a cluster, <code>/scratch/$USER/gabbro</code> (or the site's spelling of a
+per-user scratch) is the choice. A laptop has no <code>/scratch</code>, and a
+tool pointed there stops with <code>cannot create directory '/scratch'</code>;
+any directory of our own does instead, and <code>$HOME/gabbro-data</code> is the
+one these pages use. The tools make the directory, and its parents,
+the first time they write to it. Madagascar's <code>DATAPATH</code> is not read,
+and its root is no place for ours: a root shared with other tools or
+other users puts their files in the scan of <code>gb orphans</code> (below),
+under permissions we may not hold.</p>
+<p>The variable must be set, and must be an absolute path; a trailing
+slash is accepted:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>env<span class="w"> </span>-u<span class="w"> </span>GB_DATAPATH<span class="w"> </span>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">out</span><span class="o">=</span>x.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+<span class="nv">GB_DATAPATH</span><span class="o">=</span>scratchdir<span class="w"> </span>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">out</span><span class="o">=</span>x.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>spike: no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or pack=y for one self-contained file (binary=beside puts it beside 'x.rsf')
+refused, exit 1
+spike: GB_DATAPATH must be an absolute path, not 'scratchdir'
+refused, exit 1
+</code></pre></div>
+<h3 id="which-writes-use-it">Which writes use it<a class="headerlink" href="#which-writes-use-it" title="Permanent link">&para;</a></h3>
+<p>Where a writer puts the binary is one rule, shared by every tool, by
+<code>rsf.create</code> in python, and by the flow engine:</p>
+<table>
+<thead>
+<tr>
+<th>output</th>
+<th><code>pack=</code></th>
+<th><code>GB_DATAPATH</code></th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a pipe</td>
+<td>ignored</td>
+<td>ignored</td>
+<td>packed, always</td>
+</tr>
+<tr>
+<td>a terminal</td>
+<td>ignored</td>
+<td>ignored</td>
+<td>the header alone; the binary is held back and counted</td>
+</tr>
+<tr>
+<td>a device or a named pipe given by name (<code>out=/dev/null</code>)</td>
+<td>ignored</td>
+<td>ignored</td>
+<td>packed; a run that fails leaves it where it is</td>
+</tr>
+<tr>
+<td>named file or redirect</td>
+<td><code>y</code></td>
+<td>ignored</td>
+<td>packed</td>
+</tr>
+<tr>
+<td>named file or redirect</td>
+<td>unset or <code>n</code></td>
+<td>set</td>
+<td>header there, binary in the mirror</td>
+</tr>
+<tr>
+<td>named file or redirect</td>
+<td>unset or <code>n</code></td>
+<td>unset</td>
+<td>refused, naming <code>GB_DATAPATH</code> and <code>pack=y</code></td>
+</tr>
+<tr>
+<td>named file or redirect</td>
+<td>any, with <code>binary=beside</code></td>
+<td>ignored</td>
+<td><code>&lt;name&gt;@</code> next to the header, with a warning</td>
+</tr>
+</tbody>
+</table>
+<p>A pipe has nothing to name a binary by, so it packs, and a pipeline
+leaves nothing behind in scratch. A shell redirect (<code>&gt; out.rsf</code>) has
+a file behind it and is treated as the named output it is.</p>
+<p>A terminal cannot keep a binary as data, and bytes that are not text
+can leave it in another character set. So a tool whose output goes to
+the screen, because the redirect was left off or a pipeline ends
+without one, writes the header alone and holds the binary back. It
+says so in one line on stderr that counts the bytes, and exits 0:</p>
+<div class="language-text highlight"><pre><span></span><code>spike: the output is a terminal, so the header alone is written and 400000 bytes of binary are held back: redirect it (&gt; out.rsf) or name the output (out=out.rsf) to keep them
+</code></pre></div>
+<p>Nothing of the binary was kept, so the command is run again with the
+redirect or with <code>out=</code>; a pipeline can also end with <code>gbin</code>, <code>gbattr</code>
+or <code>gbdisfil</code>, which print text. An ascii output (<code>gbdd form=ascii</code>)
+is text, and a terminal still receives all of it. <code>rsf.create</code> in
+python does the same for a path that is a terminal, such as
+<code>/dev/stdout</code> at a prompt: the header alone, the count in the
+writer's <code>held</code>, and an <code>RsfLayoutWarning</code> that states it. On the
+input side a tool given parameters and no input, with a terminal for
+its standard input, says so in one line (<code>window: no input is named
+and the standard input is a terminal: name an rsf file or pipe one
+in, or type it here</code>) and then reads the terminal, as a tool with a
+pipe reads the pipe.</p>
+<p>A flow output is packed by default, one file per target in the
+flow's directory. <code>pack=False</code> on a task (<code>f.run(..., pack=False)</code>)
+or <code>f.pack = False</code> for the whole flow splits it by the rule above,
+which keeps large binaries off a home directory's quota on a cluster.
+It is never part of a task key: it moves bytes, it does not change
+them.</p>
+<p><code>binary=beside</code> is the rare escape for a header and a binary that
+must lie side by side; a packed file is the better answer whenever
+the two travel together, and the tool says so on stderr. The
+<a href="../data-model/">data model</a> ("Where the binary lives") walks the
+three layouts with real files, and gives the exact path a binary gets
+under <code>GB_DATAPATH</code>.</p>
+<h3 id="the-rules-that-keep-data-findable">The rules that keep data findable<a class="headerlink" href="#the-rules-that-keep-data-findable" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>GB_DATAPATH</code> is a directory of our own, on scratch, holding
+  gabbro's binaries and nothing else.</strong> Then <code>du -sh</code> on it is our
+  footprint, <code>gb orphans</code> sees only gabbro's files, and removing it
+  loses only bytes a flow can regenerate, with one exception: raw
+  data written split has its binary there too, and no flow makes raw
+  data again (the last rule below).</li>
+<li><strong>We work in home or a project directory, never inside
+  <code>GB_DATAPATH</code> or any scratch.</strong> Scripts, flow files and headers stay
+  on backed-up storage; only the large binaries go to scratch, and
+  gabbro puts them there itself. A header written inside
+  <code>GB_DATAPATH</code> earns a note on stderr: <code>spike: note: 'inside.rsf' is
+  under GB_DATAPATH, where binaries live and work does not; keep
+  headers and scripts in a backed-up directory</code>.</li>
+<li><strong>Every binary is written at a path that spells out where its header
+  is</strong>: the header's own directory, mirrored under <code>GB_DATAPATH</code>, and
+  its name with <code>@</code> appended. No random names: <code>gbin name.rsf</code> shows
+  the path, and <code>gb orphans</code> runs the mapping backwards.</li>
+<li><strong>A file that must travel, or still be there after a scratch purge,
+  is written with <code>pack=y</code></strong>: one self-contained file. Raw data is
+  such a file: a redirect with <code>GB_DATAPATH</code> set writes it split, its
+  binary on scratch, and nothing regenerates it once a purge takes
+  that binary. We write raw data with <code>pack=y</code>, or keep it where
+  nothing is purged.</li>
+</ul>
+<p>A flow whose raw data lost its binary still passes while the tasks
+that read it are up to date, since nothing needs the raw data then:
+<code>gb plan</code>, <code>gb run</code> and <code>gb status</code> say what they said before, and
+add one line on stderr that names the inputs and begins
+<code>note: the binary of 2 raw input(s) is gone</code>. It means that those
+tasks cannot be rebuilt. Once one of them would run (its parameters,
+its tool or its output changed), <code>gb plan</code> and <code>gb run</code> stop before
+anything runs, naming the task, the header and its binary, and the
+outputs already made stay as they are until the raw data is fetched
+again or the binary is put back.</p>
+<p><code>GB_DATAPATH</code> should be a directory no other user can write to. A
+binary is created by its own name and never through a symbolic link:
+one found at the binary's path, or in place of a directory of the
+mirror, is refused by name (<code>cannot create binary '...': it is a
+symbolic link, and a binary is never written through one</code>), and
+nothing is written.</p>
+<h3 id="where-are-my-binaries-and-what-is-orphaned">Where are my binaries, and what is orphaned<a class="headerlink" href="#where-are-my-binaries-and-what-is-orphaned" title="Permanent link">&para;</a></h3>
+<p>When things are out of whack, three commands answer three questions,
+and none of them needs a flow file:</p>
+<ul>
+<li><code>gbin x.rsf</code> says where one file's binary is (<code>in=</code>).</li>
+<li><code>gb orphans</code> walks <code>GB_DATAPATH</code>, inverts every binary to the
+  header it belongs to, and lists the ones whose header is gone or
+  now points elsewhere, with sizes. <code>gb orphans --remove</code> first reads
+  every header under the current directory for its <code>in=</code>, keeps any
+  binary one of them names (a header moved to another directory still
+  reads its binary), and lists what would go; <code>gb orphans --remove
+  --yes</code> deletes that and nothing else.</li>
+<li>After a project is moved (<code>mv proj proj_moved</code>) its headers still
+  read their binaries, and <code>gb orphans --remove</code> keeps those only if
+  it reads the headers: it reads the ones under the current directory
+  and no others. We run it from a directory that holds the moved
+  project, or name the project with <code>--read DIR</code>, once per directory,
+  as in <code>gb orphans --remove --read ~/proj_moved</code>. The listing names
+  every directory it read, and where it lists a binary to go it says
+  that a header moved outside them still needs its binary.</li>
+<li><code>gb orphans --headers DIR</code> asks the reverse question, the one a
+  scratch purge raises: it walks <code>DIR</code> for split headers and lists
+  those whose binary is missing, ignores packed files, and exits 1 if
+  it finds any, 0 if it finds none. It needs no <code>GB_DATAPATH</code> and
+  removes nothing; a header it lists is regenerated by its flow, or by
+  hand if it was made at the prompt. Raw data it lists has nothing to
+  be regenerated from, and is fetched again from where it came.</li>
+<li><code>gb lineage x.rsf</code> says how a file was made, from its provenance
+  sidecars (<a href="../provenance/">provenance</a>).</li>
+</ul>
+<h2 id="installing-for-every-shell">Installing for every shell<a class="headerlink" href="#installing-for-every-shell" title="Permanent link">&para;</a></h2>
+<div class="language-sh highlight"><pre><span></span><code>make<span class="w"> </span>install<span class="w"> </span><span class="nv">PREFIX</span><span class="o">=</span><span class="nv">$HOME</span>/.local
+</code></pre></div>
+<p>This places, under the prefix:</p>
+<ul>
+<li>in <code>bin</code>, <code>gb</code> and a link per tool;</li>
+<li>in <code>lib/gabbro/python</code>, the python package, where <code>gb</code> looks for it
+  on its own;</li>
+<li>in <code>share/bash-completion/completions/gb</code>, the bash completion;</li>
+<li>in <code>include/gb</code> and <code>lib</code>, the libgb headers and archive, for a C
+  program of our own;</li>
+<li>in <code>share/doc/gabbro</code>, the licence texts;</li>
+<li>in <code>share/modulefiles/gabbro/&lt;version&gt;</code>, a modulefile.</li>
+</ul>
+<p>Nothing needs sourcing: <code>PATH</code> is the whole environment, and <code>gb run</code>
+works from any directory with any <code>python3</code>. At a site that uses
+environment modules, <code>module use $PREFIX/share/modulefiles</code> and then
+<code>module load gabbro</code> do the same; the module prepends <code>bin</code> to <code>PATH</code>
+and nothing else, so it works beside a Madagascar module without
+touching it. <code>make install</code> does not make <code>import gabbro</code> work in a
+script of our own: the venv block of
+<a href="../../getting-started/#build">getting started</a> does that.</p>
+<p>An install over an older one takes away the link of a tool removed
+or renamed since, and leaves alone a link to any other launcher.
+<code>make uninstall PREFIX=$HOME/.local</code> (the same <code>PREFIX</code> and <code>DESTDIR</code>
+as the install) takes out what the install placed and nothing else:
+<code>gb</code> and every link to it, <code>lib/gabbro</code>, the completion file
+<code>share/bash-completion/completions/gb</code>, this version's modulefile,
+<code>include/gb</code>, <code>lib/libgb.a</code> and <code>share/doc/gabbro</code>.</p>
+<p>The CMake build installs with <code>cmake --install build --prefix
+$HOME/.local</code>, which places the same files; the cmake install also
+places the shared libgb in <code>lib</code> (<code>libgb.so</code> with its versioned names,
+or <code>libgb.dylib</code> on macOS), which nothing in the install uses: a C program of our own
+linked with <code>-lgb</code> against a cmake install takes it before the
+archive and needs it found when it runs, where against a make install
+it takes the archive. After a cmake install,
+<code>xargs rm -f &lt; build/install_manifest.txt</code> takes it out again.</p>
+<h2 id="tab-completion">Tab completion<a class="headerlink" href="#tab-completion" title="Permanent link">&para;</a></h2>
+<p>In bash, from the checkout's root:</p>
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>completions/gb.bash
+</code></pre></div>
+<p>After <code>make install</code> the file is
+<code>$PREFIX/share/bash-completion/completions/gb</code>, and we source that one
+from the shell's startup file. In zsh it needs bash's <code>complete</code>
+first, which two lines give, the first only if the startup file does
+not already run it:</p>
+<div class="language-sh highlight"><pre><span></span><code>autoload<span class="w"> </span>-U<span class="w"> </span>+X<span class="w"> </span>compinit<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>compinit
+autoload<span class="w"> </span>-U<span class="w"> </span>+X<span class="w"> </span>bashcompinit<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>bashcompinit
+<span class="nb">source</span><span class="w"> </span>completions/gb.bash
+</code></pre></div>
+<h2 id="the-test-suites">The test suites<a class="headerlink" href="#the-test-suites" title="Permanent link">&para;</a></h2>
+<p><code>make test</code> is the C and shell suite, and needs nothing but the
+build. <code>make check</code> is a contributor's step, not a user's: it runs
+<code>make test</code> and then every python suite (the numpy reference suite,
+the wrappers, the examples, the format crosscheck, and the flow
+engine's suites), each also a target of its own. It needs the venv of
+getting started with two extras more,
+<code>python3 -m pip install -e ".[test,zarr,plot]"</code>, and it takes far
+longer than <code>make test</code>. The python suites are plain runners that
+print a summary and exit nonzero on a failure; pytest collects nothing
+from them. <a href="../../contributing/">CONTRIBUTING.md</a> (section 4) has
+the rest.</p>
+<h2 id="the-command-line-in-full">The command line in full<a class="headerlink" href="#the-command-line-in-full" title="Permanent link">&para;</a></h2>
+<p>Getting started gives the two spellings, the positionals and the <code>-</code>.
+The fine points:</p>
+<ul>
+<li>With the input named by <code>-i</code> or <code>input=</code>, the one positional is the
+  output (<code>gbwindow n1=400 -i in.rsf out.rsf</code>); with two, the last is.
+  A positional that no input reads, beside an output an option names
+  (<code>gbscale a.rsf out=o.rsf b.rsf</code>), does not stop the tool: the
+  option's output is written as before, and one line on stderr names
+  the file that is not read (<code>scale: 'b.rsf' is not read: the output
+  is named by out=, and scale reads one input</code>).</li>
+<li>The tools that take several inputs read the file <code>-i</code> names first,
+  when there is one, then their positionals; their output is the
+  redirect or <code>-o</code>. The three tools that print a report (<code>in</code>, <code>attr</code>,
+  <code>disfil</code>) take inputs only as well: <code>in</code> reports on every file
+  named, <code>attr</code> and <code>disfil</code> on one, and a second is refused (<code>attr:
+  expected one input, got 2: a report is of one file, and output=
+  names where it is written</code>). The report is text on stdout, or in
+  the file <code>-o</code>, <code>output=</code> or <code>out=</code> names.</li>
+<li><code>gbwindow --help</code> (or <code>-h</code>, or <code>help=y</code>) prints on stdout exactly
+  what <code>gb doc window</code> prints, at exit 0. A bare <code>gbwindow</code> typed at a
+  terminal is taken for the same question and answered with the short
+  usage (the summary, the usage lines, the description and the
+  inputs) on stderr, at exit 1. The launcher answers the same two
+  ways: <code>gb help</code> (or <code>gb --help</code>, <code>gb -h</code>) prints its usage, the
+  verbs, on stdout at exit 0, and a bare <code>gb</code> prints it on stderr at
+  exit 1.</li>
+<li><code>gb find</code> reads all its words as one pattern, a case-insensitive
+  extended regular expression (<code>gb find 'agc|gain'</code> finds either), and
+  lists a tool whose name matches before one whose summary,
+  parameters or description do; a parameter that matched prints its
+  row, and a description the line that matched. When nothing matches
+  it says so, and where the programs gabbro does not have are listed.</li>
+<li>Unknown parameters are refused at parse time, not bound and
+  misread. <code>put</code> and <code>math</code> accept keys they do not declare, because
+  setting header keys and binding file variables is their business.</li>
+<li>A parameter given twice is refused, in either spelling (<code>n1=2 ...
+  n1=3</code>, <code>-i a.rsf input=b.rsf</code>), naming both values: a repeat is a
+  typo more often than an override.</li>
+<li>Numbers are strict on the way in and complete on the way out. An
+  integer parameter takes digits only: <code>n1=1e2</code> and <code>n1=100.0</code> are
+  refused. A float parameter takes what we type (<code>d1=1</code>, <code>d1=0.001</code>,
+  <code>d1=1e-3</code> all work) and the header gets the value spelled out in
+  full. Nothing gabbro writes or shows uses exponent notation: a
+  header holds <code>0.0000001</code>, never <code>1e-07</code>, with every digit that names
+  the value, and <code>gbin</code>, <code>gbattr</code> and <code>gbdisfil</code> show the same digits.
+  Files written by Madagascar with <code>1e-07</code> in them read fine.</li>
+</ul>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>spikes.rsf
+gbwindow<span class="w"> </span><span class="nv">j1x</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>spikes.rsf<span class="w"> </span>out.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+gbwindow<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span>spikes.rsf<span class="w"> </span>out.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+gbwindow<span class="w"> </span><span class="nv">n1</span><span class="o">=</span>1e2<span class="w"> </span>spikes.rsf<span class="w"> </span>out.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+gbput<span class="w"> </span><span class="nv">d1</span><span class="o">=</span>1e-7<span class="w"> </span>&lt;<span class="w"> </span>spikes.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbin<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-o<span class="w"> </span><span class="s1">'d1=[0-9.]*'</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>window: no option named 'j1x'. try --help
+refused, exit 1
+window: n1= is given twice, as 2 and as 3; say it once
+refused, exit 1
+window: n1=1e2 is not an integer: an int parameter takes digits only
+refused, exit 1
+d1=0.0000001
+</code></pre></div>
+<p><a href="../../m8r-differences/">Where the tools differ</a> lists the other ways
+the tools are stricter than their Madagascar counterparts.</p>
+<h2 id="when-a-tool-refuses">When a tool refuses<a class="headerlink" href="#when-a-tool-refuses" title="Permanent link">&para;</a></h2>
+<p>The tools fail loudly and early: a truncated binary, a window outside
+the input, a shape mismatch between inputs, a value that is not what
+its parameter declares (<code>n1=10.5</code>, <code>n1=1e2</code>), an output that names an
+input, or a reshape that changes the element count is an error before
+any output exists, not a corrupt file after. A refusal that can only
+be found once the output is open (a pipe that ends early, a header
+that would pass the 1 MiB cap, a side output that cannot be created)
+removes the output again, so a nonzero exit never leaves a plausible
+file behind.</p>
+<p>The one exception is a shell redirect: the shell creates the file
+before the tool starts, and the tool, holding only the open stream,
+cannot remove it, so a refusal leaves an empty file. Naming the
+output instead (a second positional, or <code>out=</code>) leaves nothing:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>ten.rsf
+gbwindow<span class="w"> </span><span class="nv">f1</span><span class="o">=</span><span class="m">20</span><span class="w"> </span>&lt;<span class="w"> </span>ten.rsf<span class="w"> </span>&gt;<span class="w"> </span>redirected.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span>-s<span class="w"> </span>redirected.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"redirected.rsf is empty"</span>
+gbwindow<span class="w"> </span><span class="nv">f1</span><span class="o">=</span><span class="m">20</span><span class="w"> </span>&lt;<span class="w"> </span>ten.rsf<span class="w"> </span><span class="nv">out</span><span class="o">=</span>named.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span>-e<span class="w"> </span>named.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"no named.rsf"</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>window: f1=20 outside the axis of 10
+refused, exit 1
+redirected.rsf is empty
+window: f1=20 outside the axis of 10
+refused, exit 1
+no named.rsf
+</code></pre></div>
+<p>After a redirect, we trust the exit status, not the file's presence.
+A tool that writes a header refuses to append it to a file that
+already holds data (<code>&gt;&gt;</code>): a header cannot follow other bytes and be
+read, so the file is left as it was. A file an earlier command of the
+same redirect already wrote to is not the tool's either: a failure
+cuts it back to what it held before the tool wrote, and never removes
+it.</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span>hello<span class="w"> </span>&gt;<span class="w"> </span>notes.txt
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;&gt;<span class="w"> </span>notes.txt<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+cat<span class="w"> </span>notes.txt
+</code></pre></div>
+<!-- expect: which already holds data; a header cannot follow it: write to a new name -->
+<!-- expect: refused, exit 1 -->
+<!-- expect: hello -->
+
+<p>The tool names the file and says it <code>already holds data; a header
+cannot follow it: write to a new name</code>, and <code>notes.txt</code> still holds
+<code>hello</code>. If a tool says "run dd first", it wants float data:
+<code>gbdd type=float &lt; in.rsf | ...</code>.</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbdd<span class="w"> </span><span class="nv">type</span><span class="o">=</span>int<span class="w"> </span>&lt;<span class="w"> </span>ten.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbsmooth<span class="w"> </span><span class="nv">rect1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span>&gt;<span class="w"> </span>/dev/null<span class="w"> </span><span class="o">||</span>
+<span class="w">    </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>smooth: float data only; run dd first
+refused, exit 1
+</code></pre></div>
+<p>In a flow, a refusal names the task and the stage, and the target is
+not written. Decimating 1000 samples by <code>j1=4</code> leaves 250, fewer than
+the <code>n1=400</code> this stage asks to keep:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>refused<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>refused
+</code></pre></div>
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'wind.rsf'</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">spike</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n2</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span>
+                                <span class="n">T</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">j1</span><span class="o">=</span><span class="mi">4</span><span class="p">)])</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span>-e<span class="w"> </span>wind.rsf<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"no wind.rsf"</span>
+<span class="nb">cd</span><span class="w"> </span>..
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>local pool: 1 cpus (--jobs)
+error: task wind: stage 2 (window) exited 1: window: n1=400 wants more than the axis holds
+refused, exit 1
+no wind.rsf
+</code></pre></div>
+<p>A mistake costs a clear error, never a corrupt output and never a
+stale one taken for current: <code>gb status</code> marks the task stale until
+the flow is put right.</p>
+<h2 id="details-of-flows">Details of flows<a class="headerlink" href="#details-of-flows" title="Permanent link">&para;</a></h2>
+<p>The cache, <code>.gabbro/</code>, is kept in the directory <code>gb</code> runs from, and
+the outputs go there too. <code>-f</code> names a flow file elsewhere and does
+not change directory, so we run <code>gb</code> from the flow's own directory.</p>
+<p>A plain task, <code>f.add(Task(name=..., tool='window', ...))</code> with no
+<code>action</code>, is resolved and checked as an <code>f.run</code> stage is. A file a
+task writes through a parameter (<code>winselect keepout=idx.rsf</code>,
+<code>convert hdr=hdr.rsf</code>) needs no declaring: a task that lists it in
+<code>inputs=</code> runs after the task whose parameter names it, and reruns
+when the file changes. An input that is missing and that no task
+makes (a misspelt name) stops <code>gb plan</code> and <code>gb run</code> before anything
+runs, naming the task and the file, and so does a header that no task
+makes whose binary is gone (raw data written split, after a scratch
+purge) once a task that reads it would run.</p>
+<p><code>gb plan --tree</code> carries the rebuild cause on every line, and is
+always the exact wiring. <code>--dot</code> writes a graphviz digraph on stdout
+(<code>gb plan --dot | dot -Tsvg</code>). <code>--boxy</code> draws layered boxes, one row
+per depth of the graph, with the edges where there is room; a layer
+wider than the terminal wraps and keeps a plain arrow. All three only
+print: <code>gb plan</code> never writes a file. <code>gb lineage</code> and <code>gbin --tree</code>
+(or <code>--boxy</code>, <code>--dot</code>) draw a file's ancestry the same way, from its
+sidecars, with no flow file (<a href="../provenance/">provenance</a>).</p>
+<p>A flow imports its own helper modules from the directory of the flow
+file, which <code>gb</code> puts last on python's path: after the standard
+library and everything installed, so a file lying in a data directory
+(<code>numpy.py</code>, a <code>gabbro/</code> folder) is never run in place of the real
+one, and a helper should not take the name of an installed module.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../writing-a-tool/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Writing a tool of our own">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Writing a tool of our own
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../tools/" class="md-footer__link md-footer__link--next" aria-label="Next: Tools">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Tools
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

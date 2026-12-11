@@ -1045,6 +1045,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2016,14 +2044,14 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-03 22:42 MST</p>
+<p>Updated 2026-12-11 12:03 MST</p>
 <p><code>pip install gabbro</code> alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, <code>gb</code> and a
 <code>gb&lt;name&gt;</code> link for each, build from a source checkout with <code>make</code>
 and install with <code>make install</code>, and a flow, which runs them, finds
 them on <code>PATH</code>. The two are installed apart, so take both from one
 release: a flow says so on stderr when the tools' version is not the
-package's. A conda-forge package follows the first PyPI release.</p>
+package's.</p>
 <h2 id="what-it-needs">What it needs<a class="headerlink" href="#what-it-needs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2038,7 +2066,11 @@ package's. A conda-forge package follows the first PyPI release.</p>
 <td>a C99 compiler and <code>make</code></td>
 </tr>
 <tr>
-<td>flows and the Python package</td>
+<td>the flow verbs (<code>gb plan</code>, <code>gb run</code>, ...)</td>
+<td>any <code>python3</code></td>
+</tr>
+<tr>
+<td>the Python package</td>
 <td>Python 3.11 or newer, and NumPy</td>
 </tr>
 <tr>
@@ -2088,9 +2120,8 @@ Mac: with 14 threads on a busy machine, the reference suite's check of
 <code>bandpass</code>'s peak memory failed in 2 runs of 20.</p>
 <h2 id="the-python-package">The Python package<a class="headerlink" href="#the-python-package" title="Permanent link">&para;</a></h2>
 <p>Python 3.11 or newer, in a virtual environment of its own. This is
-the block <a href="../getting-started/">Getting started</a> maintains; <code>.[plot]</code>
-is enough to run and draw, <code>.[test,zarr,plot]</code> is what <code>make check</code>
-needs:</p>
+the block of <a href="../getting-started/#build">Getting started</a>; <code>.[plot]</code>
+is enough to run and draw:</p>
 <div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span>.venv/bin/activate
 python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pip
 python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[plot]"</span>
@@ -2118,24 +2149,25 @@ the feedstock is live, use <code>pip</code> inside a conda environment.</p>
 carries the wheel, the source distribution, a bill of materials and
 the sums of all three.</p>
 <h2 id="where-the-binaries-go">Where the binaries go<a class="headerlink" href="#where-the-binaries-go" title="Permanent link">&para;</a></h2>
-<p>Set this once, to a directory of your own on scratch that holds
+<p>Set this once, to a directory of our own on scratch that holds
 nothing else:</p>
 <div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">GB_DATAPATH</span><span class="o">=</span>/scratch/<span class="nv">$USER</span>/gabbro
 <span class="c1"># a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead</span>
 </code></pre></div>
 <p>The tools make the directory the first time they write to it.
-<a href="../getting-started/">Getting started</a> says why, and what to do when
-a binary goes missing.</p>
+<a href="../guide/setup-details/#where-binaries-go">Where binaries go</a> says
+which files use it, and what to do when a binary goes missing.</p>
 <h2 id="install-it-for-every-shell">Install it for every shell<a class="headerlink" href="#install-it-for-every-shell" title="Permanent link">&para;</a></h2>
 <div class="language-sh highlight"><pre><span></span><code>make<span class="w"> </span>install<span class="w"> </span><span class="nv">PREFIX</span><span class="o">=</span><span class="nv">$HOME</span>/.local
 </code></pre></div>
 <p>This places <code>gb</code> and its links in <code>$PREFIX/bin</code>, with the Python
 package where <code>gb</code> finds it on its own, the bash completion, and the
-C headers and library for a program of your own. <code>PATH</code> is then the
+C headers and library for a program of our own. <code>PATH</code> is then the
 whole environment. An install over an older one takes away the links
 of tools removed since, and <code>make uninstall PREFIX=$HOME/.local</code>
-takes out what the install placed and nothing else
-(<a href="../getting-started/">getting started</a> lists it).</p>
+takes out what the install placed and nothing else;
+<a href="../guide/setup-details/#installing-for-every-shell">the setup in detail</a>
+lists the rest, the modulefile among it.</p>
 <h2 id="the-passive-seismic-tools">The passive-seismic tools<a class="headerlink" href="#the-passive-seismic-tools" title="Permanent link">&para;</a></h2>
 <p>Four tools are in a package of their own,
 <a href="https://github.com/gabbro-ca/gabbro-passive">gabbro-passive</a>,
@@ -2177,7 +2209,7 @@ install, which does not help: the build above is what is missing.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

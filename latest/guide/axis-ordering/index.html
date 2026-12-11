@@ -854,17 +854,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#where-the-convention-is-recorded" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Where the convention is recorded
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -1001,6 +990,34 @@
     
   
     Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
   
 
     
@@ -1922,17 +1939,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#where-the-convention-is-recorded" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Where the convention is recorded
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -1952,14 +1958,13 @@
 
 
 <h1 id="axis-ordering">Axis ordering<a class="headerlink" href="#axis-ordering" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-03 22:37 MST</p>
+<p>Updated 2026-12-11 12:03 MST</p>
 <p>This page states the axis convention once, shows it from each of the
 three places we meet it (the header, C, python), and collects the
-bugs it causes, each with a snippet we ran. It is the third of three
-places the convention appears, after tutorial 1 (python) and tutorial
-4 (C), because a transposed index is the most common bug in this kind
-of code and the least visible: it runs, and it is wrong. The decision
-record for the convention is among the ADRs in <code>docs/adr/</code>.</p>
+bugs it causes, each with a snippet we ran. A transposed index is the
+most common bug in this kind of code and the least visible: it runs,
+and it is wrong. The format's statement of the convention is in
+<code>docs/specs/rsf-v1.md</code>.</p>
 <h2 id="the-convention">The convention<a class="headerlink" href="#the-convention" title="Permanent link">&para;</a></h2>
 <p><strong>Axis 1 varies fastest.</strong> A cube of <span class="arithmatex">\(n_1 \times n_2 \times n_3\)</span>
 samples is stored with the <span class="arithmatex">\(n_1\)</span> samples of its first trace first,
@@ -2226,14 +2231,6 @@ cc<span class="w"> </span>-std<span class="o">=</span>c99<span class="w"> </span
    11   23  111  123
 </code></pre></div>
 <p>The fix is the formula, with the loop over <span class="arithmatex">\(i_1\)</span> innermost.</p>
-<h2 id="where-the-convention-is-recorded">Where the convention is recorded<a class="headerlink" href="#where-the-convention-is-recorded" title="Permanent link">&para;</a></h2>
-<ul>
-<li><code>docs/specs/rsf-v1.md</code> states it as part of the format ("Axis 1 is
-  fastest-varying (contiguous on disk)").</li>
-<li>The docstring of <code>python/gabbro/io/rsf.py</code> and of the storage
-  interface (<code>python/gabbro/io/store.py</code>) state it for python.</li>
-<li>Its decision record is among the ADRs in <code>docs/adr/</code>.</li>
-</ul>
 
 
 
@@ -2247,7 +2244,7 @@ cc<span class="w"> </span>-std<span class="o">=</span>c99<span class="w"> </span
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

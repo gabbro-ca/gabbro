@@ -1014,6 +1014,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1952,7 +1980,7 @@
 
 
 <h1 id="tutorial-1-read-an-rsf-file-in-python-and-plot-it">Tutorial 1: read an RSF file in python and plot it<a class="headerlink" href="#tutorial-1-read-an-rsf-file-in-python-and-plot-it" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-03 19:31 MST</p>
+<p>Updated 2026-12-11 12:09 MST</p>
 <p>In this tutorial we make a small shot gather with the command-line
 tools, read it into python with <code>gabbro.io.rsf</code>, find our way around
 its axes, and draw it with <code>gabbro.plot</code> into a PNG file. It takes
@@ -1960,9 +1988,8 @@ about fifteen minutes. The one idea to take away is the axis order: the
 header counts axes from the fastest-varying one, numpy counts them
 from the slowest, and every index we write in python follows from
 that.</p>
-<p>Every block below marked as run is executed in ci by
-<code>tests/docs/run_tutorials.py</code>, and every output shown is pasted from
-a real run.</p>
+<p>Every command on this page is run by the project's tests, and every
+output shown is pasted from a real run.</p>
 <h2 id="before-we-start">Before we start<a class="headerlink" href="#before-we-start" title="Permanent link">&para;</a></h2>
 <p>We need a built checkout (<code>docs/getting-started.md</code>, Build) and a
 python 3 with numpy and matplotlib. From the root of the checkout, we
@@ -1973,9 +2000,8 @@ installing it, and move to a directory of our own:</p>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
 mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-tutorials/01<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-tutorials/01
 </code></pre></div>
-<p>Installing the package does the same job as <code>PYTHONPATH</code> for every
-shell at once; the install block, with the <code>plot</code> extra that this
-tutorial's figure needs, is in <code>docs/getting-started.md</code> (Build).</p>
+<p>If our <code>python3</code> lacks numpy or matplotlib, the install block of
+<code>docs/getting-started.md</code> (Build) installs them with the package.</p>
 <h2 id="make-a-gather">Make a gather<a class="headerlink" href="#make-a-gather" title="Permanent link">&para;</a></h2>
 <p>We need a file to read, so we compute one. A reflection from a flat
 layer at two-way time <span class="arithmatex">\(t_0 = 0.4\)</span> s under a medium of velocity
@@ -2043,11 +2069,10 @@ Axis(n=48, d=0.025, o=0.0, label='Offset', unit='km')
 follow the header, axis 1 first; <code>shape</code> follows numpy, and is
 reversed.</p>
 <h2 id="axis-ordering-n1-is-the-fastest-axis">Axis ordering: n1 is the fastest axis<a class="headerlink" href="#axis-ordering-n1-is-the-fastest-axis" title="Permanent link">&para;</a></h2>
-<p>This section is the reason the tutorial exists, so we state the
-convention once and then use it. <strong>Axis 1 varies fastest.</strong> On disk,
-the 500 samples of the first trace come first, then the 500 of the
-second, and so on: stepping one element through the file steps once
-along axis 1, and stepping 500 elements steps once along axis 2.</p>
+<p><strong>Axis 1 varies fastest.</strong> On disk, the 500 samples of the first
+trace come first, then the 500 of the second, and so on: stepping one
+element through the file steps once along axis 1, and stepping 500
+elements steps once along axis 2.</p>
 <p>Numpy's default layout varies its <em>last</em> index fastest. So the reader
 reverses the axes rather than moving any bytes: the file's
 <code>(n1, n2) = (500, 48)</code> is numpy's <code>(48, 500)</code>, and <code>f.array</code> is a
@@ -2156,7 +2181,7 @@ ls<span class="w"> </span>gather-tool.png
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

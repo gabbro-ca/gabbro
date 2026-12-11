@@ -1036,6 +1036,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1996,26 +2024,22 @@
 
 
 <h1 id="tutorial-3-run-the-same-flow-on-slurm-without-changing-it">Tutorial 3: run the same flow on SLURM without changing it<a class="headerlink" href="#tutorial-3-run-the-same-flow-on-slurm-without-changing-it" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-03 22:37 MST</p>
+<p>Updated 2026-12-11 12:03 MST</p>
 <p>In this tutorial we take the <code>flow.py</code> as tutorial 2 left it and run
 it, unchanged, on a SLURM cluster: we submit it and let the driver
 exit, watch the queue, and let the next plan take in what the jobs
-did. Then we
-fan a pipeline out over several inputs with <code>f.map</code>, which becomes one
-job array, throttle it, cancel part of it, and resume. Last, we run
-the same flow again as <code>srun</code> steps inside an allocation. It takes
-about forty-five minutes on an idle cluster, and longer where a job
-waits in the queue.</p>
+did. Then we fan a pipeline out over several inputs with <code>f.map</code>,
+which becomes one job array, throttle it, cancel part of it, and
+resume. Last, we run the same flow again as <code>srun</code> steps inside an
+allocation. It takes about forty-five minutes on an idle cluster, and
+longer where a job waits in the queue.</p>
 <p><strong>Where the output shown here came from.</strong> Every output below was
-pasted from a run against a real SLURM 23.11.4 cluster of one node (4
-cpus, 16 GB), with <code>slurmctld</code>, <code>slurmd</code>, and <code>slurmdbd</code> keeping
-accounting in MariaDB, set up by hand in a container on 2026-09-26
-from the one-node configuration the ci slurm job uses. In ci, the
-same blocks run against a stubbed scheduler (<code>tests/docs/run_tutorials.py</code>)
-whose <code>sbatch</code> runs each job to completion before it returns: ci
-checks that every command works and prints its stable lines, but a
-stub has no queue, so the job ids, the timings, and every state other
-than done are the real cluster's alone.</p>
+pasted from a run on a real SLURM 23.11.4 cluster of one node (4
+cpus, 16 GB) that keeps accounting. The project's tests run the same
+blocks against a stubbed scheduler whose <code>sbatch</code> runs each job
+before it returns: that checks every command and the lines that do
+not vary, but a stub has no queue, so the job ids, the timings, and
+every state other than done are the real cluster's alone.</p>
 <h2 id="before-we-start">Before we start<a class="headerlink" href="#before-we-start" title="Permanent link">&para;</a></h2>
 <p>We need a cluster where we can <code>sbatch</code>, and a flow directory the
 compute nodes can see: the jobs import the flow file and read and
@@ -2059,8 +2083,7 @@ mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-tutorials/03<span cl
 cp<span class="w"> </span>../02/flow.py<span class="w"> </span>.
 </code></pre></div>
 <p>The jobs inherit the environment <code>gb run</code> submits them from, which
-is <code>sbatch</code>'s default; that is how they find the tools, through the
-launcher's <code>GB_BIN</code> or through <code>PATH</code>.</p>
+is <code>sbatch</code>'s default, so they find the tools as our shell does.</p>
 <h2 id="submit-and-let-the-driver-exit">Submit, and let the driver exit<a class="headerlink" href="#submit-and-let-the-driver-exit" title="Permanent link">&para;</a></h2>
 <p><code>--executor slurm</code> plans the flow as <code>gb run</code> always does, then
 submits one <code>sbatch</code> per task that needs rebuilding, each waiting on
@@ -2074,11 +2097,10 @@ logs are written to .gabbro/logs/&lt;task&gt;/; rerun gb plan after the queue dr
 </code></pre></div>
 <!-- expect: submitted 3 job(s): gather= -->
 
-<p>Nothing of ours is running now. Each job runs a worker that executes
-exactly one task, writes its output and sidecar, and drops a record
-into <code>.gabbro/pending/</code>; it never opens the cache, which has one
-writer, the driver (ADR 0011). We can close the terminal here and
-lose nothing.</p>
+<p>Nothing of ours is running on this node now. Each job runs exactly
+one task, writes its output and sidecar, and leaves a record in
+<code>.gabbro/pending/</code> for the next <code>gb</code> verb to take in. We can close
+the terminal here and lose nothing.</p>
 <p>The job scripts are ordinary files, and they are where the task's
 <code>Resources</code> become <code>#SBATCH</code> lines. This flow states none, so every
 task takes the defaults, one cpu, 4 GB, one hour:</p>
@@ -2098,9 +2120,8 @@ preemption (a nonzero exit is never requeued), and
 <code>--kill-on-invalid-dep=yes</code> removes a job whose producer failed or
 was cancelled instead of leaving it waiting forever.</p>
 <h2 id="watch-the-queue">Watch the queue<a class="headerlink" href="#watch-the-queue" title="Permanent link">&para;</a></h2>
-<p><code>gb status</code> answers per task from the cache first and the scheduler
-second: a task the plan would not run is <code>done</code> whatever the queue
-says, and only for the rest does it ask <code>squeue</code> and <code>sacct</code>:</p>
+<p><code>gb status</code> reports each task of this flow: a task already current is
+<code>done</code>, and for the rest it asks <code>squeue</code> and <code>sacct</code>:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>squeue<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span>
 gb<span class="w"> </span>status
@@ -2115,12 +2136,11 @@ pending     filtered            60  Dependency
 pending     figure              61  Dependency
 1 running, 2 pending
 </code></pre></div>
-<p>Once our jobs have left the queue, the next driving verb (<code>gb plan</code>,
-<code>gb why</code>, <code>gb run</code>) absorbs the records the jobs left: it hashes each
-output again, folds the ones that match into the cache, and discards
-any that do not, which costs a rebuild and never a stale result. We
-wait until <code>gb status</code> shows none of our tasks pending or running,
-then plan:</p>
+<p>Once our jobs have left the queue, the next <code>gb plan</code>, <code>gb why</code> or <code>gb
+run</code> takes in the records the jobs left: it hashes each output again
+and keeps only the records that match, so a bad one costs a rebuild
+and never a stale result. We wait until <code>gb status</code> shows none of our
+tasks pending or running, then plan:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span>gb<span class="w"> </span>status<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-qE<span class="w"> </span><span class="s1">'^(pending|running) '</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">5</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
 gb<span class="w"> </span>plan
@@ -2169,14 +2189,13 @@ after another. <code>f.map</code> declares that: one task per element, each with
 its own key, output, and sidecar, grouped so that the SLURM executor
 submits the group as one <code>sbatch --array</code> rather than one job each.
 We write a second flow in a directory of its own, beside tutorial
-3's rather than inside it: <code>gb clean</code> counts every sidecar below the
-flow's directory as that flow's business, so a flow inside another
-flow's directory would have its outputs listed as the outer flow's
-orphans. It records the
-gather four times with independent noise, filters every recording in
-one map, and averages the four; averaging <span class="arithmatex">\(N\)</span> recordings with
-independent noise divides the noise's standard deviation by
-<span class="arithmatex">\(\sqrt{N}\)</span>, so the mean is twice as clean as any one of them.</p>
+3's rather than inside it, since <code>gb clean</code> would list the outputs of
+a flow inside another flow's directory as the outer flow's orphans.
+It records the gather four times with independent noise, filters
+every recording in one map, and averages the four; averaging <span class="arithmatex">\(N\)</span>
+recordings with independent noise divides the noise's standard
+deviation by <span class="arithmatex">\(\sqrt{N}\)</span>, so the mean is twice as clean as any one of
+them.</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-tutorials/03-map<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-tutorials/03-map
 </code></pre></div>
@@ -2280,16 +2299,12 @@ failed      mean             179  cancelled exit 0:0; see .gabbro/logs/mean/
 3 done, 5 failed, 1 unknown
 result mean: 0 of 1 up to date
 </code></pre></div>
-<p>Two things in that table are worth reading carefully. The recordings
-that finished are <code>done</code>, from the cache, and stay done. The three
-elements the scheduler removed while they waited come back from
-<code>sacct</code> as one compressed row for the whole array (here
-<code>178_[0,2-3%2]|CANCELLED</code>), which <code>gb status</code> expands into its
-elements, so they read as cancelled. The element <code>gb cancel</code> removed
-itself, <code>filt-1</code>, has no row in <code>sacct</code> at all on this cluster, so
-<code>gb status</code> says what it does know, that nothing is queued and
-nothing was recorded: <code>unknown</code>. The verdict that matters is the same
-either way: none of them is done.</p>
+<p>The recordings that finished are <code>done</code> and stay done. The three
+elements the scheduler removed while they waited read as cancelled.
+The element <code>gb cancel</code> removed itself, <code>filt-1</code>, has no row in
+<code>sacct</code> on this cluster, so <code>gb status</code> says what it does know, that
+nothing is queued and nothing was recorded: <code>unknown</code>. Either way,
+none of them is done.</p>
 <p>Resuming is running the same command again. The plan decides what is
 missing and submits only that:</p>
 <!-- run -->
@@ -2403,14 +2418,11 @@ gb<span class="w"> </span>run<span class="w"> </span>--executor<span class="w"> 
 where <code>gb</code> is on <code>PATH</code> and the partition and account are set as
 above. <code>--cpus-per-task</code> is the budget the steps share, so a larger
 flow asks for more, and the memory and the time are the whole run's.</p>
-<p>The two executors are opposites on purpose. Under <code>sbatch</code> the driver
-exits and nothing is lost if the login session drops; under <code>srun</code>
-the steps are the driver's children, so it has to stay up (inside
-<code>salloc</code>, or inside an <code>sbatch</code> script that runs <code>gb run --executor
-srun</code>), and in return there is no queue wait between tasks and no
-record to absorb, since the driver records each result itself. The
-step ids (<code>74.0</code> and on) go into the sidecars as the job that made
-each output.</p>
+<p>Under <code>sbatch</code> the driver exits and nothing is lost if the login
+session drops; under <code>srun</code> the steps are the driver's children, so
+it has to stay up for the whole run, and in return there is no queue
+wait between tasks. The step ids (<code>74.0</code> and on) go into the sidecars
+as the job that made each output.</p>
 <h2 id="where-next">Where next<a class="headerlink" href="#where-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>docs/guide/resources-and-executors.md</code> covers <code>Resources</code>, the
@@ -2431,7 +2443,7 @@ each output.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

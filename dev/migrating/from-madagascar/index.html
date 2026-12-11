@@ -899,6 +899,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2030,7 +2058,7 @@
 
 
 <h1 id="coming-from-madagascar">Coming from Madagascar<a class="headerlink" href="#coming-from-madagascar" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-04 23:23 MST</p>
+<p>Updated 2026-12-11 12:03 MST</p>
 <p>This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
 becomes a tool name here, how a project's processing becomes a flow
@@ -2795,7 +2823,7 @@ tools read no other variable to place a binary:</p>
 </code></pre></div>
 <p><code>GB_DATAPATH</code> is a scratch directory of our own, set once in the
 shell's startup file, and <code>gb orphans</code> lists the binaries under it
-whose header is gone (<code>docs/getting-started.md</code>, "Where are my
+whose header is gone (<code>docs/guide/setup-details.md</code>, "Where are my
 binaries, and what is orphaned", and ADR 0013). A file that must
 travel, or outlive a scratch purge, is written with <code>pack=y</code>.</p>
 <h2 id="what-does-not-exist-here-and-why">What does not exist here, and why<a class="headerlink" href="#what-does-not-exist-here-and-why" title="Permanent link">&para;</a></h2>
@@ -2851,7 +2879,7 @@ list saves the search:</p>
 </tr>
 <tr>
 <td>removing or renaming a file together with its binary (<code>sfrm</code>, <code>sfmv</code>)</td>
-<td>a packed file is one file, so <code>rm</code> and <code>mv</code> are enough; the header of a split file can be moved and still reads its binary, and a binary whose header is gone is listed by <code>gb orphans</code> (<code>docs/getting-started.md</code>)</td>
+<td>a packed file is one file, so <code>rm</code> and <code>mv</code> are enough; the header of a split file can be moved and still reads its binary, and a binary whose header is gone is listed by <code>gb orphans</code> (<code>docs/guide/setup-details.md</code>)</td>
 </tr>
 <tr>
 <td>reading miniSEED, HDF5 or a DAS format</td>
@@ -2934,7 +2962,7 @@ there before porting a call to it.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

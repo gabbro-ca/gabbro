@@ -1003,6 +1003,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1930,17 +1958,11 @@
 
 
 <h1 id="the-rebuild-model-and-gb-why">The rebuild model and <code>gb why</code><a class="headerlink" href="#the-rebuild-model-and-gb-why" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 23:13 MST</p>
-<p>This page explains how the flow engine decides that an output is
-current, what it compares to decide, how hard it looks at a file
-before trusting it, and what <code>gb why</code> says for each reason a task
-must run, with real output for each case. It ends with what the
-engine deliberately does not track, which is as much a part of the
-model as what it does. The normative pieces are elsewhere: the key's
-formula in <code>PLAN.md</code> sect. 6.4 (as amended 2026-09-26), the sidecar
-in <code>docs/specs/gabbro-prov-1.md</code>, and the behaviour itself in the
-suites that specify it, <code>tests/flow/scenarios.py</code> and
-<code>tests/flow/adversarial.py</code> (<code>tests/flow/README.md</code> is their tour).</p>
+<p>Updated 2026-12-11 12:03 MST</p>
+<p>This page explains when the flow engine runs a task, what it compares
+to decide, and what <code>gb why</code> says for each reason, with real output
+for each case. It ends with what the engine does not track, which
+matters as much as what it does.</p>
 <h2 id="when-a-task-runs">When a task runs<a class="headerlink" href="#when-a-task-runs" title="Permanent link">&para;</a></h2>
 <p>A task runs when either of two things is true, and not otherwise:</p>
 <ol>
@@ -1948,15 +1970,12 @@ suites that specify it, <code>tests/flow/scenarios.py</code> and
 <li>its key is in the cache, but the output the cache recorded under
    it is missing or no longer hashes to what was recorded.</li>
 </ol>
-<p>The second condition is what makes "change a parameter, run, change
-it back" safe: the old key is found, but the file on disk holds the
-other run's bytes, and the engine rebuilds instead of trusting the
-key alone. At plan time, a task downstream of one that will run is
-marked to run as well, without its key being computed, because its
-input does not yet have the content it will have. At run time the
-engine decides again after each upstream task finishes, so a producer
-that rebuilds to byte-identical output spares its consumers (an
-example below shows it).</p>
+<p>The second condition makes "change a parameter, run, change it back"
+safe: the old key is found, but the file on disk holds the other
+run's bytes, so the engine rebuilds. A task downstream of one that
+will run is planned to run too; at run time the engine decides again
+after each upstream task finishes, so a producer that rebuilds to the
+same bytes spares its consumers (an example below shows it).</p>
 <p>A run can be interrupted at any time, with Ctrl-C or a SIGINT to its
 process group, and <code>gb run</code> again continues from where it stopped:
 every task that finished is recorded, and no output is left without
@@ -1971,62 +1990,44 @@ interrupt that comes earlier, while <code>gb</code> is still starting or the flo
 file is being loaded, ends any verb in the one line <code>interrupted</code>,
 with the same status.</p>
 <h2 id="the-task-key">The task key<a class="headerlink" href="#the-task-key" title="Permanent link">&para;</a></h2>
-<p>The key is a digest of six components:</p>
+<p>The key is a digest of six parts:</p>
 <div class="arithmatex">\[\begin{aligned}\text{key} = H(&amp;\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \cr &amp;\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}\]</div>
 <ul>
 <li><strong>Tool identity</strong>: the tool's name and version (<code>window@0.1.0</code>)
-  plus its build hash, a digest of what the tool is built from (its
-  own folder <code>tools/&lt;name&gt;/</code>, all of the shared C code, the compiler
-  and the flags), which the tool reports in its <code>--describe</code>; so a
-  tool rebuilt without a version bump still invalidates, and a change
-  to one tool invalidates that tool alone. A tool that reports no
-  build hash (a sibling package's, a third party's) is keyed by the
-  digest of its binary instead. For a pipeline, one per stage. A
-  tool that hands its work to the python package (<code>gbconvert</code>,
-  <code>gbgrey</code>, <code>gbwiggle</code>, <code>gbgraph</code>, <code>gbpickdisp</code>, <code>gbraytomo</code>, and
-  <code>gbin</code> on a chunkstore) also carries a digest of the package's
-  python source, found as the launcher finds the package, so an edit
-  to the python alone rebuilds what it wrote.</li>
-<li><strong>Canonical parameters</strong>: the parameters as the tool sees them, as
-  command-line text, with every declared default filled in, sorted.
-  So <code>n1=400</code> and <code>n1=400, f1=0</code> are one task when <code>f1</code> defaults to 0,
-  and <code>j1=2</code> and <code>j1='2'</code> are one task. For a pipeline, one set per
-  stage.</li>
-<li><strong>Input digests</strong>: the content of every input, the header and the
-  binary it names (joined with <code>+</code> for a split file), taken through
-  the tiers below. A directory, a zarr store say, is one input or
-  output, digested by every file in it with its path inside it.</li>
+  and its build hash, a digest of what the tool is built from (its own
+  folder <code>tools/&lt;name&gt;/</code>, all of the shared C code, the compiler and
+  the flags), one per stage of a pipeline; so a rebuilt tool reruns
+  its tasks, and a change to one tool reruns that tool's alone. A tool
+  that reports no build hash (a sibling package's, a third party's)
+  is keyed by the digest of its binary instead. A tool whose work is done in
+  python (<code>gbconvert</code>, <code>gbgrey</code>, <code>gbwiggle</code>, <code>gbgraph</code>, <code>gbpickdisp</code>,
+  <code>gbraytomo</code>, and <code>gbin</code> on a chunkstore) also carries a digest of
+  the package's python source.</li>
+<li><strong>Canonical parameters</strong>: the parameters as command-line text, every
+  declared default filled in, sorted, one set per stage. So <code>n1=400</code>
+  and <code>n1=400, f1=0</code> are one task when <code>f1</code> defaults to 0, and so are
+  <code>j1=2</code> and <code>j1='2'</code>.</li>
+<li><strong>Input digests</strong>: the content of every input, header and binary
+  (joined with <code>+</code> for a split file), taken through the tiers below. A
+  directory, a zarr store say, is digested file by file, with the
+  paths inside it.</li>
 <li><strong>Environment subset</strong>: only the variables on the flow's allowlist,
-  which is empty unless the flow appends to <code>f.allowlist</code> in
-  <code>build()</code>. A variable whose name looks like a secret's (<code>TOKEN</code>,
-  <code>KEY</code>, <code>PASSW</code> and the like) is keyed by a digest of its value, so a
-  change to it rebuilds, and the digest is all the cache and the
-  sidecar record.</li>
-<li><strong>Engine version</strong>: a constant raised only when the meaning of the
-  key changes; every record made under another version misses.</li>
+  empty unless <code>build()</code> appends to <code>f.allowlist</code>. A variable whose
+  name looks like a secret's (<code>TOKEN</code>, <code>KEY</code>, <code>PASSW</code> and the like)
+  is keyed and recorded by a digest of its value.</li>
+<li><strong>Engine version</strong>: a number raised only when the meaning of the
+  key changes; every record made under another version misses, and
+  <code>gb why</code> says <code>engine_version changed</code>.</li>
 <li><strong>Output</strong>: the path the task writes, so two tasks with the same
-  computation and different outputs (a duplicate element in <code>f.map</code>)
-  are two keys and two records. This component joined on 2026-09-26,
-  which moved the engine version to 2; the build hash took the place
-  of the binary's digest on 2026-12-04, which moved it to 3:</li>
+  computation and different outputs are two keys and two records.</li>
 </ul>
+<p>Every tool is a name of the one <code>gb</code> binary, but a tool's identity
+is its build hash, which the build writes into <code>gb</code> for each tool and
+the tool reports in its <code>--describe</code> (ADR 0076,
+<code>docs/design/per-tool-hash.md</code>):</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the tools</span>
-<span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
-python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from gabbro.flow import ENGINE_VERSION; print(ENGINE_VERSION)"</span>
-</code></pre></div>
-<!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>3
-</code></pre></div>
-<p>The digests are BLAKE2b at 128 bits. Every tool is a name of the one
-<code>gb</code> binary, but a tool's identity is not the digest of <code>gb</code>: it is
-the tool's build hash, which the build writes into <code>gb</code> for each tool
-from that tool's folder, all of <code>src/libgb</code> and <code>src/cli</code>, the
-vendored fft, every header under <code>tools/</code>, the build file, and the
-compiler with its version, target and flags (ADR 0076,
-<code>docs/design/per-tool-hash.md</code>). Each tool reports its own:</p>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>gbwindow<span class="w"> </span>--describe<span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span><span class="s1">','</span><span class="w"> </span><span class="s1">'\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>build_hash
+gbwindow<span class="w"> </span>--describe<span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span><span class="s1">','</span><span class="w"> </span><span class="s1">'\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>build_hash
 </code></pre></div>
 <!-- output -->
 <div class="language-text highlight"><pre><span></span><code>"build_hash":"9ca7e36e83dfbfa8264d5c4f48051fcb"
@@ -2034,12 +2035,11 @@ compiler with its version, target and flags (ADR 0076,
 <!-- expect: "build_hash":" -->
 
 <p>So an edit to one tool's <code>main.c</code> reruns the tasks of that tool and
-what is downstream of them, and nothing else. We checked that with a
-finished flow of four tasks: <code>spk</code> (<code>spike</code>), then <code>win</code> (<code>window</code>)
-and <code>sm</code> (<code>smooth</code>) on it, and <code>wsm</code> (<code>scale</code>) on <code>win</code>, planned
-again after an edit to <code>tools/window/main.c</code> and a rebuild
-(<code>tests/flow/test_tool_hash.py</code> does the same); this is the output,
-not a block the runner repeats:</p>
+what is downstream of them, and nothing else. A finished flow of four
+tasks, <code>spk</code> (<code>spike</code>), then <code>win</code> (<code>window</code>) and <code>sm</code> (<code>smooth</code>) on
+it, and <code>wsm</code> (<code>scale</code>) on <code>win</code>, planned again after an edit to
+<code>tools/window/main.c</code> and a rebuild (<code>tests/flow/test_tool_hash.py</code>
+does the same; not a block the runner repeats):</p>
 <div class="language-text highlight"><pre><span></span><code>ok    spk
 run   win  stage 1 (window): tool changed
 ok    sm
@@ -2064,7 +2064,9 @@ project avoids that.</p>
 from that task back to the first cause. We build a two-task flow over
 a raw input and change one thing at a time. From the checkout root:</p>
 <!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/rebuild-model/tasks<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/rebuild-model/tasks
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the tools</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/rebuild-model/tasks<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/rebuild-model/tasks
 gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbnoise<span class="w"> </span><span class="nv">seed</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">var</span><span class="o">=</span><span class="m">0</span>.01<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>raw.rsf
 </code></pre></div>
 <!-- file: flow.py -->
@@ -2173,8 +2175,8 @@ wind will rebuild because:
 <!-- expect: input raw.rsf changed (binary -->
 
 <p><strong>An allowlisted variable changed</strong> is named, with its old and new
-values (only its name when the name says it holds a secret, <code>TOKEN</code>,
-<code>KEY</code>, <code>PASSWORD</code> and the like); here it was unset when <code>wind</code> ran:</p>
+values (only its name when the name says it holds a secret); here it
+was unset when <code>wind</code> ran:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code><span class="nv">GB_SITE_SWITCH</span><span class="o">=</span>b<span class="w"> </span>gb<span class="w"> </span>why<span class="w"> </span>wind.rsf
 </code></pre></div>
@@ -2251,63 +2253,19 @@ local pool: 2 cpus (--jobs)
 1 task(s) ran, 1 up to date
 removed 2 orphaned file(s)
 </code></pre></div>
-<p><strong>An engine version changed</strong> misses every record. The command line
-cannot show this without a new engine, so we drive two <code>Flow</code> objects
-from python with different versions:</p>
-<!-- file: engine_version.py -->
-<div class="language-python highlight"><span class="filename">engine_version.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Flow</span><span class="p">,</span> <span class="n">Task</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">mk</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>
-    <span class="n">Path</span><span class="p">(</span><span class="n">output</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s1">'x'</span><span class="p">)</span>
-
-
-<span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'1'</span><span class="p">,</span> <span class="s1">'2'</span><span class="p">):</span>
-    <span class="n">f</span> <span class="o">=</span> <span class="n">Flow</span><span class="p">(</span><span class="n">workdir</span><span class="o">=</span><span class="s1">'.ev'</span><span class="p">,</span> <span class="n">engine_version</span><span class="o">=</span><span class="n">ev</span><span class="p">)</span>
-    <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'py'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'t.txt'</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="n">mk</span><span class="p">))</span>
-    <span class="k">if</span> <span class="n">ev</span> <span class="o">==</span> <span class="s1">'1'</span><span class="p">:</span>
-        <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">why</span><span class="p">(</span><span class="s1">'t'</span><span class="p">))</span>
-</code></pre></div>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>engine_version.py
-</code></pre></div>
-<!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>t will rebuild because:
-  engine_version changed
-</code></pre></div>
 <h2 id="verification-tiers">Verification tiers<a class="headerlink" href="#verification-tiers" title="Permanent link">&para;</a></h2>
-<p>Hashing every input on every plan is not affordable at seismic sizes
-(PLAN sect. 6.4 works the numbers for a 200 GB input), so the engine
-looks at a file in tiers, and the tiers are a statement of how much
-we trust the filesystem:</p>
+<p>Hashing every input on every plan is not affordable at seismic sizes,
+so the engine looks at a file in tiers:</p>
 <ul>
-<li><strong>stat</strong> (the default): each file's <code>(device, inode, size,
-  mtime_ns)</code> is fingerprinted in <code>.gabbro/cache.db</code>; while the
-  fingerprint matches, the digest recorded with it is reused, and when
-  it misses the file is read and hashed again. A filesystem gives
-  every write in one step of its clock the same time, and on one that
-  keeps whole seconds (HFS+ and BeeGFS among them) a rewrite at the
-  same size in the second of a fingerprint's time would keep the
-  fingerprint (issue #221). A whole-second time is therefore kept in a
-  fingerprint only once the clock is two seconds past it. Until then
-  every look at a file under 512 MiB reads it, and so does the first
-  look after, which keeps the fingerprint: such an intermediate
-  output of <code>gb run</code> is read by the task that reads it, by a
-  <code>gb plan</code> run at once, and by the first plan after the two seconds,
-  three reads where a filesystem with finer times reads a packed
-  pipeline output not at all (ADR 0019). A file of 512 MiB or more is
-  waited for instead (issue #336): before the stat tier reads one
-  whose time is less than two seconds old, it waits until the clock
-  is two seconds past that time, two seconds at most, so the read
-  ends in a fingerprint that keeps its time. Such an output is read
-  once, by the first look at it, and not again at the next plan; a
-  smaller one is read again because that costs less than the wait.
-  A time with a fraction of a second is kept at once,
-  which takes the filesystem's clock to step finer than the gap
-  between a fingerprint and a later write (below).</li>
+<li><strong>stat</strong> (the default): each file's device, inode, size and
+  modification time are kept in <code>.gabbro/cache.db</code> as a fingerprint;
+  while the fingerprint matches, the digest recorded with it is
+  reused, and when it misses the file is read and hashed again. On a
+  filesystem that keeps whole-second times (HFS+ and BeeGFS among
+  them) a fingerprint is trusted only once the clock is two seconds
+  past its time, so a rewrite in the same second is still seen; a
+  file of 512 MiB or more is waited for, two seconds at most, rather
+  than read twice (issue #336).</li>
 <li><strong>hash</strong> (<code>--verify hash</code> on any verb): every file is read and
   hashed, trusted ones included.</li>
 <li><strong>trusted</strong> (<code>f.fetch(...)</code>, or <code>--trust-inputs GLOB</code>): a raw input
@@ -2326,69 +2284,13 @@ we trust the filesystem:</p>
   task run by being gone, so it stops them at once; so does
   <code>--verify hash</code>, which cannot rehash what is not there.</li>
 <li><strong>trusted by stat</strong> (<code>f.fetch(..., trust='stat')</code>, or <code>--trust-by
-  stat</code>): a trusted input whose first fingerprint is its stat alone
-  (path, size, mtime), for an input too large to read even once per
-  work directory; <code>--verify hash</code> re-stats it, still without reading
+  stat</code>): a trusted input fingerprinted by its stat alone (path,
+  size, modification time) and never read, for an input too large to
+  read even once; <code>--verify hash</code> re-stats it, still without reading
   it.</li>
 </ul>
-<p>The stat tier has a documented blind spot, an edit that keeps the
-size, the inode, and the modification time of a fingerprint it
-trusts, which takes putting a time back or a filesystem clock that
-steps coarser than the gap between the fingerprint and the edit
-("What the engine does not track", below). We make one on purpose.
-On a filesystem that keeps whole seconds the raw input's last
-fingerprint may not be trusted yet, so we first give it an old time
-and plan, which reads it again (its time moved) and keeps a
-fingerprint the stat tier trusts on any filesystem:</p>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>touch<span class="w"> </span>-t<span class="w"> </span><span class="m">202601010000</span><span class="w"> </span>raw.rsf
-gb<span class="w"> </span>plan
-</code></pre></div>
-<!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>ok    wind
-ok    smooth2
-0 of 2 task(s) would run
-</code></pre></div>
-<p>Then we flip the last byte of the raw input in place and put its time
-back:</p>
-<!-- run -->
-<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-
-<span class="n">path</span> <span class="o">=</span> <span class="s1">'raw.rsf'</span>
-<span class="n">st</span>   <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">stat</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-<span class="n">data</span> <span class="o">=</span> <span class="nb">bytearray</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
-<span class="n">data</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">^=</span> <span class="mh">0xff</span>                        <span class="c1"># one byte of the last sample</span>
-<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s1">'r+b'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
-    <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-<span class="n">os</span><span class="o">.</span><span class="n">utime</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ns</span><span class="o">=</span><span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">st_atime_ns</span><span class="p">,</span> <span class="n">st</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="p">))</span>
-</code></pre></div>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan
-gb<span class="w"> </span>plan<span class="w"> </span>--verify<span class="w"> </span><span class="nb">hash</span>
-gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span>--verify<span class="w"> </span><span class="nb">hash</span>
-</code></pre></div>
-<!-- output -->
-<div class="language-text highlight"><pre><span></span><code>ok    wind
-ok    smooth2
-0 of 2 task(s) would run
-run   wind     input raw.rsf changed (53f768965d9a -&gt; 703ed4d8fcef)
-run   smooth2  upstream wind will rebuild
-2 of 2 task(s) would run
-local pool: 2 cpus (--jobs)
-1 task(s) ran, 1 up to date
-</code></pre></div>
-<!-- expect: 0 of 2 task(s) would run -->
-<!-- expect: run   wind     input raw.rsf changed ( -->
-<!-- expect: 2 of 2 task(s) would run -->
-<!-- expect: 1 task(s) ran, 1 up to date -->
-
-<p>The stat tier missed the edit, as designed, and <code>--verify hash</code>
-caught it. The run then shows the decision made again at run time:
-the flipped byte is in sample 1000 of the last trace, which
-<code>window n1=400 j1=2</code> does not keep, so <code>wind</code> rebuilt to the same
-bytes and <code>smooth2</code>, planned to run, was spared.</p>
-<p>A trusted input is the same trade made on purpose, for every change.
-In a flow of its own:</p>
+<p>A trusted input is a statement we make about the data, and the engine
+takes us at our word until <code>--verify hash</code>. In a flow of its own:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/rebuild-model/trusted<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/rebuild-model/trusted
 gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbnoise<span class="w"> </span><span class="nv">seed</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">var</span><span class="o">=</span><span class="m">0</span>.01<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>raw.rsf
@@ -2419,31 +2321,20 @@ run   wind  input raw.rsf changed (288a2269db0d -&gt; 05a6df25d0db)
 <!-- expect: run   wind  input raw.rsf changed ( -->
 <!-- expect: 1 of 1 task(s) would run -->
 
-<p>Trust is a statement we make about the data; the engine takes us at
-our word until <code>--verify hash</code>, which beats trust.</p>
+<p>The plain plan trusted the file we rewrote; <code>--verify hash</code> read it.</p>
 <h2 id="tasks-backed-by-python-callables">Tasks backed by python callables<a class="headerlink" href="#tasks-backed-by-python-callables" title="Permanent link">&para;</a></h2>
 <p>A task can run a python function instead of a tool,
 <code>f.add(Task(..., tool='py', action=fn))</code>, with
-<code>fn(inputs, output, params)</code>. Its <code>tool=</code> is a label, and a label
-that is the name of a tool is refused when the flow is planned
-(<code>task twice has an action, and its label tool='smooth' is the name
-of the tool smooth (...); label a task with an action tool='py'</code>),
-whatever tools the rest of the flow uses. There is no binary to digest, so the tool slot of its key is the
-function's code identity: its source, and the source of what it
-reaches, helper functions, classes, module constants, followed
-through imports into any file that is not the environment: a module
-beside the flow and a library in a sibling directory that two flows
-share alike. The walk reaches a module the function names, one it
-imports in its own body (which it imports when the flow is planned,
-from the flow's directory if need be), and a submodule it reaches as
-an attribute (<code>pkg.mod.f()</code>); a function that reads an attribute by
-a name it does not spell (<code>getattr</code>, <code>vars</code>) takes each module of the
-flow's code it reaches whole, its source and every function and class
-in it. The environment, a module under a <code>site-packages</code> or
-<code>dist-packages</code> directory, the standard library, and gabbro itself,
-is named and not followed, and <code>gb why</code> on such a task ends by
-listing the files of the environment its action reached. We keep a
-helper in a module beside the flow:</p>
+<code>fn(inputs, output, params)</code>. Its <code>tool=</code> is a label, and a label that
+is the name of a tool is refused when the flow is planned. The
+tool part of its key is then the function's code: its source and the
+source of what it reaches (helper functions, classes, module
+constants), followed through imports into the flow's own files,
+beside the flow or in a sibling directory. A function that looks
+names up by a string it computes (<code>getattr</code>, <code>vars</code>) takes each
+module it reaches whole. Installed packages, the standard library and
+gabbro are the environment: named, not followed, and listed at the
+end of <code>gb why</code>. We keep a helper in a module beside the flow:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/rebuild-model/actions<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/rebuild-model/actions
 gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>raw.rsf
@@ -2471,14 +2362,10 @@ gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span
     <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'report'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'py'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">'raw.rsf'</span><span class="p">],</span>
                <span class="n">output</span><span class="o">=</span><span class="s1">'report.txt'</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s1">'tag'</span><span class="p">:</span> <span class="s1">'a'</span><span class="p">},</span> <span class="n">action</span><span class="o">=</span><span class="n">report</span><span class="p">))</span>
 </code></pre></div>
-<p>Editing the constant in the helper module the flow imports, which
-the action reaches only through <code>steps.summary</code>, rebuilds the task.
-<code>gb why</code> says that the action's code changed and names the file and
-the function whose digest moved, here <code>steps.summary</code>, which reads
-the constant (the record keeps a digest per function and class the
-walk followed, beside the key; a record made before it kept them is
-answered with the first half of the sentence alone). The action's
-<code>Path</code> is the standard library's, reached and not followed:</p>
+<p>Editing the helper's constant, which the action reaches only through
+<code>steps.summary</code>, rebuilds the task; <code>gb why</code> names the file and the
+function whose digest moved, and lists the standard library's
+<code>pathlib</code> as reached and not followed:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">1</span>
 cat<span class="w"> </span>report.txt
@@ -2506,11 +2393,10 @@ peak 3.0 a
 <!-- expect: /pathlib -->
 <!-- expect: peak 3.0 a -->
 
-<p>The parameters of an action are keyed as the python values the
-function receives, folded by one encoder into a stable form (a set
-sorted, an array by its dtype, shape, and content digest). A value
-whose only identity is its address in memory cannot be keyed the same
-way in two processes, so it is refused at plan time, naming it:</p>
+<p>An action's parameters are keyed as the python values it receives
+(a set sorted, an array by its dtype, shape, and content digest). A
+value whose only identity is its address in memory is refused at plan
+time, by name:</p>
 <!-- run: refuses -->
 <div class="language-sh highlight"><pre><span></span><code><span class="nv">old</span><span class="o">=</span><span class="s2">"params={'tag': 'a'}"</span>
 <span class="nv">new</span><span class="o">=</span><span class="s2">"params={'tag': 'a', 'lock': __import__('threading').Lock()}"</span>
@@ -2522,10 +2408,8 @@ gb<span class="w"> </span>plan
 </code></pre></div>
 <!-- expect: cannot be folded into a task key -->
 
-<p>The sidecar of an action task records the code identity where a tool
-task records its build hash, as <code>tool_hash</code>, prefixed <code>py-</code>. An
-action needs a source file to be keyed; one defined at an interactive
-prompt is refused:</p>
+<p>An action needs a source file to be keyed; one defined at an
+interactive prompt is refused:</p>
 <!-- run -->
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Flow</span><span class="p">,</span> <span class="n">FlowError</span><span class="p">,</span> <span class="n">Task</span>
@@ -2618,23 +2502,17 @@ task running beside it.
 
 ## What the engine does not track
 
-The engine is exact about what is in the key and blind, by decision,
-to what is not. Each of these is a choice with a reason, and each is
-a way to make it wrong if we do not know it:
+The engine is exact about what is in the key and blind to what is
+not. Each of these is a way to get a stale result without knowing it:
 
-- **Where and how a task runs.** `Resources` (cpus, memory, time,
-  gpus, partition), the thread count the engine sets from
-  `Resources.cpus` (`OMP_NUM_THREADS`, ADR 0018), the gpu lease
-  (`CUDA_VISIBLE_DEVICES`), `GB_DATAPATH`, and a task's layout
-  (`pack=`) change where bytes are computed or stored, never what
-  they are, so changing any of them replans nothing. A tool whose
-  output depends on its thread count breaks that contract, and is a
-  bug in the tool (`test_threads` in `tests/tools/test_reference.py`
-  holds every threaded tool to it).
+- **Where and how a task runs.** `Resources`, the thread count
+  (`OMP_NUM_THREADS`), the gpu lease (`CUDA_VISIBLE_DEVICES`),
+  `GB_DATAPATH`, and `pack=` change where bytes are computed or
+  stored, never what they are, so changing them replans nothing. A
+  tool whose output depends on its thread count is a bug in the tool.
 - **The environment at large.** Only the allowlist is keyed, and it
   is empty by default; a site variable that changes a tool's output
-  has to be appended to `f.allowlist` in `build()`, and `gb why` then
-  names it when it moves.
+  belongs in `f.allowlist`.
 - **Files a task reads without declaring them.** The engine digests
   the `inputs=` of a task and nothing else. A file a tool reads through
   a parameter (`winselect drop=idx.rsf`) must also be listed in
@@ -2656,27 +2534,23 @@ a way to make it wrong if we do not know it:
   is the environment, not the flow, and does not rebuild it.
 - **A module named only at run time.** An action that imports a module
   by a name it computes (`importlib.import_module(name)`) reaches code
-  the walk cannot see before the task runs. List that file among the
-  task's `inputs=`, and an edit to it rebuilds the task.
+  the engine cannot see before the task runs. List that file among
+  the task's `inputs=`, and an edit to it rebuilds the task.
 - **A class body, or a module taken whole, under one long-lived
-  process.** A flow driven from one python process, not through `gb`,
-  can run code older than its file, and the engine holds each
-  function it follows against the file's text (see "Tasks backed by
-  python callables"). It cannot hold the rest so: the statements of a
-  class body outside its methods (a class attribute), and the
-  module-level statements of a module taken whole (one an action
-  reads through `getattr`), run once when the module loads and leave
-  no code to compare. A session that edits such a statement and does
-  not load the file again records the old value's output under the
-  new text's key, and `gb` then calls it up to date (seen with issue
-  #338 and not fixed there). `gb plan` and `gb run` start a process
-  each, compile the text they key, and are not affected.
+  process.** A flow driven from one python process (a script, a
+  notebook) can run code older than its file, and the engine holds
+  each function it follows against the file's text. It cannot hold
+  the rest so: a class attribute, and the module-level statements of
+  a module taken whole (one an action reads through `getattr`), run
+  once when the module loads. A session that edits such a statement
+  and does not load the file again records the old value's output
+  under the new text's key (issue #338). `gb plan` and `gb run` start
+  a process each and are not affected.
 - **The libraries a tool loads when it runs.** A tool's build hash
   covers what it is compiled from, not the C library, the maths
-  library or the OpenMP runtime the system gives it at run time; the
-  digest of the binary did not cover them either. After a system
-  upgrade that could change a result, `gb clean` and `gb run` compute
-  it again.
+  library or the OpenMP runtime the system gives it at run time.
+  After a system upgrade that could change a result, `gb clean` and
+  `gb run` compute it again.
 - **A source edit not built yet.** The build hash is written when
   `gb` is built, so an edit to a tool's source changes nothing until
   the tools are built again.
@@ -2685,39 +2559,25 @@ a way to make it wrong if we do not know it:
   their side of that (`gbnoise` is seeded, 0 when unseeded, and no
   header line reads a clock); a tool of our own that reads a clock or
   an unseeded random source would defeat the model silently.
-- **What the stat tier cannot see.** An edit that keeps size, inode,
-  and the modification time of a fingerprint it trusts, and any edit
-  to a trusted input, is invisible until `--verify hash`, as shown
-  above. A trusted input whose binary is gone makes no task stale
-  either, but it is named, in one line on stderr. A rewrite at the same size in the second of a whole-second
-  time is seen, since such a fingerprint is not trusted until the
-  clock is two seconds past its time (issue #221). Keeping a trusted
-  fingerprint's time takes a time put back, a filesystem whose clock
-  runs more than a second behind the machine's, or a time with a
-  fraction of a second from a clock that steps coarser than the gap
-  between the fingerprint and the rewrite: exFAT keeps 10 ms, so a
-  fingerprint taken in the 10 ms of a file's time is kept through a
-  rewrite at the same size in those 10 ms. An input
-  trusted by stat is never read at all: `--verify hash` re-stats it,
-  so an edit that also keeps its size and modification time stays
-  invisible even then (we checked: `0 of 1 task(s) would run` under
-  `--verify hash` after such an edit, `1 of 1` once the file was
-  touched).
+- **What the stat tier cannot see.** An edit that keeps a file's
+  size, its inode, and the modification time of a trusted fingerprint
+  is invisible until `--verify hash`. It takes a time put back by hand
+  (`touch -t`, `os.utime`), a filesystem whose clock runs more than a
+  second behind the machine's, or a clock that steps coarser than the
+  gap between fingerprint and edit (exFAT keeps 10 ms). Any edit to a
+  trusted input is invisible until `--verify hash`, and an input
+  trusted by stat is never read even then.
 - **Another flow's outputs.** `gb clean` counts every sidecar below the
   flow's directory as the flow's own, except under a subdirectory
-  that holds another flow, a `flow.py` (or a file named as this
-  flow's `-f`), a `.gabbro` work directory, or one named as this
-  flow's `--workdir`, which it never walks. A second flow that shows
-  none of these, its work directory named otherwise, has its outputs
-  listed as orphans, and `gb clean --orphans` removes them. One flow
-  per directory keeps the question from arising.
+  that holds another flow (a `flow.py`, a file named as this flow's
+  `-f`, a `.gabbro` work directory, or one named as this flow's
+  `--workdir`). A second flow below that shows none of these has its
+  outputs listed as orphans, and `gb clean --orphans` removes them.
+  One flow per directory keeps the question from arising.
 
-The last guarantee runs the other way: when the engine is unsure, it
+The other direction is guaranteed: when the engine is unsure, it
 rebuilds. A lost or corrupt cache costs a full rebuild and never a
-stale result, a pending record from a cluster job is re-verified
-before it is believed (ADR 0011), and the adversarial suite holds the
-engine to that against the hostile cases in `tests/flow/README.md`.
-Any false-negative rebuild found by anyone reopens ADR 0008.
+stale result.
 
 
 
@@ -2731,7 +2591,7 @@ Any false-negative rebuild found by anyone reopens ADR 0008.
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

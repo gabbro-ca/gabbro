@@ -14,7 +14,7 @@
         <link rel="prev" href="../provenance/">
       
       
-        <link rel="next" href="../../tools/">
+        <link rel="next" href="../setup-details/">
       
       
         
@@ -1025,6 +1025,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1974,7 +2002,7 @@
 
 
 <h1 id="writing-a-tool-of-our-own">Writing a tool of our own<a class="headerlink" href="#writing-a-tool-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 14:21 MST</p>
+<p>Updated 2026-12-11 12:03 MST</p>
 <p><a href="../../tutorials/04-first-tool/">Tutorial 4</a> adds a tool the way a
 contribution is added, with every gate the project runs. This page
 covers what it leaves out: the shortest path to a tool for our own
@@ -2250,7 +2278,7 @@ part, is not:</p>
 </code></pre></div>
 <p>What we did not do, and a tool for our own use does not need: the
 header stamp (<code>scripts/stamp_headers.py</code>), <code>codegen.py --check</code>, the
-documentation gate, <code>make test</code>, a reference test, the smoke lines.
+documentation check, <code>make test</code>, a reference test, the smoke lines.
 All of them are what a merge asks for, listed further down. One of
 them is worth keeping because it is one line, the run of the examples
 the manual prints:</p>
@@ -2487,6 +2515,7 @@ it applied. Its <code>tool.toml</code> declares the parameter, and says with
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"maskout"</span>
 <span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"string"</span>
 <span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"out"</span>
+<span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"out"</span>
 <span class="n">doc</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"where to write the masks: float, n1 = samples, n2 = windows"</span>
 </code></pre></div>
 <p>In <code>tools/eventmask/main.c</code> the name is settled where the parameters
@@ -2544,6 +2573,7 @@ that it names a file the tool reads:</p>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dip"</span>
 <span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"string"</span>
 <span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"in"</span>
+<span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"in"</span>
 <span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"none"</span>
 <span class="n">doc</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"a dip file: grid slope per sample, the input's exact shape and axes"</span>
 </code></pre></div>
@@ -2553,6 +2583,12 @@ against the first input before reading it:</p>
 <div class="language-c highlight"><pre><span></span><code><span class="w">        </span><span class="n">df</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_open_read</span><span class="p">(</span><span class="n">gbcli_str</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="s">"dip"</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">df</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gbcli_fail</span><span class="p">(</span><span class="s">"pwd"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="k">goto</span><span class="w"> </span><span class="n">done</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
+<p>With <code>file = "in"</code> no call can name the dip file as its output and
+empty it while <code>pwd</code> reads it: the command line refuses the call as
+it does one whose output is its positional input. A python-backed
+tool gets the same from the table <code>scripts/codegen.py</code> writes for it
+(<code>python/gabbro/fileparams.py</code>), once its <code>main</code> hands
+<code>cliargs.parse_args</code> its name with <code>tool=</code>.</p>
 <p>With <code>file = "in"</code> no call can name the dip file as its output and
 empty it while <code>pwd</code> reads it: the command line refuses the call as
 it does one whose output is its positional input. A python-backed
@@ -2643,7 +2679,7 @@ This is the size of the step, one line each:</p>
   numpy"). The suite runs whole: <code>--build</code> is its only option.</li>
 <li><strong>The smoke lines.</strong> A few lines that can be checked by hand, in
   <code>src/cli/tests/tools_smoke.sh</code> (sect. 3).</li>
-<li><strong>The documentation gate.</strong> <code>scripts/check_docs.py</code> (sect. 3).</li>
+<li><strong>The documentation check.</strong> <code>scripts/check_docs.py</code> (sect. 3).</li>
 <li><strong>The gates, run before pushing.</strong> <code>make test WERROR=1</code>,
   <code>make check</code>, the policy scripts and <code>reuse lint</code> (sect. 4).
   <code>make check</code> also runs <code>make checkcite</code> and <code>make checkseam</code>, which
@@ -2689,7 +2725,7 @@ any code is written, as sect. 6 of the first asks.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
@@ -2730,13 +2766,13 @@ any code is written, as sect. 6 of the first asks.</p>
         
         
           
-          <a href="../../tools/" class="md-footer__link md-footer__link--next" aria-label="Next: Tools">
+          <a href="../setup-details/" class="md-footer__link md-footer__link--next" aria-label="Next: Where binaries go, and other details of the setup">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Tools
+                Where binaries go, and other details of the setup
               </div>
             </div>
             <div class="md-footer__button md-icon">

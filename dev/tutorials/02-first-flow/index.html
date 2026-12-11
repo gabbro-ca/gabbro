@@ -1036,6 +1036,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1996,7 +2024,7 @@
 
 
 <h1 id="tutorial-2-run-your-first-flow-locally">Tutorial 2: run your first flow locally<a class="headerlink" href="#tutorial-2-run-your-first-flow-locally" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 23:13 MST</p>
+<p>Updated 2026-12-11 12:03 MST</p>
 <p>In this tutorial we turn the gather of tutorial 1 into a flow: a
 python file that declares what to make and from what, which the
 engine then brings up to date and keeps up to date. We plan it, run
@@ -2011,9 +2039,9 @@ SConstruct".</p>
 <p>The flow is the reason to use the engine rather than a shell script:
 the engine records what every output was made from, so it reruns
 exactly the tasks whose inputs, parameters, or tools changed, and it
-can say which of those it was. Every block marked as run below is
-executed in ci by <code>tests/docs/run_tutorials.py</code>, and every output
-shown is pasted from a real run.</p>
+can say which of those it was. Every command on this page is run by
+the project's tests, and every output shown is pasted from a real
+run.</p>
 <h2 id="before-we-start">Before we start<a class="headerlink" href="#before-we-start" title="Permanent link">&para;</a></h2>
 <p>From the root of the built checkout, as in tutorial 1:</p>
 <!-- run -->
@@ -2022,8 +2050,8 @@ shown is pasted from a real run.</p>
 mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-tutorials/02<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-tutorials/02
 </code></pre></div>
 <p>The flow verbs (<code>gb plan</code>, <code>gb run</code>, and the rest) need only a stock
-<code>python3</code>; <code>gb</code> finds the python package beside itself (ADR 0010).
-The figure task at the end needs matplotlib, as tutorial 1 did.</p>
+<code>python3</code>, since <code>gb</code> finds the python package beside itself. The
+figure task at the end needs matplotlib, as tutorial 1 did.</p>
 <h2 id="write-the-flow">Write the flow<a class="headerlink" href="#write-the-flow" title="Permanent link">&para;</a></h2>
 <p>A flow is a python file, <code>flow.py</code> by default, that defines one
 function, <code>build(f)</code>. The engine calls it with a <code>Flow</code> object and we
@@ -2062,8 +2090,7 @@ declare tasks on it. We save this as <code>flow.py</code>:</p>
   draws the edge between them.</li>
 <li>The figure task runs <code>gbgrey</code>, which writes a picture file rather
   than a stream, so its stage names the target itself with <code>out=</code>
-  and the file name appears twice. That is how a picture tool fits a
-  pipeline today.</li>
+  and the file name appears twice.</li>
 </ul>
 <p>The gather is the one from tutorial 1 with normally distributed noise
 of variance 0.04 added (<code>gbnoise</code> is seeded, and its seed is 0 when
@@ -2087,9 +2114,8 @@ gather          run  this task has not run before
     `-- figure  run  upstream filtered will rebuild
 3 of 3 task(s) would run
 </code></pre></div>
-<p>Every task has a reason. A task downstream of one that will rebuild
-is marked at plan time without being examined further, because its
-input does not yet exist in the form it will have.</p>
+<p>Every task has a reason. A task below one that will rebuild runs as
+well, and its reason names the task above it.</p>
 <h2 id="run">Run<a class="headerlink" href="#run" title="Permanent link">&para;</a></h2>
 <p><code>gb run</code> brings every target up to date:</p>
 <!-- run -->
@@ -2111,10 +2137,9 @@ gather.rsf.prov.json
 <!-- expect: figure.png.prov.json -->
 <!-- expect: gather.rsf.prov.json -->
 
-<p>The first line depends on the machine: the local pool's budget is the
-node's usable cpus less two, which the driver keeps for itself, and a
-task takes its <code>Resources.cpus</code> of it (one, unless the flow says
-otherwise). <code>docs/guide/resources-and-executors.md</code> has the rest.</p>
+<p>The first line depends on the machine: a local run uses every usable
+cpu but two, one per task unless the flow says otherwise, and <code>--jobs
+N</code> overrides that (<code>docs/guide/resources-and-executors.md</code>).</p>
 <p>Every output has a <code>.prov.json</code> sidecar beside it recording the key
 it was made under, the tools and parameters of every stage, and the
 digests of its inputs (<code>docs/guide/rebuild-model.md</code>). The outputs
@@ -2159,12 +2184,11 @@ local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 <!-- expect: 0 of 3 task(s) would run -->
 <!-- expect: 0 task(s) ran, 3 up to date -->
 
-<p>"Current" means more than "the file exists". For each task the engine
-computes a key from the tool binaries, the parameters with their
-defaults filled in, the digests of the inputs, and the output path
-(with the allowlisted environment and the engine version, six parts;
-<code>docs/guide/rebuild-model.md</code>), and the output must still hash to
-what that key produced.</p>
+<p>"Current" means more than "the file exists": the engine computes a
+key for each task from the tool binaries, the parameters with their
+defaults filled in, the digests of the inputs and the output path,
+and the output must still hash to what that key produced
+(<code>docs/guide/rebuild-model.md</code> has the whole key).</p>
 <h2 id="change-a-parameter-and-ask-why">Change a parameter, and ask why<a class="headerlink" href="#change-a-parameter-and-ask-why" title="Permanent link">&para;</a></h2>
 <p>We raise the bandpass's high corner from 30 to 40 Hz. In an editor,
 that is <code>fhi=30</code> becoming <code>fhi=40</code> in <code>flow.py</code>; the same edit as a
@@ -2269,7 +2293,7 @@ missing output rather than saying the task never ran. <code>gb clean
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

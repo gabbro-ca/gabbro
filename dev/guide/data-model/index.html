@@ -1025,6 +1025,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1974,15 +2002,13 @@
 
 
 <h1 id="the-data-model">The data model<a class="headerlink" href="#the-data-model" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 23:37 MST</p>
-<p>This page describes the RSF data model as gabbro implements it: a
-header and a binary, the element types, the two layouts of a file on
-disk and <code>GB_DATAPATH</code>, the history lines a header carries, and the
-provenance sidecar the flow engine writes beside an output. It is an
-explanation, not the rules: the format's normative statement is
-<code>docs/specs/rsf-v1.md</code>, the sidecar's is
-<code>docs/specs/gabbro-prov-1.md</code>, and where this page and a spec differ,
-the spec is right and this page has a bug.</p>
+<p>Updated 2026-12-11 12:03 MST</p>
+<p>This page describes an RSF file as gabbro reads and writes it: a
+header and a binary, the element types, the two layouts on disk and
+<code>GB_DATAPATH</code>, the history lines a header carries, and the provenance
+sidecar a flow writes beside each output. The normative statements
+are <code>docs/specs/rsf-v1.md</code> for the format and
+<code>docs/specs/gabbro-prov-1.md</code> for the sidecar.</p>
 <p>To follow along, from the root of a built checkout, with
 <code>GB_DATAPATH</code> set as <code>docs/getting-started.md</code> asks:</p>
 <!-- run -->
@@ -2027,10 +2053,9 @@ in="stdin"
   follows to find it.</li>
 <li>Any other key is free metadata, carried along by the tools.</li>
 </ul>
-<p>When a key is bound twice, the later binding wins; a reader keeps the
-last value of each. Numbers are written in full, never in exponent
-notation (<code>d1=0.004</code>, not <code>4e-03</code>), and read either way. The rules for
-the grammar, the quoting, and the refusals are in <code>docs/specs/rsf-v1.md</code>.</p>
+<p>When a key is bound twice, the later binding wins. Numbers are
+written in full, never in exponent notation (<code>d1=0.004</code>, not
+<code>4e-03</code>), and read either way.</p>
 <h2 id="element-types">Element types<a class="headerlink" href="#element-types" title="Permanent link">&para;</a></h2>
 <p><code>data_format</code> pairs a type with a byte order. <code>native_</code> is the host's
 own order, <code>xdr_</code> is big-endian, and <code>ascii_float</code> is text, one
@@ -2058,24 +2083,13 @@ the native types would read <code>&gt;</code>. The readers take <code>native_flo
 <code>native_int</code>, <code>native_complex</code> (two floats per element),
 <code>native_uchar</code>, <code>xdr_float</code>, and <code>ascii_float</code>. Most computing tools
 take float data and say "run dd first" otherwise. The python writer
-refuses <code>ascii_float</code>, which has no fixed element width to map; the C
-tools write it.</p>
+refuses <code>ascii_float</code>; the C tools write it.</p>
 <h2 id="where-the-binary-lives-packed-and-split">Where the binary lives: packed and split<a class="headerlink" href="#where-the-binary-lives-packed-and-split" title="Permanent link">&para;</a></h2>
 <p>A file has one of two layouts, and <code>in=</code> says which.</p>
 <p><strong>Packed</strong> (<code>in="stdin"</code>) puts the binary in the same file, after the
-header, a blank line, and three separator bytes, form feed, form feed,
-end of transmission (<code>\x0c\x0c\x04</code>). It is one self-contained file,
-the layout of every pipe and of every flow output by default:</p>
-<!-- run -->
-<div class="language-python highlight"><pre><span></span><code><span class="n">raw</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="s1">'spikes.rsf'</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-<span class="n">cut</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="sa">b</span><span class="s1">'</span><span class="se">\x0c\x0c\x04</span><span class="s1">'</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="n">cut</span> <span class="o">-</span> <span class="mi">3</span><span class="p">:</span><span class="n">cut</span> <span class="o">+</span> <span class="mi">3</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">-</span> <span class="n">cut</span> <span class="o">-</span> <span class="mi">3</span><span class="p">,</span> <span class="s1">'bytes of binary: 8 floats of 4 bytes'</span><span class="p">)</span>
-</code></pre></div>
-<!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>b'"\n\n\x0c\x0c\x04'
-32 bytes of binary: 8 floats of 4 bytes
-</code></pre></div>
+header, a blank line, and three separator bytes (form feed, form
+feed, end of transmission). It is one self-contained file, the layout
+of every pipe and of every flow output by default.</p>
 <p><strong>Split</strong> puts the header where we named it and the binary in a
 mirror of the header's directory under <code>GB_DATAPATH</code>, named after the
 header with <code>@</code> appended, and records its absolute path in <code>in=</code>:</p>
@@ -2093,21 +2107,17 @@ in="$GB_DATAPATH$PWD/split.rsf@"
 <!-- expect: in="$GB_DATAPATH -->
 
 <p>The header is a few hundred bytes of text on backed-up storage, and
-the samples went to scratch. The mirror path spells out where the
-header is. Under the home directory, where the setup block above puts
-us, a header maps to <code>$GB_DATAPATH/myhome/</code> and its path below home,
-so a reader sees <code>in="$GB_DATAPATH/myhome/gb-guide/data-model/split.rsf@"</code>.
-The output above is the one the project's checks print: they run this
-page in a temporary directory outside the home, and there the mirror
-is <code>$GB_DATAPATH</code> followed by the header's absolute directory. The
-home is the one the password file names, not <code>$HOME</code>, so setting
-<code>HOME</code> does not move it. A top-level <code>myhome</code>, <code>myhome_</code> and so on
-outside the home takes one underscore more, so the two never meet.
-Where the home or <code>GB_DATAPATH</code> is reached through a symbolic link,
-the path is written as it resolves, which is why the <code>sed</code> lines above
-resolve theirs first. The mapping runs
-backwards exactly, which is what lets
-<code>gb orphans</code> find binaries whose header is gone:</p>
+the samples went to scratch. Under the home directory, where the
+setup block puts us, the mirror is <code>$GB_DATAPATH/myhome/</code> and the
+path below the home, so a reader sees
+<code>in="$GB_DATAPATH/myhome/gb-guide/data-model/split.rsf@"</code>; the output
+above is the project's checks', which run outside the home, where the
+mirror is <code>$GB_DATAPATH</code> and the header's absolute directory. The
+home is the one the password file names, not <code>$HOME</code>; a path through
+a symbolic link is written as it resolves (so the <code>sed</code> lines resolve
+theirs first); and a top-level <code>myhome</code> outside the home maps to
+<code>myhome_</code>, so the two never meet. The mapping runs backwards exactly,
+which is what lets <code>gb orphans</code> find a binary whose header is gone:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>rm<span class="w"> </span>split.rsf
 gb<span class="w"> </span>orphans<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$dp</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span><span class="se">\</span>
@@ -2190,14 +2200,81 @@ moved header) then go to stderr, so stdout is the list alone:</p>
 <div class="language-text highlight"><pre><span></span><code>kept      shot.rsf@
 would go  split.rsf@
 </code></pre></div>
+<p>Before <code>gb orphans --remove</code> lists anything it reads every header
+under the current directory for its <code>in=</code> and keeps a binary one of
+them names, because a header that was moved still reads its binary.
+It reads no other directory. After a project is moved, every binary
+of it reads as an orphan, and from a directory that does not hold the
+moved project they are all listed to go. The listing names the
+directory it read and says what that leaves out:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>proj<span class="w"> </span>other
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>proj/shot.rsf
+mv<span class="w"> </span>proj<span class="w"> </span>proj_moved
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>other<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gb<span class="w"> </span>orphans<span class="w"> </span>--remove<span class="o">)</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span>-e<span class="w"> </span><span class="s1">'/^read /,$p'</span><span class="w"> </span><span class="p">|</span>
+<span class="w">    </span>sed<span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$dp</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$GB_DATAPATH</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$here</span><span class="s2">|\$PWD|g"</span>
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>read 0 header(s) under $PWD/other for their in=
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+would go        32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+a header moved outside the directory read ($PWD/other) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+2 stale binaries would be removed (64B); gb orphans --remove --yes removes them
+</code></pre></div>
+<!-- expect: still needs its binary -->
+
+<p><code>split.rsf@</code> is an orphan in fact, since we removed its header, but
+<code>proj_moved/shot.rsf</code> still reads <code>proj/shot.rsf@</code>, and <code>gb orphans
+--remove --yes</code> run from <code>other</code> would delete both. <code>--read DIR</code> has
+the headers under <code>DIR</code> read as well, and is given once for each
+directory, so naming the moved project keeps its binary:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>other<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gb<span class="w"> </span>orphans<span class="w"> </span>--remove<span class="w"> </span>--read<span class="w"> </span>../proj_moved<span class="o">)</span><span class="w"> </span><span class="p">|</span>
+<span class="w">    </span>sed<span class="w"> </span>-n<span class="w"> </span>-e<span class="w"> </span><span class="s1">'/^read /,$p'</span><span class="w"> </span><span class="p">|</span>
+<span class="w">    </span>sed<span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$dp</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$GB_DATAPATH</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$here</span><span class="s2">|\$PWD|g"</span>
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>read 0 header(s) under $PWD/other for their in=
+read 1 header(s) under $PWD/proj_moved for their in=
+kept            32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+                     named by:         $PWD/proj_moved/shot.rsf
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+a header moved outside the directories read ($PWD/other, $PWD/proj_moved) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+1 stale binaries would be removed (32B); gb orphans --remove --yes removes them
+</code></pre></div>
+<!-- expect: named by: -->
+
+<p>So after a project is moved, run <code>gb orphans --remove</code> from a
+directory that holds it, or name it with <code>--read</code>, and add <code>--yes</code>
+only once the listing names every place a header may have gone.</p>
+<p>A script reads the listing with <code>--json</code>: one record for each binary
+of the mirror on stdout, with its <code>binary</code>, <code>header</code>, <code>status</code> and
+<code>bytes</code>. With <code>--remove</code>, <code>--json</code> does what <code>--remove</code> does and each
+record says it in one more key, <code>action</code>: <code>would go</code> in the dry run
+and <code>removed</code> under <code>--yes</code> for a stale binary no header read names,
+<code>kept</code> for every other binary, and <code>failed</code>, with a <code>reason</code> beside
+it, for one that could not be removed. The lines that are not about
+one binary (the totals, the directories read, the sentence about a
+moved header) then go to stderr, so stdout is the list alone:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>other<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gb<span class="w"> </span>orphans<span class="w"> </span>--remove<span class="w"> </span>--json<span class="w"> </span>--read<span class="w"> </span>../proj_moved<span class="w"> </span><span class="m">2</span>&gt;<span class="w"> </span>/dev/null<span class="o">)</span><span class="w"> </span><span class="p">|</span>
+<span class="w">    </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">import json, sys</span>
+<span class="s2">for r in json.load(sys.stdin):</span>
+<span class="s2">    print(r['action'].ljust(9), r['binary'].rsplit('/', 1)[1])"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>kept      shot.rsf@
+would go  split.rsf@
+</code></pre></div>
 <p>Which layout a writer picks is one rule shared by every tool, by
 <code>rsf.create</code> in python, and by the flow engine: a pipe always packs;
 <code>pack=y</code> packs; otherwise a named output splits under <code>GB_DATAPATH</code>,
-and without <code>GB_DATAPATH</code> it is refused. The rule's table, and why a
-per-user scratch directory is the right root, are in
-<code>docs/getting-started.md</code> (The file format); the reasoning is ADR
-0013. The rare third form, <code>binary=beside</code>, puts <code>&lt;name&gt;@</code> next to
-the header with a relative <code>in=</code>, and says so:</p>
+and without <code>GB_DATAPATH</code> it is refused. The rare third form,
+<code>binary=beside</code>, puts <code>&lt;name&gt;@</code> next to the header with a relative
+<code>in=</code>, and says so:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">binary</span><span class="o">=</span>beside<span class="w"> </span>&gt;<span class="w"> </span>beside.rsf
 ls<span class="w"> </span>beside.rsf*
@@ -2214,10 +2291,9 @@ way, in gabbro and in any other reader of the format. A relative
 <code>in=</code> is resolved against the header's own directory.</p>
 <h2 id="a-binary-holds-exactly-what-the-header-declares">A binary holds exactly what the header declares<a class="headerlink" href="#a-binary-holds-exactly-what-the-header-declares" title="Permanent link">&para;</a></h2>
 <p>The size of the binary is <span class="arithmatex">\(n_1 n_2 \cdots n_9\)</span> times <code>esize</code>, and the
-readers hold it to that, in both directions: a binary one byte short
-or one byte long is refused at open, with both counts, rather than
-read as a shorter or padded cube. We cut the last sample off a packed
-file:</p>
+readers hold it to that: a binary one byte short or one byte long is
+refused at open, with both counts, rather than read as a shorter or
+padded cube. We cut the last sample off a packed file:</p>
 <!-- run: refuses -->
 <div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
 <span class="s2">b = open('spikes.rsf', 'rb').read()</span>
@@ -2227,13 +2303,12 @@ gbattr<span class="w"> </span>short.rsf
 <!-- expect -->
 <div class="language-text highlight"><pre><span></span><code>attr: short.rsf: packed binary holds 28 bytes, header declares 32
 </code></pre></div>
-<p>The same holds for the header: it is capped at 1 MiB, and a header
-that runs past the cap is refused, never read as a shorter one.
-<code>docs/specs/rsf-v1.md</code> lists every refusal the two readers share.</p>
+<p>A header is capped at 1 MiB, and one that runs past the cap is
+refused. <code>docs/specs/rsf-v1.md</code> lists every refusal.</p>
 <h2 id="history-lines">History lines<a class="headerlink" href="#history-lines" title="Permanent link">&para;</a></h2>
-<p>Every gabbro tool writes one prose line into the header of what it
-writes, <code># tool version params &lt; inputs</code>, after re-emitting the lines
-of its input, so the header reads as the file's lineage, oldest first:</p>
+<p>Every gabbro tool writes one line into the header of what it writes,
+<code># tool version params &lt; inputs</code>, after the lines of its input, so
+the header reads as the file's lineage, oldest first:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">6</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbwindow<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbscale<span class="w"> </span><span class="nv">dscale</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>hist.rsf
 head<span class="w"> </span>-n<span class="w"> </span><span class="m">3</span><span class="w"> </span>hist.rsf
@@ -2250,14 +2325,10 @@ python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</spa
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->
 
-<p>Three properties make the line safe to keep in a header. Every <code>=</code>
-in it becomes <code>:</code>, so no token of it binds a key. It carries no clock,
-working directory, or user, so the same command writes the same bytes,
-which the flow engine's content digests depend on. A piped input is
-named <code>-</code>, and the output is never named, since the file knows its
-own name. A line another program wrote, prose followed by <code>key=value</code>
-tokens, is kept verbatim and binds nothing
-(<code>docs/specs/rsf-v1.md</code>, the gabbro history line).</p>
+<p>Every <code>=</code> in the line becomes <code>:</code>, so no token of it binds a key, and
+it holds no clock, working directory, or user, so the same command
+writes the same bytes. A piped input is named <code>-</code>. A line another
+program wrote is kept as it is and binds nothing.</p>
 <h2 id="the-provenance-sidecar">The provenance sidecar<a class="headerlink" href="#the-provenance-sidecar" title="Permanent link">&para;</a></h2>
 <p>A flow output also gets a sidecar, <code>&lt;output&gt;.prov.json</code>, written by
 the engine beside it: schema <code>gabbro.prov/1</code>, the task and its key,
@@ -2286,18 +2357,16 @@ python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</spa
 ['elapsed_s', 'engine_version', 'env', 'host', 'inputs', 'key', 'output_hash', 'params', 'schema', 'stages', 'started', 'target', 'task', 'tool', 'tool_hash', 'tool_id']
 ['spike', 'scale'] {'axis': '0', 'dscale': '2', 'rscale': '1'}
 </code></pre></div>
-<p>The two records are complementary. The history lines travel inside
-the file and go with it through any copy, but carry no digests; the
-sidecar carries the digests and the key, and describes the bytes
-currently beside it (a task that fails removes output and sidecar
-together). <code>gb lineage</code> draws a file's ancestry from its sidecars, and
-falls back on its history lines where there is no sidecar. The
-fields, and the optional ones <code>gb status</code> adds on a cluster, are in
-<code>docs/specs/gabbro-prov-1.md</code>; what the key is made of is in
-<code>docs/guide/rebuild-model.md</code>.</p>
+<p>The two records complement each other. The history lines travel
+inside the file through any copy, but carry no digests; the sidecar
+carries the digests and the key, and describes the bytes beside it (a
+task that fails removes output and sidecar together). <code>gb lineage</code>
+draws a file's ancestry from its sidecars, and falls back on its
+history lines where there is no sidecar. <code>docs/guide/provenance.md</code>
+reads both back, and <code>docs/guide/rebuild-model.md</code> says what the key
+is made of.</p>
 <h2 id="from-python">From python<a class="headerlink" href="#from-python" title="Permanent link">&para;</a></h2>
-<p><code>gabbro.io.rsf</code> is a second, independent implementation of the
-format, held to the C library by <code>tests/io/crosscheck.py</code> (ADR 0009).
+<p><code>gabbro.io.rsf</code> reads and writes the format without the C library.
 <code>rsf.open</code> reads the header at once and maps the binary on first use,
 read-only and without a copy; <code>header</code> holds the free keys, <code>axes</code> the
 axes in header order, <code>shape</code> numpy's order, <code>history</code> the lines
@@ -2319,7 +2388,8 @@ written, and a warning names it when its value is not the axis's.</p>
 <!-- expect -->
 <div class="language-text highlight"><pre><span></span><code>native_float Axis(n=5, d=0.004, o=0.0, label='Time', unit='s') ['# made by hand in python'] [0.0, 1.0, 2.0, 3.0, 4.0]
 </code></pre></div>
-<p>Tutorial 1 walks through reading and plotting a real gather this way.</p>
+<p>Tutorial 1 reads and plots a real gather this way, and
+<code>docs/guide/python-cookbook.md</code> has the other recipes.</p>
 
 
 
@@ -2333,7 +2403,7 @@ written, and a warning names it when its value is not the axis's.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

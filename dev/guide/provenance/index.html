@@ -1086,6 +1086,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2096,17 +2124,15 @@
 
 
 <h1 id="provenance-and-gb-repro">Provenance and <code>gb repro</code><a class="headerlink" href="#provenance-and-gb-repro" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 23:13 MST</p>
-<p>This page explains what the engine records about every output and
-why, how that record is read back by <code>gb lineage</code> and amended by <code>gb
-status</code>, and how <code>gb repro</code> holds a directory of results to it: the
-design behind each of its answers, and the edges of what it can
-prove. Tutorial 5 walks through the same ground once, as a story;
-this page is the reference for why it behaves as it does. The
-normative pieces are elsewhere: the sidecar in
-<code>docs/specs/gabbro-prov-1.md</code>, the history line in
-<code>docs/specs/rsf-v1.md</code>, <code>gb lineage</code> in ADR 0010's addendum, <code>gb
-status</code> in ADR 0012, and <code>gb repro</code> in ADR 0021.</p>
+<p>Updated 2026-12-11 12:03 MST</p>
+<p>Every output a flow makes carries a record of how it was made. This
+page shows what the record holds, how <code>gb lineage</code> reads it back, what
+is left when it is lost, what a cluster adds to it, and how <code>gb repro</code>
+reruns a flow and holds every output to its record, with each way it
+refuses and what it cannot prove. In daily use: for a figure found
+weeks later, <code>gb lineage --tree figure.png</code> shows what it was made
+from, and <code>figure.png.prov.json</code> holds the parameters. The sidecar's
+normative table is <code>docs/specs/gabbro-prov-1.md</code>.</p>
 <p>To follow along, from the root of a built checkout:</p>
 <!-- session: slurm -->
 <!-- run -->
@@ -2114,10 +2140,9 @@ status</code> in ADR 0012, and <code>gb repro</code> in ADR 0021.</p>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
 mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/provenance/qc/data<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/provenance/qc
 </code></pre></div>
-<p>The outputs below that involve SLURM come from the real one-node
-cluster of tutorial 3 (SLURM 23.11.4, with accounting); in ci the
-same blocks run against the stubbed scheduler of
-<code>tests/docs/run_tutorials.py</code>.</p>
+<p>The outputs below that involve SLURM come from a real one-node
+cluster (SLURM 23.11.4, with accounting); the project's checks run
+the same blocks against a stubbed scheduler.</p>
 <p>Most of the page uses one small flow, a quality-control step on
 windowed data. Eight windows of a signal whose amplitude grows from
 one window to the next are raw data the flow reads; <code>winselect</code> keeps
@@ -2160,77 +2185,89 @@ cat<span class="w"> </span>out/count.txt
 <h2 id="what-the-sidecar-records-and-why">What the sidecar records, and why<a class="headerlink" href="#what-the-sidecar-records-and-why" title="Permanent link">&para;</a></h2>
 <p>Every output a flow makes gets one sidecar beside it,
 <code>&lt;output&gt;.prov.json</code>, written by the engine when the task finishes.
-The normative table of its keys is <code>docs/specs/gabbro-prov-1.md</code>, and
-tutorial 5 reads one field by field; here we say why it has the shape
-it has.</p>
+<code>docs/specs/gabbro-prov-1.md</code> lists every field. What matters in
+use:</p>
 <ul>
-<li><strong>It is beside the output, not in the cache.</strong> <code>.gabbro/cache.db</code>
-  is the engine's working memory for one flow directory; the sidecar
-  goes wherever the output goes. <code>gb lineage</code> and <code>gb repro</code> read
-  sidecars and never the cache, so a directory of results carries its
-  own record: tutorial 5 reproduced a copy holding only the flow, the
-  recording, and the sidecars, with no outputs and no cache.</li>
-<li><strong>It holds the parts of the key, not only the key.</strong> A key says that
-  something changed; its parts say what. Each tool is recorded by
+<li><strong>It goes with the output.</strong> <code>gb lineage</code> and <code>gb repro</code> read
+  sidecars and never the cache (<code>.gabbro/cache.db</code>), so a directory of
+  results copied with its sidecars carries its own record.</li>
+<li><strong>It holds the parts of the key, not only the key.</strong> Each tool by
   name and version (<code>tool_id</code>) and by the digest of what it was built
   from (<code>tool_hash</code>, <code>build-</code> and the build hash its <code>--describe</code>
   reports; the digest of its binary for a tool that reports none),
-  per stage for a pipeline; the parameters are the
-  canonical ones, every default filled in, so a default changed later
-  cannot change what an old record means; and each input is recorded
-  by path and digest. That is what lets <code>gb repro</code> name a parameter,
-  a tool build, or an input as the cause rather than only report a
-  mismatch.</li>
-<li><strong>Its digests are of content.</strong> An output's digest is BLAKE2b at 128
-  bits of the file, or, for a split file, of the header and of the
-  binary, joined with <code>+</code>, so a report can say which half moved. A
-  task backed by a python action has no binary, and its <code>tool_hash</code> is
-  its code identity, <code>py-</code> and a digest:</li>
+  per stage; the parameters with every default filled
+  in; each input by path and digest. That is what lets <code>gb repro</code> name
+  a parameter, a tool build, or an input as the cause of a difference.
+  For a tool task the flat fields name the pipeline as a whole: <code>tool</code>
+  and <code>tool_id</code> join the stage names with <code>|</code> (<code>spike|scale</code>),
+  <code>tool_hash</code> is null, and <code>params</code> is empty; each entry of <code>stages</code>
+  carries its own <code>tool_id</code>, <code>tool_hash</code>, and parameters, every
+  default filled in.</li>
+<li><strong>Its digests are of content</strong>: BLAKE2b at 128 bits of the bytes,
+  of the file, or for a split file of the header and of the binary,
+  joined with <code>+</code>. A python action has no binary, and its
+  <code>tool_hash</code> is its code identity, <code>py-</code> and a digest. Two of the
+  digests can be checked with python's <code>hashlib</code> alone, and the tool's
+  against what the tool says of itself:</li>
 </ul>
 <!-- run -->
-<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">subprocess</span>
 
+
+<span class="k">def</span><span class="w"> </span><span class="nf">b2</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">blake2b</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">(),</span> <span class="n">digest_size</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="n">kept</span>  <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="s1">'out/kept.rsf.prov.json'</span><span class="p">))</span>
+<span class="n">stage</span> <span class="o">=</span> <span class="n">kept</span><span class="p">[</span><span class="s1">'stages'</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">kept</span><span class="p">[</span><span class="s1">'tool'</span><span class="p">],</span> <span class="n">kept</span><span class="p">[</span><span class="s1">'tool_id'</span><span class="p">],</span> <span class="n">kept</span><span class="p">[</span><span class="s1">'tool_hash'</span><span class="p">],</span> <span class="n">kept</span><span class="p">[</span><span class="s1">'params'</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">stage</span><span class="p">[</span><span class="s1">'tool_id'</span><span class="p">],</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">stage</span><span class="p">[</span><span class="s1">'params'</span><span class="p">]))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'input '</span><span class="p">,</span> <span class="n">kept</span><span class="p">[</span><span class="s1">'inputs'</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s1">'hash'</span><span class="p">]</span> <span class="o">==</span> <span class="n">b2</span><span class="p">(</span><span class="s1">'data/windows.rsf'</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'output'</span><span class="p">,</span> <span class="n">kept</span><span class="p">[</span><span class="s1">'output_hash'</span><span class="p">]</span> <span class="o">==</span> <span class="n">b2</span><span class="p">(</span><span class="s1">'out/kept.rsf'</span><span class="p">))</span>
+<span class="n">desc</span>  <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s1">'gbwinselect'</span><span class="p">,</span> <span class="s1">'--describe'</span><span class="p">],</span>
+                                  <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'tool  '</span><span class="p">,</span> <span class="n">stage</span><span class="p">[</span><span class="s1">'tool_hash'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'build-'</span> <span class="o">+</span> <span class="n">desc</span><span class="p">[</span><span class="s1">'build_hash'</span><span class="p">])</span>
 <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'out/stack.rsf'</span><span class="p">,</span> <span class="s1">'out/count.txt'</span><span class="p">):</span>
     <span class="n">prov</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="n">name</span> <span class="o">+</span> <span class="s1">'.prov.json'</span><span class="p">))</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">prov</span><span class="p">[</span><span class="s1">'tool'</span><span class="p">],</span> <span class="n">prov</span><span class="p">[</span><span class="s1">'tool_hash'</span><span class="p">],</span> <span class="n">prov</span><span class="p">[</span><span class="s1">'output_hash'</span><span class="p">])</span>
 </code></pre></div>
 <!-- output -->
-<div class="language-text highlight"><pre><span></span><code>out/stack.rsf stack None 1eaf1a0a5401e46ba0dd8bbbdf042c2e+b7d022a22a475bc8670b75011f5cd171
+<div class="language-text highlight"><pre><span></span><code>winselect winselect None {}
+winselect@0.1.0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh']
+input  True
+output True
+tool   True
+out/stack.rsf stack None d2d97ae09444d11f5fd0299a5578c01b+b7d022a22a475bc8670b75011f5cd171
 out/count.txt py py-9c6779cc6ddb12dbb5fed2196e9c3f08 4f88650504508f7b5b3cf3fa4cb3e37d
 </code></pre></div>
+<!-- expect: winselect winselect None {} -->
+<!-- expect: winselect@0.1.0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh'] -->
+<!-- expect: input  True -->
+<!-- expect: output True -->
+<!-- expect: tool   True -->
 <!-- expect: out/stack.rsf stack None -->
 <!-- expect: out/count.txt py py- -->
 
 <ul>
 <li><strong>It keeps facts about the run apart from the result.</strong> <code>started</code>,
   <code>elapsed_s</code>, and <code>host</code>, and on a cluster <code>slurm_job</code> and
-  <code>max_rss_mb</code>, say where and when, are in no key, and are never
-  compared by <code>gb repro</code>: a result made on a cluster reproduces on a
-  laptop of the same kind of processor. Across kinds it may not, bit
-  for bit: a compiler for arm64 (an Apple-silicon Mac) fuses a
-  multiply and an add into one rounding where one for x86-64 (most
-  clusters) rounds twice, so the numerical tools can write outputs
-  that differ in their last bits, and <code>gb repro</code> then reports them as
-  differing. The difference is in the rounding, not in the method,
-  and the values agree to that.</li>
-<li><strong>It describes the bytes beside it and nothing else.</strong> A task that
-  fails removes its output, its binary, and its sidecar together, and
-  <code>gb clean</code> removes all three, so a sidecar never describes a result
-  that no longer exists.</li>
-<li><strong>It grows without lying.</strong> A key may be added within
-  <code>gabbro.prov/1</code>, and a consumer ignores keys it does not know;
-  changing the meaning of a key takes <code>gabbro.prov/2</code>. The cluster
-  keys arrived that way.</li>
+  <code>max_rss_mb</code>, are in no key and never compared by <code>gb repro</code>, so a
+  result made on a cluster reproduces on a laptop of the same kind of
+  processor. Across kinds it may not, bit for bit: a compiler for
+  arm64 (an Apple-silicon Mac) fuses a multiply and an add into one
+  rounding where one for x86-64 (most clusters) rounds twice, so the
+  numerical tools can write outputs that differ in their last bits,
+  and <code>gb repro</code> reports them as differing.</li>
+<li><strong>It describes the bytes beside it.</strong> A task that fails removes its
+  output, its binary, and its sidecar together, and <code>gb clean</code> removes
+  all three.</li>
 </ul>
 <h2 id="the-history-line-for-when-the-sidecar-is-lost">The history line, for when the sidecar is lost<a class="headerlink" href="#the-history-line-for-when-the-sidecar-is-lost" title="Permanent link">&para;</a></h2>
 <p>Every tool also writes one line into the header of what it writes,
-<code># tool version params &lt; inputs</code>, after the lines of its input
-(<code>docs/guide/data-model.md</code> has the grammar). The line travels inside
-the file, so it is still there after the copy that loses a sidecar, and it carries
-no clock, user, or directory, so the same command writes the same
-bytes. It exists for the day the sidecar is gone: it still says which
-tools made the file, with which parameters, from which named inputs.
-We move two sidecars aside and ask where the files came from:</p>
+<code># tool version params &lt; inputs</code> (<code>docs/guide/data-model.md</code>). It
+travels inside the file, so after a copy that loses the sidecar it
+still says which tools made the file, with which parameters, from
+which named inputs. We move two sidecars aside:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>head<span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>out/stack.rsf
 mkdir<span class="w"> </span>-p<span class="w"> </span>../aside
@@ -2249,23 +2286,21 @@ out/kept.rsf      winselect            sidecar: task kept
 out/stack.rsf     math|noise|winselect|stack header history, no sidecar
 out/count.txt  (raw)                raw: no record
 </code></pre></div>
-<p>The history is enough to find the ancestry and to make the file
-again with the same tools, and it is less than a sidecar in three
-ways. It has no digests, so it names an input and cannot say the file
-of that name is the one that was read. It flattens: <code>stack.rsf</code>'s
-lines name both files its chain read, so its node carries the whole
-chain and points at the raw windows as well as at <code>kept.rsf</code>, where
-its sidecar would have drawn one step. And a file with no header, a
+<p>The history is enough to find the ancestry and make the file again,
+and is less than a sidecar in three ways. It has no digests, so it
+cannot say the file of that name is the one that was read. It
+flattens: <code>stack.rsf</code>'s node carries the whole chain, where its
+sidecar would have drawn one step. And a file with no header, a
 picture or the text file here, has nothing to fall back on: without
 its sidecar it is a leaf with no record.</p>
 <h2 id="gb-lineage"><code>gb lineage</code><a class="headerlink" href="#gb-lineage" title="Permanent link">&para;</a></h2>
 <p><code>gb lineage FILE</code> walks from one file to the raw data: the file's
 sidecar names its inputs, their sidecars name theirs, and a file with
 no sidecar contributes its history lines, or is a leaf when it has
-neither. It needs no flow file and loads none. With no option it
-lists the ancestors; <code>--tree</code>, <code>--boxy</code>, and <code>--dot</code> draw them with
-the renderers <code>gb plan</code> uses, and <code>gbin --tree FILE</code> (or <code>--boxy</code>,
-<code>--dot</code>) is the same call from the tool side:</p>
+neither. It needs no flow file and loads none, and works from any
+directory. With no option it lists the ancestors; <code>--tree</code>, <code>--boxy</code>,
+and <code>--dot</code> draw them as <code>gb plan</code> does, and <code>gbin --tree FILE</code> (or
+<code>--boxy</code>, <code>--dot</code>) is the same call from the tool side:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>lineage<span class="w"> </span>--tree<span class="w"> </span>out/stack.rsf
 </code></pre></div>
@@ -2274,44 +2309,18 @@ the renderers <code>gb plan</code> uses, and <code>gbin --tree FILE</code> (or <
 `-- out/kept.rsf       sidecar: task kept
     `-- out/stack.rsf  sidecar: task stack
 </code></pre></div>
-<p>A lineage plans nothing, so its drawing carries no verdict. A sidecar
-names its inputs as the flow did, relative to the directory the flow
-ran in, and <code>gb lineage</code> finds that directory from the sidecar's own
-path and the target it records, so a lineage asked from anywhere,
-inside the flow directory or not, reads them.</p>
-<p>A lineage draws the record as it stands and verifies nothing. We
-replace the raw windows with another realisation and put them back:</p>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>cp<span class="w"> </span>data/windows.rsf<span class="w"> </span>../windows.keep
-gbnoise<span class="w"> </span><span class="nv">seed</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">var</span><span class="o">=</span><span class="m">0</span>.1<span class="w"> </span>&lt;<span class="w"> </span>../windows.keep<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>data/windows.rsf
-gb<span class="w"> </span>lineage<span class="w"> </span>--tree<span class="w"> </span>out/stack.rsf
-gb<span class="w"> </span>plan
-cp<span class="w"> </span>../windows.keep<span class="w"> </span>data/windows.rsf
-</code></pre></div>
-<!-- output -->
-<div class="language-text highlight"><pre><span></span><code>data/windows.rsf       header history, no sidecar
-`-- out/kept.rsf       sidecar: task kept
-    `-- out/stack.rsf  sidecar: task stack
-run   kept   input data/windows.rsf changed (68a572c3fb28 -&gt; 0db8f4ff5afa)
-run   stack  upstream kept will rebuild
-run   count  upstream kept will rebuild
-3 of 3 task(s) would run
-</code></pre></div>
-<!-- expect: `-- out/kept.rsf       sidecar: task kept -->
-<!-- expect: run   kept   input data/windows.rsf changed ( -->
-<!-- expect: 3 of 3 task(s) would run -->
-
-<p>The lineage is unchanged; the plan, which digests the inputs, names
-the change. To hold a file to its record, we use <code>gb plan --verify
-hash</code> against the cache or <code>gb repro</code> against the sidecars.</p>
+<p>A lineage draws the record as it stands and verifies nothing: had the
+raw windows been replaced since, the drawing would be the same. To
+hold a file to its record, we use <code>gb plan --verify hash</code> against the
+cache, or <code>gb repro</code> against the sidecars.</p>
 <h2 id="gb-status-amends-the-record"><code>gb status</code> amends the record<a class="headerlink" href="#gb-status-amends-the-record" title="Permanent link">&para;</a></h2>
 <p>A sidecar is written once, by the engine, with one exception: on a
-cluster, <code>gb status</code> writes into it what only the scheduler knows
-once the job is over (ADR 0012). The job's own worker already records
-the node and the job id; <code>gb status</code> adds the peak memory <code>sacct</code>
-reports, as <code>max_rss_mb</code>, and touches nothing else. It is the input to
-<code>gb resources suggest</code> (<code>docs/guide/resources-and-executors.md</code>).
-In a flow directory of its own:</p>
+cluster, <code>gb status</code> adds what only the scheduler knows once the job
+is over, the peak memory <code>sacct</code> reports, as <code>max_rss_mb</code>, and
+touches nothing else (the job itself already recorded the node and
+the job id). It is the input to <code>gb resources suggest</code>
+(<code>docs/guide/resources-and-executors.md</code>). In a flow directory of its
+own:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/provenance/cluster<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/provenance/cluster
 </code></pre></div>
@@ -2339,17 +2348,6 @@ ok    smooth
 0 of 2 task(s) would run
 </code></pre></div>
 <!-- expect: 0 of 2 task(s) would run -->
-
-<!-- run -->
-<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-
-<span class="n">prov</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="s1">'smooth.rsf.prov.json'</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">prov</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'host'</span><span class="p">,</span> <span class="s1">'slurm_job'</span><span class="p">,</span> <span class="s1">'max_rss_mb'</span><span class="p">)})</span>
-</code></pre></div>
-<!-- output -->
-<div class="language-text highlight"><pre><span></span><code>{'host': 'vm', 'slurm_job': '160', 'max_rss_mb': None}
-</code></pre></div>
-<!-- expect: 'max_rss_mb': None} -->
 
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>status
@@ -2395,29 +2393,22 @@ repro: 2 of 2 reproduced
 [targets...]</code> reruns the flow apart from the original and holds every
 output to its sidecar. A target is a task name or an output path, and
 is rerun with everything upstream of it and nothing else; none means
-every task. Every task to be rerun must have a sidecar, since there
-is nothing else to hold its rerun to.</p>
-<p>Four facts shaped the design (ADR 0021). A header's history lines
-carry each input path as it was written, so an output made from other
-path strings hashes differently even when every sample agrees. The
-engine never changes directory, so every path is relative to where
-<code>gb</code> runs. A split output's digest covers its header, and the header's
-<code>in=</code> names where the binary went. And the raw data may be hundreds
-of gigabytes. A rerun in place would overwrite what it is held to, a
-copy of the flow directory would copy the data, and a rerun from
-other paths would differ in every header for no reason worth
-reporting. So the rerun happens in a shadow tree.</p>
+every task. A task whose sidecar is lost is still rerun, and is
+reported <code>not recorded</code>, since there is nothing to hold it to; the
+tasks below it are compared as usual.</p>
+<p>The engine never changes directory, so every path in a flow is
+relative to the directory <code>gb</code> runs in. <code>gb repro</code> reruns in a
+scratch tree laid out like the flow directory, so the rerun uses the
+same relative paths as the original (and writes the same history
+lines), never overwrites what it is held to, and never copies the raw
+data.</p>
 <h3 id="the-shadow-tree">The shadow tree<a class="headerlink" href="#the-shadow-tree" title="Permanent link">&para;</a></h3>
-<p>The scratch tree is a fresh <code>.gabbro/repro-&lt;time&gt;</code> (or the <code>--into</code>
-directory, which must be absent or empty). Every entry of the flow
-directory is linked into it, except the work directory, the scratch
-tree itself, and the outputs with every file that belongs to them (a
-binary beside a header, a sidecar); a directory holding any of those
-is made real and mirrored the same way, one level down. The flow is
-then loaded there, with the flow directory's own modules imported
-afresh through the links, and run by <code>gb run</code>'s own local path with a
-work directory of its own. <code>--keep</code> keeps the tree when everything
-reproduced, which is when it is otherwise removed:</p>
+<p>The scratch tree is a fresh <code>.gabbro/repro-&lt;time&gt;</code>, or the <code>--into</code>
+directory, which must be absent or empty. Every entry of the flow
+directory is linked into it except the work directory and the
+outputs with their binaries and sidecars; a directory holding any of
+those is made real and mirrored the same way, one level down. The
+tree is removed when everything reproduced, unless we <code>--keep</code> it:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>~/gb-guide/provenance/qc
 gb<span class="w"> </span>repro<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span>--keep
@@ -2460,37 +2451,21 @@ stack.rsf.prov.json
 </code></pre></div>
 <p><code>data</code> holds no output, so it is one link, and the raw windows are
 read in place however large they are. <code>out</code> holds outputs, so it is
-real, and everything in it is the rerun's. <code>kept-index.rsf</code> is there
-for a different reason: a parameter names it. A file a parameter
-names inside the flow directory, and that is not a declared output,
-is copied into the scratch tree rather than linked, since a tool may
-read it (a table, <code>fold=</code>) or write it (<code>keepout=</code>), and a copy serves
-both: a read finds the same bytes, and a write goes to the copy, not
-in the original.</p>
+real, and everything in it is the rerun's. <code>kept-index.rsf</code> is a copy:
+a file a parameter names inside the flow directory, and that is not a
+declared output, is copied rather than linked, so a tool may read or
+write it without touching the original.</p>
 <h3 id="side-outputs-and-split-outputs">Side outputs and split outputs<a class="headerlink" href="#side-outputs-and-split-outputs" title="Permanent link">&para;</a></h3>
 <p>The report above carries two notes. The side output <code>kept-index.rsf</code>
-was written by the rerun through a parameter, so it has no sidecar,
-and <code>gb repro</code> names it and compares nothing: only what a downstream
-task makes of it is held to a record.</p>
+was written through a parameter, so it has no sidecar: <code>gb repro</code>
+names it and compares nothing, and only what a downstream task makes
+of it is held to a record.</p>
 <p><code>stack.rsf</code> is split, and its header's <code>in=</code> names its binary under
-the <code>GB_DATAPATH</code> mirror of the header's own path, which differs
-between the flow directory and the scratch tree:</p>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>grep<span class="w"> </span>-h<span class="w"> </span><span class="s1">'^in='</span><span class="w"> </span>out/stack.rsf<span class="w"> </span>.gabbro/repro-*/out/stack.rsf<span class="w"> </span><span class="p">|</span>
-<span class="w">    </span>sed<span class="w"> </span><span class="s2">"s|</span><span class="nv">$GB_DATAPATH</span><span class="s2">|\$GB_DATAPATH|; s|</span><span class="nv">$PWD</span><span class="s2">|\$PWD|"</span>
-</code></pre></div>
-<!-- output -->
-<div class="language-text highlight"><pre><span></span><code>in="$GB_DATAPATH$PWD/out/stack.rsf@"
-in="$GB_DATAPATH$PWD/.gabbro/repro-20260926-155027/out/stack.rsf@"
-</code></pre></div>
-<!-- expect: /.gabbro/repro- -->
-
-<p>So a split output is reproduced when its binary's digest matches and
-its two headers, each still hashing to its record, agree line for
-line once <code>in=</code> is struck from both; the report says so rather than
-passing it silently. A kept tree is ours to remove, and its split
-binaries stay in the mirror until we do; once the tree is gone, <code>gb
-orphans</code> finds them:</p>
+the <code>GB_DATAPATH</code> mirror of the header's own path, which differs in
+the scratch tree. So a split output counts as reproduced when its
+binary matches and its two headers agree once <code>in=</code> is struck from
+both, and the report says so. A kept tree is ours to remove, and its
+split binaries stay in the mirror after we remove it:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>.gabbro/repro-*
 gb<span class="w"> </span>orphans<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s1">'/.gabbro/repro-'</span><span class="w"> </span><span class="p">|</span>
@@ -2503,23 +2478,32 @@ gb<span class="w"> </span>orphans<span class="w"> </span><span class="p">|</span
 </code></pre></div>
 <!-- expect: header gone: -->
 
-<p><code>gb orphans --remove</code> lists them, with every other stale binary
-under <code>GB_DATAPATH</code> that no header under the current directory
-names, and <code>gb orphans --remove --yes</code> deletes what it lists
-(<code>docs/guide/data-model.md</code>).</p>
+<p><code>gb orphans --remove --yes</code> deletes them, with every other stale
+binary under <code>GB_DATAPATH</code> that no header under the current directory
+names (<code>docs/guide/data-model.md</code>).</p>
 <h3 id="containment">Containment<a class="headerlink" href="#containment" title="Permanent link">&para;</a></h3>
-<p><code>gb repro</code> itself writes nothing under the flow directory, and
-checks made before anything runs keep the rerun's outputs out of it:
-an output that is an absolute path or climbs out with <code>..</code> is refused
-(tutorial 5 shows one), a parameter naming a path inside the flow
-directory absolutely is refused, a raw input or a parameter path
-climbing out with <code>..</code> is refused (from the scratch tree it would name
-another file), the <code>--into</code> directory must be absent
-or empty, and the flow loaded in the scratch tree must declare the
-same tasks, outputs, and inputs as it does in the flow directory. Each
-refusal is one sentence, exit 2, with no scratch tree left behind:</p>
+<p><code>gb repro</code> itself writes nothing under the flow directory. It refuses
+before anything runs, in one sentence, with exit 2 and no scratch
+tree left behind, when:</p>
+<ul>
+<li>an output is an absolute path or climbs out with <code>..</code> (an output
+  path built from <code>__file__</code> is absolute, and is refused the same
+  way);</li>
+<li>a parameter names a path inside the flow directory absolutely;</li>
+<li>a raw input or a parameter path climbs out with <code>..</code> (from the
+  scratch tree it would name another file);</li>
+<li>the <code>--into</code> directory is neither absent nor empty;</li>
+<li>the flow loaded in the scratch tree declares other tasks, outputs,
+  or inputs than it does in the flow directory.</li>
+</ul>
 <!-- run -->
-<div class="language-sh highlight"><pre><span></span><code><span class="nv">old</span><span class="o">=</span><span class="s2">"keepout='out/kept-index.rsf'"</span>
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-i.bak<span class="w"> </span><span class="s2">"s|'out/stack.rsf'|'../stack.rsf'|"</span><span class="w"> </span>flow.py
+gb<span class="w"> </span>repro<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"exit </span><span class="nv">$?</span><span class="s2">"</span>
+sed<span class="w"> </span><span class="s2">"s|'out/stack.rsf'|str(Path(__file__).parent / 'out/stack.rsf')|"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>flow.py.bak<span class="w"> </span>&gt;<span class="w"> </span>flow.py
+<span class="o">(</span>gb<span class="w"> </span>repro<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"exit </span><span class="nv">$?</span><span class="s2">"</span><span class="o">)</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span><span class="s2">"s|</span><span class="nv">$PWD</span><span class="s2">|\$PWD|"</span>
+mv<span class="w"> </span>flow.py.bak<span class="w"> </span>flow.py
+<span class="nv">old</span><span class="o">=</span><span class="s2">"keepout='out/kept-index.rsf'"</span>
 <span class="nv">new</span><span class="o">=</span><span class="s2">"keepout=str(Path('out/kept-index.rsf').absolute())"</span>
 sed<span class="w"> </span>-i.bak<span class="w"> </span><span class="s2">"s|</span><span class="nv">$old</span><span class="s2">|</span><span class="nv">$new</span><span class="s2">|"</span><span class="w"> </span>flow.py
 gb<span class="w"> </span>repro<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"exit </span><span class="nv">$?</span><span class="s2">"</span>
@@ -2528,11 +2512,17 @@ mkdir<span class="w"> </span>-p<span class="w"> </span>../busy<span class="w"> <
 gb<span class="w"> </span>repro<span class="w"> </span>--into<span class="w"> </span>../busy<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"exit </span><span class="nv">$?</span><span class="s2">"</span>
 </code></pre></div>
 <!-- output -->
-<div class="language-text highlight"><pre><span></span><code>error: task kept names /tmp/gb-home/gb-guide/provenance/qc/out/kept-index.rsf in keepout=, a path inside the flow directory given absolutely, so its rerun would read or write the original there; gb repro refuses the whole rerun and has written nothing
+<div class="language-text highlight"><pre><span></span><code>error: task stack writes ../stack.rsf, which is not a path below the flow directory, so its rerun could not be kept inside a scratch tree; gb repro refuses the whole rerun and has written nothing
+exit 2
+error: task stack writes $PWD/out/stack.rsf, which is not a path below the flow directory, so its rerun could not be kept inside a scratch tree; gb repro refuses the whole rerun and has written nothing
+exit 2
+error: task kept names /tmp/gb-home/gb-guide/provenance/qc/out/kept-index.rsf in keepout=, a path inside the flow directory given absolutely, so its rerun would read or write the original there; gb repro refuses the whole rerun and has written nothing
 exit 2
 error: --into ../busy is not empty; gb repro builds its scratch tree only in an absent or empty directory
 exit 2
 </code></pre></div>
+<!-- expect: error: task stack writes ../stack.rsf, which is not a path below the flow directory, so its rerun could not be kept inside a scratch tree; gb repro refuses the whole rerun and has written nothing -->
+<!-- expect: error: task stack writes $PWD/out/stack.rsf, which is not a path below the flow directory -->
 <!-- expect: in keepout=, a path inside the flow directory given absolutely, so its rerun would read or write the original there; gb repro refuses the whole rerun and has written nothing -->
 <!-- expect: error: --into ../busy is not empty; gb repro builds its scratch tree only in an absent or empty directory -->
 
@@ -2568,8 +2558,7 @@ error: the flow declares another graph in the scratch tree than here (task all i
 exit 2
 </code></pre></div>
 <p>The two runs show the flaw on their own: the first declared two
-tasks, the second three. Such a flow cannot be rerun apart from its
-outputs, and <code>gb repro</code> says so rather than reporting differences.</p>
+tasks, the second three.</p>
 <h3 id="the-verdicts-and-the-exit">The verdicts and the exit<a class="headerlink" href="#the-verdicts-and-the-exit" title="Permanent link">&para;</a></h3>
 <p>Each target gets one line, in <code>gb plan</code>'s idiom (verdict, task,
 reason), then the tally <code>repro: N of M reproduced</code>:</p>
@@ -2595,21 +2584,18 @@ reason), then the tally <code>repro: N of M reproduced</code>:</p>
 </tr>
 </tbody>
 </table>
-<p>A <code>differs</code> line names what moved, by the <code>+</code> split of the digest
-(for a split output the header, the binary, or both; for a packed one
-the packed file; or the layout, split in one and packed in the other),
-then the cause. When the key did not move, the
-cause is the sentence that matters most, <code>same key, different bytes:
-the computation is nondeterministic, or it reads something its key
-does not hold</code>: a file it was not given as an input, or code the key
-does not reach. Otherwise it is the parts of the
-key that drifted between the record and now: <code>tool_id</code> or <code>tool_hash</code>,
-a parameter by name and stage with both values, a raw input changed on
-disk, <code>env</code>, or <code>engine_version</code>. A difference inherited from upstream
-is traced to the task that differed first, so the cause is named once
-and every descendant points at it. A <code>reproduced</code> line whose key moved
-says what moved, as a note. On a split output, a changed parameter
-moves both halves:</p>
+<p>A <code>differs</code> line names what moved (the header, the binary, or both;
+the packed file; or the layout, split in one and packed in the
+other), then the cause. When the key did not move, the cause is <code>same
+key, different bytes: the computation is nondeterministic, or it
+reads something its key does not hold</code>, a file it was not given as an
+input or code the key does not reach. Otherwise it is the parts of the
+key that drifted: <code>tool_id</code> or <code>tool_hash</code>, a parameter by name and
+stage with both values, a raw input changed on disk, <code>env</code>, or
+<code>engine_version</code>. A difference inherited from upstream is named once,
+at the task that differed first, and every descendant points at it. A
+<code>reproduced</code> line whose key moved says what moved, as a note. On a
+split output, a changed parameter moves both halves:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>~/gb-guide/provenance/qc
 sed<span class="w"> </span>-i.bak<span class="w"> </span><span class="s1">'s/axis=3/axis=2/'</span><span class="w"> </span>flow.py
@@ -2632,28 +2618,40 @@ exit 1
 <!-- expect: repro: 2 of 3 reproduced -->
 <!-- expect: exit 1 -->
 
-<p>One reading needs care. <code>pack=</code> is in no key, since it moves bytes
-without changing them, so a flow edited from <code>pack=False</code> to
-<code>pack=True</code> for this task reports <code>the layout differs (split in one,
-packed in the other)</code> and adds that <code>pack=</code> is in no key and the flow
-now asks for another layout than the record has. It does not call the
-computation nondeterministic, although the key is the same: the
-layout is the flow's setting, and <code>tests/flow/test_repro.py</code> holds
-this.</p>
+<p><code>pack=</code> is in no key, so a flow edited from <code>pack=False</code> to
+<code>pack=True</code> for a task reports <code>the layout differs (split in one,
+packed in the other)</code> and says the flow now asks for another layout
+than the record has, rather than calling the computation
+nondeterministic.</p>
+<p>A lost sidecar reads <code>not recorded</code>, and the tasks below it still
+reproduce:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mv<span class="w"> </span>out/kept.rsf.prov.json<span class="w"> </span>../kept.rsf.prov.json
+gb<span class="w"> </span>repro<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>../report.txt<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"exit </span><span class="nv">$?</span><span class="s2">"</span>
+grep<span class="w"> </span>-e<span class="w"> </span><span class="s1">'^not recorded'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'^reproduced'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'^repro: [0-9]'</span><span class="w"> </span>../report.txt
+mv<span class="w"> </span>../kept.rsf.prov.json<span class="w"> </span>out/
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>exit 1
+not recorded  kept   no sidecar at out/kept.rsf.prov.json
+reproduced    stack  the header differs only in its in= line (split layout)
+reproduced    count
+repro: 2 of 3 reproduced
+</code></pre></div>
 <p>The exit is 0 when every target reproduced, 1 when any differs or is
 not recorded, and 2 for a refusal or a usage error, a flow that does
 not load included. When anything did not reproduce, the scratch tree
-is kept and its path printed. <code>--json</code> prints the report as a list of
-records on stdout, one per target, with the verdict, the half that
-moved, the drift, the upstream task, the notes, and the recorded and
-fresh keys and digests; the rerun's own lines go to stderr.</p>
+is kept and its path printed. <code>--json</code> prints the report on stdout as
+one record per target (the verdict, the half that moved, the drift,
+the upstream task, the notes, and the recorded and fresh keys and
+digests); the rerun's own lines go to stderr.</p>
 <h3 id="watching-the-flow-directory">Watching the flow directory<a class="headerlink" href="#watching-the-flow-directory" title="Permanent link">&para;</a></h3>
 <p>Before the rerun and after it, <code>gb repro</code> lists every file and link
-under the flow directory, less the work directory and the scratch
-tree, by size, modification time, and inode, and any change is named
-on stderr and makes the exit 1. It is the one defence against a write
-nothing declared. In a flow directory of its own, an action that
-appends to a log by a name spelled in its code:</p>
+under the flow directory (less the work directory and the scratch
+tree) by size, modification time, and inode; any change is named on
+stderr and makes the exit 1. It is the one defence against a write
+nothing declared, such as an action that appends to a log by a name
+spelled in its code:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/provenance/watch<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/provenance/watch
 </code></pre></div>
@@ -2692,13 +2690,11 @@ ran
 <!-- expect: changed while the rerun ran: log.txt. a task -->
 <!-- expect: exit 1 -->
 
-<p>The output reproduced, and the run failed anyway. <code>log.txt</code> exists in
-the flow directory, so the scratch tree links it, and the rerun's
+<p>The output reproduced, and the run failed anyway: <code>log.txt</code> exists
+in the flow directory, so the scratch tree links it, and the rerun's
 append went through the link into the original, which now holds two
-lines. The report itself, <code>report.txt</code>, is redirected into the flow
-directory and grows while the rerun runs, but the watch leaves out
-the files that are gb repro's own stdout and stderr, so it is not
-named.</p>
+lines. <code>report.txt</code> grew in the flow directory too, but it is <code>gb
+repro</code>'s own output, which the watch leaves out.</p>
 <h3 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h3>
 <p>A repro is a full rerun of the selected tasks and everything upstream
 of them; targets bound it, and there is no comparison without
@@ -2706,8 +2702,7 @@ running. Each file a parameter names is copied whole, which is cheap
 for side outputs and tables and not for a large file passed by
 parameter rather than as an input.</p>
 <h2 id="what-gb-repro-cannot-prove">What <code>gb repro</code> cannot prove<a class="headerlink" href="#what-gb-repro-cannot-prove" title="Permanent link">&para;</a></h2>
-<p>ADR 0021 states the edges, and tutorial 5 walks through them; in
-short:</p>
+<p>A reproduction is a strong claim with edges:</p>
 <ul>
 <li><strong>An undeclared read.</strong> A file opened by a tool or action and named
   by no input is read through the links as it is now, and no record
@@ -2733,11 +2728,10 @@ short:</p>
 does not by itself fail a reproduction: the verdict follows the bytes,
 and the moved hash is a note. A tool's <code>tool_hash</code> is its build hash
 (ADR 0076), which moves with its own source, the shared C code, the
-compiler and the flags, and not with the bytes of <code>gb</code> alone. We
-checked by running a flow of two tasks (<code>spike</code>, then <code>window</code>) with
-one build of the tools and holding it to a build of the same tree made
-with <code>CFLAGS=-O1</code> (not a block the runner repeats; one line of the
-report):</p>
+compiler and the flags, and not with the bytes of <code>gb</code> alone. This is
+one line of the report when a flow of two tasks (<code>spike</code>, then
+<code>window</code>) is held to a build of the same tree made with <code>CFLAGS=-O1</code>
+(not a block the runner repeats):</p>
 <div class="language-text highlight"><pre><span></span><code>reproduced    win  the bytes agree although the key moved: stage 1 (window): tool_hash build-e86c69 -&gt; build-383971: the window build (its source, compiler or flags) changed since the record
 </code></pre></div>
 <p>That is why the core version belongs in a citation beside the flow
@@ -2756,7 +2750,7 @@ version says which source to build.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>26cc6cbf6449</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>b84c2b808923</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
