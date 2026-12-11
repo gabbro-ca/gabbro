@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `df957bfa` (2026-12-11) Merge main into example-quarry-blast: main's 0.1.0 under the quarry blast example; HISTORY kept newest first
 - `5753dfd5` (2026-12-03) examples: a quarry blast on the WA DNR nodal array, a real record
 - `79afab02` (2026-12-07) mkdocs.yml: the logo at the left of the manual's banner goes to gabbro.ca, the front door (the maintainer, 2026-12-07)
 - `1de47355` (2026-12-07) docs/index.md: the section "Why it is not Madagascar" removed (the maintainer, 2026-12-07)
