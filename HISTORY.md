@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `49950382` (2026-12-11) Merge main into ahmed/specfem2d-pr8-review-fixes: main of 0.1.0 and after under #209
 - `e09c35fd` (2026-12-11) README.md, getting-started: twelve example flows, with quarry_blast (#341)
 - `0726f47b` (2026-12-11) Merge ai-statement (#453) into docs-trim-main: the statement on AI code assistance; HISTORY kept newest first
 - `58b0a0be` (2026-12-11) Merge main into docs-trim-main: the quarry blast example of #341; HISTORY kept newest first
