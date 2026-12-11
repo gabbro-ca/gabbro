@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3b261563` (2026-12-11) Merge main into example-quarry-blast: the DOI of #451; HISTORY kept newest first
 - `8c3e75a9` (2026-12-11) headers: ferayleigh.py and parity_start_column.py as main has them, which the merge of main had left at the branch's older months
 - `df957bfa` (2026-12-11) Merge main into example-quarry-blast: main's 0.1.0 under the quarry blast example; HISTORY kept newest first
 - `5753dfd5` (2026-12-03) examples: a quarry blast on the WA DNR nodal array, a real record
