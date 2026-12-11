@@ -32,7 +32,7 @@ with numpy and matplotlib on PATH; no tool ever opens a window.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `out=` | string | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
+| `out=` | string, file out | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
 | `clip=` | float | 0.99 | the amplitude quantile the excursion saturates at, above 0 and at most 1 |
 | `xcur=` | float | 1 | the excursion of a clipped amplitude, in trace spacings |
 | `skip=` | int | 1 | draw every skip-th trace |

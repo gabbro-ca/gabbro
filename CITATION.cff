@@ -1,10 +1,9 @@
 # the citation metadata github, cffconvert and zenodo read; the licence
 # and holder of this file are stated in REUSE.toml. the authors are the
-# paper's, in its order (lines of code added). on release day the tag's
-# date goes in date-released, a comment until then so the file stays
-# valid, and the concept doi zenodo mints goes in doi
-# (docs/release-checklist.md); a preferred-citation block is added
-# here when the paper has a doi.
+# paper's, in its order (lines of code added). doi is zenodo's concept
+# doi, which resolves to the newest release, so a release edits only
+# version and date-released (docs/release-checklist.md); a
+# preferred-citation block is added here when the paper has a doi.
 cff-version: 1.2.0
 message: "If you use gabbro, please cite it with the metadata below."
 type: software
@@ -38,8 +37,9 @@ authors:
 repository-code: "https://github.com/gabbro-ca/gabbro"
 url: "https://gabbro.ca"
 license: Apache-2.0
-version: 1.0.0
-# date-released: YYYY-MM-DD
+version: 0.1.0
+date-released: 2026-12-07
+doi: 10.5281/zenodo.24960365
 keywords:
   - seismic
   - geophysics

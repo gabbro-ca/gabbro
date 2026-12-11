@@ -54,7 +54,7 @@ the type.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
+| `recs=` | string, file in | `-` | station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given |
 | `dx=` | float | none | the grid step in x, metres; must be given |
 | `dy=` | float | dx | the grid step in y, metres |
 | `margin=` | float | 0 | metres the grid reaches beyond the stations' extent on every side |
@@ -68,8 +68,8 @@ the type.
 | `sign=` | enum | 1 | 1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two |
 | `refx=` | float | off | x of a reference point, metres, with refy=: its cost and the sign test |
 | `refy=` | float | off | y of the reference point, metres, with refx= |
-| `vout=` | string | `-` | where to write each node's best velocity times its sign, the map's axes |
-| `bestout=` | string | `-` | where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
+| `vout=` | string, file out | `-` | where to write each node's best velocity times its sign, the map's axes |
+| `bestout=` | string, file out | `-` | where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted) |
 
 ## Examples
 

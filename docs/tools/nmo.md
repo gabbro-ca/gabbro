@@ -49,7 +49,7 @@ offsets first.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `v=` | float | none | one rms velocity for the whole gather, in offset units per time unit |
-| `vel=` | string | none | a velocity file: one trace of rms velocity on the input's exact time axis |
+| `vel=` | string, file in | none | a velocity file: one trace of rms velocity on the input's exact time axis |
 | `str=` | float | 0 | stretch mute: zero a sample whose input time exceeds str times its output time; above 1, or 0 for none |
 
 ## Examples

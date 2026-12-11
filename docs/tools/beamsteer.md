@@ -50,7 +50,7 @@ the output's. Run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | receiver coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string, file in | `-` | receiver coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `pmax=` | float | none | the grid's half-width in slowness, s/m; must be given and positive |
 | `np=` | int | 51 | grid points per slowness axis; odd, at least 3 |
 | `fmin=` | float | 0 | the lowest frequency summed, Hz |

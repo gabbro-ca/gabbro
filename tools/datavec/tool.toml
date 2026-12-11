@@ -97,66 +97,79 @@ refuses = true
 [[param]]
 name = "eik"
 type = "string"
+file = "in"
 doc  = "the eikonal phase velocity, m/s, zero where none: x, y, band; must be given"
 
 [[param]]
 name = "eikscat"
 type = "string"
+file = "in"
 doc  = "the scatter of the phase slowness over the sources, a fraction, on eik='s grid; must be given"
 
 [[param]]
 name = "eikhits"
 type = "string"
+file = "in"
 doc  = "the sources per cell, on eik='s grid; must be given"
 
 [[param]]
 name = "eikgroup"
 type = "string"
+file = "in"
 doc  = "the eikonal group velocity, m/s, on eik='s grid; needed by group="
 
 [[param]]
 name = "tomo"
 type = "string"
+file = "in"
 doc  = "the path-tomography phase velocity, m/s, non-positive where the cell is not covered, on eik='s grid; needs tomoerr="
 
 [[param]]
 name = "checker"
 type = "string"
+file = "in"
 doc  = "the checkerboard recovery of each cell, recovered over true, on eik='s grid; needed by holes="
 
 [[param]]
 name = "holes"
 type = "string"
+file = "in"
 doc  = "one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone; none by default"
 
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr"
 
 [[param]]
 name = "hv"
 type = "string"
+file = "in"
 doc  = "per station, in recs='s order: n1 = 2 (site peak Hz, nan where none; 1 inside the reference set, 0 outside); no H/V row without it"
 
 [[param]]
 name = "dem"
 type = "string"
+file = "in"
 doc  = "the surface elevation, m, x on axis 1 and y on axis 2 in the grid's frame, any spacing, nan where none"
 
 [[param]]
 name = "array"
 type = "string"
+file = "in"
 doc  = "array-scale rows in the table's form: n1 = 7, cell -1, appended as given"
 
 [[param]]
 name = "mode1"
 type = "string"
+file = "in"
 doc  = "grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, group), each error scaled by its group's size; needs lines="
 
 [[param]]
 name = "lines"
 type = "string"
+file = "in"
 doc  = "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells"
 
 [[param]]
@@ -258,14 +271,17 @@ doc     = "Hz within which two band frequencies are one band"
 [[param]]
 name = "cellsout"
 type = "string"
+file = "out"
 doc  = "where to write the cells: n1 = 5 (ix, iy, x m, y m, surface m), n2 = cells, jointvs's cells="
 
 [[param]]
 name = "agreeout"
 type = "string"
+file = "out"
 doc  = "where to write the agreement: n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted), n2 = bands, n3 = stations"
 
 [[param]]
 name = "textout"
 type = "string"
+file = "out"
 doc  = "where to write the table as text: f value sigma_rel type mode cell depth_m # source, the cell named cIII_JJJ or array"

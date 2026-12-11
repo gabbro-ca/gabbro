@@ -96,7 +96,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -168,7 +169,8 @@
     },
     {
      "name": "peakout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "backproject.md"
@@ -210,7 +212,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "pmax",
@@ -301,7 +304,8 @@
     },
     {
      "name": "bin",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "format",
@@ -548,55 +552,68 @@
    "params": [
     {
      "name": "eik",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "eikscat",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "eikhits",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "eikgroup",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "tomo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "checker",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "holes",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "hv",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "dem",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "array",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "mode1",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "lines",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "phase",
@@ -664,15 +681,18 @@
     },
     {
      "name": "cellsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "agreeout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "textout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "datavec.md"
@@ -706,11 +726,13 @@
    "params": [
     {
      "name": "ttp",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "tts",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "vpvs",
@@ -718,11 +740,13 @@
     },
     {
      "name": "ground",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "hypo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "maxsep",
@@ -802,15 +826,18 @@
     },
     {
      "name": "pairhypo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "pairs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "pairsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "ddreloc.md"
@@ -921,7 +948,8 @@
     },
     {
      "name": "trendout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "mem",
@@ -1004,7 +1032,8 @@
     },
     {
      "name": "x",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "offsets",
@@ -1050,11 +1079,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -1222,39 +1253,48 @@
     },
     {
      "name": "groupout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "scatterout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "groupscatterout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "hitsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "anisout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "fastout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "groupanisout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "groupfastout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "timesout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "eikonal.md"
@@ -1267,11 +1307,13 @@
    "params": [
     {
      "name": "th",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "zs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "at",
@@ -1317,7 +1359,8 @@
     },
     {
      "name": "maskout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "eventmask.md"
@@ -1409,11 +1452,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -1505,31 +1550,38 @@
     },
     {
      "name": "phaseout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "snrout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "asymout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "energyout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "margout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "nstkout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "ftan.md"
@@ -1563,7 +1615,8 @@
    "params": [
     {
      "name": "out",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "title",
@@ -1592,7 +1645,8 @@
    "params": [
     {
      "name": "out",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "clip",
@@ -1663,11 +1717,13 @@
    "params": [
     {
      "name": "ttp",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "tts",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "vpvs",
@@ -1675,11 +1731,13 @@
     },
     {
      "name": "ground",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "hypo",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "zstarts",
@@ -1731,7 +1789,8 @@
     },
     {
      "name": "residout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "boot",
@@ -1757,7 +1816,7 @@
    "name": "inmo",
    "binary": "gbinmo",
    "summary": "Inverse normal moveout: put the hyperbolas back.",
-   "description": "The inverse of nmo under the same velocity: an event lying flat\nat t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\nFor each output time the corrected time is found by inverting\nthat map on the trace's own grid and the input is interpolated\nlinearly there; before the earliest moveout time and past the end\nthe output is zero. The velocity grammar is nmo's exactly: one\nv= or vel=, a single trace on the input's exact time axis, one of\nthem and not both. A velocity that makes the moveout non-monotone\nat some offset cannot be inverted and is refused. nmo then inmo\nis close, not bit-exact: both directions interpolate. The time\naxis must start at or after zero. The whole input is held in\nmemory, and the output beside it. Float or double data, the\ngather and vel= alike; run dd first for anything else. The\ninversion is double either way; the output is double when the\ngather or vel= is, and float, as it always was, when both are\nfloat.\n\nWhen axis 2 is still the trace number of a SEG-Y or SU read\n(label2=\"Trace\" and no unit2, as convert leaves it), the tool\nsays so in one line on stderr and runs on it as it is, o2 and d2\ntaken for the offsets; put o2= d2= label2=Offset unit2= sets the\noffsets first.\n",
+   "description": "The inverse of nmo under the same velocity: an event lying flat\nat t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\nFor each output time the corrected time is found by inverting\nthat map on the trace's own grid and the input is interpolated\nlinearly there; before the earliest moveout time and past the end\nthe output is zero. The velocity grammar is nmo's exactly: one\nv= or vel=, a single trace on the input's exact time axis, one of\nthem and not both.\n\nA velocity that rises from zero time makes the map fall before\nit rises, at each offset past a small one: two zero-offset times\nthen share one moveout time, and only one of them can be put\nback. The map is inverted from its turn on (the last sample of\nits minimum), and the input samples before the turn, the folded\ncorner, are zeroed: no output time reads them. They are the far,\nshallow corner that the stretch mute of nmo (str=) usually\ntakes, so nmo then inmo with such a velocity returns the gather\nfrom each offset's earliest moveout time on. One line on stderr\ncounts the samples zeroed and the offsets that fold, and names\nthe zero-offset time the fold reaches at its deepest and the\noffset where it does. An offset whose map never rises again is\nzero throughout and counted whole. A map that rises everywhere\nis inverted as it always was, and nothing is printed. A map that\nturns back once more past its minimum, as a velocity that jumps\nupward at depth can make it at a far offset, has no inverse on\nthat branch either and is refused, the offset and the time in\nthe message.\n\nnmo then inmo is close, not bit-exact: both directions\ninterpolate. The time axis must start at or after zero. The\nwhole input is held in memory, and the output beside it. Float\nor double data, the gather and vel= alike; run dd first for\nanything else. The inversion is double either way; the output is\ndouble when the gather or vel= is, and float, as it always was,\nwhen both are float.\n\nWhen axis 2 is still the trace number of a SEG-Y or SU read\n(label2=\"Trace\" and no unit2, as convert leaves it), the tool\nsays so in one line on stderr and runs on it as it is, o2 and d2\ntaken for the offsets; put o2= d2= label2=Offset unit2= sets the\noffsets first.\n",
    "params": [
     {
      "name": "v",
@@ -1765,7 +1824,8 @@
     },
     {
      "name": "vel",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     }
    ],
    "page": "inmo.md"
@@ -1791,11 +1851,13 @@
    "params": [
     {
      "name": "start",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "cells",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "th",
@@ -2043,47 +2105,58 @@
     },
     {
      "name": "kappaout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sdout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sdkout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sdbjout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "sensout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "senskout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "topout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "predout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "compout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "ladderout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "ckpt",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "polish",
@@ -2091,23 +2164,28 @@
     },
     {
      "name": "init",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "initk",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "funcs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "funcout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "vpfix",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "kfloor",
@@ -2338,11 +2416,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "srcs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ppw",
@@ -2440,7 +2520,8 @@
     },
     {
      "name": "vel",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "str",
@@ -2490,7 +2571,8 @@
    "params": [
     {
      "name": "srcs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "seed",
@@ -2592,7 +2674,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "doff",
@@ -2616,11 +2699,13 @@
     },
     {
      "name": "foldout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "stackout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "offgather.md"
@@ -2750,7 +2835,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -2803,11 +2889,13 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "fmin",
@@ -2911,7 +2999,8 @@
     },
     {
      "name": "qout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "qfloor",
@@ -2923,15 +3012,18 @@
     },
     {
      "name": "tierout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "zcout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "pickdisp.md"
@@ -2944,19 +3036,23 @@
    "params": [
     {
      "name": "pairs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "curves",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "fmin",
@@ -3060,15 +3156,18 @@
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "qout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "refout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "pickheatmap.md"
@@ -3105,11 +3204,13 @@
     },
     {
      "name": "qout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "refout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "method",
@@ -3165,11 +3266,13 @@
     },
     {
      "name": "hwout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "gapout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "pickpanel.md"
@@ -3207,7 +3310,8 @@
     },
     {
      "name": "dip",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     }
    ],
    "page": "pwd.md"
@@ -3228,7 +3332,8 @@
     },
     {
      "name": "dip",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     }
    ],
    "page": "pwsmooth.md"
@@ -3302,7 +3407,8 @@
     },
     {
      "name": "kernelout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "fdstep",
@@ -3319,7 +3425,8 @@
    "params": [
     {
      "name": "pairs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "nx",
@@ -3403,23 +3510,28 @@
     },
     {
      "name": "slowout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "hitsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "resout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "epsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "lcurveout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "raytomo.md"
@@ -3432,15 +3544,18 @@
    "params": [
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "rec0",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "ref0",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "xz",
@@ -3509,7 +3624,8 @@
     },
     {
      "name": "fold",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "minfold",
@@ -3549,7 +3665,8 @@
     },
     {
      "name": "column",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "vfac",
@@ -3557,19 +3674,23 @@
     },
     {
      "name": "split",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "splitfold",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "stackout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "beamout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "refrhead.md"
@@ -4076,7 +4197,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "dx",
@@ -4132,11 +4254,13 @@
     },
     {
      "name": "vout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "bestout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "srclocate.md"
@@ -4286,7 +4410,8 @@
    "params": [
     {
      "name": "stations",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "air",
@@ -4404,11 +4529,13 @@
     },
     {
      "name": "coord",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "col",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     }
    ],
    "page": "velbody.md"
@@ -4421,11 +4548,13 @@
    "params": [
     {
      "name": "top",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "dem",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "x0",
@@ -4489,11 +4618,13 @@
     },
     {
      "name": "fillout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "surfout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "volgrid.md"
@@ -4506,19 +4637,23 @@
    "params": [
     {
      "name": "ref",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "top",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "reftop",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "sens",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "floor",
@@ -4584,7 +4719,8 @@
    "params": [
     {
      "name": "out",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "clip",
@@ -4842,15 +4978,18 @@
     },
     {
      "name": "drop",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "keepout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "rmsout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "mem",
@@ -4867,7 +5006,8 @@
    "params": [
     {
      "name": "recs",
-     "type": "string"
+     "type": "string",
+     "file": "in"
     },
     {
      "name": "block",
@@ -4943,19 +5083,23 @@
     },
     {
      "name": "curvesout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "maskout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "pairout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     },
     {
      "name": "gvelout",
-     "type": "string"
+     "type": "string",
+     "file": "out"
     }
    ],
    "page": "zerocross.md"

@@ -1,17 +1,15 @@
 # Provenance and `gb repro`
 
-Updated 2026-12-05 21:15 MST
+Updated 2026-12-11 12:03 MST
 
-This page explains what the engine records about every output and
-why, how that record is read back by `gb lineage` and amended by `gb
-status`, and how `gb repro` holds a directory of results to it: the
-design behind each of its answers, and the edges of what it can
-prove. Tutorial 5 walks through the same ground once, as a story;
-this page is the reference for why it behaves as it does. The
-normative pieces are elsewhere: the sidecar in
-`docs/specs/gabbro-prov-1.md`, the history line in
-`docs/specs/rsf-v1.md`, `gb lineage` in ADR 0010's addendum, `gb
-status` in ADR 0012, and `gb repro` in ADR 0021.
+Every output a flow makes carries a record of how it was made. This
+page shows what the record holds, how `gb lineage` reads it back, what
+is left when it is lost, what a cluster adds to it, and how `gb repro`
+reruns a flow and holds every output to its record, with each way it
+refuses and what it cannot prove. In daily use: for a figure found
+weeks later, `gb lineage --tree figure.png` shows what it was made
+from, and `figure.png.prov.json` holds the parameters. The sidecar's
+normative table is `docs/specs/gabbro-prov-1.md`.
 
 To follow along, from the root of a built checkout:
 
@@ -23,10 +21,9 @@ export PYTHONPATH="$PWD/python"         # import gabbro, no install needed
 mkdir -p ~/gb-guide/provenance/qc/data && cd ~/gb-guide/provenance/qc
 ```
 
-The outputs below that involve SLURM come from the real one-node
-cluster of tutorial 3 (SLURM 23.11.4, with accounting); in ci the
-same blocks run against the stubbed scheduler of
-`tests/docs/run_tutorials.py`.
+The outputs below that involve SLURM come from a real one-node
+cluster (SLURM 23.11.4, with accounting); the project's checks run
+the same blocks against a stubbed scheduler.
 
 Most of the page uses one small flow, a quality-control step on
 windowed data. Eight windows of a signal whose amplitude grows from
@@ -80,37 +77,49 @@ local pool: 2 cpus (--jobs)
 
 Every output a flow makes gets one sidecar beside it,
 `<output>.prov.json`, written by the engine when the task finishes.
-The normative table of its keys is `docs/specs/gabbro-prov-1.md`, and
-tutorial 5 reads one field by field; here we say why it has the shape
-it has.
+`docs/specs/gabbro-prov-1.md` lists every field. What matters in
+use:
 
-- **It is beside the output, not in the cache.** `.gabbro/cache.db`
-  is the engine's working memory for one flow directory; the sidecar
-  goes wherever the output goes. `gb lineage` and `gb repro` read
-  sidecars and never the cache, so a directory of results carries its
-  own record: tutorial 5 reproduced a copy holding only the flow, the
-  recording, and the sidecars, with no outputs and no cache.
-- **It holds the parts of the key, not only the key.** A key says that
-  something changed; its parts say what. Each tool is recorded by
+- **It goes with the output.** `gb lineage` and `gb repro` read
+  sidecars and never the cache (`.gabbro/cache.db`), so a directory of
+  results copied with its sidecars carries its own record.
+- **It holds the parts of the key, not only the key.** Each tool by
   name and version (`tool_id`) and by the digest of what it was built
   from (`tool_hash`, `build-` and the build hash its `--describe`
   reports; the digest of its binary for a tool that reports none),
-  per stage for a pipeline; the parameters are the
-  canonical ones, every default filled in, so a default changed later
-  cannot change what an old record means; and each input is recorded
-  by path and digest. That is what lets `gb repro` name a parameter,
-  a tool build, or an input as the cause rather than only report a
-  mismatch.
-- **Its digests are of content.** An output's digest is BLAKE2b at 128
-  bits of the file, or, for a split file, of the header and of the
-  binary, joined with `+`, so a report can say which half moved. A
-  task backed by a python action has no binary, and its `tool_hash` is
-  its code identity, `py-` and a digest:
+  per stage; the parameters with every default filled
+  in; each input by path and digest. That is what lets `gb repro` name
+  a parameter, a tool build, or an input as the cause of a difference.
+  For a tool task the flat fields name the pipeline as a whole: `tool`
+  and `tool_id` join the stage names with `|` (`spike|scale`),
+  `tool_hash` is null, and `params` is empty; each entry of `stages`
+  carries its own `tool_id`, `tool_hash`, and parameters, every
+  default filled in.
+- **Its digests are of content**: BLAKE2b at 128 bits of the bytes,
+  of the file, or for a split file of the header and of the binary,
+  joined with `+`. A python action has no binary, and its
+  `tool_hash` is its code identity, `py-` and a digest. Two of the
+  digests can be checked with python's `hashlib` alone, and the tool's
+  against what the tool says of itself:
 
 <!-- run -->
 ```python
-import json
+import hashlib, json, subprocess
 
+
+def b2(path):
+    return hashlib.blake2b(open(path, 'rb').read(), digest_size=16).hexdigest()
+
+
+kept  = json.load(open('out/kept.rsf.prov.json'))
+stage = kept['stages'][0]
+print(kept['tool'], kept['tool_id'], kept['tool_hash'], kept['params'])
+print(stage['tool_id'], sorted(stage['params']))
+print('input ', kept['inputs'][0]['hash'] == b2('data/windows.rsf'))
+print('output', kept['output_hash'] == b2('out/kept.rsf'))
+desc  = json.loads(subprocess.run(['gbwinselect', '--describe'],
+                                  capture_output=True, text=True).stdout)
+print('tool  ', stage['tool_hash'] == 'build-' + desc['build_hash'])
 for name in ('out/stack.rsf', 'out/count.txt'):
     prov = json.load(open(name + '.prov.json'))
     print(name, prov['tool'], prov['tool_hash'], prov['output_hash'])
@@ -118,42 +127,42 @@ for name in ('out/stack.rsf', 'out/count.txt'):
 
 <!-- output -->
 ```text
-out/stack.rsf stack None 1eaf1a0a5401e46ba0dd8bbbdf042c2e+b7d022a22a475bc8670b75011f5cd171
+winselect winselect None {}
+winselect@0.1.0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh']
+input  True
+output True
+tool   True
+out/stack.rsf stack None d2d97ae09444d11f5fd0299a5578c01b+b7d022a22a475bc8670b75011f5cd171
 out/count.txt py py-9c6779cc6ddb12dbb5fed2196e9c3f08 4f88650504508f7b5b3cf3fa4cb3e37d
 ```
+<!-- expect: winselect winselect None {} -->
+<!-- expect: winselect@0.1.0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh'] -->
+<!-- expect: input  True -->
+<!-- expect: output True -->
+<!-- expect: tool   True -->
 <!-- expect: out/stack.rsf stack None -->
 <!-- expect: out/count.txt py py- -->
 
 - **It keeps facts about the run apart from the result.** `started`,
   `elapsed_s`, and `host`, and on a cluster `slurm_job` and
-  `max_rss_mb`, say where and when, are in no key, and are never
-  compared by `gb repro`: a result made on a cluster reproduces on a
-  laptop of the same kind of processor. Across kinds it may not, bit
-  for bit: a compiler for arm64 (an Apple-silicon Mac) fuses a
-  multiply and an add into one rounding where one for x86-64 (most
-  clusters) rounds twice, so the numerical tools can write outputs
-  that differ in their last bits, and `gb repro` then reports them as
-  differing. The difference is in the rounding, not in the method,
-  and the values agree to that.
-- **It describes the bytes beside it and nothing else.** A task that
-  fails removes its output, its binary, and its sidecar together, and
-  `gb clean` removes all three, so a sidecar never describes a result
-  that no longer exists.
-- **It grows without lying.** A key may be added within
-  `gabbro.prov/1`, and a consumer ignores keys it does not know;
-  changing the meaning of a key takes `gabbro.prov/2`. The cluster
-  keys arrived that way.
+  `max_rss_mb`, are in no key and never compared by `gb repro`, so a
+  result made on a cluster reproduces on a laptop of the same kind of
+  processor. Across kinds it may not, bit for bit: a compiler for
+  arm64 (an Apple-silicon Mac) fuses a multiply and an add into one
+  rounding where one for x86-64 (most clusters) rounds twice, so the
+  numerical tools can write outputs that differ in their last bits,
+  and `gb repro` reports them as differing.
+- **It describes the bytes beside it.** A task that fails removes its
+  output, its binary, and its sidecar together, and `gb clean` removes
+  all three.
 
 ## The history line, for when the sidecar is lost
 
 Every tool also writes one line into the header of what it writes,
-`# tool version params < inputs`, after the lines of its input
-(`docs/guide/data-model.md` has the grammar). The line travels inside
-the file, so it is still there after the copy that loses a sidecar, and it carries
-no clock, user, or directory, so the same command writes the same
-bytes. It exists for the day the sidecar is gone: it still says which
-tools made the file, with which parameters, from which named inputs.
-We move two sidecars aside and ask where the files came from:
+`# tool version params < inputs` (`docs/guide/data-model.md`). It
+travels inside the file, so after a copy that loses the sidecar it
+still says which tools made the file, with which parameters, from
+which named inputs. We move two sidecars aside:
 
 <!-- run -->
 ```sh
@@ -167,23 +176,21 @@ mv ../aside/*.prov.json out/
 
 <!-- expect -->
 ```text
-# math 1.0.0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
-# noise 1.0.0 seed:3 var:0.1 < -
-# winselect 1.0.0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
-# stack 1.0.0 axis:3 < out/kept.rsf
+# math 0.1.0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
+# noise 0.1.0 seed:3 var:0.1 < -
+# winselect 0.1.0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
+# stack 0.1.0 axis:3 < out/kept.rsf
 data/windows.rsf  math|noise           header history, no sidecar
 out/kept.rsf      winselect            sidecar: task kept
 out/stack.rsf     math|noise|winselect|stack header history, no sidecar
 out/count.txt  (raw)                raw: no record
 ```
 
-The history is enough to find the ancestry and to make the file
-again with the same tools, and it is less than a sidecar in three
-ways. It has no digests, so it names an input and cannot say the file
-of that name is the one that was read. It flattens: `stack.rsf`'s
-lines name both files its chain read, so its node carries the whole
-chain and points at the raw windows as well as at `kept.rsf`, where
-its sidecar would have drawn one step. And a file with no header, a
+The history is enough to find the ancestry and make the file again,
+and is less than a sidecar in three ways. It has no digests, so it
+cannot say the file of that name is the one that was read. It
+flattens: `stack.rsf`'s node carries the whole chain, where its
+sidecar would have drawn one step. And a file with no header, a
 picture or the text file here, has nothing to fall back on: without
 its sidecar it is a leaf with no record.
 
@@ -192,10 +199,10 @@ its sidecar it is a leaf with no record.
 `gb lineage FILE` walks from one file to the raw data: the file's
 sidecar names its inputs, their sidecars name theirs, and a file with
 no sidecar contributes its history lines, or is a leaf when it has
-neither. It needs no flow file and loads none. With no option it
-lists the ancestors; `--tree`, `--boxy`, and `--dot` draw them with
-the renderers `gb plan` uses, and `gbin --tree FILE` (or `--boxy`,
-`--dot`) is the same call from the tool side:
+neither. It needs no flow file and loads none, and works from any
+directory. With no option it lists the ancestors; `--tree`, `--boxy`,
+and `--dot` draw them as `gb plan` does, and `gbin --tree FILE` (or
+`--boxy`, `--dot`) is the same call from the tool side:
 
 <!-- run -->
 ```sh
@@ -209,51 +216,20 @@ data/windows.rsf       header history, no sidecar
     `-- out/stack.rsf  sidecar: task stack
 ```
 
-A lineage plans nothing, so its drawing carries no verdict. A sidecar
-names its inputs as the flow did, relative to the directory the flow
-ran in, and `gb lineage` finds that directory from the sidecar's own
-path and the target it records, so a lineage asked from anywhere,
-inside the flow directory or not, reads them.
-
-A lineage draws the record as it stands and verifies nothing. We
-replace the raw windows with another realisation and put them back:
-
-<!-- run -->
-```sh
-cp data/windows.rsf ../windows.keep
-gbnoise seed=4 var=0.1 < ../windows.keep pack=y > data/windows.rsf
-gb lineage --tree out/stack.rsf
-gb plan
-cp ../windows.keep data/windows.rsf
-```
-
-<!-- output -->
-```text
-data/windows.rsf       header history, no sidecar
-`-- out/kept.rsf       sidecar: task kept
-    `-- out/stack.rsf  sidecar: task stack
-run   kept   input data/windows.rsf changed (68a572c3fb28 -> 0db8f4ff5afa)
-run   stack  upstream kept will rebuild
-run   count  upstream kept will rebuild
-3 of 3 task(s) would run
-```
-<!-- expect: `-- out/kept.rsf       sidecar: task kept -->
-<!-- expect: run   kept   input data/windows.rsf changed ( -->
-<!-- expect: 3 of 3 task(s) would run -->
-
-The lineage is unchanged; the plan, which digests the inputs, names
-the change. To hold a file to its record, we use `gb plan --verify
-hash` against the cache or `gb repro` against the sidecars.
+A lineage draws the record as it stands and verifies nothing: had the
+raw windows been replaced since, the drawing would be the same. To
+hold a file to its record, we use `gb plan --verify hash` against the
+cache, or `gb repro` against the sidecars.
 
 ## `gb status` amends the record
 
 A sidecar is written once, by the engine, with one exception: on a
-cluster, `gb status` writes into it what only the scheduler knows
-once the job is over (ADR 0012). The job's own worker already records
-the node and the job id; `gb status` adds the peak memory `sacct`
-reports, as `max_rss_mb`, and touches nothing else. It is the input to
-`gb resources suggest` (`docs/guide/resources-and-executors.md`).
-In a flow directory of its own:
+cluster, `gb status` adds what only the scheduler knows once the job
+is over, the peak memory `sacct` reports, as `max_rss_mb`, and
+touches nothing else (the job itself already recorded the node and
+the job id). It is the input to `gb resources suggest`
+(`docs/guide/resources-and-executors.md`). In a flow directory of its
+own:
 
 <!-- run -->
 ```sh
@@ -289,20 +265,6 @@ ok    smooth
 0 of 2 task(s) would run
 ```
 <!-- expect: 0 of 2 task(s) would run -->
-
-<!-- run -->
-```python
-import json
-
-prov = json.load(open('smooth.rsf.prov.json'))
-print({k: prov.get(k) for k in ('host', 'slurm_job', 'max_rss_mb')})
-```
-
-<!-- output -->
-```text
-{'host': 'vm', 'slurm_job': '160', 'max_rss_mb': None}
-```
-<!-- expect: 'max_rss_mb': None} -->
 
 <!-- run -->
 ```sh
@@ -360,32 +322,25 @@ repro: 2 of 2 reproduced
 [targets...]` reruns the flow apart from the original and holds every
 output to its sidecar. A target is a task name or an output path, and
 is rerun with everything upstream of it and nothing else; none means
-every task. Every task to be rerun must have a sidecar, since there
-is nothing else to hold its rerun to.
+every task. A task whose sidecar is lost is still rerun, and is
+reported `not recorded`, since there is nothing to hold it to; the
+tasks below it are compared as usual.
 
-Four facts shaped the design (ADR 0021). A header's history lines
-carry each input path as it was written, so an output made from other
-path strings hashes differently even when every sample agrees. The
-engine never changes directory, so every path is relative to where
-`gb` runs. A split output's digest covers its header, and the header's
-`in=` names where the binary went. And the raw data may be hundreds
-of gigabytes. A rerun in place would overwrite what it is held to, a
-copy of the flow directory would copy the data, and a rerun from
-other paths would differ in every header for no reason worth
-reporting. So the rerun happens in a shadow tree.
+The engine never changes directory, so every path in a flow is
+relative to the directory `gb` runs in. `gb repro` reruns in a
+scratch tree laid out like the flow directory, so the rerun uses the
+same relative paths as the original (and writes the same history
+lines), never overwrites what it is held to, and never copies the raw
+data.
 
 ### The shadow tree
 
-The scratch tree is a fresh `.gabbro/repro-<time>` (or the `--into`
-directory, which must be absent or empty). Every entry of the flow
-directory is linked into it, except the work directory, the scratch
-tree itself, and the outputs with every file that belongs to them (a
-binary beside a header, a sidecar); a directory holding any of those
-is made real and mirrored the same way, one level down. The flow is
-then loaded there, with the flow directory's own modules imported
-afresh through the links, and run by `gb run`'s own local path with a
-work directory of its own. `--keep` keeps the tree when everything
-reproduced, which is when it is otherwise removed:
+The scratch tree is a fresh `.gabbro/repro-<time>`, or the `--into`
+directory, which must be absent or empty. Every entry of the flow
+directory is linked into it except the work directory and the
+outputs with their binaries and sidecars; a directory holding any of
+those is made real and mirrored the same way, one level down. The
+tree is removed when everything reproduced, unless we `--keep` it:
 
 <!-- run -->
 ```sh
@@ -436,44 +391,24 @@ stack.rsf.prov.json
 
 `data` holds no output, so it is one link, and the raw windows are
 read in place however large they are. `out` holds outputs, so it is
-real, and everything in it is the rerun's. `kept-index.rsf` is there
-for a different reason: a parameter names it. A file a parameter
-names inside the flow directory, and that is not a declared output,
-is copied into the scratch tree rather than linked, since a tool may
-read it (a table, `fold=`) or write it (`keepout=`), and a copy serves
-both: a read finds the same bytes, and a write goes to the copy, not
-in the original.
+real, and everything in it is the rerun's. `kept-index.rsf` is a copy:
+a file a parameter names inside the flow directory, and that is not a
+declared output, is copied rather than linked, so a tool may read or
+write it without touching the original.
 
 ### Side outputs and split outputs
 
 The report above carries two notes. The side output `kept-index.rsf`
-was written by the rerun through a parameter, so it has no sidecar,
-and `gb repro` names it and compares nothing: only what a downstream
-task makes of it is held to a record.
+was written through a parameter, so it has no sidecar: `gb repro`
+names it and compares nothing, and only what a downstream task makes
+of it is held to a record.
 
 `stack.rsf` is split, and its header's `in=` names its binary under
-the `GB_DATAPATH` mirror of the header's own path, which differs
-between the flow directory and the scratch tree:
-
-<!-- run -->
-```sh
-grep -h '^in=' out/stack.rsf .gabbro/repro-*/out/stack.rsf |
-    sed "s|$GB_DATAPATH|\$GB_DATAPATH|; s|$PWD|\$PWD|"
-```
-
-<!-- output -->
-```text
-in="$GB_DATAPATH$PWD/out/stack.rsf@"
-in="$GB_DATAPATH$PWD/.gabbro/repro-20260926-155027/out/stack.rsf@"
-```
-<!-- expect: /.gabbro/repro- -->
-
-So a split output is reproduced when its binary's digest matches and
-its two headers, each still hashing to its record, agree line for
-line once `in=` is struck from both; the report says so rather than
-passing it silently. A kept tree is ours to remove, and its split
-binaries stay in the mirror until we do; once the tree is gone, `gb
-orphans` finds them:
+the `GB_DATAPATH` mirror of the header's own path, which differs in
+the scratch tree. So a split output counts as reproduced when its
+binary matches and its two headers agree once `in=` is struck from
+both, and the report says so. A kept tree is ours to remove, and its
+split binaries stay in the mirror after we remove it:
 
 <!-- run -->
 ```sh
@@ -490,26 +425,34 @@ orphan         1.6K  $GB_DATAPATH$PWD/.gabbro/repro-20260926-155027/out/stack.rs
 ```
 <!-- expect: header gone: -->
 
-`gb orphans --remove` lists them, with every other stale binary
-under `GB_DATAPATH` that no header under the current directory
-names, and `gb orphans --remove --yes` deletes what it lists
-(`docs/guide/data-model.md`).
+`gb orphans --remove --yes` deletes them, with every other stale
+binary under `GB_DATAPATH` that no header under the current directory
+names (`docs/guide/data-model.md`).
 
 ### Containment
 
-`gb repro` itself writes nothing under the flow directory, and
-checks made before anything runs keep the rerun's outputs out of it:
-an output that is an absolute path or climbs out with `..` is refused
-(tutorial 5 shows one), a parameter naming a path inside the flow
-directory absolutely is refused, a raw input or a parameter path
-climbing out with `..` is refused (from the scratch tree it would name
-another file), the `--into` directory must be absent
-or empty, and the flow loaded in the scratch tree must declare the
-same tasks, outputs, and inputs as it does in the flow directory. Each
-refusal is one sentence, exit 2, with no scratch tree left behind:
+`gb repro` itself writes nothing under the flow directory. It refuses
+before anything runs, in one sentence, with exit 2 and no scratch
+tree left behind, when:
+
+- an output is an absolute path or climbs out with `..` (an output
+  path built from `__file__` is absolute, and is refused the same
+  way);
+- a parameter names a path inside the flow directory absolutely;
+- a raw input or a parameter path climbs out with `..` (from the
+  scratch tree it would name another file);
+- the `--into` directory is neither absent nor empty;
+- the flow loaded in the scratch tree declares other tasks, outputs,
+  or inputs than it does in the flow directory.
 
 <!-- run -->
 ```sh
+sed -i.bak "s|'out/stack.rsf'|'../stack.rsf'|" flow.py
+gb repro || echo "exit $?"
+sed "s|'out/stack.rsf'|str(Path(__file__).parent / 'out/stack.rsf')|" \
+    flow.py.bak > flow.py
+(gb repro 2>&1 || echo "exit $?") | sed "s|$PWD|\$PWD|"
+mv flow.py.bak flow.py
 old="keepout='out/kept-index.rsf'"
 new="keepout=str(Path('out/kept-index.rsf').absolute())"
 sed -i.bak "s|$old|$new|" flow.py
@@ -521,11 +464,17 @@ gb repro --into ../busy || echo "exit $?"
 
 <!-- output -->
 ```text
+error: task stack writes ../stack.rsf, which is not a path below the flow directory, so its rerun could not be kept inside a scratch tree; gb repro refuses the whole rerun and has written nothing
+exit 2
+error: task stack writes $PWD/out/stack.rsf, which is not a path below the flow directory, so its rerun could not be kept inside a scratch tree; gb repro refuses the whole rerun and has written nothing
+exit 2
 error: task kept names /tmp/gb-home/gb-guide/provenance/qc/out/kept-index.rsf in keepout=, a path inside the flow directory given absolutely, so its rerun would read or write the original there; gb repro refuses the whole rerun and has written nothing
 exit 2
 error: --into ../busy is not empty; gb repro builds its scratch tree only in an absent or empty directory
 exit 2
 ```
+<!-- expect: error: task stack writes ../stack.rsf, which is not a path below the flow directory, so its rerun could not be kept inside a scratch tree; gb repro refuses the whole rerun and has written nothing -->
+<!-- expect: error: task stack writes $PWD/out/stack.rsf, which is not a path below the flow directory -->
 <!-- expect: in keepout=, a path inside the flow directory given absolutely, so its rerun would read or write the original there; gb repro refuses the whole rerun and has written nothing -->
 <!-- expect: error: --into ../busy is not empty; gb repro builds its scratch tree only in an absent or empty directory -->
 
@@ -570,8 +519,7 @@ exit 2
 ```
 
 The two runs show the flaw on their own: the first declared two
-tasks, the second three. Such a flow cannot be rerun apart from its
-outputs, and `gb repro` says so rather than reporting differences.
+tasks, the second three.
 
 ### The verdicts and the exit
 
@@ -584,21 +532,18 @@ reason), then the tally `repro: N of M reproduced`:
 | `differs` | anything else, with the half that moved and why |
 | `not recorded` | the task has no sidecar, or one that cannot be read |
 
-A `differs` line names what moved, by the `+` split of the digest
-(for a split output the header, the binary, or both; for a packed one
-the packed file; or the layout, split in one and packed in the other),
-then the cause. When the key did not move, the
-cause is the sentence that matters most, `same key, different bytes:
-the computation is nondeterministic, or it reads something its key
-does not hold`: a file it was not given as an input, or code the key
-does not reach. Otherwise it is the parts of the
-key that drifted between the record and now: `tool_id` or `tool_hash`,
-a parameter by name and stage with both values, a raw input changed on
-disk, `env`, or `engine_version`. A difference inherited from upstream
-is traced to the task that differed first, so the cause is named once
-and every descendant points at it. A `reproduced` line whose key moved
-says what moved, as a note. On a split output, a changed parameter
-moves both halves:
+A `differs` line names what moved (the header, the binary, or both;
+the packed file; or the layout, split in one and packed in the
+other), then the cause. When the key did not move, the cause is `same
+key, different bytes: the computation is nondeterministic, or it
+reads something its key does not hold`, a file it was not given as an
+input or code the key does not reach. Otherwise it is the parts of the
+key that drifted: `tool_id` or `tool_hash`, a parameter by name and
+stage with both values, a raw input changed on disk, `env`, or
+`engine_version`. A difference inherited from upstream is named once,
+at the task that differed first, and every descendant points at it. A
+`reproduced` line whose key moved says what moved, as a note. On a
+split output, a changed parameter moves both halves:
 
 <!-- run -->
 ```sh
@@ -625,31 +570,48 @@ exit 1
 <!-- expect: repro: 2 of 3 reproduced -->
 <!-- expect: exit 1 -->
 
-One reading needs care. `pack=` is in no key, since it moves bytes
-without changing them, so a flow edited from `pack=False` to
-`pack=True` for this task reports `the layout differs (split in one,
-packed in the other)` and adds that `pack=` is in no key and the flow
-now asks for another layout than the record has. It does not call the
-computation nondeterministic, although the key is the same: the
-layout is the flow's setting, and `tests/flow/test_repro.py` holds
-this.
+`pack=` is in no key, so a flow edited from `pack=False` to
+`pack=True` for a task reports `the layout differs (split in one,
+packed in the other)` and says the flow now asks for another layout
+than the record has, rather than calling the computation
+nondeterministic.
+
+A lost sidecar reads `not recorded`, and the tasks below it still
+reproduce:
+
+<!-- run -->
+```sh
+mv out/kept.rsf.prov.json ../kept.rsf.prov.json
+gb repro --jobs 2 > ../report.txt 2>&1 || echo "exit $?"
+grep -e '^not recorded' -e '^reproduced' -e '^repro: [0-9]' ../report.txt
+mv ../kept.rsf.prov.json out/
+```
+
+<!-- expect -->
+```text
+exit 1
+not recorded  kept   no sidecar at out/kept.rsf.prov.json
+reproduced    stack  the header differs only in its in= line (split layout)
+reproduced    count
+repro: 2 of 3 reproduced
+```
 
 The exit is 0 when every target reproduced, 1 when any differs or is
 not recorded, and 2 for a refusal or a usage error, a flow that does
 not load included. When anything did not reproduce, the scratch tree
-is kept and its path printed. `--json` prints the report as a list of
-records on stdout, one per target, with the verdict, the half that
-moved, the drift, the upstream task, the notes, and the recorded and
-fresh keys and digests; the rerun's own lines go to stderr.
+is kept and its path printed. `--json` prints the report on stdout as
+one record per target (the verdict, the half that moved, the drift,
+the upstream task, the notes, and the recorded and fresh keys and
+digests); the rerun's own lines go to stderr.
 
 ### Watching the flow directory
 
 Before the rerun and after it, `gb repro` lists every file and link
-under the flow directory, less the work directory and the scratch
-tree, by size, modification time, and inode, and any change is named
-on stderr and makes the exit 1. It is the one defence against a write
-nothing declared. In a flow directory of its own, an action that
-appends to a log by a name spelled in its code:
+under the flow directory (less the work directory and the scratch
+tree) by size, modification time, and inode; any change is named on
+stderr and makes the exit 1. It is the one defence against a write
+nothing declared, such as an action that appends to a log by a name
+spelled in its code:
 
 <!-- run -->
 ```sh
@@ -696,13 +658,11 @@ ran
 <!-- expect: changed while the rerun ran: log.txt. a task -->
 <!-- expect: exit 1 -->
 
-The output reproduced, and the run failed anyway. `log.txt` exists in
-the flow directory, so the scratch tree links it, and the rerun's
+The output reproduced, and the run failed anyway: `log.txt` exists
+in the flow directory, so the scratch tree links it, and the rerun's
 append went through the link into the original, which now holds two
-lines. The report itself, `report.txt`, is redirected into the flow
-directory and grows while the rerun runs, but the watch leaves out
-the files that are gb repro's own stdout and stderr, so it is not
-named.
+lines. `report.txt` grew in the flow directory too, but it is `gb
+repro`'s own output, which the watch leaves out.
 
 ### What it costs
 
@@ -714,8 +674,7 @@ parameter rather than as an input.
 
 ## What `gb repro` cannot prove
 
-ADR 0021 states the edges, and tutorial 5 walks through them; in
-short:
+A reproduction is a strong claim with edges:
 
 - **An undeclared read.** A file opened by a tool or action and named
   by no input is read through the links as it is now, and no record
@@ -741,11 +700,10 @@ A different build of the tools is in the record, as `tool_hash`, and
 does not by itself fail a reproduction: the verdict follows the bytes,
 and the moved hash is a note. A tool's `tool_hash` is its build hash
 (ADR 0076), which moves with its own source, the shared C code, the
-compiler and the flags, and not with the bytes of `gb` alone. We
-checked by running a flow of two tasks (`spike`, then `window`) with
-one build of the tools and holding it to a build of the same tree made
-with `CFLAGS=-O1` (not a block the runner repeats; one line of the
-report):
+compiler and the flags, and not with the bytes of `gb` alone. This is
+one line of the report when a flow of two tasks (`spike`, then
+`window`) is held to a build of the same tree made with `CFLAGS=-O1`
+(not a block the runner repeats):
 
 ```text
 reproduced    win  the bytes agree although the key moved: stage 1 (window): tool_hash build-e86c69 -> build-383971: the window build (its source, compiler or flags) changed since the record

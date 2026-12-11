@@ -46,14 +46,14 @@ only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string, file in | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `doff=` | float | the 10th percentile of the distances | the offset bin width, metres |
 | `maxoff=` | float | the largest distance | the largest offset kept, metres |
 | `maxgap=` | int | 0 | the longest run of empty bins interpolated across, between filled ones; 0 fills none |
 | `minfold=` | int | 1 | a stacked trace with a smaller fold is zeroed |
 | `norm=` | bool | false | divide every gathered trace by its own rms |
-| `foldout=` | string | `-` | where to write the fold: float, n1 = receivers, n2 = bins |
-| `stackout=` | string | `-` | where to write the gather summed over the receivers with a nonzero fold in each bin, over their count: lag, bins, blocks |
+| `foldout=` | string, file out | `-` | where to write the fold: float, n1 = receivers, n2 = bins |
+| `stackout=` | string, file out | `-` | where to write the gather summed over the receivers with a nonzero fold in each bin, over their count: lag, bins, blocks |
 
 ## Examples
 

@@ -34,7 +34,7 @@ on PATH; no tool ever opens a window.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `out=` | string | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
+| `out=` | string, file out | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
 | `clip=` | float | 0.99 | the amplitude quantile the color scale saturates at, above 0 and at most 1 |
 | `cmap=` | string | gray_r | the matplotlib colormap; the default draws positive values dark |
 | `title=` | string | `-` | a title over the axes |

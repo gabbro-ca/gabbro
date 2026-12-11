@@ -46,9 +46,9 @@ cell is 0. stderr counts the ratios left out. numpy only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ref=` | string | `-` | the reference field, a true or an observed model, the input's x and y; must be given |
-| `rec0=` | string | `-` | a recovered field whose anomaly is taken from the input's: the inverted null model |
-| `ref0=` | string | `-` | a reference field whose anomaly is taken from ref='s: the true null model |
+| `ref=` | string, file in | `-` | the reference field, a true or an observed model, the input's x and y; must be given |
+| `rec0=` | string, file in | `-` | a recovered field whose anomaly is taken from the input's: the inverted null model |
+| `ref0=` | string, file in | `-` | a reference field whose anomaly is taken from ref='s: the true null model |
 | `xz=` | string | none | x of each zone's centre, metres, separated by commas; must be given |
 | `yz=` | string | none | y of each zone's centre, metres; must be given |
 | `rz=` | string | none | each zone's radius, metres; must be given |

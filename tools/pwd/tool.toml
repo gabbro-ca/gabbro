@@ -79,5 +79,6 @@ doc  = "one grid slope for the whole panel, in time samples per trace; nan or in
 [[param]]
 name = "dip"
 type = "string"
+file = "in"
 default = "none"
 doc  = "a dip file: grid slope per sample, the input's exact shape and axes"

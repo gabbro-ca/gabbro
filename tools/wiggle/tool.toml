@@ -52,6 +52,7 @@ refuses = true
 [[param]]
 name = "out"
 type = "string"
+file = "out"
 doc  = "the picture file; the extension picks the format (.png, .pdf, .svg)"
 
 [[param]]

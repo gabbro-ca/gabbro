@@ -220,7 +220,7 @@ def run(g, *, srcs=None, seed=1, pow1=0.0, pow2=None, f1=None, f2=None, nstack=0
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, tool=PROG)
         t    = sg.Tool(PROG, opt)
         pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         verb = opt.get('verbose', 'n').lower() in ('y', '1', 'true')

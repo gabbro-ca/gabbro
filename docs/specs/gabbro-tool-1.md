@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-06 05:33 MST
+Updated 2026-12-06 23:19 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -55,10 +55,11 @@ remove or retype one, without bumping the version.
   positional ones say how many positionals the tool takes as inputs
   before its output, and the flow engine holds the first tool of a
   pipeline to that number: `one` and `one or none` are one each,
-  `none` is none, and the other counts set no limit. The command
-  line holds a file read through a parameter to the same-file rule: a
-  destination that is that parameter's value is refused, as one that
-  is a positional input is (2026-12-06).
+  `none` is none, and the other counts set no limit. Until 0.2.0 a
+  file read through a parameter may be declared by its parameter
+  alone, with no entry here: five tools list such a file among their
+  inputs (`nmo`, `inmo`, `pwd`, `pwsmooth`, `math`) and the others
+  do not (issue #306).
 - `examples[]` are executed by `scripts/test_examples.py`: `cmd` runs
   under `bash -c` in an empty directory with the tools on PATH and a
   private `GB_DATAPATH`, and `expect` must occur in its stdout, or
@@ -78,10 +79,39 @@ remove or retype one, without bumping the version.
   gives both gives one parameter twice and is refused. In a
   `tool.toml` an alias is a `[[param]]` with `name`, `alias`, and
   `doc`, and no `type` or `default`.
+- `params[].file`, present only on a parameter that names a file,
+  is `in` for a file the tool reads and `out` for one it writes
+  (added 2026-12-06, issue #306). The parameter's `type` is `string`
+  and its value is a path. The command line holds these files to the
+  same-file rule, in C and in python alike: a destination that is the
+  value of an `in` parameter is refused, as one that is a positional
+  input is, and the value of an `out` parameter may be no input, not
+  the output, not the file on standard input and not the value of
+  another `out` parameter of the call (two names of a file that does
+  not exist yet are one file when they are spelled alike, since only
+  a file that exists can be told by where its name leads). In a `tool.toml` it
+  is the key `file = "in"` or `file = "out"` of the `[[param]]`;
+  `scripts/codegen.py` refuses any other value, and the key on a
+  parameter of another type. An alias reports the `file` of the
+  parameter it stands for. The same key is on the entries of
+  `universal` that name a file (`input`, `output`, `out`), which the
+  grammar itself routes. Every parameter of the tree that names a
+  file carries the key, a file its tool reads whole before it opens
+  an output included (a table of stations): the output of such a
+  call would be right, and the file would be left empty by a call
+  that fails once its output is created. The key has two values, so
+  a parameter read by one call and written by another has none:
+  `hdr=`, `text=` and `xtext=` of `convert`, which holds `hdr=` to a
+  rule of its own and does not compare the other two.
+  `scripts/check_docs.py` reads each tool's source and fails a
+  parameter it opens as a file that has not the key of that
+  direction.
 - `universal` lists the options every tool accepts; `pack` among
   them tells the flow engine the tool honours the layout knob.
 
 The source of every field is `tools/<name>/tool.toml`;
 `scripts/codegen.py` generates the registry and `--check` fails ci
-when the two differ. `CONTRIBUTING.md` sect. 3 says what a tool
+when the two differ. The `file` keys are generated a second time,
+into the python table `python/gabbro/fileparams.py`, which the
+command line of a python-backed tool reads. `CONTRIBUTING.md` sect. 3 says what a tool
 author writes.

@@ -1,22 +1,27 @@
-# Release checklist: 1.0.0, the first public release
+# Release checklist: 0.1.0, the first public release
 
-Updated 2026-12-05 00:45 MST
+Updated 2026-12-07 01:10 MST
 
 The one-time path from a private tree to the first public release,
-1.0.0, in order, and who does each step. `PLAN.md` phase 10 and
+0.1.0, in order, and who does each step. `PLAN.md` phase 10 and
 `docs/phase-10-handoff.md` sect. 3 hold the reasons, and issue #102
 holds the order of the steps, which sect. 2 follows. Every release
 after it follows [maintaining.md](maintaining.md), "Each release";
 the repository settings are its "Once, at going public". A box is
 ticked by the pull request that does the step, with its date.
 
-*Ruled 2026-12-03, the maintainer: the first public release is 1.0.0,
-once the issues that can be fixed are fixed, and he names the day.
-This page said 1.0.0 until 2026-11-29 23:18 MST and 0.1.0, on
-2026-12-01, from then until 2026-12-03 14:31 MST.
-[versioning.md](versioning.md) sect. 8 says why; issue #99 records
-the five conditions that the ruling of 2026-11-29 had set and where
-each stood.*
+*Ruled 2026-12-06, shortly after 23:00 MST, the maintainer: the first
+public release is 0.1.0 ("set release number to 0.1"), and he names
+the day. This page said 1.0.0 until 2026-11-29 23:18 MST, 0.1.0, on
+2026-12-01, from then until 2026-12-03 14:31 MST, and 1.0.0 again
+from then until 2026-12-06 23:13 MST. The steps below are unchanged
+but for the number. [versioning.md](versioning.md) sect. 8 records
+the three rulings; issue #99 records the five conditions that the
+ruling of 2026-11-29 had set and where each stood.*
+
+*Ruled 2026-12-03, the maintainer, and replaced by the ruling above:
+the first public release is 1.0.0, once the issues that can be fixed
+are fixed, and he names the day.*
 
 *Amended 2026-12-05 00:45 MST: sect. 2 gives the steps of issue #102,
 with its numbers and in its order, where it gave the maintainer's
@@ -43,9 +48,9 @@ The hosted run's box, the last of sect. 1 until then, is step 7.*
 - [x] CI off the maintainer's machines once public (#21, #22),
   coverage (#23), and the cpu/gpu agreement gate run nightly on the
   card's machine (gabbro-passive #9), 2026-11-10.
-- [x] The version is 1.0.0 in `src/libgb/include/gb/version.h` and
-  its copies, 2026-12-03 (it was 1.0.0 there from 2026-11-10 and
-  0.1.0 from 2026-11-29).
+- [x] The version is 0.1.0 in `src/libgb/include/gb/version.h` and
+  its copies, 2026-12-06 (it was 1.0.0 there from 2026-11-10, 0.1.0
+  from 2026-11-29 and 1.0.0 again from 2026-12-03).
 - [x] The conda-forge recipe, drafted in the repository (item 4),
   `packaging/conda-forge/`, 2026-11-10.
 - [x] The siblings' CI off the maintainer's machines once public, as
@@ -80,16 +85,31 @@ names, and no day is named yet.
   browser, the first box of #60): owner `gabbro-ca`, repository
   `gabbro`, workflow `release.yml`, environment `pypi`, confirmed
   2026-11-30.
-- [ ] **4. The release entry drafted** (session, #59): the pull
-  request from the branch `release-1.0.0`, which replaces #115, ready
-  to merge on the day. HISTORY.md's Releases section has the entry
-  `- v1.0.0 (YYYY-MM-DD): ...`, and `CITATION.cff` has the line
+- [x] **4. The release entry drafted** (session, #59): on main since
+  2026-12-05 with #411, from the branch `release-1.0.0`, which
+  replaced #115 (the branch was named under the ruling of
+  2026-12-03), and renumbered with #443. HISTORY.md's Releases section has the
+  entry `- v0.1.0 (YYYY-MM-DD): ...`, and `CITATION.cff` has the line
   `# date-released: YYYY-MM-DD`; both take the day's date in step 10.
-- [ ] **5. The front door's version strings say 1.0.0** (session,
-  #58), in `gabbro-ca/gabbro.ca`, branch `full-site` (moved there
-  from `aaronjgirard/gabbro` on 2026-11-11).
+- [x] **5. The front door's version strings say 0.1.0** (session,
+  #58), in `gabbro-ca/gabbro.ca` (moved there from
+  `aaronjgirard/gabbro` on 2026-11-11): its branch `site-0.1.0`,
+  built and its links checked on 2026-12-06, and held until step 12,
+  since a push to that repository's main publishes at once.
 
 ### The day, when the maintainer names it
+
+The day is the day the repositories are made public: 2026-12-07 if
+the first run on GitHub's runners allows it, and before the
+afternoon of 2026-12-09 in any case (the maintainer, 2026-12-06).
+Two points of order that the numbers of the steps do not show. The
+pull request of step 10 is made ready beforehand and its last
+commit, the day's date, is pushed after step 6: a run keeps the
+event that started it, so only a commit pushed after going public
+runs on GitHub's runners, and that run is step 7 for the core. And
+`SITE_DEPLOY` of step 9 is set before that pull request is merged:
+the address at the root of docs.gabbro.ca is set only by a push to
+main with the variable on, and a tag deploys `stable` alone.
 
 - [ ] **6. Public, and the settings** (maintainer, in the browser,
   #57): gabbro, gabbro-passive, gabbro-inversion, gabbro-wave and
@@ -130,8 +150,8 @@ names, and no day is named yet.
   #59), and what was merged since 2026-11-29 swept (sect. 3). The edit
   of the tag day, in the pull request of step 4, is the date in two
   lines:
-  - in `HISTORY.md`, `- v1.0.0 (YYYY-MM-DD): the first public
-    release. ...` becomes `- v1.0.0 (<the day>): the first public
+  - in `HISTORY.md`, `- v0.1.0 (YYYY-MM-DD): the first public
+    release. ...` becomes `- v0.1.0 (<the day>): the first public
     release. ...`;
   - in `CITATION.cff`, `# date-released: YYYY-MM-DD` becomes
     `date-released: <the day>`, the same date, with no `#`.
@@ -139,7 +159,7 @@ names, and no day is named yet.
   The same day, the entry's list of what is known and not fixed is
   read against the issues labelled `bug`: an issue closed since comes
   out, and one filed since goes in. `scripts/release_check.py --tag
-  v1.0.0` refuses the entry while its date is `YYYY-MM-DD` and passes
+  v0.1.0` refuses the entry while its date is `YYYY-MM-DD` and passes
   once the day is written. The release workflow refuses a tag
   without the entry, the entry is the GitHub release's notes, and
   Zenodo reads `CITATION.cff` at the tag.
@@ -150,11 +170,11 @@ names, and no day is named yet.
   of 2026-12-03 21:34 MST); whether it stays enabled after the release
   is his call. On a public repository its runs cost no minutes.
 - [ ] **11. The tag** (session, on the maintainer's word "tag it",
-  #60): `git tag -a v1.0.0 -m v1.0.0` on main, pushed. It cannot be
+  #60): `git tag -a v0.1.0 -m v0.1.0` on main, pushed. It cannot be
   taken back: PyPI never takes a file name twice.
 - [ ] **12. The checks after the tag** (session, #60):
   [maintaining.md](maintaining.md), "Each release", steps 4 and 5.
-  PyPI shows 1.0.0, the GitHub release carries the wheel, the sdist,
+  PyPI shows 0.1.0, the GitHub release carries the wheel, the sdist,
   the bill of materials and the sums, and Zenodo has minted the DOI.
   The site's release post then takes the tag's date and the DOI and
   drops its `draft` line, and `cite.qmd` takes the DOI.
@@ -222,3 +242,19 @@ request of gabbro was read for the same on that day: no address, path
 or secret, and five name the maintainer's machines by host name (#1,
 #3, #9, #76, #78). What is merged between then and the release is
 swept again on the day.
+
+Brought up to date on 2026-12-06 23:23 MST, for the commits since
+2026-11-29 on all refs (1717 in gabbro, 24 in gabbro-passive, 2 in
+gabbro-inversion, 3 in gabbro-wave and 3 in gabbro-image): no
+credential; no file over 5 MB; no private path or address in any
+added line; no sensitive path; no co-author line. The commits name
+Aaron Girard, and in gabbro also Joseph Capriotti (the branch of
+#393), Ahmed Ahmed and Jeffrey Shragge. The text of every issue and
+pull request of the five repositories and of their comments was
+read for the same on that day: no private path, key or other
+person's account, no e-mail but the project's own and the
+maintainer's in one issue of gabbro-passive; the maintainer's
+machines are named by host name in 31 issues and pull requests of
+gabbro, and #402 quotes a scheduler account number. The commits of
+the last rounds and of the tag-day pull request are swept once more
+before the tag.

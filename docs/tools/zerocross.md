@@ -58,7 +58,7 @@ correlations are held at a time.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string, file in | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `block=` | string | ZZ where the list names it, the only block of a volume of one block, else 0 | the block, by its name in xcorr_blocks= or by index; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a block given by index, or read as the only block (xcorr names the block of one component self), takes the kernel of its name in the list; RT, TR, ZT and TZ are refused, having no diffuse-field kernel; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `kernel=` | enum | j0 | the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a named block decides it, and another kernel= is refused there |
 | `fold=` | enum | even | the fold about zero lag: half the sum of the two sides (even), half their difference (odd), or the causal side alone (none); when not given, the kernel's parity, odd for j1; stderr says when the fold does not match the kernel, which cancels the signal |
@@ -77,10 +77,10 @@ correlations are held at a time.
 | `kmax=` | int | 0 | the last diagonal offset of curvesout= |
 | `t0mute=` | int | 0 | samples zeroed at zero lag, then ramped back by a half cosine over as many |
 | `t0half=` | bool | n | halve the zero-lag sample before the transform, which removes the constant offset x(0)/2 from the folded trace's spectrum; the ratio sees the trace unhalved |
-| `curvesout=` | string | `-` | where to write the diagonal-offset curves: complex (f, c), n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the points packed from the first |
-| `maskout=` | string | `-` | where to write 1 for each dot a curve's rules dropped, 0 elsewhere: float, curvesout='s layout |
-| `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
-| `gvelout=` | string | `-` | where to write each kept crossing's group velocity: complex (f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the time of the ratio's envelope peak |
+| `curvesout=` | string, file out | `-` | where to write the diagonal-offset curves: complex (f, c), n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the points packed from the first |
+| `maskout=` | string, file out | `-` | where to write 1 for each dot a curve's rules dropped, 0 elsewhere: float, curvesout='s layout |
+| `pairout=` | string, file out | `-` | where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
+| `gvelout=` | string, file out | `-` | where to write each kept crossing's group velocity: complex (f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the time of the ratio's envelope peak |
 
 ## Examples
 

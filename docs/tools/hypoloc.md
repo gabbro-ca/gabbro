@@ -84,11 +84,11 @@ outputs are named files. Float or double data.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ttp=` | string | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
-| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
+| `ttp=` | string, file in | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
+| `tts=` | string, file in | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
-| `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
-| `hypo=` | string | `-` | the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
+| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
+| `hypo=` | string, file in | `-` | the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
 | `zstarts=` | string | none | a comma list of start depths in metres, none below the last depth node of ttp=; each event keeps the converged start of lowest median absolute residual |
 | `catalog=` | bool | true | with zstarts=, also start from hypo='s own depths, the last start |
 | `tol=` | float | 0.002 | with zstarts=, the starts whose median absolute residual is within this of the best bound the systematic depth range, s |
@@ -101,7 +101,7 @@ outputs are named files. Float or double data.
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
 | `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; finite, and at most half the extent of ttp= on each axis; give less for events near the ground surface or on a coarse grid |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube |
-| `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
+| `residout=` | string, file out | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
 | `boot=` | int | `-` | a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 9) |
 
 ## Examples

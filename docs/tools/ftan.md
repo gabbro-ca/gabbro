@@ -84,8 +84,8 @@ nstkout= stays float.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
+| `recs=` | string, file in | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `ref=` | string, file in | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
 | `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
@@ -108,13 +108,13 @@ nstkout= stays float.
 | `stackwl=` | float | 1 | the stack radius's cap in wavelengths at the reference velocity |
 | `dmin=` | float | 0 | the shortest pair kept, metres |
 | `dmax=` | float | no limit | the longest pair kept, metres |
-| `phaseout=` | string | `-` | where to write the phase velocity, m/s: frequency by pair, zero where not measured |
-| `snrout=` | string | `-` | where to write the signal-to-noise ratio of each measurement, the mean of the two gathers' where both measured: frequency by pair |
-| `asymout=` | string | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather |
-| `energyout=` | string | `-` | where to write the window energy E+ + E- of every pair and band |
-| `margout=` | string | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
-| `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured |
-| `pairout=` | string | `-` | where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are |
+| `phaseout=` | string, file out | `-` | where to write the phase velocity, m/s: frequency by pair, zero where not measured |
+| `snrout=` | string, file out | `-` | where to write the signal-to-noise ratio of each measurement, the mean of the two gathers' where both measured: frequency by pair |
+| `asymout=` | string, file out | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather |
+| `energyout=` | string, file out | `-` | where to write the window energy E+ + E- of every pair and band |
+| `margout=` | string, file out | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
+| `nstkout=` | string, file out | `-` | where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured |
+| `pairout=` | string, file out | `-` | where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are |
 
 ## Examples
 

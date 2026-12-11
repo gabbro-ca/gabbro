@@ -1,6 +1,6 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-12-03 19:31 MST
+Updated 2026-12-11 12:09 MST
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
@@ -10,9 +10,8 @@ header counts axes from the fastest-varying one, numpy counts them
 from the slowest, and every index we write in python follows from
 that.
 
-Every block below marked as run is executed in ci by
-`tests/docs/run_tutorials.py`, and every output shown is pasted from
-a real run.
+Every command on this page is run by the project's tests, and every
+output shown is pasted from a real run.
 
 ## Before we start
 
@@ -28,9 +27,8 @@ export PYTHONPATH="$PWD/python"         # import gabbro, no install needed
 mkdir -p ~/gb-tutorials/01 && cd ~/gb-tutorials/01
 ```
 
-Installing the package does the same job as `PYTHONPATH` for every
-shell at once; the install block, with the `plot` extra that this
-tutorial's figure needs, is in `docs/getting-started.md` (Build).
+If our `python3` lacks numpy or matplotlib, the install block of
+`docs/getting-started.md` (Build) installs them with the package.
 
 ## Make a gather
 
@@ -122,11 +120,10 @@ reversed.
 
 ## Axis ordering: n1 is the fastest axis
 
-This section is the reason the tutorial exists, so we state the
-convention once and then use it. **Axis 1 varies fastest.** On disk,
-the 500 samples of the first trace come first, then the 500 of the
-second, and so on: stepping one element through the file steps once
-along axis 1, and stepping 500 elements steps once along axis 2.
+**Axis 1 varies fastest.** On disk, the 500 samples of the first
+trace come first, then the 500 of the second, and so on: stepping one
+element through the file steps once along axis 1, and stepping 500
+elements steps once along axis 2.
 
 Numpy's default layout varies its *last* index fastest. So the reader
 reverses the axes rather than moving any bytes: the file's

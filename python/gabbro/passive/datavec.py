@@ -463,7 +463,7 @@ def text_from(st):
 ## ---------------------------------------------------------------- the tool
 
 def parse_args(argv):
-    return cliargs.parse_args(argv, bools={'onephase'}, fail=fail, doc=__doc__, outputs=OUTPUTS)
+    return cliargs.parse_args(argv, bools={'onephase'}, fail=fail, doc=__doc__, tool=PROG)
 
 
 def getf(opt, name, default):

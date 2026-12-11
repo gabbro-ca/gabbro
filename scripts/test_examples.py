@@ -43,14 +43,20 @@ first step to fail fails the example, reported with its stderr, and
 its directory is kept. The examples need numpy and matplotlib, and
 the mode is skipped out loud without them, as the plot suite is;
 --require-deps makes a missing one a failure instead, so a ci runner
-that lost its packages cannot pass by skipping.
+that lost its packages cannot pass by skipping. An example that reads
+a record kept outside the repository names the environment variables
+it needs at module level of its flow.py, `NEEDS_ENV = ('GB_X',)`; where
+one is unset or empty the example is skipped out loud, and
+--require-data makes that a failure, for a runner that holds the data.
 
     scripts/test_examples.py --build build-make [--tool window]
     scripts/test_examples.py --build build-make --flows examples [--only NAME]
     scripts/test_examples.py --build build-make --flows examples --require-deps
+    scripts/test_examples.py --build build-make --flows examples --require-data
     scripts/test_examples.py --self-test      prove both gates can fail
 '''
 import argparse
+import ast
 import importlib.util
 import json
 import os
@@ -104,6 +110,32 @@ def missing_needs(example):
     gate skips without numpy, instead of failing on an absent extra.'''
     return [m for m in example.get('needs', [])
             if importlib.util.find_spec(m) is None]
+
+
+def missing_env(src):
+    '''
+    The environment variables an example's flow.py names in a
+    module-level NEEDS_ENV that are unset or empty. The flow is parsed,
+    never imported, so an example that refuses without its data is
+    still read.
+
+    Args:
+        src (Path): the example directory
+
+    Returns:
+        list: the names, in the order the flow gives them.
+    '''
+    flow = Path(src) / 'flow.py'
+    if not flow.exists():
+        return []
+    for node in ast.parse(flow.read_text()).body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id == 'NEEDS_ENV'):
+            need = ast.literal_eval(node.value)
+            need = (need,) if isinstance(need, str) else need
+            return [v for v in need if not os.environ.get(v)]
+    return []
 
 
 def run_example(build, tool, cmd, want, refuses):
@@ -285,10 +317,12 @@ def flow_dirs(root, only=None):
 
 
 def run_flows(build, root, only=None, timeout=FLOW_TIMEOUT,
-              require_deps=False, deps=FLOW_DEPS):
+              require_deps=False, deps=FLOW_DEPS, require_data=False):
     '''every example under root through run_flow_example, one line
     each, then the summary; 1 when any failed or none was found. a
-    missing dependency skips out loud, or, under require_deps, fails.'''
+    missing dependency skips out loud, or, under require_deps, fails;
+    an unset variable of an example's NEEDS_ENV skips that example out
+    loud, or, under require_data, fails it.'''
     missing = [m for m in deps if importlib.util.find_spec(m) is None]
     if missing and require_deps:
         print(f'flow examples: FAILED ({" and ".join(missing)} not '
@@ -305,10 +339,23 @@ def run_flows(build, root, only=None, timeout=FLOW_TIMEOUT,
         print(f'no example directory {"named " + only + " " if only else ""}'
               f'under {root}', file=sys.stderr)
         return 1
-    width  = max(len(d.name) for d in dirs)
-    failed = 0
-    t0     = time.monotonic()
+    width   = max(len(d.name) for d in dirs)
+    failed  = 0
+    skipped = 0
+    t0      = time.monotonic()
     for d in dirs:
+        unset = missing_env(d)
+        if unset and require_data:
+            failed += 1
+            print(f'FAIL {d.name:<{width}}  {" and ".join(unset)} not set, '
+                  f'and --require-data says a skip is a failure')
+            continue
+        if unset:
+            skipped += 1
+            print(f'SKIP {d.name:<{width}}  ({" and ".join(unset)} not set; '
+                  f'the example reads a record that is not in the '
+                  f'repository, see its README)')
+            continue
         r     = run_flow_example(build, d, timeout)
         total = sum(r['times'].values())
         steps = ', '.join(f'{k} {v:.1f}' for k, v in r['times'].items())
@@ -319,8 +366,9 @@ def run_flows(build, root, only=None, timeout=FLOW_TIMEOUT,
         print(f'FAIL {d.name:<{width}}  at {r["step"]}: {r["detail"]}')
         if r['work']:
             print(f'  kept: {r["work"]}')
-    print(f'flow examples: {len(dirs)} run, {failed} failed, '
-          f'{time.monotonic() - t0:.1f} s')
+    print(f'flow examples: {len(dirs) - skipped} run, {failed} failed, '
+          + (f'{skipped} skipped, ' if skipped else '')
+          + f'{time.monotonic() - t0:.1f} s')
     return 1 if failed else 0
 
 
@@ -394,6 +442,8 @@ sys.exit(0 if Path('noisy.bin').stat().st_size == 16 else 1)
 
 README = '# a throwaway example for the self-test\n'
 
+FLOW_NEEDS = 'NEEDS_ENV = (\'GB_SELF_TEST_NO_SUCH_VAR\',)\n\n' + FLOW_GOOD
+
 FLOW_SELF_TEST = [
     ('a missing check.py', 'layout',
      {'flow.py': FLOW_GOOD, 'README.md': README}),
@@ -447,6 +497,30 @@ def flow_self_test(build):
         bad.append(f'a missing dependency: exit {skip} without '
                    f'--require-deps (want 0, a skip), {need} with it '
                    f'(want 1)')
+    ## an example whose NEEDS_ENV names an unset variable is skipped,
+    ## and failed under --require-data.
+    root = Path(tempfile.mkdtemp(prefix='gb-flow-self-'))
+    try:
+        src = root / 'needs'
+        src.mkdir()
+        for name, text in (('flow.py', FLOW_NEEDS), ('README.md', README),
+                           ('check.py', CHECK_MAX.format(want=2))):
+            (src / name).write_text(text)
+        os.environ.pop('GB_SELF_TEST_NO_SUCH_VAR', None)
+        with open(os.devnull, 'w') as null:
+            out, err = sys.stdout, sys.stderr
+            sys.stdout = sys.stderr = null
+            try:
+                skip = run_flows(build, root)
+                need = run_flows(build, root, require_data=True)
+            finally:
+                sys.stdout, sys.stderr = out, err
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    if (skip, need) != (0, 1):
+        bad.append(f'an unset NEEDS_ENV variable: exit {skip} without '
+                   f'--require-data (want 0, a skip), {need} with it '
+                   f'(want 1)')
     for b in bad:
         print(f'FAIL flow self-test: {b}', file=sys.stderr)
     if bad:
@@ -455,6 +529,8 @@ def flow_self_test(build):
           f'failed at the step that catches each, one sound one passed.')
     print('ok: a missing dependency skips the flows out loud, and fails '
           'them under --require-deps.')
+    print('ok: an unset NEEDS_ENV variable skips its example out loud, and '
+          'fails it under --require-data.')
     return 0
 
 
@@ -482,6 +558,9 @@ def main():
     ap.add_argument('--require-deps', action='store_true',
                     help='with --flows: a missing numpy or matplotlib '
                          'fails the gate instead of skipping it')
+    ap.add_argument('--require-data', action='store_true',
+                    help='with --flows: an example whose NEEDS_ENV variable '
+                         'is unset fails instead of being skipped')
     args = ap.parse_args()
 
     root  = Path(args.root).resolve() if args.root else repo_root
@@ -495,7 +574,8 @@ def main():
         return 1 if rc_tool or rc_flow else 0
     if args.flows:
         return run_flows(build, Path(args.flows).resolve(), args.only,
-                         args.timeout, args.require_deps)
+                         args.timeout, args.require_deps,
+                         require_data=args.require_data)
 
     total = failed = skipped = 0
     for toml_path in sorted(root.glob('tools/*/tool.toml')):

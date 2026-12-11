@@ -1763,14 +1763,18 @@ def test_same_file_python(build, work):
     p   = call([build / 'gb', 'velbody', *full['velbody'], 'same_velbody.rsf', out])
     check('[control] velbody x out still writes out and leaves x',
           p.returncode == 0 and out.exists() and x.read_bytes() == keep, p.stderr[-300:])
-    ## [control] a file a parameter of a python tool names as an input
-    ## is not looked at: the registry has no input row for coord=, and
-    ## nothing else says which parameters are files (issue #306). the C
-    ## tools look at the ones it has a row for (test_same_file_param).
+    ## a file a parameter of a python tool names as an input is an
+    ## input: coord= says file = "in" in velbody's tool.toml (issue
+    ## #306). the call ran at exit 0 and left the scaled field where
+    ## the coordinates had been (test_file_key_tools holds every such
+    ## parameter of every tool).
+    keep = c.read_bytes()
     q = call([build / 'gb', 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=150', 'fac=2',
               'coord=same_c.rsf', 'same_velbody.rsf', 'same_c.rsf'])
-    check('[control] an output that coord= also names is not refused by velbody',
-          q.returncode == 0, f'{q.stderr[-200:]!r}')
+    check('an output that coord= also names is refused by velbody, and coord= keeps its bytes',
+          q.returncode == 1 and q.stderr == 'velbody: ' + said and c.read_bytes() == keep,
+          f'exit {q.returncode}, coord {"kept" if c.read_bytes() == keep else "WRITTEN OVER"}: '
+          f'{q.stderr[-200:]!r}')
 
 
 def test_same_file_param(build, work):
@@ -1995,6 +1999,387 @@ def test_same_file_side(build, work):
           f'exit {p.returncode}: {p.stderr[-300:]!r}')
 
 
+## ---- the file key of a parameter ----------------------------------
+## a parameter that names a file says so in its tool.toml, file = "in"
+## for one the tool reads and file = "out" for one it writes (issue
+## #306), and the same-file rule reads that key where it read the name
+## of an input row in C and a list kept by hand in python. the key is
+## in the registry (--describe, gb doc), in the python table generated
+## beside it and in the site's index, and the three agree.
+
+def file_keys(build):
+    '''
+    The parameters that name a file, by each tool's --describe.
+
+    Args:
+        build (Path): the build directory
+
+    Returns:
+        (dict): tool name to {parameter: 'in' or 'out'}, and the
+                tools that read no file by position
+    '''
+    root  = HERE.parent.parent
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    keys  = {}
+    lone  = []
+    for d in sorted(q.parent.name for q in (root / 'tools').glob('*/tool.toml')):
+        p = subprocess.run([str(Path(build) / f'gb{d}'), '--describe'], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, env=env)
+        desc = json.loads(p.stdout)
+        mine = {q['name']: q['file'] for q in desc['params'] if 'file' in q}
+        if mine:
+            keys[d] = mine
+        if all(i['count'] == 'none' for i in desc['inputs'] if '=' not in i['name']):
+            lone.append(d)
+    return keys, lone
+
+
+def test_file_key(build, work):
+    build = Path(build).resolve()        # the calls run in work
+    root  = HERE.parent.parent
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    penv  = dict(env, PYTHONPATH=str(root / 'python'))
+
+    def call(argv):
+        return subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, env=env, cwd=work)
+
+    def py(code):
+        return subprocess.run([sys.executable, '-B', '-c', code], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, env=penv, cwd=work)
+
+    keys, lone = file_keys(build)
+    check("nmo's vel= and pwd's dip= are files the tools read, by --describe",
+          keys.get('nmo') == {'vel': 'in'} and keys.get('pwd', {}).get('dip') == 'in', str(keys)[:300])
+
+    ## the universal options that name a file carry the key too
+    d   = json.loads(call([build / 'gbnmo', '--describe']).stdout)
+    uni = {q['name']: q.get('file') for q in d['universal']}
+    check('--describe marks input as a file read and output and out as files written, among the universal options',
+          (uni.get('input'), uni.get('output'), uni.get('out'), uni.get('pack', 0)) == ('in', 'out', 'out', None),
+          str(uni))
+
+    ## gb doc and --help show it beside the type
+    doc = call([build / 'gb', 'doc', 'nmo']).stdout
+    row = [ln for ln in doc.splitlines() if ln.startswith('  vel=none')]
+    check('gb doc nmo shows vel= as [string, file in]',
+          len(row) == 1 and row[0].split('  ')[2].startswith('[string, file in] a velocity file'), str(row))
+    check('gb doc nmo shows a parameter that names no file as before',
+          any(ln.startswith('  str=0') and '[float] stretch mute' in ln for ln in doc.splitlines()), doc[-600:])
+
+    ## the manual page and the site's index, as committed
+    page = (root / 'docs/tools/nmo.md').read_text()
+    check('the manual page of nmo shows vel= as a string, file in',
+          '| `vel=` | string, file in | none |' in page, page[-900:])
+    idx  = {t['name']: {q['name']: q['file'] for q in t['params'] if 'file' in q}
+            for t in json.loads((root / 'docs/tools/tools.json').read_text())['tools']}
+    check('docs/tools/tools.json carries the key of every parameter --describe gives one',
+          {k: v for k, v in idx.items() if v} == keys,
+          str(sorted(set(idx) ^ set(keys)))[:300])
+
+    ## the python table is the registry's, parameter for parameter
+    p   = py('import json\nfrom gabbro import fileparams as f\n'
+             'print(json.dumps([f.FILE_PARAMS, list(f.NO_INPUT)]))')
+    tab = json.loads(p.stdout) if p.returncode == 0 else [None, None]
+    check('the generated python table holds the parameters --describe marks, each with its direction',
+          tab[0] == keys, f'{p.stderr[-300:]} {str(tab[0])[:300]}')
+    check('and names the tools that read no file by position',
+          tab[1] == lone and 'spike' in lone and 'datavec' in lone and 'nmo' not in lone, f'{tab[1]} {lone}')
+
+    ## cliargs reads the table by the tool's name: the file a parameter
+    ## reads is an input of the call, and the sentence is the C tools'
+    ns_write(work / 'fk_v.rsf', 1500.0 + np.arange(60.0), [(60, 0.004, 0.0, 'Time', 's')])
+    keep = (work / 'fk_v.rsf').read_bytes()
+    p    = call([build / 'gbscale', 'dscale=2', 'fk_v.rsf', 'fk_v.rsf'])
+    said = p.stderr.partition(': ')[2].rstrip('\n')
+    code = ('import sys\nfrom gabbro import cliargs\n'
+            'def fail(msg):\n    print(msg)\n    raise SystemExit(1)\n'
+            'opt, pos = cliargs.parse_args(sys.argv[2:], fail=fail, tool=sys.argv[1] or None)\n'
+            'print("parsed", sorted(opt), pos)\n')
+
+    def parse(tool, *argv):
+        return subprocess.run([sys.executable, '-B', '-c', code, tool, *argv], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, env=penv, cwd=work)
+
+    check('[control] scale says the sentence of an output that is an input',
+          said.startswith("output 'fk_v.rsf' is also an input; "), p.stderr)
+    for what, argv in [('in v',        ['vel=fk_v.rsf', 'in.rsf', 'fk_v.rsf']),
+                       ('in out=v',    ['vel=fk_v.rsf', 'in.rsf', 'out=fk_v.rsf']),
+                       ('-i in -o ./v', ['vel=fk_v.rsf', '-i', 'in.rsf', '-o', './fk_v.rsf'])]:
+        p   = parse('nmo', *argv)
+        dst = argv[-1].split('=')[-1]
+        check(f'cliargs.parse_args with tool=nmo refuses vel=v {what} in the sentence of the C tools',
+              p.returncode == 1 and p.stdout == said.replace('fk_v.rsf', dst) + '\n', p.stdout + p.stderr[-300:])
+        p   = parse('', *argv)
+        check(f'[control] with no tool named, vel=v {what} is parsed: the key is what says vel= is a file',
+              p.returncode == 0 and p.stdout.startswith('parsed '), p.stdout + p.stderr[-300:])
+    p = parse('nmo', 'vel=fk_v.rsf', 'in.rsf', 'fk_o.rsf')
+    check('[control] cliargs.parse_args with tool=nmo parses a call whose output is another file',
+          p.returncode == 0 and p.stdout.startswith('parsed '), p.stdout + p.stderr[-300:])
+    p = parse('nosuchtool', 'vel=fk_v.rsf', 'in.rsf', 'fk_v.rsf')
+    check('[control] a tool the table does not hold has no file parameters',
+          p.returncode == 0 and p.stdout.startswith('parsed '), p.stdout + p.stderr[-300:])
+
+    ## a file a parameter writes: by the table, and by outputs= for a
+    ## tool the table does not hold; neither may be a file a parameter
+    ## reads. one positional alone is the output of a tool that reads
+    ## no file by position, and no parameter's file may be it.
+    p = py('from gabbro import cliargs as c\n'
+           'o = {"tab": "t.rsf", "side": "t.rsf"}\n'
+           'print(c.side_clash(o, ["in.rsf", "o.rsf"], ("side",), ("tab",)),'
+           ' c.side_clash(o, ["in.rsf", "o.rsf"], ("side",)),'
+           ' c.output_clash({"tab": "t.rsf"}, ["t.rsf"], ("tab",), True),'
+           ' c.output_clash({"tab": "t.rsf"}, ["t.rsf"], ("tab",), False),'
+           ' c.output_clash({"tab": "t.rsf"}, ["t.rsf"], (), True),'
+           ' c.output_clash({"tab": "-"}, ["-"], ("tab",), True))')
+    check('a side output is no file a parameter reads, and the lone positional of a tool with no input by '
+          'position is no file a parameter reads',
+          p.stdout == "('side', 't.rsf') None t.rsf None None None\n", p.stdout + p.stderr[-300:])
+
+    ## the C front end holds the rule as it parses, so a call for the
+    ## help is answered and not refused
+    p = call([build / 'gbnmo', 'vel=fk_v.rsf', 'in.rsf', 'out=fk_v.rsf', '--help'])
+    check('nmo vel=v in out=v --help prints the help',
+          p.returncode == 0 and p.stdout.startswith('gbnmo: ') and p.stderr == ''
+          and (work / 'fk_v.rsf').read_bytes() == keep, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    p = call([build / 'gbnmo', 'vel=fk_v.rsf', 'no_such_input.rsf', 'out=fk_v.rsf'])
+    check('nmo vel=v in out=v is refused before the input is looked for',
+          p.returncode == 1 and p.stderr == 'nmo: ' + said + '\n' and (work / 'fk_v.rsf').read_bytes() == keep,
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+
+
+def test_file_key_tools(build, work):
+    '''
+    Every parameter that names a file, of every tool, is held to the
+    same-file rule by its file key (issue #306). 14 such parameters
+    of 9 C tools and 55 of 17 python-backed tools had no input row
+    and were in no list, and a call that named one of them as its
+    output ran at exit 0 and wrote over the file: winselect drop=d
+    in d, velbody coord=c v c, datavec eik=e ... e. the refusal for
+    out=, -o and output= comes as the call is parsed, so the files
+    here need not be ones the tool could read; the destination a
+    positional names is refused by a python-backed tool as it parses
+    and by a C tool where it resolves its output, which five C tools
+    are driven to with calls that are complete.
+    '''
+    build = Path(build).resolve()        # the calls run in work
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    backed = set(python_backed())
+    keys, lone = file_keys(build)
+    routes = ('input', 'output', 'out')
+    n_in  = sum(v == 'in'  for t in keys.values() for k, v in t.items() if k not in routes)
+    n_out = sum(v == 'out' for t in keys.values() for k, v in t.items() if k not in routes)
+    check('the parameters that name a file are found: over 70 read and over 60 written, in over 30 tools',
+          n_in > 70 and n_out > 60 and len(keys) > 30, f'{n_in} in, {n_out} out, {len(keys)} tools')
+    for tool, key, kind in [('winselect', 'drop', 'in'), ('eikonal', 'recs', 'in'), ('eikonal', 'ref', 'in'),
+                            ('datavec', 'eik', 'in'), ('velbody', 'coord', 'in'), ('hypoloc', 'ttp', 'in'),
+                            ('jointvs', 'start', 'in'), ('ttfield', 'stations', 'in'),
+                            ('eventmask', 'maskout', 'out'), ('pickdisp', 'qout', 'out'),
+                            ('jointvs', 'ckpt', 'out'), ('convert', 'bin', 'out'), ('grey', 'out', 'out')]:
+        check(f'{tool} {key}= is a file the tool {"reads" if kind == "in" else "writes"}, by --describe',
+              keys.get(tool, {}).get(key) == kind, str(keys.get(tool)))
+    ## a parameter read by one direction of a conversion and written by
+    ## the other has neither value, and convert holds hdr= itself
+    check("[control] convert's hdr=, text= and xtext= carry no key",
+          not {'hdr', 'text', 'xtext'} & set(keys.get('convert', {})), str(keys.get('convert')))
+
+    ## a python-backed tool's side outputs are its module's OUTPUTS
+    for tool, outs in sorted(side_outputs().items()):
+        mine = {k for k, v in keys.get(tool, {}).items() if v == 'out'}
+        check(f"{tool}'s OUTPUTS are parameters that name a file it writes",
+              set(outs) <= mine, f'{sorted(outs)} {sorted(mine)}')
+
+    def call(argv, stdin=None):
+        fh = open(stdin, 'rb') if stdin is not None else subprocess.DEVNULL
+        try:
+            return subprocess.run([str(a) for a in argv], stdin=fh, capture_output=True,
+                                  text=True, env=env, cwd=work)
+        finally:
+            if stdin is not None:
+                fh.close()
+
+    ## the two sentences, as scale and detrend say them
+    v = ns_field(13)
+    for name in ('ft_in.rsf', 'ft_x.rsf'):
+        ns_write(work / name, v, ns_axes(v.shape))
+    (work / 'ft_x_link.rsf').symlink_to('ft_x.rsf')
+    x, src = work / 'ft_x.rsf', work / 'ft_in.rsf'
+    keep   = {f: f.read_bytes() for f in (x, src)}
+    p      = call([build / 'gbscale', 'dscale=2', 'ft_x.rsf', 'ft_x.rsf'])
+    s_out  = p.stderr.partition(': ')[2]
+    p      = call([build / 'gbdetrend', 'ft_in.rsf', 'ft_o.rsf', 'trendout=ft_x.rsf', 'out=ft_x.rsf'])
+    s_side = p.stderr.partition(': ')[2]
+    check('[control] scale and detrend say the two sentences of the same-file rule',
+          s_out.startswith("output 'ft_x.rsf' is also an input; ") and s_out.count('\n') == 1
+          and s_side.startswith("trendout='ft_x.rsf' is also an input or the output; ")
+          and s_side.count('\n') == 1, f'{s_out!r} {s_side!r}')
+    before = sorted(f.name for f in work.iterdir())
+
+    def refused(what, argv, want, stdin=None):
+        p = call(argv, stdin=stdin)
+        check(what, p.returncode == 1 and p.stdout == '' and p.stderr == want
+              and all(f.read_bytes() == b for f, b in keep.items())
+              and sorted(f.name for f in work.iterdir()) == before,
+              f'exit {p.returncode}, the files {"kept" if all(f.read_bytes() == b for f, b in keep.items()) else "WRITTEN OVER"}: '
+              f'{p.stderr[-300:]!r}')
+        for f, b in keep.items():
+            if f.read_bytes() != b:
+                f.write_bytes(b)
+        for f in work.iterdir():
+            if f.name not in before:
+                f.unlink()
+
+    for tool, params in sorted(keys.items()):
+        d     = json.loads(call([build / f'gb{tool}', '--describe']).stdout)
+        reads = any('=' not in i['name'] and i['count'] != 'none' for i in d['inputs'])
+        pos   = ['ft_in.rsf'] if reads else []
+        ins   = [k for k, kind in params.items() if kind == 'in' and k not in routes]
+        outs  = [k for k, kind in params.items() if kind == 'out' and k not in routes]
+        for key in ins:
+            ## the output an option names is a file the parameter reads
+            forms = [('out=x',         [build / f'gb{tool}', f'{key}=ft_x.rsf', *pos, 'out=ft_x.rsf'],          'ft_x.rsf'),
+                     ('-o ./x',        [build / 'gb', tool, f'{key}=ft_x.rsf', *pos, '-o', './ft_x.rsf'],       './ft_x.rsf'),
+                     ('--output x, the parameter a link to it',
+                      [build / 'gb', tool, f'--{key}', 'ft_x_link.rsf', *pos, '--output', 'ft_x.rsf'],          'ft_x.rsf')]
+            ## and the output a positional names, which a python-backed
+            ## tool finds as it parses: the last of two files, or the
+            ## one positional of a tool that reads none by position
+            if tool in backed and (reads or tool in lone):
+                forms.append(('x in the place of the output',
+                              [build / 'gb', tool, f'{key}=ft_x.rsf', *pos, 'ft_x.rsf'], 'ft_x.rsf'))
+            for what, argv, dst in forms:
+                refused(f'{tool} {key}=x {what} is refused in the sentence of a positional input, and x keeps its bytes',
+                        argv, f'{tool}: ' + s_out.replace('ft_x.rsf', dst))
+        for key in outs:
+            said  = f'{tool}: ' + s_side.replace("trendout='ft_x.rsf'", f"{key}='%s'")
+            forms = [('the output of out=', [build / f'gb{tool}', *pos, 'out=ft_o.rsf', f'{key}=ft_o.rsf'], 'ft_o.rsf')]
+            if reads:
+                forms += [('the input',          [build / 'gb', tool, 'ft_in.rsf', 'ft_o.rsf', f'{key}=ft_in.rsf'],     'ft_in.rsf'),
+                          ('the input of -i',    [build / 'gb', tool, '-i', 'ft_in.rsf', 'ft_o.rsf', f'{key}=./ft_in.rsf'], './ft_in.rsf'),
+                          ('the output',         [build / 'gb', tool, 'ft_in.rsf', 'ft_o.rsf', f'{key}=ft_o.rsf'],      'ft_o.rsf')]
+            ## a file a parameter of the same tool reads
+            forms += [(f'the file of {k}=', [build / 'gb', tool, *pos, 'out=ft_o.rsf', f'{k}=ft_x_link.rsf', f'{key}=ft_x.rsf'], 'ft_x.rsf')
+                      for k in ins[:2]]
+            for what, argv, val in forms:
+                refused(f'{tool} {key}= {what} is refused in the sentence of a side output, and nothing is written',
+                        argv, said % val)
+        ## two side outputs of one call that name one file: the second
+        ## written won at exit 0, and the call could never give both.
+        ## the later of the two in the tool's table is the one named.
+        ## the file need not be there: two names spelled alike are one
+        ## file, and so are a file that is there and a link to it
+        for k1, k2 in zip(outs, outs[1:]):
+            said  = f'{tool}: ' + s_side.replace("trendout='ft_x.rsf'", f"{k2}='%s'")
+            forms = [('a file not yet there', [f'{k1}=ft_s.rsf', f'{k2}=ft_s.rsf'],      'ft_s.rsf'),
+                     ('the other given first', [f'{k2}=ft_s.rsf', f'{k1}=ft_s.rsf'],     'ft_s.rsf'),
+                     ('a link to it',          [f'{k1}=ft_x.rsf', f'{k2}=ft_x_link.rsf'], 'ft_x_link.rsf')]
+            for what, two, val in forms:
+                refused(f'{tool} {k1}= and {k2}= naming one file ({what}) is refused in the sentence of a side '
+                        f'output, and nothing is written',
+                        [build / 'gb', tool, *pos, 'out=ft_o.rsf', *two], said % val)
+        ## [control] a call for the help is answered, whatever it names
+        if ins:
+            p = call([build / f'gb{tool}', f'{ins[0]}=ft_x.rsf', *pos, 'out=ft_x.rsf', '--help'])
+            check(f'[control] {tool} {ins[0]}=x out=x --help prints the help',
+                  p.returncode == 0 and p.stdout.startswith(f'gb{tool}: ') and p.stderr == '', p.stderr[-200:])
+
+    ## a python-backed tool run as a module binds the same rule, and a
+    ## call that is complete: offgather wrote the fold and then the
+    ## stack to the one file, at exit 0
+    penv = dict(env, PYTHONPATH=str(HERE.parent.parent / 'python'))
+    p    = subprocess.run([sys.executable, '-B', '-m', 'gabbro.passive.pickdisp', 'ft_in.rsf', 'ft_o.rsf',
+                           'qout=ft_s.rsf', 'tierout=ft_s.rsf'], stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, env=penv, cwd=work)
+    check('python -m gabbro.passive.pickdisp qout=s tierout=s is refused in the same sentence',
+          p.returncode == 1 and p.stderr == 'pickdisp: ' + s_side.replace("trendout='ft_x.rsf'", "tierout='ft_s.rsf'")
+          and not (work / 'ft_s.rsf').exists() and not (work / 'ft_o.rsf').exists(),
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    run(build, 'spike', 'n1=2', 'n2=2', 'nsp=1', 'k1=1', 'k2=2', 'mag=100', 'pack=y', out=work / 'ft_two_recs.rsf')
+    run(build, 'spike', 'n1=3', 'n2=2', 'n3=2', 'nsp=4', 'k1=2,2,2,2', 'k2=1,2,1,2', 'k3=1,1,2,2', 'mag=1,3,5,7',
+        'pack=y', out=work / 'ft_two_c.rsf')
+    two  = [build / 'gb', 'offgather', 'recs=ft_two_recs.rsf', 'doff=100', 'ft_two_c.rsf', 'ft_two_g.rsf']
+    p    = call([*two, 'foldout=ft_two_fold.rsf', 'stackout=ft_two_stack.rsf'])
+    check('[control] offgather foldout= and stackout= of two names writes the three files',
+          p.returncode == 0 and all((work / f'ft_two_{k}.rsf').exists() for k in ('g', 'fold', 'stack')),
+          f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    for k in ('g', 'fold', 'stack'):
+        (work / f'ft_two_{k}.rsf').unlink(missing_ok=True)
+    p    = call([*two, 'foldout=ft_two_side.rsf', 'stackout=ft_two_side.rsf'])
+    check('offgather foldout= and stackout= of one name is refused, and neither the output nor the file is made',
+          p.returncode == 1 and p.stdout == ''
+          and p.stderr == 'offgather: ' + s_side.replace("trendout='ft_x.rsf'", "stackout='ft_two_side.rsf'")
+          and not (work / 'ft_two_side.rsf').exists() and not (work / 'ft_two_g.rsf').exists(),
+          f'exit {p.returncode}, the one file {"made" if (work / "ft_two_side.rsf").exists() else "not made"}: '
+          f'{p.stderr[-300:]!r}')
+    for k in ('g', 'side'):
+        (work / f'ft_two_{k}.rsf').unlink(missing_ok=True)
+
+    ## pickheatmap opens its output before it reads curves= and ref=,
+    ## so a call that names one of them as its output emptied the file
+    ## it was about to read: with curves= in one packed file the call
+    ## stopped on a short read and the curves were gone. the call here
+    ## is complete.
+    paths, _, _, _, _ = hm_synth(work, 'fk')
+    cur  = work / 'ft_curves.rsf'
+    run(build, 'dd', 'pack=y', paths['curves'], out=cur)
+    held = cur.read_bytes()
+    args = [f'pairs={paths["p6"]}', f'curves={cur}', *hm_args(dict(HM_A))]
+    out  = work / 'ft_hm_out.rsf'
+    p    = call([build / 'gb', 'pickheatmap', *args, paths['dots'], out])
+    check('[control] pickheatmap curves= with another output runs and leaves the curves',
+          p.returncode == 0 and out.exists() and cur.read_bytes() == held, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    out.unlink(missing_ok=True)
+    p    = call([build / 'gb', 'pickheatmap', *args, paths['dots'], cur])
+    check('pickheatmap with its output the packed file of curves= is refused in the sentence of a positional '
+          'input, and the curves keep their bytes',
+          p.returncode == 1 and p.stdout == '' and p.stderr == 'pickheatmap: ' + s_out.replace('ft_x.rsf', str(cur))
+          and cur.read_bytes() == held,
+          f'exit {p.returncode}, the curves {"kept" if cur.read_bytes() == held else "WRITTEN OVER"}: '
+          f'{p.stderr[-300:]!r}')
+    if cur.read_bytes() != held:
+        cur.write_bytes(held)
+
+    ## five C tools in calls that are complete: before the key each ran
+    ## at exit 0 and left its output where the parameter's file had been
+    recs = work / 'ft_recs.rsf'
+    run(build, 'spike', 'n1=2', 'n2=2', 'nsp=1', 'k1=1', 'k2=2', 'mag=100', 'pack=y', out=recs)
+    made = {'winselect': (['keep=50', 'drop=ft_drop.rsf'], 'ft_win.rsf', 'ft_drop.rsf'),
+            'offgather': (['recs=ft_recs.rsf', 'doff=100'], 'ft_off.rsf', 'ft_recs.rsf'),
+            'beamsteer': (['recs=ft_recs.rsf', 'pmax=0.01', 'np=3'], 'ft_beam.rsf', 'ft_recs.rsf'),
+            'ttfield':   (['stations=ft_sta.rsf'], 'ft_vel.rsf', 'ft_sta.rsf'),
+            'dispersion': (['vmin=1', 'vmax=2', 'nv=2', 'fmin=0.125', 'fmax=0.125', 'x=ft_offs.rsf'], 'ft_disp.rsf', 'ft_offs.rsf')}
+    run(build, 'spike', 'n1=2', 'n2=1', 'n3=3', 'nsp=3', 'k3=1,2,3', 'mag=1,2,3', 'pack=y', out=work / 'ft_win.rsf')
+    ns_write(work / 'ft_drop.rsf', [0], [(1, 1.0, 0.0)], dtype='int32')
+    run(build, 'spike', 'n1=3', 'n2=2', 'n3=2', 'nsp=4', 'k1=2,2,2,2', 'k2=1,2,1,2', 'k3=1,1,2,2', 'mag=1,3,5,7',
+        'pack=y', out=work / 'ft_off.rsf')
+    run(build, 'spike', 'n1=2', 'n2=2', 'k1=1', 'd1=1', 'pack=y', out=work / 'ft_beam.rsf')
+    run(build, 'math', 'n1=11', 'n2=11', 'n3=11', 'd1=100', 'd2=100', 'd3=100', 'result=1000', 'pack=y',
+        out=work / 'ft_vel.rsf')
+    call(['sh', '-c', f'{build}/gbspike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 | {build}/gbput vertical=depth pack=y > ft_sta.rsf'])
+    run(build, 'spike', 'n1=8', 'n2=2', 'nsp=2', 'k1=1,2', 'k2=1,2', 'd1=1', 'd2=1', 'pack=y', out=work / 'ft_disp.rsf')
+    run(build, 'spike', 'n1=2', 'nsp=2', 'k1=1,2', 'mag=1,2', 'pack=y', out=work / 'ft_offs.rsf')
+    for tool, (args, data, named) in sorted(made.items()):
+        f    = work / named
+        held = f.read_bytes()
+        out  = work / f'ft_{tool}_out.rsf'
+        p    = call([build / 'gb', tool, *args, data, out])
+        check(f'[control] {tool} {args[-1].split("=")[0]}= with another output runs and leaves the file',
+              p.returncode == 0 and out.exists() and f.read_bytes() == held, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+        out.unlink(missing_ok=True)
+        for what, dst in [('the file', named), ('a link to the file', f'ft_{tool}_link.rsf')]:
+            (work / f'ft_{tool}_link.rsf').unlink(missing_ok=True)
+            (work / f'ft_{tool}_link.rsf').symlink_to(named)
+            p = call([build / 'gb', tool, *args, data, dst])
+            check(f'{tool} with its output {what} of {args[-1].split("=")[0]}= is refused in the sentence of a '
+                  f'positional input, and the file keeps its bytes',
+                  p.returncode == 1 and p.stdout == '' and p.stderr == f'{tool}: ' + s_out.replace('ft_x.rsf', dst)
+                  and f.read_bytes() == held,
+                  f'exit {p.returncode}, the file {"kept" if f.read_bytes() == held else "WRITTEN OVER"}: '
+                  f'{p.stderr[-300:]!r}')
+            if f.read_bytes() != held:
+                f.write_bytes(held)
+
+
 ## ---- a positional beside an output an option names -----------------
 ## with the output named by -o, output= or out=, every positional is an
 ## input. a tool of one input given two reads the first and leaves the
@@ -2094,8 +2479,8 @@ def test_named_output_extra(build, work):
           and p.stderr.count('\n') == 1 and not o.exists() and b.read_bytes() == keep,
           f'exit {p.returncode}: {p.stderr[:300]!r}')
 
-    ## the grammar section of docs/getting-started.md gives the call and
-    ## the line: the call is run here as the page writes it, and the
+    ## the command line in full (docs/guide/setup-details.md) gives the
+    ## call and the line: the call is run here as the page writes it, and the
     ## page holds the line scale prints for it
     said_dir = work / 'ne_page'
     said_dir.mkdir()
@@ -2105,9 +2490,10 @@ def test_named_output_extra(build, work):
     argv = call.split()
     p    = subprocess.run([os.path.abspath(Path(build) / argv[0])] + argv[1:], cwd=said_dir, env=env,
                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    page = ' '.join((HERE.parent.parent / 'docs' / 'getting-started.md').read_text().split())
+    said = HERE.parent.parent / 'docs' / 'guide' / 'setup-details.md'
+    page = ' '.join(said.read_text().split())
     line = p.stderr.strip()
-    check('docs/getting-started.md gives the call of a positional no input reads and the line '
+    check('docs/guide/setup-details.md gives the call of a positional no input reads and the line '
           'scale prints for it',
           p.returncode == 0 and line.startswith("scale: 'b.rsf' is not read") and '\n' not in line
           and (said_dir / 'o.rsf').exists() and f'`{call}`' in page and f'`{line}`' in page,
@@ -4429,23 +4815,36 @@ def test_bandpass(build, work):
     ## sample (float64-1 review A): the block is four traces a thread,
     ## at least four, so the double run's peak memory exceeds the float
     ## run's by at least 4 x 4 x n1 bytes, here held to half of it. a
-    ## float block held as double makes the two peaks equal
+    ## float block held as double makes the two peaks equal. both runs
+    ## on one thread: each thread's transform takes 8 x n1 bytes of its
+    ## own while it runs, and on a busy machine how many hold theirs at
+    ## once differs from run to run (on 14 threads the difference ran
+    ## from 8 to 28 MB where 16 are expected, and a build that held
+    ## the float block as double passed once in ten)
     n1, n2 = 500_000, 8
     big    = rng.standard_normal((n2, n1))
     peaks  = []
-    for name, fmt in (('bp_mem32', 'native_float'),
-                      ('bp_mem64', 'native_double')):
-        src = work / f'{name}.rsf'
-        with rsf.create(src, axes=[rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
-                                   rsf.Axis(n2, 1.0, 0.0, None, None)],
-                        data_format=fmt) as w:
-            w.array[:] = big
-        rc, rss = peak_rss(build, 'bandpass', ['flo=1', 'fhi=40'], src,
-                           work / f'{name}_out.rsf')
-        check(f'bandpass {fmt} of {n2} x {n1} runs', rc == 0, f'exit {rc}')
-        peaks.append(rss)
-    check('bandpass holds a float input as float: its peak memory is '
-          'below the double run\'s by a float block',
+    keep   = os.environ.get('OMP_NUM_THREADS')
+    try:
+        os.environ['OMP_NUM_THREADS'] = '1'
+        for name, fmt in (('bp_mem32', 'native_float'),
+                          ('bp_mem64', 'native_double')):
+            src = work / f'{name}.rsf'
+            with rsf.create(src, axes=[rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                                       rsf.Axis(n2, 1.0, 0.0, None, None)],
+                            data_format=fmt) as w:
+                w.array[:] = big
+            rc, rss = peak_rss(build, 'bandpass', ['flo=1', 'fhi=40'], src,
+                               work / f'{name}_out.rsf')
+            check(f'bandpass {fmt} of {n2} x {n1} runs', rc == 0, f'exit {rc}')
+            peaks.append(rss)
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    check('bandpass holds a float input as float: on one thread its peak '
+          'memory is below the double run\'s by a float block',
           peaks[1] - peaks[0] >= 0.5 * 4 * 4 * n1,
           f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
@@ -4864,13 +5263,22 @@ def test_nmo(build, work):
 ## inversion, and the physical sanity: nmo then inmo on a smooth
 ## gather returns it closely where both maps stay inside the data.
 
+def inmo_turn(tmap):
+    '''the turn of a moveout map: the last sample of its minimum, 0
+    for a map that rises from its first sample (issue #259).'''
+    return len(tmap) - 1 - int(np.argmin(tmap[::-1]))
+
+
 def inmo_ref(arr, t, x, vel):
     out = np.zeros_like(arr, dtype='=f8')
     for j, xj in enumerate(x):
         tmap = np.sqrt(t ** 2 + (xj / vel) ** 2)
-        t0 = np.interp(t, tmap, t)             # invert t(t0) on the grid
+        k = inmo_turn(tmap)
+        if k == len(t) - 1:
+            continue                           # the map never rises: zero
+        t0 = np.interp(t, tmap[k:], t[k:])     # invert t(t0) past the turn
         v = np.interp(t0, t, arr[j].astype('=f8'))
-        v = np.where((t < tmap[0]) | (t > tmap[-1]), 0.0, v)
+        v = np.where((t < tmap[k]) | (t > tmap[-1]), 0.0, v)
         out[j] = v
     return out
 
@@ -4886,8 +5294,8 @@ def test_inmo(build, work):
     src = work / 'inm_in.rsf'
     write_input(src, arr, axes)
 
-    ## gentle gradient: a steep one makes t(t0) non-monotone at far
-    ## offset and inmo rightly refuses it (that refusal is smoked)
+    ## gentle gradient: the map rises at every offset of this grid; a
+    ## steep one makes it turn, which is the case of issue #259 below
     vprof = (1500.0 + 100.0 * t).astype('=f4')
     vsrc = work / 'inm_vel.rsf'
     write_input(vsrc, vprof, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
@@ -4902,6 +5310,9 @@ def test_inmo(build, work):
               p.stderr)
         if p.returncode != 0:
             continue
+        ## a map that rises everywhere has no folded corner to count
+        check(f'inmo {args[0].split("=")[0]}= prints nothing on stderr',
+              p.stderr == '', p.stderr)
         ref = inmo_ref(arr, t, x, vel)
         got = read_output(out)
         ok = got.shape == ref.shape and np.allclose(
@@ -5001,6 +5412,157 @@ def test_inmo(build, work):
               np.allclose(got[:, keep], s64[:, keep],
                           rtol=0.02, atol=0.02),
               f'max diff {np.max(np.abs(got[:, keep] - s64[:, keep]))}')
+
+    ## issue #259: a velocity that rises from zero time makes the map
+    ## fall before it rises, past a small offset. inmo inverts it from
+    ## its turn on, and the input samples before the turn (the folded
+    ## corner) are zeroed and counted in one line on stderr. the turn
+    ## of each offset is found here in numpy, from the same map.
+    vrise  = (1500.0 + 4000.0 * t).astype('=f4')
+    vr64   = vrise.astype('=f8') + 1e-5 * np.pi
+    rsrc   = work / 'inm_vrise.rsf'
+    rsrc8  = work / 'inm_vrise64.rsf'
+    write_input(rsrc, vrise, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    write_double(rsrc8, vr64, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    count  = re.compile(r'^inmo: zeroed (\d+) samples? before the turn ')
+    bump   = np.exp(-((t - 0.15) / 0.03) ** 2)
+    cases  = [('float',  src,  arr, rsrc,  vrise.astype('=f8'),
+               np.tile(bump, (n2, 1)).astype('=f4')),
+              ('double', src8, a64, rsrc8, vr64,
+               np.tile(bump, (n2, 1)) + fine64(rng, (n2, n1)) * 1e-6)]
+    for name, dsrc, dat, vfile, vel, smooth in cases:
+        dbl    = name == 'double'
+        put_in = write_double if dbl else write_input
+        tol    = dict(rtol=DTOL, atol=DTOL) if dbl else dict(rtol=1e-5,
+                                                             atol=1e-6)
+        tmaps  = [np.sqrt(t ** 2 + (xj / vel) ** 2) for xj in x]
+        turns  = [inmo_turn(tm) for tm in tmaps]
+        corner = np.zeros((n2, n1), dtype=bool)
+        for j, k in enumerate(turns):
+            corner[j, :k] = True
+        jdeep  = int(np.argmax(turns))
+        nfold  = sum(k > 0 for k in turns)
+        where  = (f'at {nfold} of {n2} offsets, up to zero-offset time '
+                  f'{round(turns[jdeep] * d1, 9):g} at offset {x[jdeep]:g}')
+
+        ## the gather of random samples: the tool against numpy, the
+        ## count against the corner, and the corner zeroed in fact
+        ## (the same gather with its corner set to zero gives the
+        ## same output, sample for sample)
+        out = work / f'inm_turn_{name}.rsf'
+        p = run(build, 'inmo', f'vel={vfile}', dsrc, out=out)
+        check(f'inmo takes a velocity that rises from zero time ({name})',
+              p.returncode == 0 and 0 < nfold < n2 and turns[jdeep] > 4,
+              f'exit {p.returncode}, turns {turns}: {p.stderr}')
+        if p.returncode != 0:
+            continue
+        m = count.match(p.stderr)
+        check(f'inmo counts the samples of the folded corner ({name})',
+              m is not None and int(m.group(1)) == int(corner.sum()),
+              f'wanted {int(corner.sum())}: {p.stderr}')
+        check(f'inmo says where the map folds, in one line ({name})',
+              where in p.stderr and p.stderr.count('\n') == 1,
+              f'wanted "{where}" in: {p.stderr}')
+        got = read_output(out)
+        ref = inmo_ref(dat, t, x, vel)
+        check(f'inmo past the turn matches numpy ({name})',
+              got.shape == ref.shape and np.allclose(got, ref, **tol),
+              f'max diff {np.max(np.abs(got - ref))}')
+        zsrc = work / f'inm_corner_{name}.rsf'
+        zout = work / f'inm_corner_out_{name}.rsf'
+        put_in(zsrc, np.where(corner, 0.0, dat), axes)
+        q = run(build, 'inmo', f'vel={vfile}', zsrc, out=zout)
+        check(f'inmo reads no sample of the folded corner ({name})',
+              q.returncode == 0 and np.array_equal(read_output(zout), got),
+              q.stderr)
+
+        ## nmo then inmo with the rising velocity returns the gather
+        ## outside the zeroed corner, to the tolerance the round trip
+        ## of a constant velocity holds: from each offset's earliest
+        ## moveout time, which lies before x / v(0) where the map
+        ## turns, to the last time nmo read inside the data
+        ssrc = work / f'inm_rise_smooth_{name}.rsf'
+        mid  = work / f'inm_rise_mid_{name}.rsf'
+        back = work / f'inm_rise_back_{name}.rsf'
+        put_in(ssrc, smooth, axes)
+        p = run(build, 'nmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
+        check(f'nmo then inmo runs with the rising velocity ({name})',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode != 0 or q.returncode != 0:
+            continue
+        got  = read_output(back)
+        keep = np.zeros((n2, n1), dtype=bool)
+        dark = np.zeros((n2, n1), dtype=bool)
+        for j, (tm, k) in enumerate(zip(tmaps, turns)):
+            keep[j] = (t >= tm[k]) & (t <= tm[tm <= t[-1]].max())
+            dark[j] = t < tm[k]
+        early = sum(int((keep[j] & (t < tm[0])).sum())
+                    for j, tm in enumerate(tmaps))
+        m = count.match(q.stderr)
+        check(f'nmo then inmo returns the gather outside the zeroed '
+              f'corner ({name})',
+              early > 0 and np.allclose(got[keep], smooth[keep],
+                                        rtol=0.02, atol=0.02),
+              f'max diff {np.max(np.abs(got[keep] - smooth[keep]))}, '
+              f'{early} samples before x / v(0)')
+        check(f'nmo then inmo is zero before the turn\'s moveout time '
+              f'({name})', not np.any(got[dark]),
+              f'{int(np.count_nonzero(got[dark]))} samples not zero')
+        check(f'nmo then inmo counts the same corner ({name})',
+              m is not None and int(m.group(1)) == int(corner.sum()),
+              f'wanted {int(corner.sum())}: {q.stderr}')
+        if dbl:
+            ref = inmo_ref(nmo_ref(smooth, t, x, vel), t, x, vel)
+            check(f'nmo then inmo with the rising velocity matches numpy '
+                  f'float64 to {DTOL:g}',
+                  got.dtype == np.float64 and np.allclose(got, ref, **tol),
+                  f'max diff {np.max(np.abs(got - ref))}')
+
+        ## and the reverse, inmo then nmo with a stretch mute: the flat
+        ## gather comes back wherever the mute keeps data, and the
+        ## mute takes the whole folded corner on this grid
+        p = run(build, 'inmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
+        check(f'inmo then nmo runs with the rising velocity ({name})',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode == 0 and q.returncode == 0:
+            got  = read_output(back)
+            keep = np.array([(tm <= 2.0 * t) & (tm <= t[-1] - d1)
+                             for tm in tmaps])
+            check(f'inmo then nmo returns the flat gather where the '
+                  f'stretch mute keeps it ({name})',
+                  not np.any(keep & corner)
+                  and np.allclose(got[keep], smooth[keep],
+                                  rtol=0.02, atol=0.02),
+                  f'max diff {np.max(np.abs(got[keep] - smooth[keep]))}, '
+                  f'{int((keep & corner).sum())} kept in the corner')
+
+    ## an offset whose map never rises again has no branch to invert:
+    ## its trace is zero and counted whole
+    far  = work / 'inm_far.rsf'
+    fout = work / 'inm_far_out.rsf'
+    write_input(far, arr[:2], [rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+                               rsf.Axis(2, 1e6, 0.0, 'Offset', 'm')])
+    p = run(build, 'inmo', f'vel={rsrc}', far, out=fout)
+    m = count.match(p.stderr)
+    check('inmo zeroes an offset whose map never rises, and counts it whole',
+          p.returncode == 0 and m is not None and int(m.group(1)) == n1
+          and not np.any(read_output(fout)[1])
+          and np.allclose(read_output(fout)[0], arr[0], rtol=1e-5, atol=1e-6),
+          p.stderr)
+
+    ## a map that turns back once more past its minimum stays refused,
+    ## the offset and the time in the message: a velocity that doubles
+    ## at 0.12 s makes one at x = 100 m, the first offset to do so
+    vjump = np.where(t < 0.12, 1500.0, 3000.0).astype('=f4')
+    jsrc  = work / 'inm_vjump.rsf'
+    write_input(jsrc, vjump, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+    p = run(build, 'inmo', f'vel={jsrc}', src, out=work / 'inm_jump.rsf')
+    check('inmo refuses a map that turns back past its minimum',
+          p.returncode == 1 and 'non-monotone past its minimum at offset '
+          '100: it turns back at zero-offset time 0.12;' in p.stderr,
+          f'exit {p.returncode}: {p.stderr}')
 
 
 ## ---- velan ---------------------------------------------------------
@@ -8221,6 +8783,89 @@ def ref_curve_checks(work, tool, go, o1, d1, vals):
           'needs two', pr.stderr[-400:])
 
 
+def ref_finite_checks(work, tool, go, rfq, rvl, o1, d1, vals, kbad):
+    '''a point of ref= that is not finite, in ftan and eikonal as in
+    pickdisp (part of issue #358): left out and counted on stderr, the
+    run that of the same reference written without the point by numpy.
+    go(ref) as in ref_curve_checks, on bands that lie between the three
+    points (rfq, rvl), so that each point left out moves the outputs;
+    vals is a curve with bins of zero in it, whose bin kbad is made a
+    nan. what is left is held as before, in the sentence the three
+    tools say.'''
+    nref  = f'{tool}: ref= needs increasing frequencies and positive velocities'
+    fnan  = float('nan')
+    finf  = float('inf')
+    refn  = work / f'rc_{tool}_notfinite.rsf'
+    refk  = work / f'rc_{tool}_kept.rsf'
+    where = ('at the first point', 'inside', 'at the last point')
+    drops = [(f'{bad} {where[k]}', k, col, val)
+             for bad, col, val in (('a nan velocity', 1, fnan), ('an infinite velocity', 1, finf),
+                                   ('a nan frequency', 0, fnan))
+             for k in range(3)]
+    drops += [('an infinite frequency at the last point', 2, 0, finf),
+              ('a frequency of minus infinity at the first point', 0, 0, -finf)]
+    stops = [('a velocity of zero', rfq, [rvl[0], 0.0, rvl[2]], 0),
+             ('a negative velocity', rfq, [rvl[0], rvl[1], -rvl[2]], 0),
+             ('a frequency that falls', [rfq[0], rfq[2], rfq[1]], rvl, 0),
+             ('one point left once two that are not finite are out', rfq, [rvl[0], fnan, finf], 2)]
+    base  = np.column_stack([rfq, rvl]).astype(float)
+    v     = np.asarray(vals, float).copy()
+    n, nz = len(v), int(np.sum(v == 0))
+    v[kbad] = fnan
+
+    def pairs(path, pts, dbl):
+        put = write_double if dbl else write_input
+        put(path, np.asarray(pts, dtype='=f8' if dbl else '=f4'),
+            [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(len(pts), 1.0, 0.0, 'Point', None)])
+
+    for kind, dbl in (('float', False), ('double', True)):
+        pairs(refk, base, dbl)
+        pf, gf = go(refk)
+        kept   = []
+        for k in range(3):
+            pairs(refk, np.delete(base, k, axis=0), dbl)
+            pk, gk = go(refk)
+            kept.append(gk)
+            check(f'[control] {tool} a {kind} ref= written without its point {where[k]} gives '
+                  'other bytes than the three points',
+                  pf.returncode == 0 and pk.returncode == 0 and gf is not None and gk is not None
+                  and not rc_same(gk, gf), pf.stderr[-300:] + pk.stderr[-300:])
+        for what, k, col, val in drops:
+            pts = base.copy()
+            pts[k, col] = val
+            pairs(refn, pts, dbl)
+            pn, gn = go(refn)
+            check(f'{tool} leaves {what} of a {kind} ref= out and counts it on stderr: every '
+                  'output holds the bytes of the same reference without the point',
+                  pn.returncode == 0 and rc_same(gn, kept[k])
+                  and f'{tool}: ref={refn}: 1 of its 3 points are not finite and left out'
+                  in pn.stderr.splitlines(), pn.stderr[-300:])
+        cur = rc_files(work, f'{tool}_notfinite_{kind}', o1, d1, v, dbl=dbl)[0]
+        fq  = (o1 + d1 * np.arange(n)).astype('=f8' if dbl else '=f4')     # [Hz]
+        on  = np.isfinite(v) & (v != 0)
+        pairs(refk, np.column_stack([fq[on], v[on]]), dbl)
+        pn, gn = go(cur)
+        pk, gk = go(refk)
+        said   = pn.stderr.splitlines()
+        zline  = f'{tool}: ref={cur}: {nz} of its {n} frequency bins are zero, outside the ' \
+                 'curve, and left out'
+        nline  = f'{tool}: ref={cur}: 1 of its {n} frequency bins are not finite and left out'
+        check(f'{tool} leaves a nan in a bin of a {kind} curve out and counts it on a line of '
+              'its own, after the bins of zero: every output holds the bytes of the pairs of '
+              'the bins left',
+              pn.returncode == 0 and pk.returncode == 0 and rc_same(gn, gk) and nz > 0
+              and zline in said and nline in said and said.index(zline) < said.index(nline),
+              pn.stderr[-400:] + pk.stderr[-300:])
+        for what, rfs, rvs, nout in stops:
+            pairs(refn, np.column_stack([rfs, rvs]), dbl)
+            p, _ = go(refn)
+            said = p.stderr.strip().splitlines()
+            line = f'{tool}: ref={refn}: {nout} of its 3 points are not finite and left out'
+            check(f'{tool} refuses a {kind} ref= with {what} in the sentence it said before',
+                  p.returncode != 0 and said[-1:] == [nref] and (line in said) == (nout > 0),
+                  p.stderr[-300:])
+
+
 def test_pickdisp(build, work):
     pd = pickdisp_module()
     n1, dt, r = 2001, 0.004, 3000.0
@@ -11041,14 +11686,28 @@ def test_ttfield(build, work):
 
     ## a float run holds its fields as float (#195): forty stations of
     ## 41 x 41 x 41 nodes, and the double run's peak above the float
-    ## run's by at least half the four bytes a node more it holds
+    ## run's by at least half the four bytes a node more it holds. both
+    ## runs on one thread: every thread that takes a station adds its
+    ## own marcher arrays to the peak, some 1.5 MB here, and with a
+    ## thread a station how many take one differs from run to run, by
+    ## more than the 11 MB between the two (on forty threads the
+    ## difference ran from -0.9 to 27 MB, and a build that held the
+    ## float run's fields as double passed twice in ten)
     many = eq_table(work, 'sta40', [(200.0 + 40.0 * k, 300.0 + 30.0 * k, 0.0) for k in range(40)])
     peaks = []
-    for c in (cube, work / 'eq_gradient64.rsf'):
-        rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
-        check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
-        peaks.append(rss)
-    check('ttfield holds a float run\'s fields as float: its peak memory is below the double run\'s',
+    keep  = os.environ.get('OMP_NUM_THREADS')
+    try:
+        os.environ['OMP_NUM_THREADS'] = '1'
+        for c in (cube, work / 'eq_gradient64.rsf'):
+            rc, rss = peak_rss(build, 'ttfield', [f'stations={many}', 'r0=2'], c, work / 'eq_ttmem.rsf')
+            check(f'ttfield forty stations on {Path(c).name} runs', rc == 0, f'exit {rc}')
+            peaks.append(rss)
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    check('ttfield holds a float run\'s fields as float: on one thread its peak memory is below the double run\'s',
           peaks[1] - peaks[0] >= 0.5 * 4 * 40 * 41 ** 3, f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
@@ -12801,6 +13460,17 @@ def test_ftan(build, work):
         return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
 
     ref_curve_checks(work, 'ftan', ft_go, 0.3, 0.1, vb)
+    ## a point of ref= that is not finite is left out and counted, as
+    ## pickdisp leaves it (part of issue #358), where ftan refused the
+    ## reference: two bands about 1 Hz, between the three points, and
+    ## the curve above with a nan in its bin at 0.9 Hz
+    def ft_go2(rf):
+        p, g = ft_run(build, work, 'rn', vp, rp, f'ref={rf}', 'fmin=0.9', 'fmax=1.1', 'nf=2',
+                      'phi0=0', *win)
+        return p, (None if g is None else {k: g[k] for k in FT_KEYS + ('pairs',)})
+
+    ref_finite_checks(work, 'ftan', ft_go2, [0.8, 1.0, 1.2], [1150.0, 1080.0, 1070.0],
+                      0.3, 0.1, vb, 6)
     p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vp,
             out=work / 'ft_m.rsf')
     check('ftan F5 refuses a missing ref=',
@@ -13057,6 +13727,14 @@ def test_eikonal(build, work):
     ref_curve_checks(work, 'eikonal',
                      lambda rf: ek_run(build, work, 'rc', vp, rp, *base, f'ref={rf}',
                                        'stackr=300'), 1.3, 0.4, vb)
+    ## a point of ref= that is not finite is left out and counted, as
+    ## pickdisp leaves it (part of issue #358), where eikonal refused
+    ## the reference: E1's bands, 3.5 and 4.5 Hz, lie between the three
+    ## points, and the curve above takes a nan in its bin at 3.7 Hz
+    ref_finite_checks(work, 'eikonal',
+                      lambda rf: ek_run(build, work, 'rn', vp, rp, *base, f'ref={rf}',
+                                        'stackr=300'),
+                      [3.0, 4.0, 5.0], [1075.0, 1060.0, 1052.0], 1.3, 0.4, vb, 6)
 
     ## E6, float64 (issue #195): E1's volume, its jittered coordinates and a
     ## reference 1e-9 m/s off float32's, each as native_double, alone and
@@ -16492,6 +17170,8 @@ def main():
         test_same_file_python(build, work)
         test_same_file_param(build, work)
         test_same_file_side(build, work)
+        test_file_key(build, work)
+        test_file_key_tools(build, work)
         test_named_output_extra(build, work)
         test_math(build, work)
         test_dd_complex(build, work)

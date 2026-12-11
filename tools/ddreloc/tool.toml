@@ -123,11 +123,13 @@ refuses = true
 [[param]]
 name = "ttp"
 type = "string"
+file = "in"
 doc  = "the P travel-time fields ttfield wrote; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event"
 
 [[param]]
 name = "tts"
 type = "string"
+file = "in"
 doc  = "the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp="
 
 [[param]]
@@ -139,11 +141,13 @@ doc  = "S times as this times the P times, when there is no tts=; positive and f
 [[param]]
 name = "ground"
 type = "string"
+file = "in"
 doc  = "the velocity cube the fields were made from, for its ground surface; must be given"
 
 [[param]]
 name = "hypo"
 type = "string"
+file = "in"
 doc  = "the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields, or over a column of ground= with no ground, is left out, written as given and counted on stderr"
 
 [[param]]
@@ -262,14 +266,17 @@ doc  = "a bootstrap replicate: the picks drawn as hypoloc's boot= with the same 
 [[param]]
 name = "pairhypo"
 type = "string"
+file = "in"
 doc  = "an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap"
 
 [[param]]
 name = "pairs"
 type = "string"
+file = "in"
 doc  = "the rows as given in place of finding them: float or double, a table that does not decide the type, n1 = 2 (pick a, pick b, indices into the picks table), one row each; maxsep=, maxngh=, minlnk= and pairhypo= unused"
 
 [[param]]
 name = "pairsout"
 type = "string"
+file = "out"
 doc  = "where to write the rows used, found or given: float, double in a double run (then for any count of picks), n1 = 2 (pick a, pick b), the layout of pairs="

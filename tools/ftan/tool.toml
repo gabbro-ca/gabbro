@@ -164,12 +164,14 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
 name = "ref"
 type = "string"
-doc  = "the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given"
+file = "in"
+doc  = "the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given"
 
 [[param]]
 name = "block"
@@ -306,34 +308,41 @@ doc  = "the longest pair kept, metres"
 [[param]]
 name = "phaseout"
 type = "string"
+file = "out"
 doc  = "where to write the phase velocity, m/s: frequency by pair, zero where not measured"
 
 [[param]]
 name = "snrout"
 type = "string"
+file = "out"
 doc  = "where to write the signal-to-noise ratio of each measurement, the mean of the two gathers' where both measured: frequency by pair"
 
 [[param]]
 name = "asymout"
 type = "string"
+file = "out"
 doc  = "where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather"
 
 [[param]]
 name = "energyout"
 type = "string"
+file = "out"
 doc  = "where to write the window energy E+ + E- of every pair and band"
 
 [[param]]
 name = "margout"
 type = "string"
+file = "out"
 doc  = "where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair"
 
 [[param]]
 name = "nstkout"
 type = "string"
+file = "out"
 doc  = "where to write the traces stacked in each measurement, summed over the two gathers: float whatever the input, frequency by pair, zero where not measured"
 
 [[param]]
 name = "pairout"
 type = "string"
+file = "out"
 doc  = "where to write the pair geometry: n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs; double when the volume or recs= is, float when both are"

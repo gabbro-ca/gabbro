@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-06 00:50 MST
+Updated 2026-12-11 12:03 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -309,7 +309,7 @@ onset: float data only; complex data is not taken, and gbdd type=float would kee
 
 What we did not do, and a tool for our own use does not need: the
 header stamp (`scripts/stamp_headers.py`), `codegen.py --check`, the
-documentation gate, `make test`, a reference test, the smoke lines.
+documentation check, `make test`, a reference test, the smoke lines.
 All of them are what a merge asks for, listed further down. One of
 them is worth keeping because it is one line, the run of the examples
 the manual prints:
@@ -469,6 +469,39 @@ of its own and then checked without them is reported as stale.
 `scripts/stamp_headers.py --root` takes the same three flags for the
 files we write by hand in such a tree.
 
+One of these files is not ours alone. The registry holds the tables
+of our tools, and around them the universal options and the two
+lookups that `codegen.py` writes into every registry, which are
+gabbro's whichever tree they are written for. Its header states our
+holder and our license, so a second notice closes it, which says
+which part is gabbro's and that this part remains under Apache-2.0:
+
+<!-- run -->
+```sh
+sed -n '13,19p' mytools/src/cli/tools.c
+```
+
+<!-- output -->
+```text
+ *
+ * the universal options and the code around the tools' tables (the
+ * layout of the registry, gb_tool_find and gb_param_find) are from
+ * gabbro, written into every registry by its scripts/codegen.py,
+ * and are under gabbro's license whatever the lines above state:
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+```
+<!-- expect: gb_tool_find and gb_param_find) are from -->
+<!-- expect: SPDX-License-Identifier: Apache-2.0 -->
+
+The notice is written in the registry only, and only when the holder
+or the license is not the project's: where both are the project's,
+the header already states them for the whole file. Its last two lines
+are SPDX lines like the two of the header, so a program that reads
+the file finds both licenses and both holders, and a tree that is
+checked with `reuse lint` keeps `LICENSES/Apache-2.0.txt` beside the
+text of its own license.
+
 A tool whose name a tool of the checkout already has is refused
 (`sibling tool 'onset' collides with the core registry tool of the
 same name`), which is why `onset` left the tree first.
@@ -563,12 +596,15 @@ side file, read or written, is named by a string parameter.
 
 **A second output** is in `tools/eventmask` (manual:
 [eventmask](../tools/eventmask.md)), whose `maskout=` writes the mask
-it applied. Its `tool.toml` declares the parameter and nothing else:
+it applied. Its `tool.toml` declares the parameter, and says with
+`file = "out"` that it names a file the tool writes:
 
 ```toml
 [[param]]
 name = "maskout"
 type = "string"
+file = "out"
+file = "out"
 doc  = "where to write the masks: float, n1 = samples, n2 = windows"
 ```
 
@@ -602,8 +638,9 @@ main output when anything fails:
 ```
 
 The side file follows `pack=` and `GB_DATAPATH` as the main output
-does, and `gbcli_output_named` refuses a name that is also an input or
-the main output:
+does, and a name that is also an input or the main output is refused,
+by `gbcli_parse` from the `file` key and again by
+`gbcli_output_named`:
 
 <!-- run -->
 ```sh
@@ -631,7 +668,8 @@ eventmask: maskout='in.rsf' is also an input or the output; a tool cannot read a
 **A second input named by a parameter** is in `tools/pwd` (manual:
 [pwd](../tools/pwd.md)), whose `dip=` names a file of slopes. Its
 `tool.toml` declares it twice, as an input for the manual and as the
-string parameter the parser accepts:
+string parameter the parser accepts, which says with `file = "in"`
+that it names a file the tool reads:
 
 ```toml
 [[input]]
@@ -643,6 +681,8 @@ doc    = "grid slope in samples per trace, the input's exact shape and axes; or 
 [[param]]
 name = "dip"
 type = "string"
+file = "in"
+file = "in"
 default = "none"
 doc  = "a dip file: grid slope per sample, the input's exact shape and axes"
 ```
@@ -655,6 +695,20 @@ against the first input before reading it:
         df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
         if (df == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
 ```
+
+With `file = "in"` no call can name the dip file as its output and
+empty it while `pwd` reads it: the command line refuses the call as
+it does one whose output is its positional input. A python-backed
+tool gets the same from the table `scripts/codegen.py` writes for it
+(`python/gabbro/fileparams.py`), once its `main` hands
+`cliargs.parse_args` its name with `tool=`.
+
+With `file = "in"` no call can name the dip file as its output and
+empty it while `pwd` reads it: the command line refuses the call as
+it does one whose output is its positional input. A python-backed
+tool gets the same from the table `scripts/codegen.py` writes for it
+(`python/gabbro/fileparams.py`), once its `main` hands
+`cliargs.parse_args` its name with `tool=`.
 
 **A second input on the command line** is in `tools/correlate`
 (manual: [correlate](../tools/correlate.md)), called as `gbcorrelate
@@ -754,7 +808,7 @@ This is the size of the step, one line each:
   numpy"). The suite runs whole: `--build` is its only option.
 - **The smoke lines.** A few lines that can be checked by hand, in
   `src/cli/tests/tools_smoke.sh` (sect. 3).
-- **The documentation gate.** `scripts/check_docs.py` (sect. 3).
+- **The documentation check.** `scripts/check_docs.py` (sect. 3).
 - **The gates, run before pushing.** `make test WERROR=1`,
   `make check`, the policy scripts and `reuse lint` (sect. 4).
   `make check` also runs `make checkcite` and `make checkseam`, which

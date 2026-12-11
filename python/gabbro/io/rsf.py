@@ -63,6 +63,7 @@ INT64_MAX  = (1 << 63) - 1  # the C reader's int64_t; a shape past it is refused
 _INT       = re.compile(r'-?[0-9]+')
 _KEY_NAME  = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')   # a key as the grammar binds it
 _AXIS_KEY  = re.compile(r'n([1-9][0-9]*)')
+_AXIS_OWN  = re.compile(r'(n|d|o|label|unit)([1-9][0-9]*)')  # what an axis writes
 _EPOCH     = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
                         r'[0-9]{2})(?:\.([0-9]{1,9}))?Z')
 _EXTRA     = re.compile(r'coord_([A-Za-z0-9_]+?)')
@@ -822,6 +823,18 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     the call is refused; binary='beside' is the rare escape that puts
     `<path>@` next to the header, and says so.
 
+    axes holds the axes and keys the free keys of the header. the
+    sampling of an axis belongs in axes=, as `rsf.Axis(n, d, o)` with
+    its label and unit; a bare count there is an axis of d=1 and o=0.
+    an axis key given in keys= (`n<i>`, `d<i>` or `o<i>` of an axis of
+    the file, and `label<i>` or `unit<i>` where the axis sets its own)
+    is not written: the header has the line of axes= alone, and one
+    warning names each such key whose value is not the one written,
+    with both values. a `label<i>` or `unit<i>` in keys= of an axis
+    that has none is kept, though the axis is the better place for
+    it, and a key of an axis the file does not have (`d7` of a file of
+    two axes) is a free key.
+
     history is a prose line (or list of lines) written ahead of the
     keys, the "# tool version params < inputs" stamp of the C tools;
     prose parses as nothing, so a reader is unaffected.
@@ -923,6 +936,21 @@ class RsfWriter:
             if a.n <= 0:
                 raise RsfError(f'axis {i} has n={a.n}; every axis needs '
                                f'at least one sample')
+        ## an axis key in keys= is not written beside the one of axes=,
+        ## and the caller is told of each whose value was not the one
+        ## written (issue #441); a plain warning, as the reader gives
+        ## for a d<i> it could not read (#373): it is about a value of
+        ## the header, and filtering RsfLayoutWarning, which is about
+        ## where the binary goes, leaves it heard
+        lost = self._axis_keys()
+        if lost:
+            warnings.warn(f'{self.path}: keys= gives '
+                          + ', '.join(g for g, _w in lost)
+                          + ', but the keys of an axis come from axes=, '
+                          'so the header has '
+                          + ', '.join(w for _g, w in lost)
+                          + '; describe an axis in axes=, as '
+                          'rsf.Axis(n, d, o, label, unit)', stacklevel=3)
         if pack is not None and binary is not None:
             raise RsfError('pack= and binary= are one choice; pass one')
         if binary is not None and binary != 'beside':
@@ -1108,6 +1136,39 @@ class RsfWriter:
 
     def __setitem__(self, key, value):
         self._array[key] = value
+
+    def _axis_keys(self):
+        '''take out of .keys every key an axis of the file writes:
+        n<i>, d<i> and o<i>, and label<i> or unit<i> where the axis
+        sets its own (issue #441). returns, for each whose value is
+        not the one the axis writes, the line given and the line
+        written. a label<i> or unit<i> of an axis that has none, and a
+        key of an axis the file does not have, stay free keys.'''
+        lost = []
+        for k in list(self.keys):
+            m = _AXIS_OWN.fullmatch(str(k))
+            if not m or int(m.group(2)) > len(self.axes):
+                continue
+            own = getattr(self.axes[int(m.group(2)) - 1], m.group(1))
+            if own is None:
+                continue
+            v = self.keys.pop(k)
+            if m.group(1) in ('label', 'unit'):
+                same, wrote = str(v) == str(own), _quote(own)
+            else:
+                ## a number given as its text (a header that was read)
+                ## is the number; an integer is compared as one
+                try:
+                    num  = [float(x) if isinstance(x, str) else x
+                            for x in (v, own)]
+                    same = bool(num[0] == num[1])
+                except (TypeError, ValueError):
+                    same = False
+                wrote = _fmt(own)
+            if not same:
+                gave = _quote(v) if isinstance(v, str) else _fmt(v)
+                lost.append((f'{k}={gave}', f'{k}={wrote}'))
+        return lost
 
     def _write_header(self, target):
         target.write_text(self._header_text(), encoding='utf-8')

@@ -57,7 +57,7 @@ samples are converted.
 | `hdr=` | string | `-` | the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it |
 | `text=` | string | `-` | the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing |
 | `xtext=` | string | `-` | the extended textual records, 40 lines each: a dump destination when reading, a source when writing |
-| `bin=` | string | `-` | reading only: dump the binary reel header, by name, to this file |
+| `bin=` | string, file out | `-` | reading only: dump the binary reel header, by name, to this file |
 | `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key a SEG-Y read left on the cube, else 5 (IEEE, exact) for float and 2 for int; 1 (IBM) rounds a float32 no IBM word holds |
 | `endian=` | enum | `-` | reading segy: force big or little; unset, the rev 2 constant then the format code settle it |
 | `d1=` | float | `-` | reading segy: the sample interval in seconds, for a file that states none |

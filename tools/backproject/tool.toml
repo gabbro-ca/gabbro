@@ -99,6 +99,7 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
@@ -205,4 +206,5 @@ doc  = "1 is xcorr's lag convention, energy reaching the master later at positiv
 [[param]]
 name = "peakout"
 type = "string"
+file = "out"
 doc  = "where to write each map's peak: float, double for a double volume, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps"

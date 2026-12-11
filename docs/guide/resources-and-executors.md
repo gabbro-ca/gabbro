@@ -1,16 +1,12 @@
 # Resources and executors
 
-Updated 2026-12-05 22:53 MST
+Updated 2026-12-11 12:03 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
 SLURM as submitted jobs or as steps inside an allocation, and the
-verbs that report on a cluster run. Tutorial 3 walks through the
-cluster half with a real queue; this page is the reference for why it
-behaves as it does, and it says where the behaviour stops. The
-decisions behind it are ADR 0011 (submit and exit), ADR 0012 (srun
-and the reporting verbs), ADR 0018 (the thread count), and ADR 0020
-(the local budget).
+verbs that report on a cluster run, with where each stops. Tutorial 3
+walks through the cluster half with a real queue.
 
 To follow along, from the root of a built checkout:
 
@@ -22,10 +18,9 @@ export PYTHONPATH="$PWD/python"         # import gabbro, no install needed
 mkdir -p ~/gb-guide/resources && cd ~/gb-guide/resources
 ```
 
-The outputs below that involve SLURM come from the real one-node
-cluster of tutorial 3 (SLURM 23.11.4, with accounting); in ci the
-same blocks run against the stubbed scheduler of
-`tests/docs/run_tutorials.py`.
+The outputs below that involve SLURM come from a real one-node
+cluster (SLURM 23.11.4, with accounting); the project's checks run
+the same blocks against a stubbed scheduler.
 
 ## Resources
 
@@ -51,11 +46,10 @@ editing them rebuilds nothing (`docs/guide/rebuild-model.md`).
 ## The local budget
 
 `gb run` with the local executor runs tasks in a pool against a
-budget of cpus. By default the budget is the cpus this process may
-use less two, never under one; the two are the driver's, for planning
-and for hashing outputs as they are written (ADR 0019). The usable
-cpus are the smallest of the core count, the scheduler's affinity
-mask, the cgroup's cpuset, and `SLURM_CPUS_ON_NODE` when it is set:
+budget of cpus: the cpus this process may use less two, never under
+one (the two are the driver's). The usable cpus are the smallest of
+the core count, the scheduler's affinity mask, the cgroup's cpuset,
+and `SLURM_CPUS_ON_NODE` when it is set:
 
 <!-- run -->
 ```sh
@@ -69,54 +63,27 @@ print(node_cpus(), local_budget())"
 4 2
 ```
 
-`gb run` says which budget it took and where it came from on its first
-line, and `--jobs N` replaces it. A task takes its `Resources.cpus` of
-the budget, a task wider than the budget runs alone, and
-`Resources(cpus=0)` takes all of it: it starts only when nothing else
-runs, and nothing starts beside it (ADR 0020; `tests/flow/test_resources.py`
-holds the pool to these rules). That is for a tool that scales across
-the node, and for the tail of a run.
+`gb run` says which budget it took on its first line, and `--jobs N`
+replaces it. A task takes its `Resources.cpus` of the budget, a task
+wider than the budget runs alone, and `Resources(cpus=0)` takes all
+of it: it starts only when nothing else runs, and nothing starts
+beside it.
 
-The same probe bounds the budget inside a SLURM job or step, where
-`SLURM_CPUS_ON_NODE` is set. It does not under `salloc` running a
-command directly: on a site configured as ours, that command runs on
-the host we submitted from, where the variable is not set, so the
-budget is that host's:
-
-<!-- run -->
-```sh
-salloc -n1 -c2 --time=00:05:00 python3 -c "
-from gabbro.flow import node_cpus, local_budget
-print('salloc', node_cpus(), local_budget())"
-salloc -n1 -c2 --time=00:05:00 srun python3 -c "
-from gabbro.flow import node_cpus, local_budget
-print('step  ', node_cpus(), local_budget())"
-```
-
-<!-- output -->
-```text
-salloc: Granted job allocation 96
-salloc 4 2
-salloc: Relinquishing job allocation 96
-salloc: Granted job allocation 97
-step   2 1
-salloc: Relinquishing job allocation 97
-```
-<!-- expect: step   2 1 -->
-
-So a local run belongs inside the allocation's step or batch job, or
-it should say `--jobs`; the srun executor below is the form built for
-running inside an allocation.
+On a shared machine, a login node say, we give `--jobs`, or the run
+takes all but two of its cpus. Inside a SLURM job or step
+`SLURM_CPUS_ON_NODE` bounds the budget, but a command `salloc` runs
+directly may run on the host we submitted from, where the variable is
+not set; a local run belongs inside the allocation's step or batch
+job, and the srun executor below is built for that.
 
 ## The thread count follows cpus
 
 The engine sets `OMP_NUM_THREADS` for every process a task runs to
 its `Resources.cpus`, over whatever the shell had, and to the whole
-budget for `cpus=0` (ADR 0018). The threaded tools use it, and each
-is held to the same output bytes at any thread count, which is why
-the count may stay out of the key. We register a stand-in tool, a
-shell script that writes the count it was given into its output
-(breaking that contract on purpose, to show the number):
+budget for `cpus=0`. The threaded tools write the same bytes at any
+count. We show the number with a program that is not a gabbro tool, a
+shell script registered with `f.tool` that writes the count it was
+given into its output:
 
 <!-- run -->
 ```sh
@@ -247,16 +214,14 @@ ok    wait
 ## SLURM, submit and exit
 
 `gb run --executor slurm` plans, writes one job script per task that
-needs rebuilding under `.gabbro/slurm/`, submits each with `sbatch
---parsable` and `--dependency=afterok` on its producers' jobs, records
-the ids in `.gabbro/slurm_jobs.json`, and exits (ADR 0011). Each job
-runs a worker that executes one task against a private cache, writes
-the output and its sidecar, and drops a completion record in
-`.gabbro/pending/`; the next `gb plan`, `gb why`, or `gb run`
-re-verifies each record by hashing the output and folds it into the
-cache. Logs go to `.gabbro/logs/<task>/`, never the flow directory.
-`Resources` become `#SBATCH` lines, and what a task states rides the
-`sbatch` command line as well (below):
+needs rebuilding under `.gabbro/slurm/`, submits each with
+`--dependency=afterok` on its producers' jobs, records the ids in
+`.gabbro/slurm_jobs.json`, and exits. Each job runs one task, writes
+the output and its sidecar, and leaves a completion record in
+`.gabbro/pending/`; the next `gb plan`, `gb why`, or `gb run` checks
+each record against its output and takes it into the cache. Logs go
+to `.gabbro/logs/<task>/`, never the flow directory. `Resources`
+become `#SBATCH` lines:
 
 | `Resources` | job script |
 |---|---|
@@ -320,65 +285,27 @@ by field from the defaults, so `smooth`, which gave only `cpus=0`,
 asked for the default 4G and one hour rather than the flow's 500M and
 ten minutes.
 
-Partition and account are properties of a site, so `docs/getting-started.md`
-sets them once per shell with `SBATCH_PARTITION` and `SBATCH_ACCOUNT`.
-Where both that variable and a `Resources.partition` are set, the
-`Resources` value wins. `sbatch` takes its command line over its input
-environment variables, and those over the script's `#SBATCH` lines, so
-`gb` passes every value a task's `Resources` states on the `sbatch`
-command line as well as in the script, and leaves a value the task did
-not state (a default: `smooth`'s memory and time above) to the
-`#SBATCH` line alone, which the variable overrides. On the cluster
-above, with a second partition `other`, a task declaring
-`Resources(partition='other')` and submitted with `SBATCH_PARTITION=ci`
-exported ran in `other`:
-
-<!-- file: part.py -->
-```python
-from gabbro import tools as T
-from gabbro.flow import Resources
-
-
-def build(f):
-    f.run('part.rsf', pipeline=[T.spike(n1=10)],
-          resources=Resources(partition='other'))
-```
-
-<!-- run -->
-```sh
-SBATCH_PARTITION=ci gb run --executor slurm -f part.py
-id=$(python3 -c "import json; print(
-    json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
-while squeue -h -j "$id" 2>/dev/null | grep -q .; do sleep 2; done
-sacct -X -n -P -o JobID,JobName,Partition -j "$id"
-```
-
-<!-- output -->
-```text
-submitted 1 job(s): part=191
-logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
-191|gb:part|other
-```
-<!-- expect: submitted 1 job(s): part= -->
-
-(The stubbed scheduler ci runs this page against has no partitions;
-there the last line is its own ledger's.)
+Partition and account are properties of a site, so
+`docs/getting-started.md` sets them once per shell with
+`SBATCH_PARTITION` and `SBATCH_ACCOUNT`. A value a task's `Resources`
+states wins over such a variable, since `gb` passes it on the `sbatch`
+command line; a value the task leaves at its default is written only
+as an `#SBATCH` line, which the variable overrides.
 
 `f.map` groups go out as one `sbatch --array` per group, cut at the
-site's `MaxArraySize` (read from `scontrol show config`); `--throttle
-K` adds `%K`, at most K elements running at once; the array waits on
-all its producers with one `afterok`. Running `gb run --executor
-slurm` again while jobs are still queued submits only what is neither
-done nor queued, and says which it left alone:
+site's `MaxArraySize`; `--throttle K` lets at most K elements run at
+once. Running `gb run --executor slurm` again while jobs are still
+queued submits only what is neither done nor queued, and says which
+it left alone (from a flow of one slow task; not a block the runner
+repeats):
 
 ```text
 1 task(s) still queued or running, not resubmitted: slow=36
 nothing new to submit
 ```
 
-(that from a flow of one slow task on the cluster above; it is not a
-block the runner repeats). Tutorial 3 shows arrays, the throttle, a
-cancel, and a resume on a real queue.
+Tutorial 3 shows arrays, the throttle, a cancel, and a resume on a
+real queue.
 
 ## SLURM, srun steps inside an allocation
 
@@ -387,10 +314,9 @@ or an `sbatch` script that runs `gb run`), keeps the driver alive, and
 starts each task as a step, `srun --exclusive -n1 -N1 -c<cpus>`, with
 the local pool's scheduling against the allocation's cpus
 (`SLURM_JOB_CPUS_PER_NODE`, or `--jobs`). The driver records every
-result itself, so there are no pending records to absorb, and there is
-no queue wait between tasks. Memory, time, partition and account are
-the allocation's, not a step's, and are not passed. Outside an
-allocation it refuses:
+result itself, and there is no queue wait between tasks. Memory,
+time, partition and account are the allocation's, not a step's, and
+are not passed. Outside an allocation it refuses:
 
 <!-- run: refuses -->
 ```sh
@@ -403,10 +329,9 @@ error: not inside a slurm allocation; run under salloc, or sbatch a script that 
 ```
 <!-- expect: not inside a slurm allocation -->
 
-The two executors are opposites on purpose: under `sbatch` the driver
-may die and nothing is lost; under `srun` the steps are the driver's
-children, so it must stay up. Long work suits the first, many short
-tasks the second.
+Under `sbatch` the driver may die and nothing is lost; under `srun`
+the steps are the driver's children, so it must stay up. Long work
+suits the first, many short tasks the second.
 
 ## A pipeline of your own inside a SLURM job
 
@@ -452,73 +377,50 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash pipeline.sh
 
 ## Reporting: status, cancel, resources suggest
 
-**`gb status`** answers per task, trusting the cache before the queue
-(ADR 0012). A task the plan would not run is `done`, whatever the
-queue says; only for the rest does it read `squeue` (for our user) and
-`sacct` (for the history), giving `running`, `pending` (with SLURM's
-reason), `failed` (with the exit and the log directory), `unverified`
-(SLURM says completed, but no verified result exists: the output is
-missing or is not the one the job recorded, and the task runs again
-at the next `gb run`; on an NFS home a result asked for in the first
-seconds after its job ends reads this way too, tutorial 3),
-`unknown` (neither the queue nor the accounting knows it),
-or `stale` (no job of it was submitted, with the reason `gb plan`
-gives for running it, such as `output wind.rsf is missing`; in a flow
-that has submitted jobs before, the reason follows `not submitted;`).
+**`gb status`** answers per task. A task the plan would not run is
+`done`; for the rest it reads `squeue` (for the user in `USER` or
+`LOGNAME`) and `sacct`:
+
+| state | meaning |
+|---|---|
+| `running`, `pending` | in the queue (`pending` with SLURM's reason) |
+| `failed` | with the exit and the log directory; for a task that failed in a local run, `in the run of <time>: <error>` |
+| `unverified` | SLURM says completed, but no verified result exists: the output is missing or is not the one the job recorded, and the task runs again at the next `gb run`. On an NFS home a result asked for in the first seconds after its job ends reads this way too (tutorial 3) |
+| `unknown` | neither the queue nor the accounting knows it |
+| `stale` | no job of it was submitted, with the reason `gb plan` gives for running it (`output wind.rsf is missing`; after `not submitted;` in a flow that has submitted jobs before) |
+
 A flow run only in the local pool has no job ids, so every task it
 would run reads `stale` with its reason. A task that failed in a local
 run (the pool, or srun steps) has no job and no log directory: the
 engine keeps its error, with the time, in `.gabbro/failed.json` until
 the task next succeeds or its key moves, and `gb status` shows it
-`failed`, `in the run of <time>: <error>`, while a task the run never
-started stays `stale`. For a task with no earlier result, `gb why` and
-`gb plan` give that error as the reason it runs again, and `gb run`
-names every task that failed, the first in full and each other by its
-first line. Where the site keeps accounting it also writes each
-finished job's peak memory into its sidecar as `max_rss_mb`, and
-`--json` prints the rows as data. It reads the
-queue for the user named in `USER` (or `LOGNAME`), and in a shell
-with neither set for the process's own user; a job the accounting
-does not know yet reads as `unknown`. The elements of an array
-removed while waiting come back from `sacct` as one compressed row
-(`66_[0,2-3%2]`), which `gb status` expands into its elements, so
-they read as cancelled; an element `gb cancel` removed itself may have
-no row at all and reads `unknown`, as tutorial 3 shows.
+`failed`, while a task the run never started stays `stale`. For a
+task with no earlier result, `gb why` and `gb plan` give that error as
+the reason it runs again, and `gb run` names every task that failed,
+the first in full and each other by its first line.
+
+Where the site keeps accounting, `gb status` also writes each
+finished job's peak memory into its sidecar as `max_rss_mb`
+(`docs/guide/provenance.md`), and `--json` prints the rows as data.
+The elements of an array removed while waiting read as cancelled; an
+element `gb cancel` removed itself may have no accounting row and
+reads `unknown`, as tutorial 3 shows.
 
 **`gb cancel`** without targets cancels the newest job of every task,
-an array as one id; on the cluster above, four recordings, the array
-of four that filtered them, and their mean printed `cancelled 6 job(s): 90 91 92 93 94
-95`. With `--targets`, it cancels those tasks' jobs and every job
-downstream of them, which could never start. It asks the queue first
+an array as one id. With `--targets`, it cancels those tasks' jobs
+and every job downstream of them, which could never start. It asks the queue first
 and cancels only the jobs it still holds, pending, running and the
 like; a job that has ended is named on a line of its own, `already
 ended, not cancelled: ...`, and when every one has ended it prints
 `nothing to cancel; every job has ended: ...` and cancels nothing.
 
 **`gb resources suggest`** reads the sidecars and prints `sbatch`
-values per task, or per mapped group sized by its widest and longest
+values per task, or per mapped group by its widest and longest
 element: memory a quarter over the peak, rounded up to 64M (whole G
 above 4G), and time half again the longest wall time, rounded up to a
-minute, never under five. It prints and edits nothing. The two rules,
-at a few sizes:
-
-<!-- run -->
-```sh
-python3 -c "
-from gabbro.flow.slurm import suggest_mem, suggest_time
-print([suggest_mem(mb) for mb in (3.5, 1000, 5000)])
-print([suggest_time(s) for s in (10, 1000, 7200)])"
-```
-
-<!-- expect -->
-```text
-['64M', '1280M', '7G']
-['00:05:00', '00:25:00', '03:00:00']
-```
-
-The peaks come from `sacct`'s sampling, so a job shorter than the
-site's sampling interval under-reports, which the floors absorb; the
-suggestion is advice, never a key.
+minute, never under five. It prints and edits nothing. The peaks come
+from `sacct`'s sampling, so a job shorter than the site's sampling
+interval under-reports, which the floors absorb.
 
 ## Where a task's output goes
 
@@ -581,15 +483,11 @@ together.
 ## Limits
 
 - A pipeline is one shell pipe inside one job or step; it cannot span
-  nodes (PLAN sect. 6.5).
+  nodes.
 - A step carries no memory limit of its own; a task that outgrows the
   allocation's share is the allocation's problem.
-- Under `sbatch` there is no early cutoff between jobs: a job runs its
-  task even when its producer rebuilt to identical bytes, since its
-  private cache cannot see prior results (ADR 0011). Local and srun
-  runs do spare the consumer. On the cluster above, with an input
-  edited in a sample `window` drops, the sbatch run ran both jobs and
-  the srun and local runs each printed `1 task(s) ran ... 1 up to
-  date`.
+- Under `sbatch` a job runs its task even when its producer rebuilt to
+  identical bytes, since a job's private cache cannot see earlier
+  results; local and srun runs do spare the consumer.
 - The flow directory and its inputs must be visible from the compute
   nodes, since each job imports the flow file there.

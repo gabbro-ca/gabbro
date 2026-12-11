@@ -75,11 +75,13 @@ refuses = true
 [[param]]
 name = "top"
 type = "string"
+file = "in"
 doc  = "jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given"
 
 [[param]]
 name = "dem"
 type = "string"
+file = "in"
 doc  = "the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given"
 
 [[param]]
@@ -170,9 +172,11 @@ doc     = "the spline of the natural log of the field (a positive field)"
 [[param]]
 name = "fillout"
 type = "string"
+file = "out"
 doc  = "where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty"
 
 [[param]]
 name = "surfout"
 type = "string"
+file = "out"
 doc  = "where to write the ground the columns hang from, metres"

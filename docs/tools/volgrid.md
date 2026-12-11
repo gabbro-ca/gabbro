@@ -46,8 +46,8 @@ numpy only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `top=` | string | `-` | jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given |
-| `dem=` | string | `-` | the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given |
+| `top=` | string, file in | `-` | jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given |
+| `dem=` | string, file in | `-` | the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given |
 | `x0=` | float | `-` | the first grid node's x, metres; must be given |
 | `y0=` | float | `-` | the first grid node's y, metres; must be given |
 | `dx=` | float | `-` | the grid step in x and y, metres; must be given |
@@ -63,8 +63,8 @@ numpy only.
 | `rawrbf=` | float | 0.05 | hang=cells: the smoothing of the spline of the cells' surface less the DEM |
 | `hang=` | string | cells | cells: the DEM corrected to the cells' surfaces; dem: the DEM itself |
 | `log=` | bool | y | the spline of the natural log of the field (a positive field) |
-| `fillout=` | string | `-` | where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty |
-| `surfout=` | string | `-` | where to write the ground the columns hang from, metres |
+| `fillout=` | string, file out | `-` | where to write the fill class of the nodes: 1 a cell's node, 2 interpolated, 0 empty |
+| `surfout=` | string, file out | `-` | where to write the ground the columns hang from, metres |
 
 ## Examples
 

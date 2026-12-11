@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-06 07:02 MST
+Updated 2026-12-06 23:19 MST
 
 **Change of 2026-12-06 01:36 MST, issue #70, ruled by the maintainer on
 2026-12-03: `nfac=`, a floor in units of the panel's noise floor.**
@@ -594,7 +594,7 @@ maintainers are the authors of the usage papers.
   that is picked and plotted in velocity. Harmonising them would
   make one of the two worse.
 - **D6, record the convention in the output header. Suggested
-  2026-09-24; ruled 2026-12-03: adopted, for 1.1.** Conventions
+  2026-09-24; ruled 2026-12-03: adopted, for 0.2.0.** Conventions
   that live only in a description are conventions a downstream
   consumer can misread in silence, and this project has already
   paid for one: the WA DNR comparison found the reference naming
@@ -620,12 +620,15 @@ maintainers are the authors of the usage papers.
   reference, and for ZZ that difference does not show.
 
   **Ruled 2026-12-03 14:56 MST, the maintainer (issue #69): adopted, for
-  1.1.** A tool whose output depends on a directional convention
+  0.2.0.** A tool whose output depends on a directional convention
   writes it into the header as a key. The key names, the tools that
   carry them and what a consumer does with an older file that lacks
   the key are fixed in the pull request that adds them. A new key is
   a minor by `docs/versioning.md` sect. 3, so nothing changes in
-  1.0.0 and nothing written against 1.0.0 breaks.
+  0.1.0 and nothing written against 0.1.0 breaks. (Renumbered
+  2026-12-06 23:19 MST: the ruling named the releases 1.0.0 and 1.1;
+  by the ruling of 2026-12-06 they are 0.1.0 and 0.2.0,
+  `docs/versioning.md` sect. 8.)
 
 - **D7, `qmin=` is a fraction of the panel maximum, not a
   coherence. Raised 2026-09-25; ruled 2026-12-03: `qmin=` stays, and

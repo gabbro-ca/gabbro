@@ -86,7 +86,8 @@ def generated_paths():
     ## the project name is the core's, whichever tree is checked
     with open(H.repo_root / 'meta/project.toml', 'rb') as fp:
         pkg = tomllib.load(fp)['project']['name']
-    return GENERATED | {f'python/{pkg}/tools/__init__.py'}
+    return GENERATED | {f'python/{pkg}/tools/__init__.py',
+                        f'python/{pkg}/fileparams.py'}
 
 
 def is_skipped(rel):

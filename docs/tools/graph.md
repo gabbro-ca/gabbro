@@ -31,7 +31,7 @@ opens a window.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `out=` | string | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
+| `out=` | string, file out | `-` | the picture file; the extension picks the format (.png, .pdf, .svg) |
 | `title=` | string | `-` | a title over the axes |
 | `width=` | float | 6 | figure width in inches |
 | `height=` | float | 6 | figure height in inches |

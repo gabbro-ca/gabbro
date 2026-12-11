@@ -195,6 +195,7 @@ doc     = "kernel (the propagator of surfwave.py) or fe (the fundamental by fini
 [[param]]
 name = "kernelout"
 type = "string"
+file = "out"
 doc  = "where to write d ln v / d ln p of each layer's Vp, Vs and density (n1 = 3, n2 = layers, then frequency and the columns): variational under solver=fe, forward differences of fdstep= otherwise"
 
 [[param]]

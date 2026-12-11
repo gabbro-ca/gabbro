@@ -25,7 +25,7 @@ here made `from gabbro import flow` pull in numpy anyway, which the
 first real run of the flow ci job, which installs nothing, found
 immediately.
 '''
-__version__ = '1.0.0'       # the one place; pyproject.toml reads it
+__version__ = '0.1.0'       # the one place; pyproject.toml reads it
 
 _IO_NAMES = ('Axis', 'RsfError', 'create', 'open')
 

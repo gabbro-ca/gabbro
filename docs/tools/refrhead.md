@@ -79,7 +79,7 @@ tables and do not decide the type.
 | `tmin=` | float | 0.5 | the earliest lag an envelope is searched at, s |
 | `tallow=` | float | 1.5 | the envelope is searched to r/vlo plus this, s |
 | `side=` | enum | pos | pos the causal lags, neg the acausal lags reversed |
-| `fold=` | string | `-` | pairs per offset bin: n1 = offsets; without it every bin is kept |
+| `fold=` | string, file in | `-` | pairs per offset bin: n1 = offsets; without it every bin is kept |
 | `minfold=` | float | 3 | the pairs a bin needs |
 | `fktaper=` | float | 0.15 | the f-k window's edge width, a fraction of the slowness |
 | `cmin=` | float | 500 | the slowest slant-stack velocity, m/s |
@@ -89,12 +89,12 @@ tables and do not decide the type.
 | `nbootc=` | int | 50 | bootstrap draws of the slant stack, on 301 velocities |
 | `seed=` | int | 0 | the bootstrap generator's seed |
 | `shift=` | float | 0.1 | the shift gate's fraction |
-| `column=` | string | `-` | the overburden for the depth: n1 = 2 (thickness m, velocity m/s), n2 = layers, the last continued |
+| `column=` | string, file in | `-` | the overburden for the depth: n1 = 2 (thickness m, velocity m/s), n2 = layers, the last continued |
 | `vfac=` | float | 1 | the column's velocities are multiplied by this (1.8 for a P refractor under a Vs column) |
-| `split=` | string | `-` | two gathers of independent halves of the virtual sources on axis 3, the gather's axes below |
-| `splitfold=` | string | `-` | their folds: n1 = offsets, n2 = 2 |
-| `stackout=` | string | `-` | where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s |
-| `beamout=` | string | `-` | where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz |
+| `split=` | string, file in | `-` | two gathers of independent halves of the virtual sources on axis 3, the gather's axes below |
+| `splitfold=` | string, file in | `-` | their folds: n1 = offsets, n2 = 2 |
+| `stackout=` | string, file out | `-` | where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s |
+| `beamout=` | string, file out | `-` | where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz |
 
 ## Examples
 

@@ -95,6 +95,7 @@ refuses = true
 [[param]]
 name = "recs"
 type = "string"
+file = "in"
 doc  = "station coordinates: real, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given"
 
 [[param]]
@@ -179,9 +180,11 @@ doc  = "y of the reference point, metres, with refx="
 [[param]]
 name = "vout"
 type = "string"
+file = "out"
 doc  = "where to write each node's best velocity times its sign, the map's axes"
 
 [[param]]
 name = "bestout"
 type = "string"
+file = "out"
 doc  = "where to write the best fit: float, double for a double table, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted)"

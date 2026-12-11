@@ -131,11 +131,13 @@ refuses = true
 [[param]]
 name = "ttp"
 type = "string"
+file = "in"
 doc  = "the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event"
 
 [[param]]
 name = "tts"
 type = "string"
+file = "in"
 doc  = "the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp="
 
 [[param]]
@@ -147,11 +149,13 @@ doc  = "S times as this times the P times, when there is no tts=; positive and f
 [[param]]
 name = "ground"
 type = "string"
+file = "in"
 doc  = "the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there"
 
 [[param]]
 name = "hypo"
 type = "string"
+file = "in"
 doc  = "the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given"
 
 [[param]]
@@ -229,6 +233,7 @@ doc     = "a node of ground= whose velocity is at most this, or not finite, is a
 [[param]]
 name = "residout"
 type = "string"
+file = "out"
 doc  = "where to write each pick's residual at its event's kept solution, s: n1 = picks"
 
 [[param]]

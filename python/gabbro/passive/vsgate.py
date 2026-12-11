@@ -157,7 +157,7 @@ def run(v, *, ref=None, top=None, reftop=None, sens=None, floor=None, at=AT, tol
 
 def main(argv):
     try:
-        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__)
+        opt, pos = cliargs.parse_args(argv, fail=sg.Tool(PROG, {}).fail, doc=__doc__, tool=PROG)
         t     = sg.Tool(PROG, opt)
         pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []

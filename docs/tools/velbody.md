@@ -49,8 +49,8 @@ float; a named file. stderr counts the cells touched. numpy only.
 | `fac=` | float | none | op=scale: the factor, above 0; must be given |
 | `amin=` | float | no limit | op=scale: the least coordinate scaled |
 | `amax=` | float | no limit | op=scale: the greatest coordinate scaled |
-| `coord=` | string | `-` | op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test, instead of axis 3's |
-| `col=` | string | `-` | op=column: the column, float, n1 = the field's slices |
+| `coord=` | string, file in | `-` | op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test, instead of axis 3's |
+| `col=` | string, file in | `-` | op=column: the column, float, n1 = the field's slices |
 
 ## Examples
 

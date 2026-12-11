@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-06 05:29 MST
+Updated 2026-12-06 14:58 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -143,10 +143,28 @@ verified black-box during development.
   before zero is refused.
 
 - **`inmo` shares `nmo`'s velocity grammar exactly** and inverts
-  the moveout map on the trace's own grid; a velocity whose moveout
-  is non-monotone at some offset is refused (no inverse exists)
-  rather than folded, and nmo then inmo is close, not bit-exact,
-  since both directions interpolate.
+  the moveout map on the trace's own grid; nmo then inmo is close,
+  not bit-exact, since both directions interpolate. A velocity that
+  rises from zero time makes the map
+  $t(t_0) = \sqrt{t_0^2 + x^2 / v(t_0)^2}$ fall before it rises, at
+  each offset past a small one. The map is then inverted from its
+  turn on (the last sample of its minimum), and the input samples
+  before the turn, the folded corner, are zeroed and counted: one
+  line on stderr gives their number, the offsets that fold, and the
+  zero-offset time the fold reaches at its deepest. That corner is
+  the far, shallow one that `nmo str=` usually mutes, so a gather
+  that `nmo` corrected with a `vel=` is put back with it from each
+  offset's earliest moveout time on. A map that rises everywhere is
+  inverted as before, with nothing on stderr. A map that turns back
+  once more past its minimum is refused, the offset and the time in
+  the message: that branch has no inverse either.
+  *Amended 2026-12-06 13:45 MST (issue #259, ruled 2026-12-06 about
+  12:45 MST): the fold at the start of the map is zeroed and
+  counted. Before, a velocity whose moveout is non-monotone at any
+  offset was refused "rather than folded", which took every
+  velocity that rises from zero time. Zeroing the corner is a mute,
+  not a fold: each output time still reads one input time, and no
+  two input times are summed into it.*
 
 - **`velan` writes semblance and nothing else**: Neidell and
   Taner's ratio over a `rect=` window with agc's clipped edges, a
@@ -260,10 +278,16 @@ on both sides is left out, unless its meaning differs.
   header gets the value in positional form (`d1=0.001`).
 - **An output that is also an input is refused**, by every tool and by
   the flow engine at declaration, before anything is opened or
-  truncated; a file a parameter names is an input too where the
-  tool's manual lists it among the inputs (`nmo vel=`, `pwd dip=`, a
-  file `math` binds to a name), and a side output a parameter names
-  (`trendout=`, `residout=`) may be neither an input nor the output.
+  truncated; a file a parameter names is an input too (the manual
+  marks the parameter `file in`: `nmo vel=`, `eikonal recs=`,
+  `velbody coord=`; or `math` binds it to a name), and a
+  side output a parameter names, marked `file out` (`trendout=`,
+  `residout=`), may be neither an input nor the output, nor the file
+  of another side output of the call. Three parameters of `convert`
+  are read by one direction of a conversion and written by the
+  other, and are marked neither: `hdr=`, which `convert` holds to a
+  rule of its own, and `text=` and `xtext=`, which it does not
+  compare.
 
 - **`put` never resizes**: the axes it writes must multiply to the
   element count the binary holds, and the keys that describe the

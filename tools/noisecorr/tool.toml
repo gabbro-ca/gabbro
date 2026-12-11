@@ -93,6 +93,7 @@ refuses = true
 [[param]]
 name = "srcs"
 type = "string"
+file = "in"
 doc  = "the target table membrane was given: float, n1 >= 3 (x, y, group), n2 = the input's targets; must be given"
 
 [[param]]

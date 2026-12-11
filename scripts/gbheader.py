@@ -40,7 +40,10 @@ project's, for the checkout and for its sibling repositories (ADR
 --institution, --holder and --license of scripts/codegen.py and
 scripts/stamp_headers.py reach (issue #308, ruled 2026-12-05); a tree
 with no institution names none, and its "Written by" line goes from
-the author to the month.
+the author to the month. Where a file generated for such a tree still
+holds text of the project's, the registry above all, a second notice
+after the header says which part, and that it stays the project's
+under the project's licence (core_notice(), ruled 2026-12-06).
 '''
 import datetime
 import os
@@ -352,6 +355,37 @@ def body_lines(purpose, written, updated, provenance, extra=(),
     ## REUSE-IgnoreEnd
     out += list(extra)
     return out
+
+
+def core_notice(part, source):
+    '''the second notice of a file generated for a tree that states a
+    holder or a licence of its own (set_owner), when part of the file
+    is the project's own text: that part stays the project's, under
+    the project's licence, whatever the tree's header states (ruled
+    2026-12-06). they are spdx lines, so a tool that reads the file
+    finds both licences and both holders.
+
+    Args:
+        part   (tuple): the lines that say which part, the last one
+                        ending with a colon
+        source  (Path): the project's file that writes the part, whose
+                        header gives the year of the copyright
+
+    Returns:
+        tuple: the lines to pass as a header's extra, after a blank
+               one; empty when the header already states the
+               project's holder and licence, as in the checkout and
+               its siblings
+    '''
+    if (_holder, _license) == (HOLDER, LICENSE):
+        return ()
+    stated = stated_months(source)
+    year   = stated[0].split()[-1] + ' ' if stated else ''
+    ## REUSE-IgnoreStart
+    spdx   = (f'SPDX-License-Identifier: {LICENSE}',
+              f'SPDX-FileCopyrightText: {year}{HOLDER}')
+    ## REUSE-IgnoreEnd
+    return ('', *part, *spdx)
 
 
 def render(lines, style):

@@ -89,8 +89,8 @@ data only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `start=` | string | `-` | the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given unless startrule=powerlaw |
-| `cells=` | string | `-` | the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells; without it the array rows are one column |
+| `start=` | string, file in | `-` | the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given unless startrule=powerlaw |
+| `cells=` | string, file in | `-` | the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells; without it the array rows are one column |
 | `th=` | string | 30,40,50,60,80,100,120,150,180,220,250,270,300,350,400,400 | the upper layers' thicknesses, metres, separated by commas |
 | `thdeep=` | float | 400 | the thickness of the layers below them, metres |
 | `ndeep=` | int | 5 | how many such layers |
@@ -152,23 +152,23 @@ data only.
 | `gardb=` | float | 0.25 | Gardner's exponent |
 | `dc=` | float | 0.005 | the relative step of the kernel's root scan, as rayleigh's |
 | `quiet=` | bool | n | leave out the lines per iteration, per rung and per pick |
-| `kappaout=` | string | `-` | where to write Vp/Vs, the volume's axes |
-| `sdout=` | string | `-` | where to write the posterior standard deviation of ln Vs, the volume's axes |
-| `sdkout=` | string | `-` | where to write the posterior standard deviation of ln Vp/Vs, the volume's axes |
-| `sdbjout=` | string | `-` | where to write the block-Jacobi standard deviation of ln Vs, the volume's axes |
-| `sensout=` | string | `-` | where to write the sensitivity of Vs, the volume's axes |
-| `senskout=` | string | `-` | where to write the sensitivity of Vp/Vs, the volume's axes; zero under vpfix=, as sdkout= is, since Vp/Vs then has no unknown of its own |
-| `topout=` | string | `-` | where to write each layer top's elevation, metres, the volume's axes |
-| `predout=` | string | `-` | where to write the prediction and the residual of every input row: n1 = 2, n2 = rows |
-| `compout=` | string | `-` | companion=y: where to write the companion's Vs, the volume's axes; companion=y runs the companion whether or not this is named |
-| `ladderout=` | string | `-` | where to write the ladder: n1 = 6 (betalat, betaver, rms, lateral and vertical roughness, iterations), n2 = rungs |
-| `ckpt=` | string | `-` | a directory for every rung's model (ln Vs and ln Vp/Vs per cell), written as each rung ends |
+| `kappaout=` | string, file out | `-` | where to write Vp/Vs, the volume's axes |
+| `sdout=` | string, file out | `-` | where to write the posterior standard deviation of ln Vs, the volume's axes |
+| `sdkout=` | string, file out | `-` | where to write the posterior standard deviation of ln Vp/Vs, the volume's axes |
+| `sdbjout=` | string, file out | `-` | where to write the block-Jacobi standard deviation of ln Vs, the volume's axes |
+| `sensout=` | string, file out | `-` | where to write the sensitivity of Vs, the volume's axes |
+| `senskout=` | string, file out | `-` | where to write the sensitivity of Vp/Vs, the volume's axes; zero under vpfix=, as sdkout= is, since Vp/Vs then has no unknown of its own |
+| `topout=` | string, file out | `-` | where to write each layer top's elevation, metres, the volume's axes |
+| `predout=` | string, file out | `-` | where to write the prediction and the residual of every input row: n1 = 2, n2 = rows |
+| `compout=` | string, file out | `-` | companion=y: where to write the companion's Vs, the volume's axes; companion=y runs the companion whether or not this is named |
+| `ladderout=` | string, file out | `-` | where to write the ladder: n1 = 6 (betalat, betaver, rms, lateral and vertical roughness, iterations), n2 = rungs |
+| `ckpt=` | string, file out | `-` | a directory for every rung's model (ln Vs and ln Vp/Vs per cell), written as each rung ends |
 | `polish=` | int | 0 | the pick carried on at its weights for up to this many more iterations, tolcost= off (0: none; the ladder only) |
-| `init=` | string | `-` | the model to start from, at betalat= and betaver=: a rung of ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a run's Vs cube (with initk=) |
-| `initk=` | string | `-` | init= a Vs cube: its Vp/Vs cube, the same axes |
-| `funcs=` | string | `-` | linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side +1 or -1), n2 = rows; each the mean over its elevations of the plus cells' mean less the minus cells' in the layer holding the elevation, a cell whose surface lies below it left out |
-| `funcout=` | string | `-` | funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol=; funcs= solves the functionals, and prints their lines, whether or not this is named |
-| `vpfix=` | string | `-` | a Vp cube (m/s, the layout of init=) held fixed: the unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= and betaver=, nprobe=0 |
+| `init=` | string, file in | `-` | the model to start from, at betalat= and betaver=: a rung of ckpt= (n1 = 2 layers, n2 = the cells, in their order), or a run's Vs cube (with initk=) |
+| `initk=` | string, file in | `-` | init= a Vs cube: its Vp/Vs cube, the same axes |
+| `funcs=` | string, file in | `-` | linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side +1 or -1), n2 = rows; each the mean over its elevations of the plus cells' mean less the minus cells' in the layer holding the elevation, a cell whose surface lies below it left out |
+| `funcout=` | string, file out | `-` | funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals: the value at the result and its exact posterior sigma, sqrt(w^T A^-1 w) with A the normal operator at the result, one conjugate-gradient solve each to cgtol=; funcs= solves the functionals, and prints their lines, whether or not this is named |
+| `vpfix=` | string, file in | `-` | a Vp cube (m/s, the layout of init=) held fixed: the unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= and betaver=, nprobe=0 |
 | `kfloor=` | float | kmin | with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at least Vp / kmax) |
 
 ## Examples

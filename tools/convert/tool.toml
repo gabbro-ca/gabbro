@@ -135,6 +135,7 @@ doc  = "the extended textual records, 40 lines each: a dump destination when rea
 [[param]]
 name = "bin"
 type = "string"
+file = "out"
 doc  = "reading only: dump the binary reel header, by name, to this file"
 
 [[param]]

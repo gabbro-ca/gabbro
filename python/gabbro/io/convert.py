@@ -70,7 +70,7 @@ def parse_args(argv):
     (gabbro.cliargs); an unknown option is refused here too, since
     this module also runs on its own.'''
     return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
-                              fail=fail, doc=__doc__)
+                              fail=fail, doc=__doc__, tool=PROG)
 
 
 def truthy(val, name):

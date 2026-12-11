@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 06:49 MST
+Updated 2026-12-06 13:06 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -669,6 +669,38 @@ does. The coordinate file may itself be packed.
   of it by its first twenty characters and its count of digits.
 - A gap between recordings is not an irregular coordinate: two
   recordings are two files.
+
+### What a station table's third column holds: `vertical`
+
+Added 2026-12-06 13:06 MST (issue #371, ruled by the maintainer on
+2026-12-05 and confirmed as built on 2026-12-06 about 12:45 MST).
+`vertical` is a quoted string, as `epoch<i>` is, in the header of a
+table of stations, n1 = 3 by stations with x and y first:
+
+    vertical="elevation"
+
+says that the third column is elevation in metres, positive up, and
+`vertical="depth"` that it is depth in metres, positive down.
+
+- No tool of gabbro writes a station table today, so its maker sets
+  the key: `gbput vertical=depth` on a table that exists, or
+  `keys={'vertical': 'depth'}` in `gabbro.io.rsf.create`.
+- Two tools read it, each for the table it takes: `ttfield` for
+  `stations=`, which it reads as depth, and `datavec` for `recs=`,
+  which it reads as elevation. No other tool and neither reader of
+  the format looks at the key.
+- A table that names the other quantity is refused in one sentence
+  that says what the table holds and what the tool reads. The column
+  is not negated: the two are not measured from the same datum.
+- A value that is neither `"elevation"` nor `"depth"` is refused, the
+  value named.
+- A table without the key is read as before the key, to the same
+  bytes, as depth by `ttfield` and as elevation by `datavec`, with one
+  line on stderr that says the table does not say and what it was
+  taken for.
+
+`earthquake-location-v1.md` sect. 2 and `data-vector-v1.md` sect. 2
+hold each tool to this.
 
 ### Metadata and history from another program
 

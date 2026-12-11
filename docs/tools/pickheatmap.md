@@ -66,10 +66,10 @@ dots volume is held in memory.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `pairs=` | string | `-` | the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given |
-| `curves=` | string | `-` | the diagonal-offset curves the reference is seeded from, as zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = pairs; this or ref= must be given |
-| `ref=` | string | `-` | a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says. Refused: two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2 |
-| `recs=` | string | `-` | station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations |
+| `pairs=` | string, file in | `-` | the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in km, the program's pairs=), n2 = the dots' pairs; must be given |
+| `curves=` | string, file in | `-` | the diagonal-offset curves the reference is seeded from, as zerocross writes curvesout=: complex (f in Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = pairs; this or ref= must be given |
+| `ref=` | string, file in | `-` | a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 >= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says. Refused: two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2 |
+| `recs=` | string, file in | `-` | station coordinates for pairout= when pairs= has n1 = 3: float, n1 = 2 (x, y in metres), n2 = stations |
 | `fmin=` | float | `-` | the first pick frequency, Hz; must be given |
 | `fmax=` | float | `-` | the last pick frequency, Hz; must be given |
 | `nf=` | int | 40 | the pick frequencies, fmin= to fmax= evenly; at least 2 |
@@ -95,9 +95,9 @@ dots volume is held in memory.
 | `seed=` | int | 42 | under pick=draw, the base of every pair's stream |
 | `spacing=` | enum | program | the branch spacing the kernel height scales: program, the program's f r / b and f r / (b + 2), which reproduces its picks; zeros, the neighbouring branches' velocities 2 pi f r / z from the zeros of kernel= (spec D6) |
 | `kernel=` | enum | j0 | under spacing=zeros, whose zeros the branches are: j0 for ZZ, dj1 (J0 - J2) for RR and TT, j1 for ZR and RZ, as the program that made the dots matched them; when not given, the dots' own kernel= key decides, as zerocross writes it, and j0 without one |
-| `pairout=` | string | `-` | where to write the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres), n2 = pairs; with a three-row pairs= the master is i3, as the dots' correlation had it |
-| `qout=` | string | `-` | where to write each pick's ridge dominance on the map without the prior, in [0, 1], zero where there is no pick: the picks' layout |
-| `refout=` | string | `-` | where to write the reference curve of the last pass: float, n1 = nf, m/s |
+| `pairout=` | string, file out | `-` | where to write the pair table: float, n1 = 6 (master, receiver, master x, y, receiver x, y in metres), n2 = pairs; with a three-row pairs= the master is i3, as the dots' correlation had it |
+| `qout=` | string, file out | `-` | where to write each pick's ridge dominance on the map without the prior, in [0, 1], zero where there is no pick: the picks' layout |
+| `refout=` | string, file out | `-` | where to write the reference curve of the last pass: float, n1 = nf, m/s |
 
 ## Examples
 
