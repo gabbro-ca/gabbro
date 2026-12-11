@@ -1,6 +1,6 @@
 # Where binaries go, and other details of the setup
 
-Updated 2026-12-11 12:06 MST
+Updated 2026-12-11 12:26 MST
 
 This page holds what [getting started](../getting-started.md) leaves
 out: where the tools put the binaries of the files they write and
@@ -221,9 +221,9 @@ as the install) takes out what the install placed and nothing else:
 `include/gb`, `lib/libgb.a` and `share/doc/gabbro`.
 
 The CMake build installs with `cmake --install build --prefix
-$HOME/.local`, which places the same files and also the shared libgb
-in `lib` (`libgb.so` with its versioned names, or `libgb.dylib` on
-macOS), which nothing in the install uses: a C program of our own
+$HOME/.local`, which places the same files; the cmake install also
+places the shared libgb in `lib` (`libgb.so` with its versioned names,
+or `libgb.dylib` on macOS), which nothing in the install uses: a C program of our own
 linked with `-lgb` against a cmake install takes it before the
 archive and needs it found when it runs, where against a make install
 it takes the archive. After a cmake install,
@@ -396,7 +396,8 @@ cannot follow it: write to a new name`, and `notes.txt` still holds
 
 <!-- run -->
 ```sh
-gbdd type=int < ten.rsf | gbsmooth rect1=3 > /dev/null || echo "refused, exit $?"
+gbdd type=int < ten.rsf | gbsmooth rect1=3 > /dev/null ||
+    echo "refused, exit $?"
 ```
 
 <!-- expect -->

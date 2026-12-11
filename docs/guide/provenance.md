@@ -449,7 +449,8 @@ tree left behind, when:
 ```sh
 sed -i.bak "s|'out/stack.rsf'|'../stack.rsf'|" flow.py
 gb repro || echo "exit $?"
-sed "s|'out/stack.rsf'|str(Path(__file__).parent / 'out/stack.rsf')|" flow.py.bak > flow.py
+sed "s|'out/stack.rsf'|str(Path(__file__).parent / 'out/stack.rsf')|" \
+    flow.py.bak > flow.py
 (gb repro 2>&1 || echo "exit $?") | sed "s|$PWD|\$PWD|"
 mv flow.py.bak flow.py
 old="keepout='out/kept-index.rsf'"
