@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b7c0ea55` (2026-12-11) tests: the scale call and the shared libgb sentence are held to docs/guide/setup-details.md, where the trim moved them; two shell lines wrapped at 80 columns (the maintainer, 2026-12-11)
 - `e06fbea1` (2026-12-11) docs: the user pages trimmed, as proposed in #331, rebuilt on main (the maintainer, 2026-12-11)
 - `cbd02ecc` (2026-12-11) README.md, CITATION.cff: the Zenodo DOI, concept 10.5281/zenodo.24960365 and 0.1.0's 10.5281/zenodo.24960366 (#61, the maintainer, 2026-12-11)
 - `79afab02` (2026-12-07) mkdocs.yml: the logo at the left of the manual's banner goes to gabbro.ca, the front door (the maintainer, 2026-12-07)
