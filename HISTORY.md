@@ -134,6 +134,8 @@ Newest entries appear at the top of each section.
 - `58b0a0be` (2026-12-11) Merge main into docs-trim-main: the quarry blast example of #341; HISTORY kept newest first
 - `b7c0ea55` (2026-12-11) tests: the scale call and the shared libgb sentence are held to docs/guide/setup-details.md, where the trim moved them; two shell lines wrapped at 80 columns (the maintainer, 2026-12-11)
 - `e06fbea1` (2026-12-11) docs: the user pages trimmed, as proposed in #331, rebuilt on main (the maintainer, 2026-12-11)
+- `a0952666` (2026-12-11) Merge main into ai-statement: the quarry blast example of #341; HISTORY kept newest first
+- `cf86bfc0` (2026-12-11) README.md: the one statement on AI code assistance, its own section after Citing (item 58, the maintainer, 2026-12-11)
 - `3b261563` (2026-12-11) Merge main into example-quarry-blast: the DOI of #451; HISTORY kept newest first
 - `8c3e75a9` (2026-12-11) headers: ferayleigh.py and parity_start_column.py as main has them, which the merge of main had left at the branch's older months
 - `df957bfa` (2026-12-11) Merge main into example-quarry-blast: main's 0.1.0 under the quarry blast example; HISTORY kept newest first

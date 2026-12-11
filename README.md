@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-11 12:13 MST
+Updated 2026-12-11 12:53 MST
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24960365.svg)](https://doi.org/10.5281/zenodo.24960365)
 
@@ -168,3 +168,15 @@ those as well when a result rests on that method. A tool whose page
 has no References section implements no published method and is
 cited through gabbro itself. `PROVENANCE.md` carries the same
 sources per tool, and ci holds the two to each other.
+
+## AI code assistance
+
+Much of gabbro's code, tests and documentation was written with an AI
+coding assistant (Anthropic's Claude Code), directed by the
+maintainers. A change made with it meets the same bar as any other: it
+passes the test suites and the policy gates of ci, a maintainer
+reviews it, and the person who signs it off under the Developer
+Certificate of Origin answers for it. The assistant works under the
+clean-room rule that binds every contributor, so it never reads
+Madagascar's source. No AI tool is named as the author of a commit
+(`CONTRIBUTING.md`).
