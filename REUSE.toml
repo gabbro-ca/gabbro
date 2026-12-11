@@ -33,6 +33,7 @@ path = [
     "examples/README.md",
     "examples/*/README.md",
     "packaging/**/README.md",
+    "rust/README.md",
     "tests/**/README.md",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
@@ -82,6 +83,7 @@ path = [
     "tests/bridge/data/sf2d_run/**",
     "tests/bridge/data/sf3d_survey_templates/*",
     "tests/bridge/data/sf3d_survey/*/*",
+    "rust/Cargo.lock",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "Apache-2.0"

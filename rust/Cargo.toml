@@ -1,0 +1,46 @@
+# the rust spike: a library-first core, a clap cli over it, and python bindings.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+[workspace]
+resolver = "2"
+members  = ["gabbro-core", "gabbro-cli", "gabbro-py"]
+# gabbro-py is an extension module and links only under maturin
+default-members = ["gabbro-core", "gabbro-cli"]
+
+[workspace.package]
+version      = "0.1.0"
+edition      = "2024"
+license      = "Apache-2.0"
+rust-version = "1.98"
+
+[workspace.dependencies]
+gabbro-core = { path = "gabbro-core" }
+gabbro-cli  = { path = "gabbro-cli" }
+bytemuck    = { version = "1.25", features = ["extern_crate_alloc"] }
+clap        = { version = "4.6", features = ["derive", "string"] }
+memmap2     = "0.9"
+num-complex = { version = "0.4", features = ["bytemuck"] }
+numpy       = "0.30"
+pyo3        = { version = "0.30", features = ["extension-module", "abi3-py311"] }
+rayon       = "1.12"
+realfft     = "3.5"
+num-traits  = "0.2"
+filepath    = "0.2"
+same-file   = "1"
+sysinfo     = { version = "0.40", default-features = false, features = ["system"] }
+winapi-util = "0.1"
+zarrs       = { version = "0.23", default-features = false, features = ["filesystem", "zstd"] }
+serde_json  = { version = "1.0.157", features = ["float_roundtrip"] }
+arrow-array  = { version = "60", default-features = false }
+arrow-buffer = { version = "60", default-features = false }
+arrow-ipc    = { version = "60", default-features = false }
+arrow-schema = { version = "60", default-features = false }
+
+[profile.release]
+opt-level     = 3
+debug         = 1
+codegen-units = 1
+lto           = "thin"
