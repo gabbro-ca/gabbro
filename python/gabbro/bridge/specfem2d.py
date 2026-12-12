@@ -68,7 +68,7 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -91,6 +91,7 @@ LENGTH_OK     = ('m', 'meter', 'meters', 'metre', 'metres', '')
 BAD_UNITS     = ('km', 'km/s', 'g/cc', 'g/cm3', 'g/cm^3', 'ft', 'kft', 'ms')
 Z_LABELS      = ('z', 'depth', 'z (m)', 'depth (m)')
 X_LABELS      = ('x', 'distance', 'offset', 'x (m)', 'distance (m)')
+NONFIN        = ('nan', 'inf', '-inf')             # deck.json's text of a float not finite
 
 
 class Specfem2dError(ValueError):
@@ -1544,6 +1545,9 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
             sk.title = f'{s.title} shot {k}'
         shots.append((sd, sk) + _compose(sd, model, src[k], rcv, sk, ptext, stext,
                                          wavelet=w, log=log))
+    ## every deck.json composed before any file is written: a float
+    ## that is not finite stops it there (#458)
+    texts = []
     for k, (sd, sk, deck, files) in enumerate(shots):
         deck['inputs'] = {name: (str(v) if not isinstance(v, tuple) else 'array')
                           for name, v in (('vp', vp), ('vs', vs), ('rho', rho), ('eps', eps),
@@ -1556,8 +1560,10 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
         deck.update({'shot': k, 'nshot': nshot, 'settings': asdict(sk),
                      'written': time.strftime('%Y-%m-%d %H:%M %Z'), 'gabbro': __version__,
                      'seconds': round(time.time() - t_start, 1)})
+        texts.append(_json_dumps(deck))
+    for (sd, sk, deck, files), text in zip(shots, texts):
         _write_files(sd, files)
-        (sd / 'deck.json').write_text(json.dumps(deck, indent=1, default=_json) + '\n')
+        (sd / 'deck.json').write_text(text)
         decks.append(deck)
     return decks
 
@@ -1568,6 +1574,68 @@ def _json(v):
     if isinstance(v, np.ndarray):
         return v.tolist()
     return str(v)
+
+
+def _json_text(v):
+    '''
+    v as deck.json records it, RFC 8259 json: a float that is not
+    finite as the text that names it (NONFIN: an infinite limit, or a
+    NaN of a setting the deck does not read), through dicts, lists and
+    tuples; every other value as it is (#458).
+    '''
+    if isinstance(v, dict):
+        return {k: _json_text(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_text(x) for x in v]
+    if isinstance(v, (float, np.floating)) and not math.isfinite(v):
+        return NONFIN[0] if math.isnan(v) else NONFIN[1 if v > 0 else 2]
+    return v
+
+
+def _json_dumps(deck):
+    '''the text of deck.json: deck as _json_text records it, a value
+    json does not take through _json and then _json_text, so that no
+    float that is not finite is written as a bare NaN or Infinity.'''
+    return json.dumps(_json_text(deck), indent=1, allow_nan=False,
+                      default=lambda o: _json_text(_json(o))) + '\n'
+
+
+def _json_number(v):
+    '''v of deck.json where a number is expected, read back: the text
+    of a float that is not finite (NONFIN) as that float, through dicts
+    and lists.'''
+    if isinstance(v, dict):
+        return {k: _json_number(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_json_number(x) for x in v]
+    return float(v) if isinstance(v, str) and v in NONFIN else v
+
+
+def _read_deck(path):
+    '''
+    A deck.json read back, its numbers as numbers: the text "inf",
+    "-inf" or "nan" (NONFIN) of any number of the settings (text and
+    dicts left as they are) and of the resolution report (its
+    sentences left as they are), as that float (#458).
+
+    Args:
+        path (str): the deck.json
+
+    Returns:
+        dict: the deck.
+    '''
+    deck = json.loads(Path(path).read_text())
+    text = {f.name for f in fields(Settings) if f.type in (str, dict)}
+    if isinstance(deck.get('settings'), dict):
+        deck['settings'] = {k: v if k in text else _json_number(v)
+                            for k, v in deck['settings'].items()}
+    if isinstance(deck.get('resolution'), dict):
+        deck['resolution'] = {k: v if k in ('warnings', 'refusals') else _json_number(v)
+                              for k, v in deck['resolution'].items()}
+    for k in ('t0', 'ZTOP'):
+        if k in deck:
+            deck[k] = _json_number(deck[k])
+    return deck
 
 
 ## ---------------------------------------------------------------- runs
@@ -1672,7 +1740,7 @@ def deck_info(sem_dir, ztop=None, t0=None):
     sem_dir = Path(sem_dir)
     par  = read_par(sem_dir / 'DATA' / 'Par_file')
     dj   = sem_dir / 'deck.json'
-    deck = json.loads(dj.read_text()) if dj.exists() else None
+    deck = _read_deck(dj) if dj.exists() else None
     try:
         big_dt = fortran_float(par['DT'])
         nstep  = int(par['NSTEP'])

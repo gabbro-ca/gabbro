@@ -561,6 +561,43 @@ def test_settings(tmp, base):
                                          ppw_refuse=0.0, aspect_refuse=inf, msub_refuse=inf))
     check(data_files(d / 'same') == data_files(base / 'deck'),
           '[control] settings that work built another deck')
+    ## an infinite limit builds, and deck.json recorded it as Infinity,
+    ## which is not json: it records the text "inf" or "-inf", read back
+    ## as the float, and a NaN can never be written (#458)
+    def strict(path):
+        def no(word):
+            raise ValueError(word)
+        try:
+            return json.loads(Path(path).read_text(), parse_constant=no)
+        except ValueError:
+            return None
+    deck_of(d, out='neg', sett=settings(ppw_refuse=-inf))
+    for out, keys in (('same', {'aspect_refuse': 'inf', 'msub_refuse': 'inf'}),
+                      ('neg', {'ppw_refuse': '-inf'})):
+        js = strict(d / out / 'deck.json')
+        check(js is not None, f'{out}: deck.json is not RFC 8259 json')
+        if js is None:
+            continue
+        thr  = {'aspect_refuse': 'aspect_refuse', 'msub_refuse': 'm_refuse',
+                'ppw_refuse': 'ppw_refuse'}
+        back = sf._read_deck(d / out / 'deck.json')
+        for k, text in keys.items():
+            check(js['settings'][k] == text and js['resolution']['thresholds'][thr[k]] == text,
+                  f'{out}: deck.json records {k} as {js["settings"][k]!r}, not {text!r}')
+            check(back['settings'][k] == float(text)
+                  and back['resolution']['thresholds'][thr[k]] == float(text),
+                  f'{out}: {k} reads back as {back["settings"][k]!r}')
+        check(back['settings']['title'] == js['settings']['title']
+              and sf.deck_info(d / out)['ZTOP'] == js['ZTOP'],
+              f'{out}: deck.json read back as {back["settings"]}')
+    check(data_files(d / 'neg') == data_files(base / 'deck'),
+          '[control] ppw_refuse = -inf built another deck')
+    ## a NaN pml_elems under Stacey, which the deck does not read, is
+    ## recorded as the text "nan"
+    js = strict(d / 'stacey' / 'deck.json')
+    check(js is not None and js['settings']['pml_elems'] == 'nan'
+          and math.isnan(sf._read_deck(d / 'stacey' / 'deck.json')['settings']['pml_elems']),
+          f'stacey: deck.json records pml_elems as {js and js["settings"]["pml_elems"]!r}')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):

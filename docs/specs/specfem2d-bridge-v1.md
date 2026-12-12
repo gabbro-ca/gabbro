@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-11 21:21 MST
+Updated 2026-12-11 21:23 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -158,7 +158,21 @@ any other.
 
 **`deck.json`** records the box, the layers and their materials, the
 time axis, the source, the receivers, the checks, the settings, every
-input path, and this spec's path.
+input path, and this spec's path. It is RFC 8259 json: a float that is
+not finite, an infinite check limit (`msub_refuse = inf`, so that a
+check never binds) or a NaN of a setting the deck does not read
+(`pml_elems` without a C-PML), is recorded as the text `"inf"`,
+`"-inf"` or `"nan"`, and the bridge reads that text back as the float.
+It is written with `allow_nan=False`, so no bare `NaN` or `Infinity`
+can be written.
+
+**Changed 2026-12-11 21:23 MST (issue #458, ruled by the maintainer
+2026-12-11).** An infinite limit was recorded as `Infinity`, and a
+NaN `pml_elems` without a C-PML as `NaN`, neither of which is json: a
+strict reader refused the file. Each is now recorded as its text. An
+infinite limit is accepted as before, and a NaN limit is still refused
+(sect. 4, issue #213). The files under `DATA/` are unchanged, and so
+is the `deck.json` of a deck whose floats are all finite.
 
 ## 4. The checks
 
@@ -445,7 +459,9 @@ deck, and a template missing a key or holding one twice; a value
 that is not finite in each model field, the interfaces, the source,
 the receivers and the wavelet, refused naming the file and the place,
 with the control that the same sample set to its own value builds the
-same deck; `Settings` values that cannot work, a NaN check limit
+same deck; an infinite limit, and a NaN `pml_elems` without a C-PML,
+recorded in `deck.json` as text that strict json reads and the bridge
+reads back as the float; `Settings` values that cannot work, a NaN check limit
 among them and a fractional `seismos_every`, each refused naming the value, and a whole `pml_elems`
 or `seismos_every` given as a float written as an integer, with the controls that values at the edge of what
 works build; the
