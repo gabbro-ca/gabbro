@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
 - `d3dc0768` (2026-12-11) specfem2d: a rebuild removes the DATA/ files of the bridge's own set that the new deck does not write (closes #459)
 - `56722998` (2026-12-11) specfem2d: an infinite check limit is recorded in deck.json as the text "inf", and deck.json is written with allow_nan=False (closes #458)
 - `096c98b7` (2026-12-11) specfem2d: a fractional seismos_every is refused in one sentence naming it, before any file is written (closes #457)
