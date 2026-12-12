@@ -873,6 +873,64 @@ def test_refused_writes_nothing(tmp):
               f'{sorted(k for k in set(now) | set(was) if now.get(k) != was.get(k))}')
 
 
+
+def test_rebuild_stale(tmp):
+    ## a rebuild into a folder that holds a deck left the earlier deck's
+    ## tomo_file.xyz or stf.txt in DATA/ under a deck.json that records
+    ## none: the files of the bridge's own set the new deck does not
+    ## write are removed, every other file is kept, and a refused
+    ## rebuild still removes nothing (#459)
+    d  = tmp / 'stale'
+    three_layer(d)
+    deck_of(d, out='fresh')
+    fresh = data_files(d / 'fresh')
+    zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
+    vp = np.where(zz >= MID, 2400.0 + 0.5 * (zz - MID),
+                  np.where(zz >= WATER, LAYERS[1][0], LAYERS[0][0]))
+    ax = [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(NZ, DZ, 0.0, 'z', 'm')]
+    t  = DTS * np.arange(NT)
+    write(d / 'wav.rsf', ricker(t, FPEAK, 1.5 / FPEAK), [rsf.Axis(NT, DTS, 0.0, 't', 's')])
+    for name, first in (('tomo_file.xyz', 'a tomographic deck'), ('stf.txt', 'a wavelet\'s deck')):
+        out = 'tomo' if name == 'tomo_file.xyz' else 'wav'
+        three_layer(d)
+        if out == 'tomo':
+            write(d / 'vp.rsf', vp, ax, {'unit': 'm/s'})
+            deck_of(d, out=out)
+        else:
+            deck_of(d, out=out, sett=settings(nt=None, dt=None), wav=d / 'wav.rsf')
+        (d / out / 'DATA' / 'notes.txt').write_text('kept\n')
+        (d / out / 'notes.txt').write_text('kept\n')
+        check(name in data_files(d / out), f'[control] {first} writes {name}')
+        ## refused (a receiver outside the box), it removes nothing
+        three_layer(d)
+        was = tree(d / out)
+        points(d / 'rec.rsf', [[5000.0, 10.0]], 'receiver')
+        refuses(lambda out=out: deck_of(d, out=out), f'{first} rebuilt and refused',
+                'a receiver lies outside')
+        check(tree(d / out) == was, f'{first} rebuilt and refused changed its folder')
+        ## rebuilt as the homogeneous deck with the solver's Ricker
+        three_layer(d)
+        deck_of(d, out=out)
+        now = data_files(d / out)
+        kept = now.pop('notes.txt', None)
+        check(now == fresh, f'{first} rebuilt holds {sorted(now)}, not {sorted(fresh)}')
+        check(kept == b'kept\n' and (d / out / 'notes.txt').read_text() == 'kept\n',
+              f'{first} rebuilt removed a file not its own')
+        dj = json.loads((d / out / 'deck.json').read_text())
+        check(dj['tomo_file'] is False and dj['source']['stf'] == 'ricker',
+              f'{first} rebuilt records {dj["tomo_file"]}, {dj["source"]["stf"]}')
+    ## a folder that holds no deck keeps a file of those names
+    (d / 'own' / 'DATA').mkdir(parents=True)
+    (d / 'own' / 'DATA' / 'stf.txt').write_text('mine\n')
+    deck_of(d, out='own')
+    check((d / 'own' / 'DATA' / 'stf.txt').read_text() == 'mine\n',
+          '[control] a folder with no deck lost its own stf.txt')
+    ## every name a deck of this suite writes is in the bridge's set
+    names = {f.name for f in tmp.rglob('DATA/*') if f.is_file()} - {'notes.txt'}
+    check(names <= set(getattr(sf, 'DATA_FILES', ())),
+          f'DATA/ files {sorted(names)} not all in the bridge\'s set')
+
+
 def test_paths(tmp, base):
     ## a (z, x)-labelled model builds the same deck as the (x, z) one
     zx = tmp / 'zx'
@@ -1214,6 +1272,7 @@ def main():
             test_curve_pinch(tmp)
             test_curve_thickness(tmp, base)
             test_refused_writes_nothing(tmp)
+            test_rebuild_stale(tmp)
             test_paths(tmp, base)
             test_install_and_run(tmp, base)
             test_import(tmp, base)

@@ -92,6 +92,8 @@ BAD_UNITS     = ('km', 'km/s', 'g/cc', 'g/cm3', 'g/cm^3', 'ft', 'kft', 'ms')
 Z_LABELS      = ('z', 'depth', 'z (m)', 'depth (m)')
 X_LABELS      = ('x', 'distance', 'offset', 'x (m)', 'distance (m)')
 NONFIN        = ('nan', 'inf', '-inf')             # deck.json's text of a float not finite
+DATA_FILES    = ('Par_file', 'SOURCE', 'STATIONS', 'interfaces.dat', 'tomo_file.xyz',
+                 'stf.txt')                        # every DATA/ file a deck can write
 
 
 class Specfem2dError(ValueError):
@@ -1045,7 +1047,9 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         log         (fn)      : where notes go
 
     Every check is made before any file is written: a refused deck
-    writes nothing, and a folder that held a deck keeps it.
+    writes nothing, and a folder that held a deck keeps it. A deck
+    that builds into such a folder removes the files of DATA_FILES it
+    does not write, and no other file.
 
     Returns:
         dict: the deck, as deck.json records it.
@@ -1057,13 +1061,25 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
 
 
 def _write_files(sem_dir, files):
-    '''write a composed deck's DATA/ files, by name, and make its
-    OUTPUT_FILES/.'''
-    d = Path(sem_dir, 'DATA')
+    '''
+    write a composed deck's DATA/ files, by name, and make its
+    OUTPUT_FILES/. Into a folder that holds a deck (DATA/Par_file),
+    the files of DATA_FILES this deck does not write (tomo_file.xyz of
+    a tomographic deck, stf.txt of a wavelet) are removed, so DATA/
+    matches deck.json; no other file is touched (#459).
+    '''
+    extra = sorted(set(files) - set(DATA_FILES))
+    if extra:
+        raise Specfem2dError(f'internal: DATA_FILES does not name {extra}')
+    d     = Path(sem_dir, 'DATA')
+    stale = [d / n for n in DATA_FILES if n not in files] if (d / 'Par_file').is_file() else []
     d.mkdir(parents=True, exist_ok=True)
     Path(sem_dir, 'OUTPUT_FILES').mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         (d / name).write_text(text)
+    for f in stale:
+        if f.is_file():
+            f.unlink()
 
 
 def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,

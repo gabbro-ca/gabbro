@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-11 21:23 MST
+Updated 2026-12-11 21:25 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -197,7 +197,12 @@ the box; a wavelet whose length disagrees with `nt`.
 Every check of this section is made before any file is written: a
 refused deck writes nothing, and a folder that held a deck holds it
 still, its files and its `deck.json` in agreement. With more than one
-source every shot is checked before the first is written.
+source every shot is checked before the first is written. A deck that
+builds into a folder that holds a deck (`DATA/Par_file`) removes the
+files of the bridge's own set (`Par_file`, `SOURCE`, `STATIONS`,
+`interfaces.dat`, `tomo_file.xyz`, `stf.txt`) that it does not write,
+so `DATA/` matches its `deck.json`; it never removes any other file,
+and a folder that holds no deck keeps a file of those names.
 
 **Changed 2026-12-11 15:46 MST (issue #211).** `interfaces.dat` and
 `tomo_file.xyz` were written before the resolution and receiver
@@ -209,6 +214,15 @@ replaced them under that deck's `deck.json`, `Par_file` and `SOURCE`
 With two shots, a refusal of the second left the first written. Each
 now writes nothing. A deck that builds writes the same files as
 before, byte for byte.
+
+**Changed 2026-12-11 21:25 MST (issue #459, ruled by the maintainer
+2026-12-11).** A deck rebuilt into a folder that held one left the
+earlier deck's `tomo_file.xyz` (a tomographic deck rebuilt with
+homogeneous layers) or `stf.txt` (a deck of `wav` rebuilt with the
+solver's Ricker) in `DATA/`, under a `deck.json` that records neither.
+Those are now removed, as above. A refused build or rebuild still
+writes and removes nothing, and a deck built into a fresh folder
+writes the same files as before.
 
 A value that is not finite (a NaN or an infinity) in a model field,
 in the interfaces, in a source or receiver coordinate or in the
@@ -489,7 +503,11 @@ deck refused
 for its resolution, a receiver, its source or its second shot's
 source writing nothing in a fresh folder and leaving a deck already
 there as it was, with the control that the deck builds its
-tomography file; the sub-step
+tomography file; a tomographic deck and a deck of `wav` rebuilt as
+the homogeneous Ricker deck, whose `DATA/` then holds that deck's
+files and a file not of the bridge's set, with a refused rebuild
+removing nothing and a folder with no deck keeping its own `stf.txt`;
+the sub-step
 refusal naming the layer whose Courant step binds `DT`, and the
 warning's cure, rows or `hx`; a $(z, x)$ model building the same
 deck, with the control
