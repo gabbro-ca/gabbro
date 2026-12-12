@@ -1,15 +1,13 @@
 # The data model
 
-Updated 2026-12-06 23:37 MST
+Updated 2026-12-11 12:03 MST
 
-This page describes the RSF data model as gabbro implements it: a
-header and a binary, the element types, the two layouts of a file on
-disk and `GB_DATAPATH`, the history lines a header carries, and the
-provenance sidecar the flow engine writes beside an output. It is an
-explanation, not the rules: the format's normative statement is
-`docs/specs/rsf-v1.md`, the sidecar's is
-`docs/specs/gabbro-prov-1.md`, and where this page and a spec differ,
-the spec is right and this page has a bug.
+This page describes an RSF file as gabbro reads and writes it: a
+header and a binary, the element types, the two layouts on disk and
+`GB_DATAPATH`, the history lines a header carries, and the provenance
+sidecar a flow writes beside each output. The normative statements
+are `docs/specs/rsf-v1.md` for the format and
+`docs/specs/gabbro-prov-1.md` for the sidecar.
 
 To follow along, from the root of a built checkout, with
 `GB_DATAPATH` set as `docs/getting-started.md` asks:
@@ -64,10 +62,9 @@ The keys, in the order a reader needs them:
   follows to find it.
 - Any other key is free metadata, carried along by the tools.
 
-When a key is bound twice, the later binding wins; a reader keeps the
-last value of each. Numbers are written in full, never in exponent
-notation (`d1=0.004`, not `4e-03`), and read either way. The rules for
-the grammar, the quoting, and the refusals are in `docs/specs/rsf-v1.md`.
+When a key is bound twice, the later binding wins. Numbers are
+written in full, never in exponent notation (`d1=0.004`, not
+`4e-03`), and read either way.
 
 ## Element types
 
@@ -101,31 +98,16 @@ the native types would read `>`. The readers take `native_float`,
 `native_int`, `native_complex` (two floats per element),
 `native_uchar`, `xdr_float`, and `ascii_float`. Most computing tools
 take float data and say "run dd first" otherwise. The python writer
-refuses `ascii_float`, which has no fixed element width to map; the C
-tools write it.
+refuses `ascii_float`; the C tools write it.
 
 ## Where the binary lives: packed and split
 
 A file has one of two layouts, and `in=` says which.
 
 **Packed** (`in="stdin"`) puts the binary in the same file, after the
-header, a blank line, and three separator bytes, form feed, form feed,
-end of transmission (`\x0c\x0c\x04`). It is one self-contained file,
-the layout of every pipe and of every flow output by default:
-
-<!-- run -->
-```python
-raw = open('spikes.rsf', 'rb').read()
-cut = raw.index(b'\x0c\x0c\x04')
-print(raw[cut - 3:cut + 3])
-print(len(raw) - cut - 3, 'bytes of binary: 8 floats of 4 bytes')
-```
-
-<!-- expect -->
-```text
-b'"\n\n\x0c\x0c\x04'
-32 bytes of binary: 8 floats of 4 bytes
-```
+header, a blank line, and three separator bytes (form feed, form
+feed, end of transmission). It is one self-contained file, the layout
+of every pipe and of every flow output by default.
 
 **Split** puts the header where we named it and the binary in a
 mirror of the header's directory under `GB_DATAPATH`, named after the
@@ -148,21 +130,17 @@ in="$GB_DATAPATH$PWD/split.rsf@"
 <!-- expect: in="$GB_DATAPATH -->
 
 The header is a few hundred bytes of text on backed-up storage, and
-the samples went to scratch. The mirror path spells out where the
-header is. Under the home directory, where the setup block above puts
-us, a header maps to `$GB_DATAPATH/myhome/` and its path below home,
-so a reader sees `in="$GB_DATAPATH/myhome/gb-guide/data-model/split.rsf@"`.
-The output above is the one the project's checks print: they run this
-page in a temporary directory outside the home, and there the mirror
-is `$GB_DATAPATH` followed by the header's absolute directory. The
-home is the one the password file names, not `$HOME`, so setting
-`HOME` does not move it. A top-level `myhome`, `myhome_` and so on
-outside the home takes one underscore more, so the two never meet.
-Where the home or `GB_DATAPATH` is reached through a symbolic link,
-the path is written as it resolves, which is why the `sed` lines above
-resolve theirs first. The mapping runs
-backwards exactly, which is what lets
-`gb orphans` find binaries whose header is gone:
+the samples went to scratch. Under the home directory, where the
+setup block puts us, the mirror is `$GB_DATAPATH/myhome/` and the
+path below the home, so a reader sees
+`in="$GB_DATAPATH/myhome/gb-guide/data-model/split.rsf@"`; the output
+above is the project's checks', which run outside the home, where the
+mirror is `$GB_DATAPATH` and the header's absolute directory. The
+home is the one the password file names, not `$HOME`; a path through
+a symbolic link is written as it resolves (so the `sed` lines resolve
+theirs first); and a top-level `myhome` outside the home maps to
+`myhome_`, so the two never meet. The mapping runs backwards exactly,
+which is what lets `gb orphans` find a binary whose header is gone:
 
 <!-- run -->
 ```sh
@@ -263,14 +241,95 @@ kept      shot.rsf@
 would go  split.rsf@
 ```
 
+Before `gb orphans --remove` lists anything it reads every header
+under the current directory for its `in=` and keeps a binary one of
+them names, because a header that was moved still reads its binary.
+It reads no other directory. After a project is moved, every binary
+of it reads as an orphan, and from a directory that does not hold the
+moved project they are all listed to go. The listing names the
+directory it read and says what that leaves out:
+
+<!-- run -->
+```sh
+mkdir -p proj other
+gbspike n1=4 n2=2 > proj/shot.rsf
+mv proj proj_moved
+(cd other && gb orphans --remove) | sed -n -e '/^read /,$p' |
+    sed -e "s|$dp|\$GB_DATAPATH|g" \
+        -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
+```
+
+<!-- output -->
+```text
+read 0 header(s) under $PWD/other for their in=
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+would go        32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+a header moved outside the directory read ($PWD/other) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+2 stale binaries would be removed (64B); gb orphans --remove --yes removes them
+```
+<!-- expect: still needs its binary -->
+
+`split.rsf@` is an orphan in fact, since we removed its header, but
+`proj_moved/shot.rsf` still reads `proj/shot.rsf@`, and `gb orphans
+--remove --yes` run from `other` would delete both. `--read DIR` has
+the headers under `DIR` read as well, and is given once for each
+directory, so naming the moved project keeps its binary:
+
+<!-- run -->
+```sh
+(cd other && gb orphans --remove --read ../proj_moved) |
+    sed -n -e '/^read /,$p' |
+    sed -e "s|$dp|\$GB_DATAPATH|g" \
+        -e "s|$GB_DATAPATH|\$GB_DATAPATH|g" -e "s|$here|\$PWD|g"
+```
+
+<!-- output -->
+```text
+read 0 header(s) under $PWD/other for their in=
+read 1 header(s) under $PWD/proj_moved for their in=
+kept            32B  $GB_DATAPATH$PWD/proj/shot.rsf@
+                     named by:         $PWD/proj_moved/shot.rsf
+would go        32B  $GB_DATAPATH$PWD/split.rsf@
+a header moved outside the directories read ($PWD/other, $PWD/proj_moved) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
+1 stale binaries would be removed (32B); gb orphans --remove --yes removes them
+```
+<!-- expect: named by: -->
+
+So after a project is moved, run `gb orphans --remove` from a
+directory that holds it, or name it with `--read`, and add `--yes`
+only once the listing names every place a header may have gone.
+
+A script reads the listing with `--json`: one record for each binary
+of the mirror on stdout, with its `binary`, `header`, `status` and
+`bytes`. With `--remove`, `--json` does what `--remove` does and each
+record says it in one more key, `action`: `would go` in the dry run
+and `removed` under `--yes` for a stale binary no header read names,
+`kept` for every other binary, and `failed`, with a `reason` beside
+it, for one that could not be removed. The lines that are not about
+one binary (the totals, the directories read, the sentence about a
+moved header) then go to stderr, so stdout is the list alone:
+
+<!-- run -->
+```sh
+(cd other && gb orphans --remove --json --read ../proj_moved 2> /dev/null) |
+    python3 -c "
+import json, sys
+for r in json.load(sys.stdin):
+    print(r['action'].ljust(9), r['binary'].rsplit('/', 1)[1])" | sort
+```
+
+<!-- expect -->
+```text
+kept      shot.rsf@
+would go  split.rsf@
+```
+
 Which layout a writer picks is one rule shared by every tool, by
 `rsf.create` in python, and by the flow engine: a pipe always packs;
 `pack=y` packs; otherwise a named output splits under `GB_DATAPATH`,
-and without `GB_DATAPATH` it is refused. The rule's table, and why a
-per-user scratch directory is the right root, are in
-`docs/getting-started.md` (The file format); the reasoning is ADR
-0013. The rare third form, `binary=beside`, puts `<name>@` next to
-the header with a relative `in=`, and says so:
+and without `GB_DATAPATH` it is refused. The rare third form,
+`binary=beside`, puts `<name>@` next to the header with a relative
+`in=`, and says so:
 
 <!-- run -->
 ```sh
@@ -294,10 +353,9 @@ way, in gabbro and in any other reader of the format. A relative
 ## A binary holds exactly what the header declares
 
 The size of the binary is $n_1 n_2 \cdots n_9$ times `esize`, and the
-readers hold it to that, in both directions: a binary one byte short
-or one byte long is refused at open, with both counts, rather than
-read as a shorter or padded cube. We cut the last sample off a packed
-file:
+readers hold it to that: a binary one byte short or one byte long is
+refused at open, with both counts, rather than read as a shorter or
+padded cube. We cut the last sample off a packed file:
 
 <!-- run: refuses -->
 ```sh
@@ -312,15 +370,14 @@ gbattr short.rsf
 attr: short.rsf: packed binary holds 28 bytes, header declares 32
 ```
 
-The same holds for the header: it is capped at 1 MiB, and a header
-that runs past the cap is refused, never read as a shorter one.
-`docs/specs/rsf-v1.md` lists every refusal the two readers share.
+A header is capped at 1 MiB, and one that runs past the cap is
+refused. `docs/specs/rsf-v1.md` lists every refusal.
 
 ## History lines
 
-Every gabbro tool writes one prose line into the header of what it
-writes, `# tool version params < inputs`, after re-emitting the lines
-of its input, so the header reads as the file's lineage, oldest first:
+Every gabbro tool writes one line into the header of what it writes,
+`# tool version params < inputs`, after the lines of its input, so
+the header reads as the file's lineage, oldest first:
 
 <!-- run -->
 ```sh
@@ -341,14 +398,10 @@ print(rsf.open('hist.rsf').history)"
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->
 
-Three properties make the line safe to keep in a header. Every `=`
-in it becomes `:`, so no token of it binds a key. It carries no clock,
-working directory, or user, so the same command writes the same bytes,
-which the flow engine's content digests depend on. A piped input is
-named `-`, and the output is never named, since the file knows its
-own name. A line another program wrote, prose followed by `key=value`
-tokens, is kept verbatim and binds nothing
-(`docs/specs/rsf-v1.md`, the gabbro history line).
+Every `=` in the line becomes `:`, so no token of it binds a key, and
+it holds no clock, working directory, or user, so the same command
+writes the same bytes. A piped input is named `-`. A line another
+program wrote is kept as it is and binds nothing.
 
 ## The provenance sidecar
 
@@ -386,20 +439,18 @@ local pool: 1 cpus (--jobs)
 ['spike', 'scale'] {'axis': '0', 'dscale': '2', 'rscale': '1'}
 ```
 
-The two records are complementary. The history lines travel inside
-the file and go with it through any copy, but carry no digests; the
-sidecar carries the digests and the key, and describes the bytes
-currently beside it (a task that fails removes output and sidecar
-together). `gb lineage` draws a file's ancestry from its sidecars, and
-falls back on its history lines where there is no sidecar. The
-fields, and the optional ones `gb status` adds on a cluster, are in
-`docs/specs/gabbro-prov-1.md`; what the key is made of is in
-`docs/guide/rebuild-model.md`.
+The two records complement each other. The history lines travel
+inside the file through any copy, but carry no digests; the sidecar
+carries the digests and the key, and describes the bytes beside it (a
+task that fails removes output and sidecar together). `gb lineage`
+draws a file's ancestry from its sidecars, and falls back on its
+history lines where there is no sidecar. `docs/guide/provenance.md`
+reads both back, and `docs/guide/rebuild-model.md` says what the key
+is made of.
 
 ## From python
 
-`gabbro.io.rsf` is a second, independent implementation of the
-format, held to the C library by `tests/io/crosscheck.py` (ADR 0009).
+`gabbro.io.rsf` reads and writes the format without the C library.
 `rsf.open` reads the header at once and maps the binary on first use,
 read-only and without a copy; `header` holds the free keys, `axes` the
 axes in header order, `shape` numpy's order, `history` the lines
@@ -426,4 +477,5 @@ print(f.header['data_format'], f.axes[0], f.history, f.array.tolist())
 native_float Axis(n=5, d=0.004, o=0.0, label='Time', unit='s') ['# made by hand in python'] [0.0, 1.0, 2.0, 3.0, 4.0]
 ```
 
-Tutorial 1 walks through reading and plotting a real gather this way.
+Tutorial 1 reads and plots a real gather this way, and
+`docs/guide/python-cookbook.md` has the other recipes.

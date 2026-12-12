@@ -132,6 +132,22 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `9f8d8f5a` (2026-12-11) tests, examples: the smooth watchdog's report kept off the smoke suite's stderr, and the quarry blast README's csv path under 80 columns
+- `d3dc0768` (2026-12-11) specfem2d: a rebuild removes the DATA/ files of the bridge's own set that the new deck does not write (closes #459)
+- `56722998` (2026-12-11) specfem2d: an infinite check limit is recorded in deck.json as the text "inf", and deck.json is written with allow_nan=False (closes #458)
+- `096c98b7` (2026-12-11) specfem2d: a fractional seismos_every is refused in one sentence naming it, before any file is written (closes #457)
+- `4b173500` (2026-12-11) specfem2d: a whole seismos_every given as a float is written into NTSTEP_BETWEEN_OUTPUT_SEISMOS as an integer (closes #214)
+- `d7a51c23` (2026-12-11) specfem2d: a check limit given as NaN is refused in one sentence naming it, before any file is written (closes #213)
+- `de9f96c6` (2026-12-11) specfem2d: a layer's thickness, and so its element heights, are measured on the mesher's curves, not at the grid's columns (closes #212)
+- `5499ba1d` (2026-12-11) specfem2d: every check before any file is written, so a refused deck writes nothing and a refused rebuild leaves the deck there as it was (closes #211)
+- `371fef0a` (2026-12-11) specfem2d: the warning of the kept rows says the guard would refuse the others, which holds also under resolution=False (the maintainer's review of #209, 2026-12-11)
+- `49950382` (2026-12-11) Merge main into ahmed/specfem2d-pr8-review-fixes: main of 0.1.0 and after under #209
+- `e09c35fd` (2026-12-11) README.md, getting-started: twelve example flows, with quarry_blast (#341)
+- `0726f47b` (2026-12-11) Merge ai-statement (#453) into docs-trim-main: the statement on AI code assistance; HISTORY kept newest first
+- `58b0a0be` (2026-12-11) Merge main into docs-trim-main: the quarry blast example of #341; HISTORY kept newest first
+- `b7c0ea55` (2026-12-11) tests: the scale call and the shared libgb sentence are held to docs/guide/setup-details.md, where the trim moved them; two shell lines wrapped at 80 columns (the maintainer, 2026-12-11)
+- `e06fbea1` (2026-12-11) docs: the user pages trimmed, as proposed in #331, rebuilt on main (the maintainer, 2026-12-11)
+- `a0952666` (2026-12-11) Merge main into ai-statement: the quarry blast example of #341; HISTORY kept newest first
+- `cf86bfc0` (2026-12-11) README.md: the one statement on AI code assistance, its own section after Citing (item 58, the maintainer, 2026-12-11)
 - `3b261563` (2026-12-11) Merge main into example-quarry-blast: the DOI of #451; HISTORY kept newest first
 - `8c3e75a9` (2026-12-11) headers: ferayleigh.py and parity_start_column.py as main has them, which the merge of main had left at the branch's older months
 - `df957bfa` (2026-12-11) Merge main into example-quarry-blast: main's 0.1.0 under the quarry blast example; HISTORY kept newest first

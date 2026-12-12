@@ -1,27 +1,23 @@
 # Tutorial 3: run the same flow on SLURM without changing it
 
-Updated 2026-12-03 22:37 MST
+Updated 2026-12-11 12:03 MST
 
 In this tutorial we take the `flow.py` as tutorial 2 left it and run
 it, unchanged, on a SLURM cluster: we submit it and let the driver
 exit, watch the queue, and let the next plan take in what the jobs
-did. Then we
-fan a pipeline out over several inputs with `f.map`, which becomes one
-job array, throttle it, cancel part of it, and resume. Last, we run
-the same flow again as `srun` steps inside an allocation. It takes
-about forty-five minutes on an idle cluster, and longer where a job
-waits in the queue.
+did. Then we fan a pipeline out over several inputs with `f.map`,
+which becomes one job array, throttle it, cancel part of it, and
+resume. Last, we run the same flow again as `srun` steps inside an
+allocation. It takes about forty-five minutes on an idle cluster, and
+longer where a job waits in the queue.
 
 **Where the output shown here came from.** Every output below was
-pasted from a run against a real SLURM 23.11.4 cluster of one node (4
-cpus, 16 GB), with `slurmctld`, `slurmd`, and `slurmdbd` keeping
-accounting in MariaDB, set up by hand in a container on 2026-09-26
-from the one-node configuration the ci slurm job uses. In ci, the
-same blocks run against a stubbed scheduler (`tests/docs/run_tutorials.py`)
-whose `sbatch` runs each job to completion before it returns: ci
-checks that every command works and prints its stable lines, but a
-stub has no queue, so the job ids, the timings, and every state other
-than done are the real cluster's alone.
+pasted from a run on a real SLURM 23.11.4 cluster of one node (4
+cpus, 16 GB) that keeps accounting. The project's tests run the same
+blocks against a stubbed scheduler whose `sbatch` runs each job
+before it returns: that checks every command and the lines that do
+not vary, but a stub has no queue, so the job ids, the timings, and
+every state other than done are the real cluster's alone.
 
 ## Before we start
 
@@ -74,8 +70,7 @@ cp ../02/flow.py .
 ```
 
 The jobs inherit the environment `gb run` submits them from, which
-is `sbatch`'s default; that is how they find the tools, through the
-launcher's `GB_BIN` or through `PATH`.
+is `sbatch`'s default, so they find the tools as our shell does.
 
 ## Submit, and let the driver exit
 
@@ -95,11 +90,10 @@ logs are written to .gabbro/logs/<task>/; rerun gb plan after the queue drains t
 ```
 <!-- expect: submitted 3 job(s): gather= -->
 
-Nothing of ours is running now. Each job runs a worker that executes
-exactly one task, writes its output and sidecar, and drops a record
-into `.gabbro/pending/`; it never opens the cache, which has one
-writer, the driver (ADR 0011). We can close the terminal here and
-lose nothing.
+Nothing of ours is running on this node now. Each job runs exactly
+one task, writes its output and sidecar, and leaves a record in
+`.gabbro/pending/` for the next `gb` verb to take in. We can close
+the terminal here and lose nothing.
 
 The job scripts are ordinary files, and they are where the task's
 `Resources` become `#SBATCH` lines. This flow states none, so every
@@ -127,9 +121,8 @@ was cancelled instead of leaving it waiting forever.
 
 ## Watch the queue
 
-`gb status` answers per task from the cache first and the scheduler
-second: a task the plan would not run is `done` whatever the queue
-says, and only for the rest does it ask `squeue` and `sacct`:
+`gb status` reports each task of this flow: a task already current is
+`done`, and for the rest it asks `squeue` and `sacct`:
 
 <!-- run -->
 ```sh
@@ -149,12 +142,11 @@ pending     figure              61  Dependency
 1 running, 2 pending
 ```
 
-Once our jobs have left the queue, the next driving verb (`gb plan`,
-`gb why`, `gb run`) absorbs the records the jobs left: it hashes each
-output again, folds the ones that match into the cache, and discards
-any that do not, which costs a rebuild and never a stale result. We
-wait until `gb status` shows none of our tasks pending or running,
-then plan:
+Once our jobs have left the queue, the next `gb plan`, `gb why` or `gb
+run` takes in the records the jobs left: it hashes each output again
+and keeps only the records that match, so a bad one costs a rebuild
+and never a stale result. We wait until `gb status` shows none of our
+tasks pending or running, then plan:
 
 <!-- run -->
 ```sh
@@ -216,14 +208,13 @@ after another. `f.map` declares that: one task per element, each with
 its own key, output, and sidecar, grouped so that the SLURM executor
 submits the group as one `sbatch --array` rather than one job each.
 We write a second flow in a directory of its own, beside tutorial
-3's rather than inside it: `gb clean` counts every sidecar below the
-flow's directory as that flow's business, so a flow inside another
-flow's directory would have its outputs listed as the outer flow's
-orphans. It records the
-gather four times with independent noise, filters every recording in
-one map, and averages the four; averaging $N$ recordings with
-independent noise divides the noise's standard deviation by
-$\sqrt{N}$, so the mean is twice as clean as any one of them.
+3's rather than inside it, since `gb clean` would list the outputs of
+a flow inside another flow's directory as the outer flow's orphans.
+It records the gather four times with independent noise, filters
+every recording in one map, and averages the four; averaging $N$
+recordings with independent noise divides the noise's standard
+deviation by $\sqrt{N}$, so the mean is twice as clean as any one of
+them.
 
 <!-- run -->
 ```sh
@@ -347,16 +338,12 @@ failed      mean             179  cancelled exit 0:0; see .gabbro/logs/mean/
 result mean: 0 of 1 up to date
 ```
 
-Two things in that table are worth reading carefully. The recordings
-that finished are `done`, from the cache, and stay done. The three
-elements the scheduler removed while they waited come back from
-`sacct` as one compressed row for the whole array (here
-`178_[0,2-3%2]|CANCELLED`), which `gb status` expands into its
-elements, so they read as cancelled. The element `gb cancel` removed
-itself, `filt-1`, has no row in `sacct` at all on this cluster, so
-`gb status` says what it does know, that nothing is queued and
-nothing was recorded: `unknown`. The verdict that matters is the same
-either way: none of them is done.
+The recordings that finished are `done` and stay done. The three
+elements the scheduler removed while they waited read as cancelled.
+The element `gb cancel` removed itself, `filt-1`, has no row in
+`sacct` on this cluster, so `gb status` says what it does know, that
+nothing is queued and nothing was recorded: `unknown`. Either way,
+none of them is done.
 
 Resuming is running the same command again. The plan decides what is
 missing and submits only that:
@@ -491,14 +478,11 @@ where `gb` is on `PATH` and the partition and account are set as
 above. `--cpus-per-task` is the budget the steps share, so a larger
 flow asks for more, and the memory and the time are the whole run's.
 
-The two executors are opposites on purpose. Under `sbatch` the driver
-exits and nothing is lost if the login session drops; under `srun`
-the steps are the driver's children, so it has to stay up (inside
-`salloc`, or inside an `sbatch` script that runs `gb run --executor
-srun`), and in return there is no queue wait between tasks and no
-record to absorb, since the driver records each result itself. The
-step ids (`74.0` and on) go into the sidecars as the job that made
-each output.
+Under `sbatch` the driver exits and nothing is lost if the login
+session drops; under `srun` the steps are the driver's children, so
+it has to stay up for the whole run, and in return there is no queue
+wait between tasks. The step ids (`74.0` and on) go into the sidecars
+as the job that made each output.
 
 ## Where next
 

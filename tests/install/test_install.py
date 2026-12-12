@@ -24,7 +24,7 @@ modulefile names P/bin, not the prefix cmake was configured with
 file and link it placed, so removing those leaves nothing of ours.
 With both, the two trees are compared: they differ by the shared libgb
 and its versioned names alone, which cmake installs beside the archive
-(GB_SHARED) and make does not, and docs/getting-started.md says so
+(GB_SHARED) and make does not, and docs/guide/setup-details.md says so
 (issue 299).
 
 Nothing is installed outside a temporary directory (TMPDIR). stdlib
@@ -238,8 +238,8 @@ def compared(made, cmade):
           f'{[x for x in extra if not shared.match(x)][:10]}')
     check('cmake installs the shared library', any(shared.match(x) for x in extra),
           f'cmake alone {extra[:10]}')
-    page = (ROOT / 'docs' / 'getting-started.md').read_text()
-    check('docs/getting-started.md names the shared library the cmake install adds',
+    page = (ROOT / 'docs' / 'guide' / 'setup-details.md').read_text()
+    check('docs/guide/setup-details.md names the shared library the cmake install adds',
           PAGE_SAYS in ' '.join(page.split()), f'no sentence holding {PAGE_SAYS!r}')
 
 

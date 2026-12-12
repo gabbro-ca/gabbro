@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-06 14:21 MST
+Updated 2026-12-11 12:03 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -309,7 +309,7 @@ onset: float data only; complex data is not taken, and gbdd type=float would kee
 
 What we did not do, and a tool for our own use does not need: the
 header stamp (`scripts/stamp_headers.py`), `codegen.py --check`, the
-documentation gate, `make test`, a reference test, the smoke lines.
+documentation check, `make test`, a reference test, the smoke lines.
 All of them are what a merge asks for, listed further down. One of
 them is worth keeping because it is one line, the run of the examples
 the manual prints:
@@ -604,6 +604,7 @@ it applied. Its `tool.toml` declares the parameter, and says with
 name = "maskout"
 type = "string"
 file = "out"
+file = "out"
 doc  = "where to write the masks: float, n1 = samples, n2 = windows"
 ```
 
@@ -681,6 +682,7 @@ doc    = "grid slope in samples per trace, the input's exact shape and axes; or 
 name = "dip"
 type = "string"
 file = "in"
+file = "in"
 default = "none"
 doc  = "a dip file: grid slope per sample, the input's exact shape and axes"
 ```
@@ -693,6 +695,13 @@ against the first input before reading it:
         df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
         if (df == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
 ```
+
+With `file = "in"` no call can name the dip file as its output and
+empty it while `pwd` reads it: the command line refuses the call as
+it does one whose output is its positional input. A python-backed
+tool gets the same from the table `scripts/codegen.py` writes for it
+(`python/gabbro/fileparams.py`), once its `main` hands
+`cliargs.parse_args` its name with `tool=`.
 
 With `file = "in"` no call can name the dip file as its output and
 empty it while `pwd` reads it: the command line refuses the call as
@@ -799,7 +808,7 @@ This is the size of the step, one line each:
   numpy"). The suite runs whole: `--build` is its only option.
 - **The smoke lines.** A few lines that can be checked by hand, in
   `src/cli/tests/tools_smoke.sh` (sect. 3).
-- **The documentation gate.** `scripts/check_docs.py` (sect. 3).
+- **The documentation check.** `scripts/check_docs.py` (sect. 3).
 - **The gates, run before pushing.** `make test WERROR=1`,
   `make check`, the policy scripts and `reuse lint` (sect. 4).
   `make check` also runs `make checkcite` and `make checkseam`, which

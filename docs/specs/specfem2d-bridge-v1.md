@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-01 14:11 MST
+Updated 2026-12-11 21:25 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -38,14 +38,19 @@ audit's verdict C): the user's own templates are patched instead
 | units | SI: m, m/s, $\text{kg/m}^3$, s, and degrees for `theta`. An axis or field unit in km, km/s, g/cc, $\text{g/cm}^3$, ft or ms is refused. An unlabelled `vp` is taken as m/s unless its largest value, or the largest `rho`, is under 100. |
 | water | $v_s = 0$ and homogeneous, above a single-valued sea floor: water below solid is refused. |
 | `interfaces` | $n_1 = x$ samples, $n_2$ = horizons top-down, values depth [m]; horizon 1 is the sea floor. These are the mesher's curves. Without them the sea floor is the first $v_s > 0$ sample of each column and the solid is one layer. Written in double: a four-byte horizon moves by about $10^{-6}$ m. |
-| `eps`, `delta`, `theta` | Thomsen's $\epsilon$ and $\delta$ (Thomsen, 1986) and the symmetry axis's tilt [deg], positive for a bed deepening with $x$; each constant within a layer, with `vp`, `vs` and `rho`. The solver takes anisotropy per material only, so gridded anisotropy is refused, not approximated. |
+| `eps`, `delta`, `theta` | Thomsen's $\epsilon$ and $\delta$ (Thomsen, 1986) and the symmetry axis's tilt [deg], positive for a bed deepening with $x$ (in the solver's frame, $z$ up, where the bridge writes the Bond rotation by `theta`; a code whose $z$ points down holds the same medium rotated by $-$`theta`, $c_{15}$ and $c_{35}$ negated); each constant within a layer, with `vp`, `vs` and `rho`. The solver takes anisotropy per material only, so gridded anisotropy is refused, not approximated. |
 | layer kinds | per layer: everything constant is a homogeneous material (isotropic, or anisotropic through the Voigt entries below); `vp`, `vs`, `rho` varying with zero anisotropy is tomographic (every such layer shares the one tomography file the solver allows); anything else is refused. |
 | `sou`, `rec` | $n_1 = 2$ ($x$, depth), $n_2$ = points. More than one source writes one sub-deck per shot, `shot0000/`, `shot0001/`, ... |
 | `wav` | $n_1 = n_t$, $d_1 = \Delta t$, $o_1 = 0$: injected verbatim (`time_function_type` 8, `factor` 1), resampled by FFT interpolation to the solver's step. Without it, `Settings.fpeak`, `nt` and `dt` select the solver's own Ricker (`time_function_type` 1, `factor` $10^9$). |
 
 Each path may also be an `(array, axes)` pair, the array in numpy
 order and the axes `(o, d, n[, label, unit])`, axis 1 first, as the
-SPECFEM3D bridge takes them.
+SPECFEM3D bridge takes them. The array's shape is the axes' $n$ in
+reverse order (axes of length 1 aside) when two or more of them are
+longer than 1, and it is refused otherwise; a flat array, one axis
+longer than 1, is read in order, $n_1$ fastest, when its size is the
+product of the $n$, and refused otherwise. A transposed array whose
+$n_1$ equals its $n_2$ has the right shape, and no check can see it.
 
 The anisotropic stiffnesses are the 2-D P-SV Voigt entries of a VTI
 medium,
@@ -82,13 +87,35 @@ $Z_{\rm top}$ the box bottom plus the slab.
 horizons, held constant into the pads at the curves' own $x$
 sampling, plus the flat bottom, the slab's top and the surface;
 `Settings.rows` gives the element rows per layer, water first, or
-rows are chosen for roughly square elements. The mesher spreads a
+rows are chosen as below. The mesher spreads a
 layer's $n$ rows over its thickness $t$ at every $x$, so between
 interfaces with relief its elements run from
 $h_z^{\rm lo} = t_{\min} / n$ tall at its thinnest point to
 $h_z^{\rm hi} = t_{\max} / n$ at its thickest (the bottom layer's
-thickness is measured down to `zbot`); rows chosen for it are chosen
-at its thinnest point.
+thickness is measured down to `zbot`); $t_{\min}$ and $t_{\max}$
+are measured on those curves, at their own samples and in the pads,
+not at the grid's columns, and `deck.json` records them as each
+layer's `thick_min` and `thick_max`; rows chosen for it are about
+one per $h_x$ of $t_{\max}$, square elements where it is thickest.
+Where those rows would be refused (sect. 4: an element far flatter
+than wide where the layer is thinnest, or too many solver steps per
+output sample) and one per $h_x$ of $t_{\min}$ would not, the deck
+is built with the latter, the rows chosen before 2026-12-02, and a
+warning names both and the refusal.
+
+**Changed 2026-12-11 15:46 MST (issue #212).** $t_{\min}$ and
+$t_{\max}$ were measured on the curves interpolated to the grid's
+columns, while `interfaces.dat` holds them at their own samples. A
+horizon sampled every 5 m on a 20 m grid, rising 200 m between two
+columns, left the sediment's elements 6.67 m tall there while
+`deck.json` said 20 m, and the step set on 20 m gave them a Courant
+number of 0.871 against the 0.5 it is set by. They are now measured on
+the mesher's curves, so the step is set on the shortest element the
+mesh has and the resolution judged on its tallest; that deck gets
+other rows when they are left out, and another `DT`. Where the curves
+are sampled at the grid's columns, as in every deck of the suite and
+the worked example, the measure and every file under `DATA/` are
+unchanged.
 
 **The materials.** The water, the tomography material when a layer is
 tomographic, the homogeneous layers top-down, then, for each
@@ -131,7 +158,21 @@ any other.
 
 **`deck.json`** records the box, the layers and their materials, the
 time axis, the source, the receivers, the checks, the settings, every
-input path, and this spec's path.
+input path, and this spec's path. It is RFC 8259 json: a float that is
+not finite, an infinite check limit (`msub_refuse = inf`, so that a
+check never binds) or a NaN of a setting the deck does not read
+(`pml_elems` without a C-PML), is recorded as the text `"inf"`,
+`"-inf"` or `"nan"`, and the bridge reads that text back as the float.
+It is written with `allow_nan=False`, so no bare `NaN` or `Infinity`
+can be written.
+
+**Changed 2026-12-11 21:23 MST (issue #458, ruled by the maintainer
+2026-12-11).** An infinite limit was recorded as `Infinity`, and a
+NaN `pml_elems` without a C-PML as `NaN`, neither of which is json: a
+strict reader refused the file. Each is now recorded as its text. An
+infinite limit is accepted as before, and a NaN limit is still refused
+(sect. 4, issue #213). The files under `DATA/` are unchanged, and so
+is the `deck.json` of a deck whose floats are all finite.
 
 ## 4. The checks
 
@@ -142,19 +183,52 @@ bridge builds marine models, and a land model is refused in one
 sentence, issue #147 of 2026-12-01); water that is not homogeneous,
 or below solid; gridded
 anisotropy; interfaces that cross, or do not span the model; a layer
-with no thickness at some column, its top and bottom meeting there
-(a layer that pinches out cannot hold its element rows; the sentence
-names the layer and the first such x; issue #190, where it ended in a
-ZeroDivisionError, changed 2026-12-01 14:11 MST); the
+with no thickness at some column, or at a sample of the mesher's
+curves (between the columns, or in the pads), its top and bottom
+meeting there (a layer that pinches out cannot hold its element rows;
+the sentence names the layer and the first such x; issue #190, where
+it ended in a ZeroDivisionError, changed 2026-12-01 14:11 MST); the
 gridded sea floor more than a depth step from the sea-floor curve; a
 flat bottom above the deepest interface; `hx` not dividing the model's
 length; a C-PML that does not fit the pad; `rows` of the wrong length;
 an anisotropic bottom layer with a C-PML; a source or receiver outside
 the box; a wavelet whose length disagrees with `nt`.
 
+Every check of this section is made before any file is written: a
+refused deck writes nothing, and a folder that held a deck holds it
+still, its files and its `deck.json` in agreement. With more than one
+source every shot is checked before the first is written. A deck that
+builds into a folder that holds a deck (`DATA/Par_file`) removes the
+files of the bridge's own set (`Par_file`, `SOURCE`, `STATIONS`,
+`interfaces.dat`, `tomo_file.xyz`, `stf.txt`) that it does not write,
+so `DATA/` matches its `deck.json`; it never removes any other file,
+and a folder that holds no deck keeps a file of those names.
+
+**Changed 2026-12-11 15:46 MST (issue #211).** `interfaces.dat` and
+`tomo_file.xyz` were written before the resolution and receiver
+checks, and `STATIONS` before the source check: a deck refused at one
+of them left those files in `DATA/` with no `Par_file`, `SOURCE` or
+`deck.json`, and a refused rebuild of a folder that held a deck
+replaced them under that deck's `deck.json`, `Par_file` and `SOURCE`
+(receivers moved to 150 m under a `deck.json` that put them at 100 m).
+With two shots, a refusal of the second left the first written. Each
+now writes nothing. A deck that builds writes the same files as
+before, byte for byte.
+
+**Changed 2026-12-11 21:25 MST (issue #459, ruled by the maintainer
+2026-12-11).** A deck rebuilt into a folder that held one left the
+earlier deck's `tomo_file.xyz` (a tomographic deck rebuilt with
+homogeneous layers) or `stf.txt` (a deck of `wav` rebuilt with the
+solver's Ricker) in `DATA/`, under a `deck.json` that records neither.
+Those are now removed, as above. A refused build or rebuild still
+writes and removes nothing, and a deck built into a fresh folder
+writes the same files as before.
+
 A value that is not finite (a NaN or an infinity) in a model field,
 in the interfaces, in a source or receiver coordinate or in the
-wavelet is refused where the input is read, in one sentence that
+wavelet, or in the origin or sampling of an axis whose coordinates
+are used (a model's $x$ and depth, the interfaces' $x$, the wavelet's
+time), is refused where the input is read, in one sentence that
 names the file, how many of its values are not finite and where the
 first one is: its indices, counted from 0, with its $x$ and depth for
 a model sample, its $x$ for a horizon, and its time for a wavelet
@@ -176,12 +250,42 @@ read as before.
 A `Settings` value that cannot work is refused in one sentence that
 names it, before any file of the deck is written: `nt` not finite or
 under 2; `dt`, `fpeak`, `hx` or `courant` not finite or not above
-zero; `pad` or `pad_sem` not finite, or negative under a C-PML;
-`zbot`, `pml_elems` (under a C-PML) or an entry of `rows` not finite;
-and a wavelet whose $d_1$ is not finite or not above zero, since it
-becomes `dt`. The six limits are only compared and `seismos_every` is
-clamped to the solver steps per output sample, so they are not
-tested.
+zero; `pad_sem` not finite or negative, and `pad` the same when
+`pad_sem` is not given (with or without a C-PML; beside `pad_sem`,
+which sets the box, `pad` is not read and only has to be finite);
+`zbot` not finite; `pml_elems` (under a C-PML) or an entry of `rows`
+not a whole number, and `pml_elems` negative; `nt` not a whole
+number; `seismos_every` not a whole number; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
+`aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
+wavelet whose $d_1$ is not finite or not above zero, since it becomes
+`dt`. The six limits are only compared, so any other number works (an
+infinite one never binds); `seismos_every` is clamped to the solver
+steps per output sample, and only a fraction of it is refused.
+
+**Changed 2026-12-11 15:46 MST (issue #213, ruled by the maintainer
+2026-12-03 04:33 MST).** The six limits were not tested, and a
+comparison is false for a NaN: a deck the default `ppw_refuse` refuses
+built with `ppw_refuse` a NaN, one the default `ppw_warn` warns about
+built without a word with `ppw_warn` a NaN, and the same for the
+`msub` limits, while `deck.json` recorded `NaN`, which is not json. A
+NaN limit is refused as above, naming it. No deck that built with
+numbers for its limits changes.
+
+**Changed 2026-12-11 15:46 MST (issue #214).** `seismos_every` is a
+count of solver steps, written into `NTSTEP_BETWEEN_OUTPUT_SEISMOS`,
+an integer key: a whole one given as a float (`500.0`, or numpy's
+`float64(500.0)`) was written `500.0`. It is written as the integer
+`500`, as `pml_elems` is. A fraction is still cut by the clamp to a
+multiple of the solver steps per output sample (`500.5` gives `500`),
+now written as an integer too. A deck given an integer, or the
+default, is unchanged.
+
+**Changed 2026-12-11 21:21 MST (issue #457, ruled by the maintainer
+2026-12-11).** A fractional `seismos_every` (`500.5`) was cut by the
+clamp without a word and written `500`. It is refused as above,
+naming it, before any file is written. A whole one given as a float
+is still written as an integer, and a deck given an integer, or the
+default, is unchanged.
 
 **Changed 2026-12-01 10:48 MST (issue #149).** These ended in an
 error of python's own or in a wrong file: `hx = 0`, a zero or
@@ -198,6 +302,69 @@ as a C-PML that does not fit the pad, and a `dt`, `fpeak` or `nt` too
 small by one sentence for the three; each now has the sentence of its
 own value. No value that built a correct deck is refused: without a
 C-PML a negative `pad` builds a box inside the model, as it did.
+
+**Changed 2026-12-02 21:44 MST (Aaron Girard's review of m8r_specfem2d pull
+request 8, the package this bridge derives from).** Five holes, closed
+here as its author closed them in that package (CWP_CTEAM pull request
+11, merged into its main on 2026-12-02):
+
+- Rows left out were taken where each layer is thinnest, while the
+  guard judges it on its tallest elements (#140), so most models with
+  relief were refused: a sea floor from 60 m to 600 m at `hx` 20 got 3
+  rows of water and a refusal at 1.20 points. They are now about one
+  per `hx` of the layer's largest thickness (sect. 3): that deck gets
+  30 rows and builds. A deck that gave `rows` by hand is unchanged; one
+  that left them out over relief gets more rows (the worked example:
+  13, 16, 18 become 17, 20, 18). The cost: more rows over the same
+  thinnest point give shorter elements there, so a shorter `DT` and
+  more solver steps per output sample. A deck near `msub_refuse` can
+  now be refused: that model at 2 Hz and `dt` 0.025 s built with 44
+  steps per sample and is refused at 218; at `dt` 0.008 s it builds
+  with 70, not 14. `rows` given by hand keeps the old rows. *Added
+  2026-12-06 21:18 MST (Aaron Girard's review of gabbro pull request
+  209):* such a deck keeps building. Where the new rows would be
+  refused and the old ones would not, the old ones are used, with a
+  warning: that model at 2 Hz and `dt` 0.025 s builds with 3 and 20
+  rows and 44 steps per sample, and 5 m to 300 m of water at `hx`
+  20, 1 Hz and `dt` 0.002 s, whose 15 new rows of water are 60:1
+  at the shallow end, builds with 1 row and its 15:1 warning, each
+  the deck it was.
+- Without a C-PML a negative `pad` (or `pad_sem`) built a box inside
+  the model: $-200$ m on a model 0 to 1200 m built $x$ 400 to 800. It
+  is refused, so the sentence that ends the paragraph above no longer
+  holds. Beside `pad_sem`, which sets the box, `pad` is not read: a
+  negative one there builds the box of `pad_sem`, as it did
+  (corrected 2026-12-06 21:18 MST, Aaron Girard's review of gabbro pull
+  request 209: it was refused too).
+- `nt`, `rows` and `pml_elems` could be fractions: `nt = 500.5` was
+  cut to 500 without a word and `rows` to whole numbers, and a
+  fractional `pml_elems` ended in an internal error. Each is refused.
+- An axis whose origin or sampling is not finite was not checked: a
+  NaN $o_1$ in the interfaces ended in a ValueError, and one in a model
+  field was refused as water with $v_s \ne 0$. Each is refused where
+  it is read, naming the input and the axis; so is a NaN $o_1$ in the
+  wavelet, which passed the check that $o_1$ is 0. An `(array, axes)`
+  pair whose array has another shape than its axes ended in a
+  ValueError, or, when only the order of its axes differed, was
+  reshaped into a scrambled model, which built or was refused for
+  another reason. An array with two or more axes longer than 1 whose
+  shape is not its axes', and a flat array whose size is not theirs,
+  are refused in one sentence; a flat array of the right size is
+  read as it was, and a transposed array whose $n_1$ equals its $n_2$
+  cannot be seen (sect. 2). A whole `pml_elems`
+  given as a float (10.0) was written as `10.0`; it is written as an
+  integer.
+- The sub-step refusal named the layer with the worst aspect, not the
+  one whose Courant step binds `DT`; it names that layer, with its
+  Courant length and $v_{\max}$. The warning for too few points per
+  wavelength said to refine `hx` when a flat layer's
+  elements were taller than wide; it now says to give the layer more
+  rows whenever an element's height, not its width, is the coarser.
+
+A layer with no thickness at a sample of the mesher's own curves (the
+pads included, between the grid's columns) is refused as one with no
+thickness at a column is. The sign of `theta` is unchanged: the
+sentence of sect. 2 names its frame.
 
 **Resolution and cost, per layer.** The two element heights of a
 layer (sect. 3) go to different checks: the Courant rule takes the
@@ -218,8 +385,9 @@ solver steps per output sample $m$. Below `ppw_warn` (5) warns, below
 `ppw_refuse` (2.5) refuses, naming the layer; so does an aspect ratio
 past `aspect_warn` (8) and `aspect_refuse` (40), and $m$ past
 `msub_warn` (40) and `msub_refuse` (200). `Settings(resolution=False)`
-reports the refusals as warnings and builds the same deck byte for
-byte. The Courant rule guards stability; these guard a deck that runs
+reports the refusals as warnings and builds the same files under
+`DATA/` byte for byte (`deck.json` records the guard's verdict, so it
+differs). The Courant rule guards stability; these guard a deck that runs
 cleanly and quietly disagrees with whatever it is compared against.
 The limits are the usual five-point rules of thumb, not measurements
 of the solver, and `deck.json` prints every number: per layer `hz`
@@ -305,13 +473,43 @@ deck, and a template missing a key or holding one twice; a value
 that is not finite in each model field, the interfaces, the source,
 the receivers and the wavelet, refused naming the file and the place,
 with the control that the same sample set to its own value builds the
-same deck; `Settings` values that cannot work, each refused
-naming the value, with the controls that values at the edge of what
+same deck; an infinite limit, and a NaN `pml_elems` without a C-PML,
+recorded in `deck.json` as text that strict json reads and the bridge
+reads back as the float; `Settings` values that cannot work, a NaN check limit
+among them and a fractional `seismos_every`, each refused naming the value, and a whole `pml_elems`
+or `seismos_every` given as a float written as an integer, with the controls that values at the edge of what
 works build; the
 resolution guard's warning, refusal, override and its byte-identical
-good deck; a sea floor with relief, refused on its tallest elements
+`DATA/` on a good deck; a sea floor with relief, refused on its tallest elements
 while its shortest set the time step, with the control that the same
-rows over a flat sea floor build; a $(z, x)$ model building the same
+rows over a flat sea floor build; the rows left out, one per `hx`
+of each layer's largest thickness, and the old rows kept, with a
+warning and the deck they build by hand, where the new ones would
+be refused (60:1 elements; 218 steps per sample), with the control
+that a deck refused under both rules is refused with the new rows;
+an axis whose origin or sampling is not finite in a model field,
+the interfaces and the wavelet, refused naming the axis, with the
+control that one on the receivers' index axis builds; an `(array,
+axes)` pair whose shape is not its axes', refused, with the controls
+that well-shaped pairs are read and that a flat `vp`, receivers and
+horizons of the right size build the 2-D pairs' deck byte for byte;
+a negative `pad` or `pad_sem` refused, with the control that a
+negative `pad` beside `pad_sem` builds the box of `pad_sem`; a
+layer that pinches out between the grid's columns; a horizon
+sampled more finely than the grid, its layers' element heights and
+Courant numbers taken on the mesher's curves, with the control that
+the same horizons flat build the elements of the grid's sampling; a
+deck refused
+for its resolution, a receiver, its source or its second shot's
+source writing nothing in a fresh folder and leaving a deck already
+there as it was, with the control that the deck builds its
+tomography file; a tomographic deck and a deck of `wav` rebuilt as
+the homogeneous Ricker deck, whose `DATA/` then holds that deck's
+files and a file not of the bridge's set, with a refused rebuild
+removing nothing and a folder with no deck keeping its own `stf.txt`;
+the sub-step
+refusal naming the layer whose Courant step binds `DT`, and the
+warning's cure, rows or `hx`; a $(z, x)$ model building the same
 deck, with the control
 that the same bytes unlabelled do not; `wav`; two shots; the
 installation refused three ways; a run through stand-in programs and
@@ -349,11 +547,14 @@ package's own example): 2.4 km by 1.0 km, water over a VTI sediment
 ($\epsilon$ 0.10, $\delta$ 0.05) with 40 m of sea-floor relief over an
 isotropic basement, a 10 Hz source and 80 receivers. The suite writes
 its deck from the stand-in templates and holds its box, its time axis
-and its resolution. The sea floor runs from 260 m to 340 m, so the
-water's 13 rows are 20 m to 26.2 m tall and the sediment's 16 rows
-19.4 m to 24.4 m: 9.18 GLL points per minimum wavelength in the water
-and 4.92 in the sediment, which is under `ppw_warn`, so the deck is
-written with one warning, naming the sediment.
+and its resolution. The sea floor runs from 260 m to 340 m. Since
+2026-12-02 21:44 MST the rows left out are 17, 20 and 18 (sized where each layer
+is thickest), so the water's elements are 15.3 m to 20 m tall and the
+sediment's 15.5 m to 19.5 m: 12 GLL points per minimum wavelength in
+the water and 6.00 in the sediment, and the deck is written without a
+warning. Before, the rows were 13, 16 and 18: 20 m to 26.2 m and
+19.4 m to 24.4 m, 9.18 and 4.92 points, and one warning naming the
+sediment.
 
 **Run here.** 2026-11-16, SPECFEM2D 8.1.0 (`abf3196`, built serially
 with gfortran in a folder outside the repository, its own `DATA/Par_file` and
@@ -362,7 +563,9 @@ failed; the worked example, 200 by 67 = 13,400 elements, 4,000
 solver steps of 0.5 ms (two per output sample), 6.00 GLL points per
 minimum wavelength in the sediment as the guard then counted them, at
 the layer's thinnest point (4.92 at its thickest since issue #140,
-for the same deck byte for byte), the eight taper materials read by
+for the same files under `DATA/` byte for byte; since the rows above
+changed, the example's deck is no longer that deck), the eight taper
+materials read by
 the mesher as anisotropic, 98 s on one core, and a gather of 80
 receivers, three components and 2,000 samples, every value finite.
 The element and step counts are those m8r_specfem2d's README gives for
