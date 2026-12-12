@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `096c98b7` (2026-12-11) specfem2d: a fractional seismos_every is refused in one sentence naming it, before any file is written (closes #457)
 - `4b173500` (2026-12-11) specfem2d: a whole seismos_every given as a float is written into NTSTEP_BETWEEN_OUTPUT_SEISMOS as an integer (closes #214)
 - `d7a51c23` (2026-12-11) specfem2d: a check limit given as NaN is refused in one sentence naming it, before any file is written (closes #213)
 - `de9f96c6` (2026-12-11) specfem2d: a layer's thickness, and so its element heights, are measured on the mesher's curves, not at the grid's columns (closes #212)
