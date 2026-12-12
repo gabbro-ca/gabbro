@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-11 15:46 MST
+Updated 2026-12-11 21:21 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -227,12 +227,12 @@ zero; `pad_sem` not finite or negative, and `pad` the same when
 which sets the box, `pad` is not read and only has to be finite);
 `zbot` not finite; `pml_elems` (under a C-PML) or an entry of `rows`
 not a whole number, and `pml_elems` negative; `nt` not a whole
-number; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
+number; `seismos_every` not a whole number; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
 `aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
 wavelet whose $d_1$ is not finite or not above zero, since it becomes
 `dt`. The six limits are only compared, so any other number works (an
 infinite one never binds); `seismos_every` is clamped to the solver
-steps per output sample and is not tested.
+steps per output sample, and only a fraction of it is refused.
 
 **Changed 2026-12-11 15:46 MST (issue #213, ruled by the maintainer
 2026-12-03 04:33 MST).** The six limits were not tested, and a
@@ -250,6 +250,13 @@ an integer key: a whole one given as a float (`500.0`, or numpy's
 `500`, as `pml_elems` is. A fraction is still cut by the clamp to a
 multiple of the solver steps per output sample (`500.5` gives `500`),
 now written as an integer too. A deck given an integer, or the
+default, is unchanged.
+
+**Changed 2026-12-11 21:21 MST (issue #457, ruled by the maintainer
+2026-12-11).** A fractional `seismos_every` (`500.5`) was cut by the
+clamp without a word and written `500`. It is refused as above,
+naming it, before any file is written. A whole one given as a float
+is still written as an integer, and a deck given an integer, or the
 default, is unchanged.
 
 **Changed 2026-12-01 10:48 MST (issue #149).** These ended in an
@@ -439,7 +446,7 @@ that is not finite in each model field, the interfaces, the source,
 the receivers and the wavelet, refused naming the file and the place,
 with the control that the same sample set to its own value builds the
 same deck; `Settings` values that cannot work, a NaN check limit
-among them, each refused naming the value, and a whole `pml_elems`
+among them and a fractional `seismos_every`, each refused naming the value, and a whole `pml_elems`
 or `seismos_every` given as a float written as an integer, with the controls that values at the edge of what
 works build; the
 resolution guard's warning, refusal, override and its byte-identical

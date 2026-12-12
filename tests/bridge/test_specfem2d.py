@@ -550,6 +550,12 @@ def test_settings(tmp, base):
         deck_of(d, out='seis', sett=settings(seismos_every=v))
         got = sf.read_par(d / 'seis' / 'DATA' / 'Par_file')['NTSTEP_BETWEEN_OUTPUT_SEISMOS']
         check(got == '500', f'seismos_every = {v!r} written as {got}')
+    ## a fraction was cut by the clamp without a word (500.5 wrote 500):
+    ## it is refused naming it, before any file is written (#457)
+    for v in (500.5, np.float64(500.5)):
+        refused(lambda v=v: deck_of(d, out='seis_frac', sett=settings(seismos_every=v)),
+                f'seismos_every = {v!r}', f'Settings.seismos_every = {v}: ', 'whole number')
+        check(not (d / 'seis_frac').exists(), f'seismos_every = {v!r} wrote a deck')
     rows = [float(r) for r in json.loads((base / 'deck' / 'deck.json').read_text())['rows']]
     deck_of(d, out='same', sett=settings(nt=float(NT), rows=rows, zbot=(NZ - 1) * DZ,
                                          ppw_refuse=0.0, aspect_refuse=inf, msub_refuse=inf))

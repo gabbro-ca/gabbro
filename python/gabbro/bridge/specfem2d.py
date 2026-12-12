@@ -243,11 +243,11 @@ def _check_settings(settings):
     Refuse a Settings value that cannot work, in one sentence naming
     it. Each is tested for what it must be, since a NaN fails no
     comparison. A value left at None, and pml_elems without a C-PML,
-    are not read and not tested; nor is seismos_every, which is
-    clamped. The six limits are only compared, so they need only be
-    numbers: a NaN limit, which no comparison passes, would switch its
-    check off without a word (#213). nt, pml_elems and the rows are
-    counts, so a fraction is refused rather than cut. A
+    are not read and not tested. The six limits are only compared, so
+    they need only be numbers: a NaN limit, which no comparison passes,
+    would switch its check off without a word (#213). nt, pml_elems,
+    the rows and seismos_every (which is clamped) are counts, so a
+    fraction is refused rather than cut (#457). A
     negative pad is refused with or without a C-PML: without one it
     used to build a box inside the model, a crop nobody asked for.
     Beside pad_sem, which sets the box, pad is not read, so it only
@@ -273,6 +273,9 @@ def _check_settings(settings):
 
     def num(v):
         return not math.isnan(v)
+
+    def steps(v):
+        return not fin(v) or v == math.floor(v)
     crop = '(a negative pad crops the model)'
     if s.pad_sem is None:
         pad, padded = nonneg, f'the absorbing pad [m] must be finite and not negative {crop}'
@@ -289,6 +292,9 @@ def _check_settings(settings):
              ('zbot',      fin,    'the depth of the flat bottom [m] must be finite'),
              ('pml_elems', count,  'the C-PML thickness in elements must be a whole number, '
                                    'not negative'))
+    ## a count the clamp would cut: a fraction is refused (#457)
+    rules += (('seismos_every', steps, 'the solver steps between seismogram writes must be a '
+                                       'whole number'),)
     limit = 'a check limit must be a number (a NaN switches its check off)'
     rules += tuple((name, num, limit) for name in ('ppw_warn', 'ppw_refuse', 'aspect_warn',
                                                    'aspect_refuse', 'msub_warn', 'msub_refuse'))
