@@ -534,8 +534,21 @@ def test_settings(tmp, base):
     ## under Stacey, with a pml_elems it does not read, builds; nt and
     ## rows as whole floats, zbot at the model's last depth and limits
     ## that never bind build the deck of test_deck
-    deck_of(d, out='stacey', sett=settings(pad=0.0, pml=False, pml_elems=nan))
+    deck_of(d, out='stacey', sett=settings(pad=0.0, pml=False, pml_elems=10))
     check((d / 'stacey' / 'DATA' / 'Par_file').exists(), '[control] no pad under Stacey')
+    ## a NaN is refused even where it is not read: pml_elems without a
+    ## C-PML (it was recorded in deck.json as "nan"), seismos_every
+    ## (where it acted as an infinity) and par (written into Par_file
+    ## as nan), each before any file is written
+    for out, sett, name in (('nan_pml', settings(pad=0.0, pml=False, pml_elems=nan),
+                             'Settings.pml_elems = nan: '),
+                            ('nan_seis', settings(seismos_every=nan), 'Settings.seismos_every = nan: '),
+                            ('nan_par', settings(par={'f0_attenuation': nan}),
+                             "Settings.par['f0_attenuation'] = nan: ")):
+        refused(lambda sett=sett, out=out: deck_of(d, out=out, sett=sett), f'{out}', name)
+        check(not (d / out).exists(), f'{out} wrote a deck')
+    ## the control: an infinite seismos_every builds, one write at the end
+    deck_of(d, out='seis_inf', sett=settings(seismos_every=inf))
     ## a whole float pml_elems builds and is written as an integer (it
     ## was written as 10.0 into a key the solver reads as an integer)
     deck_of(d, out='pml10', sett=settings(pml_elems=10.0))
@@ -592,12 +605,13 @@ def test_settings(tmp, base):
               f'{out}: deck.json read back as {back["settings"]}')
     check(data_files(d / 'neg') == data_files(base / 'deck'),
           '[control] ppw_refuse = -inf built another deck')
-    ## a NaN pml_elems under Stacey, which the deck does not read, is
-    ## recorded as the text "nan"
-    js = strict(d / 'stacey' / 'deck.json')
+    ## a NaN, which no Settings value can now be, is still recorded as
+    ## the text "nan" and read back as the float
+    (d / 'nan.json').write_text(sf._json_dumps({'settings': {'pml_elems': float('nan')}}))
+    js = strict(d / 'nan.json')
     check(js is not None and js['settings']['pml_elems'] == 'nan'
-          and math.isnan(sf._read_deck(d / 'stacey' / 'deck.json')['settings']['pml_elems']),
-          f'stacey: deck.json records pml_elems as {js and js["settings"]["pml_elems"]!r}')
+          and math.isnan(sf._read_deck(d / 'nan.json')['settings']['pml_elems']),
+          f'deck.json records a NaN as {js and js["settings"]["pml_elems"]!r}')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):

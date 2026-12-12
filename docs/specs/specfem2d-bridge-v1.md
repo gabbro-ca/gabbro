@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-11 21:25 MST
+Updated 2026-12-12 07:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -159,9 +159,8 @@ any other.
 **`deck.json`** records the box, the layers and their materials, the
 time axis, the source, the receivers, the checks, the settings, every
 input path, and this spec's path. It is RFC 8259 json: a float that is
-not finite, an infinite check limit (`msub_refuse = inf`, so that a
-check never binds) or a NaN of a setting the deck does not read
-(`pml_elems` without a C-PML), is recorded as the text `"inf"`,
+not finite, such as an infinite check limit (`msub_refuse = inf`,
+so that a check never binds), is recorded as the text `"inf"`,
 `"-inf"` or `"nan"`, and the bridge reads that text back as the float.
 It is written with `allow_nan=False`, so no bare `NaN` or `Infinity`
 can be written.
@@ -255,12 +254,21 @@ zero; `pad_sem` not finite or negative, and `pad` the same when
 which sets the box, `pad` is not read and only has to be finite);
 `zbot` not finite; `pml_elems` (under a C-PML) or an entry of `rows`
 not a whole number, and `pml_elems` negative; `nt` not a whole
-number; `seismos_every` not a whole number; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
+number; `seismos_every` a NaN or not a whole number (an infinite one
+writes once, at the end); a NaN in `pml_elems` even without a C-PML,
+where it is not read, or in a value of `par`; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
 `aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
 wavelet whose $d_1$ is not finite or not above zero, since it becomes
 `dt`. The six limits are only compared, so any other number works (an
 infinite one never binds); `seismos_every` is clamped to the solver
 steps per output sample, and only a fraction of it is refused.
+
+**Changed 2026-12-12 07:41 MST (issue #461, ruled by the maintainer
+2026-12-12).** Three NaNs still built: `pml_elems` without a C-PML,
+recorded in `deck.json` as `"nan"`; `seismos_every`, which acted as an
+infinity; and a value of `par`, written into `Par_file` as `nan`. Each
+is refused as above, naming it, before any file is written. A deck
+built without a NaN is unchanged.
 
 **Changed 2026-12-11 15:46 MST (issue #213, ruled by the maintainer
 2026-12-03 04:33 MST).** The six limits were not tested, and a
