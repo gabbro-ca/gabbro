@@ -131,8 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
-- `43d2f415` (2026-12-12) Merge main into fix-width-smooth-race: #209 and #211 to #214 under the two fixes; HISTORY kept newest first
-- `9f8d8f5a` (2026-12-11) tests, examples: the smooth watchdog's report kept off the smoke suite's stderr, and the quarry blast README's csv path under 80 columns
+- `fed8e2c4` (2026-12-12) tests, examples: the smooth watchdog's report kept off the smoke suite's stderr; the quarry blast README under 80 columns (#455)
 - `d3dc0768` (2026-12-11) specfem2d: a rebuild removes the DATA/ files of the bridge's own set that the new deck does not write (closes #459)
 - `56722998` (2026-12-11) specfem2d: an infinite check limit is recorded in deck.json as the text "inf", and deck.json is written with allow_nan=False (closes #458)
 - `096c98b7` (2026-12-11) specfem2d: a fractional seismos_every is refused in one sentence naming it, before any file is written (closes #457)
