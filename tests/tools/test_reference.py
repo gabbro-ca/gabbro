@@ -4959,7 +4959,9 @@ def drift_case(build, work, tool, args, resp):
 ## counts the pages it had at the exec, a copy of its parent's: a tool
 ## started from this suite (some 150 MB by the slope groups) would read
 ## as at least that, whatever it holds. started from this helper (some
-## 7 MB) it reads as its own.
+## 7 MB) it reads as its own. it runs with -S: under make coverage the
+## site hook loads coverage.py into every python, the helper too, and
+## its 17 MB then hid a tool's own peak (issue #491).
 _PEAK = ('import os, sys\n'
          'pid = os.fork()\n'
          'if pid == 0:\n'
@@ -4978,7 +4980,7 @@ def peak_rss(build, tool, args, src, out):
     own memory is not counted.'''
     cmd = [str(Path(build) / 'gb'), tool] + list(args) + [str(src), str(out)]
     env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
-    p   = subprocess.run([sys.executable, '-c', _PEAK] + cmd, env=env, capture_output=True, text=True)
+    p   = subprocess.run([sys.executable, '-S', '-c', _PEAK] + cmd, env=env, capture_output=True, text=True)
     rss, status = (int(v) for v in p.stdout.split())
     rss = rss if sys.platform == 'darwin' else rss * 1024
     return status, rss
