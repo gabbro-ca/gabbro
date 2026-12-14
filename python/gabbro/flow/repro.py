@@ -999,7 +999,7 @@ def _rerun(here, root, flow, tasks, keep, wd_rel, args, load, run):
         _prune(rflow, keep)
         _contained(rflow, root)
         ns = argparse.Namespace(executor='local', jobs=args.jobs, gpus=None,
-                                verify='stat')
+                                verify='stat', verbose=False)
         with contextlib.redirect_stdout(sys.stderr if args.json
                                         else sys.stdout):
             print(f'repro: rerunning {len(rflow.tasks)} task(s) in {root}')

@@ -1,6 +1,6 @@
 # From an SConstruct to a flow.py, side by side
 
-Updated 2026-12-03 21:47 MST
+Updated 2026-12-13 21:38 MST
 
 One small processing project written twice: as the `SConstruct` a
 Madagascar user writes, and as the `flow.py` that does the same here.
@@ -147,9 +147,9 @@ local pool: 2 cpus (--jobs)
 | `Result('mean', ...)` | a picture task and `f.result('mean', [...])`, which names what the flow is for and what `gb status` reports on |
 | `End()` | nothing: `build(f)` returning is the end |
 | `scons` | `gb run` |
-| `scons -n` | `gb plan` (`--tree` draws the graph) |
+| `scons -n` | `gb plan` (`--tree` draws the graph); `gb run --dry-run` lists the same with each command |
 | `scons -c` | `gb clean` |
-| `scons mean.vpl` (one target) | no counterpart: `gb run` brings the whole flow up to date. `gb why mean.rsf` says what that target waits for |
+| `scons mean.vpl` (one target) | `gb run mean.png`: the picture and what it is made from, and nothing else. `gb why mean.png` says what that target waits for |
 | `scons -j 4` | `gb run --jobs 4` |
 
 Two things change with no line of their own. A task reruns when

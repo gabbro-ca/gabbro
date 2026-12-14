@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-13 22:11 MST
+Updated 2026-12-13 22:22 MST
 
 This page explains when the flow engine runs a task, what it compares
 to decide, and what `gb why` says for each reason, with real output
@@ -9,7 +9,9 @@ matters as much as what it does.
 
 ## When a task runs
 
-A task runs when either of two things is true, and not otherwise:
+A task runs when either of two things is true, and not otherwise,
+unless `gb run --force` asks for it again ("One target, a task
+again, and the commands" below):
 
 1. its key is not in the cache, or
 2. its key is in the cache, but the output the cache recorded under
@@ -652,6 +654,191 @@ working directory is put back and refused in one line, its output
 removed: the engine names its files relative to that directory, the
 run lock among them, and in a pool the directory is that of every
 task running beside it.
+
+## One target, a task again, and the commands
+
+`gb run` brings every task up to date. Targets, task names or output
+paths named after the verb or under `--targets` (as `gb clean` and
+`gb cancel` take them), limit it to those tasks and everything
+upstream of them. The rest of the flow is not looked at, so an input
+missing from a branch the targets do not need stops nothing, and a
+name no task has is refused at exit 2 before anything runs. In a
+directory of its own, with the tools on `PATH` as above:
+
+<!-- run -->
+```sh
+mkdir -p ~/gb-guide/rebuild-model/targets && cd ~/gb-guide/rebuild-model/targets
+gbspike n1=1000 n2=10 k1=300 | gbnoise seed=1 var=0.01 pack=y > raw.rsf
+```
+
+<!-- file: flow.py -->
+```python
+from gabbro import tools as T
+
+
+def build(f):
+    wind = f.run('wind.rsf', inputs=['raw.rsf'],
+                 pipeline=[T.window(n1=400, j1=2)])
+    f.run('smooth.rsf', inputs=[wind], pipeline=[T.smooth(rect1=3)])
+    f.run('env.rsf', inputs=[wind], pipeline=[T.envelope()])
+```
+
+<!-- run -->
+```sh
+gb run --jobs 2 smooth.rsf
+```
+
+<!-- expect -->
+```text
+local pool: 2 cpus (--jobs)
+2 task(s) ran, 0 up to date, 1 not needed by the targets
+```
+
+`--force` runs the targets named, or every task when none is named,
+again where they are up to date, as `gb clean --targets` and then
+`gb run` would; what they read runs only if it is out of date. The
+task runs under the key it had and its result is recorded as any run
+records it, so where its bytes come out the same the tasks that read
+it stay up to date. Nothing is removed before the task starts: a run
+refused before then leaves every output in place, and one that fails
+removes the output as any failed task does. There is no `-B`: make's
+`-B` remakes every prerequisite of a target as well, which `--force`
+does not.
+
+<!-- run -->
+```sh
+gb run --jobs 2 --force smooth.rsf
+gb plan
+```
+
+<!-- expect -->
+```text
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date, 1 not needed by the targets
+ok    wind
+ok    smooth
+run   env     this task has not run before
+1 of 3 task(s) would run
+```
+
+`--dry-run` runs nothing and takes no lock: it prints what `gb plan`
+prints, with the command of each task that would run under its line,
+and with targets or `--force` it lists what that run would do.
+`--verbose` prints each task's command as the task starts, beside a
+local run or an srun one; under sbatch the tasks start in their jobs,
+and `--verbose` is refused there. The command is the task's tool line
+as a shell takes it: each tool by its binary, the stages of a pipeline
+joined by `|` and the last one's output sent to the target by `>`. A
+python action runs inside `gb run`, and is named instead.
+
+<!-- run -->
+```sh
+gb run --dry-run --force smooth.rsf
+gb run --jobs 2 --verbose
+```
+
+<!-- output -->
+```text
+ok    wind
+run   smooth  it is up to date, and --force runs it again
+              /home/you/gabbro/build-make/gbsmooth rect1=3 wind.rsf pack=y > smooth.rsf
+1 of 2 task(s) would run, 1 not needed by the targets
+local pool: 2 cpus (--jobs)
+run   env     /home/you/gabbro/build-make/gbenvelope wind.rsf pack=y > env.rsf
+1 task(s) ran, 2 up to date
+```
+<!-- expect: run   smooth  it is up to date, and --force runs it again -->
+<!-- expect: gbsmooth rect1=3 wind.rsf pack=y > smooth.rsf -->
+<!-- expect: 1 of 2 task(s) would run, 1 not needed by the targets -->
+<!-- expect: gbenvelope wind.rsf pack=y > env.rsf -->
+<!-- expect: 1 task(s) ran, 2 up to date -->
+
+Typed by hand in the flow's directory, the command writes what the
+task writes:
+
+<!-- run -->
+```sh
+cp smooth.rsf kept.rsf
+gb run --dry-run --force smooth.rsf | grep gbsmooth > again.sh
+sh again.sh && cmp smooth.rsf kept.rsf && echo the same bytes
+```
+
+<!-- expect -->
+```text
+the same bytes
+```
+
+### A value from a file or the environment
+
+*Changed 2026-12-13 22:22 MST (issue #246, ruled by the maintainer 2026-12-13):
+`gb run` takes no value on its command line. A word holding `=` that
+names no task or output, `gb run rect1=5` say, is refused at exit 2.*
+
+A value that changes from one run to the next is read in `flow.py`,
+from a JSON file beside it or from an environment variable, so that
+every verb (`gb plan`, `gb why`, `gb status`, `gb repro`) loads the
+flow `gb run` ran. The value reaches the key through the parameter it
+sets: a change to it runs again exactly the tasks that use it, and
+`gb why` names the parameter. The flow above, with `rect1` read so:
+
+<!-- file: par.json -->
+```json
+{"rect1": 3}
+```
+
+<!-- file: flow.py -->
+```python
+import json
+import os
+from pathlib import Path
+
+from gabbro import tools as T
+
+par = json.loads(Path(__file__).with_name('par.json').read_text())
+par['rect1'] = int(os.environ.get('RECT1', par['rect1']))
+
+
+def build(f):
+    wind = f.run('wind.rsf', inputs=['raw.rsf'],
+                 pipeline=[T.window(n1=400, j1=2)])
+    f.run('smooth.rsf', inputs=[wind],
+          pipeline=[T.smooth(rect1=par['rect1'])])
+    f.run('env.rsf', inputs=[wind], pipeline=[T.envelope()])
+```
+
+<!-- run: refuses -->
+```sh
+gb run rect1=5
+```
+
+<!-- expect: names no task or output, and gb run takes no value on its command line -->
+
+With nothing changed nothing would run; the variable set for one
+verb, or the same value written to the file, moves the parameter:
+
+<!-- run -->
+```sh
+gb plan
+RECT1=5 gb why smooth.rsf
+echo '{"rect1": 5}' > par.json
+gb run --jobs 2
+```
+
+<!-- expect -->
+```text
+ok    wind
+ok    smooth
+ok    env
+0 of 3 task(s) would run
+smooth will rebuild because:
+  stage 1 (smooth): param rect1 changed (3 -> 5)
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 2 up to date
+```
+
+A variable is seen only by a verb started with it set, so a value
+kept there is exported once in the project's shell, as `GB_DATAPATH`
+is, and every verb then reads the same flow.
 
 ## What the engine does not track
 

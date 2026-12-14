@@ -530,6 +530,233 @@ def options_in_full(gb, env):
         shutil.rmtree(work, ignore_errors=True)
 
 
+## three tools in a line, a python action off the first, and a task
+## reading a file no task makes, which a run of the whole flow refuses
+## and a run of a target that does not need it never looks at (issue
+## #246)
+OPTFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+
+def head(inputs, output, params):
+    Path(output).write_bytes(Path(inputs[0]).read_bytes()[:4])
+
+
+def build(f):
+    raw = f.run('raw.rsf', pipeline=[('spike', dict(n1=200, n2=8, k1=50))])
+    sm  = f.run('smooth.rsf', inputs=[raw],
+                pipeline=[('smooth', dict(rect1=5))])
+    f.run('env.rsf', inputs=[sm], pipeline=[('envelope', {})])
+    f.add(Task(name='head', tool='py', inputs=[raw.output],
+               output='head.txt', action=head))
+    f.run('far.rsf', inputs=['nosuch.rsf'],
+          pipeline=[('smooth', dict(rect1=3))])
+'''
+
+
+def run_options(gb, env):
+    '''gb run's targets, --force, --dry-run and --verbose (issue
+    #246). a target, named after the verb or under --targets, by its
+    output or its task's name, runs with what it reads and nothing
+    else, and a task it does not need is not looked at; a name no
+    task has is refused at exit 2, a value given as key=value in a
+    sentence of its own (ruled 2026-12-13), and -B is not taken.
+    --force runs an up-to-date task again under the key and record it
+    had, its producer only when out of date, and a forced task that
+    rebuilds to the same bytes spares what reads it. --dry-run is gb plan's listing with each command
+    under its line, and runs nothing; --verbose prints each command as
+    its task starts, and is refused under sbatch. a printed command,
+    typed by hand, writes the bytes the task wrote.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-runopt-'))
+    try:
+        (work / 'flow.py').write_text(OPTFLOW)
+        outs = ('raw.rsf', 'smooth.rsf', 'env.rsf', 'head.txt', 'far.rsf')
+
+        def gb_in(*argv):
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        def last(p):
+            lines = p.stdout.strip().splitlines()
+            return lines[-1] if lines else ''
+
+        def made():
+            return {o for o in outs if (work / o).exists()}
+
+        def keys_of():
+            return {o: json.loads((work / f'{o}.prov.json').read_text())['key']
+                    for o in outs if (work / f'{o}.prov.json').exists()}
+
+        def by_hand(cmd):
+            return subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', cmd],
+                                  cwd=work, env=env, capture_output=True,
+                                  text=True)
+
+        ## one target, and what it reads
+        p = gb_in('run', '--jobs', '1', 'smooth.rsf')
+        check('gb run T brings T and what it reads up to date, and nothing '
+              'else, past a task whose input is missing',
+              p.returncode == 0 and made() == {'raw.rsf', 'smooth.rsf'}
+              and last(p) == '2 task(s) ran, 0 up to date, '
+                             '3 not needed by the targets',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout} '
+              f'{sorted(made())}')
+        p = gb_in('run', '--jobs', '1', '--targets', 'smooth', 'head')
+        check('gb run --targets takes task names, and runs only what is '
+              'out of date',
+              p.returncode == 0 and made() == {'raw.rsf', 'smooth.rsf',
+                                               'head.txt'}
+              and last(p) == '1 task(s) ran, 2 up to date, '
+                             '2 not needed by the targets',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        ## a value is not taken on the command line (ruled 2026-12-13)
+        nope = ('error: rect1=9 names no task or output, and gb run takes '
+                'no value on its command line: read it in flow.py from a '
+                'JSON file or an environment variable, as '
+                'docs/guide/rebuild-model.md shows under "A value from a '
+                'file or the environment"')
+        for argv in (('rect1=9',), ('--targets', 'smooth', 'rect1=9')):
+            p = gb_in('run', '--jobs', '1', *argv)
+            check(f'gb run {" ".join(argv)}: a value on the command line is '
+                  f'refused at exit 2 in one sentence naming it and the page '
+                  f'that reads one, nothing run',
+                  p.returncode == 2 and p.stdout == ''
+                  and p.stderr.strip() == nope
+                  and made() == {'raw.rsf', 'smooth.rsf', 'head.txt'},
+                  f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        for argv, what in ((('nosuch',), 'a name no task has'),
+                           (('smooth.rsf', '--targets', 'nosuch'),
+                            'a name no task has under --targets')):
+            p = gb_in('run', '--jobs', '1', *argv)
+            bad = [a for a in argv if a != '--targets'][-1]
+            check(f'gb run refuses {what} at exit 2, naming it, nothing run',
+                  p.returncode == 2 and p.stdout == ''
+                  and p.stderr.strip() == f'error: no task or output named '
+                                          f'{bad!r}'
+                  and made() == {'raw.rsf', 'smooth.rsf', 'head.txt'},
+                  f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('run', '-B')
+        check('gb run -B is not taken, at exit 2',
+              p.returncode == 2 and p.stderr.rstrip().endswith(
+                  'gb: error: unrecognized arguments: -B'),
+              f'exit {p.returncode}: {p.stderr.strip()}')
+        p = gb_in('run', '--jobs', '1')
+        check('gb run of the whole flow still refuses the missing input '
+              '[control]',
+              p.returncode == 1 and 'input nosuch.rsf is missing' in p.stderr
+              and 'env.rsf' not in made(),
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        seed_rsf(work / 'nosuch.rsf')
+        p = gb_in('run', '--jobs', '2')
+        check('gb run with no target brings every task up to date '
+              '[control]',
+              p.returncode == 0 and made() == set(outs)
+              and last(p) == '2 task(s) ran, 3 up to date',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+
+        ## --force: run again, under the key and record it had
+        keys0 = keys_of()
+        bytes0 = {o: (work / o).read_bytes() for o in outs}
+        p = gb_in('run', '--dry-run', '--force', 'smooth.rsf')
+        check('gb run --dry-run --force T says T would run again, its '
+              'producer not',
+              p.returncode == 0 and 'ok    raw' in p.stdout
+              and 'run   smooth  it is up to date, and --force runs it '
+                  'again' in p.stdout
+              and last(p) == '1 of 2 task(s) would run, 3 not needed by '
+                             'the targets',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('run', '--jobs', '1', '--force', 'smooth.rsf')
+        check('gb run --force T runs T again when it is up to date, and '
+              'its producer not',
+              p.returncode == 0
+              and last(p) == '1 task(s) ran, 1 up to date, '
+                             '3 not needed by the targets',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('run', '--jobs', '1')
+        check('a forced task that rebuilt to the same bytes spares what '
+              'reads it',
+              p.returncode == 0 and last(p) == '0 task(s) ran, 5 up to date',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('run', '--jobs', '2', '--force')
+        check('gb run --force runs every task again',
+              p.returncode == 0 and last(p) == '5 task(s) ran, 0 up to date',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('plan')
+        check('a forced run leaves every key and every output as it was, '
+              'and the flow up to date',
+              p.returncode == 0 and keys_of() == keys0
+              and {o: (work / o).read_bytes() for o in outs} == bytes0
+              and last(p) == '0 of 5 task(s) would run',
+              f'{p.stdout} {keys_of()} {keys0}')
+
+        ## --dry-run: the plan with each command, nothing run
+        (work / 'env.rsf').unlink()
+        p = gb_in('run', '--dry-run')
+        lines = p.stdout.splitlines()
+        at    = next((i for i, ln in enumerate(lines)
+                      if ln.startswith('run   env')), None)
+        cmd   = lines[at + 1] if at is not None and at + 1 < len(lines) \
+            else ''
+        check('gb run --dry-run is the plan with the command under each '
+              'task that would run, and runs nothing',
+              p.returncode == 0 and at is not None
+              and cmd.startswith(' ' * 14) and 'gbenvelope' in cmd
+              and cmd.rstrip().endswith('smooth.rsf pack=y > env.rsf')
+              and 'ok    smooth' in lines
+              and last(p) == '1 of 5 task(s) would run'
+              and not (work / 'env.rsf').exists(),
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        q = by_hand(cmd)
+        check('the dry run\'s command, typed by hand, writes the task\'s '
+              'output', q.returncode == 0 and (work / 'env.rsf').exists()
+              and (work / 'env.rsf').read_bytes() == bytes0['env.rsf'],
+              f'exit {q.returncode}: {q.stderr.strip()}')
+
+        ## --verbose: each command as its task starts
+        p = gb_in('run', '--jobs', '2', '--force', '--verbose')
+        said = {ln.split()[1]: ln[14:] for ln in p.stdout.splitlines()
+                if ln.startswith('run   ')}
+        check('gb run --verbose prints the command of each task as it '
+              'starts',
+              p.returncode == 0 and set(said) == {'raw', 'smooth', 'env',
+                                                  'head', 'far'}
+              and said['head'] == 'python action head'
+              and said['smooth'].endswith('raw.rsf pack=y > smooth.rsf')
+              and last(p) == '5 task(s) ran, 0 up to date',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        for name, out in (('raw', 'raw.rsf'), ('smooth', 'smooth.rsf'),
+                          ('far', 'far.rsf')):
+            (work / out).unlink(missing_ok=True)
+            q = by_hand(said.get(name, 'false'))
+            check(f'the command --verbose printed for {name}, typed by '
+                  f'hand, writes its output',
+                  q.returncode == 0 and (work / out).exists()
+                  and (work / out).read_bytes() == bytes0[out],
+                  f'exit {q.returncode}: {q.stderr.strip()}')
+        p = gb_in('run', '--executor', 'slurm', '--verbose')
+        check('gb run --verbose is refused under sbatch, naming the dry '
+              'run, nothing submitted',
+              p.returncode == 2 and p.stdout == ''
+              and 'gb run --dry-run prints the commands' in p.stderr
+              and not (work / '.gabbro' / 'slurm').exists(),
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+
+        ## a target whose name holds = is a target, not a value
+        (work / 'eq.py').write_text(
+            "def build(f):\n"
+            "    f.run('a=1.rsf', pipeline=[('spike', dict(n1=10))])\n")
+        p = gb_in('run', '-f', 'eq.py', '--workdir', '.gabbro-eq',
+                  '--jobs', '1', 'a=1.rsf')
+        check('a target whose name holds = and names a task runs [control]',
+              p.returncode == 0 and (work / 'a=1.rsf').exists()
+              and last(p).startswith('1 task(s) ran, 0 up to date'),
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## raw data brought in with f.fetch, under the trust and with the
 ## smoothing length the test names (issue #237)
 FETCHFLOW = '''\
@@ -1920,6 +2147,9 @@ def main():
     p = run('plan')
     check('a live lock does not stop a plan', 'task(s) would run' in p.stdout,
           p.stdout)
+    p = run('run', '--dry-run')
+    check('a live lock does not stop gb run --dry-run (issue #246)',
+          'task(s) would run' in p.stdout, p.stdout)
     check('the refusal leaves the lock in place', lock.exists())
 
     dead = subprocess.Popen(['true'])
@@ -2178,6 +2408,7 @@ def main():
     action_labels(gb, env)
     missing_inputs(gb, env)
     options_in_full(gb, env)
+    run_options(gb, env)
     purged_raw_data(gb, env)
     nothing_planted_runs(gb, env)
     interrupts(gb, env)

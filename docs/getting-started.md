@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 21:38 MST
 
 A quick start: we build the tools, run a pipeline and draw it, learn
 the grammar and how to find a tool, and run a first flow. It needs a
@@ -330,6 +330,8 @@ The verbs, which need only a stock `python3`:
 ```sh
 gb plan            # what would run, and why (--tree, --boxy, --dot draw it)
 gb run --jobs 4    # bring it up to date on a budget of 4 cpus
+gb run sm.rsf      # sm.rsf and what it is made from, nothing else
+gb run --dry-run   # what would run, each with its command
 gb why sm.rsf      # the causal chain for one target
 gb status          # per task: done, stale, or in the queue
 gb clean           # remove outputs and their sidecars

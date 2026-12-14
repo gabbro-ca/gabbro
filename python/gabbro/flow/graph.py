@@ -218,6 +218,10 @@ UNSURE_REASON = ("the action's code is not the text of its file: %s; the "
                  "file again (under python -B if a bytecode cache holds "
                  "its old code)")
 
+## what the plan says of a task that is up to date and that gb run
+## --force runs again (issue #246)
+FORCED_REASON = 'it is up to date, and --force runs it again'
+
 
 @dataclass
 class ToolInfo:
@@ -970,7 +974,9 @@ class Flow:
     ToolInfo), env and allowlist (what a task key may notice of the
     environment), resources (the default Resources), pack (the
     default output layout), trusted and trusted_stat (inputs hashed
-    once), results (named result sets), engine_version.'''
+    once), results (named result sets), engine_version, only and
+    forced (the tasks a run is limited to and the tasks it runs again
+    when they are up to date, which gb run's targets and --force set).'''
 
     def __init__(self, workdir, env=None, allowlist=(),
                  engine_version=keys.ENGINE_VERSION):
@@ -1038,6 +1044,13 @@ class Flow:
         ## order they failed: the first is raised, and the cli names
         ## the others (issue #290)
         self.run_errors = []
+        ## the names of the tasks a plan and a run are limited to, or
+        ## None for every task, and of the tasks that run when they
+        ## are up to date (issue #246): gb run's targets with what
+        ## they read, and its --force. neither enters a key or a
+        ## record, and a forced task records what any run of it does.
+        self.only   = None
+        self.forced = set()
 
     ## ---- construction ---------------------------------------------
 
@@ -1774,6 +1787,8 @@ class Flow:
 
         for t in self.tasks:
             visit(t)
+        if self.only is not None:
+            order = [t for t in order if t.name in self.only]
         return order
 
     ## ---- the decision ----------------------------------------------
@@ -1922,6 +1937,10 @@ class Flow:
             return (f'output {out_path}: its sidecar does not describe '
                     f'it', parts)
 
+        ## up to date, and asked for again (issue #246): it runs under
+        ## the parts just taken, as it would after gb clean
+        if task.name in self.forced:
+            return FORCED_REASON, parts
         return None, parts
 
     def _reconcile(self, name, key, parts, inputs=None):

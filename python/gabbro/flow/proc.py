@@ -59,6 +59,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -497,6 +498,31 @@ def shown(argv):
     return ' '.join('<boot>' if a == PY_BOOT else str(a) for a in argv)
 
 
+def command(flow, task):
+    '''
+    The command a task runs, as a shell takes it (issue #246).
+
+    Args:
+        flow (Flow): the flow the task is in
+        task (Task): one of its tasks
+
+    Returns:
+        str: for a tool's task, its command line: each tool by its
+        binary, a python-backed one by the shim the engine starts it
+        without, the stages of a pipeline joined by | and the last
+        one's stdout sent to the output by >, every word quoted where
+        a shell would split it, so that typed in the flow's directory
+        it writes what the task writes; for a python action, which
+        runs inside gb run, its name.
+    '''
+    if task.action is not None and not task.pipeline:
+        name = keys._name(task.action)
+        if name.startswith('gb_flowfile.'):
+            name = name[len('gb_flowfile.'):]
+        return f'python action {name}'
+    return ProcExecutor(flow).command(task)
+
+
 def resolve(tool):
     '''find_tool plus describe: the resolver the cli hands the engine
     so a pipeline may name any built tool without registration.'''
@@ -626,8 +652,19 @@ class ProcExecutor:
                          f'the default executor (f.run() with no executor) '
                          f'or with gabbro.flow.DispatchExecutor')
 
-    def _start(self, task):
-        '''(argv, env additions) of a plain task.'''
+    def command(self, task):
+        '''the command line of a tool's task as a shell takes it
+        (proc.command says the form).'''
+        if not task.pipeline:
+            return shlex.join(map(str, self._start(task, shim=True)[0]))
+        argvs, _ = self._stages(task, shim=True)
+        return (' | '.join(shlex.join(map(str, a)) for a in argvs)
+                + ' > ' + shlex.quote(str(task.output)))
+
+    def _start(self, task, shim=False):
+        '''(argv, env additions) of a plain task; with shim, the tool
+        started by its binary, whatever runs behind it, and nothing
+        added (command).'''
         info = self.flow.tools.get(task.tool)
         if info is None or info.binary is None:
             if task.action is not None:
@@ -635,7 +672,8 @@ class ProcExecutor:
             raise self._unregistered(task, task.tool)
         ## the same rendering the key saw: text, bools as y/n.
         rendered = keys.cli_params(task.params)
-        head, add = self._head(task, task.tool, info, rendered)
+        head, add = (([info.binary], {}) if shim
+                     else self._head(task, task.tool, info, rendered))
         ## a tool whose positionals are all inputs would read the
         ## output as one more (issue #416): it is named output= instead
         out = ([f'output={task.output}'] if info.named_output
@@ -719,6 +757,31 @@ class ProcExecutor:
         return not any(isinstance(v, str) and os.path.normpath(v) == out
                        for _, ps in task.pipeline for v in ps.values())
 
+    def _stages(self, task, shim=False):
+        '''the argv and the environment additions of each stage of a
+        pipeline task (_run_pipe says what each one gets); with shim,
+        each tool started by its binary and nothing added (command).'''
+        argvs = []
+        adds  = []
+        for i, (tool, params) in enumerate(task.pipeline):
+            info = self.flow.tools.get(tool)
+            if info is None or info.binary is None:
+                raise self._unregistered(task, tool)
+            head, add = (([info.binary], {}) if shim
+                         else self._head(task, tool, info, params))
+            adds.append(add)
+            argv = (head +
+                    [f'{k}={v}' for k, v in sorted(params.items())])
+            if i == 0:
+                named = {}
+                for _, ps in task.pipeline:
+                    named.update(ps)
+                argv += self.positionals(task.inputs, named)
+            if i == len(task.pipeline) - 1:
+                argv += self._pack_arg(task, info)
+            argvs.append(argv)
+        return argvs, adds
+
     @staticmethod
     def _abort(procs, errfs):
         '''kill what is running, reap it, drop the stderr spools.'''
@@ -741,25 +804,7 @@ class ProcExecutor:
         redirect. any stage failing discards
         the output, because a partial file with a healthy header would
         be recorded as this key's result.'''
-        argvs = []
-        adds  = []
-        for i, (tool, params) in enumerate(task.pipeline):
-            info = self.flow.tools.get(tool)
-            if info is None or info.binary is None:
-                raise self._unregistered(task, tool)
-            head, add = self._head(task, tool, info, params)
-            adds.append(add)
-            argv = (head +
-                    [f'{k}={v}' for k, v in sorted(params.items())])
-            if i == 0:
-                named = {}
-                for _, ps in task.pipeline:
-                    named.update(ps)
-                argv += self.positionals(task.inputs, named)
-            if i == len(task.pipeline) - 1:
-                argv += self._pack_arg(task, info)
-            argvs.append(argv)
-
+        argvs, adds = self._stages(task)
         stream = self.streams(task)
         procs  = []
         errfs  = []
