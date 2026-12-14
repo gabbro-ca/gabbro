@@ -21,6 +21,7 @@
 #include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
+#include "plane.h"
 
 static int fail_msg(const char *msg)
 {
@@ -114,22 +115,11 @@ static double val(const float *f, const double *d, int64_t k)
     return d != NULL ? d[k] : (double)f[k];
 }
 
-/* three-point lagrange weights for reading a trace at node offset u
- * from a stencil centred on c: value ~ w0 d[c-1] + w1 d[c] + w2 d[c+1].
- * exact through quadratics in t, edges included. */
-static void lagrange3(double u, double w[3])
-{
-    w[0] = 0.5 * u * (u - 1.0);
-    w[1] = (1.0 - u) * (1.0 + u);
-    w[2] = 0.5 * u * (u + 1.0);
-}
-
-/* predict trace right (x+1) from trace left (x), at sample left of
- * the data, shifted along the slope field s (samples per trace), and
- * write right - prediction: pred[i] reads left at i - s, the stencil
- * clamped inside the axis. data, slopes and output are each float
- * (xf, sf, of) or double (xd, sd, od), the other NULL; no slope field
- * at all is sconst. a float output is narrowed once, at the store. */
+/* the residual of trace left+1 against trace left, at every sample,
+ * by the destructor of plane.h (issue #474), along the slope field s
+ * (samples per trace): data, slopes and output are each float (xf, sf,
+ * of) or double (xd, sd, od), the other NULL; no slope field at all is
+ * sconst. a float output is narrowed once, at the store. */
 static void destruct(const float *xf, const double *xd, const float *sf,
                      const double *sd, double sconst, float *of,
                      double *od, int64_t left, int n1)
@@ -140,16 +130,8 @@ static void destruct(const float *xf, const double *xd, const float *sf,
     for (i = 0; i < n1; i++) {
         double s = (sf != NULL || sd != NULL) ? val(sf, sd, left + i)
                                               : sconst;
-        double w[3], r;
-        int    c = i;
+        double r = pw_resid(xf, xd, left, right, n1, i, s, NULL);
 
-        if (c < 1)      c = 1;
-        if (c > n1 - 2) c = n1 - 2;
-        lagrange3((double)i - s - (double)c, w);
-        r = val(xf, xd, right + i)
-          - (w[0] * val(xf, xd, left + c - 1)
-           + w[1] * val(xf, xd, left + c)
-           + w[2] * val(xf, xd, left + c + 1));
         if (od != NULL) od[left + i] = r;
         else            of[left + i] = (float)r;
     }

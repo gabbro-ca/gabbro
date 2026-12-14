@@ -22,6 +22,7 @@
 #include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
+#include "../pwd/plane.h"
 
 static int fail_msg(const char *msg)
 {
@@ -125,23 +126,12 @@ static double val(const float *f, const double *d, int64_t k)
     return d != NULL ? d[k] : (double)f[k];
 }
 
-/* read the trace at sample tr of the data (float xf or double xd, the
- * other NULL) at fractional position q with the clamped three-point
- * lagrange stencil pwd uses. */
-static double read3(const float *xf, const double *xd, int64_t tr, int n1,
-                    double q)
+/* the slope at grid sample k of a field held as float (sf) or double
+ * (sd), or pconst when there is no field. */
+static double slope_of(const float *sf, const double *sd, double pconst,
+                       int64_t k)
 {
-    int    c = sat_int(floor(q + 0.5));
-    double u, w0, w1, w2;
-
-    if (c < 1)      c = 1;
-    if (c > n1 - 2) c = n1 - 2;
-    u  = q - (double)c;
-    w0 = 0.5 * u * (u - 1.0);
-    w1 = (1.0 - u) * (1.0 + u);
-    w2 = 0.5 * u * (u + 1.0);
-    return w0 * val(xf, xd, tr + c - 1) + w1 * val(xf, xd, tr + c)
-         + w2 * val(xf, xd, tr + c + 1);
+    return sf == NULL && sd == NULL ? pconst : val(sf, sd, k);
 }
 
 /* whether the walked position q lies on the trace, between its first
@@ -185,13 +175,15 @@ int gb_tool_pwsmooth(int argc, char **argv)
     double   *ddat = NULL;      /* the double path: a double input or */
     double   *ddip = NULL;      /* dip file promotes all three        */
     double   *dres = NULL;
-    double   *q    = NULL;
-    double   *acc  = NULL;
+    double   *q    = NULL;      /* per panel: the walked positions, */
+    double   *acc  = NULL;      /* the weighted sums and weights,   */
     double   *wsum = NULL;
+    double   *mv   = NULL;      /* and the traces moved so far      */
+    double   *wk   = NULL;      /* per trace: slopes and the solve  */
     gb_axis   ax1, ax2;
     double    pconst;
-    int       have_p, have_dip, rect, n1, n2, i, j, m, dbl;
-    int64_t   total, nrest, rest;
+    int       have_p, have_dip, rect, n1, n2, i, m, side, dbl;
+    int64_t   total, nrest, rest, np, k;
     ssize_t   got;
     int       rc = 0;
 
@@ -298,11 +290,15 @@ int gb_tool_pwsmooth(int argc, char **argv)
         data = malloc((size_t)total * sizeof *data);
         res  = malloc((size_t)total * sizeof *res);
     }
-    q     = malloc((size_t)n1 * sizeof *q);
-    acc   = malloc((size_t)n1 * sizeof *acc);
-    wsum  = malloc((size_t)n1 * sizeof *wsum);
+    np    = (int64_t)n1 * n2;
+    q     = malloc((size_t)np * sizeof *q);
+    acc   = malloc((size_t)np * sizeof *acc);
+    wsum  = malloc((size_t)np * sizeof *wsum);
+    mv    = malloc((size_t)np * sizeof *mv);
+    wk    = malloc((size_t)n1 * 5 * sizeof *wk);
     if ((dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) ||
-        q == NULL || acc == NULL || wsum == NULL) {
+        q == NULL || acc == NULL || wsum == NULL || mv == NULL ||
+        wk == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -349,53 +345,65 @@ int gb_tool_pwsmooth(int argc, char **argv)
         const float  *sf  = dip  != NULL ? dip  + pan : NULL;
         const double *sd  = ddip != NULL ? ddip + pan : NULL;
 
-        for (j = 0; j < n2; j++) {
-            int64_t dst = (rest * n2 + j) * n1;
-            double  w0  = (double)rect / ((double)rect * (double)rect);
+        double        w0  = (double)rect / ((double)rect * (double)rect);
+        double       *sig = wk;
 
-            for (i = 0; i < n1; i++) {
-                acc[i]  = w0 * val(pf, pd, j * n1 + i);
-                wsum[i] = w0;
+        for (k = 0; k < np; k++) {
+            acc[k]  = w0 * val(pf, pd, k);
+            wsum[k] = w0;
+        }
+
+        /* side 0 walks right, side 1 left. after step m, mv holds at
+         * trace j the trace j+m (j-m) moved to j by the explicit shift
+         * of ../pwd/plane.h, one trace a step, each with the slope of
+         * the pair it crosses (issue #474), and q the position the walk
+         * from each sample of j has reached: a step right adds the
+         * slope of the trace it leaves, a step left subtracts that of
+         * the trace it lands on, the pairing pwd destroys, and a read
+         * the walk takes past the first or last sample is dropped
+         * (issue #476). in place: trace j takes its next step from
+         * trace j+1 (j-1) before that one takes its own. */
+        for (side = 0; side < 2; side++) {
+            for (k = 0; k < np; k++) {
+                mv[k] = val(pf, pd, k);
+                q[k]  = (double)(k % n1);
             }
-
-            /* walk right: each step adds the slope of the trace it
-             * leaves, the pairing pwd destroys. */
-            for (i = 0; i < n1; i++) q[i] = (double)i;
-            for (m = 1; m < rect && j + m < n2; m++) {
+            for (m = 1; m < rect && m < n2; m++) {
                 double wm = (double)(rect - m)
                           / ((double)rect * (double)rect);
+                int    t;
 
-                for (i = 0; i < n1; i++) {
-                    q[i] += slope_at(sf, sd, pconst, n1,
-                                     (int64_t)(j + m - 1) * n1, q[i]);
-                    if (!on_trace(q[i], n1)) continue;
-                    acc[i]  += wm * read3(pf, pd, (int64_t)(j + m) * n1,
-                                          n1, q[i]);
-                    wsum[i] += wm;
+                for (t = 0; t < n2 - m; t++) {
+                    int     j    = side == 0 ? t : n2 - 1 - t;
+                    int     from = side == 0 ? j + 1 : j - 1;
+                    int     pair = side == 0 ? j : j - 1;
+                    int64_t at   = (int64_t)j * n1;
+                    int64_t walk = side == 0 ? (int64_t)(j + m - 1) * n1
+                                             : (int64_t)(j - m) * n1;
+
+                    for (i = 0; i < n1; i++) {
+                        double sp = slope_of(sf, sd, pconst,
+                                             (int64_t)pair * n1 + i);
+                        double st = slope_at(sf, sd, pconst, n1, walk,
+                                             q[at + i]);
+
+                        q[at + i] += side == 0 ? st : -st;
+                        sig[i]     = side == 0 ? -sp : sp;
+                    }
+                    pw_move(mv + (int64_t)from * n1, sig, mv + at, n1,
+                            wk + n1, wk + 2 * n1, wk + 3 * n1, wk + 4 * n1);
+                    for (i = 0; i < n1; i++) {
+                        if (!on_trace(q[at + i], n1)) continue;
+                        acc[at + i]  += wm * mv[at + i];
+                        wsum[at + i] += wm;
+                    }
                 }
             }
+        }
 
-            /* walk left: each step subtracts the slope of the trace
-             * it lands on. */
-            for (i = 0; i < n1; i++) q[i] = (double)i;
-            for (m = 1; m < rect && j - m >= 0; m++) {
-                double wm = (double)(rect - m)
-                          / ((double)rect * (double)rect);
-
-                for (i = 0; i < n1; i++) {
-                    q[i] -= slope_at(sf, sd, pconst, n1,
-                                     (int64_t)(j - m) * n1, q[i]);
-                    if (!on_trace(q[i], n1)) continue;
-                    acc[i]  += wm * read3(pf, pd, (int64_t)(j - m) * n1,
-                                          n1, q[i]);
-                    wsum[i] += wm;
-                }
-            }
-
-            for (i = 0; i < n1; i++) {
-                if (dres != NULL) dres[dst + i] = acc[i] / wsum[i];
-                else              res[dst + i]  = (float)(acc[i] / wsum[i]);
-            }
+        for (k = 0; k < np; k++) {
+            if (dres != NULL) dres[pan + k] = acc[k] / wsum[k];
+            else              res[pan + k]  = (float)(acc[k] / wsum[k]);
         }
     }
 
@@ -429,6 +437,8 @@ done:
     free(q);
     free(acc);
     free(wsum);
+    free(mv);
+    free(wk);
     gb_close(in, &e);
     gb_close(df, &e);
     if (rc != 0) gb_discard(out);

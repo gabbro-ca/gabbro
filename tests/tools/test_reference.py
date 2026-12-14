@@ -6499,25 +6499,94 @@ def test_trace_axis(build, work):
           p.stderr + q.stderr)
 
 
+## ---- the plane-wave read of pwd, dip and pwsmooth -------------------
+## tools/pwd/plane.h written again in numpy from the same equations
+## (issue #474): the three-point all-pass shift of Fomel (2002), Z^f
+## as B_f(Z) / B_f(1/Z) with the weights of pw_coef, and a sample off
+## the trace read on the quadratic through the three at that end. pwd
+## and dip destroy with the implicit form, split at the whole sample
+## below the slope and divided by N(f); pwsmooth moves a trace with
+## the explicit form, split at the nearest whole sample, here one
+## dense solve where the tool runs the Thomas algorithm.
+
+def pw_coef(f):
+    return ((1 - f) * (2 - f) / 12, (2 - f) * (2 + f) / 6,
+            (1 + f) * (2 + f) / 12)
+
+
+def pw_dcoef(f):
+    return ((2 * f - 3) / 12, -f / 3, (2 * f + 3) / 12)
+
+
+def pw_norm(f):
+    return np.sqrt(1 - f ** 2 / 12 + f ** 4 / 12)
+
+
+def pw_tap(tr, m):
+    tr  = np.asarray(tr, dtype='=f8')
+    n   = tr.shape[-1]
+    m   = np.asarray(m)
+    lo  = m < 0
+    u   = np.where(lo, m, n - 1 - m).astype('=f8')
+    a   = np.where(lo, tr[0], tr[n - 1])
+    b   = np.where(lo, tr[1], tr[n - 2])
+    c   = np.where(lo, tr[2], tr[n - 3])
+    off = (0.5 * (u - 1) * (u - 2) * a - u * (u - 2) * b
+           + 0.5 * u * (u - 1) * c)
+    return np.where((m >= 0) & (m <= n - 1), tr[np.clip(m, 0, n - 1)], off)
+
+
+def pw_resid(left, right, s):
+    '''the residual of right against left at every sample, slope s
+    (one, or one a sample), and its derivative in s.'''
+    n1   = len(left)
+    i    = np.arange(n1)
+    s    = np.broadcast_to(np.asarray(s, dtype='=f8'), (n1,))
+    n    = np.floor(s).astype(int)
+    f    = s - n
+    d    = [pw_tap(right, i + k) - pw_tap(left, i - n - k)
+            for k in (-1, 0, 1)]
+    rho  = sum(b * dk for b, dk in zip(pw_coef(f), d))
+    drho = sum(b * dk for b, dk in zip(pw_dcoef(f), d))
+    nn   = pw_norm(f)
+    dn   = (f ** 3 / 3 - f / 6) / (2 * nn)
+    return rho / nn, (drho - rho * dn / nn) / nn
+
+
+def pw_move(x, sig):
+    '''x moved along the slopes sig, y(i) at x(i - sig(i)): the
+    tridiagonal rows of the explicit shift, the first and last the
+    three-point lagrange read, solved whole.'''
+    x   = np.asarray(x, dtype='=f8')
+    n1  = len(x)
+    nf  = np.floor(sig + 0.5)
+    f   = sig - nf
+    c   = np.arange(n1) - nf.astype(int)
+    xm, x0, xp = pw_tap(x, c - 1), pw_tap(x, c), pw_tap(x, c + 1)
+    bm, b0, bp = pw_coef(f)
+    a   = np.zeros((n1, n1))
+    rhs = bm * xp + b0 * x0 + bp * xm
+    for r in range(1, n1 - 1):
+        a[r, r - 1], a[r, r], a[r, r + 1] = bm[r], b0[r], bp[r]
+    for r in (0, n1 - 1):
+        a[r, r] = 1.0
+        rhs[r]  = (0.5 * f[r] * (f[r] + 1) * xm[r]
+                   + (1 - f[r]) * (1 + f[r]) * x0[r]
+                   + 0.5 * f[r] * (f[r] - 1) * xp[r])
+    return np.linalg.solve(a, rhs)
+
+
 ## ---- pwd -----------------------------------------------------------
-## the destructor against a numpy rendition of the same clamped
-## three-point stencil, constant and fielded, and the closed form:
-## a linear ramp leaves exactly s minus its own slope.
+## the destructor against the numpy read above, constant and
+## fielded, and the closed form: a linear ramp leaves (s minus its own
+## slope) / N(f), f the fraction of s (issue #474).
 
 def pwd_ref(d, slope):
     n2, n1 = d.shape
     out = np.zeros_like(d, dtype='=f8')
-    i = np.arange(n1)
-    c = np.clip(i, 1, n1 - 2)
     for j in range(n2 - 1):
         s = slope[j] if slope.ndim == 2 else slope
-        u = i - s - c
-        w0 = 0.5 * u * (u - 1.0)
-        w1 = (1.0 - u) * (1.0 + u)
-        w2 = 0.5 * u * (u + 1.0)
-        left = d[j].astype('=f8')
-        out[j] = d[j + 1] - (w0 * left[c - 1] + w1 * left[c]
-                             + w2 * left[c + 1])
+        out[j] = pw_resid(d[j], d[j + 1], s)[0]
     return out
 
 
@@ -6632,7 +6701,10 @@ def test_pwd(build, work):
               f'max diff {np.max(np.abs(got - ref))}')
 
     ## the closed form: on the ramp t/d1 - p_true x (grid units), the
-    ## residual at estimate s is (s - p_true) everywhere, edges too.
+    ## residual at estimate s is (s - p_true) / N(f) everywhere, edges
+    ## too, f the fraction of s: the destructor of issue #474 divides by
+    ## N(f) so that white noise passes it with one power at every
+    ## slope, where the earlier one-sided read left exactly s - p_true.
     p_true = 0.6
     i = np.arange(n1)
     ramp = np.stack([(i - p_true * j) for j in range(n2)])         .astype('=f4')
@@ -6642,15 +6714,32 @@ def test_pwd(build, work):
     check('pwd ramp runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         got = read_output(out)
-        want = np.full((n2, n1), 0.25 - p_true)
+        want = np.full((n2, n1), (0.25 - p_true) / pw_norm(0.25))
         want[-1] = 0.0
-        check('pwd ramp residual is s minus the true dip exactly',
+        check('pwd ramp residual is (s minus the true dip) / N(f) exactly',
               np.allclose(got, want, rtol=1e-5, atol=1e-5),
               f'max diff {np.max(np.abs(got - want))}')
 
+    ## issue #474: unit white noise passes the destructor with one power
+    ## at every slope, 1 within 0.03 (the one-sided read passed
+    ## 2 - 1.5 s^2 + 1.5 s^4, least at 1/sqrt(2), and dip settled there)
+    wn   = np.random.default_rng(474).standard_normal((20, 4000)) \
+           .astype('=f4')
+    wsrc = work / 'pwd_white.rsf'
+    write_input(wsrc, wn, [rsf.Axis(4000, 1.0, 0.0, None, None),
+                           rsf.Axis(20, 1.0, 0.0, None, None)])
+    for pv in ('0', '0.25', '0.7071', '1', '1.5', '-0.6'):
+        p = run(build, 'pwd', f'p={pv}', wsrc, out=out)
+        if p.returncode != 0:
+            check(f'pwd p={pv} runs on white noise', False, p.stderr)
+            continue
+        v = float(np.var(read_output(out).astype('=f8')[:-1, 5:-5]))
+        check(f'pwd p={pv} passes unit white noise with power 1 within '
+              '0.03', abs(v - 1.0) <= 0.03, f'variance {v}')
+
     ## float64 in, float64 out (issue #195): a double input, a double
     ## dip= field, or both, and the two mixed cases, which promote to
-    ## double, against the same stencil in numpy float64
+    ## double, against the same read in numpy float64
     d64   = fine64(rng, (n2, n1))
     dip64 = (0.8 * np.sin(np.linspace(0, 2, n2 * n1)).reshape(n2, n1)
              + 1e-9)
@@ -6710,16 +6799,17 @@ def test_pwd(build, work):
 
 ## ---- dip -----------------------------------------------------------
 ## the estimator against a numpy rendition of the same smoothed
-## gauss-newton iteration, and the closed form: a sheared smooth
-## field reads back its own constant slope. issue #250: on a plane
-## wave the passes converge and stay converged, clean or noisy.
+## gauss-newton iteration on the read above, and the closed form: a
+## sheared smooth field reads back its own constant slope. issue
+## #250: on a plane wave the passes converge and stay converged,
+## clean or noisy. issue #474: on noise the estimate is drawn to no
+## slope, the median of a noisy plane wave within 0.05 of the truth.
 
 def dip_ref(d, rect1, rect2, niter, p0, pmax):
     n2, n1 = d.shape
     w = n2 - 1
     s = np.full((n2, n1), p0)
-    i = np.arange(n1)
-    c = np.clip(i, 1, n1 - 2)
+    pmax = min(pmax, n1 - 1)
 
     def box(v, r, axis):
         return box_sums(v, r, axis) if r > 1 else v
@@ -6746,15 +6836,7 @@ def dip_ref(d, rect1, rect2, niter, p0, pmax):
         num = np.zeros((w, n1))
         den = np.zeros((w, n1))
         for j in range(w):
-            u = i - s[j] - c
-            w0 = 0.5 * u * (u - 1.0)
-            w1 = (1.0 - u) * (1.0 + u)
-            w2 = 0.5 * u * (u + 1.0)
-            g0, g1, g2 = -(u - 0.5), 2.0 * u, -(u + 0.5)
-            left = d[j].astype('=f8')
-            r = d[j + 1] - (w0 * left[c - 1] + w1 * left[c]
-                            + w2 * left[c + 1])
-            g = -(g0 * left[c - 1] + g1 * left[c] + g2 * left[c + 1])
+            r, g = pw_resid(d[j], d[j + 1], s[j])
             num[j] = -r * g
             den[j] = g * g
         num = box(box(num, rect1, 1), rect2, 0)
@@ -6933,7 +7015,13 @@ def test_dip(build, work):
               moved <= 1e-6, f'largest move {moved}')
 
     ## the issue's seeded noise: the spread does not grow from 5 to 50
-    ## passes; the control shows the passes do move the estimate
+    ## passes, past 2 percent, and the median stays within 0.05 of the
+    ## truth; the control shows the passes do move the estimate. the 2
+    ## percent is issue #474's: the read now passes noise with one power
+    ## at every slope, so nothing draws the noisy estimate to one slope
+    ## any more (the earlier read's pull toward 1/sqrt(2) held it there,
+    ## off the truth); 45 more passes widen the spread from 0.1445 to
+    ## 0.1456, and the clean wave above stays within 0.02
     nsrc = work / 'dip_plane_noisy.rsf'
     p    = run(build, 'noise', 'seed=3', 'var=0.04', psrc, out=nsrc)
     check('noise makes the noisy plane wave', p.returncode == 0, p.stderr)
@@ -6944,11 +7032,43 @@ def test_dip(build, work):
             sp = {n: float(np.subtract(*np.percentile(v, [90, 10])))
                   for n, v in noisy.items()}
             check('dip on the noisy plane wave: the spread does not grow '
-                  'from 5 to 50 passes', sp[50] <= sp[5],
+                  'from 5 to 50 passes, past 2 percent',
+                  sp[50] <= 1.02 * sp[5],
                   f'90th less 10th percentile {sp[5]} at 5, {sp[50]} at 50')
+            md = float(np.median(noisy[50]))
+            check('dip on the noisy plane wave: the median of 50 passes is '
+                  'within 0.05 of 0.5', abs(md - 0.5) <= 0.05,
+                  f'median {md}')
             mv = abs(float(np.median(noisy[5]) - np.median(noisy[1])))
             check('[control] dip on the noisy plane wave: passes 2 to 5 '
                   'move the median', mv > 0.1, f'moved {mv}')
+
+    ## issue #474: a plane wave of 25 samples a cycle, clean and with
+    ## seeded noise of variance 0.01 (17 dB), rect1=10 rect2=5
+    ## niter=20: the clean median is the truth within 0.005, and the
+    ## noisy one within 0.05, for true dips 0.25 to 1. the one-sided
+    ## read passed noise with a power least at |p| = 1/sqrt(2) and drew
+    ## the estimate there: 0.3875 for 0.25 and 0.8399 for 1
+    for p_true in (0.25, 0.5, 0.75, 1.0):
+        wv   = np.stack([np.sin(2 * np.pi * (t - p_true * j) / 25)
+                         for j in range(40)]).astype('=f4')
+        csrc = work / f'dip_474_{p_true}.rsf'
+        nsrc = work / f'dip_474_{p_true}_noisy.rsf'
+        write_input(csrc, wv, [rsf.Axis(200, 1.0, 0.0, None, None),
+                               rsf.Axis(40, 1.0, 0.0, None, None)])
+        p = run(build, 'noise', 'seed=3', 'var=0.01', csrc, out=nsrc)
+        c = est(csrc, 'rect1=10', 'rect2=5', 'niter=20')
+        g = est(nsrc, 'rect1=10', 'rect2=5', 'niter=20') \
+            if p.returncode == 0 else None
+        if c is None or g is None:
+            check(f'dip runs on the #474 wave of {p_true}', False, p.stderr)
+            continue
+        mc = float(np.median(c[1:-1, 10:-10]))
+        mn = float(np.median(g[1:-1, 10:-10]))
+        check(f'dip reads the clean wave of {p_true} within 0.005',
+              abs(mc - p_true) <= 0.005, f'median {mc}')
+        check(f'dip reads the noisy wave of {p_true} within 0.05, drawn '
+              'to no slope', abs(mn - p_true) <= 0.05, f'median {mn}')
 
     ## issue #478: p0= past n1-1 samples per trace is refused in one
     ## sentence (1e39 overflowed float to inf with exit 0); a pmax=
@@ -7037,7 +7157,7 @@ def test_dip(build, work):
 
 ## ---- pwsmooth ------------------------------------------------------
 ## the dip-following triangle against a numpy rendition of the same
-## walk, the ramp identity, and the p=0 reduction to a plain
+## moves, the ramp identity, and the p=0 reduction to a plain
 ## cross-trace triangle. a read the walk takes past the first or last
 ## sample is dropped and the weights renormalize (issue #476).
 
@@ -7045,12 +7165,9 @@ def pwsmooth_ref(d, slope, rect):
     n2, n1 = d.shape
     i = np.arange(n1)
 
-    def read3(tr, qq):
-        c = np.clip(np.floor(qq + 0.5).astype(int), 1, n1 - 2)
-        u = qq - c
-        return (0.5 * u * (u - 1) * tr[c - 1]
-                + (1 - u) * (1 + u) * tr[c]
-                + 0.5 * u * (u + 1) * tr[c + 1])
+    def grid(j):
+        return (np.full(n1, float(slope)) if slope.ndim == 0
+                else slope[j].astype('=f8'))
 
     def slope_at(j, qq):
         if slope.ndim == 0:
@@ -7060,31 +7177,28 @@ def pwsmooth_ref(d, slope, rect):
         f = qc - k
         return (1 - f) * slope[j, k] + f * slope[j, k + 1]
 
-    out = np.zeros_like(d, dtype='=f8')
-    for j in range(n2):
-        w0 = rect / (rect * rect)
-        acc = w0 * d[j].astype('=f8')
-        ws = np.full(n1, w0)
-        q = i.astype('=f8')
-        for m in range(1, rect):
-            if j + m >= n2:
-                break
+    ## each side walks one trace a step: the trace m away is moved to
+    ## the output trace by m moves, each with the slope of the pair it
+    ## crosses, and the walked position decides whether it is read
+    acc = (rect / (rect * rect)) * d.astype('=f8')
+    ws  = np.full(d.shape, rect / (rect * rect))
+    for right in (True, False):
+        mv = d.astype('=f8').copy()
+        q  = np.tile(i.astype('=f8'), (n2, 1))
+        for m in range(1, min(rect, n2)):
             wm = (rect - m) / (rect * rect)
-            q = q + slope_at(j + m - 1, q)
-            on = (q >= 0) & (q <= n1 - 1)
-            acc += np.where(on, wm * read3(d[j + m].astype('=f8'), q), 0.0)
-            ws += np.where(on, wm, 0.0)
-        q = i.astype('=f8')
-        for m in range(1, rect):
-            if j - m < 0:
-                break
-            wm = (rect - m) / (rect * rect)
-            q = q - slope_at(j - m, q)
-            on = (q >= 0) & (q <= n1 - 1)
-            acc += np.where(on, wm * read3(d[j - m].astype('=f8'), q), 0.0)
-            ws += np.where(on, wm, 0.0)
-        out[j] = acc / ws
-    return out
+            js = range(n2 - m) if right else range(n2 - 1, m - 1, -1)
+            for j in js:
+                if right:
+                    q[j]  = q[j] + slope_at(j + m - 1, q[j])
+                    mv[j] = pw_move(mv[j + 1], -grid(j))
+                else:
+                    q[j]  = q[j] - slope_at(j - m, q[j])
+                    mv[j] = pw_move(mv[j - 1], grid(j - 1))
+                on = (q[j] >= 0) & (q[j] <= n1 - 1)
+                acc[j] += np.where(on, wm * mv[j], 0.0)
+                ws[j]  += np.where(on, wm, 0.0)
+    return acc / ws
 
 
 def test_pwsmooth(build, work):
@@ -7169,31 +7283,57 @@ def test_pwsmooth(build, work):
               np.allclose(g, ref, rtol=1e-5, atol=1e-5),
               f'max diff {np.max(np.abs(g - ref))}')
 
-    ## issue #479, as the page says: pwsmooth's read of a trace is
-    ## pwd's while |p| is below half a sample per trace, and differs
-    ## above it. two
-    ## double traces and rect=2: pwsmooth's trace 1 is (2 d1 + R) / 3
-    ## with R its read of trace 0, and pwd's prediction is d1 - res0
+    ## issue #479 with #474: one read. pwsmooth moves a trace with the
+    ## explicit shift pwd destroys with in its implicit form, so on two
+    ## double traces with rect=2, where pwsmooth's trace 1 is
+    ## (2 d1 + R) / 3 with R its move of trace 0, pwd's residual is
+    ## sum_k b_k (d1 - R)(i+k) / N(f) wherever the two split the slope
+    ## alike (a fraction under one half), to rounding; above it the two
+    ## forms split it differently and each reads a plane wave of 25
+    ## samples a cycle within 1e-4
     two  = np.random.default_rng(479).standard_normal((2, 60))
     tsrc = work / 'pws_two.rsf'
-    write_double(tsrc, two, [rsf.Axis(60, 1.0, 0.0, None, None),
-                             rsf.Axis(2, 1.0, 0.0, None, None)])
-    for pv, same in (('0.3', True), ('-0.45', True), ('0.8', False),
-                     ('-1.5', False)):
-        p1 = run(build, 'pwd', f'p={pv}', tsrc, out=work / 'pws_two_r.rsf')
-        p2 = run(build, 'pwsmooth', f'p={pv}', 'rect=2', tsrc,
+    tax  = [rsf.Axis(60, 1.0, 0.0, None, None),
+            rsf.Axis(2, 1.0, 0.0, None, None)]
+    write_double(tsrc, two, tax)
+
+    def both(src, pv):
+        p1 = run(build, 'pwd', f'p={pv}', src, out=work / 'pws_two_r.rsf')
+        p2 = run(build, 'pwsmooth', f'p={pv}', 'rect=2', src,
                  out=work / 'pws_two_s.rsf')
         if p1.returncode != 0 or p2.returncode != 0:
             check(f'pwd and pwsmooth p={pv} run on two traces', False,
                   p1.stderr + p2.stderr)
+            return None, None
+        return (read_output(work / 'pws_two_r.rsf'),
+                read_output(work / 'pws_two_s.rsf'))
+
+    for pv in ('0.3', '-0.7', '1.2'):
+        rr, ss = both(tsrc, pv)
+        if rr is None:
             continue
-        rr  = read_output(work / 'pws_two_r.rsf')
-        ss  = read_output(work / 'pws_two_s.rsf')
-        gap = np.max(np.abs((3 * ss[1] - 2 * two[1])[4:-4]
-                            - (two[1] - rr[0])[4:-4]))
-        check(f'pwsmooth reads trace 0 at p={pv} '
-              f'{"as pwd does" if same else "otherwise than pwd"}',
-              gap <= 1e-12 if same else gap > 1e-3, f'largest gap {gap}')
+        f   = float(pv) - np.floor(float(pv))
+        dd  = two[1] - (3 * ss[1] - 2 * two[1])
+        bm, b0, bp = pw_coef(f)
+        k   = np.arange(4, 56)
+        gap = np.max(np.abs(rr[0][k] * pw_norm(f)
+                            - (bm * dd[k - 1] + b0 * dd[k] + bp * dd[k + 1])))
+        check(f'pwd at p={pv} destroys what pwsmooth reads, one read',
+              gap <= 1e-12, f'largest gap {gap}')
+    t    = np.arange(60)
+    wave = np.stack([np.sin(2 * np.pi * (t - 0.8 * j) / 25)
+                     for j in range(2)])
+    wsrc = work / 'pws_two_wave.rsf'
+    write_double(wsrc, wave, tax)
+    rr, ss = both(wsrc, '0.8')
+    if rr is not None:
+        k = np.arange(4, 56)
+        check('pwd and pwsmooth at p=0.8 each read the plane wave within '
+              '1e-4', np.max(np.abs(rr[0][k])) <= 1e-4 and
+              np.max(np.abs((3 * ss[1] - 2 * wave[1])[k] - wave[1][k]))
+              <= 1e-4,
+              f'pwd residual {np.max(np.abs(rr[0][k]))}, pwsmooth read off '
+              f'by {np.max(np.abs((3 * ss[1] - 2 * wave[1])[k] - wave[1][k]))}')
 
     ## the ramp at its own dip is invariant, edges included.
     ramp = np.stack([np.arange(n1) - 0.5 * j for j in range(n2)])         .astype('=f4')

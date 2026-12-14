@@ -14,6 +14,7 @@ Updated 2026-12-05 00:32 MST
 Updated 2026-12-06 21:18 MST
 Updated 2026-12-13 21:40 MST
 Updated 2026-12-13 21:49 MST
+Updated 2026-12-14 00:20 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -651,7 +652,7 @@ have their line here too.
 - `tools/pickphase/`: its header reads `Provenance: original work`; its tool.toml cites Maeda (1985); Sleeman and van Eck (1999).
 - `tools/psd/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Draganov, Campman, Thorbecke and Verdel (2013), JGR Solid Earth 118:4345-4360.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
 - `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
-- `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
+- `tools/pwd/`: its header reads `Provenance: original work` and `Algorithm: the three-point all-pass shift and the plane-wave destructor of Fomel (2002), Geophysics 67(6):1946-1960, written from the paper's equations.`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
 - `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program; solver=fe, the finite-element pencil after Lysmer (1970), Bulletin of the Seismological Society of America 60(1):89-104, doi:10.1785/BSSA0600010089, and Girard (2026), Kilauea_ambient REV3 r3_frame fe_rayleigh.py, a maintainer's program, its root by Brent's method after Brent (1973), Algorithms for Minimization without Derivatives, Prentice-Hall, ch. 4.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974); Lysmer (1970); Brent (1973).
@@ -1678,3 +1679,35 @@ have their line here too.
              `Provenance: implements miniSEED 2 and 3 data records, see docs/specs/mseed-v1.md`
              (the module and the suite) and name the spec beside the
              SEG-Y one (the converter and the tool).
+
+## 2026-12-14: the all-pass read of the dips family
+
+### tools/pwd/plane.h, tools/pwd/main.c, tools/dip/main.c, tools/pwsmooth/main.c, tests/tools/test_reference.py (pw_coef to pw_move)
+- source:    Fomel, S., 2002, Applications of plane-wave destruction
+             filters: Geophysics, 67, 1946-1960, as the session knew
+             the paper's construction (it was not opened again): a
+             fractional shift Z^f approximated by the all-pass ratio
+             B(Z) / B(1/Z) of a three-point filter, its weights fixed
+             by matching the shift's phase at zero frequency, and the
+             plane-wave destructor in its implicit form, B(1/Z) on
+             one trace less B(Z) on the other; issue #474 and its
+             decision of 2026-12-13
+- consulted: 2026-12-14
+- by:        aaronjgirard, through an agentic session
+- what:      the weights b_-1 = (1-f)(2-f)/12, b_0 = (2-f)(2+f)/6,
+             b_1 = (1+f)(2+f)/12, derived in the session from the
+             match of B(Z) - Z^f B(1/Z) through the fourth power of
+             frequency and checked against exact shifts of cubics
+             and sinusoids, with their derivatives; the split of a
+             slope into a whole and a fraction (below it for the
+             destructor, nearest for the move); the division by
+             N(f) = sqrt(2 sum b_k^2), so white noise passes with one
+             power at every slope (the decision); the quadratic end
+             rule; the explicit move as a tridiagonal solve with
+             three-point Lagrange end rows; dip's Gauss-Newton
+             derivative of the residual
+- copied?:   no code. No implementation of plane-wave destruction
+             was read, Madagascar's or any other (CLEANROOM.md sect.
+             1); the numpy rendition in the tests is a second writing
+             of the same equations, its move one dense solve where
+             the tool runs the Thomas algorithm.

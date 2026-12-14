@@ -1,6 +1,6 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-12-13 23:49 MST
+Updated 2026-12-14 00:17 MST
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
@@ -29,7 +29,8 @@ top of `flow.py`; `check.py` reads its known answers from there too.
 $t = \tau + p\thinspace x$ with $p = 0.12$ s/km, on 60 traces 25 m apart
 sampled at 4 ms, so the slope is $p\thinspace\Delta x / \Delta t = 0.75$
 samples per trace; `noise` adds seeded noise of rms 0.2. `dip`
-estimates the slope field from the noisy panel alone. `f.map` then
+estimates the slope field from the noisy panel alone, with
+`rect1=20 rect2=10 niter=20`. `f.map` then
 runs `pwsmooth rect=5` along the estimated dip over the noise-free
 panel and the noisy one, each element listing the dip file among its
 inputs since `pwsmooth` reads it through `dip=`, and another `f.map`
@@ -59,9 +60,9 @@ clean                 run  this task has not run before
 ## What check.py asserts, and why
 
 ```
-ok   dip estimate: median 0.7277 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
-ok   along the dip, signal kept: 0.9960 of the rms, at least 0.95
-ok   along the dip, error left: 0.370 of the input error, at most 0.5; across traces leaves 0.565
+ok   dip estimate: median 0.7369 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
+ok   along the dip, signal kept: 0.9973 of the rms, at least 0.95
+ok   along the dip, error left: 0.383 of the input error, at most 0.5; across traces leaves 0.565
 ok   across traces, a time filter: largest difference from the predicted filter 3.8e-08 of the peak, at most 1e-05; it keeps 0.6162 of the rms
 ```
 
@@ -69,19 +70,32 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   at least a tenth of its peak), the median estimate must be the true
   0.75 samples per trace within 0.05. The median, because the
   estimate is noisy sample by sample: between the tenth and ninetieth
-  percentiles it spans about 0.68 to 0.76.
+  percentiles it spans about 0.63 to 0.79. Changed 2026-12-14 00:17 MST
+  (issue #474, decided on the maintainer's rules 2026-12-13): `dip`
+  reads with the all-pass destructor, which draws a noisy estimate to
+  no slope, and runs `rect1=20 rect2=10 niter=20` here where it ran
+  `rect1=10 rect2=5 niter=5`. The earlier read held this claim only
+  at the shipped 0.75 samples per trace, beside the $1/\sqrt{2}$ its
+  bias drew every estimate toward (0.4866 for a true 0.25, 0.7889 for
+  1); the new read at the old settings, five passes over boxes of 10
+  by 5, left the slope wandering in the noise between the events and
+  fell short at 0.5, 0.75 and 1 sample per trace (0.4459, 0.6824 and
+  0.9011).
 - **Along the dip, the events stay.** `pwsmooth` over the noise-free
   panel keeps at least 95% of its rms where the window is whole: a
   plane wave at the given dip passes through, and the estimated dip
   is close enough to the true one that little is lost.
 - **Along the dip, the noise goes.** Over the noisy panel the error
   against the noise-free one falls to at most half of what it was,
-  0.370 measured (0.386 before 2026-12-13, when the reads `pwsmooth`
-  walked past a trace's first or last sample were extrapolated,
-  issue #476). A triangle of half-width $r$ leaves white noise at
+  0.383 measured. A triangle of half-width $r$ leaves white noise at
   $\sqrt{(2r^2 + 1)/(3r^3)} = 0.37$ of its rms for $r = 5$; along the
-  estimated dip we measured 0.357 of the noise left where the window
-  is whole and 0.445 in the four traces at each side, where it clips.
+  estimated dip we measured 0.371 of the noise left where the window
+  is whole and 0.452 in the four traces at each side, where it clips.
+  The move along the dip is all-pass, so it keeps the noise's every
+  frequency as the triangle's sum of independent samples predicts,
+  where the earlier three-point read damped it a little (0.370 left,
+  and 0.386 before `pwsmooth` dropped the reads past a trace's ends,
+  issue #476).
 - **Across traces, the events are filtered in time, exactly as
   predicted.** For events on parallel lines, trace $j + l$ is trace
   $j$ delayed by $l\thinspace p\thinspace\Delta x$, so a triangle across traces is a
@@ -92,7 +106,9 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   peak, where the window is whole; it keeps 62% of the rms.
 
 We also ran `check.py` against runs with six other noise seeds (1, 2,
-3, 4, 6, 7); every claim held. Changing the slope in `CFG` after a run
+3, 4, 6, 7), and with each of the seven at the slopes 0.25, 0.5 and 1
+sample per trace (`p` of 0.04, 0.08 and 0.16 s/km): every claim held
+in all 28 runs, the dip medians within 0.039 of the truth. Changing the slope in `CFG` after a run
 fails the dip and the across-trace claims.
 
 ## The figure

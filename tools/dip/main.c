@@ -21,6 +21,7 @@
 #include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
+#include "../pwd/plane.h"
 
 static int fail_msg(const char *msg)
 {
@@ -344,35 +345,18 @@ int gb_tool_dip(int argc, char **argv)
                 put(sf, sd, j * n1 + i, p0);
 
         for (it = 0; it < niter; it++) {
-            /* the residual and its slope derivative per sample: the
-             * update is the smoothed gauss-newton step. */
+            /* the residual and its slope derivative per sample, by the
+             * destructor of ../pwd/plane.h (issue #474): the update is
+             * the smoothed gauss-newton step. */
             for (j = 0; j < w; j++) {
                 int64_t left  = (int64_t)j * n1;
                 int64_t right = left + n1;
 
                 for (i = 0; i < n1; i++) {
-                    double s = val(sf, sd, j * n1 + i);
-                    int    c = i;
-                    double u, r, g;
-                    double w0, w1, w2, g0, g1, g2;
+                    double g;
+                    double r = pw_resid(pf, pd, left, right, n1, i,
+                                        val(sf, sd, j * n1 + i), &g);
 
-                    if (c < 1)      c = 1;
-                    if (c > n1 - 2) c = n1 - 2;
-                    u  = (double)i - s - (double)c;
-                    w0 = 0.5 * u * (u - 1.0);
-                    w1 = (1.0 - u) * (1.0 + u);
-                    w2 = 0.5 * u * (u + 1.0);
-                    /* d/ds of the weights: du/ds = -1. */
-                    g0 = -(u - 0.5);
-                    g1 = 2.0 * u;
-                    g2 = -(u + 0.5);
-                    r = val(pf, pd, right + i)
-                      - (w0 * val(pf, pd, left + c - 1)
-                       + w1 * val(pf, pd, left + c)
-                       + w2 * val(pf, pd, left + c + 1));
-                    g = -(g0 * val(pf, pd, left + c - 1)
-                        + g1 * val(pf, pd, left + c)
-                        + g2 * val(pf, pd, left + c + 1));
                     /* a residual that reads a sample that is not
                      * finite is left out of the boxes that hold it
                      * (issue #475): they step on their other samples,

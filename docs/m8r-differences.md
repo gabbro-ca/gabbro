@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-13 23:43 MST
+Updated 2026-12-14 00:19 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -197,9 +197,16 @@ verified black-box during development.
 
 - **`pwd` speaks grid slope**: the dip is time samples per trace
   (one `p=` or a `dip=` file of the input's exact shape and axes,
-  one spelling per call), the shift a three-point Lagrange
-  interpolator exact through quadratics, and the last trace of a
-  panel is written as zero rather than wrapped or dropped.
+  one spelling per call), the shift the three-point all-pass filter
+  of Fomel (2002) in its implicit form, split at the whole sample
+  below the slope and divided by $N(f) = \sqrt{1 - f^2/12 + f^4/12}$ so
+  that white noise passes with one power at every slope, and the
+  last trace of a panel is written as zero rather than wrapped or
+  dropped.
+  *Changed 2026-12-14 00:19 MST (issue #474, decided on the maintainer's rules
+  2026-12-13): the shift was a one-sided three-point Lagrange
+  prediction, whose noise power was least at $|p| = 1/\sqrt{2}$ and
+  drew `dip`'s noisy estimates there.*
 
 - **`dip` is one Gauss-Newton loop, stated plainly**: the update
   is smoothed over `rect1=`/`rect2=` boxes with agc's clipped
@@ -225,18 +232,29 @@ verified black-box during development.
   alternating between two fields that differ by up to about a
   sample per trace at a few samples, while `rect1=10 rect2=5`
   settles. Before, the same data spread to the cap.*
+  *Changed 2026-12-14 00:19 MST (issue #474, decided on the maintainer's rules
+  2026-12-13): the residual is `pwd`'s all-pass destructor, so noise
+  draws the estimate to no slope; on the same data the default now
+  alternates by up to about half a sample per trace, and the median
+  of `rect1=10 rect2=5` is 0.4955 against the truth's 0.5 (0.6557
+  with the one-sided read).*
 
-- **`pwsmooth` walks the dip pwd's way**: a step from trace j to
-  j+1 adds trace j's slope at the walked position, the step back
-  subtracts it, and the visited traces are read with a three-point
-  shift that agrees with `pwd`'s while |p| is below half a sample
-  per trace (above it `pwsmooth` re-centres the stencil on the nearest sample
-  and `pwd` extrapolates, issue #479). The triangle renormalizes
-  where the panel edge clips it and where the walk leaves a trace's
-  first or last sample (a read past either end is dropped, issue
-  #476), so a constant stays constant and a plane wave at its own
-  dip passes through unchanged. The slope grammar is `pwd`'s
-  exactly.
+- **`pwsmooth` moves the traces with pwd's shift**: each neighbour
+  is moved to the output trace one trace a step, each step by the
+  slope of the pair it crosses, with the all-pass shift `pwd`
+  destroys with, in its explicit form (a tridiagonal solve, split
+  at the nearest whole sample). A walk from each sample, a step
+  from trace j to j+1 adding trace j's slope at the walked position
+  and the step back subtracting it, decides which reads count: the
+  triangle renormalizes where the panel edge clips it and where the
+  walk leaves a trace's first or last sample (a read past either
+  end is dropped, issue #476), so a constant stays constant and a
+  plane wave at its own dip passes through unchanged. The slope
+  grammar is `pwd`'s exactly.
+  *Changed 2026-12-14 00:19 MST (issues #474 and #479, decided on the
+  maintainer's rules 2026-12-13): the visited traces were read with
+  a three-point Lagrange shift centred on the nearest sample, which
+  differed from `pwd`'s read above half a sample per trace.*
 
 ## Parameters with another name
 
