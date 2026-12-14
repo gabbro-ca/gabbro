@@ -21,7 +21,8 @@ description = """
 The first step of the classic picker
 (docs/specs/phase-picking-v1.md): it finds the events that
 pickphase then picks. The input is a continuous record, float or
-double, time on axis 1 and one trace per station on axis 2, in the
+double, time in seconds on axis 1 (a unit1 other than s is refused,
+named) and one trace per station on axis 2, in the
 order of the stations of ttfield's stations= table, so that a
 trace's index is the station index of the picks hypoloc reads; an
 axis beyond 2 with more than one index is refused. Run bandpass
@@ -67,7 +68,9 @@ trigger began and the time it ended or its window did, on axis 1),
 n2 = triggers, by event and then by time. A record that binds epoch1,
 the UTC time of the zero of its axis 1 ({gb}convert from=mseed writes
 it), gives both tables its value as record_epoch1, a key bound to no
-axis: a time of the tables is that instant plus the time. ratioout=
+axis: a time of the tables is that instant plus the time. Its
+mseed_ids, the channels of axis 2 in order, go to both tables as
+record_mseed_ids, which pickphase holds the record it picks to. ratioout=
 writes the ratio itself, the input's shape and type, and is written
 in full before a refusal, so it outlives a run that finds no event.
 A record with no event is refused, in one line that says how many stations began a

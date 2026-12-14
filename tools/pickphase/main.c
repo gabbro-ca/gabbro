@@ -138,6 +138,71 @@ static gb_file *open_table(const gb_args *a, const char *path, int n1, int n2, g
     return NULL;
 }
 
+/* an epoch<i> instant, YYYY-MM-DDTHH:MM:SS[.fffffffff]Z (rsf-v1.md),
+ * as whole seconds from 1970 and nanoseconds; 0, or -1 when it is not
+ * of that form. days from the civil date by the proleptic gregorian
+ * count of whole years, months and days. */
+static int parse_epoch(const char *v, long long *sec, long *nsec)
+{
+    int       y, mo, d, h, mi, se, k = 0, nd = 0;
+    long      ns = 0;
+    long long yy, era, doe, days;
+    unsigned  yoe, doy;
+
+    if (sscanf(v, "%4d-%2d-%2dT%2d:%2d:%2d%n", &y, &mo, &d, &h, &mi, &se, &k) != 6 || k != 19)
+        return -1;
+    v += k;
+    if (*v == '.')
+        for (v++; *v >= '0' && *v <= '9'; v++, nd++) {
+            if (nd >= 9) return -1;
+            ns = 10 * ns + (*v - '0');
+        }
+    if (strcmp(v, "Z") != 0 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 ||
+        se > 60)
+        return -1;
+    for (; nd < 9; nd++) ns *= 10;
+    yy   = (long long)y - (mo <= 2);
+    era  = (yy >= 0 ? yy : yy - 399) / 400;
+    yoe  = (unsigned)(yy - era * 400);
+    doy  = (unsigned)((153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1);
+    doe  = (long long)yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    days = era * 146097 + doe - 719468;
+    *sec  = days * 86400 + h * 3600 + mi * 60 + se;
+    *nsec = ns;
+    return 0;
+}
+
+/* whether two epoch<i> values name one instant; text compared when
+ * either is not of the form */
+static int same_epoch(const char *a, const char *b)
+{
+    long long sa, sb;
+    long      na, nb;
+
+    if (parse_epoch(a, &sa, &na) != 0 || parse_epoch(b, &sb, &nb) != 0) return strcmp(a, b) == 0;
+    return sa == sb && na == nb;
+}
+
+/* the first index at which two comma lists of ids differ, with the two
+ * ids there, an empty one past the end of a list; -1 when they agree */
+static int ids_differ(const char *a, const char *b, char *ia, char *ib, size_t len)
+{
+    int idx;
+
+    for (idx = 0;; idx++) {
+        size_t la = a ? strcspn(a, ",") : 0, lb = b ? strcspn(b, ",") : 0;
+
+        if (a == NULL && b == NULL) return -1;
+        if (a == NULL || b == NULL || la != lb || strncmp(a, b, la) != 0) {
+            snprintf(ia, len, "%.*s", (int)la, a ? a : "");
+            snprintf(ib, len, "%.*s", (int)lb, b ? b : "");
+            return idx;
+        }
+        a = a[la] == ',' ? a + la + 1 : NULL;
+        b = b[lb] == ',' ? b + lb + 1 : NULL;
+    }
+}
+
 /* a whole number of the table at least 0 and below lim: 0, or 1 */
 static int whole(double v, double lim)
 {
@@ -153,8 +218,8 @@ int gb_tool_pickphase(int argc, char **argv)
     double     *prow = NULL, *erow = NULL;
     size_t     *bysta = NULL, *byev = NULL, *first = NULL, *efirst = NULL;
     int        *npk = NULL, *nst = NULL, *mark = NULL, *code = NULL;
-    const char *tpath, *epath = NULL, *epoch = NULL;
-    char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+    const char *tpath, *epath = NULL, *epoch = NULL, *ids = NULL, *tepoch, *tids;
+    char        b1[GB_NUM_MAX], b2[GB_NUM_MAX], id1[64], id2[64];
     gb_axis     ax1;
     double      before, after, unc, t0;
     int64_t     ntr = 1, tr, nrow, r;
@@ -216,9 +281,16 @@ int gb_tool_pickphase(int argc, char **argv)
     }
     dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (!gb_get_string(in, "epoch1", &epoch)) epoch = NULL;
+    if (!gb_get_string(in, "mseed_ids", &ids)) ids = NULL;
     nd  = gb_ndim(in);
     ax1 = gb_axis_get(in, 1);
     n1  = ax1.n;
+    if (ax1.unit != NULL && ax1.unit[0] != '\0' && strcmp(ax1.unit, "s") != 0) {
+        fprintf(stderr, PROG ": axis 1 is in unit1=\"%s\", not seconds; the picks and unc= "
+                "need time in seconds, unit1=\"s\"\n", ax1.unit);
+        rc = 1;
+        goto done;
+    }
     for (k = 3; k <= nd; k++)
         if (gb_axis_get(in, k).n > 1) {
             fprintf(stderr, PROG ": axis %d has %d indices; the record is time on axis 1 and "
@@ -253,6 +325,37 @@ int gb_tool_pickphase(int argc, char **argv)
                       "writes it");
         goto done;
     }
+    /* the trigger table against the record it was found on: the same
+     * zero of axis 1 and the same stations in the same order, where
+     * both say (sect. 2) */
+    if (!gb_get_string(tf, "record_epoch1", &tepoch)) tepoch = NULL;
+    if (!gb_get_string(tf, "record_mseed_ids", &tids)) tids = NULL;
+    if (tepoch != NULL && epoch != NULL && !same_epoch(tepoch, epoch)) {
+        fprintf(stderr, PROG ": trig= was found on a record whose epoch1 is %s, and this record's "
+                "is %s, so its times would give wrong picks\n", tepoch, epoch);
+        rc = 1;
+        goto done;
+    }
+    if ((tepoch == NULL) != (epoch == NULL))
+        fprintf(stderr, PROG ": %s, so whether trig= was found on this record's times is not "
+                "checked\n", epoch ? "the record has epoch1 and trig= no record_epoch1"
+                                    : "trig= has record_epoch1 and the record no epoch1");
+    if (tids != NULL && ids != NULL) {
+        int at = ids_differ(tids, ids, id1, id2, sizeof id1);
+
+        if (at >= 0) {
+            fprintf(stderr, PROG ": trig= was found on stations in another order than this "
+                    "record's: trace %d is %s in its record_mseed_ids and %s in the record's "
+                    "mseed_ids, so its picks would go to the wrong stations\n", at,
+                    id1[0] ? id1 : "none", id2[0] ? id2 : "none");
+            rc = 1;
+            goto done;
+        }
+    }
+    if ((tids == NULL) != (ids == NULL))
+        fprintf(stderr, PROG ": %s, so the station order of trig= is not checked\n",
+                ids ? "the record has mseed_ids and trig= no record_mseed_ids"
+                    : "trig= has record_mseed_ids and the record no mseed_ids");
     nrow = gb_size(tf) / 4;
     tab  = malloc(4 * (size_t)nrow * sizeof *tab);
     if (tab == NULL) { rc = fail_msg("out of memory"); goto done; }

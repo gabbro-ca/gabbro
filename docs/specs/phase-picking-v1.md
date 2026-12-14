@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-14 15:32 MST
+Updated 2026-12-14 15:40 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,19 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-14 15:40 MST (issue #489, decided on the maintainer's
+rules): the record is held to seconds, and `trig=` to its record.**
+Neither tool looked at `unit1`, though `unc=` and `hypoloc`'s times
+are seconds, and `pickphase` took a trigger table of any record. Both
+now refuse an axis 1 whose `unit1` is not `"s"`, naming it (a record
+without `unit1` is read as seconds, as before); `stalta` carries the
+record's `mseed_ids` as `record_mseed_ids`; and `pickphase` refuses a
+`trig=` whose `record_epoch1` or `record_mseed_ids` disagrees with
+the record's `epoch1` or `mseed_ids`, naming the values (sect. 2,
+"The record and its trigger table"). A record without these keys
+gives what it gave, and so does every check of sect. 6 as it was; A7
+holds the refusals.
 
 **Changed 2026-12-14 15:32 MST (issue #403, ruled by the maintainer
 2026-12-14): a long trigger hides no later event.** A trigger stayed on
@@ -132,8 +145,11 @@ spacing, one trace per station on axis 2, in the order of the
 stations of `ttfield stations=`, so that a trace's index is the
 station index of the picks (column 2, the index on axis 4 of the
 fields). An axis beyond 2 with more than one index is refused by both
-tools, the axis named. Times are in the unit of axis 1, on that axis:
-$t_i = o_1 + i\thinspace d_1$.
+tools, the axis named. Times are in seconds on axis 1:
+$t_i = o_1 + i\thinspace d_1$. A record whose `unit1` names another
+unit is refused by both tools, the unit named, since `unc=`, `hypoloc`'s
+times and the papers' parameters are seconds; a record without `unit1`
+is read as seconds.
 
 **`stalta`**: `sta=` (0.5), `lta=` (10), `on=` (4), `off=` (1.5),
 `coin=` (4), `win=` (2), `trigout=`, `ratioout=`. Output: the events,
@@ -145,15 +161,16 @@ is earlier), n2 = triggers, by event and then by the time each began,
 `stalta_columns=event,station,on,off`. `ratioout=`:
 the ratio of the averages, the shape and the type of the record.
 
-`stalta` refuses, in one line each: `sta=`, `lta=`, `on=`, `off=` or
-`win=` not finite; an `off=` that is not positive or is above `on=`; a
-negative `win=`; a `coin=` below 1 or above the traces; a `sta=`
-shorter than one sample; a `lta=` not longer than `sta=`, or not
-shorter than the record, or that rounds to its length in samples (no
-trigger could begin); a sample that is nan or inf, named with its
-trace and time; and a record with no event, saying how many stations
-began a trigger within `win=` at most (or that no trace reached
-`on=`). `ratioout=` is written in full before that last refusal.
+`stalta` refuses, in one line each: axis 1 not in seconds; `sta=`,
+`lta=`, `on=`, `off=` or `win=` not finite; an `off=` that is not
+positive or is above `on=`; a negative `win=`; a `coin=` below 1 or
+above the traces; a `sta=` shorter than one sample; a `lta=` not
+longer than `sta=`, or not shorter than the record, or that rounds to
+its length in samples (no trigger could begin); a sample that is nan
+or inf, named with its trace and time; and a record with no event,
+saying how many stations began a trigger within `win=` at most (or
+that no trace reached `on=`). `ratioout=` is written in full before
+that last refusal.
 
 **`pickphase`**: `trig=` (must be given), `method=` (`aic`, the only
 one), `before=` (1), `after=` (0.5), `unc=` (0.05 s), `eventsout=`.
@@ -164,10 +181,12 @@ for a float record and double for a double one,
 double, n1 = 3 (the event's index in `stalta`'s tables, its start on
 axis 1, its picks), n2 = events written.
 
-`pickphase` refuses, in one line each: no `trig=`; a `trig=` that is
-not n1 = 4, holds a nan or an inf, or names an event that is not a
-whole number of 0 or more, or a station that is not a trace of the
-record, the row named; a `before=` or `after=` that spans fewer than
+`pickphase` refuses, in one line each: axis 1 not in seconds; no
+`trig=`; a `trig=` whose `record_epoch1` or `record_mseed_ids`
+disagrees with the record (below); a `trig=` that is not n1 = 4,
+holds a nan or an inf, or names an event that is not a whole number
+of 0 or more, or a station that is not a trace of the record, the row
+named; a `before=` or `after=` that spans fewer than
 three samples; a `unc=` that is not positive and finite; a sample
 that is nan or inf inside a window it searches; and a run that writes
 no event.
@@ -182,6 +201,20 @@ The absolute time of a time $t$ of `stalta`'s tables or of a start of
 `eventsout=` is `record_epoch1` $+\, t$, and of a pick `record_epoch1`
 $+$ its event's start $+$ its time. A record without `epoch1` gives
 tables without the key.
+
+**The record and its trigger table.** A record that names its
+channels in `mseed_ids` (`gbconvert from=mseed`, in the order of axis
+2) gives `stalta`'s tables that carry them as `record_mseed_ids`.
+`pickphase` holds `trig=` to the record it is given where both say
+(issue #489): a `record_epoch1` that names another instant than the
+record's `epoch1` (compared as instants, so `.12` and `.120` are one)
+is refused, both values named, since a trigger table of another
+record gives wrong picks; and a `record_mseed_ids` that differs from
+the record's `mseed_ids` is refused, naming the first trace where they
+differ and its two ids, since its picks would go to the wrong
+stations. Where only one of the two carries a key, one line on stderr
+says that it is not checked. Nothing ties the order of axis 2 to
+`ttfield stations=`, which names no station.
 
 ## 3. Detection, pinned (`stalta`)
 

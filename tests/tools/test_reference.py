@@ -19169,6 +19169,71 @@ def test_pickphase(build, work):
     check('pickphase A6 a record without epoch1 gives picks without the key',
           'record_epoch1' not in rsf.RsfFile(picks).header, '')
 
+    ## A7 (issue #489): the record and trig= against each other. axis 1
+    ## not in seconds is refused by both tools, naming the unit; stalta
+    ## carries the record's mseed_ids as record_mseed_ids; pickphase
+    ## refuses a trig= whose record_epoch1 is another instant than the
+    ## record's epoch1, or whose station order differs, naming the
+    ## values, takes one instant written with other digits, and says on
+    ## stderr when only one of the two carries a key
+    ids7  = ','.join(f'XX.N{k:02d}..DPZ' for k in range(4))
+    src7  = work / 'pk_a7.rsf'
+    with rsf.create(src7, axes=pk_axes(n1, d1, 4), data_format='native_float',
+                    keys={'epoch1': epoch, 'mseed_ids': ids7}) as w:
+        w.array[:] = rec.astype('=f4')
+    trig7, ev7 = work / 'pk_a7_trig.rsf', work / 'pk_a7_events.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig7}', src7, out=ev7)
+    check('pickphase A7 stalta carries mseed_ids into both tables as record_mseed_ids',
+          p.returncode == 0 and all(rsf.RsfFile(f).header.get('record_mseed_ids') == ids7 for f in (ev7, trig7)),
+          p.stderr)
+    q = run(build, 'pickphase', f'trig={trig7}', 'before=0.5', 'after=0.3', src7, out=work / 'pk_a7_pk.rsf')
+    check('pickphase A7 a trig= of the record itself is taken, and says nothing more',
+          q.returncode == 0 and q.stderr.count('\n') == 1, q.stderr)
+    ms7 = work / 'pk_a7_ms.rsf'
+    with rsf.create(ms7, axes=[rsf.Axis(n1, 10.0, 0.0, 'Time', 'ms'), rsf.Axis(4, 1.0, 0.0, 'Station', None)],
+                    data_format='native_float') as w:
+        w.array[:] = rec.astype('=f4')
+    p = run(build, 'stalta', 'sta=200', 'lta=4000', 'coin=4', 'win=1200', ms7, out=work / 'pk_a7_x.rsf')
+    q = run(build, 'pickphase', f'trig={trig7}', 'before=500', 'after=300', ms7, out=work / 'pk_a7_x.rsf')
+    check('pickphase A7 axis 1 in ms is refused by stalta and pickphase, the unit named',
+          p.returncode == 1 and p.stderr == 'stalta: axis 1 is in unit1="ms", not seconds; the triggers and the '
+          'picks need time in seconds, unit1="s"\n'
+          and q.returncode == 1 and q.stderr == 'pickphase: axis 1 is in unit1="ms", not seconds; the picks and '
+          'unc= need time in seconds, unit1="s"\n', p.stderr + q.stderr)
+    variants = (('another epoch1', {'epoch1': '2026-12-13T06:00:01.123456789Z', 'mseed_ids': ids7}, 1,
+                 'pickphase: trig= was found on a record whose epoch1 is 2026-12-13T06:00:00.123456789Z, and this '
+                 'record\'s is 2026-12-13T06:00:01.123456789Z, so its times would give wrong picks\n'),
+                ('two stations swapped', {'epoch1': epoch, 'mseed_ids': ','.join(
+                    f'XX.N{k:02d}..DPZ' for k in (0, 2, 1, 3))}, 1,
+                 'pickphase: trig= was found on stations in another order than this record\'s: trace 1 is '
+                 'XX.N01..DPZ in its record_mseed_ids and XX.N02..DPZ in the record\'s mseed_ids, so its picks '
+                 'would go to the wrong stations\n'),
+                ('a station fewer', {'epoch1': epoch, 'mseed_ids': ids7.rsplit(',', 1)[0]}, 1,
+                 'pickphase: trig= was found on stations in another order than this record\'s: trace 3 is '
+                 'XX.N03..DPZ in its record_mseed_ids and none in the record\'s mseed_ids, so its picks would go '
+                 'to the wrong stations\n'),
+                ('no keys', {}, 0, 'pickphase: trig= has record_epoch1 and the record no epoch1, so whether trig= '
+                 'was found on this record\'s times is not checked\npickphase: trig= has record_mseed_ids and the '
+                 'record no mseed_ids, so the station order of trig= is not checked\n'))
+    for tag, keys7, want, line in variants:
+        v7 = work / 'pk_a7_v.rsf'
+        with rsf.create(v7, axes=pk_axes(n1, d1, 4), data_format='native_float', keys=keys7) as w:
+            w.array[:] = rec.astype('=f4')
+        q = run(build, 'pickphase', f'trig={trig7}', 'before=0.5', 'after=0.3', v7, out=work / 'pk_a7_v_pk.rsf')
+        said = q.stderr if want == 1 else q.stderr[:len(line or '')]
+        check(f'pickphase A7 a record with {tag}: ' + ('refused in one line naming the values' if want else 'taken'),
+              q.returncode == want and (line is None and q.stderr.count('\n') == 1 or said == line), q.stderr)
+    for tag, e7 in (('trig', '2026-12-13T06:00:00.120Z'), ('rec', '2026-12-13T06:00:00.12Z')):
+        with rsf.create(work / f'pk_a7_{tag}.rsf', axes=pk_axes(n1, d1, 4), data_format='native_float',
+                        keys={'epoch1': e7}) as w:
+            w.array[:] = rec.astype('=f4')
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={work / "pk_a7_tt.rsf"}',
+            work / 'pk_a7_trig.rsf', out=ev7)
+    q = run(build, 'pickphase', f'trig={work / "pk_a7_tt.rsf"}', 'before=0.5', 'after=0.3', work / 'pk_a7_rec.rsf',
+            out=work / 'pk_a7_v_pk.rsf')
+    check('pickphase A7 one instant written with other digits, .120 and .12, is taken',
+          p.returncode == 0 and q.returncode == 0 and q.stderr.count('\n') == 1, p.stderr + q.stderr)
+
 
 def test_pickphase_hypoloc(build, work):
     '''E1: the chain end to end. Three events at known places and origin
