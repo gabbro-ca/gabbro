@@ -1839,7 +1839,7 @@
 
 
 <h1 id="dip-estimation-and-smoothing-along-the-dip">Dip estimation, and smoothing along the dip<a class="headerlink" href="#dip-estimation-and-smoothing-along-the-dip" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 23:49 MST</p>
+<p>Updated 2026-12-14 01:15 MST</p>
 <p>We estimate the slope of dipping events from a noisy panel with
 <code>dip</code>, smooth the panel along that slope with <code>pwsmooth</code>, and compare
 it with <code>smooth</code> across traces, which ignores the slope: along the dip
@@ -1860,7 +1860,8 @@ top of <code>flow.py</code>; <code>check.py</code> reads its known answers from 
 <span class="arithmatex">\(t = \tau + p\thinspace x\)</span> with <span class="arithmatex">\(p = 0.12\)</span> s/km, on 60 traces 25 m apart
 sampled at 4 ms, so the slope is <span class="arithmatex">\(p\thinspace\Delta x / \Delta t = 0.75\)</span>
 samples per trace; <code>noise</code> adds seeded noise of rms 0.2. <code>dip</code>
-estimates the slope field from the noisy panel alone. <code>f.map</code> then
+estimates the slope field from the noisy panel alone, with
+<code>rect1=20 rect2=10 niter=20</code>. <code>f.map</code> then
 runs <code>pwsmooth rect=5</code> along the estimated dip over the noise-free
 panel and the noisy one, each element listing the dip file among its
 inputs since <code>pwsmooth</code> reads it through <code>dip=</code>, and another <code>f.map</code>
@@ -1884,9 +1885,9 @@ noisy panel.</p>
 8 of 8 task(s) would run
 </code></pre></div>
 <h2 id="what-checkpy-asserts-and-why">What check.py asserts, and why<a class="headerlink" href="#what-checkpy-asserts-and-why" title="Permanent link">&para;</a></h2>
-<div class="language-text highlight"><pre><span></span><code>ok   dip estimate: median 0.7277 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
-ok   along the dip, signal kept: 0.9960 of the rms, at least 0.95
-ok   along the dip, error left: 0.370 of the input error, at most 0.5; across traces leaves 0.565
+<div class="language-text highlight"><pre><span></span><code>ok   dip estimate: median 0.7324 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
+ok   along the dip, signal kept: 0.9967 of the rms, at least 0.95
+ok   along the dip, error left: 0.381 of the input error, at most 0.5; across traces leaves 0.565
 ok   across traces, a time filter: largest difference from the predicted filter 3.8e-08 of the peak, at most 1e-05; it keeps 0.6162 of the rms
 </code></pre></div>
 <ul>
@@ -1894,19 +1895,32 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   at least a tenth of its peak), the median estimate must be the true
   0.75 samples per trace within 0.05. The median, because the
   estimate is noisy sample by sample: between the tenth and ninetieth
-  percentiles it spans about 0.68 to 0.76.</li>
+  percentiles it spans about 0.63 to 0.79. Changed 2026-12-14 00:17 MST
+  (issue #474, decided on the maintainer's rules 2026-12-13): <code>dip</code>
+  reads with the all-pass destructor, which draws a noisy estimate to
+  no slope, and runs <code>rect1=20 rect2=10 niter=20</code> here where it ran
+  <code>rect1=10 rect2=5 niter=5</code>. The earlier read held this claim only
+  at the shipped 0.75 samples per trace, beside the <span class="arithmatex">\(1/\sqrt{2}\)</span> its
+  bias drew every estimate toward (0.4866 for a true 0.25, 0.7889 for
+  1); the new read at the old settings, five passes over boxes of 10
+  by 5, left the slope wandering in the noise between the events and
+  fell short at 0.5, 0.75 and 1 sample per trace (0.4459, 0.6824 and
+  0.9011).</li>
 <li><strong>Along the dip, the events stay.</strong> <code>pwsmooth</code> over the noise-free
   panel keeps at least 95% of its rms where the window is whole: a
   plane wave at the given dip passes through, and the estimated dip
   is close enough to the true one that little is lost.</li>
 <li><strong>Along the dip, the noise goes.</strong> Over the noisy panel the error
   against the noise-free one falls to at most half of what it was,
-  0.370 measured (0.386 before 2026-12-13, when the reads <code>pwsmooth</code>
-  walked past a trace's first or last sample were extrapolated,
-  issue #476). A triangle of half-width <span class="arithmatex">\(r\)</span> leaves white noise at
+  0.381 measured. A triangle of half-width <span class="arithmatex">\(r\)</span> leaves white noise at
   <span class="arithmatex">\(\sqrt{(2r^2 + 1)/(3r^3)} = 0.37\)</span> of its rms for <span class="arithmatex">\(r = 5\)</span>; along the
-  estimated dip we measured 0.357 of the noise left where the window
-  is whole and 0.445 in the four traces at each side, where it clips.</li>
+  estimated dip we measured 0.369 of the noise left where the window
+  is whole and 0.452 in the four traces at each side, where it clips.
+  The move along the dip is all-pass, so it keeps the noise's every
+  frequency as the triangle's sum of independent samples predicts,
+  where the earlier three-point read damped it a little (0.370 left,
+  and 0.386 before <code>pwsmooth</code> dropped the reads past a trace's ends,
+  issue #476).</li>
 <li><strong>Across traces, the events are filtered in time, exactly as
   predicted.</strong> For events on parallel lines, trace <span class="arithmatex">\(j + l\)</span> is trace
   <span class="arithmatex">\(j\)</span> delayed by <span class="arithmatex">\(l\thinspace p\thinspace\Delta x\)</span>, so a triangle across traces is a
@@ -1917,7 +1931,14 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   peak, where the window is whole; it keeps 62% of the rms.</li>
 </ul>
 <p>We also ran <code>check.py</code> against runs with six other noise seeds (1, 2,
-3, 4, 6, 7); every claim held. Changing the slope in <code>CFG</code> after a run
+3, 4, 6, 7), and with each of the seven at the slopes 0.25, 0.5 and 1
+sample per trace (<code>p</code> of 0.04, 0.08 and 0.16 s/km): every claim held
+in all 28 runs, the dip medians from 0.035 below the truth to 0.018
+above it, below it in 22 of the 28. Changed 2026-12-14 01:15 MST (issue #474,
+decided on the maintainer's rules 2026-12-14): the read splits a
+slope at its nearest whole sample and <code>dip</code> leaves out the residuals
+that read past a trace's ends; the numbers on this page are measured
+again. Changing the slope in <code>CFG</code> after a run
 fails the dip and the across-trace claims.</p>
 <h2 id="the-figure">The figure<a class="headerlink" href="#the-figure" title="Permanent link">&para;</a></h2>
 <p>The flow writes <a href="dip.png">dip.png</a>: the noisy panel, the estimated
@@ -1940,7 +1961,7 @@ the site was built from.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>0f67231b4eb6</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

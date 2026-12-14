@@ -2024,7 +2024,7 @@
 
 
 <h1 id="where-the-tools-differ-from-their-madagascar-counterparts">Where the tools differ from their Madagascar counterparts<a class="headerlink" href="#where-the-tools-differ-from-their-madagascar-counterparts" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 23:43 MST</p>
+<p>Updated 2026-12-14 00:59 MST</p>
 <p>For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
 each, and the ruling on it, is ADR 0025
@@ -2229,9 +2229,17 @@ verified black-box during development.</p>
 <li>
 <p><strong><code>pwd</code> speaks grid slope</strong>: the dip is time samples per trace
   (one <code>p=</code> or a <code>dip=</code> file of the input's exact shape and axes,
-  one spelling per call), the shift a three-point Lagrange
-  interpolator exact through quadratics, and the last trace of a
-  panel is written as zero rather than wrapped or dropped.</p>
+  one spelling per call), the shift the three-point all-pass filter
+  of Fomel (2002) in its implicit form, split at the nearest whole
+  sample (since 2026-12-14, after the review of #474: split at the
+  sample below, it changed form at every whole slope) and divided by <span class="arithmatex">\(N(f) = \sqrt{1 - f^2/12 + f^4/12}\)</span> so
+  that white noise passes with one power at every slope, and the
+  last trace of a panel is written as zero rather than wrapped or
+  dropped.
+  <em>Changed 2026-12-14 00:19 MST (issue #474, decided on the maintainer's rules
+  2026-12-13): the shift was a one-sided three-point Lagrange
+  prediction, whose noise power was least at <span class="arithmatex">\(|p| = 1/\sqrt{2}\)</span> and
+  drew <code>dip</code>'s noisy estimates there.</em></p>
 </li>
 <li>
 <p><strong><code>dip</code> is one Gauss-Newton loop, stated plainly</strong>: the update
@@ -2257,20 +2265,31 @@ verified black-box during development.</p>
   wave of the issue, the default <code>rect1=5 rect2=1</code> ends by
   alternating between two fields that differ by up to about a
   sample per trace at a few samples, while <code>rect1=10 rect2=5</code>
-  settles. Before, the same data spread to the cap.</em></p>
+  settles. Before, the same data spread to the cap.</em>
+  <em>Changed 2026-12-14 00:19 MST (issue #474, decided on the maintainer's rules
+  2026-12-13): the residual is <code>pwd</code>'s all-pass destructor, so noise
+  draws the estimate to no slope; on the same data the default now
+  alternates by up to about half a sample per trace, and the median
+  of <code>rect1=10 rect2=5</code> is 0.4955 against the truth's 0.5 (0.6557
+  with the one-sided read).</em></p>
 </li>
 <li>
-<p><strong><code>pwsmooth</code> walks the dip pwd's way</strong>: a step from trace j to
-  j+1 adds trace j's slope at the walked position, the step back
-  subtracts it, and the visited traces are read with a three-point
-  shift that agrees with <code>pwd</code>'s while |p| is below half a sample
-  per trace (above it <code>pwsmooth</code> re-centres the stencil on the nearest sample
-  and <code>pwd</code> extrapolates, issue #479). The triangle renormalizes
-  where the panel edge clips it and where the walk leaves a trace's
-  first or last sample (a read past either end is dropped, issue
-  #476), so a constant stays constant and a plane wave at its own
-  dip passes through unchanged. The slope grammar is <code>pwd</code>'s
-  exactly.</p>
+<p><strong><code>pwsmooth</code> moves the traces with pwd's shift</strong>: each neighbour
+  is moved to the output trace one trace a step, each step by the
+  slope of the pair it crosses, with the all-pass shift <code>pwd</code>
+  destroys with, in its explicit form (a tridiagonal solve, split
+  at the nearest whole sample). A walk from each sample, a step
+  from trace j to j+1 adding trace j's slope at the walked position
+  and the step back subtracting it, decides which reads count: the
+  triangle renormalizes where the panel edge clips it and where the
+  walk leaves a trace's first or last sample (a read past either
+  end is dropped, issue #476), so a constant stays constant and a
+  plane wave at its own dip passes through unchanged. The slope
+  grammar is <code>pwd</code>'s exactly.
+  <em>Changed 2026-12-14 00:19 MST (issues #474 and #479, decided on the
+  maintainer's rules 2026-12-13): the visited traces were read with
+  a three-point Lagrange shift centred on the nearest sample, which
+  differed from <code>pwd</code>'s read above half a sample per trace.</em></p>
 </li>
 </ul>
 <h2 id="parameters-with-another-name">Parameters with another name<a class="headerlink" href="#parameters-with-another-name" title="Permanent link">&para;</a></h2>
@@ -2764,7 +2783,7 @@ example.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>0f67231b4eb6</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
