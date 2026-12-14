@@ -663,6 +663,93 @@ def test_smooth(build, work):
           p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
           'mem=0 must be positive' in p.stderr, p.stderr)
 
+    ## float64 in, float64 out (issue #195): a double input is held and
+    ## smoothed in double, where a float one is narrowed after each axis
+    ## and each repeat, so several passes over values float32 cannot
+    ## hold fail the check if any pass narrows. a line longer than the
+    ## 4096 samples of a piece carries its halo in double too
+    a64   = fine64(rng, (3, 5, 9))
+    src8  = work / 'smo_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(9, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    w64   = fine64(rng, (2, 9000))
+    srcw8 = work / 'smo_wide64.rsf'
+    write_double(srcw8, w64, [
+        rsf.Axis(9000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(2, 0.1, 0.0, None, None)])
+    out8 = work / 'smo_out64.rsf'
+    for args, rects, repeat, s8, x8 in [
+        (['rect1=3'],                        (3, 1, 1),  1, src8,  a64),
+        (['rect1=4', 'rect2=2', 'rect3=2'],  (4, 2, 2),  1, src8,  a64),
+        (['rect1=2', 'rect2=3', 'repeat=3'], (2, 3, 1),  3, src8,  a64),
+        (['rect1=12'],                       (12, 1, 1), 1, src8,  a64),   # past the axis
+        (['rect2=11'],                       (1, 11, 1), 1, src8,  a64),   # a period and one
+        (['rect1=4097'],                     (4097, 1),  1, srcw8, w64),   # longer than a piece
+    ]:
+        p = run(build, 'smooth', *args, s8, out=out8)
+        check(f'smooth {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = x8
+        for _ in range(repeat):
+            for k, r in enumerate(rects):
+                ref = triangle_1d(ref, r, axis=x8.ndim - 1 - k)
+        got = read_output(out8)
+        check(f'smooth {" ".join(args)} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'smooth {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'smooth', 'rect1=3', srcw, out=out8)
+    check('smooth [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+    ## mem= counts 8 bytes a sample of a double input: the budget that
+    ## held the float input above refuses its samples as double, and
+    ## names the need, the double input and the same scratch
+    srcd = work / 'smo_wide_d.rsf'
+    write_double(srcd, wide.astype('=f8'), [
+        rsf.Axis(9000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(3, 0.1, 0.0, None, None)])
+    outm.unlink(missing_ok=True)
+    p = run(build, 'smooth', 'rect1=3', 'mem=1.32e-4', srcd, out=outm)
+    check('smooth mem=1.32e-4 refuses the same input as double, 216 kB, in '
+          'one line that names 0.000232 GB',
+          p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
+          '0.000232 GB' in p.stderr and 'raise mem=' in p.stderr and
+          not outm.exists(), p.stderr)
+    p = run(build, 'smooth', 'rect1=3', 'mem=2.32e-4', srcd, out=outm)
+    check('smooth mem=2.32e-4 holds it, and its float32 values smooth in '
+          'double to what the float run writes, narrowed once',
+          p.returncode == 0 and
+          np.array_equal(read_output(outm).astype('=f4'), read_output(out)),
+          p.stderr)
+
+    ## a float input is held as float: the double run's peak exceeds the
+    ## float run's by at least half of the 4 bytes a sample it gains
+    peaks = []
+    big   = np.random.default_rng(20261213).standard_normal((8, 200_000))
+    for name, fmt in (('smo_mem32', 'native_float'),
+                      ('smo_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, None, None)],
+                        data_format=fmt) as wr:
+            wr.array[:] = big
+        rc, rss = peak_rss(build, 'smooth', ['rect1=5'], msrc,
+                           work / f'{name}_out.rsf')
+        check(f'smooth {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('smooth holds a float input as float: its peak memory is below '
+          'the double run\'s by the input',
+          peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 ## ---- in ------------------------------------------------------------
 ## gbin --json carries the free keys, each as its last binding, and the
@@ -2702,7 +2789,7 @@ def test_dd_complex(build, work):
         ('envelope',   lambda x: [x],                               both, '',       '', iv),
         ('correlate',  lambda x: [fl, x],                           both, '',       '', iv),
         ('scale',      lambda x: ['dscale=2', x],                   flt,  '',       '', iv),
-        ('smooth',     lambda x: ['rect1=3', x],                    flt,  '',       '', iv),
+        ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
         ('taper',      lambda x: [x],                               flt,  '',       '', iv),
         ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
         ('convolve',   lambda x: [x, fl],                           flt,  '',       '', iv),

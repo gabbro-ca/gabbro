@@ -3857,7 +3857,7 @@
    "name": "smooth",
    "binary": "gbsmooth",
    "summary": "Triangle smoothing along any set of axes.",
-   "description": "rect=r averages with the weights (r-|lag|)/r^2 over lags\n-(r-1)..r-1, one axis at a time. The edges mirror, so a\nconstant stays exactly constant. The triangle is two boxes of\nr in a row, each a running sum made by additions alone, so the\ntime does not grow with rect and no rounding is carried along\na line. The whole input is held in memory, once, and smoothed\nin place; an input that does not fit mem= is refused before it\nis read. Float data only; run dd first for anything else.\n",
+   "description": "rect=r averages with the weights (r-|lag|)/r^2 over lags\n-(r-1)..r-1, one axis at a time. The edges mirror, so a\nconstant stays exactly constant. The triangle is two boxes of\nr in a row, each a running sum made by additions alone, so the\ntime does not grow with rect and no rounding is carried along\na line. The whole input is held in memory, once, and smoothed\nin place; an input that does not fit mem= is refused before it\nis read. Float or double data, and the output keeps the input's\ntype: a double input is held and smoothed in double, where a\nfloat one is narrowed to float after each axis and each repeat,\nas it always has been. Run dd first for anything else.\n",
    "params": [
     {
      "name": "rect1",

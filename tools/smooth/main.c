@@ -15,6 +15,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -89,6 +90,21 @@ static void fmt_gb(char *buf, size_t cap, double bytes, int up)
     snprintf(buf, cap, "%.*f", dec, v / p);
 }
 
+/* sample k of the data, held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double get(const float *f, const double *d, int64_t k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
+/* v stored as sample k: float data takes it narrowed, as every pass
+ * of the float path has always stored it. */
+static void put(float *f, double *d, int64_t k, double v)
+{
+    if (d != NULL) d[k] = v;
+    else           f[k] = (float)v;
+}
+
 /* one triangle pass along the line that starts at base and steps by
  * stride, in place. the triangle of r is two boxes of r in a row over
  * the mirrored line, which repeats with period 2n: the whole periods
@@ -99,9 +115,10 @@ static void fmt_gb(char *buf, size_t cap, double bytes, int up)
  * keeps the last rm - 1 input samples of a segment for the next one,
  * whose output has replaced them by then. a segment is at least
  * rm - 1 long, so the mirror at the far end reaches no further back
- * than the halo. */
-static void smooth_line(float *data, int64_t base, int64_t stride, int n,
-                        int r, double *scr)
+ * than the halo. the data is float (data) or double (ddat), the
+ * other NULL. */
+static void smooth_line(float *data, double *ddat, int64_t base,
+                        int64_t stride, int n, int r, double *scr)
 {
     const int64_t p    = 2 * (int64_t)n;
     const int64_t q    = r / p;
@@ -116,14 +133,15 @@ static void smooth_line(float *data, int64_t base, int64_t stride, int n,
     if (q > 0) {
         double sum = 0.0;
 
-        for (i = 0; i < n; i++) sum += (double)data[base + i * stride];
+        for (i = 0; i < n; i++) sum += get(data, ddat, base + i * stride);
         wrap = (double)(q * (r + rm)) * 2.0 * sum;
     }
     if (h < 1) {
         for (i = 0; i < n; i++) {
-            float *d = data + base + i * stride;
+            const int64_t k = base + i * stride;
 
-            *d = (float)((wrap + (rm == 1 ? (double)*d : 0.0)) / norm);
+            put(data, ddat, k,
+                (wrap + (rm == 1 ? get(data, ddat, k) : 0.0)) / norm);
         }
         return;
     }
@@ -140,14 +158,14 @@ static void smooth_line(float *data, int64_t base, int64_t stride, int n,
             const int64_t at = (e >= 0 && e < n) ? e : reflect(e, n);
 
             ext[i] = at < s ? halo[at - s + h]
-                            : (double)data[base + at * stride];
+                            : get(data, ddat, base + at * stride);
         }
         for (i = 0; i < h; i++) halo[i] = ext[len + i];
 
         box(ext, m, rm, suf);
         box(ext, m - h, rm, suf);
         for (i = 0; i < len; i++)
-            data[base + (s + i) * stride] = (float)((wrap + ext[i]) / norm);
+            put(data, ddat, base + (s + i) * stride, (wrap + ext[i]) / norm);
     }
 }
 
@@ -158,11 +176,12 @@ int gb_tool_smooth(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
     double   *scr  = NULL;
     int       rect[GB_MAX_DIM + 1];
     int       n[GB_MAX_DIM + 1];
-    int       nd, ax, rep, repeat;
-    int64_t   total, budget, nscr, held;
+    int       nd, ax, rep, repeat, dbl;
+    int64_t   total, budget, nscr, held, es;
     ssize_t   got;
     int       rc = 0;
 
@@ -194,13 +213,15 @@ int gb_tool_smooth(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("smooth", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        gb_refuse_type("smooth", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("smooth", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
+    /* a double input is held and smoothed as double; a float one is
+     * held as float and narrowed after each pass, as it always was */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
+    es  = dbl ? (int64_t)sizeof(double) : (int64_t)sizeof(float);
 
     nd = gb_ndim(in);
     for (ax = nd + 1; ax <= GB_MAX_DIM; ax++) {
@@ -236,7 +257,7 @@ int gb_tool_smooth(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / (uint64_t)es) {
         fprintf(stderr, "smooth: the input holds nothing to smooth\n");
         rc = 1;
         goto done;
@@ -251,27 +272,28 @@ int gb_tool_smooth(int argc, char **argv)
         if (want > nscr) nscr = want;
     }
     held = nscr * (int64_t)sizeof(double);
-    if (held > budget ||
-        total > (budget - held) / (int64_t)sizeof(float)) {
+    if (held > budget || total > (budget - held) / es) {
         char need[32], have[32];
 
         fmt_gb(need, sizeof need,
-               (double)total * (double)sizeof(float) + (double)held, 1);
+               (double)total * (double)es + (double)held, 1);
         fmt_gb(have, sizeof have, (double)budget, 0);
         fprintf(stderr, "smooth: the input needs about %s GB, more than "
                 "the %s GB budget; raise mem=\n", need, have);
         rc = 1;
         goto done;
     }
-    data = malloc((size_t)total * sizeof *data);
-    scr  = malloc((size_t)(nscr > 0 ? nscr : 1) * sizeof *scr);
-    if (data == NULL || scr == NULL) {
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
+    scr = malloc((size_t)(nscr > 0 ? nscr : 1) * sizeof *scr);
+    if ((data == NULL && ddat == NULL) || scr == NULL) {
         fprintf(stderr, "smooth: out of memory\n");
         rc = 1;
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("smooth", &e); goto done; }
     if (got < (ssize_t)total) {
         fprintf(stderr, "smooth: the input ended early\n");
@@ -298,7 +320,7 @@ int gb_tool_smooth(int argc, char **argv)
                 int64_t base = (line / stride) * stride * n[ax]
                              + (line % stride);
 
-                smooth_line(data, base, stride, n[ax], r, scr);
+                smooth_line(data, ddat, base, stride, n[ax], r, scr);
             }
         }
     }
@@ -313,13 +335,15 @@ int gb_tool_smooth(int argc, char **argv)
         rc = gbcli_fail("smooth", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, ddat, (size_t)total, &e)
+             : gb_write_floats(out, data, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("smooth", &e);
         goto done;
     }
 
 done:
     free(data);
+    free(ddat);
     free(scr);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);

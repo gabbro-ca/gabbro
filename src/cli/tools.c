@@ -5928,10 +5928,10 @@ static const gb_param params_smooth[] = {
       "apply the whole smoothing this many times", NULL, NULL },
     { "mem",    "float", "70 percent of the memory limit",
       "gigabytes the tool may hold at once: the input, 4 bytes a "
-      "sample, and a scratch of at most 40 bytes for each sample of "
-      "the widest rect plus 33 kilobytes; an input past it is "
-      "refused. the default is 70 percent of the tightest of the "
-      "cgroup, SLURM, and node limits", NULL, NULL },
+      "sample (8 for a double input), and a scratch of at most 40 "
+      "bytes for each sample of the widest rect plus 33 kilobytes; "
+      "an input past it is refused. the default is 70 percent of "
+      "the tightest of the cgroup, SLURM, and node limits", NULL, NULL },
 };
 static const char desc_smooth[] =
     "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
@@ -5941,13 +5941,16 @@ static const char desc_smooth[] =
     "time does not grow with rect and no rounding is carried along\n"
     "a line. The whole input is held in memory, once, and smoothed\n"
     "in place; an input that does not fit mem= is refused before it\n"
-    "is read. Float data only; run dd first for anything else.\n";
+    "is read. Float or double data, and the output keeps the input's\n"
+    "type: a double input is held and smoothed in double, where a\n"
+    "float one is narrowed to float after each axis and each repeat,\n"
+    "as it always has been. Run dd first for anything else.\n";
 static const char *const usage_smooth[] = {
     "" GB_CLI_PREFIX "smooth rect1=... [rect2=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "smooth rect1=3 < in.rsf > out.rsf",
 };
 static const gb_input inputs_smooth[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_smooth[] = {

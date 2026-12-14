@@ -1,6 +1,6 @@
 # Python: a cookbook
 
-Updated 2026-12-06 23:13 MST
+Updated 2026-12-13 21:34 MST
 
 This page is a set of short recipes for the python package, each a
 block that runs and the output it printed: reading and writing RSF
@@ -199,7 +199,8 @@ mine.rsf:
 The tool finds the spike at sample 101 of trace 4, counting from 1,
 where we put it at `[3, 100]`, counting from 0. The writer's type is
 `float32` unless we pass `dtype=`, and the assignment converts; that
-is the type most tools take (`gbsmooth` answers a `float64` file with
+is the type every tool takes, and most take `float64` as well and
+write it back (one that does not answers a `float64` file with
 "float data only; run dd first"). An array handed over the wrong way
 round, `[sample, trace]`, is refused when the two lengths differ and
 written transposed when they are equal, which
