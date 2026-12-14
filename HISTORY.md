@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a10d384a` (2026-12-14) specfem2d: a value of Settings.par that reads as a number not finite, the text nan, inf or -inf in any case among them, is refused naming the key, as a float NaN is (issue #461)
 - `502ebd75` (2026-12-14) specfem2d: a Settings flag given as text is read as the flag it spells, true/false, yes/no, on/off or 1/0 in any case, and other text is refused naming it (issue #465)
 - `261df53c` (2026-12-13) specfem2d: a Settings.factor of zero is written as zero, with one warning line that the source then has zero amplitude, not replaced by the default (issue #467)
 - `46c50412` (2026-12-13) specfem3d: the deck's templates are patched before any file is written, so a template missing a key is refused with the folder as it was (closes #466)
