@@ -292,6 +292,17 @@ def cmd_run(flow, args):
     plan's listing with each command, and nothing run (issue #246).
     the targets are named as gb repro names them.'''
     wants = list(args.names) + list(args.targets or [])
+    ## a value is never given on the command line (ruled 2026-12-13,
+    ## issue #246): a word holding = that names nothing is one
+    for want in wants:
+        if ('=' in want and want not in flow.by_name
+                and normpath(want) not in flow.by_out):
+            print(f'error: {want} names no task or output, and gb run '
+                  f'takes no value on its command line: read it in flow.py '
+                  f'from a JSON file or an environment variable, as '
+                  f'docs/guide/rebuild-model.md shows under "A value from '
+                  f'a file or the environment"', file=sys.stderr)
+            return 2
     try:
         named = repro._chosen(flow, wants)
     except repro.Refusal as exc:

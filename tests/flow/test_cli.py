@@ -560,11 +560,11 @@ def run_options(gb, env):
     #246). a target, named after the verb or under --targets, by its
     output or its task's name, runs with what it reads and nothing
     else, and a task it does not need is not looked at; a name no
-    task has is refused at exit 2, a parameter given as key=value
-    with it, and -B is not taken. --force runs an up-to-date task
-    again under the key and record it had, its producer only when out
-    of date, and a forced task that rebuilds to the same bytes spares
-    what reads it. --dry-run is gb plan's listing with each command
+    task has is refused at exit 2, a value given as key=value in a
+    sentence of its own (ruled 2026-12-13), and -B is not taken.
+    --force runs an up-to-date task again under the key and record it
+    had, its producer only when out of date, and a forced task that
+    rebuilds to the same bytes spares what reads it. --dry-run is gb plan's listing with each command
     under its line, and runs nothing; --verbose prints each command as
     its task starts, and is refused under sbatch. a printed command,
     typed by hand, writes the bytes the task wrote.'''
@@ -610,8 +610,22 @@ def run_options(gb, env):
               and last(p) == '1 task(s) ran, 2 up to date, '
                              '2 not needed by the targets',
               f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        ## a value is not taken on the command line (ruled 2026-12-13)
+        nope = ('error: rect1=9 names no task or output, and gb run takes '
+                'no value on its command line: read it in flow.py from a '
+                'JSON file or an environment variable, as '
+                'docs/guide/rebuild-model.md shows under "A value from a '
+                'file or the environment"')
+        for argv in (('rect1=9',), ('--targets', 'smooth', 'rect1=9')):
+            p = gb_in('run', '--jobs', '1', *argv)
+            check(f'gb run {" ".join(argv)}: a value on the command line is '
+                  f'refused at exit 2 in one sentence naming it and the page '
+                  f'that reads one, nothing run',
+                  p.returncode == 2 and p.stdout == ''
+                  and p.stderr.strip() == nope
+                  and made() == {'raw.rsf', 'smooth.rsf', 'head.txt'},
+                  f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
         for argv, what in ((('nosuch',), 'a name no task has'),
-                           (('rect1=9',), 'a parameter as key=value'),
                            (('smooth.rsf', '--targets', 'nosuch'),
                             'a name no task has under --targets')):
             p = gb_in('run', '--jobs', '1', *argv)
@@ -727,6 +741,17 @@ def run_options(gb, env):
               p.returncode == 2 and p.stdout == ''
               and 'gb run --dry-run prints the commands' in p.stderr
               and not (work / '.gabbro' / 'slurm').exists(),
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+
+        ## a target whose name holds = is a target, not a value
+        (work / 'eq.py').write_text(
+            "def build(f):\n"
+            "    f.run('a=1.rsf', pipeline=[('spike', dict(n1=10))])\n")
+        p = gb_in('run', '-f', 'eq.py', '--workdir', '.gabbro-eq',
+                  '--jobs', '1', 'a=1.rsf')
+        check('a target whose name holds = and names a task runs [control]',
+              p.returncode == 0 and (work / 'a=1.rsf').exists()
+              and last(p).startswith('1 task(s) ran, 0 up to date'),
               f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
     finally:
         shutil.rmtree(work, ignore_errors=True)

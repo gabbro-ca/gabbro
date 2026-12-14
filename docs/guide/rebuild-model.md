@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-13 21:38 MST
+Updated 2026-12-13 22:22 MST
 
 This page explains when the flow engine runs a task, what it compares
 to decide, and what `gb why` says for each reason, with real output
@@ -767,6 +767,78 @@ sh again.sh && cmp smooth.rsf kept.rsf && echo the same bytes
 ```text
 the same bytes
 ```
+
+### A value from a file or the environment
+
+*Changed 2026-12-13 22:22 MST (issue #246, ruled by the maintainer 2026-12-13):
+`gb run` takes no value on its command line. A word holding `=` that
+names no task or output, `gb run rect1=5` say, is refused at exit 2.*
+
+A value that changes from one run to the next is read in `flow.py`,
+from a JSON file beside it or from an environment variable, so that
+every verb (`gb plan`, `gb why`, `gb status`, `gb repro`) loads the
+flow `gb run` ran. The value reaches the key through the parameter it
+sets: a change to it runs again exactly the tasks that use it, and
+`gb why` names the parameter. The flow above, with `rect1` read so:
+
+<!-- file: par.json -->
+```json
+{"rect1": 3}
+```
+
+<!-- file: flow.py -->
+```python
+import json
+import os
+from pathlib import Path
+
+from gabbro import tools as T
+
+par = json.loads(Path(__file__).with_name('par.json').read_text())
+par['rect1'] = int(os.environ.get('RECT1', par['rect1']))
+
+
+def build(f):
+    wind = f.run('wind.rsf', inputs=['raw.rsf'],
+                 pipeline=[T.window(n1=400, j1=2)])
+    f.run('smooth.rsf', inputs=[wind],
+          pipeline=[T.smooth(rect1=par['rect1'])])
+    f.run('env.rsf', inputs=[wind], pipeline=[T.envelope()])
+```
+
+<!-- run: refuses -->
+```sh
+gb run rect1=5
+```
+
+<!-- expect: names no task or output, and gb run takes no value on its command line -->
+
+With nothing changed nothing would run; the variable set for one
+verb, or the same value written to the file, moves the parameter:
+
+<!-- run -->
+```sh
+gb plan
+RECT1=5 gb why smooth.rsf
+echo '{"rect1": 5}' > par.json
+gb run --jobs 2
+```
+
+<!-- expect -->
+```text
+ok    wind
+ok    smooth
+ok    env
+0 of 3 task(s) would run
+smooth will rebuild because:
+  stage 1 (smooth): param rect1 changed (3 -> 5)
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 2 up to date
+```
+
+A variable is seen only by a verb started with it set, so a value
+kept there is exported once in the project's shell, as `GB_DATAPATH`
+is, and every verb then reads the same flow.
 
 ## What the engine does not track
 
