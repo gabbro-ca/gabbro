@@ -7038,7 +7038,8 @@ def test_dip(build, work):
 ## ---- pwsmooth ------------------------------------------------------
 ## the dip-following triangle against a numpy rendition of the same
 ## walk, the ramp identity, and the p=0 reduction to a plain
-## cross-trace triangle.
+## cross-trace triangle. a read the walk takes past the first or last
+## sample is dropped and the weights renormalize (issue #476).
 
 def pwsmooth_ref(d, slope, rect):
     n2, n1 = d.shape
@@ -7070,16 +7071,18 @@ def pwsmooth_ref(d, slope, rect):
                 break
             wm = (rect - m) / (rect * rect)
             q = q + slope_at(j + m - 1, q)
-            acc += wm * read3(d[j + m].astype('=f8'), q)
-            ws += wm
+            on = (q >= 0) & (q <= n1 - 1)
+            acc += np.where(on, wm * read3(d[j + m].astype('=f8'), q), 0.0)
+            ws += np.where(on, wm, 0.0)
         q = i.astype('=f8')
         for m in range(1, rect):
             if j - m < 0:
                 break
             wm = (rect - m) / (rect * rect)
             q = q - slope_at(j - m, q)
-            acc += wm * read3(d[j - m].astype('=f8'), q)
-            ws += wm
+            on = (q >= 0) & (q <= n1 - 1)
+            acc += np.where(on, wm * read3(d[j - m].astype('=f8'), q), 0.0)
+            ws += np.where(on, wm, 0.0)
         out[j] = acc / ws
     return out
 
@@ -7137,6 +7140,34 @@ def test_pwsmooth(build, work):
             ref[j] = acc / ws
         check('pwsmooth p=0 is the cross-trace triangle',
               np.allclose(got, ref, rtol=1e-5, atol=1e-6))
+
+    ## issue #476: on white noise the output is a weighted average of
+    ## reads by the three-point shift (gain at most 1.25), edges
+    ## included: the walk off the first and last samples extrapolated
+    ## the stencil to 8 times the largest input sample
+    nz   = np.random.default_rng(476).standard_normal((40, 100)) \
+           .astype('=f4')
+    nsrc = work / 'pws_noise.rsf'
+    write_input(nsrc, nz, [rsf.Axis(100, 1.0, 0.0, None, None),
+                           rsf.Axis(40, 1.0, 0.0, None, None)])
+    for args in (['p=1', 'rect=10'], ['p=2', 'rect=10'],
+                 ['p=0.75', 'rect=5']):
+        p = run(build, 'pwsmooth', *args, nsrc, out=out)
+        if p.returncode != 0:
+            check(f'pwsmooth {" ".join(args)} runs on noise', False,
+                  p.stderr)
+            continue
+        g = read_output(out)
+        check(f'pwsmooth {" ".join(args)} on noise stays within 1.25 '
+              'of the largest input sample, edges included',
+              np.max(np.abs(g)) <= 1.25 * np.max(np.abs(nz)),
+              f'max |out| {np.max(np.abs(g))}, max |in| '
+              f'{np.max(np.abs(nz))}')
+        ref = pwsmooth_ref(nz, np.float64(args[0].split('=')[1]),
+                           int(args[1].split('=')[1]))
+        check(f'pwsmooth {" ".join(args)} on noise matches numpy',
+              np.allclose(g, ref, rtol=1e-5, atol=1e-5),
+              f'max diff {np.max(np.abs(g - ref))}')
 
     ## the ramp at its own dip is invariant, edges included.
     ramp = np.stack([np.arange(n1) - 0.5 * j for j in range(n2)])         .astype('=f4')

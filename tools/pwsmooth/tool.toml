@@ -28,9 +28,15 @@ across it blurs. The slope grammar is pwd's: grid slope in time
 samples per trace, one p= or a dip= file of the input's exact
 shape and axes, n, d and o of every axis (dip as the tool of that
 name writes). At the
-panel's sides the window clips and the weights renormalize, so a
-constant stays constant; a plane wave at the given dip passes
-through unchanged wherever the data is linear along the walk.
+panel's sides the window clips and the weights renormalize, and so
+at the first and last samples: a read the walk takes past either
+end of a trace is dropped and the weights renormalize, one rule at
+every edge, so a constant stays constant and the output is never
+more than 1.25 times the largest input sample. Changed 2026-12-13
+23:42 MST (issue #476, decided on the maintainer's rules
+2026-12-13): such a read was extrapolated from the end samples. A
+plane wave at the given dip passes through unchanged wherever the
+data is linear along the walk.
 Each step from trace j to j+1 adds the slope of trace j at the
 walked position, and the step back subtracts it, the same pairing
 pwd destroys. A slope past n1-1 samples per trace steps past the

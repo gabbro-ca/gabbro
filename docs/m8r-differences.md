@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-13 21:46 MST
+Updated 2026-12-13 23:42 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -230,7 +230,9 @@ verified black-box during development.
   j+1 adds trace j's slope at the walked position, the step back
   subtracts it, the visited traces are read with the same
   three-point shift, and the triangle renormalizes where the panel
-  edge clips it, so a constant stays constant and a plane wave at
+  edge clips it and where the walk leaves a trace's first or last
+  sample (a read past either end is dropped, issue #476), so a
+  constant stays constant and a plane wave at
   its own dip passes through unchanged. The slope grammar is
   `pwd`'s exactly.
 

@@ -144,6 +144,15 @@ static double read3(const float *xf, const double *xd, int64_t tr, int n1,
          + w2 * val(xf, xd, tr + c + 1);
 }
 
+/* whether the walked position q lies on the trace, between its first
+ * and last samples: a read past either end would extrapolate the
+ * stencil, so it is dropped and the weights renormalize, as at the
+ * panel's sides (issue #476). nan is off it. */
+static int on_trace(double q, int n1)
+{
+    return q >= 0.0 && q <= (double)(n1 - 1);
+}
+
 /* the slope of trace j at fractional position q, linearly
  * interpolated in time and clamped to the axis; the field is float
  * (sf) or double (sd), and neither is pconst. */
@@ -359,6 +368,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
                 for (i = 0; i < n1; i++) {
                     q[i] += slope_at(sf, sd, pconst, n1,
                                      (int64_t)(j + m - 1) * n1, q[i]);
+                    if (!on_trace(q[i], n1)) continue;
                     acc[i]  += wm * read3(pf, pd, (int64_t)(j + m) * n1,
                                           n1, q[i]);
                     wsum[i] += wm;
@@ -375,6 +385,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
                 for (i = 0; i < n1; i++) {
                     q[i] -= slope_at(sf, sd, pconst, n1,
                                      (int64_t)(j - m) * n1, q[i]);
+                    if (!on_trace(q[i], n1)) continue;
                     acc[i]  += wm * read3(pf, pd, (int64_t)(j - m) * n1,
                                           n1, q[i]);
                     wsum[i] += wm;
