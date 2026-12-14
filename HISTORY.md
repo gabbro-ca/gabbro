@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0ff29029` (2026-12-13) surface-wave D6: beamsteer writes beamsteer_slowness=propagation, and ftan, eikonal and pickdisp read xcorr_transverse= on a block of one T index (closes #69)
 - `b9824f03` (2026-12-13) specfem2d, specfem3d: a model with unlabelled axes read without axes= is warned about on stderr, naming the order taken (closes #375)
 - `5b6b7eb9` (2026-12-13) flow: numpy's BLAS runs on one thread in every task, OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and VECLIB_MAXIMUM_THREADS set to 1 over the shell's, so a python tool's bytes do not depend on its cpus (the maintainer's ruling on #435, 2026-12-13)
 - `c0f0098a` (2026-12-13) flow: the engine sets OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and VECLIB_MAXIMUM_THREADS to a task's cpus beside OMP_NUM_THREADS, over the shell's, so numpy's BLAS in a python tool is held to them (closes #435)

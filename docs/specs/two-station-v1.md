@@ -1,6 +1,19 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-12-06 13:04 MST
+Updated 2026-12-13 21:35 MST
+
+**Changed 2026-12-13 21:35 MST, issue #69, ruled by the maintainer on
+2026-12-03: TP and PT are read under `xcorr_transverse=`.** A block of
+one T index changes sign with the handedness of T. `pickdisp` refuses
+RT, TR, ZT and TZ (ADR 0072) but reads TP and PT, which it did
+without looking at which way the volume turns T. It now reads the
+key `xcorr` writes under `rotate=y` (docs/specs/surface-wave-v1.md
+D6) for those two: `clockwise` reads them as before with nothing
+said, `counterclockwise` reads them negated, the exact conversion, in
+one line on stderr, and a volume without the key or with another
+value is read as clockwise, as before, in one line that names the
+file. Every other block gives the bytes and the stderr it gave. D5
+note 2 has the dependency and K6 the test.
 
 **Changed 2026-12-06 01:25 MST, issue #358: a `ref=` of one axis in Hz is
 read as the curve on its frequency axis.** `pickpanel` writes its
@@ -640,7 +653,13 @@ arithmetic the reference repeats, exact where it moves values:
   NN and EE are refused with no `block=` in a line that ends with
   the values to give, and a lone RR block with no `block=` is
   refused under `kernel=j0` and read under `kernel=dj1` (K6,
-  issue #270, added 2026-12-05).
+  issue #270, added 2026-12-05); a $J_0$ pair put as the blocks ZZ
+  and TP of a rotated volume reads TP without `xcorr_transverse=` in
+  ZZ's bytes with one line, under `clockwise` in the same bytes with
+  nothing said, under `counterclockwise` in the bytes of the block
+  negated under `clockwise`, which are not ZZ's, with its line, and
+  under another value in ZZ's bytes with the line naming it (K6,
+  issue #69, added 2026-12-13 21:35 MST).
 - **T5, real data**: the GSN II.COCO and II.KAPI pair of the
   maintainer's notebook, black-box in scratch, the picked curve
   against the notebook's, when the volume is produced through
@@ -858,6 +877,14 @@ sweeps are the maintainer's own.
   `surface-wave-v1.md` D6**, the proposal that a tool whose output
   carries a directional convention record it in the header, being
   settled first.
+  *Settled 2026-12-13 21:35 MST (issue #69): D6 is adopted and
+  built.* `xcorr` records T's handedness as
+  `xcorr_transverse=clockwise` under `rotate=y`, which since
+  2026-11-17 is the reference's convention as well. TT carries T twice
+  and RR not at all, so neither changes with it and the kernels of ADR
+  0072 read them as before; of the blocks that carry T once,
+  `pickdisp` refuses RT, TR, ZT and TZ and reads TP and PT under the
+  key, by the rule of D6.
 - **D6, no quality on the fallback's picks yet.** seislib's picks
   carry the kernel-density amplitude; the tool discards it. A
   quality output and a floor would let `tier=auto` refuse a

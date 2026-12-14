@@ -721,6 +721,11 @@ def run(vol, *, recs=None, ref=None, fmin=None, fmax=None, vmin=None, vmax=None,
                  'as (kr)^-3/2, a tenth of the signal at 1.5 wavelengths; '
                  'minlam=1.5 keeps the pairs nearer than that from tier 1')
     data = np.asarray(src.array).reshape(nblk, n3, n2, n1)[ib]
+    ## a block of one T index turns sign with T: RT, TR, ZT and TZ are
+    ## refused above, and TP and PT read under xcorr_transverse=
+    ## (surface-wave D6, issue #69)
+    if cp.transverse_sign(src, name, log) < 0:
+        data = -data
 
     xy = cp.as_pairs(store.as_store(recs), 'recs', cliargs.name_of(recs), fail)
     if xy.shape[0] != n2:
