@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f2a216d3` (2026-12-14) check_hardcoded_name: only folders named build* are skipped, so scripts/build_manual.py is read and takes the name from meta/project.toml (part of #489)
 - `b56fdaef` (2026-12-14) gb repro: a target after an option is a target, as gb run takes them (part of #489)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
