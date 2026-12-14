@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-14 15:40 MST
+Updated 2026-12-14 15:41 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,13 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-14 15:41 MST (issue #489): the Kilauea paragraph
+of sect. 6 measured again.** With the rules of 2026-12-14 15:32 MST,
+three of the five windows declare a later event, the S wave, where
+two did; the first events and their picks are unchanged. The
+paragraph said the count was not measured again after the rule of
+2026-12-13 23:38 MST: on main at `d6221a49` it was still two.
 
 **Changed 2026-12-14 15:40 MST (issue #489, decided on the maintainer's
 rules): the record is held to seconds, and `trig=` to its record.**
@@ -393,8 +400,17 @@ nodes were picked in the first event declared, the picks less the
 catalogue's P a median of $-0.008$ s with a median absolute deviation
 of 0.008 s; 72 percent within 0.05 s, 79 percent within 0.1 s, and 73
 percent within the catalogue's own uncertainty of each pick (a median
-of 0.02 to 0.09 s by event). Two of the five windows declared a second
-event later in them, the S wave of sect. 5. The records, the script
+of 0.02 to 0.09 s by event). Measured again 2026-12-14 with the rules
+of that day (sect. 3 items 2 and 3, issue #489): three of the five
+windows declared a second event later in them, at 4.05, 4.14 and
+4.20 s into windows of 7.2 to 7.3 s, of 13, 10 and 23 nodes, each
+inside the catalogue's S times of its window's nodes (3.7 to 5.5 s):
+the S wave of sect. 5, which now begins a trigger of its own inside
+the trigger of its P as well as after it. Under the rules before,
+both those of 2026-12-13 23:38 MST and the ones before them, two of
+the five did (of 12 and 21 nodes on main at `d6221a49`). The first
+event of each window, its 233 picks and every figure above are the
+same under all three. The records, the script
 and the catalogue are not in the repository; the comparison over the
 catalogue, the S picks and the nine WA DNR events of the SRL data
 paper are the issue's validation, with steps 3 to 5.
