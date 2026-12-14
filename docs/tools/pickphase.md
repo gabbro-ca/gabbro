@@ -49,6 +49,7 @@ and so is a run that writes no event. One trace is held at a time.
 | input | count | format | meaning |
 |---|---|---|---|
 | `in.rsf` | one | float or double | the record the triggers were found on, or another band of it: time on axis 1, one trace per station on axis 2; stdin when no file is named |
+| `trig=trig.rsf` | one | float or double | the triggers stalta's trigout= writes, n1 = 4 (event, station, begin, end), n2 = triggers |
 
 ## Parameters
 

@@ -5131,6 +5131,8 @@ static const char *const usage_pickphase[] = {
 static const gb_input inputs_pickphase[] = {
     { "in.rsf", "one", "float or double",
       "the record the triggers were found on, or another band of it: time on axis 1, one trace per station on axis 2; stdin when no file is named" },
+    { "trig=trig.rsf", "one", "float or double",
+      "the triggers stalta's trigout= writes, n1 = 4 (event, station, begin, end), n2 = triggers" },
 };
 static const gb_example examples_pickphase[] = {
     { "Onsets at 6, 6.1, 6.2 and 6.3 s: the picks in hundredths of a second after the start of the event, its first trigger at 6.01 s, each within a sample",
