@@ -35,7 +35,12 @@ the tree to that:
    arguments, no more and no fewer: every [[param]] of the tool's
    tool.toml, less the ones the module's OUTPUTS names (a parameter
    that names a side output is not an argument; the function returns
-   that output under its name);
+   that output under its name). Each keyword's default is the page's
+   wherever both are literals (issue #303), by the comparison of
+   scripts/check_defaults.py, which holds the C tools the same way: a
+   default in words or none on the page, None in run() (run settles
+   it), or an expression, is skipped and kept equal by hand, and the
+   gate says how many it skipped;
 4. no module of the table, and no module of the package one of them
    imports, imports subprocess or calls os.system, os.popen or an
    os.exec* or os.spawn* function: a python-backed tool imports what
@@ -86,6 +91,11 @@ except ModuleNotFoundError:
                      f'newer, which carries tomllib; this is python '
                      f'{python_version()}') from None
 from pathlib import Path
+
+## one comparison of a page's default with a source's, for C and python
+## alike (issue #303)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_defaults as defaults                                    # noqa: E402
 
 ## the package is named for the project, and the project's name is
 ## stated once, in meta/project.toml (gate 9b). --root checks another
@@ -149,6 +159,22 @@ def _assigned(tree, name):
             except (ValueError, SyntaxError):
                 return None
     return None
+
+
+def _constants(tree, upto):
+    '''the names a module binds to a literal at its top level, above
+    the statement upto, each to the value it has there.'''
+    out = {}
+    for node in tree.body:
+        if node is upto:
+            break
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)):
+            try:
+                out[node.targets[0].id] = ast.literal_eval(node.value)
+            except (ValueError, SyntaxError, TypeError):
+                out.pop(node.targets[0].id, None)
+    return out
 
 
 def _module_file(root, dotted):
@@ -346,7 +372,8 @@ def _held(suite):
 
 def problems(root, not_yet=None):
     '''(every way the tree at root breaks the rule, one sentence each;
-    the modules of the table, those with run, the modules scanned).'''
+    the modules of the table, those with run, the modules scanned, the
+    defaults of run() held to a page and those skipped).'''
     root    = Path(root)
     not_yet = set(NOT_YET if not_yet is None else not_yet)
     out     = []
@@ -359,7 +386,7 @@ def problems(root, not_yet=None):
     binary = _assigned(gtree, 'SEAM_BINARY')
     if not isinstance(seam, dict) or named is None or binary is None:
         return [f'{graph.relative_to(root)} does not assign PYTHON_SEAM, SEAM_NAMED and '
-                f'SEAM_BINARY as literals'], 0, 0, 0
+                f'SEAM_BINARY as literals'], 0, 0, 0, 0, 0
     calls, flagged = {}, set()
     for main_c in sorted((root / 'tools').glob('*/main.c')):
         for name, tail, flag in _CALL.findall(main_c.read_text()):
@@ -409,13 +436,16 @@ def problems(root, not_yet=None):
     for mod in sorted(not_yet - set(trees)):
         out.append(f'NOT_YET names {mod}, which is no module of PYTHON_SEAM')
 
-    ## 3. a converted run against the pages of its tools
+    ## 3. a converted run against the pages of its tools, by name and
+    ## by default
+    ndef, nskip = 0, 0
     for mod, fn, tree, rel in converted:
         if fn.args.vararg is not None or fn.args.kwarg is not None:
             out.append(f'{rel}: run() takes *args or **kwargs; its arguments are the page\'s, '
                        f'by name')
         got     = {a.arg for a in fn.args.kwonlyargs}
         outputs = set(_assigned(tree, 'OUTPUTS') or ())
+        consts  = _constants(tree, fn)
         for tool in sorted(k for k, v in shimmed.items() if v == mod):
             page = root / 'tools' / tool / 'tool.toml'
             if not page.is_file():
@@ -430,6 +460,22 @@ def problems(root, not_yet=None):
                 out.append(f'{rel}: run() takes {sorted(got - want) or "nothing"} the page of '
                            f'{tool} does not have and lacks {sorted(want - got) or "nothing"} '
                            f'it has')
+            for arg, node in zip(fn.args.kwonlyargs, fn.args.kw_defaults):
+                p = params.get(arg.arg)
+                if p is None or 'alias' in p:
+                    continue
+                said    = defaults.page_value(p['type'], p.get('default'))
+                have    = None if node is None else defaults.py_value(node, consts)
+                verdict = defaults.agree(p['type'], said, have)
+                ndef   += verdict is not None
+                nskip  += verdict is None
+                if verdict is False:
+                    text = ast.unparse(node)
+                    if isinstance(node, ast.Name):
+                        text += f' ({defaults.shown(have)})'
+                    out.append(f'{rel}: run() defaults {arg.arg} to {text}, and the page of '
+                               f'{tool} says default = "{p["default"]}"; make the two one '
+                               f'value')
 
     ## 4. nothing a python-backed tool imports starts a process
     seen, todo = {}, sorted(trees)
@@ -473,7 +519,7 @@ def problems(root, not_yet=None):
             out.append(f'{rel} has run() and tests/tools/test_functions.py never takes '
                        f'{mod.split(".")[-1]}.run: write the block that holds it to its '
                        f'command line')
-    return out, len(trees), len(converted), len(seen)
+    return out, len(trees), len(converted), len(seen), ndef, nskip
 
 
 ## ---- the self-test: a small tree with each defect ----------------------
@@ -490,8 +536,9 @@ SEAM_BINARY = frozenset(('in',))
 _SHIM = 'int gb_tool_{n}(int argc, char **argv)\n{{\n    return gbcli_python_tool("{n}", "{m}", {f}, argc, argv);\n}}\n'
 _BOOT_C = 'static const char PY_BOOT[] =\n    "import sys\\n"\n    "x = 1\\n";\n'
 _BOOT_PY = 'PY_BOOT = ("import sys\\n"\n           "x = 1\\n")\n'
-_PAGE = 'name = "{n}"\n[[param]]\nname = "x0"\ntype = "float"\n[[param]]\nname = "sideout"\ntype = "string"\n'
-_RUN  = "OUTPUTS = ('sideout',)\n\n\ndef run(v, *, x0=None):\n    return v\n\n\ndef main(argv):\n    return 0\n"
+_PAGE = ('name = "{n}"\n[[param]]\nname = "x0"\ntype = "float"\n[[param]]\nname = "nit"\n'
+         'type = "int"\ndefault = "3"\n[[param]]\nname = "sideout"\ntype = "string"\n')
+_RUN  = "OUTPUTS = ('sideout',)\n\n\ndef run(v, *, nit=3, x0=None):\n    return v\n\n\ndef main(argv):\n    return 0\n"
 _OLD  = 'def main(argv):\n    return 0\n'
 _POOL = 'import concurrent.futures as cf\nimport multiprocessing as mp\n\n\ndef f():\n    return {}\n'
 _SUITE = f'from {PACKAGE}.passive import aa, bb\n\naa.run(1)\nprint(bb.run)\n'
@@ -553,6 +600,14 @@ def self_test():
          {f'{_PY}/passive/bb.py': _RUN.replace('x0=None', 'x0=None, **kw')}, ny, 1),
         ('an OUTPUTS name the page lacks',
          {f'{_PY}/passive/bb.py': _RUN.replace("('sideout',)", "('sideout', 'ghost')")}, ny, 1),
+        ('a run whose default is not the page\'s',
+         {f'{_PY}/passive/bb.py': _RUN.replace('nit=3', 'nit=4')}, ny, 1),
+        ('a run whose default is a constant of another value',
+         {f'{_PY}/passive/bb.py': 'NIT = 4\n' + _RUN.replace('nit=3', 'nit=NIT')}, ny, 1),
+        ('a page whose default moved and a run that did not',
+         {'tools/bb/tool.toml': _PAGE.format(n='bb').replace('"3"', '"5"')}, ny, 1),
+        ('a run that leaves its default to None and settles it',
+         {f'{_PY}/passive/bb.py': _RUN.replace('nit=3', 'nit=None')}, ny, 0),
         ('a module that imports subprocess',
          {f'{_PY}/passive/bb.py': 'import subprocess\n' + _RUN}, ny, 1),
         ('a helper that calls os.system',
@@ -674,15 +729,16 @@ def main():
     args = ap.parse_args()
     if args.self_test:
         return self_test()
-    out, nmod, nrun, nseen = problems(args.root)
+    out, nmod, nrun, nseen, ndef, nskip = problems(args.root)
     for line in out:
         print(f'FAIL {line}')
     if out:
         print(f'{len(out)} problem(s): scripts/check_seam.py says what the rule is',
               file=sys.stderr)
         return 1
-    print(f'ok: {nmod} python-backed modules, {nrun} with run() held to their pages and '
-          f'by the function suite, '
+    print(f'ok: {nmod} python-backed modules, {nrun} with run() held to their pages '
+          f'({ndef} defaults among them, {nskip} skipped and kept by hand) and by the '
+          f'function suite, '
           f'{len(NOT_YET)} still to convert, {len(EXEMPT)} exempt; {nseen} modules start '
           f'no program; the engine and the launcher start a module the same way.')
     return 0

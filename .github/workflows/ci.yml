@@ -315,6 +315,17 @@ jobs:
           python3 scripts/check_seam.py --self-test
           python3 scripts/check_seam.py
 
+      ## a parameter's default is written twice, in tool.toml for the
+      ## manual and as the last argument of its getter for the tool, and
+      ## the two are one value wherever both are literals (issue #303);
+      ## check 3 of check_seam above holds a python-backed tool's run()
+      ## keywords the same way. the self-test plants each kind of
+      ## difference in a small tree and expects each caught.
+      - name: the default the manual prints is the default the tool computes with
+        run: |
+          python3 scripts/check_defaults.py --self-test
+          python3 scripts/check_defaults.py
+
       ## every source file carries the uniform header of
       ## scripts/gbheader.py, its months true to git history. the
       ## self-test stamps a throwaway repository first: its author from

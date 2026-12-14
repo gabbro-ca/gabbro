@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-13 21:34 MST
+Updated 2026-12-13 21:41 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -221,8 +221,10 @@ Three things here are not in `runsum`:
   `gbcli_float(&a, "frac", 0.5)` returns the value given, or its last
   argument when `frac=` is absent. That argument is the default the
   tool computes with; the `default` in `tool.toml` is the one the
-  manual prints. The two are written separately, so we keep them
-  equal. A value that is not a number never reaches this line:
+  manual prints. The two are written separately, and
+  `make checkdefaults` holds the `default` to the argument: it fails
+  when they differ. A value that is not a number never reaches this
+  line:
   `gbcli_parse` has refused it already.
 - **The axis is read whole.** `gb_axis_get(in, 1)` gives the count,
   the sampling, the origin, the label and the unit, so the pick is the

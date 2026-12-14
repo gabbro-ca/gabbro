@@ -299,7 +299,7 @@ PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
     case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
 done
 
-.PHONY: FORCE all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean checkwidth checkpython
+.PHONY: FORCE all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam checkdefaults manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean checkwidth checkpython
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -401,7 +401,8 @@ sweeptmp:
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials \
-       exampleflows checkcite checkseam checkinstall checkwidth checkpython linkrepro
+       exampleflows checkcite checkseam checkdefaults checkinstall checkwidth checkpython \
+       linkrepro
 	@echo "check: every suite passed"
 
 asan:
@@ -578,6 +579,15 @@ checkcite:
 checkseam:
 	@$(PYTHON) -B scripts/check_seam.py --self-test
 	@$(PYTHON) -B scripts/check_seam.py
+
+## a parameter's default is written twice, in tool.toml for the manual
+## and as the last argument of its getter for the tool, and the two are
+## one value wherever both are literals (issue #303); checkseam holds a
+## python-backed tool's run() keywords the same way. the self-test
+## proves each kind of difference is caught. stdlib only.
+checkdefaults:
+	@$(PYTHON) -B scripts/check_defaults.py --self-test
+	@$(PYTHON) -B scripts/check_defaults.py
 
 ## no line of a shell block on the reader's pages is wider than the 80
 ## characters a code box of the site shows (issue #273); the self-test
