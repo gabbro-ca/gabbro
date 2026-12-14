@@ -12656,11 +12656,13 @@ def test_hypoloc(build, work):
           p.returncode == 0 and bool(np.linalg.norm(read_output(out).reshape(1, 13)[0, :3] - np.array(events[0])) < 0.5
                                      and read_output(out).reshape(1, 13)[0, 8] == 1), p.stderr)
 
-    ## L20: beside a column with no ground (#116). L13's cube, east of its
-    ## band, whose last column is x = 1600 m: its nodes are read from the
+    ## L20: beside a column with no ground (#116, #470). L13's cube, east of
+    ## its band, whose last column is x = 1600 m: its nodes are read from the
     ## cell next to it and, by a difference, from h= = 50 m further, up to
-    ## x = 1750 m. an event that starts there, one that ends there, and one
-    ## clear of it
+    ## x = 1750 m. an event that starts there, one that ends on the face of
+    ## the band at x = 1700 m, and one clear of it. since #470 the column is
+    ## a face: the differences there are one-sided and the steps cut at it,
+    ## so all three are found and marked converged, and none is counted
     if ttb.exists():
         void   = [(2000.0, 1500.0, 800.0), (1700.0, 1500.0, 800.0), (2000.0, 1500.0, 800.0)]
         vpicks = eq_table(work, 'voidpicks', eq_picks(read_output(ttb).astype('=f8'), z13, void, [0.0] * 3, d=d13))
@@ -12671,12 +12673,11 @@ def test_hypoloc(build, work):
         if p.returncode == 0:
             h = read_output(out).reshape(3, 13).astype('=f8')
             err = np.linalg.norm(h[:, :3] - np.array(void), axis=1)
-            check('hypoloc L20 an event that starts or ends beside a column with no ground is not marked converged, one clear of it is',
-                  bool((h[:, 8] == (0, 0, 1)).all()), f'{h[:, [0, 1, 2, 8]]}')
-            check('hypoloc L20 the flag moves no event: the one started beside the band and the one clear of it are found within 0.5 m',
-                  bool(err[0] < 0.5 and err[2] < 0.5), f'{err}')
-            check('hypoloc L20 the summary line counts the events beside a column with no ground as not converged',
-                  '; converged 1,' in p.stderr and '; 2 beside a column with no ground, not marked converged' in p.stderr, p.stderr)
+            check('hypoloc L20 an event that starts or ends beside a column with no ground, on its face included, is found '
+                  'within 0.5 m and marked converged, as one clear of it is',
+                  bool((h[:, 8] == 1).all() and err.max() < 0.5), f'{h[:, [0, 1, 2, 8]]} {err}')
+            check('hypoloc L20 the summary line counts no event beside a column with no ground',
+                  '; converged 3,' in p.stderr and 'beside' not in p.stderr, p.stderr)
 
     ## L25: double through (issue #195). the picks, ttp= and tts= are the
     ## data: one of them double gives the locations and residout= as
@@ -12838,8 +12839,10 @@ def test_ddreloc(build, work):
                 picks, out=work / 'eq_x.rsf')
         check(f'ddreloc L16 an air= {name} is refused in one line, in the words of hypoloc',
               p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
-    ## no ground in the one column of event 0's node, which a step takes it to from a start 30 m east, over the next
-    ## column: its depth was written as inf. until #229 the column was the one under its hypo=, which is now left out
+    ## no ground in the one column of event 0's node, which a step took it to from a start 30 m east, over the next
+    ## column: its depth was written as inf. until #229 the column was the one under its hypo=, which is now left out.
+    ## since #469 and #470 the column is a face: the start, whose time read the column's nodes, is put on it, and no
+    ## step carries the event over the column
     col = lambda q: (int(round(q[1] / 50.0)), int(round(q[0] / 50.0)))
     v = read_output(cube).copy()
     v[col(events[0])] = np.nan
@@ -12850,8 +12853,14 @@ def test_ddreloc(build, work):
     out = work / 'eq_dd_hole.rsf'
     p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={eq_table(work, "ddstep", s)}', 'mindt=4',
             picks, out=out)
-    check('ddreloc L16 a location that is not finite is refused and names its event, and nothing is written',
-          p.returncode != 0 and 'event 0 has a location that is not finite' in p.stderr and not out.exists(), p.stderr)
+    check('ddreloc L16 runs with event 0 drawn by its picks over a column with no ground, and says one line',
+          p.returncode == 0 and p.stderr.count('\n') == 1 and 'RuntimeWarning' not in p.stderr, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(events), 6).astype('=f8')
+        check('ddreloc L16 an event drawn over a column with no ground is kept off it, on its face, relocated, every value '
+              'finite (#469)',
+              bool(np.isfinite(h).all() and (h[:, 4] == 1).all()
+                   and np.abs(h[0, :2] - np.array(events[0][:2])).max() >= 50.0 - 1e-3), f'{h}')
     ## an event of hypo= over a column with no ground (#229) met that guard too, after a line of numpy's warning, and
     ## stopped the run. it is left out as an event off the grid is (L24): written as given, and counted. the start
     ## errors of the other four have zero mean, so they come back as the five of L5 do
@@ -12870,13 +12879,13 @@ def test_ddreloc(build, work):
     if p.returncode == 0:
         h   = read_output(out).reshape(len(events), 6).astype('=f8')
         err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
-        ## events 1 to 3, 50 m from that column, are beside it and counted (#229); event 4, 100 m off on both axes, is not
+        ## events 1 to 3, 50 m from that column, are on its face: since #470 their differences there are one-sided and
+        ## they are not counted as beside it, which #229 did
         check('ddreloc L16 an event of hypo= over a column with no ground is not relocated: written as given, with no row '
               'of weight, and counted',
               bool((h[:, 4] == (0, 1, 1, 1, 1)).all() and h[0, 5] == 0 and np.array_equal(h[0, :4], s[0].astype('=f4')))
               and '4 of 5 events relocated' in p.stderr
-              and p.stderr.rstrip().endswith('; 1 of hypo= over a column with no ground, written as given; 3 beside a '
-                                             'column with no ground, relocated'), f'{h} {p.stderr}')
+              and p.stderr.rstrip().endswith('; 1 of hypo= over a column with no ground, written as given'), f'{h} {p.stderr}')
         check('ddreloc L16 with an event of hypo= over a column with no ground the other four are within 1 m of their '
               'planted hypocentres', bool(err[resth].max() < 1.0), f'{err}')
         check('ddreloc L16 an event of hypo= over a column with no ground is in no pair: the summary line counts the 6 '
@@ -12899,10 +12908,12 @@ def test_ddreloc(build, work):
               'is written',
               p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
               and f'5 of the 5 events of hypo= are {want}, and no pair is left without one' in p.stderr, p.stderr)
-    ## beside a column with no ground (#229, ruled 2026-12-13): times are interpolated across such columns, whose nodes
-    ## hold no travel time (D12), and an event relocated whose start or solution is within a node spacing plus h= of
-    ## one was written with nothing said. no ground at x of 400 m or less, so x under 500 m is beside; two events at
-    ## x = 450 m and three at 600 and 650 m, their picks read from the fields at the nodes, from the starts of L5
+    ## beside a column with no ground (#229, #470): times were interpolated across such columns, whose nodes hold no
+    ## travel time (D12), and an event within a node spacing plus h= of one was written 9 to 15 m off by ddreloc and
+    ## 15 to 18 m off by hypoloc. since #470 the column is a face in both tools. no ground at x of 400 m or less, so
+    ## x = 450 m is the face; two events on it and three at 600 and 650 m, their picks read from the fields at the
+    ## nodes, from the starts of L5, the start of event 2 inside the cell next to the column. both tools find all five
+    ## as on the same cube all ground, and count none as beside
     stav = eq_table(work, 'ddstav', [(700, 150, 0), (1850, 150, 0), (700, 1850, 0), (1850, 1850, 0),
                                       (1000, 100, 0), (650, 1000, 0), (1900, 1000, 0), (1000, 1900, 0)])
     v = read_output(cube).copy()
@@ -12924,18 +12935,19 @@ def test_ddreloc(build, work):
         if p.returncode != 0:
             continue
         h = read_output(out).reshape(len(evb), 6).astype('=f8')
-        if tag:
-            check('ddreloc L16 [control] on the same cube all ground no event is counted as beside, and every event is '
-                  'within 0.01 m of where it is',
-                  'beside' not in p.stderr and bool(np.linalg.norm(h[:, :3] - np.array(evb), axis=1).max() < 0.01),
-                  f'{h[:, :3]} {p.stderr}')
-            continue
-        near = (sb[:, 0] < 500.0) | (h[:, 0] < 500.0)
-        check('ddreloc L16 the events relocated that start or end beside a column with no ground are counted, as hypoloc '
-              'counts them, and every event is relocated',
-              bool((h[:, 4] == 1).all() and (near == (True, False, True, False, False)).all())
-              and p.stderr.count('\n') == 1 and p.stderr.rstrip().endswith('; 2 beside a column with no ground, relocated'),
-              f'{h[:, :5]} {p.stderr}')
+        check(f'ddreloc L16 {tag}events on and near the face of columns with no ground are relocated within 0.01 m of '
+              'where they are, and none is counted as beside one',
+              bool((h[:, 4] == 1).all() and np.linalg.norm(h[:, :3] - np.array(evb), axis=1).max() < 0.01)
+              and p.stderr.count('\n') == 1 and 'beside' not in p.stderr, f'{h[:, :5]} {p.stderr}')
+        out = work / 'eq_abs_beside.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttv}', 'vpvs=1.75', f'ground={gnd}', f'hypo={eq_table(work, "absbeside", sb[:, :3])}',
+                eq_table(work, 'ddbesidepicks', eq_picks(read_output(ttv).astype('=f8'), zax, evb, tau)), out=out)
+        check(f'hypoloc L20 {tag}events on and near the face of columns with no ground are found within 0.01 m of where '
+              'they are, converged, and none is counted as beside one',
+              p.returncode == 0 and bool((read_output(out).reshape(len(evb), 13)[:, 8] == 1).all()
+                                         and np.linalg.norm(read_output(out).reshape(len(evb), 13)[:, :3].astype('=f8')
+                                                            - np.array(evb), axis=1).max() < 0.01)
+              and 'beside' not in p.stderr, p.stderr)
 
     ## L24: the faces of the grid (#112, #122). x and y end at 2000 m and
     ## the depth at 1900 m. an event of hypo= off the grid took part with

@@ -52,12 +52,13 @@ the summary line on stderr counts the events held on a face and those
 held on the ground limit. An event that hypo= gives off the grid, or
 over a column of ground= with no ground, is left out of the system: it
 is in no pair and takes no neighbour's place, it is written as given,
-not relocated, and the summary line counts it. An event relocated
-that starts or ends within a node spacing plus h= of a column with no
-ground is counted by the summary line too, as hypoloc counts it: the
-fields hold no travel time there, and times are read across such a
-column all the same; nothing else of it changes, and the fix of both
-tools is #470. The equations
+not relocated, and the summary line counts it. A column with no
+ground is a face, as in hypoloc: an event whose time would read its
+nodes is put on its face, the move given back to its cluster, a step
+is cut at it and the cut given back as at a face of the grid, and a
+difference that would read it is one-sided; an event relocated that
+reads its nodes all the same is counted by the summary line. The
+equations
 are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
@@ -90,7 +91,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | `ttp=` | string, file in | `-` | the P travel-time fields ttfield wrote; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
 | `tts=` | string, file in | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
-| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event relocated that starts or ends within a node spacing plus h= of a column with no ground is counted in the summary line: the fields hold no travel time there |
+| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given; a column with no ground is a face, as one of the grid is: an event whose time would read its nodes is put on it, a step is cut at it and a difference that would read it is one-sided; an event relocated that reads its nodes all the same is counted in the summary line |
 | `hypo=` | string, file in | `-` | the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields, or over a column of ground= with no ground, is left out, written as given and counted on stderr |
 | `maxsep=` | float | 2000 | a neighbour farther than this is not paired, m |
 | `maxngh=` | int | 10 | the nearest neighbours paired with each event at most |
