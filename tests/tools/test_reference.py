@@ -12870,11 +12870,13 @@ def test_ddreloc(build, work):
     if p.returncode == 0:
         h   = read_output(out).reshape(len(events), 6).astype('=f8')
         err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        ## events 1 to 3, 50 m from that column, are beside it and counted (#229); event 4, 100 m off on both axes, is not
         check('ddreloc L16 an event of hypo= over a column with no ground is not relocated: written as given, with no row '
               'of weight, and counted',
               bool((h[:, 4] == (0, 1, 1, 1, 1)).all() and h[0, 5] == 0 and np.array_equal(h[0, :4], s[0].astype('=f4')))
               and '4 of 5 events relocated' in p.stderr
-              and p.stderr.rstrip().endswith('; 1 of hypo= over a column with no ground, written as given'), f'{h} {p.stderr}')
+              and p.stderr.rstrip().endswith('; 1 of hypo= over a column with no ground, written as given; 3 beside a '
+                                             'column with no ground, relocated'), f'{h} {p.stderr}')
         check('ddreloc L16 with an event of hypo= over a column with no ground the other four are within 1 m of their '
               'planted hypocentres', bool(err[resth].max() < 1.0), f'{err}')
         check('ddreloc L16 an event of hypo= over a column with no ground is in no pair: the summary line counts the 6 '
@@ -12897,6 +12899,43 @@ def test_ddreloc(build, work):
               'is written',
               p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
               and f'5 of the 5 events of hypo= are {want}, and no pair is left without one' in p.stderr, p.stderr)
+    ## beside a column with no ground (#229, ruled 2026-12-13): times are interpolated across such columns, whose nodes
+    ## hold no travel time (D12), and an event relocated whose start or solution is within a node spacing plus h= of
+    ## one was written with nothing said. no ground at x of 400 m or less, so x under 500 m is beside; two events at
+    ## x = 450 m and three at 600 and 650 m, their picks read from the fields at the nodes, from the starts of L5
+    stav = eq_table(work, 'ddstav', [(700, 150, 0), (1850, 150, 0), (700, 1850, 0), (1850, 1850, 0),
+                                      (1000, 100, 0), (650, 1000, 0), (1900, 1000, 0), (1000, 1900, 0)])
+    v = read_output(cube).copy()
+    v[:, :9, :] = np.nan
+    voidx = work / 'eq_voidx.rsf'
+    write_input(voidx, v, list(rsf.open(cube).axes))
+    evb = [(450.0, 1000.0, 600.0), (600.0, 1000.0, 650.0), (450.0, 1050.0, 550.0), (600.0, 950.0, 700.0),
+           (650.0, 1100.0, 600.0)]
+    sb  = np.c_[np.array(evb) + off, np.zeros(len(evb))]
+    for tag, gnd in (('', voidx), ('[control] ', cube)):
+        ttv = work / 'eq_ddttv.rsf'
+        q = run(build, 'ttfield', f'stations={stav}', gnd, out=ttv)
+        out = work / 'eq_dd_beside.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttv}', 'vpvs=1.75', f'ground={gnd}', f'hypo={eq_table(work, "ddbeside", sb)}',
+                'mindt=4', 'niter=12', eq_table(work, 'ddbesidepicks', eq_picks(read_output(ttv).astype('=f8'), zax, evb, tau)),
+                out=out)
+        check(f'ddreloc L16 {tag}runs with events beside columns with no ground', q.returncode == 0 and p.returncode == 0,
+              q.stderr + p.stderr)
+        if p.returncode != 0:
+            continue
+        h = read_output(out).reshape(len(evb), 6).astype('=f8')
+        if tag:
+            check('ddreloc L16 [control] on the same cube all ground no event is counted as beside, and every event is '
+                  'within 0.01 m of where it is',
+                  'beside' not in p.stderr and bool(np.linalg.norm(h[:, :3] - np.array(evb), axis=1).max() < 0.01),
+                  f'{h[:, :3]} {p.stderr}')
+            continue
+        near = (sb[:, 0] < 500.0) | (h[:, 0] < 500.0)
+        check('ddreloc L16 the events relocated that start or end beside a column with no ground are counted, as hypoloc '
+              'counts them, and every event is relocated',
+              bool((h[:, 4] == 1).all() and (near == (True, False, True, False, False)).all())
+              and p.stderr.count('\n') == 1 and p.stderr.rstrip().endswith('; 2 beside a column with no ground, relocated'),
+              f'{h[:, :5]} {p.stderr}')
 
     ## L24: the faces of the grid (#112, #122). x and y end at 2000 m and
     ## the depth at 1900 m. an event of hypo= off the grid took part with
@@ -12976,9 +13015,12 @@ def test_ddreloc(build, work):
     ## an event whose picks put it 100 m past a face, read from the fields
     ## of a cube four nodes larger on that axis, from a start on the grid:
     ## it was written off the grid as relocated, 378 m past the x face and
-    ## 369 m below the bottom
-    for name, kw, col, face, far in (('past the x face',  dict(n2=45), 0, 2000.0, (2100.0, 1100.0,  600.0)),
-                                     ('below the bottom', dict(n1=45), 2, 1900.0, (1100.0, 1100.0, 2000.0))):
+    ## 369 m below the bottom. what the face cuts from its step is given
+    ## back to the other four (#229), which were written 88 to 94 m and 100
+    ## to 102 m from where they are. by the bottom the four then leave the
+    ## fifth too few rows of weight, and it is written as given, on the face
+    for name, kw, col, face, far, held in (('past the x face',  dict(n2=45), 0, 2000.0, (2100.0, 1100.0,  600.0), True),
+                                           ('below the bottom', dict(n1=45), 2, 1900.0, (1100.0, 1100.0, 2000.0), False)):
         big, _ = eq_cube(work, 'ddbig', lambda h: 3000.0 + 0.0 * h, **kw)
         ttb    = work / 'eq_ddttb.rsf'
         p = run(build, 'ttfield', f'stations={work / "eq_sta8.rsf"}', big, out=ttb)
@@ -12995,15 +13037,42 @@ def test_ddreloc(build, work):
                 f'hypo={eq_table(work, "ddpast", np.c_[s, np.zeros(len(near))])}', 'mindt=4', 'niter=12', pp, out=out)
         check(f'ddreloc L24 runs for an event whose picks put it {name}', p.returncode == 0, p.stderr)
         if p.returncode == 0:
-            h = read_output(out).reshape(len(near), 6).astype('=f8')
-            check(f'ddreloc L24 an event whose picks put it {name} is written on the face, relocated, and no event is off '
-                  f'the grid',
-                  bool(h[4, col] == face and (h[:, 4] == 1).all() and (h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all()
+            h   = read_output(out).reshape(len(near), 6).astype('=f8')
+            err = np.linalg.norm(h[:4, :3] - np.array(near[:4]), axis=1)
+            check(f'ddreloc L24 an event whose picks put it {name} is written on the face, and no event is off the grid',
+                  bool(h[4, col] == face and (h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all()
                        and (h[:, 2] <= 1900).all()), f'{h[:, :5]}')
-            ## the output said nothing of it (#229): the summary line counts the events held
-            check(f'ddreloc L24 an event whose picks put it {name} is counted as held on a face of the grid',
-                  p.stderr.count('\n') == 1 and p.stderr.rstrip().endswith('; 1 held on a face of the grid of the fields'),
-                  p.stderr)
+            if held:
+                ## the output said nothing of it (#229): the summary line counts the events held
+                check(f'ddreloc L24 an event whose picks put it {name} is relocated and counted as held on a face of the '
+                      'grid',
+                      bool((h[:, 4] == 1).all()) and p.stderr.count('\n') == 1
+                      and p.stderr.rstrip().endswith('; 1 held on a face of the grid of the fields'), f'{h[:, 4]} {p.stderr}')
+            else:
+                check(f'ddreloc L24 an event whose picks put it {name} leaves the system, and is written as hypo= gives it',
+                      bool((h[:, 4] == (1, 1, 1, 1, 0)).all() and np.array_equal(h[4, :3], s[4].astype('=f4')))
+                      and '4 of 5 events relocated' in p.stderr and 'held' not in p.stderr, f'{h[:, 4]} {p.stderr}')
+            check(f'ddreloc L24 with an event whose picks put it {name} the other four are within 10 m of where they are, '
+                  'what the face cut being given back to them', bool(err.max() < 10.0), f'{err}')
+    ## a cut step moved the centroid (#229): one of five events on the x
+    ## face itself, its start inside, exact picks. the face cut its step
+    ## and the five were written 3.2 to 3.7 m off, there still with niter=60
+    xin  = [(1900.0, 1000.0, 600.0), (1950.0, 1000.0, 650.0), (1850.0, 1050.0, 550.0), (1900.0, 950.0, 700.0),
+            (2000.0, 1100.0, 600.0)]
+    s    = np.array(xin) + off
+    s[4, 0] = 2000.0 - abs(off[4, 0])
+    out  = work / 'eq_dd_onface.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}',
+            f'hypo={eq_table(work, "ddonface", np.c_[s, np.zeros(len(xin))])}', 'mindt=4', 'niter=12',
+            eq_table(work, 'ddonfacepicks', eq_picks(f, zax, xin, tau)), out=out)
+    check('ddreloc L24 runs with an event on the x face itself', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h   = read_output(out).reshape(len(xin), 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(xin), axis=1)
+        check('ddreloc L24 with an event on the x face itself and exact picks every event is within 0.1 m of where it is, '
+              'and the centroid of the starts is held within 0.1 m',
+              bool(err.max() < 0.1 and np.abs(h[:, :3].mean(0) - s.mean(0)).max() < 0.1 and (h[:, 4] == 1).all()),
+              f'{err} {h[:, :3].mean(0)} {s.mean(0)}')
     ## a below= deeper than the fields (#122): refused under every column,
     ## and under some columns only the limit is their last node
     for arg in ('below=5000', 'below=1901'):
@@ -13039,6 +13108,11 @@ def test_ddreloc(build, work):
               'none as held on a face',
               bool(n >= 1 and (h[:, 2] >= 650.0).all()) and p.stderr.rstrip().endswith(f'; {n} held on the ground limit')
               and 'on a face' not in p.stderr, f'{h[:, 2]} {h[:, 4]} {p.stderr}')
+        ## what the limit cuts is given back to the others (#229): the events 650 and 700 m deep were written 81 to
+        ## 93 m deeper than they are
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('ddreloc L24 with below=650 the events 650 and 700 m deep are within 5 m of where they are, what the limit '
+              'cut from the others being given back', bool(err[[1, 3]].max() < 5.0), f'{err}')
         check('ddreloc L24 [control] with no event on a face or on the ground limit the summary line counts none as held',
               'held' not in q.stderr and '5 of 5 events relocated' in q.stderr, q.stderr)
 

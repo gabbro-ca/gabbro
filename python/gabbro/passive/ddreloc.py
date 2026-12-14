@@ -32,7 +32,9 @@ each connected cluster of the events in the system tying its mean
 change to zero, the weights cut and then reweighted by Tukey's
 biweight. An event left with too few
 differences keeps its absolute position. No event in the system leaves
-the grid of the fields, and an event that hypo= gives off the grid,
+the grid of the fields; what a face or the ground limit cuts from the
+steps of a cluster is given back, in equal shares, to its events whose
+step was not cut (issue #229). An event that hypo= gives off the grid,
 or over a column of ground= with no ground, is left out and written as
 given. With pairs= the rows are given, in place of finding them. numpy
 only.
@@ -42,7 +44,10 @@ at INFO; the command line prints the first with verbose=y, and the
 second always. The summary counts the events relocated, those of
 hypo= left out, and those relocated onto a face of the grid of the
 fields or onto the ground limit, which are held there and written as
-relocated. It counts the clusters too when there is more than one,
+relocated, and those relocated that start or end beside a column of
+ground= with no ground, where a time or a difference reads nodes that
+hold no travel time, as hypoloc counts them (issue #229). It counts the
+clusters too when there is more than one,
 the events in the system that the rows in use at the last iteration
 join, no pair between two of them: each has its own tie and is
 written as it is when run alone (issue #429). Its inputs reach the
@@ -202,6 +207,9 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
     for n, where in ((int(dc['face'].sum()), 'a face of the grid of the fields'),
                      (int(dc['limit'].sum()), 'the ground limit')):
         gone += f'; {n} held on {where}' if n else ''
+    ## an event relocated that starts or ends beside a column with no ground, counted as hypoloc counts it (#229)
+    if dc['side'].any():
+        gone += f'; {int(dc["side"].sum())} beside a column with no ground, relocated'
     ## the clusters that no row in use joins, counted when there is more than one: each has its own tie
     if dc['n_clu'] > 1:
         gone += f'; {dc["n_clu"]} clusters that no pair joins'

@@ -1,6 +1,72 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-13 21:40 MST
+Updated 2026-12-13 22:24 MST
+
+**Changed 2026-12-13 22:24 MST (issue #229, ruled by the maintainer
+2026-12-13): `ddreloc` counts the events it relocates beside a column
+with no ground.** Times are read trilinearly across the nodes of a
+column of `ground=` with no ground, which hold the field's largest
+time (sect. 3 item 6), and differences are taken through them (D12),
+so an event within a node spacing plus `h=` of such a column is
+placed by values that are no travel times. `hypoloc` says so since
+#116, by not marking such an event converged; `ddreloc` said nothing.
+The maintainer's ruling, of the three ways put to him (this flag, the
+mending of both tools, or the box dropped from #229): the flag now,
+and the mending to an issue of its own. The summary line on stderr
+now counts the events relocated whose start, held to the grid, or
+whose solution is beside such a column, by the test of sect. 4 item 5
+that `hypoloc` uses: "2 beside a column with no ground, relocated"
+(sect. 2, sect. 5 item 4). Nothing else changes: no location, no
+column of the table. The fix of both tools, times not read across
+such columns, is #470; that `ddreloc` takes a step over one is #469.
+On L3's cube with no ground at x of 400 m or less, two events 50 m and
+three 200 and 250 m from the last such column, their picks read from
+the fields at the nodes, from the starts of L5: all five are
+relocated, 9.1 to 14.8 m from where they are, and the line counts the
+two whose start and solution lie within 100 m of that column; on the
+same cube all ground the five are found to 0.00 m and the line counts
+none. Every file that the two
+tools write in the location group of the reference suite, in the
+examples of the manual of `ddreloc` and in
+`examples/earthquake_location` is the same to the byte as with the
+tree before this change; the one summary line of those runs that
+gains the count is that of L16 with no ground in one column, three of
+whose events are beside it. L16 (sect. 6) is the test.
+
+**Changed 2026-12-13 21:37 MST, issue #229, ruled by the maintainer on
+2026-12-06: what the faces and the ground limit cut from a step is
+given back to that event's own cluster.** Since #112 a step of
+`ddreloc` that would cross a face of the grid of the fields, or the
+ground limit, is shortened along itself after the system is solved,
+so a step that was cut was no longer the one the tie of sect. 5 item
+3 balanced: the centroid of the cluster moved by what was cut, and
+when one event could not go where its picks put it, the others were
+written about as far back (D17, flags (b) and (c)). The maintainer's
+ruling: "give the cut part of the step back to that event's own
+cluster". What the two rules cut from the steps of an iteration, the
+origin shift with them, is now added in equal shares to the steps of
+the events of the same cluster (the clusters of #429) whose step they
+did not cut, so that the tie holds on the steps taken; the cut stays
+along the step (sect. 5 item 4). A cluster whose every step was cut
+gets nothing back. On the cases of L24: with one of five events 100 m
+past the x face by its picks, the other four were written 88.0 to
+94.2 m from where they are and are 3.8 to 6.7 m; at the bottom, 100.3
+to 102.1 m and 9.3 to 9.8 m, the fifth now leaving the system and
+written as `hypo=` gives it, on the face, 4 of 5 relocated. With one
+of five events on the x face itself, exact picks, the five were
+written 3.25 to 3.68 m off and the centroid 3.50 m from that of the
+starts, with `niter=12` and with 60; they are found to 0.00 m, and
+the centroid with them. With
+`below=650` inside L5's cluster, the events 650 and 700 m deep were
+written 734.1 and 780.7 m deep and are 650.0 and 697.7 m; the line
+counts four held on the limit where it counted one. On valid input
+nothing changes: every file that the two tools write in the location
+group of the reference suite, in the examples of the manual of
+`ddreloc`, by the command lines of the functions test, in
+`examples/earthquake_location` and on the tools' side of L7 is the
+same to the byte, but in the three runs of L24 named here, the only
+ones in which a step is cut and some event of its cluster is not (D17).
+L24 (sect. 6) is the test.
 
 **Changed 2026-12-06 07:38 MST, issue #429: `ddreloc` ties the mean of
 each cluster.** The four rows of sect. 5 item 3 were one tie for the
@@ -770,6 +836,13 @@ reader finds them from the rows: an x or y equal to the first or the
 last node of `ttp=`, a depth equal to its last node, or a depth that
 is `below=` under the ground surface of its column (#229).
 
+An event relocated whose start, held to the grid, or whose solution is
+beside a column of `ground=` with no ground, where sect. 4 item 5 says
+that is, is counted by the summary line too, "beside a column with no
+ground, relocated": its times and differences read nodes that hold no
+travel time (D12). Nothing else of it changes (#229, ruled 2026-12-13);
+the fix of both tools is #470.
+
 The summary line counts the clusters too, when there is more than one:
 the connected clusters of the events in the system under the rows in
 use at the last iteration, no pair joining two of them (sect. 5 item
@@ -1013,8 +1086,17 @@ them, and is written where `hypo=` gives it.
    limit is shortened along itself, and after the step an event above
    the limit is put on it. The limit is that item's, never under the
    last node of the fields (#122). Each rule is applied to an event's
-   step after the system is solved, so a step that is cut is no longer
-   the one the tie of item 3 balanced (D17). An event in the system
+   step after the system is solved and after the cap of `maxstep=`.
+   What the two rules cut from the steps of a cluster's events (item
+   3), the origin shift with them, is given back: its sum is added in
+   equal shares to the steps of the events of that cluster whose step
+   they did not cut, so that the tie of item 3 holds on the steps
+   taken, and a cluster whose every step was cut gets nothing back
+   (#229, D17). The share is added after the two rules, and after the
+   step, as before, an event past a face is put on it and one above
+   the limit on the limit; what that moves is not given back. Before
+   #229 a step that was cut was no longer the one the tie balanced
+   (D17). An event in the system
    at the end whose position is on a face of the grid (the first or
    the last node of x or y, or the last depth node), or else on the
    ground limit of its column, a coordinate within the rounding of the
@@ -1037,7 +1119,11 @@ them, and is written where `hypo=` gives it.
    (#229). Where no pair is left without an event off the grid or over
    such a column, the run is refused (sect. 2). `ddreloc` does not
    keep an event off a column with no ground (#85, D12): a step that
-   takes an event over one is taken. An event that ends at a depth
+   takes an event over one is taken (#469). An event relocated whose
+   start, held to the grid, or whose solution is beside such a column,
+   as sect. 4 item 5 says, is counted in the summary line, and nothing
+   else of it changes: times are still read across such columns, and
+   the fix of both tools is #470 (sect. 2, #229). An event that ends at a depth
    that is not finite is not written: the run is refused (sect. 2,
    #113).
 5. **A bootstrap replicate.** With `boot=` the counts $m$ are those
@@ -1118,6 +1204,12 @@ this spec, and `tests/tools/parity_location.py` for the source:
   and with it: 252 pairs, the forty events one cluster in each of the
   twenty iterations, and the forty rows that `ddreloc` writes the same
   to the byte. The parity with the source was not run again.
+  **Changed 2026-12-13 21:37 MST** (#229): what the faces and the
+  ground limit cut from a step is given back to the cluster (sect. 5
+  item 4). The tools' side was run again on its draws with the tree
+  before the change and with it: no step of the forty events is cut in
+  the twenty iterations, and the rows that `hypoloc` and `ddreloc`
+  write are the same to the byte.
 - **L8, real data.** The fields: eight of the 207 stations (rows 0,
   1, 50, 100, 120, 150, 200, 206) on the 25 m Kilauea cube on gpu2,
   2026-11-16, two levels, stored every fourth node, against the
@@ -1206,7 +1298,18 @@ this spec, and `tests/tools/parity_location.py` for the source:
   `hypo=`, and with two of those five given below the last node as
   well, the run is refused in one line that counts the five and names
   the kinds, and nothing is written; before #229 the first was refused
-  at the last guard and the second ran, exit 0.
+  at the last guard and the second ran, exit 0. Beside a column with
+  no ground (#229, 2026-12-13 22:24 MST): the run with no ground in
+  the one column under event 0 of `hypo=` counts the other three
+  within 50 m of it, "3 beside a column with no ground, relocated". L3's
+  cube with no ground at x of 400 m or less, stations at x of 650 m or
+  more, two events at x = 450 m and three at 600 and 650 m, their picks
+  read from the fields at the nodes, from the starts of L5: all five
+  relocated, and the line ends "2 beside a column with no ground,
+  relocated", the two whose start or solution lies under x = 500 m,
+  one node spacing plus `h=` from the last such column; before, it
+  said nothing of them. The same events on the cube all ground: no
+  event counted, every one within 0.01 m [control].
 - **L17, fields that hold a nan or an inf** (#118, 2026-11-30): L3's
   fields with a block of nan, then of inf, about event 0 and its
   start, and L3's S fields with the nan: `hypoloc` refuses each in one
@@ -1287,12 +1390,23 @@ this spec, and `tests/tools/parity_location.py` for the source:
   fifth is written on the face, x = 2000 m, relocated, and no event is
   off the grid; the same at the bottom, with a cube four nodes deeper.
   Before the change the fifth was written 378 m past the x face and
-  369 m below the bottom, relocated. The summary line of each of the
-  two runs ends with the count of that event, one held on a face of
+  369 m below the bottom, relocated. What the face cuts from the
+  fifth's step is given back to the other four (#229, 2026-12-13):
+  in both runs they are within 10 m of where they are, where they were
+  88 to 94 m and 100 to 102 m off, and at the bottom the fifth, left
+  fewer than `mindt=` rows of weight by them, leaves the system and is
+  written as `hypo=` gives it, on the bottom, 4 of 5 relocated and
+  none held. One of five events on the x face itself, exact picks, its
+  start 12 m inside: every event within 0.1 m of where it is, the
+  centroid of the starts held within 0.1 m; before #229 the five were
+  3.2 to 3.7 m off. The summary line of the run by the x face
+  ends with the count of that event, one held on a face of
   the grid; that of the run with `below=1700` below counts its five;
   with `below=650` on L5's inputs, a limit inside the cluster, no
   event is written above 650 m and the line counts those written on
-  it, relocated, as held on the ground limit, and none on a face; and
+  it, relocated, as held on the ground limit, and none on a face, and
+  the events 650 and 700 m deep are within 5 m of where they are,
+  where they were 84 and 81 m off before #229 gave the cut back; and
   on L5's inputs alone it counts none held [control]. Before #229 the
   line counted none of them. An event left out is in no pair (#229):
   in the three runs with event 3 of `hypo=` off the grid the header
@@ -1705,7 +1819,12 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   treated as a face of the grid is since #84, is deferred with #112.
   **Noted 2026-12-03 15:07 MST** (#112): the change of #112 is about
   the faces of the grid alone. This mending is not part of it and is
-  still to be done, in both tools.
+  still to be done, in both tools. **Changed 2026-12-13 22:24 MST**
+  (#229, ruled by the maintainer 2026-12-13): `ddreloc` takes the
+  first step that #116 gave `hypoloc`. Its summary line counts the
+  events relocated whose start or solution is beside such a column,
+  and nothing else of them changes (sect. 2, sect. 5 item 4). The
+  mending in both tools is #470.
 
   **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
   four changes together, an event that has four picks or more, starts
@@ -2053,7 +2172,9 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   the steer takes the flag over the refusal, so that one event does
   not stop a catalogue. The rest of (d) stands: `ddreloc` does not
   keep an event off such a column on the way, and times are
-  interpolated across them. **Changed 2026-12-05 22:54 MST** (#229),
+  interpolated across them (#469 and #470 since 2026-12-13, when the
+  events relocated beside such a column began to be counted, D12).
+  **Changed 2026-12-05 22:54 MST** (#229),
   the pairs: an event left out is in no pair that sect. 5 item 1
   finds, so that it takes no neighbour's place and is not counted. The
   trials of this item on the cube of 31 nodes were made again, with
@@ -2081,6 +2202,63 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   a catalogue (sect. 5 item 3). The runs of the trials below that hold
   three clusters in one catalogue are then no longer written as they
   were; they were not made again.
+  **Changed 2026-12-13 21:37 MST** (#229), of (b) and (c), ruled by the
+  maintainer on 2026-12-06: "give the cut part of the step back to
+  that event's own cluster", for the release after the first, where
+  the count in the summary line stood. Three ways were put to the
+  maintainer for (b): to leave it with that count; to take an event that ends on a
+  face out of the system, write it as given and run the others again;
+  or to give what the faces and the ground limit cut from a step back,
+  in equal shares, to the events of the held event's own cluster whose
+  step was not cut, so that the tie holds on the steps taken. For (c)
+  the forms of the cut were put again (along the step, the crossing
+  part alone, the one-sided difference), with the rule of (b) beside
+  the first, and the fault shown to be the tie and not the form. The
+  third way of (b) with the cut along the step was ruled for both, and
+  is sect. 5 item 4. The shares stay within the cluster: given to
+  every event of the system, they moved two clusters that share no
+  pair with the held one by 11.1 and 11.4 m, on a prototype measured
+  on 2026-12-05. Its cost: an event held keeps its place on the face,
+  so the shape about it is not mended (twenty events within 150 m of
+  the x face, exact picks: 1.0 m in the median and 2.1 m at most about
+  the centroid before, 1.4 and 7.0 m on the prototype), and the bottom
+  case of L24 is 4 of 5 relocated. Measured 2026-12-13 on L3's cube,
+  the cases of L24, the build of main at 58f7aee3 against the change:
+  with one of five events 100 m past the x face by its picks the other
+  four are 3.8 to 6.7 m from where they are in space, where they were
+  88.0 to 94.2 m; at the bottom 9.3 to 9.8 m, where they were 100.3 to
+  102.1 m, and the fifth, its rows' residuals against the four now
+  large enough that the biweight leaves it fewer than `mindt=` rows of
+  weight, leaves the system and is written as `hypo=` gives it, its
+  start held to the grid, on the face. With one of five on the x face
+  itself, started 12 m inside, the five are found to 0.00 m with the
+  centroid of the starts, where they were 3.25 to 3.68 m off with the
+  centroid 3.50 m away, at `niter=12` and at `niter=60`. With
+  `below=650` inside L5's cluster the events 650 and 700 m deep are
+  written 650.0 and 697.7 m deep, where they were 734.1 and 780.7 m,
+  and the three shallower are on the limit, four being counted held
+  with the one 650 m deep. The share is added once, after
+  the two rules, and is not itself held by them: an event that it
+  takes past a face or above the limit is put there after the step, as
+  any event is, and what that moves is not given back. Holding the
+  shares by the two rules again, and giving back what they cut until
+  no step is cut, was tried: it holds the tie to the rounding, and with
+  `below=650` it kept the event 700 m deep at its start, 685.5 m deep
+  and 14.6 m off. Three of those five events lie above the limit, so
+  the cluster written as near as the limit allows has its mean 660.0 m
+  deep, deeper than the 657.1 m of its starts once they are put on the
+  limit: a tie held exactly keeps the mean of the starts, and the
+  share given once lets the mean follow the events that the limit
+  holds after the step. That is the form measured for the ruling, and
+  it is the one taken. Unchanged to the byte, compared as below with the tree of
+  main at 58f7aee3: the files of the 174 runs of the three tools in
+  the location group of the reference suite, 81 of them of `ddreloc`,
+  of the examples of its manual, of the command lines of the location
+  stream of the functions test, of `examples/earthquake_location` run
+  by its flow, and of the tools' side of L7, but the three runs of L24
+  named in the note at the top. The run of L24 with `below=1700` under
+  relief, every step of whose cluster is cut, gets nothing back and is
+  the same to the byte.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:

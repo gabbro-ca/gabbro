@@ -849,6 +849,32 @@ def _solve_cg(gc, gv, d, na, wc, lam, cl, nc, tol=1e-12, maxit=20000):
     return x
 
 
+def give_back(dx, dtau, full, tfull, act, lab):
+    '''
+    What the faces and the ground limit cut from the steps of a cluster,
+    given back to it (issue #229): the sum of the parts cut from its
+    events' steps, the origin shift with them, is added in equal shares
+    to the steps of its events whose step was not cut, so that the tie
+    holds on the steps taken. A cluster whose every step was cut gets
+    nothing back.
+
+    Args:
+        dx    (array): (n_ev, 3) the steps taken [m]; changed in place
+        dtau  (array): (n_ev,) the origin-shift steps taken [s]; changed in place
+        full  (array): (n_ev, 3) the steps before the two rules cut them [m]
+        tfull (array): (n_ev,) the origin-shift steps before the two rules cut them [s]
+        act   (array): (n_ev,) bool, the events in the system
+        lab   (array): (n_ev,) int, the cluster of each event in the system
+    '''
+    cut = act & ((dx != full).any(axis=1) | (dtau != tfull))
+    for c in np.unique(lab[cut]):
+        k = cut & (lab == c)
+        g = act & ~cut & (lab == c)
+        if g.any():
+            dx[g]   += (full[k] - dx[k]).sum(0) / g.sum()
+            dtau[g] += (tfull[k] - dtau[k]).sum() / g.sum()
+
+
 def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
     '''
     Double-difference relocation: damped least squares on catalogue
@@ -857,7 +883,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     reweighting schedule, and the step cap, the rule of the faces and
     the ground rule of the absolute locations: a step is cut at a face
     of the grid of the fields, and no event in the system leaves the
-    grid.
+    grid. What the faces and the ground limit cut from the steps of a
+    cluster is given back, in equal shares, to its events whose step
+    was not cut, so that the tie holds on the steps taken (issue
+    #229); after the step, as before, an event past a face is put on
+    it and one above the ground limit on the limit.
     The four rows are written once for each connected cluster of the
     active events, the clusters found in each iteration from the rows
     in use in it and counted for the last: where no row joins two
@@ -873,6 +903,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     An event relocated onto a face of the grid, or onto the ground
     limit of its column, is held there: face and limit say which, from
     the solution, to the rounding of a float table.
+    An active event whose start, held to the grid, or whose solution is
+    beside a column with no ground (Model.beside, as locate_abs tests
+    it) is said so by side, and nothing else of it changes (issue #229).
     With mult (the multiplicity of each pick, a bootstrap replicate) a
     row of picks a and b stands for its m_a m_b copies: it weighs
     sqrt(m_a m_b) more and counts m_a m_b times in the median and the
@@ -887,7 +920,8 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
               the ground limit of its column; n_clu, the connected
               clusters of the active events under the rows in use at
               the last iteration, an active event with no row in use
-              a cluster of one
+              a cluster of one; side (n_ev,) whether each active event
+              starts or ends beside a column with no ground
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -919,6 +953,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
     hi0 = ong & (pos[:, 2] > zt0)
     pos[hi0, 2] = zt0[hi0]
+    side = model.beside(pos[:, 0], pos[:, 1])
     hist = []
     rw   = np.ones(len(ka))
     act  = np.ones(n_ev, bool)
@@ -976,6 +1011,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         cap  = np.where(step > par_loc['max_step_m'], par_loc['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dx   *= cap[:, None]
         dtau *= cap
+        full, tfull = dx.copy(), dtau.copy()
         ## the step is shortened along its direction where it would leave the grid of the fields
         fe    = edge_cut(blo, bhi, np.clip(pos, blo, bhi), dx)
         dx   *= fe[:, None]
@@ -989,6 +1025,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         fr[on] = 1.0
         dx   *= fr[:, None]
         dtau *= fr
+        ## what the two rules cut is given back to the cut event's own cluster (#229)
+        lab = np.full(n_ev, -1)
+        lab[act] = cl
+        give_back(dx, dtau, full, tfull, act, lab)
         pos += dx
         tau += dtau
         pos[ong] = np.clip(pos[ong], blo, bhi)
@@ -1011,5 +1051,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     face = act & (((np.abs(pos[:, :2] - blo[:2]) <= eps[:2]) | (np.abs(pos[:, :2] - bhi[:2]) <= eps[:2])).any(axis=1)
                   | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
     lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
+    ## an event relocated that starts or ends beside a column with no ground, where a time or a difference reads
+    ## nodes that hold no travel time: said, as hypoloc marks it, and nothing else of it changes (#116, #229)
+    side = act & (side | model.beside(pos[:, 0], pos[:, 1]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'])
+                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'],
+                side=side)

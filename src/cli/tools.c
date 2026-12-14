@@ -1149,7 +1149,10 @@ static const gb_param params_ddreloc[] = {
       "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL, "in" },
+      "surface; must be given; an event relocated that starts or "
+      "ends within a node spacing plus h= of a column with no "
+      "ground is counted in the summary line: the fields hold no "
+      "travel time there", NULL, "in" },
     { "hypo",     "string", NULL,
       "the absolute locations: float or double, n1 at least 4 (x, "
       "y, depth in m, origin shift in s), one column per event, as "
@@ -1257,13 +1260,22 @@ static const char desc_ddreloc[] =
     "weight leaves the system and keeps its absolute position. Steps are\n"
     "capped at maxstep= metres, cut at a face of the grid of the fields and\n"
     "kept below= metres under the ground, as in hypoloc, so no event in the\n"
-    "system leaves the grid. An event relocated onto a face of the grid or\n"
-    "onto the ground limit is held there: it is written as relocated, and\n"
+    "system leaves the grid. What a face or the ground limit cuts from the\n"
+    "steps of a cluster is given back, in equal shares, to its events whose\n"
+    "step was not cut, so the tie of its mean holds on the steps taken and\n"
+    "an event held does not draw the others back. An event relocated onto\n"
+    "a face of the grid or onto the ground limit is held there: it is\n"
+    "written as relocated, and\n"
     "the summary line on stderr counts the events held on a face and those\n"
     "held on the ground limit. An event that hypo= gives off the grid, or\n"
     "over a column of ground= with no ground, is left out of the system: it\n"
     "is in no pair and takes no neighbour's place, it is written as given,\n"
-    "not relocated, and the summary line counts it. The equations\n"
+    "not relocated, and the summary line counts it. An event relocated\n"
+    "that starts or ends within a node spacing plus h= of a column with no\n"
+    "ground is counted by the summary line too, as hypoloc counts it: the\n"
+    "fields hold no travel time there, and times are read across such a\n"
+    "column all the same; nothing else of it changes, and the fix of both\n"
+    "tools is #470. The equations\n"
     "are solved dense up to densemax= unknowns\n"
     "(four an event) and by conjugate gradients above that. Output: float,\n"
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"

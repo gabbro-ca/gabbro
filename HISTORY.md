@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `132ce7b1` (2026-12-13) ddreloc: the summary line counts the events relocated beside a column with no ground (closes #229)
+- `42db3970` (2026-12-13) ddreloc: what a face or the ground limit cuts from a step is given back to that event's own cluster (part of #229)
 - `4831e36a` (2026-12-13) adr 0032: the five float-only tools are left to #471 (issue #195)
 - `86b32656` (2026-12-13) fft1: its page says why a double input stays refused, and ADR 0032 leaves the five float-only tools to a follow-up issue (closes #195)
 - `e8f9f8cf` (2026-12-13) tests: rayleigh's run() on a double model gives the double curves its command line writes (issue #195)
