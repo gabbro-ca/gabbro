@@ -194,11 +194,13 @@ def build(f):
 '''
 
 ## an all-budget task beside it: a script standing in for a tool
-## writes its thread count into the output (ADR 0020).
+## writes its thread count into the output (ADR 0020), as OpenMP and
+## as OpenBLAS are told it (issue #435).
 ALLTASK = '''
     wide = Path('wide.sh').absolute()
     wide.write_text('#!/bin/sh\\nfor last; do :; done\\n'
-                    'printf "%s" "$OMP_NUM_THREADS" > "$last"\\n')
+                    'printf "%s %s" "$OMP_NUM_THREADS" '
+                    '"$OPENBLAS_NUM_THREADS" > "$last"\\n')
     wide.chmod(0o755)
     f.tool(ToolInfo(name='wide', tool_id='wide@1', binary=str(wide)))
     f.add(Task(name='wide', tool='wide', inputs=[], output='wide.txt',
@@ -1312,7 +1314,7 @@ def body(root):
     allfile = work / 'flow.py'
     allfile.write_text(STREAMFLOW + ALLTASK)
     flow = load_flow(allfile, '.gabbro')
-    with env_of(inside):
+    with env_of({**inside, 'OPENBLAS_NUM_THREADS': '64'}):
         ex  = SrunExecutor(flow, allfile, srun=str(stub / 'srun'), jobs=6)
         ran = flow.run(executor=ex, jobs=ex.jobs)
     check('the all-budget flow ran as steps', ran == 2, f'ran {ran}')
@@ -1321,8 +1323,8 @@ def body(root):
     check('an all-budget step asks for the whole budget',
           ' -c6 ' in f' {line_all} ' and ' --cpus 6' in f' {line_all} ',
           line_all)
-    check('the all-budget step ran its tool on the budget',
-          (work / 'wide.txt').read_text() == '6',
+    check('the all-budget step ran its tool on the budget, its BLAS too',
+          (work / 'wide.txt').read_text() == '6 6',
           (work / 'wide.txt').read_text())
     from gabbro.flow import Cache
     probe = Cache(work / 'probe.db')

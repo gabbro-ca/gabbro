@@ -47,9 +47,10 @@ pipeline node cannot span nodes; spread work across jobs by making
 tasks, not stages.
 
 Inside a job or a step the task runs through ProcExecutor, which
-exports OMP_NUM_THREADS from the task's Resources.cpus (ADR 0018),
-the same number --cpus-per-task and -c asked slurm for, so a tool
-uses the cores its task was given and no more. A task that takes
+exports OMP_NUM_THREADS and the BLAS libraries' own thread variables
+(proc.THREAD_VARS) from the task's Resources.cpus (ADR 0018), the
+same number --cpus-per-task and -c asked slurm for, so a tool uses
+the cores its task was given and no more. A task that takes
 all of the budget (cpus=0, ADR 0020) is an exclusive node under
 sbatch and a step of the whole budget under srun. A packed pipeline
 output is hashed as the job or step writes it (ADR 0019): the worker

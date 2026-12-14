@@ -117,6 +117,14 @@ DRIVER_CPUS = 2         # cores the local budget leaves the driver
 CGROUP_ROOT = '/sys/fs/cgroup'
 PROC_CGROUP = '/proc/self/cgroup'
 
+## the variables a task's thread count goes out in (ADR 0018): the
+## OpenMP runtime's, which the threaded tools read, and those a BLAS
+## reads ahead of it (OpenBLAS's, MKL's) or in its place (Accelerate's,
+## which numpy's wheels for an Apple-silicon Mac are built on), so
+## numpy in a python tool is held to its task's cpus as well (#435).
+THREAD_VARS = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+               'VECLIB_MAXIMUM_THREADS')
+
 
 class ProcError(RuntimeError):
     '''a tool that could not be found, described or run, or a task
@@ -540,19 +548,22 @@ class ProcExecutor:
         self.env  = {**os.environ, **(env or {})}
 
     def _env_for(self, task, gpus=None, cpus=None):
-        '''the task environment: OMP_NUM_THREADS is the task's
+        '''the task environment: each of THREAD_VARS is the task's
         Resources.cpus, so a task's cpus declaration is what its
-        tools use whatever the shell had, and the pool's gpu lease
-        is CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share
-        a card by accident. neither enters the task key: they move
-        work, they cannot change bytes (the same exclusion as
-        GB_DATAPATH; ADR 0018). a task that takes all of the budget
-        (cpus=0) is told the budget at admission; run without a
-        pool (an sbatch job on an exclusive node) it takes the node.'''
+        tools use whatever the shell had, numpy's BLAS in a python
+        tool among them, and the pool's gpu lease is
+        CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share a
+        card by accident. neither enters the task key (the same
+        exclusion as GB_DATAPATH; ADR 0018): they move work, and the
+        threaded tools write the same bytes at any count. a task
+        that takes all of the budget (cpus=0) is told the budget at
+        admission; run without a pool (an sbatch job on an
+        exclusive node) it takes the node.'''
         res = self.flow.resources_of(task)
         if cpus is None:
             cpus = node_cpus() if res.takes_all else res.cpus
-        env = {**self.env, 'OMP_NUM_THREADS': str(max(1, int(cpus)))}
+        n   = str(max(1, int(cpus)))
+        env = {**self.env, **dict.fromkeys(THREAD_VARS, n)}
         if gpus:
             env['CUDA_VISIBLE_DEVICES'] = ','.join(gpus)
         return env

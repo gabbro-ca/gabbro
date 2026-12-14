@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 21:25 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -81,15 +81,21 @@ job, and the srun executor below is built for that.
 The engine sets `OMP_NUM_THREADS` for every process a task runs to
 its `Resources.cpus`, over whatever the shell had, and to the whole
 budget for `cpus=0`. The threaded tools write the same bytes at any
-count. We show the number with a program that is not a gabbro tool, a
-shell script registered with `f.tool` that writes the count it was
-given into its output:
+count. The BLAS that numpy calls for a python tool's dense algebra
+reads a variable of its own ahead of `OMP_NUM_THREADS` (OpenBLAS, MKL)
+or in its place (Accelerate, which numpy's wheels for an Apple-silicon
+Mac are built on), so the engine sets `OPENBLAS_NUM_THREADS`,
+`MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS` to the same count, over
+the shell's too. We show two of the counts with a program that is not
+a gabbro tool, a shell script registered with `f.tool` that writes
+them into its output:
 
 <!-- run -->
 ```sh
 mkdir -p threads && cd threads
 printf '%s\n' '#!/bin/sh' 'for last; do :; done' \
-    'printf "%s\n" "$OMP_NUM_THREADS" > "$last"' > threads.sh
+    'printf "%s %s\n" "$OMP_NUM_THREADS" "$OPENBLAS_NUM_THREADS" > "$last"' \
+    > threads.sh
 chmod +x threads.sh
 ```
 
@@ -110,7 +116,7 @@ def build(f):
 
 <!-- run -->
 ```sh
-OMP_NUM_THREADS=16 gb run --jobs 4
+OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16 gb run --jobs 4
 head cpus*.txt
 ```
 
@@ -119,13 +125,13 @@ head cpus*.txt
 local pool: 4 cpus (--jobs)
 3 task(s) ran, 0 up to date
 ==> cpus0.txt <==
-4
+4 4
 
 ==> cpus1.txt <==
-1
+1 1
 
 ==> cpus3.txt <==
-3
+3 3
 ```
 
 The shell's 16 reached none of them: each got its `cpus`, and
