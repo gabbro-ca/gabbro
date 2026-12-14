@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ea4296ee` (2026-12-13) stalta: a run of sta= or more of exact zeros is a gap the averages start again after, and win= is counted in whole samples (issue #403)
 - `bde5bd1f` (2026-12-13) phase-picking spec: D1 to D7 ruled by the maintainer as built, and the spec accepted (issue #403)
 - `c106fecc` (2026-12-13) phase-picking spec: the chain's stalta line broken under 80 columns (issue #403)
 - `6e28403c` (2026-12-13) stalta, pickphase: events by a recursive STA/LTA and P picks by the AIC, written as the picks hypoloc reads (issue #403)
