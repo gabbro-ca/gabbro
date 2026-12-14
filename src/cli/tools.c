@@ -4897,6 +4897,84 @@ static const char *const refs_pickpanel[] = {
     "Foti, S., Hollender, F., Garofalo, F., Albarello, D., Asten, M., Bard, P.-Y., Comina, C., Cornou, C., Cox, B., Di Giulio, G., Forbriger, T., Hayashi, K., Lunedei, E., Martin, A., Mercerat, D., Ohrnberger, M., Poggi, V., Renalier, F., Sicilia, D., and Socco, V., 2018, Guidelines for the good practice of surface wave analysis: a product of the InterPACIFIC project: Bulletin of Earthquake Engineering, 16, 2367-2420, doi:10.1007/s10518-017-0206-7.",
 };
 
+static const gb_param params_pickphase[] = {
+    { "trig",      "string", NULL,
+      "the triggers stalta's trigout= writes: n1 = 4 (event, "
+      "station, begin, end on axis 1), n2 = triggers; must be given", NULL, "in" },
+    { "method",    "enum",   "aic",
+      "aic: the least of the Akaike information criterion of the "
+      "window split in two (Maeda 1985)", "aic", NULL },
+    { "before",    "float",  "1",
+      "the search begins this far ahead of the time the trigger "
+      "began, in the unit of axis 1; three samples or more", NULL, NULL },
+    { "after",     "float",  "0.5",
+      "the search ends this far past the time the trigger began, in "
+      "the unit of axis 1; three samples or more", NULL, NULL },
+    { "unc",       "float",  "0.05",
+      "the uncertainty written for every pick, s; positive and "
+      "finite. hypoloc weighs a pick by one over it", NULL, NULL },
+    { "eventsout", "string", NULL,
+      "where to write the events written: double, n1 = 3 (the "
+      "event's index in stalta's tables, its start on axis 1, its "
+      "picks), n2 = events", NULL, "out" },
+};
+static const char desc_pickphase[] =
+    "The second step of the classic picker\n"
+    "(docs/specs/phase-picking-v1.md): the P onset of each trigger of\n"
+    "stalta's trigout= table, picked on the record the trigger was found\n"
+    "on, or on another band of it. The input is that record, float or\n"
+    "double, time on axis 1 and one trace per station on axis 2, nothing\n"
+    "beyond. For each trigger, method=aic takes the samples from before=\n"
+    "ahead of the time the trigger began to after= past it, clipped at\n"
+    "the ends of the trace, and splits them at every sample k into the k\n"
+    "before it and the rest: the Akaike information criterion of the\n"
+    "split (Maeda 1985; Sleeman and van Eck 1999) is k times the log of\n"
+    "the variance of the first part plus the count of the rest less one\n"
+    "times the log of the variance of the rest, and the onset is the\n"
+    "first sample of the rest at the split where the criterion is least,\n"
+    "each part holding two samples or more. A least value on the first\n"
+    "or the last split searched is no pick: the onset lies outside the\n"
+    "window, or there is none; nor is a window of fewer than seven\n"
+    "samples or one with no variance. Each pick's uncertainty is unc=,\n"
+    "the same for every pick. An event is written when it has four picks\n"
+    "at three stations or more, what hypoloc locates from; the events\n"
+    "are numbered again from 0 in their order, and eventsout= says which\n"
+    "event of stalta's tables each one is. The output is the picks, n1 =\n"
+    "5 (event, station, phase 0 for P, the time in seconds after the\n"
+    "event's start, unc=), n2 = picks, by event: float for a float\n"
+    "record and double for a double one. An event's start is the time\n"
+    "its first trigger began, column 1 of stalta's events, so the origin\n"
+    "shift hypoloc solves for is the origin time less that start; a\n"
+    "time measured from a start keeps the small numbers float holds to\n"
+    "the sample. eventsout= writes, double, n1 = 3 (the event's index in\n"
+    "stalta's tables, its start on axis 1 of the record, its picks),\n"
+    "n2 = events written. A trigger table that is not n1 = 4, holds a\n"
+    "value that is nan or inf, an event or station that is not a whole\n"
+    "number, or a station beyond the traces of the record is refused,\n"
+    "and so is a run that writes no event. One trace is held at a time.\n";
+static const char *const usage_pickphase[] = {
+    "" GB_CLI_PREFIX "pickphase trig=trig.rsf [method=aic] [before=1] [after=0.5] [unc=0.05] [eventsout=ev.rsf] in.rsf picks.rsf",
+    "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf band.rsf picks.rsf",
+};
+static const gb_input inputs_pickphase[] = {
+    { "in.rsf", "one", "float or double",
+      "the record the triggers were found on, or another band of it: time on axis 1, one trace per station on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_pickphase[] = {
+    { "Onsets at 6, 6.1, 6.2 and 6.3 s: the picks in hundredths of a second after the start of the event, its first trigger at 6.01 s, each within a sample",
+      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=4 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input+20*sin(2*pi*8*(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/2)\\\n*exp(-(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/0.6)\" > rec.rsf\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&\n" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 rec.rsf picks.rsf &&\n" GB_CLI_PREFIX "window n1=1 f1=3 < picks.rsf |\n" GB_CLI_PREFIX "math result=\"floor(100*input+0.5)\" | " GB_CLI_PREFIX "disfil",
+      "0:             0           10           20           28", 0,
+      NULL, NULL },
+    { "The trigger table must be given",
+      "" GB_CLI_PREFIX "spike n1=100 n2=4 | " GB_CLI_PREFIX "pickphase",
+      "pickphase: trig= must be given, the trigger table of stalta trigout=", 1,
+      NULL, NULL },
+};
+static const char *const refs_pickphase[] = {
+    "Maeda, N., 1985, A method for reading and checking phase times in autoprocessing system of seismic wave data: Zisin (Journal of the Seismological Society of Japan), 38, 365-379, doi:10.4294/zisin1948.38.3_365.",
+    "Sleeman, R., and van Eck, T., 1999, Robust automatic P-phase picking: an on-line implementation in the analysis of broadband seismogram recordings: Physics of the Earth and Planetary Interiors, 113, 265-275, doi:10.1016/S0031-9201(99)00007-2.",
+};
+
 static const gb_param params_psd[] = {
     { "taper", "enum", "hann",
       "hann multiplies each trace by the full-length raised cosine; "
@@ -6290,6 +6368,99 @@ static const gb_example examples_stack[] = {
 };
 static const char *const refs_stack[] = {
     "Mayne, W. H., 1962, Common reflection point horizontal data stacking techniques: Geophysics, 27, 927-938, doi:10.1190/1.1439118.",
+};
+
+static const gb_param params_stalta[] = {
+    { "sta",      "float",  "0.5",
+      "the length of the short-term average, in the unit of axis 1; "
+      "at least one sample", NULL, NULL },
+    { "lta",      "float",  "10",
+      "the length of the long-term average, in the unit of axis 1; "
+      "longer than sta= and shorter than the record", NULL, NULL },
+    { "on",       "float",  "4",
+      "a trigger begins where the ratio of the averages reaches "
+      "this", NULL, NULL },
+    { "off",      "float",  "1.5",
+      "a trigger ends where the ratio falls below this; positive "
+      "and at most on=", NULL, NULL },
+    { "coin",     "int",    "4",
+      "the stations whose triggers must begin within win= for an "
+      "event; at least 1 and at most the traces. four picks at "
+      "three stations are what hypoloc locates from", NULL, NULL },
+    { "win",      "float",  "2",
+      "the coincidence window, in the unit of axis 1: at least the "
+      "longest moveout of the first arrival across the array; a "
+      "trigger that begins within it of an event's first trigger "
+      "belongs to no other event", NULL, NULL },
+    { "trigout",  "string", NULL,
+      "where to write the triggers of the events, the table "
+      "pickphase reads: double, n1 = 4 (event, station, begin, end "
+      "on axis 1), n2 = triggers", NULL, "out" },
+    { "ratioout", "string", NULL,
+      "where to write the ratio of the short and the long average, "
+      "the input's shape and type; written in full before a refusal", NULL, "out" },
+};
+static const char desc_stalta[] =
+    "The first step of the classic picker\n"
+    "(docs/specs/phase-picking-v1.md): it finds the events that\n"
+    "pickphase then picks. The input is a continuous record, float or\n"
+    "double, time on axis 1 and one trace per station on axis 2, in the\n"
+    "order of the stations of ttfield's stations= table, so that a\n"
+    "trace's index is the station index of the picks hypoloc reads; an\n"
+    "axis beyond 2 with more than one index is refused. Run bandpass\n"
+    "first: the trigger sees whatever band it is given. On each trace\n"
+    "the characteristic function is the square of the samples, and the\n"
+    "short-term and long-term averages are recursive (Allen 1978;\n"
+    "Withers et al. 1998): each sample moves the short one by its\n"
+    "difference from it over the sta= length in samples, and the long\n"
+    "one over the lta= length, both starting at the mean square of the\n"
+    "first lta= of the trace. Their ratio turns a trigger on where it\n"
+    "reaches on= and off where it falls below off=; no trigger begins\n"
+    "within the first lta= of a trace, while the long average settles,\n"
+    "and one still on at the end of the trace ends there. An event is\n"
+    "declared where the triggers of coin= stations or more begin within\n"
+    "win= of the first of them: its window runs from that first trigger\n"
+    "to the latest end of its triggers, and each station enters it with\n"
+    "its first trigger in win=. A trigger that begins within the win= of\n"
+    "an event or before its window ends belongs to no other event, so an\n"
+    "S wave or a coda that begins within either declares no second one;\n"
+    "one that begins after both does, until an association step tells\n"
+    "them apart.\n"
+    "The output is the events, double whatever the input, n1 = 3 (the\n"
+    "start of the window and its end, in the unit of axis 1 on that\n"
+    "axis, and the stations in it), n2 = events: a record a day long at\n"
+    "a few hundred samples a second has times float cannot hold to the\n"
+    "sample. trigout= writes the triggers of the events, the table\n"
+    "pickphase reads, double, n1 = 4 (event, station, the time the\n"
+    "trigger began and the time it ended, on axis 1), n2 = triggers, by\n"
+    "event and then by time. ratioout= writes the ratio itself, the\n"
+    "input's shape and type, and is written in full before a refusal,\n"
+    "so it outlives a run that finds no event. A record with no event\n"
+    "is refused, in one line that says how many stations began a\n"
+    "trigger within win= at most; so is a sample that is nan or inf,\n"
+    "named with its trace and time. One trace is held at a time; the\n"
+    "triggers are held until the end.\n";
+static const char *const usage_stalta[] = {
+    "" GB_CLI_PREFIX "stalta [sta=0.5] [lta=10] [on=4] [off=1.5] [coin=4] [win=2] [trigout=trig.rsf] [ratioout=ratio.rsf] in.rsf events.rsf",
+    "" GB_CLI_PREFIX "stalta sta=0.2 lta=5 coin=6 win=3 trigout=trig.rsf < band.rsf > events.rsf",
+};
+static const gb_input inputs_stalta[] = {
+    { "in.rsf", "one", "float or double",
+      "the continuous record, time on axis 1, one trace per station on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_stalta[] = {
+    { "Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.97 s",
+      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=4 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input+20*sin(2*pi*8*(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/2)\\\n*exp(-(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/0.6)\" |\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 | " GB_CLI_PREFIX "disfil",
+      "0:          6.01         6.97            4", 0,
+      NULL, NULL },
+    { "Noise alone triggers no event",
+      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=4 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 on=6 coin=4 win=1",
+      "stalta: no event: the ratio reached on=6 on no trace", 1,
+      NULL, NULL },
+};
+static const char *const refs_stalta[] = {
+    "Allen, R. V., 1978, Automatic earthquake recognition and timing from single traces: Bulletin of the Seismological Society of America, 68, 1521-1532, doi:10.1785/BSSA0680051521.",
+    "Withers, M., Aster, R., Young, C., Beiriger, J., Harris, M., Moore, S., and Trujillo, J., 1998, A comparison of select trigger algorithms for automated global seismic phase and event detection: Bulletin of the Seismological Society of America, 88, 95-106, doi:10.1785/BSSA0880010095.",
 };
 
 static const gb_param params_stretch[] = {
@@ -7757,6 +7928,12 @@ const gb_tool gb_tools[] = {
       inputs_pickpanel, NP(inputs_pickpanel),
       examples_pickpanel, NP(examples_pickpanel),
       refs_pickpanel, NP(refs_pickpanel), 0, gb_tool_pickpanel, NULL },
+    { "pickphase",  "P onsets by the AIC of each trace around its STA/LTA trigger, written as the picks hypoloc reads.",
+      desc_pickphase, usage_pickphase, NP(usage_pickphase),
+      params_pickphase, NP(params_pickphase),
+      inputs_pickphase, NP(inputs_pickphase),
+      examples_pickphase, NP(examples_pickphase),
+      refs_pickphase, NP(refs_pickphase), 0, gb_tool_pickphase, NULL },
     { "psd",        "The one-sided power spectral density of every trace.",
       desc_psd, usage_psd, NP(usage_psd),
       params_psd, NP(params_psd),
@@ -7883,6 +8060,12 @@ const gb_tool gb_tools[] = {
       inputs_stack, NP(inputs_stack),
       examples_stack, NP(examples_stack),
       refs_stack, NP(refs_stack), 0, gb_tool_stack, NULL },
+    { "stalta",     "Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations.",
+      desc_stalta, usage_stalta, NP(usage_stalta),
+      params_stalta, NP(params_stalta),
+      inputs_stalta, NP(inputs_stalta),
+      examples_stalta, NP(examples_stalta),
+      refs_stalta, NP(refs_stalta), 0, gb_tool_stalta, NULL },
     { "stretch",    "Resample axis 1 onto a stretched coordinate, t^p or log t, and back.",
       desc_stretch, usage_stretch, NP(usage_stretch),
       params_stretch, NP(params_stretch),

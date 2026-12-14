@@ -3634,6 +3634,51 @@ def pickpanel(
     })
 
 
+def pickphase(
+    *,
+    trig=None,
+    method=None,
+    before=None,
+    after=None,
+    unc=None,
+    eventsout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''P onsets by the AIC of each trace around its STA/LTA trigger, written as the picks hypoloc reads. see docs/tools/pickphase.md.'''
+    return _pack('pickphase', {
+        'trig': trig,
+        'method': method,
+        'before': before,
+        'after': after,
+        'unc': unc,
+        'eventsout': eventsout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'trig': 'string',
+        'method': 'enum',
+        'before': 'float',
+        'after': 'float',
+        'unc': 'float',
+        'eventsout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
 def psd(
     *,
     taper=None,
@@ -4793,6 +4838,57 @@ def stack(
         'axis': 'int',
         'op': 'enum',
         'count': 'enum',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
+def stalta(
+    *,
+    sta=None,
+    lta=None,
+    on=None,
+    off=None,
+    coin=None,
+    win=None,
+    trigout=None,
+    ratioout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations. see docs/tools/stalta.md.'''
+    return _pack('stalta', {
+        'sta': sta,
+        'lta': lta,
+        'on': on,
+        'off': off,
+        'coin': coin,
+        'win': win,
+        'trigout': trigout,
+        'ratioout': ratioout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'sta': 'float',
+        'lta': 'float',
+        'on': 'float',
+        'off': 'float',
+        'coin': 'int',
+        'win': 'float',
+        'trigout': 'string',
+        'ratioout': 'string',
         'input': 'string',
         'output': 'string',
         'out': 'string',

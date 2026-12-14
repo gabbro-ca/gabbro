@@ -54,6 +54,7 @@ exclude_docs: |
   specs/chain-tools-v1.md
   specs/source-location-v1.md
   specs/earthquake-location-v1.md
+  specs/phase-picking-v1.md
   specs/ftan-eikonal-v1.md
   specs/crossing-heatmap-v1.md
   specs/panel-ridge-v1.md

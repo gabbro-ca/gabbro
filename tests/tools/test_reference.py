@@ -17066,6 +17066,303 @@ def test_refrhead(build, work):
               and np.array_equal(read_output(om7), np.where(np.isfinite(rm), rm, 0.0)), p.stderr[-300:])
 
 
+## ---- stalta and pickphase: the classic picker (docs/specs/phase-picking-v1.md sect. 6)
+
+def pk_record(rng, onsets, amp, n1, d1, o1=0.0, freq=8.0, tdec=0.6):
+    '''unit gaussian noise on every trace and, from each onset, a decaying
+    sine of peak amp: zero before the onset, so the onset is a sample'''
+    t   = o1 + d1 * np.arange(n1)
+    rec = rng.standard_normal((len(onsets), n1))
+    for s, ons in enumerate(onsets):
+        for t0 in np.atleast_1d(ons):
+            u = np.clip(t - t0, 0.0, None)
+            rec[s] += amp * np.sin(2 * np.pi * freq * u) * np.exp(-u / tdec) * (t >= t0)
+    return rec
+
+
+def pk_axes(n1, d1, n2, o1=0.0):
+    return [rsf.Axis(n1, d1, o1, 'Time', 's'), rsf.Axis(n2, 1.0, 0.0, 'Station', None)]
+
+
+def pk_ratio_ref(x, ns, nl):
+    '''the recursive averages of sect. 3 item 1, a plain loop in float64'''
+    x2  = np.asarray(x, '=f8') ** 2
+    s = l = x2[:min(nl, len(x2))].mean()
+    out = np.empty(len(x2))
+    for i, e in enumerate(x2):
+        s += (e - s) / ns
+        l += (e - l) / nl
+        out[i] = s / l if l > 0 else 0.0
+    return out
+
+
+def pk_aic_ref(w):
+    '''the AIC of every split of w, each variance taken directly: k ln
+    var(w[:k]) + (n - k - 1) ln var(w[k:]), k from 2 to n - 2'''
+    n = len(w)
+    return {k: k * np.log(np.var(w[:k])) + (n - k - 1) * np.log(np.var(w[k:])) for k in range(2, n - 1)}
+
+
+def test_stalta(build, work):
+    rng = np.random.default_rng(20261213)
+    d1, n1 = 0.01, 3000
+
+    ## T1: the ratio of the recursive averages against a plain loop
+    rec = pk_record(rng, [8.0, 12.0, 20.0], 10.0, n1, d1)
+    src = work / 'pk_t1.rsf'
+    write_input(src, rec.astype('=f4'), pk_axes(n1, d1, 3))
+    ratio = work / 'pk_t1_ratio.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=1', f'ratioout={ratio}', src, out=work / 'pk_t1_ev.rsf')
+    check('stalta T1 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(ratio).astype('=f8')
+        ref = np.stack([pk_ratio_ref(rec[s].astype('=f4'), 20, 400) for s in range(3)])
+        check('stalta T1 the ratio is the recursive averages\' of sect. 3 item 1, to float32',
+              got.shape == ref.shape and np.allclose(got, ref, rtol=1e-6, atol=1e-6),
+              f'max diff {np.abs(got - ref).max()}')
+        check('stalta T1 the ratio follows the input\'s type', out_format(ratio) == 'native_float', out_format(ratio))
+
+    ## T2: onsets in noise at three signal to noise ratios, the peak over
+    ## the noise's deviation: one event of the six stations each, every
+    ## trigger begun at or after its onset and within lag[snr] of it
+    ons = 30.0 + np.array([0.0, 0.13, 0.27, 0.41, 0.52, 0.66])
+    lag_tol = {20.0: 0.05, 8.0: 0.1, 5.0: 0.4}
+    for snr in (20.0, 8.0, 5.0):
+        rec = pk_record(rng, ons, snr, 6000, d1, o1=0.0)
+        src = work / f'pk_t2_{int(snr)}.rsf'
+        write_input(src, rec.astype('=f4'), pk_axes(6000, d1, 6))
+        ev, trig = work / f'pk_t2_{int(snr)}_ev.rsf', work / f'pk_t2_{int(snr)}_trig.rsf'
+        p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'on=4', 'off=1.5', 'coin=4', 'win=1',
+                f'trigout={trig}', src, out=ev)
+        check(f'stalta T2 snr {snr:g} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        e = read_output(ev).reshape(-1, 3)
+        t = read_output(trig).reshape(-1, 4)
+        lag = t[:, 2] - ons[t[:, 1].astype(int)]
+        check(f'stalta T2 snr {snr:g} one event of six stations, the tables double',
+              e.shape == (1, 3) and e[0, 2] == 6 and t.shape == (6, 4)
+              and sorted(t[:, 1].astype(int)) == list(range(6))
+              and out_format(ev) == 'native_double' and out_format(trig) == 'native_double', f'{e} {t}')
+        check(f'stalta T2 snr {snr:g} every trigger begins 0 to {lag_tol[snr]:g} s after its onset',
+              bool(((lag >= -1e-9) & (lag <= lag_tol[snr] + 1e-9)).all()), f'lags {lag}')
+        check(f'stalta T2 snr {snr:g} the window starts at the first trigger and ends at the last end',
+              e[0, 0] == t[:, 2].min() and e[0, 1] == t[:, 3].max(), f'{e} {t}')
+
+    ## T3: two events, each with a later arrival on every station 1.5 s
+    ## after the first (an S stand-in), on an axis from o1=90: with win=2
+    ## the later arrivals begin within the win= of their event and declare
+    ## none; with win=1 they begin after every trigger of it has ended and
+    ## declare an event each (sect. 3 item 3)
+    ons2 = [(o, o + 1.5, o + 40.0, o + 41.5) for o in 100.0 + 0.1 * np.arange(5)]
+    rec  = pk_record(rng, ons2, 15.0, 8000, d1, o1=90.0, tdec=0.3)
+    src  = work / 'pk_t3.rsf'
+    write_input(src, rec.astype('=f4'), pk_axes(8000, d1, 5, o1=90.0))
+    ev, trig = work / 'pk_t3_ev.rsf', work / 'pk_t3_trig.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=2', f'trigout={trig}', src, out=ev)
+    check('stalta T3 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        e = read_output(ev).reshape(-1, 3)
+        t = read_output(trig).reshape(-1, 4)
+        check('stalta T3 win=2: two events, the later arrivals declare none, the starts on axis 1 from o1=90',
+              e.shape == (2, 3) and abs(e[0, 0] - 100.0) < 0.1 and abs(e[1, 0] - 140.0) < 0.1
+              and (e[:, 2] == 5).all(), f'{e}')
+        check('stalta T3 win=2: the triggers by event, five each, each at its first arrival',
+              t.shape == (10, 4) and list(t[:, 0].astype(int)) == [0] * 5 + [1] * 5
+              and bool((np.abs(t[:, 2] - np.r_[100.0 + 0.1 * np.arange(5), 140.0 + 0.1 * np.arange(5)])
+                        < 0.1).all()), f'{t}')
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', src, out=ev)
+    if p.returncode == 0:
+        e = read_output(ev).reshape(-1, 3)
+    check('stalta T3 win=1: a later arrival after every trigger of its event has ended declares an event',
+          p.returncode == 0 and e.shape == (4, 3), p.stderr + f'{e}')
+
+    ## T4: too few stations, then the refusals, each in one line
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=6', 'win=1', src, out=work / 'pk_t4.rsf')
+    check('stalta T4 coin= over the traces is refused in one line',
+          p.returncode == 1 and p.stderr == 'stalta: coin=6 is more than the 5 traces of the record\n', p.stderr)
+    rec3 = rec.copy()
+    rec3[3:] = rng.standard_normal((2, 8000))
+    src3 = work / 'pk_t4_three.rsf'
+    write_input(src3, rec3.astype('=f4'), pk_axes(8000, d1, 5, o1=90.0))
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', src3, out=work / 'pk_t4.rsf')
+    check('stalta T4 three stations of coin=4 are no event, and the line says at most three',
+          p.returncode == 1 and 'no event: at most 3 stations began a trigger within win=1, fewer than coin=4'
+          in p.stderr and not (work / 'pk_t4.rsf').exists(), p.stderr)
+    bad = rec.copy()
+    bad[2, 500] = np.nan
+    srcn = work / 'pk_t4_nan.rsf'
+    write_input(srcn, bad.astype('=f4'), pk_axes(8000, d1, 5, o1=90.0))
+    p = run(build, 'stalta', srcn, out=work / 'pk_t4.rsf')
+    check('stalta T4 a nan is refused with its trace and time',
+          p.returncode == 1 and p.stderr == 'stalta: trace 2 holds a sample that is nan or inf, at time 95\n',
+          p.stderr)
+    p = run(build, 'stalta', 'on=2', 'off=3', src, out=work / 'pk_t4.rsf')
+    check('stalta T4 off= above on= is refused',
+          p.returncode == 1 and p.stderr == 'stalta: off=3 must be positive and at most on=2\n', p.stderr)
+
+
+def test_pickphase(build, work):
+    rng = np.random.default_rng(20261214)
+    d1, n1 = 0.01, 6000
+    ons = 30.0 + np.array([0.0, 0.13, 0.27, 0.41, 0.52, 0.66, 0.74, 0.9])
+
+    ## A1: each pick is the least of the AIC of its window, each variance
+    ## taken directly; A2: the picks against the onsets by snr, within
+    ## tol[snr] samples, every station picked at 8 and 20, six of eight
+    ## at least at 5 (sect. 6)
+    tol  = {20.0: 2, 8.0: 4, 5.0: 10}
+    need = {20.0: 8, 8.0: 8, 5.0: 6}
+    for snr in (20.0, 8.0, 5.0):
+        rec = pk_record(rng, ons, snr, n1, d1)
+        src = work / f'pk_a_{int(snr)}.rsf'
+        write_input(src, rec.astype('=f4'), pk_axes(n1, d1, len(ons)))
+        trig, picks, evo = (work / f'pk_a_{int(snr)}_{n}.rsf' for n in ('trig', 'picks', 'ev'))
+        p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig}', src,
+                out=work / 'pk_a_events.rsf')
+        q = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', f'eventsout={evo}', src, out=picks)
+        check(f'pickphase A1 snr {snr:g} runs', p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode or q.returncode:
+            continue
+        t  = read_output(trig).reshape(-1, 4)
+        pk = read_output(picks).reshape(-1, 5).astype('=f8')
+        eo = read_output(evo).reshape(-1, 3)
+        x  = rec.astype('=f4').astype('=f8')
+        ok, worst = True, 0.0
+        for row in pk:
+            s   = int(row[1])
+            on  = t[t[:, 1] == s][0, 2]
+            ion = int(round(on / d1))
+            i0, i1 = max(0, ion - 50), min(n1 - 1, ion + 30)
+            aic = pk_aic_ref(x[s, i0:i1 + 1])
+            k   = int(round((row[3] + eo[0, 1]) / d1)) - i0
+            low = min(aic.values())
+            ok  = ok and k in aic and aic[k] - low <= 1e-9 * abs(low)
+            worst = max(worst, abs(row[3] + eo[0, 1] - ons[s]) / d1)
+        check(f'pickphase A1 snr {snr:g} each pick is the least AIC of its window, taken directly', ok,
+              f'{pk}')
+        check(f'pickphase A2 snr {snr:g} {need[snr]} stations picked or more, within {tol[snr]} samples of '
+              f'their onsets', len(pk) >= need[snr] and worst <= tol[snr] + 1e-6,
+              f'worst {worst} samples, {len(pk)} picks')
+        check(f'pickphase A2 snr {snr:g} the picks table: P, unc= 0.05, the time after the start',
+              (pk[:, 0] == 0).all() and (pk[:, 2] == 0).all() and np.allclose(pk[:, 4], 0.05)
+              and out_format(picks) == 'native_float' and eo[0, 1] == t[:, 2].min(), f'{pk} {eo}')
+
+    ## A3: an event with three triggers is left out, the rest numbered again
+    ## from 0, and eventsout= names each by stalta's index
+    rec = pk_record(rng, [(10.0, 30.0, 50.0)] * 4, 20.0, n1, d1)
+    src = work / 'pk_a3.rsf'
+    write_input(src, rec.astype('=f4'), pk_axes(n1, d1, 4))
+    rows = [(e, s, 10.0 + 20.0 * e + 0.05, 10.0 + 20.0 * e + 1.0) for e in range(3) for s in range(4)
+            if not (e == 1 and s == 3)]
+    trig = work / 'pk_a3_trig.rsf'
+    write_double(trig, np.array(rows, '=f8'), [rsf.Axis(4, 1.0, 0.0, None, None),
+                                               rsf.Axis(len(rows), 1.0, 0.0, None, None)])
+    picks, evo = work / 'pk_a3_picks.rsf', work / 'pk_a3_ev.rsf'
+    p = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', f'eventsout={evo}', src, out=picks)
+    check('pickphase A3 runs, and says one event is left out',
+          p.returncode == 0 and '1 event with fewer than four picks at three stations left out' in p.stderr, p.stderr)
+    if p.returncode == 0:
+        pk = read_output(picks).reshape(-1, 5)
+        eo = read_output(evo).reshape(-1, 3)
+        check('pickphase A3 the events 0 and 2 written as 0 and 1, eight picks',
+              pk.shape == (8, 5) and list(pk[:, 0].astype(int)) == [0] * 4 + [1] * 4
+              and eo.shape == (2, 3) and list(eo[:, 0]) == [0.0, 2.0] and list(eo[:, 2]) == [4.0, 4.0]
+              and np.allclose(eo[:, 1], [10.05, 50.05]), f'{pk} {eo}')
+        check('pickphase A3 each time after its event\'s start, within a sample of the onset',
+              bool(np.abs(pk[:, 3] + 0.05).max() <= 0.0101), f'{pk[:, 3]}')
+
+    ## A4: a double record gives double picks, the same samples
+    srcd = work / 'pk_a4.rsf'
+    write_double(srcd, rec.astype('=f4').astype('=f8'), pk_axes(n1, d1, 4))
+    pd = work / 'pk_a4_picks.rsf'
+    p = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', srcd, out=pd)
+    check('pickphase A4 a double record gives double picks equal to the float run\'s',
+          p.returncode == 0 and out_format(pd) == 'native_double'
+          and np.allclose(read_output(pd).reshape(-1, 5), read_output(picks).reshape(-1, 5), atol=1e-6),
+          p.stderr)
+
+    ## A5: the refusals, each in one line
+    bad = work / 'pk_a5_bad.rsf'
+    write_double(bad, np.array([[0, 7, 10.0, 11.0]] * 4, '=f8'),
+                 [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(4, 1.0, 0.0, None, None)])
+    p = run(build, 'pickphase', f'trig={bad}', src, out=work / 'pk_a5.rsf')
+    check('pickphase A5 a station beyond the traces is refused, named',
+          p.returncode == 1 and p.stderr == 'pickphase: trig= row 0 names station 7, not a trace of the 4 '
+          'of the record\n', p.stderr)
+    p = run(build, 'pickphase', f'trig={src}', src, out=work / 'pk_a5.rsf')
+    check('pickphase A5 a table that is not n1 = 4 is refused',
+          p.returncode == 1 and p.stderr.startswith('pickphase: trig= must be n1 = 4'), p.stderr)
+    p = run(build, 'pickphase', f'trig={trig}', 'before=0.02', src, out=work / 'pk_a5.rsf')
+    check('pickphase A5 a before= under three samples is refused',
+          p.returncode == 1 and 'must each span three samples' in p.stderr, p.stderr)
+
+
+def test_pickphase_hypoloc(build, work):
+    '''E1: the chain end to end. Three events at known places and origin
+    times under the eight stations of eq_located_setup (3000 m/s), each
+    station's record the noise and the onsets the straight rays give,
+    at 250 samples a second; stalta, pickphase, a start at the first
+    station picked, and hypoloc in the fields of ttfield.'''
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('pickphase E1 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    stations = np.array([(150, 150, 0), (1850, 150, 0), (150, 1850, 0), (1850, 1850, 0),
+                         (1000, 100, 0), (100, 1000, 0), (1900, 1000, 0), (1000, 1900, 0)], float)
+    events   = np.array([(1000.0, 1000.0, 600.0), (700.0, 1300.0, 900.0), (1300.0, 800.0, 400.0)])
+    origin   = np.array([10.0, 25.0, 40.0])
+    d1, n1   = 0.004, 13750
+    rng      = np.random.default_rng(20261215)
+    arr      = origin[None, :] + np.linalg.norm(stations[:, None, :] - events[None, :, :], axis=2) / 3000.0
+    rec      = pk_record(rng, list(arr), 20.0, n1, d1, freq=15.0, tdec=0.1)
+    src      = work / 'pk_e1.rsf'
+    write_input(src, rec.astype('=f4'), pk_axes(n1, d1, 8))
+    trig, picks, evo, hypo, out = (work / f'pk_e1_{n}.rsf' for n in ('trig', 'picks', 'ev', 'start', 'loc'))
+    p = run(build, 'stalta', 'sta=0.05', 'lta=2', 'coin=4', 'win=1', f'trigout={trig}', src,
+            out=work / 'pk_e1_events.rsf')
+    q = run(build, 'pickphase', f'trig={trig}', 'before=0.3', 'after=0.15', f'eventsout={evo}', src, out=picks)
+    check('pickphase E1 stalta and pickphase run', p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode or q.returncode:
+        return
+    pk = read_output(picks).reshape(-1, 5).astype('=f8')
+    eo = read_output(evo).reshape(-1, 3)
+    check('pickphase E1 three events, every station picked', eo.shape == (3, 3) and len(pk) == 24, f'{eo}')
+    if eo.shape != (3, 3):
+        return
+    absd = pk[:, 3] + eo[pk[:, 0].astype(int), 1]
+    perr = absd - arr[pk[:, 1].astype(int), pk[:, 0].astype(int)]
+    check('pickphase E1 every pick within two samples (8 ms) of its arrival', bool(np.abs(perr).max() <= 0.0081),
+          f'{perr}')
+    ## the start: the first station picked, at 500 m; the exact arrivals
+    ## from the same starts are the reference run, the error of the fields
+    start = []
+    for e in range(3):
+        rows = pk[pk[:, 0] == e]
+        s    = int(rows[np.argmin(rows[:, 3]), 1])
+        start.append((stations[s, 0], stations[s, 1], 500.0))
+    hyp   = eq_table(work, 'pk_start', start)
+    exact = eq_table(work, 'pk_exact', [(e, s, 0, arr[s, e] - eo[e, 1], 0.05) for e in range(3) for s in range(8)])
+    p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hyp}', picks, out=out)
+    q = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hyp}', exact, out=work / 'pk_e1_exact.rsf')
+    check('pickphase E1 hypoloc locates the picks and the exact arrivals', p.returncode == 0 and q.returncode == 0,
+          p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        h    = read_output(out).reshape(3, 13).astype('=f8')
+        h0   = read_output(work / 'pk_e1_exact.rsf').reshape(3, 13).astype('=f8')
+        lerr = np.linalg.norm(h[:, :3] - events, axis=1)
+        l0   = np.linalg.norm(h0[:, :3] - events, axis=1)
+        oerr = eo[:, 1] + h[:, 3] - origin
+        o0   = eo[:, 1] + h0[:, 3] - origin
+        print(f'pickphase E1: location errors {np.round(lerr, 1)} m from the picks, {np.round(l0, 1)} m from '
+              f'the exact arrivals; origin errors {np.round(1e3 * oerr, 1)} ms and {np.round(1e3 * o0, 1)} ms; '
+              f'picks within {1e3 * np.abs(perr).max():.1f} ms', file=sys.stderr)
+        check('pickphase E1 the exact arrivals locate every event within 10 m and 3 ms, the fields\' error',
+              bool(l0.max() < 10.0 and np.abs(o0).max() < 0.003), f'{l0} {o0}')
+        check('pickphase E1 the picks locate every event within 60 m, converged, the origin within 15 ms',
+              bool(lerr.max() < 60.0 and (h[:, 8] == 1).all() and np.abs(oerr).max() < 0.015),
+              f'{lerr} {h[:, 8]} {oerr}')
+
 def select(only):
     '''
     Keep the test functions --only names and make the rest do nothing,
@@ -17265,6 +17562,9 @@ def main():
         test_ddreloc_clusters(build, work)
         test_locboot(build, work)
         test_locpairs(build, work)
+        test_stalta(build, work)
+        test_pickphase(build, work)
+        test_pickphase_hypoloc(build, work)
         test_pipeline(build, work)
 
     if args.only:

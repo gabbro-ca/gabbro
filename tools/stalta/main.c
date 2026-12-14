@@ -1,0 +1,439 @@
+/* the stalta tool: Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, December 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ */
+/* docs/specs/phase-picking-v1.md sect. 3. Each trace is read, its
+ * recursive averages run and its triggers kept; the triggers of every
+ * trace are then sorted by the time they began and swept once for the
+ * coincidences that declare the events. */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include <unistd.h>
+
+#include "fmt.h"
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbreal.h"
+#include "gbutil.h"
+#include "tools.h"
+
+#define PROG "stalta"
+
+typedef struct {
+    int    sta;             /* the trace, the station index */
+    double on;              /* time the ratio reached on=, on axis 1 */
+    double off;             /* time it fell below off= */
+} trig_t;
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, PROG ": %s\n", msg);
+    return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+static double now_s(void)
+{
+    struct timespec ts;
+
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + 1e-9 * (double)ts.tv_nsec;
+}
+
+/* the traces done: a line each under verbose=, one updating line when
+ * stderr is a terminal, nothing otherwise (arraybeam's rule) */
+static void progress(int mode, int64_t done, int64_t total, double t0)
+{
+    double now, left;
+
+    if (mode == 0) return;
+    now  = now_s();
+    left = done > 0 ? (now - t0) * (double)(total - done) / (double)done : 0.0;
+    fprintf(stderr, "%s" PROG ": %lld of %lld traces, %.0f s elapsed, about %.0f s left%s%s",
+            mode == 2 ? "\r" : "", (long long)done, (long long)total, now - t0, left,
+            mode == 2 ? "      " : "", (mode == 2 && done < total) ? "" : "\n");
+    fflush(stderr);
+}
+
+/* one more trigger on the growing list; -1 when memory runs out */
+static int push_trig(trig_t **list, size_t *n, size_t *cap, int sta, double on, double off)
+{
+    if (*n == *cap) {
+        size_t  nc  = *cap ? 2 * *cap : 256;
+        trig_t *grw = realloc(*list, nc * sizeof *grw);
+
+        if (grw == NULL) return -1;
+        *list = grw;
+        *cap  = nc;
+    }
+    (*list)[*n].sta = sta;
+    (*list)[*n].on  = on;
+    (*list)[*n].off = off;
+    (*n)++;
+    return 0;
+}
+
+/* the ratio of the recursive averages of x (n samples) into r, and the
+ * triggers of the trace appended to the list (sect. 3 items 1 and 2) */
+static int trace_triggers(const double *x, int n, int ns, int nl, double on, double off,
+                          double o1, double d1, int sta, double *r,
+                          trig_t **list, size_t *nlist, size_t *cap)
+{
+    double s, l, ms = 0.0, t_on = 0.0;
+    int    i, live = 0, nwarm = nl < n ? nl : n;
+
+    for (i = 0; i < nwarm; i++) ms += x[i] * x[i];
+    ms /= (double)nwarm;
+    s = ms;
+    l = ms;
+    for (i = 0; i < n; i++) {
+        double e = x[i] * x[i];
+
+        s += (e - s) / (double)ns;
+        l += (e - l) / (double)nl;
+        r[i] = l > 0.0 ? s / l : 0.0;
+        if (i < nl) continue;
+        if (!live && r[i] >= on) {
+            live = 1;
+            t_on = gb_snap(o1 + (double)i * d1);
+        } else if (live && r[i] < off) {
+            live = 0;
+            if (push_trig(list, nlist, cap, sta, t_on, gb_snap(o1 + (double)i * d1)) != 0)
+                return -1;
+        }
+    }
+    if (live && push_trig(list, nlist, cap, sta, t_on, gb_snap(o1 + (double)(n - 1) * d1)) != 0)
+        return -1;
+    return 0;
+}
+
+static int by_on(const void *pa, const void *pb)
+{
+    const trig_t *p = pa, *q = pb;
+
+    if (p->on < q->on) return -1;
+    if (p->on > q->on) return 1;
+    return (p->sta > q->sta) - (p->sta < q->sta);
+}
+
+/* a double table of n1 columns and n2 rows, axes without label */
+static gb_file *open_table(const gb_args *a, const char *path, int named, int n1, int n2,
+                           const char *cols, gb_error *e)
+{
+    gb_axis  ax = { 0, 1.0, 0.0, NULL, NULL };
+    gb_error scratch;
+    gb_file *f  = named ? gb_open_write(path, e) : gbcli_open_output(a, 1, e);
+
+    if (f == NULL) return NULL;
+    ax.n = n1;
+    if (gbcli_stamp(f, gb_tool_find(PROG), a, 1, e) == 0 &&
+        gb_format_set(f, GB_NATIVE_DOUBLE, e) == 0 &&
+        gb_axis_set(f, 1, ax, e) == 0) {
+        ax.n = n2;
+        if (gb_axis_set(f, 2, ax, e) == 0 && gb_put_string(f, PROG "_columns", cols, e) == 0)
+            return f;
+    }
+    gb_error_clear(&scratch);
+    gb_discard(f);
+    gb_close(f, &scratch);
+    return NULL;
+}
+
+int gb_tool_stalta(int argc, char **argv)
+{
+    gb_args     a;
+    gb_error    e;
+    gb_file    *in = NULL, *out = NULL, *tf = NULL, *rf = NULL;
+    double     *x = NULL, *r = NULL, *evt = NULL, *trt = NULL;
+    trig_t     *list = NULL;
+    size_t      nlist = 0, cap = 0, i, j, nmem = 0;
+    size_t     *mem = NULL;
+    int        *mev = NULL;
+    char       *seen = NULL;
+    const char *tpath = NULL, *rpath = NULL;
+    char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+    gb_axis     ax1;
+    double      sta, lta, on, off, win, t0;
+    int64_t     ntr = 1, tr, k64;
+    int         n1, ns, nl, coin, nd, k, mode, nev = 0, most = 0;
+    int         rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find(PROG), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail(PROG, &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find(PROG));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf(PROG " %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find(PROG), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    sta  = gbcli_float(&a, "sta", 0.5);
+    lta  = gbcli_float(&a, "lta", 10.0);
+    on   = gbcli_float(&a, "on", 4.0);
+    off  = gbcli_float(&a, "off", 1.5);
+    win  = gbcli_float(&a, "win", 2.0);
+    coin = gbcli_int  (&a, "coin", 4);
+    if (!isfinite(sta) || !isfinite(lta) || !isfinite(on) || !isfinite(off) || !isfinite(win)) {
+        rc = fail_msg("sta=, lta=, on=, off= and win= must be finite");
+        goto done;
+    }
+    if (!(off > 0.0) || off > on) {
+        fprintf(stderr, PROG ": off=%s must be positive and at most on=%s\n", num(b1, off),
+                num(b2, on));
+        rc = 1;
+        goto done;
+    }
+    if (win < 0.0) {
+        fprintf(stderr, PROG ": win=%s must not be negative\n", num(b1, win));
+        rc = 1;
+        goto done;
+    }
+    if (coin < 1) {
+        fprintf(stderr, PROG ": coin=%d must be at least 1\n", coin);
+        rc = 1;
+        goto done;
+    }
+    if (gbcli_output_named(&a, "trigout", &tpath, &e) != 0 ||
+        gbcli_output_named(&a, "ratioout", &rpath, &e) != 0) {
+        rc = gbcli_fail(PROG, &e);
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type(PROG, in, NULL, GB_REAL_TAKES);
+        goto done;
+    }
+    nd  = gb_ndim(in);
+    ax1 = gb_axis_get(in, 1);
+    n1  = ax1.n;
+    for (k = 3; k <= nd; k++)
+        if (gb_axis_get(in, k).n > 1) {
+            fprintf(stderr, PROG ": axis %d has %d indices; the record is time on axis 1 and "
+                    "one trace per station on axis 2, nothing beyond\n", k, gb_axis_get(in, k).n);
+            rc = 1;
+            goto done;
+        }
+    if (nd >= 2) ntr = gb_axis_get(in, 2).n;
+    if (!(ax1.d > 0.0)) {
+        fprintf(stderr, PROG ": d1=%s must be positive, the sampling of the record\n",
+                num(b1, ax1.d));
+        rc = 1;
+        goto done;
+    }
+    if (!(sta >= ax1.d)) {
+        fprintf(stderr, PROG ": sta=%s is shorter than one sample of %s\n", num(b1, sta),
+                num(b2, ax1.d));
+        rc = 1;
+        goto done;
+    }
+    if (!(lta > sta)) {
+        fprintf(stderr, PROG ": lta=%s must be longer than sta=%s\n", num(b1, lta),
+                num(b2, sta));
+        rc = 1;
+        goto done;
+    }
+    if (!(lta / ax1.d < (double)n1)) {
+        fprintf(stderr, PROG ": lta=%s is not shorter than the record, %d samples of %s\n",
+                num(b1, lta), n1, num(b2, ax1.d));
+        rc = 1;
+        goto done;
+    }
+    ns = (int)lround(sta / ax1.d);
+    nl = (int)lround(lta / ax1.d);
+    if (nl <= ns) {
+        fprintf(stderr, PROG ": lta=%s must be longer than sta=%s\n", num(b1, lta),
+                num(b2, sta));
+        rc = 1;
+        goto done;
+    }
+    if ((int64_t)coin > ntr) {
+        fprintf(stderr, PROG ": coin=%d is more than the %lld traces of the record\n", coin,
+                (long long)ntr);
+        rc = 1;
+        goto done;
+    }
+
+    x = malloc((size_t)n1 * sizeof *x);
+    r = malloc((size_t)n1 * sizeof *r);
+    if (x == NULL || r == NULL) { rc = fail_msg("out of memory"); goto done; }
+
+    /* the ratio is a diagnostic: written as the traces are read, and
+     * kept when the run then finds no event */
+    if (rpath != NULL) {
+        rf = gb_open_write(rpath, &e);
+        if (rf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+        if (gbcli_stamp(rf, gb_tool_find(PROG), &a, 1, &e) != 0 || gb_copy_meta(in, rf, &e) != 0) {
+            rc = gbcli_fail(PROG, &e);
+            goto done;
+        }
+    }
+
+    mode = a.verbose ? 1 : (isatty(2) ? 2 : 0);
+    t0   = now_s();
+    progress(mode, 0, ntr, t0);
+    for (tr = 0; tr < ntr; tr++) {
+        ssize_t got = gb_read_reals(in, x, (size_t)n1, &e);
+
+        if (got < 0) { rc = gbcli_fail(PROG, &e); goto done; }
+        if (got < (ssize_t)n1) { rc = fail_msg("the input ended early"); goto done; }
+        for (k = 0; k < n1; k++)
+            if (!isfinite(x[k])) {
+                fprintf(stderr, PROG ": trace %lld holds a sample that is nan or inf, at time %s\n",
+                        (long long)tr, num(b1, ax1.o + (double)k * ax1.d));
+                rc = 1;
+                goto done;
+            }
+        if (trace_triggers(x, n1, ns, nl, on, off, ax1.o, ax1.d, (int)tr, r, &list, &nlist,
+                           &cap) != 0) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+        if (rf != NULL && gb_write_reals(rf, r, (size_t)n1, &e) < 0) {
+            rc = gbcli_fail(PROG, &e);
+            goto done;
+        }
+        if (mode == 1 || (tr + 1) % 64 == 0 || tr + 1 == ntr) progress(mode, tr + 1, ntr, t0);
+    }
+    if (rf != NULL) {
+        int c = gb_close(rf, &e);
+
+        rf = NULL;
+        if (c != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    }
+
+    /* ---- the coincidences (sect. 3 item 3) ---- */
+    if (nlist > 0) qsort(list, nlist, sizeof *list, by_on);
+    seen = calloc((size_t)ntr, 1);
+    mem  = malloc((nlist ? nlist : 1) * sizeof *mem);
+    mev  = malloc((nlist ? nlist : 1) * sizeof *mev);
+    evt  = malloc(3 * (nlist ? nlist : 1) * sizeof *evt);
+    if (seen == NULL || mem == NULL || mev == NULL || evt == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+    i = 0;
+    while (i < nlist) {
+        double first = list[i].on, last = first + win, end = -HUGE_VAL;
+        int    cnt   = 0;
+
+        for (j = i; j < nlist && list[j].on <= last; j++)
+            if (!seen[list[j].sta]) {
+                seen[list[j].sta] = 1;
+                cnt++;
+            }
+        for (j = i; j < nlist && list[j].on <= last; j++) seen[list[j].sta] = 0;
+        if (cnt > most) most = cnt;
+        if (cnt < coin) {
+            i++;
+            continue;
+        }
+        for (j = i; j < nlist && list[j].on <= last; j++)
+            if (!seen[list[j].sta]) {
+                seen[list[j].sta] = 1;
+                mem[nmem] = j;
+                mev[nmem] = nev;
+                nmem++;
+                if (list[j].off > end) end = list[j].off;
+            }
+        for (j = i; j < nlist && list[j].on <= last; j++) seen[list[j].sta] = 0;
+        evt[3 * (size_t)nev]     = first;
+        evt[3 * (size_t)nev + 1] = end;
+        evt[3 * (size_t)nev + 2] = (double)cnt;
+        nev++;
+        if (end < last) end = last;
+        while (i < nlist && list[i].on <= end) i++;
+    }
+    if (nlist == 0) {
+        fprintf(stderr, PROG ": no event: the ratio reached on=%s on no trace\n", num(b1, on));
+        rc = 1;
+        goto done;
+    }
+    if (nev == 0) {
+        fprintf(stderr, PROG ": no event: at most %d stations began a trigger within win=%s, "
+                "fewer than coin=%d\n", most, num(b1, win), coin);
+        rc = 1;
+        goto done;
+    }
+
+    out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", &e);
+    if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (gb_write_doubles(out, evt, 3 * (size_t)nev, &e) < 0) {
+        rc = gbcli_fail(PROG, &e);
+        goto done;
+    }
+    if (tpath != NULL) {
+        trt = malloc(4 * nmem * sizeof *trt);
+        if (trt == NULL) { rc = fail_msg("out of memory"); goto done; }
+        for (k64 = 0; k64 < (int64_t)nmem; k64++) {
+            const trig_t *t = &list[mem[k64]];
+
+            trt[4 * k64]     = (double)mev[k64];
+            trt[4 * k64 + 1] = (double)t->sta;
+            trt[4 * k64 + 2] = t->on;
+            trt[4 * k64 + 3] = t->off;
+        }
+        tf = open_table(&a, tpath, 1, 4, (int)nmem, "event,station,on,off", &e);
+        if (tf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+        if (gb_write_doubles(tf, trt, 4 * nmem, &e) < 0) {
+            rc = gbcli_fail(PROG, &e);
+            goto done;
+        }
+    }
+    fprintf(stderr, PROG ": %lld traces, %zu triggers, %d event%s of %d stations or more within "
+            "win=%s (%zu triggers in them), %.1f s\n", (long long)ntr, nlist, nev,
+            nev == 1 ? "" : "s", coin, num(b1, win), nmem, now_s() - t0);
+
+done:
+    free(x);
+    free(r);
+    free(evt);
+    free(trt);
+    free(list);
+    free(mem);
+    free(mev);
+    free(seen);
+    gb_close(in, &e);
+    if (rc != 0) {
+        gb_discard(out);
+        gb_discard(tf);
+        gb_discard(rf);
+    }
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail(PROG, &e);
+    if (gb_close(tf, &e) != 0 && rc == 0) rc = gbcli_fail(PROG, &e);
+    if (gb_close(rf, &e) != 0 && rc == 0) rc = gbcli_fail(PROG, &e);
+    gbcli_free(&a);
+    return rc;
+}
