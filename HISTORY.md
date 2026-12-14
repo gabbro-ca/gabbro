@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9f6aab5f` (2026-12-13) pwsmooth: a read the walk takes past the first or last sample is dropped and the weights renormalize (closes #476)
 - `587f5f29` (2026-12-13) dip: box sums add only their own samples, and a residual that reads a sample that is not finite is left out of its boxes (closes #475)
 - `bf4d7938` (2026-12-13) pwd, pwsmooth, dip: a slope past n1-1 samples per trace is refused, and dip's cap never passes it (closes #478)
 - `e203f233` (2026-12-13) pwd, pwsmooth: a dip= is refused unless n, d and o match the input's on every axis (closes #477)
