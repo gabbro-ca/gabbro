@@ -160,9 +160,18 @@ static int by_on(const void *pa, const void *pb)
     return (p->sta > q->sta) - (p->sta < q->sta);
 }
 
-/* a double table of n1 columns and n2 rows, axes without label */
+static int by_sample(const void *pa, const void *pb)
+{
+    int64_t p = *(const int64_t *)pa, q = *(const int64_t *)pb;
+
+    return (p > q) - (p < q);
+}
+
+/* a double table of n1 columns and n2 rows, axes without label, with
+ * the record's epoch1 as record_epoch1 when it has one: a key bound to
+ * no axis, since axis 1 of a table is its columns (sect. 2) */
 static gb_file *open_table(const gb_args *a, const char *path, int named, int n1, int n2,
-                           const char *cols, gb_error *e)
+                           const char *cols, const char *epoch, gb_error *e)
 {
     gb_axis  ax = { 0, 1.0, 0.0, NULL, NULL };
     gb_error scratch;
@@ -174,7 +183,8 @@ static gb_file *open_table(const gb_args *a, const char *path, int named, int n1
         gb_format_set(f, GB_NATIVE_DOUBLE, e) == 0 &&
         gb_axis_set(f, 1, ax, e) == 0) {
         ax.n = n2;
-        if (gb_axis_set(f, 2, ax, e) == 0 && gb_put_string(f, PROG "_columns", cols, e) == 0)
+        if (gb_axis_set(f, 2, ax, e) == 0 && gb_put_string(f, PROG "_columns", cols, e) == 0 &&
+            (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0))
             return f;
     }
     gb_error_clear(&scratch);
@@ -192,9 +202,10 @@ int gb_tool_stalta(int argc, char **argv)
     trig_t     *list = NULL;
     size_t      nlist = 0, cap = 0, i, j, nmem = 0;
     size_t     *mem = NULL;
+    int64_t    *offs = NULL;
     int        *mev = NULL;
     char       *seen = NULL;
-    const char *tpath = NULL, *rpath = NULL;
+    const char *tpath = NULL, *rpath = NULL, *epoch = NULL;
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
     gb_axis     ax1;
     double      sta, lta, on, off, win, wq, t0;
@@ -262,6 +273,7 @@ int gb_tool_stalta(int argc, char **argv)
         rc = gb_refuse_type(PROG, in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    if (!gb_get_string(in, "epoch1", &epoch)) epoch = NULL;
     nd  = gb_ndim(in);
     ax1 = gb_axis_get(in, 1);
     n1  = ax1.n;
@@ -302,6 +314,13 @@ int gb_tool_stalta(int argc, char **argv)
     if (nl <= ns) {
         fprintf(stderr, PROG ": lta=%s must be longer than sta=%s\n", num(b1, lta),
                 num(b2, sta));
+        rc = 1;
+        goto done;
+    }
+    if (nl >= n1) {
+        fprintf(stderr, PROG ": lta=%s rounds to %d samples of %s, the whole record, and no "
+                "trigger begins within lta= of the start of a trace\n", num(b1, lta), nl,
+                num(b2, ax1.d));
         rc = 1;
         goto done;
     }
@@ -366,7 +385,8 @@ int gb_tool_stalta(int argc, char **argv)
     mem  = malloc((nlist ? nlist : 1) * sizeof *mem);
     mev  = malloc((nlist ? nlist : 1) * sizeof *mev);
     evt  = malloc(3 * (nlist ? nlist : 1) * sizeof *evt);
-    if (seen == NULL || mem == NULL || mev == NULL || evt == NULL) {
+    offs = malloc((size_t)ntr * sizeof *offs);
+    if (seen == NULL || mem == NULL || mev == NULL || evt == NULL || offs == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -377,8 +397,9 @@ int gb_tool_stalta(int argc, char **argv)
     nwin = wq >= (double)n1 ? (int64_t)n1 : (int64_t)floor(wq + 1e-6);
     i    = 0;
     while (i < nlist) {
-        int64_t first = list[i].ion, last = first + nwin, end = -1;
-        int     cnt   = 0;
+        int64_t first = list[i].ion, last = first + nwin, end, lead = first;
+        size_t  m0    = nmem;
+        int     cnt   = 0, q;
 
         for (j = i; j < nlist && list[j].ion <= last; j++)
             if (!seen[list[j].sta]) {
@@ -394,12 +415,27 @@ int gb_tool_stalta(int argc, char **argv)
         for (j = i; j < nlist && list[j].ion <= last; j++)
             if (!seen[list[j].sta]) {
                 seen[list[j].sta] = 1;
+                offs[nmem - m0] = list[j].ioff;
                 mem[nmem] = j;
                 mev[nmem] = nev;
                 nmem++;
-                if (list[j].ioff > end) end = list[j].ioff;
+                if (list[j].ion > lead) lead = list[j].ion;
             }
         for (j = i; j < nlist && list[j].ion <= last; j++) seen[list[j].sta] = 0;
+        /* the window ends where fewer than coin= of its stations remain
+         * triggered, at the coin-th latest end, and not before the last
+         * of them begins; a trigger that outlasts it is cut there */
+        qsort(offs, (size_t)cnt, sizeof *offs, by_sample);
+        end = offs[cnt - coin];
+        if (end < lead) end = lead;
+        for (q = 0; q < cnt; q++) {
+            trig_t *t = &list[mem[m0 + (size_t)q]];
+
+            if (t->ioff > end) {
+                t->ioff = end;
+                t->off  = gb_snap(ax1.o + (double)end * ax1.d);
+            }
+        }
         evt[3 * (size_t)nev]     = list[i].on;
         evt[3 * (size_t)nev + 1] = gb_snap(ax1.o + (double)end * ax1.d);
         evt[3 * (size_t)nev + 2] = (double)cnt;
@@ -413,13 +449,13 @@ int gb_tool_stalta(int argc, char **argv)
         goto done;
     }
     if (nev == 0) {
-        fprintf(stderr, PROG ": no event: at most %d stations began a trigger within win=%s, "
-                "fewer than coin=%d\n", most, num(b1, win), coin);
+        fprintf(stderr, PROG ": no event: at most %d station%s began a trigger within win=%s, "
+                "fewer than coin=%d\n", most, most == 1 ? "" : "s", num(b1, win), coin);
         rc = 1;
         goto done;
     }
 
-    out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", &e);
+    out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", epoch, &e);
     if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     if (gb_write_doubles(out, evt, 3 * (size_t)nev, &e) < 0) {
         rc = gbcli_fail(PROG, &e);
@@ -436,16 +472,16 @@ int gb_tool_stalta(int argc, char **argv)
             trt[4 * k64 + 2] = t->on;
             trt[4 * k64 + 3] = t->off;
         }
-        tf = open_table(&a, tpath, 1, 4, (int)nmem, "event,station,on,off", &e);
+        tf = open_table(&a, tpath, 1, 4, (int)nmem, "event,station,on,off", epoch, &e);
         if (tf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
         if (gb_write_doubles(tf, trt, 4 * nmem, &e) < 0) {
             rc = gbcli_fail(PROG, &e);
             goto done;
         }
     }
-    fprintf(stderr, PROG ": %lld traces, %zu triggers, %d event%s of %d stations or more within "
+    fprintf(stderr, PROG ": %lld traces, %zu triggers, %d event%s of %d station%s or more within "
             "win=%s (%zu triggers in them), %.1f s\n", (long long)ntr, nlist, nev,
-            nev == 1 ? "" : "s", coin, num(b1, win), nmem, now_s() - t0);
+            nev == 1 ? "" : "s", coin, coin == 1 ? "" : "s", num(b1, win), nmem, now_s() - t0);
 
 done:
     free(x);
@@ -455,6 +491,7 @@ done:
     free(list);
     free(mem);
     free(mev);
+    free(offs);
     free(seen);
     gb_close(in, &e);
     if (rc != 0) {

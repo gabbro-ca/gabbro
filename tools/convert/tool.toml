@@ -59,7 +59,9 @@ per channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis
 UTC time of the first sample. A channel's records are joined only
 where each starts within half a sample of the end of the one
 before: a gap or an overlap is refused in one sentence that names
-it, and so are channels that differ in interval, first sample or
+it, and so are a channel whose record times stray more than one
+sample from the grid of its first sample, naming the first record
+that far off, and channels that differ in interval, first sample or
 length; channel= picks the ones to convert. Integers stay
 integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.
 """
@@ -79,6 +81,24 @@ name   = "line.sgy"
 count  = "one"
 format = "any"
 doc    = "the file to convert, in the from= format; a named seekable file, never a pipe"
+
+[[input]]
+name   = "hdr=hdr.rsf"
+count  = "one or none"
+format = "int"
+doc    = "writing segy or su: the trace header table read, 92 rows on axis 1 and a column per trace, as a read writes it (a zarr store when the cube is one); unset, a minimal one is built. reading segy or su, hdr= names the table written instead"
+
+[[input]]
+name   = "text=text.txt"
+count  = "one or none"
+format = "ascii text"
+doc    = "writing segy: the 3,200-byte textual header read, as ascii text; unset, a fresh one is written. reading segy, text= names the dump of the header written instead"
+
+[[input]]
+name   = "xtext=xtext.txt"
+count  = "one or none"
+format = "ascii text"
+doc    = "writing segy: the extended textual records read, 40 lines each; unset, none are written. reading segy, xtext= names the dump of the records written instead"
 
 [[example]]
 title   = "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact"
@@ -134,17 +154,17 @@ doc  = "the output format: rsf, segy, su, or zarr"
 [[param]]
 name = "hdr"
 type = "string"
-doc  = "the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it"
+doc  = "the trace header table: written when reading segy or su (or none to drop the headers, stated), read when writing either, as its row among the inputs says"
 
 [[param]]
 name = "text"
 type = "string"
-doc  = "the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing"
+doc  = "the 3,200-byte textual header as ascii text: written when reading segy (a dump), read when writing it, as its row among the inputs says"
 
 [[param]]
 name = "xtext"
 type = "string"
-doc  = "the extended textual records, 40 lines each: a dump destination when reading, a source when writing"
+doc  = "the extended textual records, 40 lines each: written when reading segy (a dump), read when writing it, as its row among the inputs says"
 
 [[param]]
 name = "bin"

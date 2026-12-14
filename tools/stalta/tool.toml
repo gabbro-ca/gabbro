@@ -42,8 +42,12 @@ last sample, and no trigger begins within lta= after it. An event is
 declared where the triggers of coin= stations or more begin within
 win= of the first of them, counted in whole samples (k samples after
 it are within when k d1 is win= or less): its window runs from that first trigger
-to the latest end of its triggers, and each station enters it with
-its first trigger in win=. A trigger that begins within the win= of
+to where fewer than coin= of its stations remain triggered, the
+coin=-th latest end of their triggers and not before the last of
+them begins, and each station enters it with its first trigger in
+win=. A trigger that outlasts the window is cut at its end, so one
+station's long trigger, a noise burst or a coda, does not hide a
+later event at the others. A trigger that begins within the win= of
 an event or before its window ends belongs to no other event, so an
 S wave or a coda that begins within either declares no second one;
 one that begins after both does, until an association step tells
@@ -54,11 +58,14 @@ axis, and the stations in it), n2 = events: a record a day long at
 a few hundred samples a second has times float cannot hold to the
 sample. trigout= writes the triggers of the events, the table
 pickphase reads, double, n1 = 4 (event, station, the time the
-trigger began and the time it ended, on axis 1), n2 = triggers, by
-event and then by time. ratioout= writes the ratio itself, the
-input's shape and type, and is written in full before a refusal,
-so it outlives a run that finds no event. A record with no event
-is refused, in one line that says how many stations began a
+trigger began and the time it ended or its window did, on axis 1),
+n2 = triggers, by event and then by time. A record that binds epoch1,
+the UTC time of the zero of its axis 1 ({gb}convert from=mseed writes
+it), gives both tables its value as record_epoch1, a key bound to no
+axis: a time of the tables is that instant plus the time. ratioout=
+writes the ratio itself, the input's shape and type, and is written
+in full before a refusal, so it outlives a run that finds no event.
+A record with no event is refused, in one line that says how many stations began a
 trigger within win= at most; so is a sample that is nan or inf,
 named with its trace and time. One trace is held at a time; the
 triggers are held until the end.
@@ -76,13 +83,13 @@ format = "float or double"
 doc    = "the continuous record, time on axis 1, one trace per station on axis 2; stdin when no file is named"
 
 [[example]]
-title   = "Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.97 s"
+title   = "Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.69 s, where the first of the four triggers ends"
 cmd     = '''
 {gb}spike n1=1200 d1=0.01 n2=4 d2=1 mag=0 | {gb}noise seed=3 var=1 |
 {gb}math result="input+20*sin(2*pi*8*(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/2)\
 *exp(-(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/0.6)" |
 {gb}stalta sta=0.2 lta=3 coin=4 win=1 | {gb}disfil'''
-expect  = "0:          6.01         6.97            4"
+expect  = "0:          6.01         6.69            4"
 
 [[example]]
 title   = "Noise alone triggers no event"
@@ -102,7 +109,7 @@ doc     = "the length of the short-term average, in the unit of axis 1; at least
 name    = "lta"
 type    = "float"
 default = "10"
-doc     = "the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record"
+doc     = "the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record, also once rounded to whole samples"
 
 [[param]]
 name    = "on"
@@ -132,7 +139,7 @@ doc     = "the coincidence window, in the unit of axis 1: at least the longest m
 name = "trigout"
 type = "string"
 file = "out"
-doc  = "where to write the triggers of the events, the table pickphase reads: double, n1 = 4 (event, station, begin, end on axis 1), n2 = triggers"
+doc  = "where to write the triggers of the events, the table pickphase reads: double, n1 = 4 (event, station, begin, end on axis 1, an end cut at the end of the event's window), n2 = triggers"
 
 [[param]]
 name = "ratioout"

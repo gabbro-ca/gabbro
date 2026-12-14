@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -19,6 +19,15 @@
 #include "gbutil.h"
 #include "tools.h"
 
+/* row k of n goes to k + rot, wrapped; ctx holds n and rot. */
+static int rot_row(int i, int k, const void *ctx)
+{
+    const int *c = ctx;
+
+    (void)i;
+    return k <= c[0] ? (k - 1 + c[1]) % c[0] + 1 : 0;
+}
+
 int gb_tool_rotate(int argc, char **argv)
 {
     gb_args        a;
@@ -29,6 +38,7 @@ int gb_tool_rotate(int argc, char **argv)
     unsigned char *dst = NULL;
     int            n[GB_MAX_DIM + 1];
     int            rot[GB_MAX_DIM + 1];
+    int            rmap[2];
     int            nd, ax, ascii;
     size_t         esize;
     int64_t        total, t;
@@ -134,7 +144,12 @@ int gb_tool_rotate(int argc, char **argv)
         rc = gbcli_fail("rotate", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    /* the names key1..keyN of a header table follow their rows when
+     * axis 1 rotates (issue #483). */
+    rmap[0] = n[1];
+    rmap[1] = rot[1];
+    if ((rot[1] != 0 ? gb_copy_meta_rows(&in, 1, out, rot_row, rmap, &e)
+                     : gb_copy_meta(in, out, &e)) != 0) {
         rc = gbcli_fail("rotate", &e);
         goto done;
     }

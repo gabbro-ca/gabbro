@@ -376,18 +376,40 @@ def joins(tmp):
           'jitter: not joined')
 
     ## each record 0.4 ms late on the one before: every one joins, and
-    ## the series strays 30 times that from the grid, which is said
-    f = tmp / 'drift.mseed'
-    f.write_bytes(b''.join(
+    ## the series strays 29 times that from the grid. up to one sample
+    ## (2 ms) it is said in a line and written; past it, from the
+    ## seventh record (byte 3072, 2.4 ms off), the conversion is refused
+    drift = lambda nrec: b''.join(
         rec2(x[10 * k:10 * k + 10], seq=k + 1, t=T0 + datetime.timedelta(
-            seconds=0.02 * k, microseconds=400 * k)) for k in range(30)))
+            seconds=0.02 * k, microseconds=400 * k)) for k in range(nrec))
+    f = tmp / 'drift.mseed'
+    f.write_bytes(drift(30))
     got = mseed.read(f)
-    check(len(got) == 1 and abs(got[0].drift - 0.0116) < 1e-9,
-          f'drift: {[(g.start, g.drift) for g in got]}')
+    check(len(got) == 1 and abs(got[0].drift - 0.0116) < 1e-9
+          and got[0].stray[:2] == (3072, mseed._epoch_ns(2026, 337, 18, 0, 0)
+                                   + 122400000)
+          and abs(got[0].stray[2] - 0.0024) < 1e-12,
+          f'drift: {[(g.start, g.drift, g.stray) for g in got]}')
     rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'drift.rsf'),
                   'pack=y')
-    check(rc == 0 and 'stray from the grid of its first sample by up to '
-          '0.0116 s (5.8 samples)' in err, f'drift line: rc={rc} {err!r}')
+    check(rc == 1 and err == f'convert: {f}: the record times of '
+          'XX.N01.00.HHZ stray from the grid of its first sample by more '
+          'than one sample, first by 0.0024 s (1.2 samples) at the record '
+          'at byte 3072 that starts at 2026-12-03T18:00:00.122400000Z; '
+          'written on that grid, which epoch1 and d1 state, its samples '
+          'would be off their times by more than a sample, so the '
+          'conversion is refused\n' and not (tmp / 'drift.rsf').exists(),
+          f'drift refusal: rc={rc} {err!r}')
+    for nrec, line in ((5, 'by up to 0.0016 s (0.8 samples)'),
+                       (6, 'by up to 0.002 s')):
+        f = tmp / f'drift{nrec}.mseed'
+        f.write_bytes(drift(nrec))
+        got = mseed.read(f)
+        rc, err = run('from=mseed', 'to=rsf', str(f),
+                      str(tmp / f'drift{nrec}.rsf'), 'pack=y')
+        check(len(got) == 1 and got[0].stray is None and rc == 0
+              and 'stray from the grid of its first sample ' + line in err,
+              f'drift of {nrec} records: rc={rc} {err!r}')
 
     ## records out of order are put in time order
     f = tmp / 'order.mseed'

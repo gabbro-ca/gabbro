@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 23:03 MST
+Updated 2026-12-14 00:04 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,47 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-13 23:45 MST (issue #403, decided on the maintainer's
+rules 2026-12-13): an `lta=` that rounds to the record, and "1
+station".** An `lta=` shorter than the record that rounds to its
+length in samples left no sample where a trigger could begin, and the
+run ended in "the ratio reached on= on no trace"; it is now refused in
+a sentence about `lta=` (sect. 2). And a count of one reads "1
+station" in the two lines that count stations. Only those lines
+change: of the 89 runs of the checks of sect. 6 as they were, 31 differ
+in their stderr alone (T1's summary, T6's thirty refusals), and every
+output is identical to the byte. T9 holds both.
+
+**Changed 2026-12-13 23:42 MST (issue #403, decided on the maintainer's
+rules 2026-12-13): the tables carry the record's `epoch1`.** A record
+a day long, as `gbconvert from=mseed` writes it, has `o1` 0 and its
+first sample's UTC time in `epoch1`; the tables kept only times on
+axis 1, so an absolute time needed the record again. `stalta`'s events
+and `trigout=`, and `pickphase`'s picks and `eventsout=`, now carry
+its value as `record_epoch1` (sect. 2), and the picks' times stay
+relative to their event's start. A record without `epoch1` gives the
+tables as before, to the byte: the 89 runs of the checks of sect. 6 as
+they were are identical, headers included. T8 and A6 hold the key.
+
+**Changed 2026-12-13 23:38 MST (issue #403, decided on the
+maintainer's rules 2026-12-13): an event ends where fewer than `coin=`
+of its stations remain triggered.** Its window ran to the latest end
+of its triggers, and every trigger that began before that end belonged
+to no other event, so one station's long trigger (a noise burst, a
+coda) hid a later event at the others. The window now ends at the
+`coin=`-th latest end of its triggers, and not before the last of them
+begins; a trigger that outlasts it is cut there in `trigout=` (sect. 3
+item 3). T7 (sect. 6) holds the review's case: the event the burst hid
+is declared. The ends of the windows and of the triggers move, and
+nothing else: of the 89 runs of the checks of sect. 6 as they were,
+the 12 of `pickphase`, `hypoloc` and `ttfield` (E1's picks,
+`eventsout=` and locations among them) and 37 of the 77 of `stalta`
+are identical to the byte, and the other 40 differ only in the end
+column of the events and of the triggers. The measurement on real
+records (sect. 6) was made before this rule: the first event of each
+window and its picks do not depend on where the window ends, and the
+count of later events was not measured again.
 
 **Changed 2026-12-13 23:03 MST (issue #403): a gap, and `win=` in whole
 samples.** A record of zeros followed by plain noise declared an event
@@ -75,15 +116,17 @@ $t_i = o_1 + i\thinspace d_1$.
 double, n1 = 3 (the start of the window, its end, the stations in
 it), n2 = events, the header key `stalta_columns=start,end,stations`.
 `trigout=`: double, n1 = 4 (event, station, the time the trigger
-began, the time it ended), n2 = triggers, by event and then by the
-time each began, `stalta_columns=event,station,on,off`. `ratioout=`:
+began, the time it ended or the end of the event's window, whichever
+is earlier), n2 = triggers, by event and then by the time each began,
+`stalta_columns=event,station,on,off`. `ratioout=`:
 the ratio of the averages, the shape and the type of the record.
 
 `stalta` refuses, in one line each: `sta=`, `lta=`, `on=`, `off=` or
 `win=` not finite; an `off=` that is not positive or is above `on=`; a
 negative `win=`; a `coin=` below 1 or above the traces; a `sta=`
 shorter than one sample; a `lta=` not longer than `sta=`, or not
-shorter than the record; a sample that is nan or inf, named with its
+shorter than the record, or that rounds to its length in samples (no
+trigger could begin); a sample that is nan or inf, named with its
 trace and time; and a record with no event, saying how many stations
 began a trigger within `win=` at most (or that no trace reached
 `on=`). `ratioout=` is written in full before that last refusal.
@@ -104,6 +147,17 @@ record, the row named; a `before=` or `after=` that spans fewer than
 three samples; a `unc=` that is not positive and finite; a sample
 that is nan or inf inside a window it searches; and a run that writes
 no event.
+
+**Absolute times.** A record that binds `epoch1`, the UTC time of the
+zero of axis 1 (`rsf-v1.md`, `epoch<i>`; `gbconvert from=mseed` writes
+it with `o1` 0), gives tables that carry its value as `record_epoch1`:
+`stalta`'s events and `trigout=`, `pickphase`'s picks and
+`eventsout=`. The key is bound to no axis, since axis 1 of a table is
+its columns, where a reader would ignore an `epoch1` with a warning.
+The absolute time of a time $t$ of `stalta`'s tables or of a start of
+`eventsout=` is `record_epoch1` $+\, t$, and of a pick `record_epoch1`
+$+$ its event's start $+$ its time. A record without `epoch1` gives
+tables without the key.
 
 ## 3. Detection, pinned (`stalta`)
 
@@ -138,7 +192,11 @@ no event.
    samples too.
    With `coin=` or more, an event is declared: each such station enters
    it with its first trigger in that span; the window runs from the
-   first trigger to the latest end of the triggers in it. The sweep
+   first trigger to where fewer than `coin=` of its stations remain
+   triggered, the `coin=`-th latest end of their triggers, and not
+   before the last of them begins. A trigger that outlasts the window
+   is cut at its end, so that one long trigger, a noise burst or a coda
+   at one station, does not hide a later event at the others. The sweep
    then goes on from the first trigger that begins after both the end
    of the window and the first trigger plus `win=`: a trigger that
    begins before either belongs to no other event. With fewer, the
@@ -188,7 +246,7 @@ no event.
   minimum or from the signal to noise ratio around the pick.
 - The association (plan step 5): grouping picks into events across
   arrivals and writing a start `hypo=`. Until it is built, an S wave
-  that arrives after every trigger of its P has ended, and after the
+  that arrives after the window of its P has ended, and after the
   first trigger plus `win=`, declares an event of its own (sect. 6
   T3); a `win=` longer than the S less P time of the array keeps it in
   its event.
@@ -212,11 +270,15 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T4 | `coin=` over the traces, three stations of `coin=4`, a nan, `off=` above `on=` | one line each |
 | T5 | a gap of zeros at the start and inside a record of noise: no event, and the ratio against the plain loop with the restart; onsets 10 s after a gap found; ten zeros, fewer than `sta=`, no gap | no event; $10^{-6}$; within 0.05 s |
 | T6 | two triggers $k$ = 1, 2, 3 samples apart at ten first samples, $d_1$ = 0.1 s: one event with `win=` $k d_1$, none with one sample more | all 60 runs |
+| T7 | the review's case: four stations with events at 20 and 23 s, a fifth with a noise burst from 20.3 s that outlasts the first: two events, of five stations and of four; the first window ends at the fourth latest end of its triggers (each trace alone with `coin=1` gives them uncut), and the burst's trigger is cut there | exact |
+| T8 | a record with `epoch1`: the events and `trigout=` carry it as `record_epoch1`, the rows those of T7; a record without it, no key | exact |
+| T9 | an `lta=` that rounds to the record length; one station that began a trigger, and `coin=1` | one line each |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |
 | A4 | a double record gives double picks, the float run's | $10^{-6}$ s |
 | A5 | a station beyond the traces, a table not n1 = 4, a `before=` under three samples | one line each |
+| A6 | a record with `epoch1`: the picks and `eventsout=` carry it as `record_epoch1`, and each pick's absolute time, `record_epoch1` plus its event's start plus its time, is its onset's; a record without it, no key | within 2 samples |
 | E1 | the chain end to end (below) | 60 m, 15 ms |
 
 Measured over 20 seeds of A2's records (8 stations, 160 onsets for

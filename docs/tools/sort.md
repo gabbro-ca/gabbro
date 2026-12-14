@@ -12,7 +12,9 @@ gbsort order=asc absolute=n < in.rsf > out.rsf
 
 The whole file sorts as one sequence and refills the same
 shape, which is what picking a threshold or a quantile
-wants. Float or double data, and the output keeps the input's
+wants. A NaN goes last in either order, after every number,
+with absolute= or without (issue #482). Float or double data,
+and the output keeps the input's
 type; run dd first for anything else. The whole input is held
 in memory.
 

@@ -43,29 +43,30 @@ depth in metres, the cube's frame), the start of each. A start off
 the grid of ttp= in x or y, or below its last node (in hypo= or in
 zstarts=), is refused in one line that names the event and the axis,
 and so is a start over a column of ground= with no ground; a start
-above the ground is put on the ground limit. Every event is located at
+next to one is put on its face, and one above the ground on the
+ground limit. Every event is located at
 once by weighted Gauss-Newton: the unknowns are
 the position and an origin-time shift, the times and their gradients
 are read from the fields trilinearly, the gradient by central
 differences of h= metres (one-sided, from the event's point and the
 point h= from it, where the other point would be above the ground
-surface or off the grid of the fields), and each pick weighs one over
+surface, off the grid or reading a column with no ground), and each
+pick weighs one over
 its uncertainty. From
 iteration rwfrom= on, the weights are Tukey's biweight of each pick's
 weighted residual about its event's median, with a cutoff of biweight=
 times the event's normalised median absolute deviation, floored at
 madfloor=. A step longer than maxstep= metres is shortened to it, a
-step is cut at a face of the grid of the fields, a step that would end
-over a column with no ground is halved up to five times and then not
-taken, a step that would raise
+step is cut at a face of the grid of the fields and at the face of a
+column with no ground, a step that would raise
 the weighted misfit is halved up to five times, and no event rises
 above the ground less below= metres, or the fields' last node if
 higher. An event has converged when its
 full step is shorter than steptol= metres after the reweighting has
 begun; the run stops at maxiter= iterations. An event whose picks put
 it past a face of the grid is written on the face, not converged: its
-full step stays long. So is an event that columns with no ground hold
-back, where it stands. With zstarts=, a comma list of depths in
+full step stays long. So is an event held on the face of a column
+with no ground. With zstarts=, a comma list of depths in
 metres, the whole location is run from each of those depths at the
 table's x and y, and from the table's own depths unless catalog=n;
 each event keeps the start whose solution converged with the lowest
@@ -174,7 +175,7 @@ doc  = "S times as this times the P times, when there is no tts=; positive and f
 name = "ground"
 type = "string"
 file = "in"
-doc  = "the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there"
+doc  = "the velocity cube the fields were made from, for its ground surface; must be given; a column with no ground is a face, as one of the grid is: a start whose time would read its nodes is put on it, a step is cut at it and a difference that would read it is one-sided; an event that reads its nodes all the same (no face within two cells, or no one-sided difference fits) is not marked converged"
 
 [[param]]
 name = "hypo"

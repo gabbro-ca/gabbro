@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated November 2026.
+## Updated December 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -65,7 +65,6 @@ if(GB_LIBM)
     target_link_libraries(${GB_LIB} PRIVATE ${GB_LIBM})
 endif()
 
-install(TARGETS   ${GB_LIB} EXPORT ${GB_LIB}-targets)
 install(DIRECTORY include/ DESTINATION include)
 
 ## the shared library: the same sources, its soname carrying the major
@@ -113,4 +112,14 @@ if(GB_SHARED)
     set_property(TARGET ${GB_LIB}_shared APPEND PROPERTY LINK_DEPENDS ${GB_SYM_FILE})
 
     install(TARGETS ${GB_LIB}_shared EXPORT ${GB_LIB}-targets)
+endif()
+
+## the archive is installed when asked (GB_INSTALL_STATIC=ON), or when
+## it is the only library built (GB_SHARED=OFF): a program outside the
+## tree links the shared library otherwise, and a packager such as
+## conda-forge ships no static one (issue #472). the build makes the
+## archive either way; the tools, the tests and the benchmark link it.
+option(GB_INSTALL_STATIC "install the static library as well" OFF)
+if(GB_INSTALL_STATIC OR NOT GB_SHARED)
+    install(TARGETS ${GB_LIB} EXPORT ${GB_LIB}-targets)
 endif()

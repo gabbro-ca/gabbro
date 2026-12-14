@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -20,7 +20,9 @@ usage = [
 
 description = """
 With opt=y a flipped axis keeps its coordinates: d becomes
--d and o moves to the far end. The input is held in memory.
+-d and o moves to the far end. On a header table, the names
+key1=, key2=, ... follow their rows when axis 1 is flipped,
+whatever opt= says (issue #483). The input is held in memory.
 """
 
 [[input]]
@@ -44,4 +46,4 @@ doc  = "bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is both, and so 
 name = "opt"
 type = "bool"
 default = "true"
-doc  = "rewrite d and o so the coordinates follow the flip; opt=n leaves the header alone"
+doc  = "rewrite d and o so the coordinates follow the flip; opt=n leaves d and o alone"

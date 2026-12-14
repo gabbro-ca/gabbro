@@ -21,6 +21,24 @@
 
 #define MAXIN 64
 
+/* row k of input i goes to (k - 1) * nin + i + 1 along axis 1, the
+ * rows alternating; ctx holds the rows of each input and nin. */
+static int weave_row(int i, int k, const void *ctx)
+{
+    const int *c = ctx;
+
+    return k <= c[0] ? (k - 1) * c[1] + i + 1 : 0;
+}
+
+/* no row keeps its name. */
+static int drop_row(int i, int k, const void *ctx)
+{
+    (void)i;
+    (void)k;
+    (void)ctx;
+    return 0;
+}
+
 int gb_tool_interleave(int argc, char **argv)
 {
     gb_args        a;
@@ -28,6 +46,10 @@ int gb_tool_interleave(int argc, char **argv)
     gb_file       *in[MAXIN] = { NULL };
     gb_file       *out = NULL;
     unsigned char *blk = NULL;
+    gb_axis        cax[GB_MAX_DIM + 1];
+    int            wmap[2];
+    const char    *dup = NULL;  /* a row name the weave would repeat */
+    int            rep = 0;
     int            nin, i, ax, nd, axis, na, k, ascii;
     size_t         esize;
     int64_t        inner, outer, t;
@@ -102,10 +124,33 @@ int gb_tool_interleave(int argc, char **argv)
             }
         }
     }
-    na = gb_axis_get(in[0], axis).n;
+    /* the inputs' common shape: each axis as the first input that
+     * declares it has it, so an axis past the first input's last n<i>
+     * (length 1 by the check above) is not read there as n=0, and the
+     * order of the inputs does not change the output (issue #481). */
+    for (ax = 1; ax <= nd; ax++) {
+        i = 0;
+        while (gb_ndim(in[i]) < ax) i++;
+        cax[ax] = gb_axis_get(in[i], ax);
+    }
+    na = cax[axis].n;
     if ((int64_t)na * nin > INT_MAX) {
         fprintf(stderr, "interleave: axis %d would hold %lld samples, past "
                 "the int limit\n", axis, (long long)na * nin);
+        rc = 1;
+        goto done;
+    }
+
+    /* along axis 1 the names key1..keyN of a header table alternate
+     * as the rows do, each row keeping its input's name, while they
+     * stay unique: rows are picked by name, so where two rows would
+     * share one (tables that share names) the names are dropped, said
+     * once (issue #483). */
+    wmap[0] = na;
+    wmap[1] = nin;
+    if (axis == 1) rep = gb_row_names_repeat(in, nin, weave_row, wmap, &dup);
+    if (rep < 0) {
+        fprintf(stderr, "interleave: out of memory\n");
         rc = 1;
         goto done;
     }
@@ -116,12 +161,18 @@ int gb_tool_interleave(int argc, char **argv)
         rc = gbcli_fail("interleave", &e);
         goto done;
     }
-    if (gb_copy_meta(in[0], out, &e) != 0) {
+    if ((axis == 1 ? gb_copy_meta_rows(in, nin, out, rep ? drop_row : weave_row,
+                                       wmap, &e)
+                   : gb_copy_meta(in[0], out, &e)) != 0) {
         rc = gbcli_fail("interleave", &e);
         goto done;
     }
+    if (rep)
+        fprintf(stderr, "interleave: axis=1 would give two rows the name "
+                "\"%s\", so the row names key1=, key2=, ... are dropped\n",
+                dup);
     {
-        gb_axis oax = gb_axis_get(in[0], axis);
+        gb_axis oax = cax[axis];
 
         oax.n = na * nin;
         if (gb_axis_set(out, axis, oax, &e) != 0) {
@@ -133,10 +184,9 @@ int gb_tool_interleave(int argc, char **argv)
     ascii = gb_format_get(in[0]) == GB_ASCII_FLOAT;
     esize = ascii ? sizeof(float) : gb_esize(in[0]);
     inner = 1;
-    for (ax = 1; ax < axis; ax++) inner *= gb_axis_get(in[0], ax).n;
+    for (ax = 1; ax < axis; ax++) inner *= cax[ax].n;
     outer = 1;
-    for (ax = axis + 1; ax <= nd; ax++)
-        outer *= ax <= gb_ndim(in[0]) ? gb_axis_get(in[0], ax).n : 1;
+    for (ax = axis + 1; ax <= nd; ax++) outer *= cax[ax].n;
 
     if ((uint64_t)inner > SIZE_MAX / esize) {
         fprintf(stderr, "interleave: plane too large\n");

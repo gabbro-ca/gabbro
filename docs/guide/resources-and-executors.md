@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-13 22:11 MST
+Updated 2026-12-14 00:49 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -78,31 +78,34 @@ job, and the srun executor below is built for that.
 
 ## The thread count follows cpus
 
-The engine sets `OMP_NUM_THREADS` for every process a task runs to
-its `Resources.cpus`, over whatever the shell had, and to the whole
-budget for `cpus=0`. The threaded tools write the same bytes at any
-count. The BLAS that numpy calls for a python tool's dense algebra
-does not: at another thread count it can round a factorization
-differently in the last bits. So the engine holds it to one thread in
-every task, whatever the cpus: it sets `OPENBLAS_NUM_THREADS`,
-`MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS` to 1, over the shell's
-too, the variables OpenBLAS and MKL read ahead of `OMP_NUM_THREADS`
-and Accelerate (which numpy's wheels for an Apple-silicon Mac are
-built on) reads in its place. With an OpenBLAS built on pthreads, MKL
-or Accelerate, a python tool then writes the same bytes at any
-`cpus`. The exception is an OpenBLAS built on OpenMP, as conda-forge's
-for a Mac is: it reads only `OMP_NUM_THREADS`, so it takes the task's
-count, and a change of `cpus` can move the last bits of a python
-tool's dense algebra there. A python tool that runs a pool of its own
-(`gbraytomo`, `gbjointvs`) sizes it from `OMP_NUM_THREADS`. We show
-two of the counts with a program that is not a gabbro tool, a shell
-script registered with `f.tool` that writes them into its output:
+The engine sets `OMP_NUM_THREADS` and `GB_CPUS` for every process a
+task runs to its `Resources.cpus`, over whatever the shell had, and to
+the whole budget for `cpus=0`. The threaded C tools write the same
+bytes at any count. The BLAS that numpy calls for a python tool's
+dense algebra does not: at another thread count it can round a
+factorization differently in the last bits. So the engine holds it to
+one thread in every task, whatever the cpus: it sets
+`OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`
+to 1, over the shell's too, the variables OpenBLAS and MKL read ahead
+of `OMP_NUM_THREADS` and Accelerate (which numpy's wheels for an
+Apple-silicon Mac are built on) reads in its place. An OpenBLAS built
+on OpenMP, as conda-forge's for a Mac is, reads only
+`OMP_NUM_THREADS`, so a python-backed tool (one that runs the python
+package, `gbraytomo` or `gbrayleigh` say) gets `OMP_NUM_THREADS=1`
+as well, and with any of the four libraries it writes the same bytes
+at any `cpus`. Its cores are those of its own pool where it has one:
+`gbraytomo` and `gbjointvs` start as many worker processes as
+`GB_CPUS` says (outside `gb run`, as `OMP_NUM_THREADS` says), so they
+keep their speed. We show the counts with a program that is not a
+gabbro tool, a shell script registered with `f.tool` that writes them
+into its output; such a program is started as a C tool is:
 
 <!-- run -->
 ```sh
 mkdir -p threads && cd threads
 printf '%s\n' '#!/bin/sh' 'for last; do :; done' \
-    'printf "%s %s\n" "$OMP_NUM_THREADS" "$OPENBLAS_NUM_THREADS" > "$last"' \
+    'printf "%s %s %s\n" "$OMP_NUM_THREADS" "$OPENBLAS_NUM_THREADS" \' \
+    '    "$GB_CPUS" > "$last"' \
     > threads.sh
 chmod +x threads.sh
 ```
@@ -124,7 +127,7 @@ def build(f):
 
 <!-- run -->
 ```sh
-OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16 gb run --jobs 4
+OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16 GB_CPUS=16 gb run --jobs 4
 head cpus*.txt
 ```
 
@@ -133,19 +136,21 @@ head cpus*.txt
 local pool: 4 cpus (--jobs)
 3 task(s) ran, 0 up to date
 ==> cpus0.txt <==
-4 1
+4 1 4
 
 ==> cpus1.txt <==
-1 1
+1 1 1
 
 ==> cpus3.txt <==
-3 1
+3 1 3
 ```
 
 The shell's 16 reached none of them: each got its `cpus` as
-`OMP_NUM_THREADS`, `cpus=0` the budget of four, and the BLAS one
-thread. A python action runs inside the driver and is not given a
-count; it manages its own threads.
+`OMP_NUM_THREADS` and `GB_CPUS`, `cpus=0` the budget of four, and the
+BLAS one thread. A python-backed tool in the same tasks would have
+read `1` in the first column and the same `cpus` in the third. A
+python action runs inside the driver and is not given a count; it
+manages its own threads.
 
 ## One run at a time per flow
 

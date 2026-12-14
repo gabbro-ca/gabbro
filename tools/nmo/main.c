@@ -75,9 +75,16 @@ int gb_tool_nmo(int argc, char **argv)
     double   *ddat = NULL;      /* a double gather's samples */
     double   *dres = NULL;      /* the output, when it is double */
     double   *vel  = NULL;
+    double   *tmap = NULL;      /* one offset's moveout map */
+    unsigned char *kept = NULL; /* samples below every deeper one */
     gb_axis   ax1, ax2;
     double    vconst, str;
     int       have_v, have_vel, n1, n2, i, j;
+    int       nback = 0;        /* offsets with a band written */
+    int       wide  = 0;        /* the longest band, in samples */
+    int       jwide = 0;        /* its offset */
+    int       iwide = 0;        /* and its first sample */
+    int64_t   nband = 0;        /* samples of the bands written */
     int64_t   total, nrest, rest;
     int       dbl_in, dbl;
     ssize_t   got;
@@ -183,8 +190,13 @@ int gb_tool_nmo(int argc, char **argv)
         goto done;
     }
 
-    vel = malloc((size_t)n1 * sizeof *vel);
-    if (vel == NULL) { rc = fail_msg("out of memory"); goto done; }
+    vel  = malloc((size_t)n1 * sizeof *vel);
+    tmap = malloc((size_t)n1 * sizeof *tmap);
+    kept = malloc((size_t)n1 * sizeof *kept);
+    if (vel == NULL || tmap == NULL || kept == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
 
     if (have_vel) {
         gb_axis     vax;
@@ -295,6 +307,74 @@ int gb_tool_nmo(int argc, char **argv)
         }
     }
 
+    /* a velocity that jumps upward at depth makes the moveout map
+     * turn back past its minimum at a far offset: the samples just
+     * before the jump read input times that deeper samples read
+     * again, so the output holds those times twice. they are the
+     * bands inmo zeroes (issue 440), found as it finds them past the
+     * turn, and counted here, once for the run, leaving out the
+     * samples the mute or the end of the trace zeroes; the output is
+     * as computed above. */
+    for (j = 0; j < n2; j++) {
+        double x    = ax2.o + (double)j * ax2.d;
+        double low;
+        int    turn = 0;
+        int    nb   = 0;
+        int    run  = 0;
+
+        for (i = 0; i < n1; i++) {
+            double t0 = ax1.o + (double)i * ax1.d;
+            double xv = x / vel[i];
+
+            tmap[i] = sqrt(t0 * t0 + xv * xv);
+            if (!(tmap[i] > tmap[turn])) turn = i;
+        }
+        kept[n1 - 1] = 1;
+        low = tmap[n1 - 1];
+        for (i = n1 - 2; i > turn; i--) {
+            kept[i] = (unsigned char)(tmap[i] < low);
+            if (kept[i]) low = tmap[i];
+        }
+        for (i = turn + 1; i < n1; i++) {
+            double t0 = ax1.o + (double)i * ax1.d;
+
+            if (kept[i] || (str != 0.0 && tmap[i] > str * t0) ||
+                (tmap[i] - ax1.o) / ax1.d > (double)(n1 - 1)) {
+                run = 0;
+                continue;
+            }
+            nb++;
+            run++;
+            if (run > wide) {
+                wide  = run;
+                iwide = i - run + 1;
+                jwide = j;
+            }
+        }
+        if (nb > 0) {
+            nback++;
+            nband += nrest * (int64_t)nb;
+        }
+    }
+    if (nback > 0) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
+
+        num(b1, gb_snap_sum(ax1.o, (double)iwide * ax1.d));
+        num(b2, gb_snap_sum(ax1.o, (double)(iwide + wide - 1) * ax1.d));
+        num(b3, gb_snap_sum(ax2.o, (double)jwide * ax2.d));
+        fprintf(stderr, "nmo: wrote twice the input times of %lld %s "
+                "before the moveout map turns back past its minimum, "
+                "which it does at %d of %d offsets, at most %d in a row, ",
+                (long long)nband, nband == 1 ? "sample" : "samples",
+                nback, n2, wide);
+        if (wide == 1)
+            fprintf(stderr, "at zero-offset time %s at offset %s\n",
+                    b1, b3);
+        else
+            fprintf(stderr, "from zero-offset time %s to %s at offset "
+                    "%s\n", b1, b2, b3);
+    }
+
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("nmo"), &a, 1, &e) != 0) {
@@ -323,6 +403,8 @@ done:
     free(ddat);
     free(dres);
     free(vel);
+    free(tmap);
+    free(kept);
     gb_close(in, &e);
     gb_close(vf, &e);
     if (rc != 0) gb_discard(out);

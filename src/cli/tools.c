@@ -542,14 +542,17 @@ static const gb_param params_convert[] = {
     { "to",      "enum",   NULL,
       "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "hdr",     "string", NULL,
-      "the trace header table: a destination when reading segy (or "
-      "none to drop, stated), a source when writing it", NULL, NULL },
+      "the trace header table: written when reading segy or su (or "
+      "none to drop the headers, stated), read when writing either, "
+      "as its row among the inputs says", NULL, NULL },
     { "text",    "string", NULL,
-      "the 3,200-byte textual header as ascii text: a dump "
-      "destination when reading, a source when writing", NULL, NULL },
+      "the 3,200-byte textual header as ascii text: written when "
+      "reading segy (a dump), read when writing it, as its row "
+      "among the inputs says", NULL, NULL },
     { "xtext",   "string", NULL,
-      "the extended textual records, 40 lines each: a dump "
-      "destination when reading, a source when writing", NULL, NULL },
+      "the extended textual records, 40 lines each: written when "
+      "reading segy (a dump), read when writing it, as its row "
+      "among the inputs says", NULL, NULL },
     { "bin",     "string", NULL,
       "reading only: dump the binary reel header, by name, to this "
       "file", NULL, "out" },
@@ -614,7 +617,9 @@ static const char desc_convert[] =
     "UTC time of the first sample. A channel's records are joined only\n"
     "where each starts within half a sample of the end of the one\n"
     "before: a gap or an overlap is refused in one sentence that names\n"
-    "it, and so are channels that differ in interval, first sample or\n"
+    "it, and so are a channel whose record times stray more than one\n"
+    "sample from the grid of its first sample, naming the first record\n"
+    "that far off, and channels that differ in interval, first sample or\n"
     "length; channel= picks the ones to convert. Integers stay\n"
     "integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.\n";
 static const char *const usage_convert[] = {
@@ -625,6 +630,12 @@ static const char *const usage_convert[] = {
 static const gb_input inputs_convert[] = {
     { "line.sgy", "one", "any",
       "the file to convert, in the from= format; a named seekable file, never a pipe" },
+    { "hdr=hdr.rsf", "one or none", "int",
+      "writing segy or su: the trace header table read, 92 rows on axis 1 and a column per trace, as a read writes it (a zarr store when the cube is one); unset, a minimal one is built. reading segy or su, hdr= names the table written instead" },
+    { "text=text.txt", "one or none", "ascii text",
+      "writing segy: the 3,200-byte textual header read, as ascii text; unset, a fresh one is written. reading segy, text= names the dump of the header written instead" },
+    { "xtext=xtext.txt", "one or none", "ascii text",
+      "writing segy: the extended textual records read, 40 lines each; unset, none are written. reading segy, xtext= names the dump of the records written instead" },
 };
 static const gb_example examples_convert[] = {
     { "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact",
@@ -886,7 +897,9 @@ static const gb_param params_cut[] = {
 static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
     "place of extracted, the shape and header untouched. An\n"
-    "element is zeroed only where every axis selects it.\n"
+    "explicit f or n wins over min or max as there, whatever the\n"
+    "sign of d (issue #484). An element is zeroed only where every\n"
+    "axis selects it.\n"
     "Float or double data, and the output keeps the input's type;\n"
     "run dd first for anything else. A bound that\n"
     "is not a number, or on an axis whose d is 0, is refused. The\n"
@@ -1149,10 +1162,11 @@ static const gb_param params_ddreloc[] = {
       "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given; an event relocated that starts or "
-      "ends within a node spacing plus h= of a column with no "
-      "ground is counted in the summary line: the fields hold no "
-      "travel time there", NULL, "in" },
+      "surface; must be given; a column with no ground is a face, "
+      "as one of the grid is: an event whose time would read its "
+      "nodes is put on it, a step is cut at it and a difference "
+      "that would read it is one-sided; an event relocated that "
+      "reads its nodes all the same is counted in the summary line", NULL, "in" },
     { "hypo",     "string", NULL,
       "the absolute locations: float or double, n1 at least 4 (x, "
       "y, depth in m, origin shift in s), one column per event, as "
@@ -1266,16 +1280,18 @@ static const char desc_ddreloc[] =
     "an event held does not draw the others back. An event relocated onto\n"
     "a face of the grid or onto the ground limit is held there: it is\n"
     "written as relocated, and\n"
-    "the summary line on stderr counts the events held on a face and those\n"
-    "held on the ground limit. An event that hypo= gives off the grid, or\n"
+    "the summary line on stderr counts the events held on a face, those\n"
+    "held on the ground limit and those held on the face of a column with\n"
+    "no ground. An event that hypo= gives off the grid, or\n"
     "over a column of ground= with no ground, is left out of the system: it\n"
     "is in no pair and takes no neighbour's place, it is written as given,\n"
-    "not relocated, and the summary line counts it. An event relocated\n"
-    "that starts or ends within a node spacing plus h= of a column with no\n"
-    "ground is counted by the summary line too, as hypoloc counts it: the\n"
-    "fields hold no travel time there, and times are read across such a\n"
-    "column all the same; nothing else of it changes, and the fix of both\n"
-    "tools is #470. The equations\n"
+    "not relocated, and the summary line counts it. A column with no\n"
+    "ground is a face, as in hypoloc: an event whose time would read its\n"
+    "nodes is put on its face, the move given back to its cluster, a step\n"
+    "is cut at it and the cut given back as at a face of the grid, and a\n"
+    "difference that would read it is one-sided; an event relocated that\n"
+    "reads its nodes all the same is counted by the summary line. The\n"
+    "equations\n"
     "are solved dense up to densemax= unknowns\n"
     "(four an event) and by conjugate gradients above that. Output: float,\n"
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
@@ -1383,14 +1399,17 @@ static const char desc_deburst[] =
     "and transforms back with the phase untouched; one pass is exact\n"
     "there, and niter= is ignored. domain= must be given. Axis 1\n"
     "needs at least two samples. Traces stream through a block at\n"
-    "a time, so the input may be larger than memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "a time, so the input may be larger than memory. Float or double\n"
+    "data, and the output keeps the input's type: a double input is\n"
+    "gained and transformed in double, where a float one is narrowed\n"
+    "to float after each pass, as it always has been. Run dd first\n"
+    "for anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
 };
 static const gb_input inputs_deburst[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_deburst[] = {
@@ -2246,7 +2265,8 @@ static const gb_param params_eventmask[] = {
       "box half-width plus one for smoothing the stacked excess; 1 "
       "leaves it unsmoothed", NULL, NULL },
     { "maskout", "string", NULL,
-      "where to write the masks: float, n1 = samples, n2 = windows", NULL, "out" },
+      "where to write the masks: float, or double for a double "
+      "input, n1 = samples, n2 = windows", NULL, "out" },
 };
 static const char desc_eventmask[] =
     "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -2271,13 +2291,16 @@ static const char desc_eventmask[] =
     "twice, a block of traces each time, once for the stack and once\n"
     "for the mask, so only a few traces are in memory; a pipe, which\n"
     "cannot be read twice, holds one window whole in memory. Float\n"
-    "data only; run dd first for anything else.\n";
+    "or double data, and the output keeps the input's type: a double\n"
+    "input is masked in double and maskout= written as double, where a\n"
+    "float one takes its mask narrowed to float, as it always has.\n"
+    "Run dd first for anything else.\n";
 static const char *const usage_eventmask[] = {
     "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
 };
 static const gb_input inputs_eventmask[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_eventmask[] = {
@@ -2979,9 +3002,12 @@ static const gb_param params_hypoloc[] = {
       "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given; an event that starts or ends within "
-      "a node spacing plus h= of a column with no ground is not "
-      "marked converged: the fields hold no travel time there", NULL, "in" },
+      "surface; must be given; a column with no ground is a face, "
+      "as one of the grid is: a start whose time would read its "
+      "nodes is put on it, a step is cut at it and a difference "
+      "that would read it is one-sided; an event that reads its "
+      "nodes all the same (no face within two cells, or no "
+      "one-sided difference fits) is not marked converged", NULL, "in" },
     { "hypo",     "string", NULL,
       "the start positions: float or double, a table that does not "
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
@@ -3059,29 +3085,30 @@ static const char desc_hypoloc[] =
     "the grid of ttp= in x or y, or below its last node (in hypo= or in\n"
     "zstarts=), is refused in one line that names the event and the axis,\n"
     "and so is a start over a column of ground= with no ground; a start\n"
-    "above the ground is put on the ground limit. Every event is located at\n"
+    "next to one is put on its face, and one above the ground on the\n"
+    "ground limit. Every event is located at\n"
     "once by weighted Gauss-Newton: the unknowns are\n"
     "the position and an origin-time shift, the times and their gradients\n"
     "are read from the fields trilinearly, the gradient by central\n"
     "differences of h= metres (one-sided, from the event's point and the\n"
     "point h= from it, where the other point would be above the ground\n"
-    "surface or off the grid of the fields), and each pick weighs one over\n"
+    "surface, off the grid or reading a column with no ground), and each\n"
+    "pick weighs one over\n"
     "its uncertainty. From\n"
     "iteration rwfrom= on, the weights are Tukey's biweight of each pick's\n"
     "weighted residual about its event's median, with a cutoff of biweight=\n"
     "times the event's normalised median absolute deviation, floored at\n"
     "madfloor=. A step longer than maxstep= metres is shortened to it, a\n"
-    "step is cut at a face of the grid of the fields, a step that would end\n"
-    "over a column with no ground is halved up to five times and then not\n"
-    "taken, a step that would raise\n"
+    "step is cut at a face of the grid of the fields and at the face of a\n"
+    "column with no ground, a step that would raise\n"
     "the weighted misfit is halved up to five times, and no event rises\n"
     "above the ground less below= metres, or the fields' last node if\n"
     "higher. An event has converged when its\n"
     "full step is shorter than steptol= metres after the reweighting has\n"
     "begun; the run stops at maxiter= iterations. An event whose picks put\n"
     "it past a face of the grid is written on the face, not converged: its\n"
-    "full step stays long. So is an event that columns with no ground hold\n"
-    "back, where it stands. With zstarts=, a comma list of depths in\n"
+    "full step stays long. So is an event held on the face of a column\n"
+    "with no ground. With zstarts=, a comma list of depths in\n"
     "metres, the whole location is run from each of those depths at the\n"
     "table's x and y, and from the table's own depths unless catalog=n;\n"
     "each event keeps the start whose solution converged with the lowest\n"
@@ -3277,7 +3304,16 @@ static const gb_param params_interleave[] = {
 static const char desc_interleave[] =
     "Every input must share one shape and one format; the axis\n"
     "grows by the input count, its planes alternating a1 b1 a2\n"
-    "b2 ... The standard input joins only where a '-' names it:\n"
+    "b2 ... An axis past an input's last n<i> counts as length 1,\n"
+    "and the axis that grows is taken from the first input that\n"
+    "declares it, so the order of the inputs does not change the\n"
+    "output's shape (issue #481). Along axis 1 the names key1=,\n"
+    "key2=, ... of a header table alternate as the rows do, each\n"
+    "row keeping the name its input gave it, while they stay\n"
+    "unique: rows are picked by name, so where two rows would\n"
+    "share one (tables that share names) the names are dropped\n"
+    "and one line on stderr says so (issue #483). The\n"
+    "standard input joins only where a '-' names it:\n"
     "without one, a pipe or a file on the standard input is not\n"
     "read, and one line on stderr says so. The output is the\n"
     "standard output or -o; positionals are all inputs, and a file\n"
@@ -3643,9 +3679,13 @@ static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
     "and zero per element outside; at least one bound must be\n"
     "given. Float or double data; run dd first for anything else.\n"
-    "Each value is compared in double with the bounds, so a double\n"
-    "input is masked at its own precision. The input streams block\n"
-    "by block; nothing is held whole.\n";
+    "A bound is compared in the input's own type: on float data it\n"
+    "is rounded to float first, so max=0.1 keeps a sample written\n"
+    "as 0.1, and double data is masked at its own precision.\n"
+    "Changed 2026-12-13 23:47 MST (issue #485, decided on the\n"
+    "maintainer's rules 2026-12-13): a float sample equal to a\n"
+    "bound with no exact binary form was left outside. The input\n"
+    "streams block by block; nothing is held whole.\n";
 static const char *const usage_mask[] = {
     "" GB_CLI_PREFIX "mask min=0 [max=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mask max=0.5 < in.rsf > out.rsf",
@@ -3999,6 +4039,18 @@ static const char desc_nmo[] =
     "either way; the output is double when the gather or vel= is, and\n"
     "float, as it always was, when both are float.\n"
     "\n"
+    "A velocity that jumps upward at depth, as interval velocities or\n"
+    "picks held constant between knots do, makes the moveout map turn\n"
+    "back past its minimum at each jump, at the far offsets: the\n"
+    "samples just before the jump read input times that deeper\n"
+    "samples read again, so the output holds those times twice. They\n"
+    "are the bands inmo zeroes. One line on stderr counts them, leaving\n"
+    "out the samples the stretch mute or the end of the trace zeroes,\n"
+    "and names the offsets where they are and the longest band: its\n"
+    "length, its zero-offset times and its offset. The output is what\n"
+    "it was before. Changed 2026-12-13 23:41 MST (issue #440, decided\n"
+    "on the maintainer's rules 2026-12-13): nothing was said.\n"
+    "\n"
     "When axis 2 is still the trace number of a SEG-Y or SU read\n"
     "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
     "says so in one line on stderr and runs on it as it is, o2 and d2\n"
@@ -4346,8 +4398,10 @@ static const gb_param params_pad[] = {
 };
 static const char desc_pad[] =
     "Padding never removes anything: an n#out smaller than what\n"
-    "the axis holds is refused, before the output exists. The input\n"
-    "streams one row of axis 1 at a time.\n";
+    "the axis holds is refused, before the output exists. On a\n"
+    "header table, the names key1=, key2=, ... follow their rows\n"
+    "when beg1 moves them, and a padded row is unnamed (issue\n"
+    "#483). The input streams one row of axis 1 at a time.\n";
 static const char *const usage_pad[] = {
     "" GB_CLI_PREFIX "pad [beg1=...] [end1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pad n1out=512 < in.rsf > out.rsf",
@@ -4940,12 +4994,13 @@ static const gb_param params_pickpanel[] = {
     { "vmax",   "float",  "the axis",
       "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
-      "where to write the panel value at every pick: float, the "
-      "curve's axes", NULL, "out" },
+      "where to write the panel value at every pick: the panel's "
+      "type, the curve's axes", NULL, "out" },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
-      "ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the "
-      "bins on the curve, a bin outside it left out; one panel only", NULL, "out" },
+      "ref= of pickdisp, ftan and eikonal: the panel's type, n1 = "
+      "2, n2 = the bins on the curve, a bin outside it left out; "
+      "one panel only", NULL, "out" },
     { "method", "enum",   "guided",
       "guided, the corridor-guided maximum; ridge, the "
       "continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A "
@@ -4992,7 +5047,7 @@ static const gb_param params_pickpanel[] = {
       "not an error; the curve's layout", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
-      "elsewhere; the curve's layout", NULL, "out" },
+      "elsewhere; float, the curve's layout", NULL, "out" },
 };
 static const char desc_pickpanel[] =
     "A dispersion curve from a panel, by one of two pickers. The input is\n"
@@ -5050,15 +5105,18 @@ static const char desc_pickpanel[] =
     "\n"
     "Neither picker claims optimality, and they have not been compared\n"
     "with each other (ADR 0055 note 1): read the curve against the panel\n"
-    "it came from. The whole input is held in memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "it came from. The whole input is held in memory. Float or\n"
+    "double data: a double panel is held and picked in double, and the\n"
+    "curve, qout=, refout= and hwout= are written as double, where a\n"
+    "float one gives float, as it always has; gapout=, a flag, is float\n"
+    "either way. Run dd first for anything else.\n";
 static const char *const usage_pickpanel[] = {
     "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [nfac=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
 };
 static const gb_input inputs_pickpanel[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_pickpanel[] = {
@@ -5148,7 +5206,11 @@ static const char desc_pickphase[] =
     "time measured from a start keeps the small numbers float holds to\n"
     "the sample. eventsout= writes, double, n1 = 3 (the event's index in\n"
     "stalta's tables, its start on axis 1 of the record, its picks),\n"
-    "n2 = events written. A trigger table that is not n1 = 4, holds a\n"
+    "n2 = events written. A record that binds epoch1, the UTC time of the\n"
+    "zero of its axis 1, gives the picks and eventsout= its value as\n"
+    "record_epoch1, a key bound to no axis, and the picks' times stay\n"
+    "relative: a pick's absolute time is that instant plus its event's\n"
+    "start plus its time. A trigger table that is not n1 = 4, holds a\n"
     "value that is nan or inf, an event or station that is not a whole\n"
     "number, or a station beyond the traces of the record is refused,\n"
     "and so is a run that writes no event. One trace is held at a time.\n";
@@ -5750,8 +5812,9 @@ static const char desc_raytomo[] =
     "says how many frequencies stopped at niter= first. Runs in the\n"
     "python package (numpy only); the frequencies are independent and\n"
     "are inverted by as many worker processes as the task's cpus\n"
-    "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
-    "the ray operator, with the same bytes at any count. The outputs are\n"
+    "(GB_CPUS, which gb run sets, else OMP_NUM_THREADS, else the cpus the\n"
+    "process may use), each holding the ray operator, with the same bytes\n"
+    "at any count. The outputs are\n"
     "named files. Float or double curves; double curves give every\n"
     "output but hitsout= (a count) as double. pairs= does not decide.\n";
 static const char *const usage_raytomo[] = {
@@ -6056,11 +6119,13 @@ static const gb_param params_reverse[] = {
       "both, and so on", NULL, NULL },
     { "opt",   "bool", "true",
       "rewrite d and o so the coordinates follow the flip; opt=n "
-      "leaves the header alone", NULL, NULL },
+      "leaves d and o alone", NULL, NULL },
 };
 static const char desc_reverse[] =
     "With opt=y a flipped axis keeps its coordinates: d becomes\n"
-    "-d and o moves to the far end. The input is held in memory.\n";
+    "-d and o moves to the far end. On a header table, the names\n"
+    "key1=, key2=, ... follow their rows when axis 1 is flipped,\n"
+    "whatever opt= says (issue #483). The input is held in memory.\n";
 static const char *const usage_reverse[] = {
     "" GB_CLI_PREFIX "reverse [which=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "reverse which=3 < in.rsf > out.rsf",
@@ -6097,9 +6162,13 @@ static const gb_param params_rotate[] = {
       "samples to rotate axis 9 by; negative rotates the other way", NULL, NULL },
 };
 static const char desc_rotate[] =
-    "What falls off one end comes back on the other. The header\n"
-    "does not change. Works on any element type; the input is\n"
-    "held in memory.\n";
+    "What falls off one end comes back on the other. The axes\n"
+    "and the other keys do not change; on a header table, the names\n"
+    "key1=, key2=, ... follow their rows when axis 1 rotates.\n"
+    "Changed 2026-12-13 23:52 MST (issue #483, decided on the\n"
+    "maintainer's rules 2026-12-13): the names stayed in place, so\n"
+    "a later window rows= returned another row. Works on any\n"
+    "element type; the input is held in memory.\n";
 static const char *const usage_rotate[] = {
     "" GB_CLI_PREFIX "rotate rot1=10 in.rsf out.rsf",
     "" GB_CLI_PREFIX "rotate rot2=-1 < in.rsf > out.rsf",
@@ -6342,7 +6411,9 @@ static const gb_param params_sort[] = {
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
     "shape, which is what picking a threshold or a quantile\n"
-    "wants. Float or double data, and the output keeps the input's\n"
+    "wants. A NaN goes last in either order, after every number,\n"
+    "with absolute= or without (issue #482). Float or double data,\n"
+    "and the output keeps the input's\n"
     "type; run dd first for anything else. The whole input is held\n"
     "in memory.\n";
 static const char *const usage_sort[] = {
@@ -6487,8 +6558,11 @@ static const gb_param params_spray[] = {
 static const char desc_spray[] =
     "Every value is copied n times along the new axis. The axes\n"
     "from axis= up move up by one, and epoch<i>, coord<i>, and the\n"
-    "axis coord_<name>_axis names move with them. Works on\n"
-    "any element type; the binary is moved by raw bytes, one block\n"
+    "axis coord_<name>_axis names move with them. Along axis 1\n"
+    "the rows of a header table move to axis 2, each repeated n\n"
+    "times, so their names key1=, key2=, ... are dropped, and one\n"
+    "line on stderr says so (issue #483). Works on any element\n"
+    "type; the binary is moved by raw bytes, one block\n"
     "below the new axis at a time.\n";
 static const char *const usage_spray[] = {
     "" GB_CLI_PREFIX "spray axis=2 n=10 in.rsf out.rsf",
@@ -6673,7 +6747,8 @@ static const gb_param params_stalta[] = {
       "at least one sample", NULL, NULL },
     { "lta",      "float",  "10",
       "the length of the long-term average, in the unit of axis 1; "
-      "longer than sta= and shorter than the record", NULL, NULL },
+      "longer than sta= and shorter than the record, also once "
+      "rounded to whole samples", NULL, NULL },
     { "on",       "float",  "4",
       "a trigger begins where the ratio of the averages reaches "
       "this", NULL, NULL },
@@ -6692,7 +6767,8 @@ static const gb_param params_stalta[] = {
     { "trigout",  "string", NULL,
       "where to write the triggers of the events, the table "
       "pickphase reads: double, n1 = 4 (event, station, begin, end "
-      "on axis 1), n2 = triggers", NULL, "out" },
+      "on axis 1, an end cut at the end of the event's window), n2 "
+      "= triggers", NULL, "out" },
     { "ratioout", "string", NULL,
       "where to write the ratio of the short and the long average, "
       "the input's shape and type; written in full before a refusal", NULL, "out" },
@@ -6722,8 +6798,12 @@ static const char desc_stalta[] =
     "declared where the triggers of coin= stations or more begin within\n"
     "win= of the first of them, counted in whole samples (k samples after\n"
     "it are within when k d1 is win= or less): its window runs from that first trigger\n"
-    "to the latest end of its triggers, and each station enters it with\n"
-    "its first trigger in win=. A trigger that begins within the win= of\n"
+    "to where fewer than coin= of its stations remain triggered, the\n"
+    "coin=-th latest end of their triggers and not before the last of\n"
+    "them begins, and each station enters it with its first trigger in\n"
+    "win=. A trigger that outlasts the window is cut at its end, so one\n"
+    "station's long trigger, a noise burst or a coda, does not hide a\n"
+    "later event at the others. A trigger that begins within the win= of\n"
     "an event or before its window ends belongs to no other event, so an\n"
     "S wave or a coda that begins within either declares no second one;\n"
     "one that begins after both does, until an association step tells\n"
@@ -6734,11 +6814,14 @@ static const char desc_stalta[] =
     "a few hundred samples a second has times float cannot hold to the\n"
     "sample. trigout= writes the triggers of the events, the table\n"
     "pickphase reads, double, n1 = 4 (event, station, the time the\n"
-    "trigger began and the time it ended, on axis 1), n2 = triggers, by\n"
-    "event and then by time. ratioout= writes the ratio itself, the\n"
-    "input's shape and type, and is written in full before a refusal,\n"
-    "so it outlives a run that finds no event. A record with no event\n"
-    "is refused, in one line that says how many stations began a\n"
+    "trigger began and the time it ended or its window did, on axis 1),\n"
+    "n2 = triggers, by event and then by time. A record that binds epoch1,\n"
+    "the UTC time of the zero of its axis 1 (" GB_CLI_PREFIX "convert from=mseed writes\n"
+    "it), gives both tables its value as record_epoch1, a key bound to no\n"
+    "axis: a time of the tables is that instant plus the time. ratioout=\n"
+    "writes the ratio itself, the input's shape and type, and is written\n"
+    "in full before a refusal, so it outlives a run that finds no event.\n"
+    "A record with no event is refused, in one line that says how many stations began a\n"
     "trigger within win= at most; so is a sample that is nan or inf,\n"
     "named with its trace and time. One trace is held at a time; the\n"
     "triggers are held until the end.\n";
@@ -6751,9 +6834,9 @@ static const gb_input inputs_stalta[] = {
       "the continuous record, time on axis 1, one trace per station on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_stalta[] = {
-    { "Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.97 s",
+    { "Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.69 s, where the first of the four triggers ends",
       "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=4 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input+20*sin(2*pi*8*(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/2)\\\n*exp(-(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/0.6)\" |\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 | " GB_CLI_PREFIX "disfil",
-      "0:          6.01         6.97            4", 0,
+      "0:          6.01         6.69            4", 0,
       NULL, NULL },
     { "Noise alone triggers no event",
       "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=4 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 on=6 coin=4 win=1",
@@ -7630,7 +7713,14 @@ static const gb_param params_window[] = {
 };
 static const char desc_window[] =
     "Each output axis starts at o+f*d and is sampled at j*d.\n"
-    "An explicit f or n wins over min or max. A window that\n"
+    "An explicit f or n wins over min or max, whatever the sign of\n"
+    "d: with f given min is not read, and with n given max is not\n"
+    "read. On an axis with d < 0, as reverse writes it, max sets the\n"
+    "start and min the end, so an explicit f or n leaves both\n"
+    "unread there. Changed 2026-12-13 23:39 MST (issue #484, decided\n"
+    "on the maintainer's rules 2026-12-13): on d < 0, min still cut\n"
+    "the end after an explicit f, and max still moved the start\n"
+    "under an explicit n. A window that\n"
     "selects nothing, or reaches outside the input, is refused\n"
     "before the output exists. On a header table, rows= keeps\n"
     "axis-1 rows by the names key1=, key2=, ... give them, in\n"
@@ -7641,8 +7731,11 @@ static const char desc_window[] =
     "Where squeeze moves an axis, epoch<i>, coord<i>, and the axis\n"
     "coord_<name>_axis names move with it. Other keys are kept as\n"
     "they were. A min or max on an axis whose\n"
-    "d is 0, or one that is not a number, is refused too. The input\n"
-    "streams one row of axis 1 at a time.\n";
+    "d is 0, or one that is not a number, is refused too. A min or\n"
+    "max equal to a sample's coordinate keeps that sample however\n"
+    "large the origin is next to d: the rounding of doubles that\n"
+    "size is allowed for, never more than a hundredth of a sample.\n"
+    "The input streams one row of axis 1 at a time.\n";
 static const char *const usage_window[] = {
     "" GB_CLI_PREFIX "window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "window n1=400 j2=2 < in.rsf > out.rsf",
@@ -7892,14 +7985,19 @@ static const char desc_zerocross[] =
     "zeroes that many samples at zero lag and ramps the next as many back;\n"
     "t0half=y halves the zero-lag sample, which removes a constant offset\n"
     "from the one-sided spectrum of a folded trace. One master's\n"
-    "correlations are held at a time.\n";
+    "correlations are held at a time. Float or double data: a double\n"
+    "volume is read as float, as dd type=float would narrow it, and one\n"
+    "line on stderr says so, since the dots are the program's binary32\n"
+    "arithmetic (spec D1, D11) and are written as complex float, which RSF\n"
+    "holds only as a pair of float32; the outputs are then those of dd\n"
+    "type=float and zerocross, to the byte. Run dd first for anything else.\n";
 static const char *const usage_zerocross[] = {
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",
 };
 static const gb_input inputs_zerocross[] = {
-    { "c.rsf", "one", "float",
-      "the correlation volume: lag, receiver, master, blocks; stdin when no file is named" },
+    { "c.rsf", "one", "float or double",
+      "the correlation volume: lag, receiver, master, blocks; stdin when no file is named; a double one is read as float" },
     { "recs=recs.rsf", "one", "float",
       "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };

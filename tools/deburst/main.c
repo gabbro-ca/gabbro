@@ -24,11 +24,12 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
 
-#define CHUNK 65536     /* floats a block of traces fills, at least one trace */
+#define CHUNK 65536     /* samples a block of traces fills, at least one trace */
 
 enum { DOMAIN_TIME, DOMAIN_FREQ };
 enum { CLIP_HARD, CLIP_SOFT };
@@ -103,14 +104,30 @@ static void running_median(const double *v, int n, int r, double *out,
     }
 }
 
-/* the envelope of one trace, as the envelope tool computes it */
-static int envelope_of(cfft_plan plan, const float *trace, int n,
-                       double *cx, double *env)
+/* sample i of a trace held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double get(const float *f, const double *d, int i)
+{
+    return d != NULL ? d[i] : (double)f[i];
+}
+
+/* v stored as sample i: a float trace takes it narrowed, as the float
+ * path has always stored it. */
+static void put(float *f, double *d, int i, double v)
+{
+    if (d != NULL) d[i] = v;
+    else           f[i] = (float)v;
+}
+
+/* the envelope of one trace, as the envelope tool computes it; the
+ * trace is float (trace) or double (dtr), the other NULL */
+static int envelope_of(cfft_plan plan, const float *trace,
+                       const double *dtr, int n, double *cx, double *env)
 {
     int i, k;
 
     for (i = 0; i < n; i++) {
-        cx[2 * i]     = trace[i];
+        cx[2 * i]     = get(trace, dtr, i);
         cx[2 * i + 1] = 0.0;
     }
     if (cfft_forward(plan, cx, 1.0) != 0) return -1;
@@ -130,10 +147,11 @@ static int envelope_of(cfft_plan plan, const float *trace, int n,
 }
 
 /* domain=time: gain the trace by min(1, R/envelope); niter passes
- * repeat it on the last output, stopping early within tol of R. */
-static int deburst_time(cfft_plan plan, float *trace, int n, int has_thr,
-                        double thr, double pct, int clip, int niter,
-                        double tol, double *cx, double *env,
+ * repeat it on the last output, stopping early within tol of R. a
+ * float trace is narrowed after each pass, a double one is not. */
+static int deburst_time(cfft_plan plan, float *trace, double *dtr, int n,
+                        int has_thr, double thr, double pct, int clip,
+                        int niter, double tol, double *cx, double *env,
                         double *scratch)
 {
     double R = thr;
@@ -142,14 +160,14 @@ static int deburst_time(cfft_plan plan, float *trace, int n, int has_thr,
     for (pass = 0; pass < niter; pass++) {
         double emax = 0.0;
 
-        if (envelope_of(plan, trace, n, cx, env) != 0) return -1;
+        if (envelope_of(plan, trace, dtr, n, cx, env) != 0) return -1;
         if (pass == 0 && !has_thr) R = percentile(env, n, pct, scratch);
         for (i = 0; i < n; i++) if (env[i] > emax) emax = env[i];
         if (clip == CLIP_HARD && emax <= R * (1.0 + tol)) break;
         for (i = 0; i < n; i++) {
             double g = gain_of(env[i], R, clip);
 
-            if (g < 1.0) trace[i] = (float)((double)trace[i] * g);
+            if (g < 1.0) put(trace, dtr, i, get(trace, dtr, i) * g);
         }
         if (clip == CLIP_SOFT) break;
     }
@@ -157,17 +175,18 @@ static int deburst_time(cfft_plan plan, float *trace, int n, int has_thr,
 }
 
 /* domain=freq: gain each bin of the half spectrum by min(1, R/|X|)
- * and transform back; the phase rides along untouched. */
-static int deburst_freq(rfft_plan plan, float *trace, int n, int has_thr,
-                        double thr, double pct, int clip, int rect,
-                        double ratio, double *hc, double *mag,
+ * and transform back; the phase rides along untouched. the trace is
+ * float (trace) or double (dtr), the other NULL. */
+static int deburst_freq(rfft_plan plan, float *trace, double *dtr, int n,
+                        int has_thr, double thr, double pct, int clip,
+                        int rect, double ratio, double *hc, double *mag,
                         double *thrs, double *scratch)
 {
     int    nf = n / 2 + 1;
     double R  = thr;
     int    i, k;
 
-    for (i = 0; i < n; i++) hc[i] = trace[i];
+    for (i = 0; i < n; i++) hc[i] = get(trace, dtr, i);
     if (rfft_forward(plan, hc, 1.0) != 0) return -1;
 
     /* halfcomplex: hc[0] is bin 0; bin k is (hc[2k-1], hc[2k]); an
@@ -202,7 +221,7 @@ static int deburst_freq(rfft_plan plan, float *trace, int n, int has_thr,
         }
     }
     if (rfft_backward(plan, hc, 1.0 / (double)n) != 0) return -1;
-    for (i = 0; i < n; i++) trace[i] = (float)hc[i];
+    for (i = 0; i < n; i++) put(trace, dtr, i, hc[i]);
     return 0;
 }
 
@@ -213,6 +232,7 @@ int gb_tool_deburst(int argc, char **argv)
     gb_file    *in      = NULL;
     gb_file    *out     = NULL;
     float      *data    = NULL;
+    double     *ddat    = NULL;     /* a double input's traces */
     double     *cx      = NULL;
     double     *env     = NULL;
     double     *scratch = NULL;
@@ -221,7 +241,7 @@ int gb_tool_deburst(int argc, char **argv)
     rfft_plan   rplan   = NULL;
     const char *dom, *clips, *back;
     double      pct, thr, tol, ratio;
-    int         domain, has_thr, niter, nin, clip, rect, local, nblk;
+    int         domain, has_thr, niter, nin, clip, rect, local, nblk, dbl;
     int64_t     total, ntr, tr;
     ssize_t     got;
     int         rc = 0;
@@ -331,12 +351,13 @@ int gb_tool_deburst(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("deburst", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = gb_refuse_type("deburst", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("deburst", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    /* a double input is held and gained in double; a float one is held
+     * as float and narrowed after each pass, as it always was */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     nin = gb_axis_get(in, 1).n;
     if (gb_ndim(in) < 1 || nin < 2) {
@@ -345,7 +366,8 @@ int gb_tool_deburst(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to deburst");
         goto done;
     }
@@ -355,15 +377,16 @@ int gb_tool_deburst(int argc, char **argv)
     if (nblk > ntr) nblk = (int)ntr;
     if (nblk < 1)   nblk = 1;
 
-    data    = malloc((size_t)nblk * (size_t)nin * sizeof *data);
+    if (dbl) ddat = malloc((size_t)nblk * (size_t)nin * sizeof *ddat);
+    else     data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
     cx      = malloc((size_t)nin * 2 * sizeof *cx);
     env     = malloc((size_t)nin * sizeof *env);
     scratch = malloc((size_t)nin * sizeof *scratch);
     thrs    = malloc((size_t)nin * sizeof *thrs);
     if (domain == DOMAIN_TIME) cplan = make_cfft_plan((size_t)nin);
     else                       rplan = make_rfft_plan((size_t)nin);
-    if (data == NULL || cx == NULL || env == NULL || scratch == NULL ||
-        thrs == NULL || (cplan == NULL && rplan == NULL)) {
+    if ((data == NULL && ddat == NULL) || cx == NULL || env == NULL ||
+        scratch == NULL || thrs == NULL || (cplan == NULL && rplan == NULL)) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -380,28 +403,32 @@ int gb_tool_deburst(int argc, char **argv)
         const int nb = ntr - tr < nblk ? (int)(ntr - tr) : nblk;
         int       b;
 
-        got = gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
+        got = dbl ? gb_read_reals(in, ddat, (size_t)nb * (size_t)nin, &e)
+                  : gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
         if (got < 0) { rc = gbcli_fail("deburst", &e); goto done; }
         if (got < (ssize_t)nb * nin) {
             rc = fail_msg("the input ended early");
             goto done;
         }
         for (b = 0; b < nb; b++) {
-            float *trace = data + (size_t)b * (size_t)nin;
-            int    st;
+            float  *trace = dbl ? NULL : data + (size_t)b * (size_t)nin;
+            double *dtr   = dbl ? ddat + (size_t)b * (size_t)nin : NULL;
+            int     st;
 
             if (domain == DOMAIN_TIME)
-                st = deburst_time(cplan, trace, nin, has_thr, thr, pct, clip,
-                                  niter, tol, cx, env, scratch);
+                st = deburst_time(cplan, trace, dtr, nin, has_thr, thr, pct,
+                                  clip, niter, tol, cx, env, scratch);
             else
-                st = deburst_freq(rplan, trace, nin, has_thr, thr, pct, clip,
-                                  rect, ratio, cx, env, thrs, scratch);
+                st = deburst_freq(rplan, trace, dtr, nin, has_thr, thr, pct,
+                                  clip, rect, ratio, cx, env, thrs, scratch);
             if (st != 0) {
                 rc = fail_msg("the transform failed (out of memory)");
                 goto done;
             }
         }
-        if (gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
+        if ((dbl ? gb_write_reals(out, ddat, (size_t)nb * (size_t)nin, &e)
+                 : gb_write_floats(out, data, (size_t)nb * (size_t)nin,
+                                   &e)) < 0) {
             rc = gbcli_fail("deburst", &e);
             goto done;
         }
@@ -409,6 +436,7 @@ int gb_tool_deburst(int argc, char **argv)
 
 done:
     free(data);
+    free(ddat);
     free(cx);
     free(env);
     free(scratch);

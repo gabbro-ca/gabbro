@@ -514,8 +514,11 @@ jobs:
         shell: bash -e {0}
         run: sh scripts/ci_slurm.sh alloc --import numpy bash cmake make cc git python3 nm ldd
 
+      ## -Werror is off in a cmake build unless asked for, so a
+      ## packager's newer compiler does not stop on a new warning; ci
+      ## asks for it, and holds the code to every leg's warnings (#472).
       - name: configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DGB_WERROR=ON
 
       - name: build
         run: cmake --build build
@@ -1116,7 +1119,7 @@ jobs:
           persist-credentials: false
 
       - name: configure
-        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON
+        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON -DGB_WERROR=ON
 
       - name: build
         run: cmake --build build-asan

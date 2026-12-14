@@ -610,13 +610,28 @@ def run_options(gb, env):
               and last(p) == '1 task(s) ran, 2 up to date, '
                              '2 not needed by the targets',
               f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        ## targets and options intermixed (decided 2026-12-13): a word
+        ## after an option is a target, an unknown option among them
+        ## is refused as before
+        p = gb_in('run', 'smooth.rsf', '--jobs', '1', 'head')
+        check('gb run takes a target after an option as one more target',
+              p.returncode == 0
+              and last(p) == '0 task(s) ran, 3 up to date, '
+                             '2 not needed by the targets',
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
+        p = gb_in('run', 'smooth.rsf', '--jobs', '1', 'head', '--bogus')
+        check('an unknown option among the targets is refused at exit 2',
+              p.returncode == 2 and p.stdout == ''
+              and 'unrecognized arguments: head --bogus' in p.stderr,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout}')
         ## a value is not taken on the command line (ruled 2026-12-13)
         nope = ('error: rect1=9 names no task or output, and gb run takes '
                 'no value on its command line: read it in flow.py from a '
                 'JSON file or an environment variable, as '
                 'docs/guide/rebuild-model.md shows under "A value from a '
                 'file or the environment"')
-        for argv in (('rect1=9',), ('--targets', 'smooth', 'rect1=9')):
+        for argv in (('rect1=9',), ('--targets', 'smooth', 'rect1=9'),
+                     ('smooth', '--verbose', 'rect1=9')):
             p = gb_in('run', '--jobs', '1', *argv)
             check(f'gb run {" ".join(argv)}: a value on the command line is '
                   f'refused at exit 2 in one sentence naming it and the page '

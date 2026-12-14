@@ -92,6 +92,8 @@ BAD_UNITS     = ('km', 'km/s', 'g/cc', 'g/cm3', 'g/cm^3', 'ft', 'kft', 'ms')
 Z_LABELS      = ('z', 'depth', 'z (m)', 'depth (m)')
 X_LABELS      = ('x', 'distance', 'offset', 'x (m)', 'distance (m)')
 NONFIN        = ('nan', 'inf', '-inf')             # deck.json's text of a float not finite
+FLAG_TEXT     = {'true': True, 'yes': True, 'on': True, '1': True, 'false': False,
+                 'no': False, 'off': False, '0': False}  # a flag given as text, any case
 DATA_FILES    = ('Par_file', 'SOURCE', 'STATIONS', 'interfaces.dat', 'tomo_file.xyz',
                  'stf.txt')                        # every DATA/ file a deck can write
 
@@ -172,7 +174,12 @@ class Settings:
     '''
     What a deck computes and records, and the limits of its checks.
     write_deck and build refuse a value that cannot work (a NaN, an
-    hx, dt or fpeak not above zero), in one sentence naming it.
+    hx, dt or fpeak not above zero), in one sentence naming it. A
+    number given as text, as a json file or a shell gives it ('20',
+    '2.5', 'inf'), is read as the number it spells, an entry of rows
+    too, and a flag (pml, resolution) given as text as the flag it
+    spells (true or false, yes or no, on or off, 1 or 0, any case;
+    other text is refused); deck.json records the number or the flag.
 
     Args:
         nt            (int)  : output samples (t = k dt, k < nt); taken
@@ -195,7 +202,9 @@ class Settings:
                                (default the model's last depth)
         factor        (str)  : the source amplitude, a Fortran literal
                                (default 1.d9 for the Ricker, 1.d0
-                               for wav=)
+                               for wav=); one not finite, or a flag,
+                               is refused, and zero is zero, with a
+                               warning
         courant       (float): the Courant number the step is set by
         resolution    (bool) : refuse past the refusal limits; False
                                reports them as warnings and builds
@@ -241,6 +250,48 @@ def _number(v):
         return float('nan')
 
 
+def _spelled(v):
+    '''v, or the number it spells when it is text, as python reads
+    it: '20' as 20, '2.5' as 2.5, 'inf' as an infinity. text that
+    spells no number is kept, for the checks to refuse.'''
+    if not isinstance(v, str):
+        return v
+    for kind in (int, float):
+        try:
+            return kind(v)
+        except ValueError:
+            pass
+    return v
+
+
+def _amplitude(v):
+    '''a value as the solver reads it, a Fortran literal (1.d9) or a
+    number, as a float; None when it reads as neither.'''
+    try:
+        return fortran_float(v) if isinstance(v, str) else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _read_text(settings):
+    '''
+    settings with each number given as text read as the number it
+    spells (_spelled), an entry of rows among them, so that a value
+    from a json file or a shell builds the deck of the number (#465),
+    and each flag given as text that spells one (FLAG_TEXT) as that
+    flag; settings itself when it holds no such text.
+    '''
+    s   = settings
+    new = {f.name: _spelled(getattr(s, f.name)) for f in fields(Settings)
+           if f.type in (int, float) and isinstance(getattr(s, f.name), str)}
+    new.update({f.name: FLAG_TEXT[getattr(s, f.name).strip().lower()] for f in fields(Settings)
+                if f.type is bool and isinstance(getattr(s, f.name), str)
+                and getattr(s, f.name).strip().lower() in FLAG_TEXT})
+    if s.rows is not None and any(isinstance(r, str) for r in s.rows):
+        new['rows'] = [_spelled(r) for r in s.rows]
+    return replace(s, **new) if new else s
+
+
 def _check_settings(settings):
     '''
     Refuse a Settings value that cannot work, in one sentence naming
@@ -256,8 +307,10 @@ def _check_settings(settings):
     Beside pad_sem, which sets the box, pad is not read, so it only
     has to be finite (deck.json records it). A NaN is refused even
     where it is not read (pml_elems without a C-PML) and in
-    seismos_every, where it acted as an infinity, and a NaN in par,
-    which went into Par_file as the text nan.
+    seismos_every, where it acted as an infinity, and a value of par
+    that is not finite, a float or text (nan, inf, -inf), which went
+    into Par_file as that text; so is a factor that is not finite,
+    which went into SOURCE the same way (#467).
     '''
     s   = settings
     fin = math.isfinite
@@ -285,6 +338,14 @@ def _check_settings(settings):
 
     def isnan(v):
         return isinstance(v, (float, np.floating)) and math.isnan(v)
+    ## a flag given as text that spells none, which python's truth read
+    ## as True, is refused before the checks that read it (after #465)
+    for f in fields(Settings):
+        v = getattr(s, f.name)
+        if f.type is bool and isinstance(v, str) and v.strip().lower() not in FLAG_TEXT:
+            raise Specfem2dError(f'Settings.{f.name} = {v!r}: a flag must be True or False, or '
+                                 f'text that spells one (true or false, yes or no, on or off, '
+                                 f'1 or 0, in any case)')
     crop = '(a negative pad crops the model)'
     if s.pad_sem is None:
         pad, padded = nonneg, f'the absorbing pad [m] must be finite and not negative {crop}'
@@ -316,10 +377,26 @@ def _check_settings(settings):
                                  f'value is not read')
         if not unread.get(name) and not ok(_number(v)):
             raise Specfem2dError(f'Settings.{name} = {v}: {must}')
+    ## a value of par is written into Par_file as given: one that reads
+    ## as a number not finite, a float or text (nan, inf, -inf in any
+    ## case, a Fortran literal past a double), is refused (#461)
     for k, v in s.par.items():
-        if isnan(v):
-            raise Specfem2dError(f'Settings.par[{k!r}] = {v}: a NaN would be written into '
+        x = _amplitude(v)
+        if x is not None and not math.isfinite(x):
+            what = 'a NaN' if math.isnan(x) else 'an infinity'
+            raise Specfem2dError(f'Settings.par[{k!r}] = {v}: {what} would be written into '
                                  f'Par_file')
+    ## factor is written into SOURCE as given: one that reads as a
+    ## number, a Fortran literal or a float, and is not finite is
+    ## refused (#467); text that reads as no number is written as before.
+    ## a flag, python's or numpy's, went in as the text True or False
+    if isinstance(s.factor, (bool, np.bool_)):
+        raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be a '
+                             f'number or a Fortran literal such as 1.d9, not a flag')
+    amp = None if s.factor is None else _amplitude(s.factor)
+    if amp is not None and not math.isfinite(amp):
+        raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be '
+                             f'finite (a Fortran literal such as 1.d9, written into SOURCE)')
     if s.rows is not None and not all(whole(_number(r)) for r in s.rows):
         raise Specfem2dError(f'Settings.rows = {list(s.rows)}: every entry must be a '
                              f'whole number of element rows')
@@ -837,7 +914,7 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         dict: the report; a refusal raises unless settings.resolution
         is False, which logs it as a warning.
     '''
-    s = settings
+    s = _read_text(settings)
     f_hi = SHOULDER * float(fpeak)
     rows, thin, warn, refuse = [], [], [], []
     for k, ly in enumerate(layers):
@@ -1108,7 +1185,7 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     and nothing written; the arguments are build's.
     '''
     files  = {}
-    s      = settings
+    s      = _read_text(settings)
     _check_settings(s)
     x, z   = np.asarray(model.x, float), np.asarray(model.z, float)
     vp, vs, rho = model.vp, model.vs, model.rho
@@ -1274,7 +1351,10 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
 
     ## ---- the tomography grid: the model grid, extended constant into
     ## the pads and down to the box bottom when the bottom layer is
-    ## tomographic (the C-PML slab samples it)
+    ## tomographic (the C-PML slab samples it). its depth range is the
+    ## tomographic layers' on the mesher's curves, which a horizon
+    ## sampled more finely than the grid takes above or below the
+    ## columns (#464)
     tomo_layers  = [ly['index'] for ly in layers if ly['kind'] == 'tomo']
     tomo_written = False
     if tomo_layers:
@@ -1282,8 +1362,8 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         kx1 = int(math.ceil((xmax - x[0]) / dxg - 1e-9))
         xt  = x[0] + dxg * np.arange(kx0, kx1 + 1)
         ixt = np.clip(np.rint((np.clip(xt, x[0], x[-1]) - x[0]) / dxg).astype(int), 0, nx - 1)
-        tomo_top = min(cg[k - 1].min() for k in tomo_layers)
-        tomo_bot = ztop if nk in tomo_layers else max(cg[k].max() for k in tomo_layers)
+        tomo_top = min(cpad[k - 1].min() for k in tomo_layers)
+        tomo_bot = ztop if nk in tomo_layers else max(cpad[k].max() for k in tomo_layers)
         kz0 = max(0, int(math.floor((tomo_top - z[0]) / dzg + 1e-9)) - TOMO_MARGIN)
         kz1 = int(math.ceil((min(ztop, tomo_bot + TOMO_MARGIN * dzg) - z[0]) / dzg - 1e-9))
         zt  = z[0] + dzg * np.arange(kz0, kz1 + 1)
@@ -1439,7 +1519,13 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     xs, zs = float(src_xz[0]), float(src_xz[1])
     if not (xmin <= xs <= xmax and 0 <= zs <= zbot):
         raise Specfem2dError(f'the source ({xs:g}, {zs:g}) lies outside the box')
-    factor = s.factor or (FACTOR_RICKER if wavelet is None else FACTOR_WAV)
+    ## a factor of zero is zero, not the default, and says so (#467);
+    ## None or blank text is not given
+    given  = s.factor is not None and not (isinstance(s.factor, str) and not s.factor.strip())
+    factor = s.factor if given else (FACTOR_RICKER if wavelet is None else FACTOR_WAV)
+    if given and _amplitude(factor) == 0:
+        log(f'warning, factor: Settings.factor = {factor}: the source then has zero amplitude, '
+            f'and every seismogram is zero')
     spatch = {'xs': '%.6f' % xs, 'zs': '%.6f' % (ztop - zs), 'f0': '%.6f' % fpeak,
               'factor': str(factor), 'source_type': '1'}
     if wavelet is None:
@@ -1546,7 +1632,7 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
         list: one deck dict per shot, as deck.json records it.
     '''
     t_start = time.time()
-    s       = Settings(**asdict(settings))
+    s       = _read_text(Settings(**asdict(settings)))
     model   = read_model(vp, vs, rho, eps, delta, theta, interfaces, axes, log)
     src     = read_points(sou, 'sou')
     rcv     = read_points(rec, 'rec')

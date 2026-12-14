@@ -49,6 +49,35 @@ int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
 int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
                        int nto, const char *skip, gb_error *err);
 
+/* k for the name of row k of a header table, key<k> with digits and
+ * no leading zero (docs/specs/segy-v1.md); 0 for any other key,
+ * keyword= included. */
+int gb_row_key(const char *key);
+
+/* 1 when the header names a row of axis 1 by key<k>, else 0. */
+int gb_has_row_names(const gb_file *f);
+
+/* the output row of axis 1, 1-based, that row k of input i becomes
+ * in a tool that moves rows, or 0 when it is gone. */
+typedef int (*gb_row_map)(int i, int k, const void *ctx);
+
+/* gb_copy_meta from in[0] for a tool that moves the rows of axis 1
+ * (issue #483): the row names follow their rows, the name of row k of
+ * in[i] going to output row map(i, k, ctx), written key1, key2, ...
+ * in the order of the output rows, so a row no named row moves to is
+ * unnamed; a free key that only starts with "key" (keyword=) comes
+ * after the others, as window and transp write it. when no input
+ * names a row, the copy is gb_copy_meta's exactly. */
+int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
+                      gb_row_map map, const void *ctx, gb_error *err);
+
+/* 1 when map would give two output rows one name, with *name that
+ * name; 0 when the names stay unique; -1 when memory ran out. rows
+ * are picked by name, so a name must not repeat: a tool that would
+ * repeat one drops the names instead (issue #483). */
+int gb_row_names_repeat(gb_file *const *in, int nin, gb_row_map map,
+                        const void *ctx, const char **name);
+
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
 

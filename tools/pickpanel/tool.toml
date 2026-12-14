@@ -94,8 +94,11 @@ bridged bin.
 
 Neither picker claims optimality, and they have not been compared
 with each other (ADR 0055 note 1): read the curve against the panel
-it came from. The whole input is held in memory. Float data
-only; run dd first for anything else.
+it came from. The whole input is held in memory. Float or
+double data: a double panel is held and picked in double, and the
+curve, qout=, refout= and hwout= are written as double, where a
+float one gives float, as it always has; gapout=, a flag, is float
+either way. Run dd first for anything else.
 """
 
 references = [
@@ -111,7 +114,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named"
 
 [[example]]
@@ -200,13 +203,13 @@ doc  = "the highest velocity searched, in axis-2 units"
 name = "qout"
 type = "string"
 file = "out"
-doc  = "where to write the panel value at every pick: float, the curve's axes"
+doc  = "where to write the panel value at every pick: the panel's type, the curve's axes"
 
 [[param]]
 name = "refout"
 type = "string"
 file = "out"
-doc  = "where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only"
+doc  = "where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: the panel's type, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only"
 
 [[param]]
 name = "method"
@@ -297,4 +300,4 @@ doc  = "method=ridge: where to write the half-width at half height at every pick
 name = "gapout"
 type = "string"
 file = "out"
-doc  = "method=ridge: where to write 1 at a bridged bin and 0 elsewhere; the curve's layout"
+doc  = "method=ridge: where to write 1 at a bridged bin and 0 elsewhere; float, the curve's layout"

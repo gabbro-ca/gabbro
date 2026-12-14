@@ -32,13 +32,16 @@ belong; transp plane=23 puts them last. The input streams a window at a time: a 
 twice, a block of traces each time, once for the stack and once
 for the mask, so only a few traces are in memory; a pipe, which
 cannot be read twice, holds one window whole in memory. Float
-data only; run dd first for anything else.
+or double data, and the output keeps the input's type: a double
+input is masked in double and maskout= written as double, where a
+float one takes its mask narrowed to float, as it always has.
+Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named |
 
 ## Parameters
 
@@ -48,7 +51,7 @@ data only; run dd first for anything else.
 | `ramp=` | float | 10 | percent of samples below the zeroed ones that get a cosine ramp; pct+ramp must stay below 100 |
 | `len=` | int | 150 | samples of raised-cosine taper on the excess at each end of the window; 0 for none |
 | `rect=` | int | 1 | box half-width plus one for smoothing the stacked excess; 1 leaves it unsmoothed |
-| `maskout=` | string, file out | `-` | where to write the masks: float, n1 = samples, n2 = windows |
+| `maskout=` | string, file out | `-` | where to write the masks: float, or double for a double input, n1 = samples, n2 = windows |
 
 ## Examples
 

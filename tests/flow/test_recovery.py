@@ -190,6 +190,26 @@ if PW is not None:
 '''
 
 
+## a sitecustomize for the python gb starts: with RECOVERY_RACE set,
+## every binary under the mirror is unlinked once gb orphans has read
+## the headers, as a second gb orphans or a gb clean between the scan
+## and the unlink would (issue #436).
+RACE_SITE = '''\
+import os
+from pathlib import Path
+
+if os.environ.get('RECOVERY_RACE'):
+    from gabbro import datapath
+    real = datapath.named_binaries
+    def named_binaries(top='.'):
+        got = real(top)
+        for b in Path(os.environ['GB_DATAPATH']).rglob('*.rsf@'):
+            b.unlink()
+        return got
+    datapath.named_binaries = named_binaries
+'''
+
+
 def passwd(hm):
     '''a pwd.getpwuid that finds no entry when hm is None, else one
     whose home is hm as given, the empty string included.'''
@@ -687,6 +707,25 @@ def main():
               == ['removed 1 stale binaries'] and not binaries(),
               p.stdout + p.stderr)
         (work / 'fsub').rmdir()
+
+    ## a stale binary already gone when its unlink comes (removed by
+    ## another process after the scan) counts as removed, at exit 0
+    ## (issue #436): what was asked is so.
+    site = work / 'race_site'
+    site.mkdir()
+    (site / 'sitecustomize.py').write_text(RACE_SITE)
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'race.rsf')
+    (work / 'race.rsf').unlink()
+    gone = binaries()
+    p = run('orphans', '--remove', '--yes',
+            env=dict(env, PYTHONPATH=str(site), RECOVERY_RACE='1'))
+    check('[control] one stale binary before the race', len(gone) == 1,
+          repr(gone))
+    check('a binary gone before its unlink is counted removed, not failed',
+          'cannot remove' not in p.stderr and not binaries()
+          and p.stdout.rstrip().splitlines()[-1:]
+          == ['removed 1 stale binaries'], p.stdout + p.stderr)
+    shutil.rmtree(site)
 
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong

@@ -1,6 +1,86 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-13 23:03 MST
+Updated 2026-12-14 00:11 MST
+
+**Changed 2026-12-14 00:11 MST (issue #470, decided on the maintainer's
+rules 2026-12-13): `ddreloc` counts the events held on the face of a
+column with no ground.** The face of such a column is a face of the
+grid since the note below, but the summary line counted only the
+events held on a face of the grid and on the ground limit, so an event
+that a column with no ground held was written as relocated with
+nothing said. The line now counts them too, "3 held on the face of a
+column with no ground", as it counts those held on a face of the grid:
+an event in the system at the end, on neither a face of the grid nor
+the ground limit, whose time reads no node of such a column and a
+point the rounding of a float table from it along x or y does (sect.
+2, sect. 5 item 4). No location changes: every file that the tools
+write in the location group of the reference suite, in the examples of
+the two manuals and in `examples/earthquake_location` is the same to
+the byte as before this change, and only the summary line of three
+runs of L16 differs: the run whose event 0 its picks draw over such a
+column counts it and the two others held on that face, three, and the
+two runs beside such columns count two and one, their events on the
+face itself. L16 (sect. 6) is the test.
+
+**Changed 2026-12-13 23:44 MST (issues #470 and #469, decided on the
+maintainer's rules 2026-12-13): a column with no ground is a face of
+the grid in both tools.** The nodes of a column of `ground=` with no
+ground hold the field's largest time (sect. 3 item 6), which is no
+travel time, and both tools read them: within one cell of such a
+column the time is a blend of that value and real ones, and within
+`h=` more a difference reads it (D12). Since #116 and #229 the tools
+only said so. Now such a column is a face, as one of the grid is in
+`hypoloc` (#84). A difference along x or y one of whose points would
+read a node of such a column is one-sided, from the event's point and
+the other point, in both tools (sect. 4 item 1, sect. 5 item 3). A
+step is cut along itself where the event's time would first read such
+a node, the face of the column, and an event on that face keeps the
+part of its step along it (sect. 4 item 3, sect. 5 item 4). In
+`ddreloc` the cut is given back to its cluster as at a face of the
+grid (#229), and `ddreloc` keeps an event off such a column as
+`hypoloc` does, where it took any step (#469). A start, and in
+`ddreloc` an event of `hypo=`, whose time reads such a node is put on
+the face, the nearest point in x and y of a cell within two cells
+whose four corners hold ground, and on the ground limit there if it
+is above it; in `ddreloc` the move is given back to its cluster in
+the first iteration, as a cut is (sect. 4 item 8, sect. 5 item 4).
+`hypoloc`'s rule of #85, a step that would end over such a column
+halved and then not taken, is replaced: an event for which no face is
+found is kept off the columns themselves, its step cut where it would
+first be over one. The flag of #116 and #229 now counts what is left,
+an event whose time, or a difference neither of whose points is
+clear, still reads such a node (sect. 4 item 5). On the case of #470,
+L3's cube with no ground at x of 400 m or less, two events on the
+face at x = 450 m and three at 600 and 650 m, exact picks, the starts
+of L5: `ddreloc` wrote the five 9.1 to 14.8 m from where they are,
+and `hypoloc` the two on the face 18.3 and 15.0 m off, not converged;
+both tools now find all five to 0.00 m, converged, as on the same
+cube all ground, and count none (L16, L20). On L20 the event that
+ends on the face of L13's band was 17.0 m off, not converged, and is
+0.001 m off, converged. On L16 the event that its picks draw over a
+column with no ground, whose depth was written as inf and the run
+refused, is held on the face of the column, 50.5 m from its node over
+the column, written relocated with every value finite, and the other
+four are 7.2 to 7.8 m off. On L13 the event that cannot cross the
+band is held on its face at x = 1300 m, not converged, where it stood
+at 1349.9 m. Of the 182 runs of the four tools in the location group
+of the reference suite, every file written is the same to the byte as
+with the tree before this change but those of the five runs with an
+event near such a column: these, L13 across the band, L20, and the
+three of L16 named here. L16 and L20 (sect. 6) are the tests.
+
+**Changed 2026-12-13 23:39 MST (issue #468): L7's parity with the
+source run again, and the change that explains its figures.** On
+L7's inputs the absolute positions of `hypoloc` now differ from the
+source's by up to 1.56 m, where L7 recorded $6.1 \times 10^{-5}$ m on
+2026-11-16, and those of `ddreloc` by 0.106 m. Building the history
+of `hypocore.py`, `hypoloc` and `ddreloc` since then puts all of it on
+one ruled change, the one-sided vertical derivative next to the
+surface of #81 (#94, D10): L7's start at depth -500 m is put on the
+ground limit, so every event runs once within `h=` of the surface.
+Given that rule (`parity_location.py --onesided`), the source agrees
+with the tools as it did on 2026-11-16. No fault was found, and no
+tool changes (sect. 6, L7).
 
 **Changed 2026-12-13 23:03 MST (issue #229): a share given back is held
 to `maxstep=` and turns no step against itself.** The rule of the cut
@@ -789,8 +869,9 @@ that left it carries 0 (#91).
 
 Column 9, converged, is 0 for an event that starts or ends beside a
 column of `ground=` with no ground, however short its last step: sect.
-4 item 5 says where that is. The summary line on stderr counts such
-events (#116).
+4 item 5 says where that is, since #470 only where the face of such a
+column cannot keep its time or a difference from the column's nodes.
+The summary line on stderr counts such events (#116).
 
 **`ddreloc`**: the picks as `hypoloc`; `hypo=` (n1 at least 4: x, y,
 depth, origin shift) must be given, with `ttp=` and `ground=`;
@@ -852,7 +933,9 @@ further, and it is written on the face or on the limit with column 5
 at 1 (sect. 5 item 4). The table has no column that says so, as
 `hypoloc` has its column 10. The summary line counts such events, when
 there are any: those on a face, which is the first or the last node of
-x or y or the last depth node, and those on the ground limit, apart. A
+x or y or the last depth node, those on the ground limit, and since
+#470 (2026-12-14 00:11 MST) those on the face of a column with no
+ground, apart. A
 reader finds them from the rows: an x or y equal to the first or the
 last node of `ttp=`, a depth equal to its last node, or a depth that
 is `below=` under the ground surface of its column (#229).
@@ -861,8 +944,10 @@ An event relocated whose start, held to the grid, or whose solution is
 beside a column of `ground=` with no ground, where sect. 4 item 5 says
 that is, is counted by the summary line too, "beside a column with no
 ground, relocated": its times and differences read nodes that hold no
-travel time (D12). Nothing else of it changes (#229, ruled 2026-12-13);
-the fix of both tools is #470.
+travel time (D12). Nothing else of it changes (#229, ruled 2026-12-13).
+Since #470 (2026-12-13 23:44 MST) such a column is a face and an event
+is beside one only where the face cannot keep it from the column's
+nodes (sect. 4 item 5).
 
 The summary line counts the clusters too, when there is more than one:
 the connected clusters of the events in the system under the rows in
@@ -972,7 +1057,15 @@ them, and is written where `hypo=` gives it.
    is one-sided, from the event's own point and the point `h=` from it
    on the grid: $(T(u) - T(u - h))/h$ past the last node,
    $(T(u + h) - T(u))/h$ before the first (#84, D12). Where both rules
-   would apply to the derivative with depth, the first does. Elsewhere
+   would apply to the derivative with depth, the first does. A column
+   of `ground=` with no ground is a face too, in both tools (#470):
+   where one point of a difference along x or y would read a node of
+   such a column, a corner of its cell weighed by more than
+   $10^{-9}$, and the other point would not, nor be off the grid, the
+   derivative along that axis is one-sided from the event's point and
+   that other point. Where both points would read one, or one would
+   and the other is off the grid, the difference is as above, and the
+   event is beside the column (item 5). Elsewhere
    the differences are central. S times are `tts=`'s, or `vpvs=` times
    P. `ttfield` writes no nan and no inf (D4): a time or a derivative
    that is not finite, wherever an event reads one, stops the run in
@@ -992,9 +1085,15 @@ them, and is written where `hypo=` gives it.
    longer than `maxstep=` is shortened to it; a step that would cross
    a face of the grid of the fields is shortened along itself to the
    face, and an event already on a face keeps the part of its step
-   along the face (#84); a step that would end over a column with no
-   ground is halved, at most five times, and then not taken (#85); a
-   step that would cross the ground surface less `below=` is shortened
+   along the face (#84); a step along which the event's time would read
+   a node of a column with no ground is shortened along itself to the
+   face of the column, where it would first read one, and an event
+   already on that face keeps the part of its step along it (#470),
+   where until then a step that would end over such a column was
+   halved, at most five times, and then not taken (#85); an event not
+   clear of such columns, one beside them for which item 8 found no
+   face, is kept off them, its step cut where it would first be over
+   one; a step that would cross the ground surface less `below=` is shortened
    along itself, and an event already on that limit keeps its
    horizontal and time step; a step that raises the event's weighted
    misfit is halved, at most five times. After the step, an event
@@ -1014,16 +1113,19 @@ them, and is written where `hypo=` gives it.
    `rwfrom=`; it then stops moving. The run ends at `maxiter=`. An
    event whose picks put it past a face of the grid is held on the
    face by item 3 with a full step that stays long: it does not
-   converge, and is written on the face (#84). Nor does an event that
-   columns with no ground hold back: it is written where it stands
-   (#85). An event that starts or ends beside a column with no ground
-   is not marked converged either, and nothing else of it changes
-   (#116, D12). Beside means that the time at the position, or one of
-   its differences along x or y, reads a node of such a column: the
-   position itself, or a point `h=` from it along x or y that is on
-   the grid, lies in a cell of the fields that has a corner over a
-   column with no ground. Along an axis that reaches one node spacing
-   plus `h=` from the column. It is tested on the start, once it is
+   converge, and is written on the face (#84). Nor does an event whose
+   picks put it past the face of a column with no ground: it is held
+   on the face (#85, #470). An event that starts or ends beside a
+   column with no ground is not marked converged either, and nothing
+   else of it changes (#116, D12). Beside means, since #470, that the
+   time at the position reads a node of such a column, a corner of its
+   cell weighed by more than $10^{-9}$, or that a difference along x
+   or y reads one where no one-sided difference of item 1 fits: a
+   start for which item 8 found no face, or ground between two such
+   columns narrower than the difference. Until #470 it meant any
+   position whose own cell, or the cell of a point `h=` from it along
+   x or y on the grid, has a corner over such a column, one node
+   spacing plus `h=` from it along an axis. It is tested on the start, once it is
    put on the ground limit, and on the solution, for each start that
    is run; with several starts, a start so flagged counts in item 6 as
    one that did not converge.
@@ -1048,7 +1150,13 @@ them, and is written where `hypo=` gives it.
    the rounding of the float table of a face is on it. A start above
    the ground, above the grid's first depth node included, is put on
    the ground limit, the limit of item 3 (#84). A start over a column
-   of `ground=` with no ground is refused (#85).
+   of `ground=` with no ground is refused (#85). A start whose time
+   reads a node of such a column, one in a cell of the fields with a
+   corner over one, is put on the face of the column: the nearest
+   point in x and y of a cell within two cells of its own whose four
+   corners hold ground, and then on the ground limit if it is above
+   it. One with no such cell near stays, beside the column (item 5,
+   #470).
 9. **A bootstrap replicate.** With `boot=` $s$, each event's $n_e$
    picks, in the order of the table, are drawn $n_e$ times with
    replacement by numpy's default generator seeded with $s$, the
@@ -1076,8 +1184,10 @@ them, and is written where `hypo=` gives it.
    `madfloor=`. An event with fewer than `mindt=` rows of weight
    leaves the system for that iteration.
 3. **The system.** The rows' derivatives in s/km, by central
-   differences of `h=` on the interpolant everywhere, without the
-   exceptions of sect. 4 item 1 (D10, D12, D17); for each connected
+   differences of `h=` on the interpolant, without the exceptions of
+   sect. 4 item 1 at the ground surface and at the faces of the grid
+   (D10, D12, D17), but with its exception at a column with no
+   ground, one-sided there as in `hypoloc` (#470); for each connected
    cluster of the events in the system, four rows of weight `wcon=`
    times the median row weight of the system tying the sum of the
    changes of the cluster's events to zero; a damping of `damp=` times
@@ -1103,7 +1213,12 @@ them, and is written where `hypo=` gives it.
    the position. A step longer than `maxstep=` is shortened to it; a
    step that would cross a face of the grid is shortened along itself
    to the face, and an event already on a face keeps the part of its
-   step along the face (#112); a step that would cross the ground
+   step along the face (#112); a step along which the event's time
+   would read a node of a column with no ground is shortened along
+   itself to the face of the column, and an event on that face keeps
+   the part of its step along it, as in sect. 4 item 3, that face
+   being a face of the grid in all that follows (#469, #470); a step
+   that would cross the ground
    limit is shortened along itself, and after the step an event above
    the limit is put on it. The limit is that item's, never under the
    last node of the fields (#122). Each rule is applied to an event's
@@ -1129,7 +1244,11 @@ them, and is written where `hypo=` gives it.
    ground limit of its column, a coordinate within the rounding of the
    float table of a face or of the limit being on it, is held there:
    it is written there as relocated, and the summary line counts it,
-   the faces and the limit apart (sect. 2, #229). An event out of the
+   the faces and the limit apart (sect. 2, #229). So is an event on
+   neither whose position is on the face of a column with no ground:
+   its time reads no node of one, and a point the rounding of a float
+   table from it along x or y does; the line counts it apart (#470).
+   An event out of the
    system at the end keeps its absolute position and shift. An event
    that `hypo=` gives off the grid of the fields is out of the system
    from the start: it is in no pair that item 1 finds (#229), the rows
@@ -1144,13 +1263,18 @@ them, and is written where `hypo=` gives it.
    sect. 4 item 1, is out of the system from the start in the same
    way, and written as given: no depth there is under the ground
    (#229). Where no pair is left without an event off the grid or over
-   such a column, the run is refused (sect. 2). `ddreloc` does not
-   keep an event off a column with no ground (#85, D12): a step that
-   takes an event over one is taken (#469). An event relocated whose
-   start, held to the grid, or whose solution is beside such a column,
-   as sect. 4 item 5 says, is counted in the summary line, and nothing
-   else of it changes: times are still read across such columns, and
-   the fix of both tools is #470 (sect. 2, #229). An event that ends at a depth
+   such a column, the run is refused (sect. 2). `ddreloc` keeps an
+   event off a column with no ground as `hypoloc` does (#469,
+   2026-12-13 23:44 MST), where until then a step that took an event
+   over one was taken (#85, D12). An event of `hypo=` whose time reads
+   a node of such a column, over ground, is put on the face as a start
+   of `hypoloc` is (sect. 4 item 8), and the move is given back to its
+   cluster in the first iteration, as a cut is; after a step, an event
+   that a share took past such a face is put on it, and what that
+   moves is not given back (#470). An event relocated whose start, so
+   placed, or whose solution is beside such a column, as sect. 4 item
+   5 says, is counted in the summary line, and nothing else of it
+   changes (sect. 2, #229). An event that ends at a depth
    that is not finite is not written: the run is refused (sect. 2,
    #113).
 5. **A bootstrap replicate.** With `boot=` the counts $m$ are those
@@ -1237,6 +1361,48 @@ this spec, and `tests/tools/parity_location.py` for the source:
   before the change and with it: no step of the forty events is cut in
   the twenty iterations, and the rows that `hypoloc` and `ddreloc`
   write are the same to the byte.
+  **Changed 2026-12-13 23:39 MST** (issue #468): the parity with the
+  source run again, on the build of `f2d24bf3` with `make`. The
+  fields: every one of the 253440 stored nodes equal, one level and
+  two, as before. The locations: the absolute positions within 1.56 m
+  and the shifts within $6.2 \times 10^{-4}$ s, the same start for 34
+  of the forty and the same convergence for all forty, the depth range
+  within 1.88 m; the double difference within 0.106 m, the same forty
+  relocated. One ruled change explains all of it: #81 (ruled
+  2026-11-29 21:58 MST, use the published, the derivative taken from
+  points in the ground), made by #94 in `8c54bde8` (D10). Where the
+  upper point of the central vertical difference would be above the
+  ground, `hypoloc` takes the one-sided difference and the source the
+  central one. The script's fourth start, `zstarts=` -500, is above
+  the ground limit of every column and is put on it, so every event
+  runs once from within `h=` of the surface: D10's "for events that
+  stay deeper" does not describe these inputs. The 22 events that keep
+  another start on both sides are found as on 2026-11-16, within
+  $6.1 \times 10^{-5}$ m and $1.1 \times 10^{-9}$ s. The 12 that keep
+  that start on both sides are 0.40 m apart in the median and 1.56 m
+  at most, both converged, by paths that part at the first step. The
+  6 others keep different starts, that start on one side; the two
+  starts' median absolute residuals in the source's run are within
+  0.13 ms of each other (`tol=` is 2 ms). `ddreloc` keeps the central
+  difference ((d) of D10): its difference is that of the positions it
+  starts from. Found by building each merge of the first-parent
+  history that changed `hypocore.py`, `hypoloc.py` or `ddreloc.py`
+  after `9ce182a8`, and the three commits of #94, and running the
+  script at each, the travel times equal at every one: `5ef39ac4`, the
+  parent of `8c54bde8`, gives the figures of 2026-11-16 to the last
+  digit, and `8c54bde8` and every later build the figures above to the
+  last digit. The later changes, #84, #91, #112 and #122 (#228), #429
+  and #229 among them, move none of them: the rows the two tools write
+  at `f2d24bf3` are those of `218c1851`, the merge of #94, to the
+  byte, but for column 10 in 14 rows (#91), which the script does not
+  compare. With `--onesided` the source's absolute step takes D10's
+  rule and its double difference stays central, as `ddreloc`'s: the
+  absolute positions agree within $6.1 \times 10^{-5}$ m and the
+  shifts within $1.6 \times 10^{-9}$ s, the same start and convergence
+  for all forty, the depth range within $3.0 \times 10^{-5}$ m, the
+  double difference within $6.6 \times 10^{-5}$ m, the same forty
+  relocated; the build of `5ef39ac4` against `--onesided` gives 1.56 m
+  and 34 of 40 again. No fault was found.
 - **L8, real data.** The fields: eight of the 207 stations (rows 0,
   1, 50, 100, 120, 150, 200, 206) on the 25 m Kilauea cube on gpu2,
   2026-11-16, two levels, stored every fourth node, against the
@@ -1313,7 +1479,13 @@ this spec, and `tests/tools/parity_location.py` for the source:
   away over the next column, the run is refused, the event named, and
   nothing is written; before the change that event was written with
   depth = inf, relocated. Until #229 the column was the one under
-  event 0 of `hypo=`. With no ground in that column (#229,
+  event 0 of `hypo=`. Since #469 and #470 (2026-12-13 23:44 MST) the
+  run is taken and says one line: the start, whose time read that
+  column's nodes, is put on its face, and the event is held there,
+  50.5 m from its node, written relocated, every value finite, the
+  other four 7.2 to 7.8 m off. Since 2026-12-14 00:11 MST (#470) the
+  line counts it and the two others written on that face, "3 held on
+  the face of a column with no ground". With no ground in that column (#229,
   2026-12-05), and the start errors of the other four of zero mean,
   the run is taken and says one line: event 0 is written as given with
   columns 5 and 6 at 0, the
@@ -1328,7 +1500,9 @@ this spec, and `tests/tools/parity_location.py` for the source:
   at the last guard and the second ran, exit 0. Beside a column with
   no ground (#229, 2026-12-13 22:24 MST): the run with no ground in
   the one column under event 0 of `hypo=` counts the other three
-  within 50 m of it, "3 beside a column with no ground, relocated". L3's
+  within 50 m of it, "3 beside a column with no ground, relocated";
+  since #470 they are on its face, their differences one-sided there,
+  and none is counted. L3's
   cube with no ground at x of 400 m or less, stations at x of 650 m or
   more, two events at x = 450 m and three at 600 and 650 m, their picks
   read from the fields at the nodes, from the starts of L5: all five
@@ -1336,7 +1510,11 @@ this spec, and `tests/tools/parity_location.py` for the source:
   relocated", the two whose start or solution lies under x = 500 m,
   one node spacing plus `h=` from the last such column; before, it
   said nothing of them. The same events on the cube all ground: no
-  event counted, every one within 0.01 m [control].
+  event counted, every one within 0.01 m [control]. Since #470
+  (2026-12-13 23:44 MST) the five are relocated within 0.01 m of where
+  they are and none is counted, as on the cube all ground, where they
+  were 9.1 to 14.8 m off; `hypoloc` on the same picks from the same
+  starts is in L20.
 - **L17, fields that hold a nan or an inf** (#118, 2026-11-30): L3's
   fields with a block of nan, then of inf, about event 0 and its
   start, and L3's S fields with the nan: `hypoloc` refuses each in one
@@ -1369,7 +1547,15 @@ this spec, and `tests/tools/parity_location.py` for the source:
   started 300 m from it: not marked converged, before the change and
   after it, and counted. An event and a start clear of the band: found
   within 0.5 m, converged. The summary line says one converged and two
-  beside a column with no ground.
+  beside a column with no ground. Since #470 (2026-12-13 23:44 MST) the
+  band is a face: the three events are found within 0.5 m and marked
+  converged, the one that ends on the face of the band 0.001 m off,
+  where it was 17.0 m, and the summary line counts none. The case of
+  #470, run in `test_ddreloc` beside L16's: `hypoloc` finds the five
+  events of L16 on and near the face at x = 450 m within 0.01 m,
+  converged, and counts none, as on the cube all ground [control],
+  where it wrote the two on the face 18.3 and 15.0 m off, not
+  converged.
 - **L21, the bootstrap** (`test_locboot`, 2026-11-30): the three events of L3
   with 10 ms of noise and every seventh pick 150 ms late, three starts:
   `hypoloc boot=7` gives, within 1 mm and 1 us and with the same
@@ -1855,7 +2041,25 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   first step that #116 gave `hypoloc`. Its summary line counts the
   events relocated whose start or solution is beside such a column,
   and nothing else of them changes (sect. 2, sect. 5 item 4). The
-  mending in both tools is #470.
+  mending in both tools is #470. **Changed 2026-12-13 23:44 MST**
+  (#470 and #469, decided on the maintainer's rules 2026-12-13): the
+  mending, a column with no ground treated as a face of the grid is
+  since #84, in both tools. Where a point of a difference along x or
+  y would read a node of such a column the difference is one-sided
+  from the other point (sect. 4 item 1, sect. 5 item 3); a step is cut
+  along itself where the event's time would first read one, and an
+  event on that face keeps the part of its step along it (sect. 4
+  item 3, sect. 5 item 4, the cut given back in `ddreloc`); a start,
+  or an event of `hypo=` in `ddreloc`, whose time reads one is put on
+  the face (sect. 4 item 8). The rule of #85 above is replaced by the
+  face, and a refusal or a halving is not needed for the reason given
+  there: no step ends over such a column. The flag of #116 is left for
+  what the face cannot mend: a start with no cell of four ground
+  corners within two cells, and ground between two such columns
+  narrower than a difference. On the case of #470 (the note at the
+  top) both tools find the five events to 0.00 m, converged, where
+  they were 9.1 to 18.3 m off. The trial of 150 events on the cube of
+  31 nodes above was not made again.
 
   **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
   four changes together, an event that has four picks or more, starts
@@ -2205,6 +2409,11 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   keep an event off such a column on the way, and times are
   interpolated across them (#469 and #470 since 2026-12-13, when the
   events relocated beside such a column began to be counted, D12).
+  **Changed 2026-12-13 23:44 MST** (#469, #470): both are mended. Such
+  a column is a face of the grid in `ddreloc` as in `hypoloc`: no step
+  takes an event over one, and what its face cuts from a step, or the
+  move of an event of `hypo=` put on it, is given back to the cluster
+  as at the faces (sect. 5 item 4, D12).
   **Changed 2026-12-05 22:54 MST** (#229),
   the pairs: an event left out is in no pair that sect. 5 item 1
   finds, so that it takes no neighbour's place and is not counted. The
@@ -2318,7 +2527,18 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   places, its origin shifts within $1.5 \times 10^{-12}$ s, and the run
   with `below=650` is the same to the byte. Compared with the branch before this
   change, every run of the location group of the reference suite in
-  which no step is cut writes the same bytes.
+  which no step is cut writes the same bytes. **Changed 2026-12-13
+  23:57 MST** (#229, decided on the maintainer's rules 2026-12-13): the
+  share is found for every cluster at once, where a loop over the
+  clusters took each in turn and tested every event for each; the
+  sums of the clusters with as many cut events are taken together, so
+  that each is summed as numpy summed it alone. Nothing else changes:
+  on 300 random sets of steps, cuts and clusters the two write the
+  same bytes, and so do the 182 runs of the location group of the
+  reference suite, the examples of the two manuals and
+  `examples/earthquake_location`. One call with 16000 clusters of four events, a
+  third of them cut, took 5.5 to 6.0 s and takes 0.006 to 0.03 s, on
+  the Mac shared with some ten other runs.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:

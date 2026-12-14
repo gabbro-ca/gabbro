@@ -131,12 +131,72 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)
+- `3bd484ce` (2026-12-14) check_docs: the named list's comments and hint name the tool schema under docs/specs, not its file, as check_hardcoded_name asks (issue #306)
+- `739e2a77` (2026-12-14) Merge branch 'float64-5' into int-batch2-2026-12-14
+- `39fdb5fa` (2026-12-14) Merge branch 'shape-480-485' into int-batch2-2026-12-14
+- `28e50094` (2026-12-14) Merge branch 'bridges-464-467' into int-batch2-2026-12-14
+- `9103b460` (2026-12-14) Merge branch 'dips-474-479' into int-batch2-2026-12-14
+- `0f840671` (2026-12-14) Merge branch 'picker-mseed-followups' into int-batch2-2026-12-14
+- `4b7c3fb9` (2026-12-14) Merge branch 'location-469-470' into int-batch2-2026-12-14
+- `3b4439a1` (2026-12-14) check_docs: a parameter one call reads and another writes keeps its row, from a named list (issue #306)
+- `79e70c27` (2026-12-14) Merge branch 'docs-rows-nmo-sign' into int-batch2-2026-12-14
+- `014ac40c` (2026-12-14) Merge branch 'flow-followups-1213' into int-batch2-2026-12-14
+- `8064f4d3` (2026-12-14) Merge branch 'packaging-472' into int-batch2-2026-12-14
+- `c0dc3392` (2026-12-14) Merge branch 'l7-parity-468' into int-batch2-2026-12-14
+- `6be2370e` (2026-12-14) zerocross: a double volume is read as float, as dd type=float narrows it, and one line on stderr says so (closes #471)
+- `b026e633` (2026-12-14) interleave: row names that would repeat along axis 1 are dropped with one line, since a row is picked by its name (issue #483)
+- `6facc9c3` (2026-12-14) specfem2d: a Settings.factor given as a flag, python's or numpy's True or False, is refused in one sentence naming it, before any file is written (after issue #467)
+- `e0660bf1` (2026-12-14) specfem3d: a template file of write_deck that cannot be read is refused in one sentence naming it, before any file is written, as the survey mode does (issue #466)
+- `a10d384a` (2026-12-14) specfem2d: a value of Settings.par that reads as a number not finite, the text nan, inf or -inf in any case among them, is refused naming the key, as a float NaN is (issue #461)
+- `502ebd75` (2026-12-14) specfem2d: a Settings flag given as text is read as the flag it spells, true/false, yes/no, on/off or 1/0 in any case, and other text is refused naming it (issue #465)
+- `db36c364` (2026-12-14) specs: the follow-up notes state the suite's drift file as 5.8 samples and name eventsout= among E1's identical outputs (issue #403, issue #452)
+- `04784b8d` (2026-12-14) ddreloc: the summary line counts the events held on the face of a column with no ground, as it counts those held on a face of the grid (issue #470)
+- `a411f845` (2026-12-14) tests: the tutorial runner takes a tool folder out of its copy only when every file in it is one the page writes, and runs tutorial 4 again with runsum committed (issue #313)
 - `95f0f7d6` (2026-12-14) pwd, pwsmooth, examples/dip_smoothing: the pages give the read's true bounds, exact through quartics inside and quadratics at the ends, and the example's numbers measured again (issue #474)
 - `abf61af7` (2026-12-14) dip: a residual whose taps fall off the trace is left out of its boxes, so the ends read the slope as the interior does (issue #474)
 - `b03d5c25` (2026-12-14) pwsmooth: a sample that is not finite stays where it is, read as 0 by the moves and written nan where the walk reads it (issue #474)
 - `8624aee7` (2026-12-14) pwd, dip, pwsmooth: the read splits a slope at its nearest whole sample, so its seam is at half slopes, off p=0 and every whole slope (issue #474)
 - `1f078b72` (2026-12-14) tests: the smoke suite holds pwd's ramp residual to (s - p) / N(f), the all-pass read's (issue #474)
 - `cc8c1a55` (2026-12-14) pwd, dip, pwsmooth: one three-point all-pass read after Fomel (2002), whose noise gain does not depend on the slope (closes #474, closes #479)
+- `91d62748` (2026-12-13) adr 0032: deburst, eventmask and pickpanel take double, and zerocross waits on a ruling (issue #471)
+- `5ddb38e7` (2026-12-13) pickpanel: a double panel is picked in double, and its curve, qout=, refout= and hwout= written as double (issue #471)
+- `62cedc0d` (2026-12-13) eventmask: a double volume is masked in double, and the output and maskout= written as double (issue #471)
+- `d661585b` (2026-12-13) deburst: a double input is gained and transformed in double, and written as double (issue #471)
+- `77c7baf9` (2026-12-13) reverse, rotate, pad, interleave: a header table's row names move with their rows; spray axis=1 drops them with one line (closes #483)
+- `bc258ba5` (2026-12-13) mask: a bound is compared in the input's own type, so a float sample on max=0.1 is inside (closes #485)
+- `398641ed` (2026-12-13) sort: a nan goes last in either order and the numbers keep their order (closes #482)
+- `8dda6526` (2026-12-13) interleave: the axis that grows comes from the inputs' common shape, whatever their order (closes #481)
+- `74036bda` (2026-12-13) window, cut: an explicit f or n wins over min or max whatever the sign of d (closes #484)
+- `cd18d683` (2026-12-13) window, cut: a bound equal to a sample's coordinate keeps that sample at any origin (closes #480)
+- `261df53c` (2026-12-13) specfem2d: a Settings.factor of zero is written as zero, with one warning line that the source then has zero amplitude, not replaced by the default (issue #467)
+- `46c50412` (2026-12-13) specfem3d: the deck's templates are patched before any file is written, so a template missing a key is refused with the folder as it was (closes #466)
+- `d98b35b6` (2026-12-13) specfem2d: a Settings.factor that is not finite is refused in one sentence naming it, before any file is written (closes #467)
+- `1ef27a07` (2026-12-13) specfem2d: a Settings number given as text is read as the number it spells everywhere in the bridge, an entry of rows among them (closes #465)
+- `3884b128` (2026-12-13) specfem2d: tomo_file.xyz's depth range is taken on the mesher's curves, so a tomographic layer whose top or bottom moves between two columns is covered (closes #464)
+- `f1442149` (2026-12-13) stalta: the manual names gbconvert through the cli prefix, as check_docs asks (issue #403)
+- `85ed0249` (2026-12-13) mseed, convert: a channel whose record times stray more than one sample from the grid of its first sample is refused, naming the first record that far off (issue #452)
+- `52a4c20d` (2026-12-13) stalta: an lta= that rounds to the record length is refused in a sentence about lta=, and a count of one reads "1 station" (issue #403)
+- `9546c6b4` (2026-12-13) stalta, pickphase: the tables carry the record's epoch1 as record_epoch1, and the picks' times stay relative (issue #403)
+- `fa52234b` (2026-12-13) stalta: an event ends where fewer than coin= of its stations remain triggered, and a trigger that outlasts it is cut there (issue #403)
+- `b6157d17` (2026-12-13) ddreloc: the cut given back is shared out to every cluster at once, writing the same bytes (issue #229)
+- `9676a14d` (2026-12-13) hypoloc, ddreloc: a column with no ground is a face of the grid, its differences one-sided, a step cut at it and the cut given back, and no step takes an event over one (closes #470, closes #469)
+- `ce214640` (2026-12-13) tests: ftan, eikonal and pickdisp read ZZ, TT and RR under xcorr_transverse=counterclockwise as under clockwise, and a sign turned on any of them fails (issue #69)
+- `50486f41` (2026-12-13) nmo: one line on stderr counts the input times a velocity in blocks makes it write twice, in inmo's wording, and the output is unchanged (issue #440)
+- `7d780566` (2026-12-13) convert: hdr=, text= and xtext= are listed among its inputs, their words saying in which calls each is read (issue #306)
+- `977658a1` (2026-12-13) gates: check_defaults reads true and false, holds a number against "none" and fails a default no getter reads; check_docs fails a row for no parameter, for a parameter not read as a file, and a duplicated row (issue #303, issue #306)
+- `168be567` (2026-12-13) flow: gb run takes targets and options intermixed, so gb run a --jobs 1 b runs both targets (issue #246)
+- `3f0329ff` (2026-12-13) flow: gb orphans --remove --yes counts a binary already gone at its unlink as removed, not failed, so it exits 0 (issue #436)
+- `8b11419d` (2026-12-13) PLAN: the amendment of sect. 6.6 for #246 records the ruling that no value is taken on the gb run command line (issue #246)
+- `83deb469` (2026-12-13) flow: a python-backed tool's process runs on one OpenMP thread, and the engine exports a task's cpus as GB_CPUS, which raytomo's and jointvs's pools read first (issue #435)
+- `41de8557` (2026-12-13) packaging: the conda-forge recipe carries the 0.1.0 sdist's sha256 and both maintainers (closes #472)
+- `58314398` (2026-12-13) build: the GB_INSTALL_PYTHON comment names no project, as gate 9b asks (issue #472)
+- `9f623422` (2026-12-13) tests: tools_smoke's copy of the launcher starts in an installed prefix (issue #472)
+- `aa3e16dd` (2026-12-13) packaging: the third-party licences and notices travel in the sdist, the wheel and both installs (issue #472)
+- `a0db5558` (2026-12-13) build: GB_WERROR is off outside ci, and the cmake install places libgb.a and the python package only when asked (issue #472)
+- `aedc33e9` (2026-12-13) build: a cmake cross build runs a gb_toolhash compiled for the build machine (issue #472)
+- `13d9c986` (2026-12-13) parity_location: L7's drift from the source is the ruled one-sided derivative of #81, and --onesided gives the source that rule (closes #468)
+- `8a3133dd` (2026-12-13) README, docs: the five rules gabbro is built to, as its principles
 - `547accf9` (2026-12-13) examples/dip_smoothing: the page gives the error left along the dip now that pwsmooth drops reads off a trace, 0.370 (issue #476)
 - `122f109d` (2026-12-13) pwsmooth: its page says how its read differs from pwd's at half a sample per trace and above (issue #479)
 - `9f6aab5f` (2026-12-13) pwsmooth: a read the walk takes past the first or last sample is dropped and the weights renormalize (closes #476)

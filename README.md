@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-13 21:27 MST
+Updated 2026-12-13 23:27 MST
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24960365.svg)](https://doi.org/10.5281/zenodo.24960365)
 
@@ -13,6 +13,26 @@ and records how every output was made.
 It is an independent, clean-room implementation under the Apache 2.0
 licence that reads and writes RSF files unchanged, and a
 complementary tool to su, ObsPy and Madagascar.
+
+## Principles
+
+gabbro is built to five rules; when two pull apart, the earlier one
+wins.
+
+1. **Reproducible.** The same inputs give the same bytes, and every
+   output records how it was made.
+2. **Correct, then fast.** The tools are checked against reference
+   answers, in closed form where one exists. The work is vectorised
+   and runs in parallel where that pays, never at the price of a
+   wrong number.
+3. **Interoperable.** gabbro reads the formats seismic data arrive in
+   and writes the ones other tools read: SEG-Y, SU, RSF and Zarr both
+   ways, SAC through Python, and miniSEED in. In Python its data are
+   plain numpy arrays, and its files name their axes and units.
+4. **Few dependencies.** The core needs a C99 compiler and make, and
+   the Python package needs numpy. Anything more is optional.
+5. **Documented for a smart reader.** Each page states its rule once,
+   plainly, with the reason and a command that shows it.
 
 **Status:** 0.1.0, the first public release: the C core and 90
 tools, the Python package, the flow engine with its local and SLURM
