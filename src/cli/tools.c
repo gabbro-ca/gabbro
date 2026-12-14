@@ -3007,7 +3007,9 @@ static const gb_param params_hypoloc[] = {
       "nodes is put on it, a step is cut at it and a difference "
       "that would read it is one-sided; an event that reads its "
       "nodes all the same (no face within two cells, or no "
-      "one-sided difference fits) is not marked converged", NULL, "in" },
+      "one-sided difference fits) is not marked converged; the "
+      "summary line counts the events held on the face, as "
+      "ddreloc's does (issue #489)", NULL, "in" },
     { "hypo",     "string", NULL,
       "the start positions: float or double, a table that does not "
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
