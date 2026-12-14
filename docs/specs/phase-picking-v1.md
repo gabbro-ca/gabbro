@@ -1,15 +1,16 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 21:57 MST
+Updated 2026-12-13 22:20 MST
 
-Status: proposed 2026-12-13, issue #403. The maintainer ruled on
-2026-12-13 that steps 1 and 2 of the issue's plan are built now:
+Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
+(sect. 7); proposed earlier that day, issue #403. The maintainer ruled
+on 2026-12-13 that steps 1 and 2 of the issue's plan are built now:
 detection by a recursive STA/LTA trigger with a coincidence count
 across stations, and P picks by the AIC of the trace inside each
 event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
-spec makes that the issue does not is listed in sect. 7 for the
-maintainer to rule on.
+spec makes that the issue does not is listed in sect. 7, each ruled
+by the maintainer as built.
 
 ## 1. Two tools, and where they are
 
@@ -235,34 +236,38 @@ and the catalogue are not in the repository; the comparison over the
 catalogue, the S picks and the nine WA DNR events of the SRL data
 paper are the issue's validation, with steps 3 to 5.
 
-## 7. Decisions taken here, for the maintainer
+## 7. Decisions, ruled by the maintainer 2026-12-13 about 22:15 MST
 
-- **D1, the tools.** One tool for each step, as the issue's first
-  option: `stalta`, the issue's own name and the statistic
-  `winselect stat=stalta` already names; `pickphase`, not the issue's
-  `aicpick`, since the pickers of the core are named for what they pick
-  (`pickdisp`, `pickpanel`, `pickheatmap`) and the plan puts a second
-  method behind `method=`. Step 3 would be `pickphase phase=s`.
-- **D2, double tables of times.** `stalta`'s tables and `pickphase
-  eventsout=` are double whatever the record: a record a day long at
-  250 samples a second has times to 86400 s, where float's spacing is
-  7.8 ms, two samples.
-- **D3, picks after the event's start.** Column 4 is the time after
-  the event's first trigger, not after an origin time no one knows
-  yet, so that it is small enough for float to hold to the sample and
-  `hypoloc`'s origin shift is the origin less the start.
-- **D4, no event is refused.** A record with no event is refused, as
-  `winselect` refuses keeping nothing, since an empty table cannot be
-  written; `ratioout=` is written first.
-- **D5, the events written.** `pickphase` writes only the events
-  `hypoloc` locates (four picks at three stations), numbered again,
-  with `eventsout=` to map them back, so that its output goes to
-  `hypoloc` as it is.
-- **D6, a station's first trigger.** A station enters an event with
-  its first trigger within `win=`, and a later arrival within an
-  event's `win=` or window declares no other event (sect. 3 item 3).
-- **D7, the uncertainty** is one value for every pick, `unc=`, until
-  step 4.
+- **D1, the tools.** Ruled by the maintainer 2026-12-13, as built. One
+  tool for each step, as the issue's first option: `stalta`, the issue's
+  own name and the statistic `winselect stat=stalta` already names;
+  `pickphase`, not the issue's `aicpick`, since the pickers of the core
+  are named for what they pick (`pickdisp`, `pickpanel`, `pickheatmap`)
+  and the plan puts a second method behind `method=`. Step 3 would be
+  `pickphase phase=s`.
+- **D2, double tables of times.** Ruled by the maintainer 2026-12-13, as
+  built. `stalta`'s tables and `pickphase eventsout=` are double
+  whatever the record: a record a day long at 250 samples a second has
+  times to 86400 s, where float's spacing is 7.8 ms, two samples.
+- **D3, picks after the event's start.** Ruled by the maintainer
+  2026-12-13, as built. Column 4 is the time after the event's first
+  trigger, not after an origin time no one knows yet, so that it is
+  small enough for float to hold to the sample and `hypoloc`'s origin
+  shift is the origin less the start.
+- **D4, no event is refused.** Ruled by the maintainer 2026-12-13, as
+  built. A record with no event is refused, as `winselect` refuses
+  keeping nothing, since an empty table cannot be written; `ratioout=`
+  is written first.
+- **D5, the events written.** Ruled by the maintainer 2026-12-13, as
+  built. `pickphase` writes only the events `hypoloc` locates (four
+  picks at three stations), numbered again, with `eventsout=` to map
+  them back, so that its output goes to `hypoloc` as it is.
+- **D6, a station's first trigger.** Ruled by the maintainer 2026-12-13,
+  as built. A station enters an event with its first trigger within
+  `win=`, and a later arrival within an event's `win=` or window
+  declares no other event (sect. 3 item 3).
+- **D7, the uncertainty.** Ruled by the maintainer 2026-12-13, as built.
+  It is one value for every pick, `unc=`, until step 4.
 
 ## 8. Provenance
 
