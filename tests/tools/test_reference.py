@@ -5816,6 +5816,40 @@ def inmo_bands(t, x, vel):
     return tmaps, corner, band, line
 
 
+def nmo_twice_line(t, x, vel, mute=0.0):
+    '''the line nmo prints for the input times it writes twice: inmo's
+    bands, less the samples the stretch mute or the end of the trace
+    zeroes, in inmo's wording (issue #440); None when there are none.'''
+    n1, d1 = len(t), t[1] - t[0]
+    nb, nback, wide, iwide, jwide = 0, 0, 0, 0, 0
+    for j, xj in enumerate(x):
+        tm   = np.sqrt(t ** 2 + (xj / vel) ** 2)
+        k    = inmo_turn(tm)
+        band = np.zeros(n1, dtype=bool)
+        band[k + 1:] = ~inmo_kept(tm)[k + 1:]
+        band &= (tm - t[0]) / d1 <= n1 - 1
+        if mute:
+            band &= ~(tm > mute * t)
+        run_ = 0
+        for i in range(k + 1, n1):
+            run_ = run_ + 1 if band[i] else 0
+            if run_ > wide:
+                wide, iwide, jwide = run_, i - run_ + 1, j
+        nb    += int(band.sum())
+        nback += bool(band.any())
+    if not nback:
+        return None
+    a = round(t[0] + iwide * d1, 9)
+    b = round(t[0] + (iwide + wide - 1) * d1, 9)
+    return (f'nmo: wrote twice the input times of {nb} '
+            f'sample{"s" if nb != 1 else ""} before the moveout map turns '
+            f'back past its minimum, which it does at {nback} of {len(x)} '
+            f'offsets, at most {wide} in a row, '
+            + (f'at zero-offset time {a:g}' if wide == 1 else
+               f'from zero-offset time {a:g} to {b:g}')
+            + f' at offset {round(x[jwide], 9):g}')
+
+
 def test_inmo_blocks(build, work):
     rng = np.random.default_rng(20261213)
     ## the issue's grid with o2=0, one trace more: an offset o2 + j d2
@@ -5898,6 +5932,14 @@ def test_inmo_blocks(build, work):
         q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
         check(f'nmo then inmo runs with {name}',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        ## nmo wrote the input times of inmo's bands twice, and says so
+        ## on one line in inmo's wording, the same count and places
+        ## (issue #440); the corner of issue #259 is not counted
+        want = nmo_twice_line(t, x, vel)
+        check(f'nmo counts the input times it writes twice with {name}',
+              want is not None and p.stderr == want + '\n' and
+              want.split(' of ', 1)[1] == line.split('zeroed ', 1)[1],
+              f'wanted "{want}" beside "{line}": {p.stderr}')
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.array([(t >= tm[inmo_turn(tm)]) &
@@ -5922,6 +5964,11 @@ def test_inmo_blocks(build, work):
         q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
         check(f'inmo then nmo runs with {name}',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        want = nmo_twice_line(t, x, vel, mute=2.0)
+        check(f'nmo under str=2 leaves the muted samples out of its count '
+              f'with {name}',
+              q.stderr == ('' if want is None else want + '\n'),
+              f'wanted "{want}": {q.stderr}')
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.zeros((n2, n1), dtype=bool)
