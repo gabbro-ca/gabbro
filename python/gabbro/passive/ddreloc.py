@@ -43,7 +43,8 @@ run() reports each iteration on the logger at DEBUG and the summary
 at INFO; the command line prints the first with verbose=y, and the
 second always. The summary counts the events relocated, those of
 hypo= left out, and those relocated onto a face of the grid of the
-fields or onto the ground limit, which are held there and written as
+fields, onto the ground limit or onto the face of a column of ground=
+with no ground (issue #470), which are held there and written as
 relocated, and those relocated that start or end beside a column of
 ground= with no ground, where a time or a difference reads nodes that
 hold no travel time, as hypoloc counts them (issue #229). It counts the
@@ -203,9 +204,11 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
     gone  = f'; {n_off} of hypo= off the grid of the fields, written as given' if n_off else ''
     if dc['void'].any():
         gone += f'; {int(dc["void"].sum())} of hypo= over a column with no ground, written as given'
-    ## an event relocated onto a face of the grid or onto the ground limit is held there, and counted
+    ## an event relocated onto a face of the grid, onto the ground limit or onto the face of a column with no ground
+    ## is held there, and counted (#229, #470)
     for n, where in ((int(dc['face'].sum()), 'a face of the grid of the fields'),
-                     (int(dc['limit'].sum()), 'the ground limit')):
+                     (int(dc['limit'].sum()), 'the ground limit'),
+                     (int(dc['vface'].sum()), 'the face of a column with no ground')):
         gone += f'; {n} held on {where}' if n else ''
     ## an event relocated that starts or ends beside a column with no ground, counted as hypoloc counts it (#229)
     if dc['side'].any():

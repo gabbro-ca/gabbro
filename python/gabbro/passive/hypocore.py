@@ -218,6 +218,22 @@ class Model:
             out |= sd[0][2] | sd[1][2]
         return out
 
+    def on_face(self, x, y):
+        '''
+        whether positions are on the face of a column with no ground, to
+        the rounding of a float table (issue #470): the time at the
+        position reads no node of one, and a point that rounding from it
+        along x or y, at least twice VOID_TOL of a cell, does
+        '''
+        if self.void_nodes() is None:
+            return np.zeros(len(x), bool)
+        f  = self.fp
+        ex = np.maximum(np.spacing(np.abs(x).astype('=f4')).astype(float), 2 * VOID_TOL * f.dx)
+        ey = np.maximum(np.spacing(np.abs(y).astype('=f4')).astype(float), 2 * VOID_TOL * f.dy)
+        near = (self.reads_void(x + ex, y) | self.reads_void(x - ex, y)
+                | self.reads_void(x, y + ey) | self.reads_void(x, y - ey))
+        return ~self.reads_void(x, y) & near
+
     def void_nodes(self):
         '''
         whether each node of the fields in x and y is over a column with
@@ -1175,7 +1191,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
               grid, or on it over a column with no ground; face and
               limit (n_ev,) whether each active event ends on a face
               of the grid (x, y or the last depth node), or else on
-              the ground limit of its column; n_clu, the connected
+              the ground limit of its column; vface (n_ev,) whether
+              each active event on neither ends on the face of a
+              column with no ground (Model.on_face); n_clu, the connected
               clusters of the active events under the rows in use at
               the last iteration, an active event with no row in use
               a cluster of one; side (n_ev,) whether each active event
@@ -1323,9 +1341,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     face = act & (((np.abs(pos[:, :2] - blo[:2]) <= eps[:2]) | (np.abs(pos[:, :2] - bhi[:2]) <= eps[:2])).any(axis=1)
                   | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
     lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
+    ## or else on the face of a column with no ground, which is said as a face of the grid is (#470)
+    vfac = act & ~face & ~lim & model.on_face(pos[:, 0], pos[:, 1])
     ## an event relocated that starts or ends beside a column with no ground, where a time or a difference reads
     ## nodes that hold no travel time: said, as hypoloc marks it, and nothing else of it changes (#116, #229)
     side = act & (side | model.beside(pos[:, 0], pos[:, 1]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
                 history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'],
-                side=side)
+                side=side, vface=vfac)

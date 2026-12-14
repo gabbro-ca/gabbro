@@ -1,6 +1,26 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-13 23:57 MST
+Updated 2026-12-14 00:11 MST
+
+**Changed 2026-12-14 00:11 MST (issue #470, decided on the maintainer's
+rules 2026-12-13): `ddreloc` counts the events held on the face of a
+column with no ground.** The face of such a column is a face of the
+grid since the note below, but the summary line counted only the
+events held on a face of the grid and on the ground limit, so an event
+that a column with no ground held was written as relocated with
+nothing said. The line now counts them too, "3 held on the face of a
+column with no ground", as it counts those held on a face of the grid:
+an event in the system at the end, on neither a face of the grid nor
+the ground limit, whose time reads no node of such a column and a
+point the rounding of a float table from it along x or y does (sect.
+2, sect. 5 item 4). No location changes: every file that the tools
+write in the location group of the reference suite, in the examples of
+the two manuals and in `examples/earthquake_location` is the same to
+the byte as before this change, and only the summary line of three
+runs of L16 differs: the run whose event 0 its picks draw over such a
+column counts it and the two others held on that face, three, and the
+two runs beside such columns count two and one, their events on the
+face itself. L16 (sect. 6) is the test.
 
 **Changed 2026-12-13 23:44 MST (issues #470 and #469, decided on the
 maintainer's rules 2026-12-13): a column with no ground is a face of
@@ -900,7 +920,9 @@ further, and it is written on the face or on the limit with column 5
 at 1 (sect. 5 item 4). The table has no column that says so, as
 `hypoloc` has its column 10. The summary line counts such events, when
 there are any: those on a face, which is the first or the last node of
-x or y or the last depth node, and those on the ground limit, apart. A
+x or y or the last depth node, those on the ground limit, and since
+#470 (2026-12-14 00:11 MST) those on the face of a column with no
+ground, apart. A
 reader finds them from the rows: an x or y equal to the first or the
 last node of `ttp=`, a depth equal to its last node, or a depth that
 is `below=` under the ground surface of its column (#229).
@@ -1209,7 +1231,11 @@ them, and is written where `hypo=` gives it.
    ground limit of its column, a coordinate within the rounding of the
    float table of a face or of the limit being on it, is held there:
    it is written there as relocated, and the summary line counts it,
-   the faces and the limit apart (sect. 2, #229). An event out of the
+   the faces and the limit apart (sect. 2, #229). So is an event on
+   neither whose position is on the face of a column with no ground:
+   its time reads no node of one, and a point the rounding of a float
+   table from it along x or y does; the line counts it apart (#470).
+   An event out of the
    system at the end keeps its absolute position and shift. An event
    that `hypo=` gives off the grid of the fields is out of the system
    from the start: it is in no pair that item 1 finds (#229), the rows
@@ -1402,7 +1428,9 @@ this spec, and `tests/tools/parity_location.py` for the source:
   run is taken and says one line: the start, whose time read that
   column's nodes, is put on its face, and the event is held there,
   50.5 m from its node, written relocated, every value finite, the
-  other four 7.2 to 7.8 m off. With no ground in that column (#229,
+  other four 7.2 to 7.8 m off. Since 2026-12-14 00:11 MST (#470) the
+  line counts it and the two others written on that face, "3 held on
+  the face of a column with no ground". With no ground in that column (#229,
   2026-12-05), and the start errors of the other four of zero mean,
   the run is taken and says one line: event 0 is written as given with
   columns 5 and 6 at 0, the

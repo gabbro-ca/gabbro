@@ -12861,6 +12861,15 @@ def test_ddreloc(build, work):
               'finite (#469)',
               bool(np.isfinite(h).all() and (h[:, 4] == 1).all()
                    and np.abs(h[0, :2] - np.array(events[0][:2])).max() >= 50.0 - 1e-3), f'{h}')
+        ## the events written on the face of that column, x or y 50 m from its node and the other within 50 m of it, are
+        ## held there and counted, as at a face of the grid (#470): event 0 and the two its rows draw there
+        on = ((np.abs(np.abs(h[:, :2] - np.array(events[0][:2])) - 50.0) <= 1e-3)
+              & (np.abs(h[:, 1::-1] - np.array(events[0][1::-1])) <= 50.0 + 1e-3)).any(axis=1)
+        check('ddreloc L16 the summary line counts the events held on the face of a column with no ground, event 0 among '
+              'them',
+              bool(on[0]) and int(on.sum()) == 3
+              and p.stderr.rstrip().endswith(f'; {int(on.sum())} held on the face of a column with no ground'),
+              f'{h[:, :2]} {p.stderr}')
     ## an event of hypo= over a column with no ground (#229) met that guard too, after a line of numpy's warning, and
     ## stopped the run. it is left out as an event off the grid is (L24): written as given, and counted. the start
     ## errors of the other four have zero mean, so they come back as the five of L5 do
@@ -12885,7 +12894,9 @@ def test_ddreloc(build, work):
               'of weight, and counted',
               bool((h[:, 4] == (0, 1, 1, 1, 1)).all() and h[0, 5] == 0 and np.array_equal(h[0, :4], s[0].astype('=f4')))
               and '4 of 5 events relocated' in p.stderr
-              and p.stderr.rstrip().endswith('; 1 of hypo= over a column with no ground, written as given'), f'{h} {p.stderr}')
+              and re.search(r'; 1 of hypo= over a column with no ground, written as given'
+                            r'(; \d held on the face of a column with no ground)?$', p.stderr.rstrip()) is not None,
+              f'{h} {p.stderr}')
         check('ddreloc L16 with an event of hypo= over a column with no ground the other four are within 1 m of their '
               'planted hypocentres', bool(err[resth].max() < 1.0), f'{err}')
         check('ddreloc L16 an event of hypo= over a column with no ground is in no pair: the summary line counts the 6 '

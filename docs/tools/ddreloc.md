@@ -48,8 +48,9 @@ step was not cut, so the tie of its mean holds on the steps taken and
 an event held does not draw the others back. An event relocated onto
 a face of the grid or onto the ground limit is held there: it is
 written as relocated, and
-the summary line on stderr counts the events held on a face and those
-held on the ground limit. An event that hypo= gives off the grid, or
+the summary line on stderr counts the events held on a face, those
+held on the ground limit and those held on the face of a column with
+no ground. An event that hypo= gives off the grid, or
 over a column of ground= with no ground, is left out of the system: it
 is in no pair and takes no neighbour's place, it is written as given,
 not relocated, and the summary line counts it. A column with no
