@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cc8c1a55` (2026-12-14) pwd, dip, pwsmooth: one three-point all-pass read after Fomel (2002), whose noise gain does not depend on the slope (closes #474, closes #479)
 - `547accf9` (2026-12-13) examples/dip_smoothing: the page gives the error left along the dip now that pwsmooth drops reads off a trace, 0.370 (issue #476)
 - `122f109d` (2026-12-13) pwsmooth: its page says how its read differs from pwd's at half a sample per trace and above (issue #479)
 - `9f6aab5f` (2026-12-13) pwsmooth: a read the walk takes past the first or last sample is dropped and the weights renormalize (closes #476)
