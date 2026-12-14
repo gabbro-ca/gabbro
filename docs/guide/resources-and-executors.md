@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-13 21:25 MST
+Updated 2026-12-13 22:11 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -82,13 +82,21 @@ The engine sets `OMP_NUM_THREADS` for every process a task runs to
 its `Resources.cpus`, over whatever the shell had, and to the whole
 budget for `cpus=0`. The threaded tools write the same bytes at any
 count. The BLAS that numpy calls for a python tool's dense algebra
-reads a variable of its own ahead of `OMP_NUM_THREADS` (OpenBLAS, MKL)
-or in its place (Accelerate, which numpy's wheels for an Apple-silicon
-Mac are built on), so the engine sets `OPENBLAS_NUM_THREADS`,
-`MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS` to the same count, over
-the shell's too. We show two of the counts with a program that is not
-a gabbro tool, a shell script registered with `f.tool` that writes
-them into its output:
+does not: at another thread count it can round a factorization
+differently in the last bits. So the engine holds it to one thread in
+every task, whatever the cpus: it sets `OPENBLAS_NUM_THREADS`,
+`MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS` to 1, over the shell's
+too, the variables OpenBLAS and MKL read ahead of `OMP_NUM_THREADS`
+and Accelerate (which numpy's wheels for an Apple-silicon Mac are
+built on) reads in its place. With an OpenBLAS built on pthreads, MKL
+or Accelerate, a python tool then writes the same bytes at any
+`cpus`. The exception is an OpenBLAS built on OpenMP, as conda-forge's
+for a Mac is: it reads only `OMP_NUM_THREADS`, so it takes the task's
+count, and a change of `cpus` can move the last bits of a python
+tool's dense algebra there. A python tool that runs a pool of its own
+(`gbraytomo`, `gbjointvs`) sizes it from `OMP_NUM_THREADS`. We show
+two of the counts with a program that is not a gabbro tool, a shell
+script registered with `f.tool` that writes them into its output:
 
 <!-- run -->
 ```sh
@@ -125,18 +133,19 @@ head cpus*.txt
 local pool: 4 cpus (--jobs)
 3 task(s) ran, 0 up to date
 ==> cpus0.txt <==
-4 4
+4 1
 
 ==> cpus1.txt <==
 1 1
 
 ==> cpus3.txt <==
-3 3
+3 1
 ```
 
-The shell's 16 reached none of them: each got its `cpus`, and
-`cpus=0` got the budget of four. A python action runs inside the
-driver and is not given a count; it manages its own threads.
+The shell's 16 reached none of them: each got its `cpus` as
+`OMP_NUM_THREADS`, `cpus=0` the budget of four, and the BLAS one
+thread. A python action runs inside the driver and is not given a
+count; it manages its own threads.
 
 ## One run at a time per flow
 

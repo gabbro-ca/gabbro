@@ -439,10 +439,10 @@ def body(work):
           done == 2 and ex.seen == [None, None], repr(ex.seen))
 
     ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES and the
-    ## task's cpus as OMP_NUM_THREADS and as the variable each BLAS
-    ## reads ahead of it or in its place (issue #435), whatever the
-    ## shell had; no lease leaves the lease variable as the shell had
-    ## it. none is in the default key allowlist (ADR 0018).
+    ## task's cpus as OMP_NUM_THREADS, whatever the shell had, and the
+    ## variable each BLAS reads ahead of it or in its place is 1 at
+    ## any cpus (issue #435); no lease leaves the lease variable as the
+    ## shell had it. none is in the default key allowlist (ADR 0018).
     from gabbro.flow.cli import DEFAULT_ALLOWLIST
     from gabbro.flow import keys
     blas  = ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
@@ -458,15 +458,15 @@ def body(work):
           env.get('CUDA_VISIBLE_DEVICES') == '1,3')
     check('the task cpus export OMP_NUM_THREADS over the shell value',
           env.get('OMP_NUM_THREADS') == '4')
-    check('the task cpus export each BLAS variable over the shell value',
-          all(env.get(v) == '4' for v in blas),
+    check('each BLAS variable is one thread over the shell value',
+          all(env.get(v) == '1' for v in blas),
           {v: env.get(v) for v in blas})
     env = pe._env_for(t1, None)
     check('no lease leaves the lease variable as the shell had it',
           env.get('CUDA_VISIBLE_DEVICES') == pe.env.get('CUDA_VISIBLE_DEVICES'))
     check('the flow default cpus export one thread',
           env.get('OMP_NUM_THREADS') == '1')
-    check('the flow default cpus hold each BLAS to one thread',
+    check('the flow default cpus hold each BLAS to one thread too',
           all(env.get(v) == '1' for v in blas),
           {v: env.get(v) for v in blas})
     check('the thread count is not in the default key allowlist',
@@ -491,7 +491,7 @@ def body(work):
                    output=str(work / 'thr_b.txt')))
     done = sflow.run(executor=ProcExecutor(sflow, env=shell))
     check('a tool subprocess runs with its task cpus as threads',
-          done == 2 and (work / 'thr_a.txt').read_text() == '3 3 3 3'
+          done == 2 and (work / 'thr_a.txt').read_text() == '3 1 1 1'
           and (work / 'thr_b.txt').read_text() == '1 1 1 1')
 
     ## detection: a preset CUDA_VISIBLE_DEVICES is the outer lease

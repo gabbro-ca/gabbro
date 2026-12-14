@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 22:11 MST
 
 This page explains when the flow engine runs a task, what it compares
 to decide, and what `gb why` says for each reason, with real output
@@ -663,6 +663,14 @@ not. Each of these is a way to get a stale result without knowing it:
   `GB_DATAPATH`, and `pack=` change where bytes are computed or
   stored, never what they are, so changing them replans nothing. A
   tool whose output depends on its thread count is a bug in the tool.
+  *Changed 2026-12-13 22:11 MST (issue #435, ruled by the maintainer
+  2026-12-13): numpy's BLAS is held to one thread in every task, so a
+  python tool's dense algebra does not move with `cpus` either, except
+  over an OpenBLAS built on OpenMP, which reads `OMP_NUM_THREADS`
+  alone. There a change of `cpus` can move the last bits of a python
+  tool's float64 factorizations, the library's rounding and not a bug
+  in the tool, and it still replans nothing
+  (`docs/guide/resources-and-executors.md`).*
 - **The environment at large.** Only the allowlist is keyed, and it
   is empty by default; a site variable that changes a tool's output
   belongs in `f.allowlist`.

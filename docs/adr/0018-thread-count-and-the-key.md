@@ -59,6 +59,23 @@ never enter the key: they change where a task runs, not its bytes.
   bug in the tool**, caught by `test_threads`; a new threaded tool
   joins that test before it merges.
 
+*Changed 2026-12-13 22:11 MST (issue #435, ruled by the maintainer
+2026-12-13): every process a task runs also gets
+`OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`
+set to 1, over whatever the shell had, so numpy's BLAS in a python
+tool runs on one thread at any `cpus`. At another count a BLAS can
+round a dense factorization differently in the last bits
+(`gbrayleigh solver=fe kernelout=` wrote other float64 kernels at 1,
+3 and 14 OpenBLAS threads); held to one, it writes the same bytes at
+any `cpus` with an OpenBLAS built on pthreads, MKL or Accelerate. A
+python tool's cores are those of its own pool, sized from
+`OMP_NUM_THREADS`, where it has one. The exception is an OpenBLAS
+built on OpenMP, which reads
+`OMP_NUM_THREADS` alone and so takes the task's count: there a change
+of `cpus` can move the last bits of a python tool's dense algebra,
+the library's rounding and not a bug in the tool, and it still
+replans nothing.*
+
 ## Consequences
 
 - A change of `cpus=` in a flow, or of `--jobs`, never replans.
