@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7ff75d92` (2026-12-14) mseed, convert: fill= writes a value into the samples of a gap, so a gappy channel comes out as one regular trace, the gaps listed in mseed_gaps (issue #452)
 - `7893652e` (2026-12-14) mseed, convert: the refusal of a drift past one sample says what to do, cut the file at that record or read the series from python (issue #452)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
