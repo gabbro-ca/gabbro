@@ -92,6 +92,8 @@ BAD_UNITS     = ('km', 'km/s', 'g/cc', 'g/cm3', 'g/cm^3', 'ft', 'kft', 'ms')
 Z_LABELS      = ('z', 'depth', 'z (m)', 'depth (m)')
 X_LABELS      = ('x', 'distance', 'offset', 'x (m)', 'distance (m)')
 NONFIN        = ('nan', 'inf', '-inf')             # deck.json's text of a float not finite
+FLAG_TEXT     = {'true': True, 'yes': True, 'on': True, '1': True, 'false': False,
+                 'no': False, 'off': False, '0': False}  # a flag given as text, any case
 DATA_FILES    = ('Par_file', 'SOURCE', 'STATIONS', 'interfaces.dat', 'tomo_file.xyz',
                  'stf.txt')                        # every DATA/ file a deck can write
 
@@ -175,7 +177,9 @@ class Settings:
     hx, dt or fpeak not above zero), in one sentence naming it. A
     number given as text, as a json file or a shell gives it ('20',
     '2.5', 'inf'), is read as the number it spells, an entry of rows
-    too, and deck.json records the number.
+    too, and a flag (pml, resolution) given as text as the flag it
+    spells (true or false, yes or no, on or off, 1 or 0, any case;
+    other text is refused); deck.json records the number or the flag.
 
     Args:
         nt            (int)  : output samples (t = k dt, k < nt); taken
@@ -268,16 +272,20 @@ def _amplitude(v):
         return None
 
 
-def _read_numbers(settings):
+def _read_text(settings):
     '''
     settings with each number given as text read as the number it
     spells (_spelled), an entry of rows among them, so that a value
-    from a json file or a shell builds the deck of the number (#465);
-    settings itself when it holds no such text.
+    from a json file or a shell builds the deck of the number (#465),
+    and each flag given as text that spells one (FLAG_TEXT) as that
+    flag; settings itself when it holds no such text.
     '''
     s   = settings
     new = {f.name: _spelled(getattr(s, f.name)) for f in fields(Settings)
            if f.type in (int, float) and isinstance(getattr(s, f.name), str)}
+    new.update({f.name: FLAG_TEXT[getattr(s, f.name).strip().lower()] for f in fields(Settings)
+                if f.type is bool and isinstance(getattr(s, f.name), str)
+                and getattr(s, f.name).strip().lower() in FLAG_TEXT})
     if s.rows is not None and any(isinstance(r, str) for r in s.rows):
         new['rows'] = [_spelled(r) for r in s.rows]
     return replace(s, **new) if new else s
@@ -328,6 +336,14 @@ def _check_settings(settings):
 
     def isnan(v):
         return isinstance(v, (float, np.floating)) and math.isnan(v)
+    ## a flag given as text that spells none, which python's truth read
+    ## as True, is refused before the checks that read it (after #465)
+    for f in fields(Settings):
+        v = getattr(s, f.name)
+        if f.type is bool and isinstance(v, str) and v.strip().lower() not in FLAG_TEXT:
+            raise Specfem2dError(f'Settings.{f.name} = {v!r}: a flag must be True or False, or '
+                                 f'text that spells one (true or false, yes or no, on or off, '
+                                 f'1 or 0, in any case)')
     crop = '(a negative pad crops the model)'
     if s.pad_sem is None:
         pad, padded = nonneg, f'the absorbing pad [m] must be finite and not negative {crop}'
@@ -887,7 +903,7 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         dict: the report; a refusal raises unless settings.resolution
         is False, which logs it as a warning.
     '''
-    s = _read_numbers(settings)
+    s = _read_text(settings)
     f_hi = SHOULDER * float(fpeak)
     rows, thin, warn, refuse = [], [], [], []
     for k, ly in enumerate(layers):
@@ -1158,7 +1174,7 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     and nothing written; the arguments are build's.
     '''
     files  = {}
-    s      = _read_numbers(settings)
+    s      = _read_text(settings)
     _check_settings(s)
     x, z   = np.asarray(model.x, float), np.asarray(model.z, float)
     vp, vs, rho = model.vp, model.vs, model.rho
@@ -1605,7 +1621,7 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
         list: one deck dict per shot, as deck.json records it.
     '''
     t_start = time.time()
-    s       = _read_numbers(Settings(**asdict(settings)))
+    s       = _read_text(Settings(**asdict(settings)))
     model   = read_model(vp, vs, rho, eps, delta, theta, interfaces, axes, log)
     src     = read_points(sou, 'sou')
     rcv     = read_points(rec, 'rec')

@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-13 23:56 MST
+Updated 2026-12-13 23:59 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -297,7 +297,12 @@ bridge: the deck is the deck of the number, and `deck.json` records
 the number. Text that spells no number is refused as above, naming
 it, and text that spells a NaN is refused as a NaN. `factor`,
 `title` and the values of `par` are text by design and are written as
-given, but for a `factor` that is not finite, refused as above.
+given, but for a `factor` that is not finite, refused as above. A
+flag of `Settings` (`pml`, `resolution`) given as text is read as the
+flag it spells, `true`, `yes`, `on` or `1` as True and `false`, `no`,
+`off` or `0` as False, in any case and with spaces around it, and
+`deck.json` records the flag; any other text, the empty among it, is
+refused in one sentence naming it.
 
 **Changed 2026-12-13 23:38 MST (issue #465, decided on the
 maintainer's rules 2026-12-13).** `hx`, `dt` and `nt` given as text
@@ -311,6 +316,14 @@ given for `pml_elems` without a C-PML, which built, is refused as the
 NaN it spells. A deck given numbers is unchanged. The SPECFEM3D
 bridge refuses a number given as text where it computes with it (its
 spec, sect. 4).
+
+**Changed 2026-12-13 23:59 MST (after issue #465, decided on the
+maintainer's rules 2026-12-13).** A flag given as text was read by
+python's truth: any text but the empty was True, so `pml = 'false'`
+built a C-PML deck and `resolution = 'no'` enforced the refusal
+limits, with `deck.json` recording the text, while an empty `pml`
+built Stacey. Each is now read as above, and other text, the empty
+among it, is refused. A deck given True or False is unchanged.
 
 **Changed 2026-12-13 23:41 MST (issue #467).** `factor` was not
 tested: a NaN, as a float or as the text `nan`, built and wrote

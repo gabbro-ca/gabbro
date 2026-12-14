@@ -28,8 +28,9 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
   reason: km units, axes contradicting the labels, gridded anisotropy,
   water below solid, a template missing a key; a value that is not
   finite in any input, naming the file and the place; a Settings value
-  that cannot work, naming it, and a number given as text building
-  the deck of the number; the resolution guard
+  that cannot work, naming it, a number given as text building the
+  deck of the number and a flag given as text the deck of the flag;
+  the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
   degenerate element is refused; a layer with relief is judged on its
   tallest elements, and steps on its shortest; the tomography file
@@ -657,6 +658,29 @@ def test_settings(tmp, base):
                               ('t_rows', settings(rows=['10', 'x', '15']), 'Settings.rows = ')):
         refused(lambda sett=sett, out=out: deck_of(d, out=out, sett=sett), out, needle)
         check(not (d / out).exists(), f'{out} wrote a deck')
+    ## a flag given as text is read as the flag it spells, in any case;
+    ## python's truth read any text but the empty as True, so pml =
+    ## 'false' built a C-PML deck and deck.json recorded the text. other
+    ## text is refused naming it, before any file is written (after #465)
+    ref = {}
+    for name in ('pml', 'resolution'):
+        for flag in (True, False):
+            ref[name, flag] = f'flag_{name}_{flag}'
+            deck_of(d, out=ref[name, flag], sett=settings(**{name: flag}))
+    flags = (('pml', 'false', False), ('pml', 'False', False), ('pml', ' NO ', False),
+             ('pml', 'off', False), ('pml', '0', False), ('pml', 'true', True),
+             ('pml', 'Yes', True), ('pml', 'ON', True), ('pml', '1', True),
+             ('resolution', 'false', False), ('resolution', 'TRUE', True))
+    for i, (name, text, flag) in enumerate(flags):
+        deck_of(d, out=f'flag{i}', sett=settings(**{name: text}))
+        got = json.loads((d / f'flag{i}' / 'deck.json').read_text())['settings'][name]
+        check(data_files(d / f'flag{i}') == data_files(d / ref[name, flag]) and got is flag,
+              f'Settings.{name} = {text!r} did not build the deck of {flag} (deck.json {got!r})')
+    for i, (name, text) in enumerate((('pml', 'maybe'), ('pml', ''), ('resolution', 'nope'))):
+        refused(lambda name=name, text=text, i=i: deck_of(d, out=f'flagx{i}',
+                                                          sett=settings(**{name: text})),
+                f'Settings.{name} = {text!r}', f'Settings.{name} = {text!r}: ', 'a flag')
+        check(not (d / f'flagx{i}').exists(), f'Settings.{name} = {text!r} wrote a deck')
     ## a factor that is not finite, a float or a Fortran literal, was
     ## written into SOURCE as factor = nan: it is refused naming it,
     ## before any file is written (#467)
