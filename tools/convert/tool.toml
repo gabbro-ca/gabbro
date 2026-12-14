@@ -24,14 +24,14 @@ One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
 join rsf with segy, with su, and with zarr, and segy with zarr,
-and miniSEED is read into rsf; both ends are named seekable files (a zarr store is a
-directory), never pipes. The conversion rules, the byte-identical
-round trips they guarantee, and every refusal are stated in the
-SEG-Y header convention and ChunkStore specs, which this tool
-implements; SU is the same trace layout with no reel header,
-native endian, floats only, and a zarr store carries one cube
-with its axes, keys, and history, chunked (chunk=, RSF axis
-order) and compressed.
+and miniSEED is read into rsf; both ends are named seekable
+files (a zarr store is a directory), never pipes. The conversion
+rules, the byte-identical round trips they guarantee, and every
+refusal are stated in the SEG-Y header convention and ChunkStore
+specs, which this tool implements; SU is the same trace layout
+with no reel header, native endian, floats only, and a zarr
+store carries one cube with its axes, keys, and history, chunked
+(chunk=, RSF axis order) and compressed.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
