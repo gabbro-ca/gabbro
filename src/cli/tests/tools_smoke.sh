@@ -2837,12 +2837,15 @@ check "math refuses result= with expr=" "1" \
 
 # ---- pwd -----------------------------------------------------------
 # the dipping ramp t - 0.5 x: destroyed exactly at its own slope,
-# and a wrong slope s leaves the constant residual s - 0.5.
+# and a wrong slope s leaves the constant residual (s - 0.5) / N(f),
+# f the fraction of s: the destructor divides by
+# N(f) = sqrt(1 - f^2/12 + f^4/12) so white noise passes it with one
+# power at every slope (issue #474), and -0.3 / N(0.2) = -0.30048114.
 check "pwd destroys a ramp at its own dip" \
     "   0:             0            0            0            0            0" \
     "$("$GB"math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"pwd p=0.5 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
-check "pwd at a wrong slope leaves s minus the true dip" \
-    "   0:          -0.3         -0.3         -0.3         -0.3         -0.3" \
+check "pwd at a wrong slope leaves (s minus the true dip) / N(f)" \
+    "   0:   -0.30048114  -0.30048114  -0.30048114  -0.30048114  -0.30048114" \
     "$("$GB"math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"pwd p=0.2 | "$GB"disfil | sed -n 1p)"
 check "pwd refuses a destructor with no slope" "1" \
     "$("$GB"spike n1=6 n2=3 | "$GB"pwd > /dev/null 2>&1; echo $?)"
