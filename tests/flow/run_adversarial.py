@@ -14,6 +14,10 @@
 run the adversarial false-negative suite against the flow engine.
 
     tests/flow/run_adversarial.py [--engine mutant-never] [--workdir DIR]
+                                  [--only ID]
+
+--only runs the one scenario of that id, the start of its name (a15b,
+a18), as the review script e20 does for each broken variant it makes.
 
 Outcomes are the same as run_scenarios.py: pass means the exact
 expected behaviour, FAIL means the wrong behaviour, and a FAIL that
@@ -44,7 +48,16 @@ def main():
     ap.add_argument('--engine', default='flow',
                     choices=['flow', 'mutant-never'])
     ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
+    ap.add_argument('--only', default=None, metavar='ID',
+                    help='only the scenario of this id, the start of its '
+                         'name (a15b, a18)')
     args = ap.parse_args()
+
+    todo = [(i, fn) for i, fn in enumerate(adversarial.ALL, 1)
+            if args.only in (None, fn.__name__.split('_')[0])]
+    if not todo:
+        print(f'adversarial: no scenario {args.only}', file=sys.stderr)
+        return 2
 
     eng  = (adversarial.MutantNever() if args.engine == 'mutant-never'
             else adversarial.Engine())
@@ -52,7 +65,7 @@ def main():
     root = Path(args.workdir or tempfile.mkdtemp(prefix='flow-adversarial-'))
 
     passed, failed, critical = [], [], []
-    for i, fn in enumerate(adversarial.ALL, 1):
+    for i, fn in todo:
         case_dir = root / f'case_{i:02d}'
         try:
             res = fn(eng, case_dir)
@@ -71,7 +84,7 @@ def main():
             if res.critical:
                 critical.append(res.name)
 
-    total = len(adversarial.ALL)
+    total = len(todo)
     print()
     print(f'adversarial: {total}  pass: {len(passed)}  fail: {len(failed)}')
     if critical:
