@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-13 22:24 MST
+Updated 2026-12-13 23:42 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -246,3 +246,28 @@ Corrected on review of the fourth pull request:
   request, its own condition met. `deburst`, `eventmask`, `pickpanel`,
   `zerocross` and `fft1`, the tools still float-only, are left to
   #471.
+
+Changed on the follow-up of #195, issue #471:
+
+- 2026-12-13 23:42 MST (issue #471, decided on the maintainer's rules 2026-12-13):
+  `deburst`, `eventmask` and `pickpanel` take double. `deburst` and
+  `eventmask` go the tranche 3 way, each with a double branch beside
+  its unchanged float path: `deburst`'s float path narrows the trace
+  after each pass of `niter=` and reads it back for the next, and
+  `eventmask` narrows its mask to float before the mask multiplies the
+  samples; its `maskout=` follows the input's type, since the mask
+  multiplies them. `pickpanel` is tranche 2: its guided maximum
+  compares the panel's float values, which widen exactly, its ridge
+  searches a double copy of the panel, and both narrow only where they
+  store a pick. A double panel gives a double curve, `qout=`, `refout=`
+  and `hwout=`; `gapout=`, a flag, stays float, as `foldout=` and
+  `hitsout=` do. A float input of the three gives the same bytes as
+  before.
+- 2026-12-13 23:42 MST: `zerocross` is not converted, and whether it takes double is a
+  choice we haven't clarified yet. Its `out=`, `curvesout=` and
+  `gvelout=` are `native_complex`, a pair of float32, the case `fft1`
+  was ruled on, and its arithmetic is the maintainer's program's
+  binary32 by `docs/specs/crossing-heatmap-v1.md` D1 and D11, so the
+  contract above (double in, double out, computed in double) cannot
+  hold for it as it holds for the others. It is left on #471 for that
+  ruling, with `fft1` ruled to stay float32.
