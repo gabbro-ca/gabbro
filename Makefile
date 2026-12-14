@@ -110,24 +110,23 @@ endif
 ## openmp when the compiler has it (gcc; clang with libomp): the
 ## streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
 ## run their traces in parallel, the same bytes at any thread count.
-## without it the same code runs on one thread, which is how apple's
-## clang builds. OPENMP=n turns it off.
+## without it the same code runs on one thread. OPENMP=n turns it off.
 ##
 ## apple's clang refuses -fopenmp, and compiles the same pragmas under
 ## -Xpreprocessor -fopenmp against homebrew's libomp (brew install
-## libomp). a mac builds that way when asked, OPENMP=y, and on one
-## thread otherwise, as before: with openmp on, 14 threads and the
-## machine busy, the reference suite's check of bandpass's peak memory
-## failed in 2 runs of 20 (issue #171), so it is not the default there.
-## LIBOMP is where libomp is, `brew --prefix libomp` when brew is on
-## PATH (LIBOMP=<dir> names another). under OPENMP=y it counts only
-## when a program compiles and links against it, since brew names the
-## place whether or not anything is installed there, and its headers
+## libomp). so on a mac, when the plain flag fails, the probe looks for
+## libomp where `brew --prefix libomp` says when brew is on PATH, then
+## in /opt/homebrew/opt/libomp and /usr/local/opt/libomp, brew or not
+## (LIBOMP=<dir> names the one place to look, LIBOMP= none), and takes
+## the first a program compiles and links against, since brew names
+## the place whether or not anything is installed there. its headers
 ## are read as system headers: omp.h does not pass -Wpedantic in c99.
-## the build says in one line, once, whether openmp is on, and on a
-## mac that has libomp how to ask for it. a build tree is one or the
-## other: make clean before changing, and say OPENMP=y on every make
-## of a tree built with it.
+## a mac without libomp builds on one thread, as before.
+##
+## the build says in one line, once, whether openmp is on. a build tree
+## is one or the other, and a change of flags compiles nothing again:
+## make clean before changing (after brew install libomp too). a tree
+## built with libomp needs it at run time.
 OMP_CFLAGS := -fopenmp
 OMP_LDLIBS := -fopenmp
 OMP_SAYS   := off (OPENMP=$(OPENMP))
@@ -139,23 +138,30 @@ ifneq ($(OMP_HAVE),y)
 OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp)
 ifeq ($(shell uname -s),Darwin)
 ifeq ($(origin LIBOMP),undefined)
-LIBOMP := $(shell command -v brew >/dev/null 2>&1 && brew --prefix libomp 2>/dev/null)
+OMP_BREW := $(shell command -v brew >/dev/null 2>&1 && brew --prefix libomp 2>/dev/null)
+OMP_LOOK := $(OMP_BREW) $(filter-out $(OMP_BREW),/opt/homebrew/opt/libomp /usr/local/opt/libomp)
+else
+OMP_LOOK := $(LIBOMP)
 endif
-OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp; after brew install libomp, make OPENMP=y builds with it)
-ifneq ($(wildcard $(LIBOMP)/include/omp.h),)
-OMP_SAYS := off, the tools run on one thread (libomp is at $(LIBOMP): make clean, then make OPENMP=y builds with it)
-ifeq ($(OMP_ASKED),y)
-OMP_HAVE := $(shell d=$$(mktemp -d 2>/dev/null) && { \
+OMP_DIR  := $(shell for d in $(OMP_LOOK); do \
+    [ -f "$$d/include/omp.h" ] || continue; \
+    t=$$(mktemp -d 2>/dev/null) || break; \
     printf '\043include <omp.h>\nint main(void) { return omp_get_max_threads() > 0 ? 0 : 1; }\n' \
-    | $(CC) -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include -x c - \
-          -L$(LIBOMP)/lib -lomp -o "$$d/a.out" 2>/dev/null && echo y; \
-    rm -rf "$$d"; })
-ifeq ($(OMP_HAVE),y)
-OMP_CFLAGS := -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include
-OMP_LDLIBS := -L$(LIBOMP)/lib -lomp
-OMP_SAYS   := on (libomp at $(LIBOMP))
+    | $(CC) -Xpreprocessor -fopenmp -isystem "$$d/include" -x c - \
+          -L"$$d/lib" -lomp -o "$$t/a.out" 2>/dev/null; \
+    rc=$$?; rm -rf "$$t"; \
+    if [ $$rc -eq 0 ]; then echo "$$d"; break; fi; \
+done)
+OMP_SEEN := $(firstword $(wildcard $(OMP_LOOK:%=%/include/omp.h)))
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp and found no libomp: brew install libomp, then make clean and make)
+ifneq ($(OMP_SEEN),)
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp and does not link the libomp at $(OMP_SEEN:%/include/omp.h=%))
 endif
-endif
+ifneq ($(OMP_DIR),)
+OMP_HAVE   := y
+OMP_CFLAGS := -Xpreprocessor -fopenmp -isystem $(OMP_DIR)/include
+OMP_LDLIBS := -L$(OMP_DIR)/lib -lomp
+OMP_SAYS   := on (libomp at $(OMP_DIR))
 endif
 endif
 endif

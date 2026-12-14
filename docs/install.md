@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 21:27 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -50,22 +50,24 @@ with (`-O2 -g`).
 
 The tools that work in parallel (`bandpass`, `fft1`, `psd` and
 others) use OpenMP when the compiler has it, and one thread when it
-does not. Apple's clang does not, so a Mac builds on one thread unless
-it is asked for more, with Homebrew's libomp:
+does not. Apple's clang has it only with Homebrew's libomp, which
+`make` and CMake then find on their own:
 
 ```sh
 brew install libomp               # a Mac only
-make clean && make OPENMP=y       # OPENMP=y on every later make too
-# the same, with CMake
-cmake -S . -B build -DOpenMP_ROOT="$(brew --prefix libomp)"
+make clean && make                # clean first if this tree was built before
 ```
 
-Each build says in one line which it is, `openmp: on` or `openmp: off`,
-and on a Mac that has libomp how to ask for it. The bytes written are
-the same at any thread count, and `OMP_NUM_THREADS` sets the count.
-`make OPENMP=n` builds without it anywhere. It is not the default on a
-Mac: with 14 threads on a busy machine, the reference suite's check of
-`bandpass`'s peak memory failed in 2 runs of 20.
+Each build says in one line which it is, `openmp: on` or `openmp: off`.
+On a Mac the build looks for libomp where `brew --prefix libomp` says,
+then in `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`;
+`make LIBOMP=<dir>` or `cmake -DOpenMP_ROOT=<dir>` names another place.
+The bytes written are the same at any thread count, and
+`OMP_NUM_THREADS` sets the count. `make OPENMP=n` builds without
+OpenMP anywhere, as does `-DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=ON` for
+CMake. A build tree is one or the other, so `make clean` comes before
+a change; and a `gb` built with libomp needs it to run: after
+`brew uninstall libomp`, build again from clean.
 
 ## The Python package
 
