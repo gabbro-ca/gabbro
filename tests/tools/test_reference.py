@@ -6972,6 +6972,55 @@ def test_dip(build, work):
           g is not None and np.all(np.isfinite(g)) and
           np.all(np.abs(g) <= 19.0), p.stderr)
 
+    ## issue #475: the box sums are local. one nan or inf sample is
+    ## left out of the boxes that hold it, said on one stderr line, and
+    ## one pass leaves every sample beyond its box and triangle as the
+    ## clean panel gives it (the prefix sums carried it into every later
+    ## box: a field of zeros or of nan); a plane wave whose first 40
+    ## samples are 1e8 times larger reads, from sample 100 on, what the
+    ## clean one does (the prefix sums cancelled it to 0)
+    t     = np.arange(200)
+    wave  = np.stack([np.sin(2 * np.pi * (t - 0.5 * j) / 25)
+                      for j in range(30)]).astype('=f4')
+    wax   = [rsf.Axis(200, 1.0, 0.0, None, None),
+             rsf.Axis(30, 1.0, 0.0, None, None)]
+    wsrc  = work / 'dip_wave.rsf'
+    write_input(wsrc, wave, wax)
+    clean = est(wsrc, 'rect1=5', 'rect2=2', 'niter=1')
+    far   = np.ones(wave.shape, bool)
+    far[:6, :30] = False
+    for bad, said in ((np.nan, 'nan'), (np.inf, 'inf')):
+        e = wave.copy()
+        e[2, 10] = bad
+        bsrc = work / f'dip_wave_{said}.rsf'
+        write_input(bsrc, e, wax)
+        out = work / f'dip_wave_{said}_out.rsf'
+        p   = run(build, 'dip', 'rect1=5', 'rect2=2', 'niter=1', bsrc,
+                  out=out)
+        check(f'dip says once that one {said} sample is left out',
+              p.returncode == 0 and p.stderr ==
+              'dip: 1 input sample is not finite, at sample 10 of trace '
+              '2; the residuals that read it are left out of the '
+              'update\n', f'exit {p.returncode} {p.stderr!r}')
+        if p.returncode == 0 and clean is not None:
+            g = read_output(out)
+            check(f'dip with one {said} sample: finite, and one pass '
+                  'leaves every sample beyond its reach as the clean run',
+                  np.all(np.isfinite(g)) and
+                  np.array_equal(g[far], clean[far]),
+                  f'{int(np.sum(g[far] != clean[far]))} differ')
+    loud = wave.copy()
+    loud[:, :40] *= 1e8
+    lsrc = work / 'dip_wave_loud.rsf'
+    write_input(lsrc, loud, wax)
+    g = est(lsrc, 'rect1=10', 'rect2=5')
+    c = est(wsrc, 'rect1=10', 'rect2=5')
+    if g is not None and c is not None:
+        check('dip beside samples 1e8 times larger reads the clean '
+              'field from sample 100 on, within 1e-3',
+              np.max(np.abs(g[:, 100:] - c[:, 100:])) <= 1e-3,
+              f'max diff {np.max(np.abs(g[:, 100:] - c[:, 100:]))}')
+
     ## the manual's ramp: one pass gives the exact answer, and more
     ## passes keep it
     ramp = np.array([[i - 0.5 * j for i in range(4)] for j in range(3)],

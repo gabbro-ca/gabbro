@@ -62,36 +62,55 @@ static void put(float *f, double *d, int64_t k, double v)
     else           f[k] = (float)v;
 }
 
-/* one line of clipped box sums via a prefix sum, as agc does. */
+/* one line of clipped box sums, each from sums within blocks of the
+ * box's width 2r-1: the suffix of the block holding the box's first
+ * sample plus the prefix of the next block, or one of the two where
+ * the box is clipped at the line's end. every sum adds the samples of
+ * its own box and no others, so a large sample elsewhere cancels
+ * nothing of a small box, as a prefix-sum difference did (issue
+ * #475). pre and suf hold n each. */
 static void box_line(double *v, int64_t base, int64_t stride, int n,
-                     int r, double *pfx)
+                     int r, double *pre, double *suf)
 {
-    int i;
+    int64_t w = 2 * (int64_t)r - 1;
+    int64_t b, k;
 
-    pfx[0] = 0.0;
-    for (i = 0; i < n; i++)
-        pfx[i + 1] = pfx[i] + v[base + (int64_t)i * stride];
-    for (i = 0; i < n; i++) {
-        int64_t lo = (int64_t)i - r + 1;
-        int64_t hi = (int64_t)i + r - 1;
+    for (b = 0; b < n; b += w) {
+        int64_t e = b + w < n ? b + w : n;
+        double  s = 0.0;
 
-        if (lo < 0)     lo = 0;
-        if (hi > n - 1) hi = n - 1;
-        v[base + (int64_t)i * stride] = pfx[hi + 1] - pfx[lo];
+        for (k = b; k < e; k++) {
+            s += v[base + k * stride];
+            pre[k] = s;
+        }
+        s = 0.0;
+        for (k = e - 1; k >= b; k--) {
+            s += v[base + k * stride];
+            suf[k] = s;
+        }
+    }
+    for (k = 0; k < n; k++) {
+        int64_t lo = k - r + 1 > 0 ? k - r + 1 : 0;
+        int64_t hi = k + r - 1 < n - 1 ? k + r - 1 : n - 1;
+
+        if (lo / w != hi / w) v[base + k * stride] = suf[lo] + pre[hi];
+        else if (lo % w == 0) v[base + k * stride] = pre[hi];
+        else                  v[base + k * stride] = suf[lo];
     }
 }
 
 /* box-smooth an n1 x w panel in place over rect1 x rect2. */
-static void box2(double *v, int n1, int w, int r1, int r2, double *pfx)
+static void box2(double *v, int n1, int w, int r1, int r2, double *pre,
+                 double *suf)
 {
     int64_t line;
 
     if (r1 > 1)
         for (line = 0; line < w; line++)
-            box_line(v, line * n1, 1, n1, r1, pfx);
+            box_line(v, line * n1, 1, n1, r1, pre, suf);
     if (r2 > 1)
         for (line = 0; line < n1; line++)
-            box_line(v, line, n1, w, r2, pfx);
+            box_line(v, line, n1, w, r2, pre, suf);
 }
 
 /* one line of clipped triangle sums, weights r-|k| over lags
@@ -295,6 +314,23 @@ int gb_tool_dip(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    {
+        int64_t k, bad = 0, first = -1;
+
+        for (k = 0; k < total; k++)
+            if (!isfinite(val(data, ddat, k)) && bad++ == 0) first = k;
+        if (bad == 1)
+            fprintf(stderr, "dip: 1 input sample is not finite, at sample "
+                    "%lld of trace %lld; the residuals that read it are "
+                    "left out of the update\n", (long long)(first % n1),
+                    (long long)(first / n1));
+        else if (bad > 1)
+            fprintf(stderr, "dip: %lld input samples are not finite, the "
+                    "first at sample %lld of trace %lld; the residuals "
+                    "that read them are left out of the update\n",
+                    (long long)bad, (long long)(first % n1),
+                    (long long)(first / n1));
+    }
 
     for (rest = 0; rest < nrest; rest++) {
         /* the panel and its slopes, float or double as the input */
@@ -337,16 +373,27 @@ int gb_tool_dip(int argc, char **argv)
                     g = -(g0 * val(pf, pd, left + c - 1)
                         + g1 * val(pf, pd, left + c)
                         + g2 * val(pf, pd, left + c + 1));
+                    /* a residual that reads a sample that is not
+                     * finite is left out of the boxes that hold it
+                     * (issue #475): they step on their other samples,
+                     * and no other box sees it. */
                     num[j * n1 + i] = -r * g;
                     den[j * n1 + i] = g * g;
+                    if (!isfinite(num[j * n1 + i]) ||
+                        !isfinite(den[j * n1 + i])) {
+                        num[j * n1 + i] = 0.0;
+                        den[j * n1 + i] = 0.0;
+                    }
                 }
             }
-            box2(num, n1, w, rect1, rect2, pfx);
-            box2(den, n1, w, rect1, rect2, pfx);
+            box2(num, n1, w, rect1, rect2, pfx, cum);
+            box2(den, n1, w, rect1, rect2, pfx, cum);
             for (j = 0; j < w; j++) {
                 for (i = 0; i < n1; i++) {
                     double d  = den[j * n1 + i];
-                    double ds = d > 0.0 ? num[j * n1 + i] / d : 0.0;
+                    double nm = num[j * n1 + i];
+                    double ds = d > 0.0 && isfinite(d) && isfinite(nm)
+                              ? nm / d : 0.0;
                     double s;
 
                     if (ds >  1.0) ds =  1.0;
