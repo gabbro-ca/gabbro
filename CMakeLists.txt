@@ -151,9 +151,9 @@ add_subdirectory(benchmarks)
 ## to PATH and nothing else. mirrors the Makefile's install target,
 ## which places no shared libgb: this one installs it too while
 ## GB_SHARED is on, the default (issue 299). GB_INSTALL_PYTHON=OFF
-## leaves the python package out, for a packager that ships it on its
-## own (pip, conda-forge's gabbro): gb then runs a python3 that imports
-## that one (issue #472).
+## leaves the python package out, for a packager that ships it as a
+## package of its own (pip, conda): gb then runs a python3 that
+## imports that one (issue #472).
 if(GB_INSTALL_PYTHON)
     install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
             PATTERN __pycache__ EXCLUDE)
