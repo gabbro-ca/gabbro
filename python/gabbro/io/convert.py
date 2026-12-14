@@ -583,9 +583,7 @@ def _break_line(src, sid, pieces):
     '''the sentence that refuses a channel read as more than one
     series: the first gap or overlap, and how many more there are.'''
     a, b  = pieces[0], pieces[1]
-    end   = a.start + np.timedelta64(int(round(a.data.size * a.d * 1e9)),
-                                     'ns')
-    jump  = int((b.start - end) / np.timedelta64(1, 'ns')) * 1e-9  # [s]
+    jump  = int((b.start - a.after) / np.timedelta64(1, 'ns')) * 1e-9  # [s]
     what  = 'a gap' if jump > 0 else 'an overlap'
     more  = len(pieces) - 2
     tail  = '' if more == 0 else \
@@ -615,7 +613,7 @@ def mseed_to_rsf(src, dst, opt):
     ## axis; anything else is refused by name (spec, channels)
     ref = traces[0]
     for tr in traces[1:]:
-        if tr.d != ref.d:
+        if not mseed.same_rate(tr.d, ref.d):
             what = f'a sample interval of {rsf._fmt(tr.d)} s, not ' \
                    f'{rsf._fmt(ref.d)} s'
         elif tr.start != ref.start:

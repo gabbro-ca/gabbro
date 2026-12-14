@@ -1,6 +1,6 @@
 # miniSEED data records, read only: spec, v1
 
-Updated 2026-12-13 21:49 MST
+Updated 2026-12-13 23:03 MST
 
 **Status: proposed 2026-12-13 (issue #452, route (a) as the maintainer
 ruled it on 2026-12-13), not yet accepted.** Written from the published
@@ -18,6 +18,16 @@ real files (Steim-1 and Steim-2 strong-motion day files of the HV
 network, a SmartSolo float32 day file) to the same samples as
 `gabbro.io.mseed`. ObsPy is not a dependency and makes no committed
 fixture: `tests/io/test_mseed.py` writes its own files from this page.
+
+**Changed 2026-12-13 23:03 MST (the review of 2026-12-13, issue #452).** One rate
+stated two ways was refused as a rate change ("from 250 to 250"):
+rates are now one within a relative $10^{-6}$ (sect. 2). A file
+continuous across a positive leap second was refused as an overlap of
+1 s: the activity flags' leap second bits now join that step, with a
+line that names it (sect. 3). A file cut inside a blockette ended in a
+traceback and is now refused in one sentence (sect. 4). A gap is
+measured from the end of the last record before it, not from the
+grid, and the refusal of an encoding not read names `channel=`.
 
 `gabbro.io.mseed` reads; `gbconvert from=mseed to=rsf` writes what it
 read as one RSF file. Nothing writes miniSEED.
@@ -44,7 +54,7 @@ chain is walked from the first blockette by each one's next offset:
 |:--|:--|
 | 1000 | required: the encoding, the word order of the data (1 big-endian, 0 little-endian), and the record length, 2 to the power its exponent |
 | 1001 | the microsecond offset, added to the start time |
-| 100 | the actual sample rate, which overrides the factor and multiplier, as chapter 8 says |
+| 100 | the actual sample rate, which overrides the factor and multiplier, as chapter 8 says, where it differs from them by more than the tolerance of sect. 2; within it the factor and multiplier are kept |
 
 Every other blockette is passed over. The data are the bytes from
 the data offset to the end of the record.
@@ -71,7 +81,12 @@ The CRC is not checked, and the extra headers (JSON) are passed over.
 - **Rate.** The factor and multiplier by the four cases of chapter 8,
   kept exact as a fraction: 3306 and -10 are 330.6 samples per
   second, -60 and 1 one sample a minute. A record with samples and
-  no rate is refused.
+  no rate is refused. Two rates are one when they differ by at most
+  $10^{-6}$ of the larger: a version 3 period of 0.004 s and a rate
+  of 250, or the four-byte float 0.1 of blockette 100 and the factor
+  1 and multiplier -10, or an actual rate that wanders from 100.00002
+  to 99.99998. A series takes the rate of its first record, and a
+  refusal prints each rate with every digit that tells it apart.
 - **Encodings.** int16 (1), int32 (3), float32 (4), float64 (5),
   Steim-1 (10) and Steim-2 (11), in the byte order blockette 1000
   states, and in version 3 little-endian for the four fixed sizes and
@@ -101,7 +116,17 @@ one that starts earlier a new series after an overlap; nothing is
 joined across either, and no sample is dropped, filled or moved.
 `read` returns every series, by channel and then by time, each with
 its first sample time, interval, samples and notes. A channel whose
-rate changes from one record to the next is refused.
+rate changes from one record to the next, by more than the tolerance
+of sect. 2, is refused.
+
+A version 2 record that states a positive leap second (bit 4 of the
+activity flags, "a 61 second minute") is followed, in POSIX time, by
+a record that starts one second before its own samples end; one that
+states a negative leap second (bit 5) by one that starts a second
+after. That step joins, within the same half sample, and `read` adds
+a note that names the record: on the grid, which has no leap seconds,
+the samples after it are one second late (or early). Version 3 has no
+such flag.
 
 Each joined record may start up to half a sample from the grid of the
 record before. When the record times of a series stray further than
@@ -126,8 +151,9 @@ in one line and writes the samples on the grid.
 It refuses, each in one sentence that names what it found:
 
 - a channel read as more than one series: the first gap or overlap,
-  its size in seconds and samples, its time, and how many more there
-  are; the pieces are for `gabbro.io.mseed.read`, from python;
+  its size in seconds and samples from the end of the last record
+  before it, its time, and how many more there are; the pieces are for
+  `gabbro.io.mseed.read`, from python;
 - channels that differ in interval, first sample time or sample
   count, naming the first that differs; `channel=` picks the channels
   to convert, a comma list of ids that may hold `*` and `?`;
@@ -138,8 +164,10 @@ The reader refuses, each by byte offset: an empty file, bytes that
 start no record, a SEED control header (a full SEED volume is not
 read), a record without blockette 1000, a start date that reads in
 neither byte order, a record longer than what is left of the file, a
-blockette chain that leaves its record or goes back, an encoding not
-read, a sample count larger than the data hold, and a Steim-2 word
+blockette chain that leaves its record or goes back, a record cut
+short inside a blockette (the bytes it needs and the bytes left), an
+encoding not read (naming `channel=`, which leaves such a channel
+out), a sample count larger than the data hold, and a Steim-2 word
 whose decode bits name no layout.
 
 ## 5. Tests
@@ -154,7 +182,12 @@ sizes, jitter within half a sample joined, records out of order
 joined in time order, a rate change refused); three channels on axis
 2 with `epoch1` and `mseed_ids`, `channel=`, and a span refused;
 version 3 in every encoding, with a period, an empty location and a
-file of both versions joined; and each refusal of sect. 4.
+file of both versions joined; each refusal of sect. 4; and the cases of
+the review of 2026-12-13: one rate stated two ways (a period and a
+rate, blockette 100 beside the factor and multiplier, a wandering
+actual rate), two rates told apart, a positive leap second joined with
+its note and its flag cleared refused, a record cut inside its first
+blockette, and a text channel beside the data.
 
 A day of 500 samples per second (43.2 million samples) of Steim-2 in
 512-byte records reads in about 1.5 s on the Mac, and `gbconvert`

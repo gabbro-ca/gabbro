@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3badb92b` (2026-12-13) mseed: one rate stated two ways is one rate, a positive leap second joins as a one-second step, and a record cut inside a blockette is refused in one sentence (issue #452)
 - `6f26c983` (2026-12-13) tests: the drift check of test_mseed packs its output, so it passes where GB_DATAPATH is unset, as on ci's runners (#452)
 - `bd53e5f5` (2026-12-13) offgather: the recs= row of its inputs says float or double, as the tool reads it now (#306 and #195 together)
 - `f9977c88` (2026-12-13) pickphase: trig= is listed among its inputs, the row check_docs asks of a file read through a parameter (#306 and #403 together)
