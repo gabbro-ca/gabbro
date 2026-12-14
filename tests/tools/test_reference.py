@@ -18041,6 +18041,22 @@ def test_stalta(build, work):
               e7[0, 1] == want and list(mine[:, 3]) == [min(o, want) for o in offs]
               and uncut.get((0, mine[mine[:, 1] == 0][0, 2]), 0.0) > want + 4.0, f'{mine} {offs} {want}')
 
+    ## T8: a record that binds epoch1 gives tables that carry it as
+    ## record_epoch1, a key bound to no axis; one without gives none
+    epoch = '2026-12-13T06:00:00.123456789Z'
+    src8  = work / 'pk_t8.rsf'
+    with rsf.create(src8, axes=pk_axes(8000, d1, 5), data_format='native_float', keys={'epoch1': epoch}) as w:
+        w.array[:] = rec7
+    ev8, trig8 = work / 'pk_t8_ev.rsf', work / 'pk_t8_trig.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', f'trigout={trig8}', src8, out=ev8)
+    keys = [rsf.RsfFile(f).header.get('record_epoch1') for f in (ev8, trig8)] if p.returncode == 0 else []
+    same = p.returncode == 0 and np.array_equal(read_output(ev8), read_output(ev7)) \
+        and np.array_equal(read_output(trig8), read_output(trig7))
+    check('stalta T8 the events and trigout= carry the record\'s epoch1 as record_epoch1, the same rows',
+          keys == [epoch, epoch] and same, p.stderr + f'{keys}')
+    check('stalta T8 a record without epoch1 gives tables without the key',
+          all('record_epoch1' not in rsf.RsfFile(f).header for f in (ev7, trig7)), '')
+
 
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)
@@ -18136,6 +18152,34 @@ def test_pickphase(build, work):
     p = run(build, 'pickphase', f'trig={trig}', 'before=0.02', src, out=work / 'pk_a5.rsf')
     check('pickphase A5 a before= under three samples is refused',
           p.returncode == 1 and 'must each span three samples' in p.stderr, p.stderr)
+
+    ## A6: a record that binds epoch1 gives picks and eventsout= that
+    ## carry it as record_epoch1, the picks' times relative as before:
+    ## the absolute time of a pick is it plus its event's start plus its
+    ## time, within a sample of its onset's
+    epoch = '2026-12-13T06:00:00.123456789Z'
+    rec   = pk_record(rng, ons[:4], 20.0, n1, d1)
+    src6  = work / 'pk_a6.rsf'
+    with rsf.create(src6, axes=pk_axes(n1, d1, 4), data_format='native_float', keys={'epoch1': epoch}) as w:
+        w.array[:] = rec.astype('=f4')
+    trig6, picks6, evo6 = (work / f'pk_a6_{n}.rsf' for n in ('trig', 'picks', 'ev'))
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig6}', src6,
+            out=work / 'pk_a6_events.rsf')
+    q = run(build, 'pickphase', f'trig={trig6}', 'before=0.5', 'after=0.3', f'eventsout={evo6}', src6, out=picks6)
+    ok = p.returncode == 0 and q.returncode == 0
+    if ok:
+        pf, ef = rsf.RsfFile(picks6), rsf.RsfFile(evo6)
+        pk, eo = read_output(picks6).reshape(-1, 5).astype('=f8'), read_output(evo6).reshape(-1, 3)
+        e0  = np.datetime64(epoch[:-1], 'ns')
+        got = e0 + ((eo[pk[:, 0].astype(int), 1] + pk[:, 3]) * 1e9).round().astype('timedelta64[ns]')
+        off = (got - (e0 + (ons[pk[:, 1].astype(int)] * 1e9).round().astype('timedelta64[ns]'))) \
+            / np.timedelta64(1, 's')
+    check('pickphase A6 the picks and eventsout= carry the record\'s epoch1 as record_epoch1, and the '
+          'absolute times they give are within two samples of the onsets\'',
+          ok and pf.header.get('record_epoch1') == epoch and ef.header.get('record_epoch1') == epoch
+          and len(pk) == 4 and bool(np.abs(off).max() <= 2 * d1 + 1e-9), p.stderr + q.stderr)
+    check('pickphase A6 a record without epoch1 gives picks without the key',
+          'record_epoch1' not in rsf.RsfFile(picks).header, '')
 
 
 def test_pickphase_hypoloc(build, work):

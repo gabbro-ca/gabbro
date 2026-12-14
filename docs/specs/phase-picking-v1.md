@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 23:38 MST
+Updated 2026-12-13 23:42 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,17 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-13 23:42 MST (issue #403, decided on the maintainer's
+rules 2026-12-13): the tables carry the record's `epoch1`.** A record
+a day long, as `gbconvert from=mseed` writes it, has `o1` 0 and its
+first sample's UTC time in `epoch1`; the tables kept only times on
+axis 1, so an absolute time needed the record again. `stalta`'s events
+and `trigout=`, and `pickphase`'s picks and `eventsout=`, now carry
+its value as `record_epoch1` (sect. 2), and the picks' times stay
+relative to their event's start. A record without `epoch1` gives the
+tables as before, to the byte: the 89 runs of the checks of sect. 6 as
+they were are identical, headers included. T8 and A6 hold the key.
 
 **Changed 2026-12-13 23:38 MST (issue #403, decided on the maintainer's
 rules 2026-12-13): an event ends where fewer than `coin=` of its
@@ -125,6 +136,17 @@ three samples; a `unc=` that is not positive and finite; a sample
 that is nan or inf inside a window it searches; and a run that writes
 no event.
 
+**Absolute times.** A record that binds `epoch1`, the UTC time of the
+zero of axis 1 (`rsf-v1.md`, `epoch<i>`; `gbconvert from=mseed` writes
+it with `o1` 0), gives tables that carry its value as `record_epoch1`:
+`stalta`'s events and `trigout=`, `pickphase`'s picks and
+`eventsout=`. The key is bound to no axis, since axis 1 of a table is
+its columns, where a reader would ignore an `epoch1` with a warning.
+The absolute time of a time $t$ of `stalta`'s tables or of a start of
+`eventsout=` is `record_epoch1` $+\, t$, and of a pick `record_epoch1`
+$+$ its event's start $+$ its time. A record without `epoch1` gives
+tables without the key.
+
 ## 3. Detection, pinned (`stalta`)
 
 1. **The averages.** On each trace the characteristic function is the
@@ -237,11 +259,13 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T5 | a gap of zeros at the start and inside a record of noise: no event, and the ratio against the plain loop with the restart; onsets 10 s after a gap found; ten zeros, fewer than `sta=`, no gap | no event; $10^{-6}$; within 0.05 s |
 | T6 | two triggers $k$ = 1, 2, 3 samples apart at ten first samples, $d_1$ = 0.1 s: one event with `win=` $k d_1$, none with one sample more | all 60 runs |
 | T7 | the review's case: four stations with events at 20 and 23 s, a fifth with a noise burst from 20.3 s that outlasts the first: two events, of five stations and of four; the first window ends at the fourth latest end of its triggers (each trace alone with `coin=1` gives them uncut), and the burst's trigger is cut there | exact |
+| T8 | a record with `epoch1`: the events and `trigout=` carry it as `record_epoch1`, the rows those of T7; a record without it, no key | exact |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |
 | A4 | a double record gives double picks, the float run's | $10^{-6}$ s |
 | A5 | a station beyond the traces, a table not n1 = 4, a `before=` under three samples | one line each |
+| A6 | a record with `epoch1`: the picks and `eventsout=` carry it as `record_epoch1`, and each pick's absolute time, `record_epoch1` plus its event's start plus its time, is its onset's; a record without it, no key | within 2 samples |
 | E1 | the chain end to end (below) | 60 m, 15 ms |
 
 Measured over 20 seeds of A2's records (8 stations, 160 onsets for

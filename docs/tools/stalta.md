@@ -51,10 +51,13 @@ a few hundred samples a second has times float cannot hold to the
 sample. trigout= writes the triggers of the events, the table
 pickphase reads, double, n1 = 4 (event, station, the time the
 trigger began and the time it ended or its window did, on axis 1),
-n2 = triggers, by event and then by time. ratioout= writes the ratio itself, the
-input's shape and type, and is written in full before a refusal,
-so it outlives a run that finds no event. A record with no event
-is refused, in one line that says how many stations began a
+n2 = triggers, by event and then by time. A record that binds epoch1,
+the UTC time of the zero of its axis 1 (gbconvert from=mseed writes
+it), gives both tables its value as record_epoch1, a key bound to no
+axis: a time of the tables is that instant plus the time. ratioout=
+writes the ratio itself, the input's shape and type, and is written
+in full before a refusal, so it outlives a run that finds no event.
+A record with no event is refused, in one line that says how many stations began a
 trigger within win= at most; so is a sample that is nan or inf,
 named with its trace and time. One trace is held at a time; the
 triggers are held until the end.
