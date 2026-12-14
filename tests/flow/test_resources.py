@@ -65,11 +65,15 @@ class gauge:
     def __repr__(self):
         return 'gauge'
 
-    def action(self, dur=0.25, expect=None):
+    def action(self, dur=0.25, expect=None, hold=False):
         '''an action that holds until `expect` actions run at once
         (the overlap the test asserts, synchronised rather than
         timed), or for `dur` seconds when the test asserts that no
-        overlap happens, which only a hold can show.'''
+        overlap happens, which only a hold can show. a test that
+        asserts both, an overlap of `expect` and none beyond it,
+        gives hold=True: the actions wait for the overlap and then
+        hold, so a late start cannot hide the overlap and a task
+        admitted beyond it is still seen (issue #445).'''
         def act(inputs, output, params):
             with self.cond:
                 self.cur  = self.cur + 1
@@ -78,7 +82,7 @@ class gauge:
                 if expect is not None:
                     self.cond.wait_for(lambda: self.peak >= expect,
                                        timeout=10.0)
-            if expect is None:
+            if expect is None or hold:
                 time.sleep(dur)
             with self.cond:
                 self.cur = self.cur - 1
@@ -86,7 +90,7 @@ class gauge:
         return act
 
 
-def pool_flow(work, n, res, g, flow_res=None, expect=None):
+def pool_flow(work, n, res, g, flow_res=None, expect=None, hold=False):
     '''n independent gauged tasks, each asking for `res`.'''
     flow = Flow(workdir=work / '.gabbro')
     if flow_res is not None:
@@ -94,7 +98,8 @@ def pool_flow(work, n, res, g, flow_res=None, expect=None):
     for i in range(n):
         flow.add(Task(name=f't{i}', tool='gauge', inputs=[],
                       output=str(work / f't{i}.rsf'),
-                      action=g.action(expect=expect), resources=res))
+                      action=g.action(expect=expect, hold=hold),
+                      resources=res))
     return flow
 
 
@@ -285,20 +290,22 @@ def body(work):
             self.alone = at_start == 1 and at_end == 1
             Path(output).write_text('x')
 
+    ## the ordinary tasks wait until three run at once and then hold,
+    ## so a late start cannot hide their overlap (issue #445).
     g    = gauge()
     w    = watch(g)
     flow = Flow(workdir=work / 'all' / '.gabbro')
     for i in range(3):
         flow.add(Task(name=f'o{i}', tool='gauge', inputs=[],
                       output=str(work / 'all' / f'o{i}.rsf'),
-                      action=g.action()))
+                      action=g.action(expect=3, hold=True)))
     flow.add(Task(name='wide', tool='gauge', inputs=[],
                   output=str(work / 'all' / 'wide.rsf'),
                   action=w.action, resources=Resources(cpus=0)))
     for i in range(3, 6):
         flow.add(Task(name=f'o{i}', tool='gauge', inputs=[],
                       output=str(work / 'all' / f'o{i}.rsf'),
-                      action=g.action()))
+                      action=g.action(expect=3, hold=True)))
     done = flow.run(jobs=3)
     check('an all-budget task runs among ordinary ones',
           done == 7, f'done {done}')
@@ -346,8 +353,12 @@ def body(work):
 
     ## a second budget beside cpus: four gpus=1 tasks against two
     ## cards run two at a time, though the cpu budget would admit all.
+    ## the first two wait for each other and every task then holds,
+    ## so a late start cannot hide the pair and a third task beside
+    ## it is still seen (issue #445).
     g = gauge()
-    flow = pool_flow(work / 'g', 4, Resources(gpus=1), g)
+    flow = pool_flow(work / 'g', 4, Resources(gpus=1), g, expect=2,
+                     hold=True)
     done = flow.run(jobs=4, gpus=2)
     check('gpus=1 tasks pair up on two cards',
           done == 4 and g.peak == 2, f'done {done} peak {g.peak}')
