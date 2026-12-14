@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4adaab65` (2026-12-14) docs: the guide to writing a tool quotes pwd's dip= parameter and says what file = "in" does once, and the data model prints its gb orphans --remove passage once (part of #489)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
 - `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)
