@@ -160,6 +160,13 @@ static int by_on(const void *pa, const void *pb)
     return (p->sta > q->sta) - (p->sta < q->sta);
 }
 
+static int by_sample(const void *pa, const void *pb)
+{
+    int64_t p = *(const int64_t *)pa, q = *(const int64_t *)pb;
+
+    return (p > q) - (p < q);
+}
+
 /* a double table of n1 columns and n2 rows, axes without label */
 static gb_file *open_table(const gb_args *a, const char *path, int named, int n1, int n2,
                            const char *cols, gb_error *e)
@@ -192,6 +199,7 @@ int gb_tool_stalta(int argc, char **argv)
     trig_t     *list = NULL;
     size_t      nlist = 0, cap = 0, i, j, nmem = 0;
     size_t     *mem = NULL;
+    int64_t    *offs = NULL;
     int        *mev = NULL;
     char       *seen = NULL;
     const char *tpath = NULL, *rpath = NULL;
@@ -366,7 +374,8 @@ int gb_tool_stalta(int argc, char **argv)
     mem  = malloc((nlist ? nlist : 1) * sizeof *mem);
     mev  = malloc((nlist ? nlist : 1) * sizeof *mev);
     evt  = malloc(3 * (nlist ? nlist : 1) * sizeof *evt);
-    if (seen == NULL || mem == NULL || mev == NULL || evt == NULL) {
+    offs = malloc((size_t)ntr * sizeof *offs);
+    if (seen == NULL || mem == NULL || mev == NULL || evt == NULL || offs == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -377,8 +386,9 @@ int gb_tool_stalta(int argc, char **argv)
     nwin = wq >= (double)n1 ? (int64_t)n1 : (int64_t)floor(wq + 1e-6);
     i    = 0;
     while (i < nlist) {
-        int64_t first = list[i].ion, last = first + nwin, end = -1;
-        int     cnt   = 0;
+        int64_t first = list[i].ion, last = first + nwin, end, lead = first;
+        size_t  m0    = nmem;
+        int     cnt   = 0, q;
 
         for (j = i; j < nlist && list[j].ion <= last; j++)
             if (!seen[list[j].sta]) {
@@ -394,12 +404,27 @@ int gb_tool_stalta(int argc, char **argv)
         for (j = i; j < nlist && list[j].ion <= last; j++)
             if (!seen[list[j].sta]) {
                 seen[list[j].sta] = 1;
+                offs[nmem - m0] = list[j].ioff;
                 mem[nmem] = j;
                 mev[nmem] = nev;
                 nmem++;
-                if (list[j].ioff > end) end = list[j].ioff;
+                if (list[j].ion > lead) lead = list[j].ion;
             }
         for (j = i; j < nlist && list[j].ion <= last; j++) seen[list[j].sta] = 0;
+        /* the window ends where fewer than coin= of its stations remain
+         * triggered, at the coin-th latest end, and not before the last
+         * of them begins; a trigger that outlasts it is cut there */
+        qsort(offs, (size_t)cnt, sizeof *offs, by_sample);
+        end = offs[cnt - coin];
+        if (end < lead) end = lead;
+        for (q = 0; q < cnt; q++) {
+            trig_t *t = &list[mem[m0 + (size_t)q]];
+
+            if (t->ioff > end) {
+                t->ioff = end;
+                t->off  = gb_snap(ax1.o + (double)end * ax1.d);
+            }
+        }
         evt[3 * (size_t)nev]     = list[i].on;
         evt[3 * (size_t)nev + 1] = gb_snap(ax1.o + (double)end * ax1.d);
         evt[3 * (size_t)nev + 2] = (double)cnt;
@@ -455,6 +480,7 @@ done:
     free(list);
     free(mem);
     free(mev);
+    free(offs);
     free(seen);
     gb_close(in, &e);
     if (rc != 0) {

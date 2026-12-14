@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 23:03 MST
+Updated 2026-12-13 23:38 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,25 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-13 23:38 MST (issue #403, decided on the maintainer's
+rules 2026-12-13): an event ends where fewer than `coin=` of its
+stations remain triggered.** Its window ran to the latest end of its
+triggers, and every trigger that began before that end belonged to no
+other event, so one station's long trigger (a noise burst, a coda) hid
+a later event at the others. The window now ends at the `coin=`-th
+latest end of its triggers, and not before the last of them begins; a
+trigger that outlasts it is cut there in `trigout=` (sect. 3 item 3).
+T7 (sect. 6) holds the review's case: the event the burst hid is
+declared. The ends of the windows and of the triggers move, and
+nothing else: of the 89 runs of the checks of sect. 6 as they were,
+the 12 of `pickphase`, `hypoloc` and `ttfield` (E1's picks, events and
+locations among them) and 37 of the 77 of `stalta` are identical to
+the byte, and the other 40 differ only in the end column of the events
+and of the triggers. The measurement on real records (sect. 6) was
+made before this rule: the first event of each window and its picks do
+not depend on where the window ends, and the count of later events was
+not measured again.
 
 **Changed 2026-12-13 23:03 MST (issue #403): a gap, and `win=` in whole
 samples.** A record of zeros followed by plain noise declared an event
@@ -75,8 +94,9 @@ $t_i = o_1 + i\thinspace d_1$.
 double, n1 = 3 (the start of the window, its end, the stations in
 it), n2 = events, the header key `stalta_columns=start,end,stations`.
 `trigout=`: double, n1 = 4 (event, station, the time the trigger
-began, the time it ended), n2 = triggers, by event and then by the
-time each began, `stalta_columns=event,station,on,off`. `ratioout=`:
+began, the time it ended or the end of the event's window, whichever
+is earlier), n2 = triggers, by event and then by the time each began,
+`stalta_columns=event,station,on,off`. `ratioout=`:
 the ratio of the averages, the shape and the type of the record.
 
 `stalta` refuses, in one line each: `sta=`, `lta=`, `on=`, `off=` or
@@ -138,7 +158,11 @@ no event.
    samples too.
    With `coin=` or more, an event is declared: each such station enters
    it with its first trigger in that span; the window runs from the
-   first trigger to the latest end of the triggers in it. The sweep
+   first trigger to where fewer than `coin=` of its stations remain
+   triggered, the `coin=`-th latest end of their triggers, and not
+   before the last of them begins. A trigger that outlasts the window
+   is cut at its end, so that one long trigger, a noise burst or a coda
+   at one station, does not hide a later event at the others. The sweep
    then goes on from the first trigger that begins after both the end
    of the window and the first trigger plus `win=`: a trigger that
    begins before either belongs to no other event. With fewer, the
@@ -188,7 +212,7 @@ no event.
   minimum or from the signal to noise ratio around the pick.
 - The association (plan step 5): grouping picks into events across
   arrivals and writing a start `hypo=`. Until it is built, an S wave
-  that arrives after every trigger of its P has ended, and after the
+  that arrives after the window of its P has ended, and after the
   first trigger plus `win=`, declares an event of its own (sect. 6
   T3); a `win=` longer than the S less P time of the array keeps it in
   its event.
@@ -212,6 +236,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T4 | `coin=` over the traces, three stations of `coin=4`, a nan, `off=` above `on=` | one line each |
 | T5 | a gap of zeros at the start and inside a record of noise: no event, and the ratio against the plain loop with the restart; onsets 10 s after a gap found; ten zeros, fewer than `sta=`, no gap | no event; $10^{-6}$; within 0.05 s |
 | T6 | two triggers $k$ = 1, 2, 3 samples apart at ten first samples, $d_1$ = 0.1 s: one event with `win=` $k d_1$, none with one sample more | all 60 runs |
+| T7 | the review's case: four stations with events at 20 and 23 s, a fifth with a noise burst from 20.3 s that outlasts the first: two events, of five stations and of four; the first window ends at the fourth latest end of its triggers (each trace alone with `coin=1` gives them uncut), and the burst's trigger is cut there | exact |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |

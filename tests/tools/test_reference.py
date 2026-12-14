@@ -17996,6 +17996,51 @@ def test_stalta(build, work):
     check('stalta T6 two triggers k samples apart are one event for win=k d1 and none one sample further, '
           'k = 1, 2, 3, from ten first samples', not miss, f'{miss}')
 
+    ## T7 (the review of 2026-12-13): stations 1 to 4 record events at 20
+    ## and 23 s; station 0 has no earthquake, only a noise burst from
+    ## 20.3 s that grows until 60 s, within win= of the first. the window
+    ## ends where fewer than coin= of its stations remain triggered, the
+    ## coin-th latest end of their triggers, and the burst's trigger is
+    ## cut there, so the later event is declared; each trace alone with
+    ## coin=1 gives the triggers uncut
+    rng7 = np.random.default_rng(5)
+    t7   = d1 * np.arange(8000)
+    arr7 = lambda t0: 15.0 * np.sin(2 * np.pi * 8 * np.clip(t7 - t0, 0, None)) \
+        * np.exp(-np.clip(t7 - t0, 0, None) / 0.6) * (t7 >= t0)
+    rng7.standard_normal((5, 8000))
+    rec7 = rng7.standard_normal((5, 8000))
+    for s in range(1, 5):
+        rec7[s] += arr7(20.0 + 0.1 * s) + arr7(23.0 + 0.1 * s)
+    g7 = (t7 >= 20.3) & (t7 < 60.0)
+    rec7[0, g7] += 10.0 * rng7.standard_normal(g7.sum()) * np.exp((t7[g7] - 20.3) / 4.0)
+    rec7 = rec7.astype('=f4')
+    src7, ev7, trig7 = work / 'pk_t7.rsf', work / 'pk_t7_ev.rsf', work / 'pk_t7_trig.rsf'
+    write_input(src7, rec7, pk_axes(8000, d1, 5))
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', f'trigout={trig7}', src7, out=ev7)
+    uncut = {}
+    for s in range(5):
+        one = work / 'pk_t7_one.rsf'
+        write_input(one, rec7[s:s + 1], pk_axes(8000, d1, 1))
+        q = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=1', 'win=0', f'trigout={work / "pk_t7_onet.rsf"}', one,
+                out=work / 'pk_t7_onee.rsf')
+        if q.returncode == 0:
+            for row in read_output(work / 'pk_t7_onet.rsf').reshape(-1, 4):
+                uncut[(s, row[2])] = row[3]
+    e7 = read_output(ev7).reshape(-1, 3) if p.returncode == 0 else np.zeros((0, 3))
+    tt = read_output(trig7).reshape(-1, 4) if p.returncode == 0 else np.zeros((0, 4))
+    check('stalta T7 a long trigger at one station hides no later event: two events, of five and four stations',
+          p.returncode == 0 and e7.shape == (2, 3) and list(e7[:, 2]) == [5.0, 4.0]
+          and abs(e7[0, 0] - 20.1) < 0.1 and abs(e7[1, 0] - 23.1) < 0.1
+          and sorted(tt[tt[:, 0] == 1, 1].astype(int)) == [1, 2, 3, 4], p.stderr + f'{e7}')
+    if e7.shape == (2, 3):
+        mine = tt[tt[:, 0] == 0]
+        offs = [uncut.get((int(r[1]), r[2]), np.nan) for r in mine]
+        want = max(mine[:, 2].max(), sorted(offs)[-4])
+        check('stalta T7 the window ends at the fourth latest end of its triggers, and each trigger that outlasts '
+              'it, the burst\'s among them, is cut there',
+              e7[0, 1] == want and list(mine[:, 3]) == [min(o, want) for o in offs]
+              and uncut.get((0, mine[mine[:, 1] == 0][0, 2]), 0.0) > want + 4.0, f'{mine} {offs} {want}')
+
 
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)
