@@ -126,6 +126,22 @@ static double val(const float *f, const double *d, int64_t k)
     return d != NULL ? d[k] : (double)f[k];
 }
 
+/* whether the three samples about the walked position q of the trace
+ * at sample at (float xf or double xd, the other NULL) hold one that is
+ * not finite: an output whose walk reads one is written nan, so a bad
+ * sample stays where it is (issue #474, the review), where the move
+ * itself reads it as 0. */
+static int reads_bad(const float *xf, const double *xd, int64_t at, int n1,
+                     double q)
+{
+    int c = sat_int(floor(q + 0.5));
+    int k;
+
+    for (k = c - 1; k <= c + 1; k++)
+        if (k >= 0 && k < n1 && !isfinite(val(xf, xd, at + k))) return 1;
+    return 0;
+}
+
 /* the slope at grid sample k of a field held as float (sf) or double
  * (sd), or pconst when there is no field. */
 static double slope_of(const float *sf, const double *sd, double pconst,
@@ -183,7 +199,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
     gb_axis   ax1, ax2;
     double    pconst;
     int       have_p, have_dip, rect, n1, n2, i, m, side, dbl;
-    int64_t   total, nrest, rest, np, k;
+    int64_t   total, nrest, rest, np, k, nbad = 0, first = -1;
     ssize_t   got;
     int       rc = 0;
 
@@ -335,6 +351,19 @@ int gb_tool_pwsmooth(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    for (k = 0; k < total; k++)
+        if (!isfinite(val(data, ddat, k)) && nbad++ == 0) first = k;
+    if (nbad == 1)
+        fprintf(stderr, "pwsmooth: 1 input sample is not finite, at sample "
+                "%lld of trace %lld; the moves read it as 0, and it and "
+                "every output whose walk reads it are written nan\n",
+                (long long)(first % n1), (long long)(first / n1));
+    else if (nbad > 1)
+        fprintf(stderr, "pwsmooth: %lld input samples are not finite, the "
+                "first at sample %lld of trace %lld; the moves read them "
+                "as 0, and they and every output whose walk reads one are "
+                "written nan\n", (long long)nbad, (long long)(first % n1),
+                (long long)(first / n1));
 
     for (rest = 0; rest < nrest; rest++) {
         /* the panel, its slopes and the output are each float or
@@ -365,7 +394,9 @@ int gb_tool_pwsmooth(int argc, char **argv)
          * trace j+1 (j-1) before that one takes its own. */
         for (side = 0; side < 2; side++) {
             for (k = 0; k < np; k++) {
-                mv[k] = val(pf, pd, k);
+                double v = val(pf, pd, k);
+
+                mv[k] = isfinite(v) ? v : 0.0;
                 q[k]  = (double)(k % n1);
             }
             for (m = 1; m < rect && m < n2; m++) {
@@ -394,6 +425,11 @@ int gb_tool_pwsmooth(int argc, char **argv)
                             wk + n1, wk + 2 * n1, wk + 3 * n1, wk + 4 * n1);
                     for (i = 0; i < n1; i++) {
                         if (!on_trace(q[at + i], n1)) continue;
+                        if (nbad > 0 &&
+                            reads_bad(pf, pd, (int64_t)(side == 0 ? j + m
+                                                        : j - m) * n1,
+                                      n1, q[at + i]))
+                            acc[at + i] = NAN;
                         acc[at + i]  += wm * mv[at + i];
                         wsum[at + i] += wm;
                     }

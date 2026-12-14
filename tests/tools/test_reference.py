@@ -7419,6 +7419,53 @@ def test_pwsmooth(build, work):
               f'pwd residual {np.max(np.abs(rr[0][k]))}, pwsmooth read off '
               f'by {np.max(np.abs((3 * ss[1] - 2 * wave[1])[k] - wave[1][k]))}')
 
+    ## issue #474, the review: a sample that is not finite stays where it
+    ## is. the moves read it as 0 (the solve carried it into every
+    ## sample of the moved trace, whole traces of nan from one sample),
+    ## and it and every output whose walk reads it, the three samples
+    ## about the walked position, are written nan, said on one stderr
+    ## line; every other output is the one of the panel with that
+    ## sample set to 0, bit for bit
+    bad  = np.random.default_rng(4742).standard_normal((12, 100)) \
+           .astype('=f4')
+    zsrc = work / 'pws_bad_zero.rsf'
+    bax  = [rsf.Axis(100, 1.0, 0.0, None, None),
+            rsf.Axis(12, 1.0, 0.0, None, None)]
+    zero = bad.copy()
+    zero[5, 50] = 0.0
+    write_input(zsrc, zero, bax)
+    for name, val in (('nan', np.nan), ('inf', np.inf)):
+        e = bad.copy()
+        e[5, 50] = val
+        bsrc = work / f'pws_bad_{name}.rsf'
+        write_input(bsrc, e, bax)
+        for rect in (2, 3, 5):
+            p1 = run(build, 'pwsmooth', 'p=0.5', f'rect={rect}', bsrc,
+                     out=work / 'pws_bad_out.rsf')
+            p2 = run(build, 'pwsmooth', 'p=0.5', f'rect={rect}', zsrc,
+                     out=work / 'pws_bad_zout.rsf')
+            if p1.returncode != 0 or p2.returncode != 0:
+                check(f'pwsmooth rect={rect} runs with one {name}', False,
+                      p1.stderr + p2.stderr)
+                continue
+            check(f'pwsmooth rect={rect} says once that one {name} is read '
+                  'as 0 and written nan where read',
+                  p1.stderr == 'pwsmooth: 1 input sample is not finite, at '
+                  'sample 50 of trace 5; the moves read it as 0, and it and '
+                  'every output whose walk reads it are written nan\n',
+                  repr(p1.stderr))
+            g, z = (read_output(work / f) for f in ('pws_bad_out.rsf',
+                                                     'pws_bad_zout.rsf'))
+            nan  = ~np.isfinite(g)
+            tr   = np.unique(np.where(nan)[0])
+            check(f'pwsmooth rect={rect} with one {name}: at most '
+                  f'{3 * 2 * (rect - 1) + 1} outputs nan, on traces 5 +- '
+                  f'{rect - 1}, the rest as with a 0 there',
+                  nan.sum() <= 3 * 2 * (rect - 1) + 1 and
+                  np.all(np.abs(tr - 5) <= rect - 1) and
+                  nan[5, 50] and np.array_equal(g[~nan], z[~nan]),
+                  f'{int(nan.sum())} nan on traces {tr}')
+
     ## the ramp at its own dip is invariant, edges included.
     ramp = np.stack([np.arange(n1) - 0.5 * j for j in range(n2)])         .astype('=f4')
     rsrc = work / 'pws_ramp.rsf'
