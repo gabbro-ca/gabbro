@@ -18,6 +18,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -105,30 +106,47 @@ static void crossing(double q, int *m, double *f)
 }
 
 /* the kernels index samples -1 and n1 of a trace, the zeros beyond
- * its ends: nt traces of n1 samples, read end to end, are spread to
- * a stride of n1 + 2 with a zero at each end, the last trace first
- * so that none is overwritten before it moves. */
-static void pad_traces(float *buf, size_t nt, size_t n1)
+ * its ends: nt traces of n1 samples of es bytes, read end to end, are
+ * spread to a stride of n1 + 2 with a zero at each end, the last trace
+ * first so that none is overwritten before it moves. */
+static void pad_traces(void *buf, size_t es, size_t nt, size_t n1)
 {
+    char  *b = buf;
     size_t t = nt;
 
     while (t-- > 0) {
-        float *tr = buf + t * (n1 + 2);
+        char *tr = b + t * (n1 + 2) * es;
 
-        memmove(tr + 1, buf + t * n1, n1 * sizeof *buf);
-        tr[0]      = 0.0f;
-        tr[n1 + 1] = 0.0f;
+        memmove(tr + es, b + t * n1 * es, n1 * es);
+        memset(tr, 0, es);
+        memset(tr + (n1 + 1) * es, 0, es);
     }
 }
 
 /* the adjoint's way back: nt traces of stride n1 + 2 closed up to
  * n1 samples end to end, the first trace first, the ends dropped. */
-static void unpad_traces(float *buf, size_t nt, size_t n1)
+static void unpad_traces(void *buf, size_t es, size_t nt, size_t n1)
 {
+    char  *b = buf;
     size_t t;
 
     for (t = 0; t < nt; t++)
-        memmove(buf + t * n1, buf + t * (n1 + 2) + 1, n1 * sizeof *buf);
+        memmove(b + t * n1 * es, b + (t * (n1 + 2) + 1) * es, n1 * es);
+}
+
+/* sample k of a trace held as float (f) or as double (d), the other
+ * NULL: a float widens exactly. */
+static double val(const float *f, const double *d, int64_t k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
+/* v added into sample k: a float trace takes it narrowed, as the
+ * float path has always summed its lines. */
+static void add(float *f, double *d, int64_t k, double v)
+{
+    if (d != NULL) d[k] += v;
+    else           f[k] += (float)v;
 }
 
 int gb_tool_slant(int argc, char **argv)
@@ -139,13 +157,15 @@ int gb_tool_slant(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
+    double   *dres = NULL;      /* and its output */
     gb_axis   ax1, ax2, oax;
     const char *s;
     char      unit_buf[128];
     double    p0, dp, x0, dx, dval;
-    int       np, nx, inverse, n1, n2, nout, i, j, k, ival, lo, hi;
+    int       np, nx, inverse, n1, n2, nout, i, j, k, ival, lo, hi, dbl;
     int64_t   total, nrest, rest;
-    size_t    ntr, dlen, rlen;
+    size_t    ntr, dlen, rlen, es;
     ssize_t   got;
     int       rc = 0;
 
@@ -208,12 +228,14 @@ int gb_tool_slant(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("slant", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = gb_refuse_type("slant", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("slant", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    /* a double input is held and its lines summed in double; a float
+     * one sums them into float, as it always has */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
+    es  = dbl ? sizeof(double) : sizeof(float);
     if (gb_ndim(in) < 2) {
         rc = fail_msg("the input has no axis 2 to stack over");
         goto done;
@@ -303,7 +325,7 @@ int gb_tool_slant(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / es) {
         rc = fail_msg("the input holds nothing to stack");
         goto done;
     }
@@ -314,15 +336,22 @@ int gb_tool_slant(int argc, char **argv)
     dlen  = (size_t)total + (inverse ? 0 : 2 * ntr);
     rlen  = (size_t)nrest * (size_t)n1 * (size_t)nout
           + (inverse ? 2 * ntr : 0);
-    data  = dlen <= SIZE_MAX / sizeof *data
-          ? malloc(dlen * sizeof *data) : NULL;
-    res   = calloc(rlen, sizeof *res);
-    if (data == NULL || res == NULL) {
+    if (dbl) {
+        ddat = dlen <= SIZE_MAX / sizeof *ddat
+             ? malloc(dlen * sizeof *ddat) : NULL;
+        dres = calloc(rlen, sizeof *dres);
+    } else {
+        data = dlen <= SIZE_MAX / sizeof *data
+             ? malloc(dlen * sizeof *data) : NULL;
+        res  = calloc(rlen, sizeof *res);
+    }
+    if (dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("slant", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -331,20 +360,25 @@ int gb_tool_slant(int argc, char **argv)
     /* the forward reads offsets from axis 2; the adjoint's axis 2
      * holds slopes, and its offsets come from keys or parameters. */
     if (!inverse) gbcli_warn_trace_axis(in, "slant");
-    if (!inverse) pad_traces(data, ntr, (size_t)n1);
+    if (!inverse)
+        pad_traces(dbl ? (void *)ddat : (void *)data, es, ntr, (size_t)n1);
 
     for (rest = 0; rest < nrest; rest++) {
         if (!inverse) {
             /* stack: m(tau, p) sums d(tau + p x, x) with linear
              * weights on the two time samples around the line. */
             for (k = 0; k < np; k++) {
-                float  *dst = res + (rest * np + k) * n1;
-                double  p   = p0 + (double)k * dp;
+                const int64_t at  = (rest * np + k) * n1;
+                float        *dst = dbl ? NULL : res + at;
+                double       *dsd = dbl ? dres + at : NULL;
+                double        p   = p0 + (double)k * dp;
 
                 for (j = 0; j < n2; j++) {
-                    const float *src = data + (rest * n2 + j) * (n1 + 2) + 1;
-                    double       x   = ax2.o + (double)j * ax2.d;
-                    double       sh  = p * x / ax1.d;
+                    const int64_t from = (rest * n2 + j) * (n1 + 2) + 1;
+                    const float  *src  = dbl ? NULL : data + from;
+                    const double *srd  = dbl ? ddat + from : NULL;
+                    double        x    = ax2.o + (double)j * ax2.d;
+                    double        sh   = p * x / ax1.d;
 
                     reach(sh, n1, &lo, &hi);
                     for (i = lo; i < hi; i++) {
@@ -352,8 +386,8 @@ int gb_tool_slant(int argc, char **argv)
                         double f;
 
                         crossing((double)i + sh, &m, &f);
-                        dst[i] += (float)((1.0 - f) * (double)src[m]
-                                        + f         * (double)src[m + 1]);
+                        add(dst, dsd, i, (1.0 - f) * val(src, srd, m)
+                                       + f         * val(src, srd, m + 1));
                     }
                 }
             }
@@ -361,13 +395,17 @@ int gb_tool_slant(int argc, char **argv)
             /* the adjoint: each panel value spreads back along its
              * line with the same weights the stack read with. */
             for (k = 0; k < n2; k++) {
-                const float *src = data + (rest * n2 + k) * n1;
-                double       p   = ax2.o + (double)k * ax2.d;
+                const int64_t from = (rest * n2 + k) * n1;
+                const float  *src  = dbl ? NULL : data + from;
+                const double *srd  = dbl ? ddat + from : NULL;
+                double        p    = ax2.o + (double)k * ax2.d;
 
                 for (j = 0; j < nx; j++) {
-                    float  *dst = res + (rest * nx + j) * (n1 + 2) + 1;
-                    double  x   = x0 + (double)j * dx;
-                    double  sh  = p * x / ax1.d;
+                    const int64_t at  = (rest * nx + j) * (n1 + 2) + 1;
+                    float        *dst = dbl ? NULL : res + at;
+                    double       *dsd = dbl ? dres + at : NULL;
+                    double        x   = x0 + (double)j * dx;
+                    double        sh  = p * x / ax1.d;
 
                     reach(sh, n1, &lo, &hi);
                     for (i = lo; i < hi; i++) {
@@ -375,14 +413,15 @@ int gb_tool_slant(int argc, char **argv)
                         double f;
 
                         crossing((double)i + sh, &m, &f);
-                        dst[m]     += (float)((1.0 - f) * (double)src[i]);
-                        dst[m + 1] += (float)(f         * (double)src[i]);
+                        add(dst, dsd, m,     (1.0 - f) * val(src, srd, i));
+                        add(dst, dsd, m + 1, f         * val(src, srd, i));
                     }
                 }
             }
         }
     }
-    if (inverse) unpad_traces(res, ntr, (size_t)n1);
+    if (inverse)
+        unpad_traces(dbl ? (void *)dres : (void *)res, es, ntr, (size_t)n1);
 
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("slant", &e); goto done; }
@@ -418,7 +457,10 @@ int gb_tool_slant(int argc, char **argv)
             goto done;
         }
     } else {
-        if (gb_copy_meta_skip(in, out, "slant_", &e) != 0) {
+        /* the copy leaves the format to the output, float unless a
+         * double panel makes it double */
+        if (gb_copy_meta_skip(in, out, "slant_", &e) != 0 ||
+            (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0)) {
             rc = gbcli_fail("slant", &e);
             goto done;
         }
@@ -432,9 +474,11 @@ int gb_tool_slant(int argc, char **argv)
             goto done;
         }
     }
-    if (gb_write_floats(out, res,
-                        (size_t)nrest * (size_t)n1 * (size_t)nout,
-                        &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres,
+                              (size_t)nrest * (size_t)n1 * (size_t)nout, &e)
+             : gb_write_floats(out, res,
+                               (size_t)nrest * (size_t)n1 * (size_t)nout,
+                               &e)) < 0) {
         rc = gbcli_fail("slant", &e);
         goto done;
     }
@@ -442,6 +486,8 @@ int gb_tool_slant(int argc, char **argv)
 done:
     free(data);
     free(res);
+    free(ddat);
+    free(dres);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("slant", &e);

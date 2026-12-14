@@ -5970,6 +5970,55 @@ def test_slant(build, work):
     check('slant passes the dot-product test',
           np.isclose(lhs, rhs, rtol=1e-4), f'{lhs} vs {rhs}')
 
+    ## float64 in, float64 out (issue #195): a double gather is held and
+    ## its lines summed in double, the forward and the adjoint alike,
+    ## where a float one sums each line into a float trace; the pair
+    ## then passes the dot-product test to double precision
+    d64  = fine64(rng, (n2, n1))
+    m64  = fine64(rng, (npp, n1))
+    dsrc8, msrc8 = work / 'sl_d64.rsf', work / 'sl_mm64.rsf'
+    write_double(dsrc8, d64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    write_double(msrc8, m64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(npp, dp, p0, 'Slope', 's/m')])
+    out8, back8 = work / 'sl_m64.rsf', work / 'sl_back64.rsf'
+    p = run(build, 'slant', f'p0={p0}', f'dp={dp}', f'np={npp}', dsrc8,
+            out=out8)
+    q = run(build, 'slant', 'inv=y', 'x0=0', f'dx={d2}', f'nx={n2}', msrc8,
+            out=back8)
+    check('slant forward and adjoint on double run',
+          p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        g8, b8 = read_output(out8), read_output(back8)
+        r8, a8 = slant_fwd(d64, t, x, pgrid), slant_adj(m64, t, x, pgrid)
+        check('slant forward and adjoint on double write native_double',
+              out_format(out8) == 'native_double' and
+              out_format(back8) == 'native_double',
+              f'{out_format(out8)} {out_format(back8)}')
+        check(f'slant forward on double matches numpy float64 to {DTOL:g}',
+              g8.dtype == np.float64 and g8.shape == r8.shape and
+              np.allclose(g8, r8, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(g8 - r8)) if g8.shape == r8.shape else g8.shape}')
+        check(f'slant adjoint on double matches numpy float64 to {DTOL:g}',
+              b8.dtype == np.float64 and b8.shape == a8.shape and
+              np.allclose(b8, a8, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(b8 - a8)) if b8.shape == a8.shape else b8.shape}')
+        lhs = float(np.sum(g8 * m64))
+        rhs = float(np.sum(d64 * b8))
+        check('slant on double passes the dot-product test to 1e-12',
+              np.isclose(lhs, rhs, rtol=1e-12), f'{lhs} vs {rhs}')
+    p = run(build, 'slant', 'inv=y', out8, out=back8)
+    check('slant inv=y takes the double panel back to a double gather on '
+          'the offsets the forward recorded',
+          p.returncode == 0 and out_format(back8) == 'native_double' and
+          read_output(back8).shape == d64.shape, p.stderr)
+    p = run(build, 'slant', f'p0={p0}', f'dp={dp}', f'np={npp}', dsrc,
+            out=out8)
+    check('slant [control] a float gather still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
     slant_ends(build, work)
 
 

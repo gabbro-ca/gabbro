@@ -29,7 +29,11 @@ approximate inverse is wanted). The forward records the offset
 axis it replaced as slant_ keys and inv=y restores it as typed,
 or takes x0=/dx=/nx= when the keys are absent; a contradiction is
 refused. The whole input is held in memory, and the output
-beside it. Float data only; run dd first for anything else.
+beside it. Float or double data, and the output keeps the
+input's type: a double input is held and its lines summed in
+double, the forward and inv=y alike, where a float one sums them
+into float traces, as it always has. Run dd first for anything
+else.
 
 When axis 2 of the forward's input is still the trace number of a
 SEG-Y or SU read (label2="Trace" and no unit2, as convert leaves
@@ -41,7 +45,7 @@ unit2= sets the offsets first.
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named |
+| `gather.rsf` | one | float or double | time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named |
 
 ## Parameters
 

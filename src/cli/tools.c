@@ -5867,7 +5867,11 @@ static const char desc_slant[] =
     "axis it replaced as slant_ keys and inv=y restores it as typed,\n"
     "or takes x0=/dx=/nx= when the keys are absent; a contradiction is\n"
     "refused. The whole input is held in memory, and the output\n"
-    "beside it. Float data only; run dd first for anything else.\n"
+    "beside it. Float or double data, and the output keeps the\n"
+    "input's type: a double input is held and its lines summed in\n"
+    "double, the forward and inv=y alike, where a float one sums them\n"
+    "into float traces, as it always has. Run dd first for anything\n"
+    "else.\n"
     "\n"
     "When axis 2 of the forward's input is still the trace number of a\n"
     "SEG-Y or SU read (label2=\"Trace\" and no unit2, as convert leaves\n"
@@ -5879,7 +5883,7 @@ static const char *const usage_slant[] = {
     "" GB_CLI_PREFIX "slant inv=y < taup.rsf > gather.rsf",
 };
 static const gb_input inputs_slant[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_slant[] = {
