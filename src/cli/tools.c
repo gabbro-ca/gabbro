@@ -5247,14 +5247,16 @@ static const char desc_rayleigh[] =
     "frequency steps of 1e-4. A value without the mode is written as zero\n"
     "and counted on stderr. Output: frequency on axis 1 (one sample, the\n"
     "peak, under kind=hvpeak), the model's columns above it. Runs in the\n"
-    "python package (numpy only). Float data only.\n";
+    "python package (numpy only). The model is float or double, read\n"
+    "in double either way, and the curves keep its type: double for a\n"
+    "double model, float otherwise; kernelout= is float64 either way.\n";
 static const char *const usage_rayleigh[] = {
     "" GB_CLI_PREFIX "rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
     "" GB_CLI_PREFIX "rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf",
     "" GB_CLI_PREFIX "rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.02] model.rsf curves.rsf",
 };
 static const gb_input inputs_rayleigh[] = {
-    { "model.rsf", "one", "float",
+    { "model.rsf", "one", "float or double",
       "the layered columns: n1 = 3 (thickness m, Vp m/s, Vs m/s) or 4 (and density kg/m^3), n2 = layers with the half space last, columns above" },
 };
 static const gb_example examples_rayleigh[] = {

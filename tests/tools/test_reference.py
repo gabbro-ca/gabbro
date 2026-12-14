@@ -16181,6 +16181,28 @@ def test_rayleigh(build, work):
               ok and np.allclose(read_output(vo), read_output(work / f'ray_k8_{tag}.rsf'), rtol=1e-12, atol=0)
               and np.allclose(read_output(ko), read_output(work / f'ray_k8_{tag}_k.rsf'), rtol=1e-9, atol=1e-12),
               f'{p.returncode} {p.stderr[-600:]}')
+    ## K10, float64 in, float64 out (issue #195): the model is read in
+    ## double either way, and a double one gives double curves. a half
+    ## space of a Vs float32 cannot hold, Vp sqrt(3) Vs, gives xi Vs at
+    ## every frequency to 1e-10, which neither a narrowed model nor
+    ## float32 curves can hold
+    vs8 = 2000.000123456789                                      # [m/s]
+    mpd = work / 'ray_m64.rsf'
+    write_double(mpd, np.array([[1000.0, np.sqrt(3.0) * vs8, vs8, 2500.0]]),
+                 [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(1, 1, 0, 'layer', None)])
+    od  = work / 'ray_c64.rsf'
+    p   = run(build, 'rayleigh', 'fmin=0.5', 'fmax=2', 'nf=4', mpd, out=od)
+    ok  = p.returncode == 0
+    check('rayleigh K10 a double model writes native_double',
+          ok and out_format(od) == 'native_double', p.stderr[-400:] if not ok else out_format(od))
+    if ok:
+        got = read_output(od)
+        check('rayleigh K10 a double model gives xi Vs to 1e-10, in float64',
+              got.dtype == np.float64 and np.allclose(got, xi * vs8, rtol=1e-10, atol=0),
+              f'{got.ravel()} against {xi * vs8}')
+    p = run(build, 'rayleigh', 'fmin=0.5', 'fmax=2', 'nf=4', mp, out=od)
+    check('rayleigh K10 [control] a float model still writes native_float',
+          p.returncode == 0 and out_format(od) == 'native_float', p.stderr[-400:])
     ## K6: disba (BSD-3-Clause) as a black box, never imported by the tool:
     ## velocity increasing with depth, the cases the kernels agree on
     try:
