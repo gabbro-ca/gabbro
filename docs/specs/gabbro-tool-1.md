@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-13 23:31 MST
+Updated 2026-12-14 00:22 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -68,7 +68,14 @@ remove or retype one, without bumping the version.
   reads SEG-Y writes them; each has an entry all the same, whose
   words say in which calls it is read, and its parameter's words say
   in which it is written. *Changed 2026-12-13 23:31 MST (issue #306,
-  decided on the maintainer's rules 2026-12-13).*
+  decided on the maintainer's rules 2026-12-13).* These three are the
+  parameters one call reads and another writes, and
+  `scripts/check_docs.py` names the same ones in a short list,
+  `READ_AND_WRITTEN`; it fails an entry for any other parameter
+  without `file = "in"`, so a parameter that comes to be read by one
+  call and written by another joins this sentence and that list
+  together. *Changed 2026-12-14 00:22 MST (issue #306, decided on the
+  maintainer's rules 2026-12-13).*
 - `examples[]` are executed by `scripts/test_examples.py`: `cmd` runs
   under `bash -c` in an empty directory with the tools on PATH and a
   private `GB_DATAPATH`, and `expect` must occur in its stdout, or

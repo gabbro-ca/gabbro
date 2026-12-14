@@ -51,7 +51,12 @@ as well (nmo's vel=vrms.rsf), by which the manual, gb doc and
 --describe list the file among the inputs; one without fails by
 name, and so does a block named key=file whose key is no parameter
 (unless the tool has open_params, as math's name=file.rsf), is a
-parameter without file = "in", or is listed twice.
+parameter without file = "in", or is listed twice. A parameter that
+one call reads and another writes carries no file key and keeps its
+block all the same; READ_AND_WRITTEN names each such parameter
+(convert's hdr=, text= and xtext=), as the sentence of
+docs/specs/gabbro-tool-1.md on the inputs does, and a block for any
+other parameter without file = "in" fails.
 
     scripts/check_docs.py [--root DIR]
     scripts/check_docs.py --self-test     the gate fails a tool it should
@@ -204,16 +209,28 @@ def check_files(root, toml_path, t, where):
                             f'write over the file')
 
 
+## the parameters one call of a tool reads and another writes, by tool:
+## no file key fits them, so they carry none, and their [[input]] block
+## stands all the same, its words saying in which calls the file is
+## read. the sentence of docs/specs/gabbro-tool-1.md on the inputs
+## names the same ones; a block for any other parameter without
+## file = "in" fails (issue #306)
+READ_AND_WRITTEN = {
+    'convert': ('hdr', 'text', 'xtext'),
+}
+
+
 def check_rows(t, where):
     '''every parameter with file = "in" has an [[input]] block named
     key=file, and every block named key=file is one, once: its key is
     a parameter (or, for a tool with open_params, stands for the open
-    keywords) with file = "in", named by no other block; the failures
-    go to fails.'''
+    keywords) with file = "in", or one READ_AND_WRITTEN names for the
+    tool, named by no other block; the failures go to fails.'''
     params = {p.get('name'): p for p in t.get('param', [])}
     keys   = [str(i.get('name', '')).split('=')[0] for i in t.get('input', [])
               if '=' in str(i.get('name', ''))]
     rows   = set(keys)
+    named  = READ_AND_WRITTEN.get(t.get('name'), ())
     for p in t.get('param', []):
         name = p.get('name')
         if p.get('file') == 'in' and name not in rows:
@@ -222,7 +239,8 @@ def check_rows(t, where):
                         f'by which the manual, gb doc and --describe list the file '
                         f'among the inputs')
     for key in sorted(rows):
-        p = params.get(key)
+        p    = params.get(key)
+        both = p is not None and 'file' not in p and key in named
         if keys.count(key) > 1:
             fail(where, f'[[input]] {key}=file is listed {keys.count(key)} times; '
                         f'keep one, which the manual, gb doc and --describe list once')
@@ -230,11 +248,15 @@ def check_rows(t, where):
             fail(where, f'[[input]] {key}=file names no parameter: the tool has no '
                         f'{key}= to read the file through; name the block for the '
                         f'parameter that reads it, or remove it')
-        elif p is not None and p.get('file') != 'in':
-            has = f'file = "{p["file"]}"' if 'file' in p else 'no file key'
+        elif p is not None and p.get('file') != 'in' and not both:
+            has  = f'file = "{p["file"]}"' if 'file' in p else 'no file key'
+            hint = ('' if 'file' in p else
+                    '; a parameter one call reads and another writes keeps its block '
+                    'only where READ_AND_WRITTEN of scripts/check_docs.py names it, '
+                    'with the sentence of docs/specs/gabbro-tool-1.md on the inputs')
             fail(where, f'[[input]] {key}=file names param {key!r}, which has {has}; '
                         f'a block of the inputs is for a parameter with file = "in", '
-                        f'so write that key on the parameter or remove the block')
+                        f'so write that key on the parameter or remove the block{hint}')
 
 
 def check_tree(root):
@@ -398,7 +420,8 @@ def self_test():
     file = "in" fails without its [[input]] block named key=file; and
     a block for no parameter, for a parameter without file = "in", or
     listed twice fails, while a tool with open_params keeps a block
-    for its open keywords.
+    for its open keywords, and one for a parameter with no file key
+    passes where READ_AND_WRITTEN names it and fails where it does not.
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -452,6 +475,17 @@ def self_test():
         (tool / 'tool.toml').write_text('open_params = true\n' +
                                         files_toml(tab='in', side='out', more='out', extra=('name',)))
         keyed[lang, 'open'] = run()
+        ## a block for a parameter with no file key: kept where
+        ## READ_AND_WRITTEN names the parameter for the tool (convert's
+        ## hdr=), failed for one it does not name (foo's hdr=, convert's
+        ## tape=)
+        both = (files_toml(tab='in', side='out', more='out', extra=('hdr',)) +
+                '\n[[param]]\nname = "hdr"\ntype = "string"\ndoc  = "a table read or written"\n')
+        as_convert = both.replace('name    = "foo"', 'name    = "convert"', 1)
+        for what, text in (('listed', as_convert), ('unlisted', both),
+                           ('unnamed', as_convert.replace('hdr', 'tape'))):
+            (tool / 'tool.toml').write_text(text)
+            keyed[lang, what] = run()
     fails.clear()
     shutil.rmtree(work, ignore_errors=True)
     cases = [('an Algorithm: line without references fails, by name',
@@ -489,7 +523,15 @@ def self_test():
              len(keyed[lang, 'twice']) == 1 and '[[input]] tab=file is listed 2 times'
              in keyed[lang, 'twice'][0], keyed[lang, 'twice']),
             (f'the block of a {lang} tool with open_params for its open keywords passes',
-             not keyed[lang, 'open'], keyed[lang, 'open'])]
+             not keyed[lang, 'open'], keyed[lang, 'open']),
+            (f'the block of a {lang} tool for a parameter READ_AND_WRITTEN names, no file key, passes',
+             not keyed[lang, 'listed'], keyed[lang, 'listed']),
+            (f'the same block of a {lang} tool fails alone, by name, where READ_AND_WRITTEN '
+             'does not name the parameter for the tool',
+             all(len(keyed[lang, w]) == 1 and 'READ_AND_WRITTEN' in keyed[lang, w][0]
+                 and f"[[input]] {k}=file names param '{k}', which has no file key"
+                 in keyed[lang, w][0] for w, k in (('unlisted', 'hdr'), ('unnamed', 'tape'))),
+             keyed[lang, 'unlisted'] + keyed[lang, 'unnamed'])]
     for name, ok, why in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
         if not ok:
