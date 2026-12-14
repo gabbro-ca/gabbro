@@ -1383,14 +1383,17 @@ static const char desc_deburst[] =
     "and transforms back with the phase untouched; one pass is exact\n"
     "there, and niter= is ignored. domain= must be given. Axis 1\n"
     "needs at least two samples. Traces stream through a block at\n"
-    "a time, so the input may be larger than memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "a time, so the input may be larger than memory. Float or double\n"
+    "data, and the output keeps the input's type: a double input is\n"
+    "gained and transformed in double, where a float one is narrowed\n"
+    "to float after each pass, as it always has been. Run dd first\n"
+    "for anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
 };
 static const gb_input inputs_deburst[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_deburst[] = {

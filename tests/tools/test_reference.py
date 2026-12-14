@@ -2830,6 +2830,7 @@ def test_dd_complex(build, work):
         ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
         ('taper',      lambda x: [x],                               both, '',       '', iv),
         ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
+        ('deburst',    lambda x: ['domain=time', x],                both, '',       '', iv),
         ('convolve',   lambda x: [x, fl],                           both, '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
         ('bandpass',   lambda x: ['flo=0.2', x],                    both, band,     band, iv),
@@ -8211,6 +8212,55 @@ def test_deburst(build, work):
               f'quiet change {np.abs(yt[100:250] - xt[100:250]).max():.4f}, loud {loud:.4f}')
     else:
         check('deburst F06 domain=time runs', False, p.stderr)
+
+    ## float64 in, float64 out (issue #471): a double trace is held,
+    ## gained and transformed in double, every pass of niter= included,
+    ## so numpy's float64 construction gives it to rounding, where the
+    ## float path narrows the trace after each pass. both traces hold
+    ## values float32 cannot, so a narrowing anywhere fails the check
+    r64 = np.random.default_rng(20261213)
+    x64 = np.convolve(r64.standard_normal(n1 + 8), np.ones(9) / 9.0, 'valid')
+    x64 = x64 / np.sqrt(np.mean(x64 ** 2)) + 1e-9
+    x64[300:304] += 10.0
+    nf  = 512
+    y64 = r64.standard_normal(nf) + 8.0 * np.cos(2 * np.pi * 40 * np.arange(nf) / nf) + 1e-9
+    src8, srcf8, out8 = work / 'db_in64.rsf', work / 'db_freq64.rsf', work / 'db_out64.rsf'
+    write_double(src8, x64[None, :], [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                                      rsf.Axis(1, 1.0, 0.0, None, None)])
+    write_double(srcf8, y64[None, :], [rsf.Axis(nf, 0.004, 0.0, 'Time', 's'),
+                                       rsf.Axis(1, 1.0, 0.0, None, None)])
+    e64 = analytic_env(x64)
+    X64 = np.fft.rfft(y64)
+    M64 = np.abs(X64)
+    med = np.array([np.median(M64[max(0, k - 4):min(len(M64) - 1, k + 4) + 1])
+                    for k in range(len(M64))])
+
+    def freq_ref(thr):
+        return np.fft.irfft(X64 * np.minimum(1.0, thr / np.where(M64 > 0, M64, 1.0)), nf)
+
+    for args, src_, ref in [
+        (['domain=time', 'pct=70'],              src8,  deburst_time_ref(x64, 70.0, 1, 1e-3)[0]),
+        (['domain=time', 'pct=70', 'niter=5'],   src8,  deburst_time_ref(x64, 70.0, 5, 1e-3)[0]),
+        (['domain=time', 'pct=70', 'clip=soft'], src8,
+         x64 / np.sqrt(1.0 + (e64 / np.percentile(e64, 70.0)) ** 2)),
+        (['domain=freq', 'pct=90'],              srcf8, freq_ref(np.percentile(M64, 90.0))),
+        (['domain=freq', 'back=local', 'rect=5', 'ratio=3'], srcf8, freq_ref(3.0 * med)),
+    ]:
+        tag = ' '.join(args)
+        p = run(build, 'deburst', *args, src_, out=out8)
+        check(f'deburst {tag} on double runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out8)[0]
+        check(f'deburst {tag} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'deburst {tag} on double equals numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL * np.abs(ref).max()),
+              f'max diff {np.abs(got - ref).max() if got.shape == ref.shape else got.shape}')
+    p = run(build, 'deburst', 'domain=time', 'pct=70', 'niter=5', src, out=out8)
+    check('deburst [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
 
 
 def psd_ref(x, d, hann):

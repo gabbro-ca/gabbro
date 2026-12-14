@@ -41,14 +41,17 @@ magnitude of the trace's real-to-complex spectrum, gains each bin,
 and transforms back with the phase untouched; one pass is exact
 there, and niter= is ignored. domain= must be given. Axis 1
 needs at least two samples. Traces stream through a block at
-a time, so the input may be larger than memory. Float data
-only; run dd first for anything else.
+a time, so the input may be larger than memory. Float or double
+data, and the output keeps the input's type: a double input is
+gained and transformed in double, where a float one is narrowed
+to float after each pass, as it always has been. Run dd first
+for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; stdin when no file is named |
+| `in.rsf` | one | float or double | the traces along axis 1; stdin when no file is named |
 
 ## Parameters
 
