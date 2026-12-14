@@ -10238,6 +10238,10 @@ def test_pickdisp_kernel(build, work):
     ## (RT, TR, ZT and TZ are refused)
     src0, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'j0', name='pd_vol_k0.rsf')
     transverse_block(build, work, 'pd_k6', src0, 'pickdisp', *base6, tname='TP')
+    ## and ZZ, TT and RR, which do not turn with T, each with its kernel
+    transverse_even(build, work, 'pd_k6', 'pickdisp', *base6,
+                    blocks={'ZZ': (src0, []), 'TT': (src1, ['kernel=dj1']),
+                            'RR': (src1, ['kernel=dj1'])})
     srcr, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'dj1', names='RR', name='pd_vol_kr.rsf')
     p = run(build, 'pickdisp', *base6, srcr, out=outk)
     check('pickdisp K6 refuses a lone RR block, read with no block=, under kernel=j0',
@@ -10914,6 +10918,52 @@ def transverse_block(build, work, tag, vol, tool, *args, side=None, tname='TZ'):
           'clockwise, in the bytes it gave, with one line naming the value (issue #69)',
           po.returncode == 0 and to == zz and lines(po, f'{tool}: {vols["odd"]}') == [odd],
           po.stderr[-300:])
+
+
+def transverse_even(build, work, tag, tool, *args, blocks, side=None):
+    '''
+    Issue #69, the blocks that do not turn with T: ZZ and RR hold no T
+    index and TT two, so under xcorr_transverse=counterclockwise, as
+    with the key clockwise or absent, each is read as it is, in the same
+    bytes and with nothing said of T. Those are not the bytes the
+    negated block gives, so a tool that turned the sign of one of them
+    fails here (the review of 2026-12-13 found that transverse_block
+    alone would not see it). blocks maps each name to the volume of one
+    block it holds and the arguments it reads with (pickdisp's kernel=);
+    the rotated volume holds them all, in that order. side names a
+    second output, compared as well.
+    '''
+    names = list(blocks)
+    datas = [np.array(rsf.RsfFile(vol).array) for vol, _ in blocks.values()]
+    first = rsf.RsfFile(blocks[names[0]][0])
+    ax    = list(first.axes[:3]) + [rsf.Axis(len(names), 1.0, 0.0, 'Block', None)]
+    vols  = {}
+    for key, sgn, val in (('none', 1, None), ('cw', 1, 'clockwise'),
+                          ('ccw', 1, 'counterclockwise'), ('neg', -1, 'clockwise')):
+        keys = {'xcorr_blocks': ','.join(names), 'xcorr_rotate': 1}
+        if val is not None:
+            keys['xcorr_transverse'] = val
+        vols[key] = work / f'{tag}_even_{key}.rsf'
+        with rsf.create(vols[key], axes=ax, data_format='native_float', keys=keys) as w:
+            w.array[:] = (sgn * np.stack(datas)).reshape(w.array.shape)
+    for blk, (_, more) in blocks.items():
+        got = {}
+        for key, vol in vols.items():
+            out = work / f'{tag}_even_{key}_{blk}.rsf'
+            aux = work / f'{tag}_even_{key}_{blk}_side.rsf'
+            out.unlink(missing_ok=True)
+            p   = run(build, tool, *args, *more, f'block={blk}',
+                      *([f'{side}={aux}'] if side else []), vol, out=out)
+            got[key] = (p, None if p.returncode != 0 else
+                        read_output(out).tobytes() + (read_output(aux).tobytes() if side else b''))
+        ran  = all(p.returncode == 0 for p, _ in got.values())
+        said = ''.join(p.stderr for p, _ in got.values())
+        check(f'{tool} reads block {blk} under xcorr_transverse=counterclockwise, and with no key, '
+              'as under clockwise: the same bytes, with nothing said of T (issue #69)',
+              ran and got['ccw'][1] == got['cw'][1] == got['none'][1]
+              and 'xcorr_transverse' not in said, said[-400:])
+        check(f'{tool} reads block {blk} negated in other bytes, so a sign turned on it would show '
+              '(issue #69)', ran and got['neg'][1] != got['cw'][1], said[-400:])
 
 
 def sl_line_volume(o1, dt, n1, xy, v0, sides, noise=0.0, seed=7):
@@ -13875,6 +13925,9 @@ def test_ftan(build, work):
                'fmax=1', 'nf=1', *win)
     transverse_block(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
                      'fmax=1', 'nf=1', 'phi0=0', *win, side='phaseout')
+    transverse_even(build, work, 'ft_f1', 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
+                    'fmax=1', 'nf=1', 'phi0=0', *win, side='phaseout',
+                    blocks={b: (vp, []) for b in ('ZZ', 'TT', 'RR')})
     check('ftan F1 the pairs are (master, receiver above it), with their geometry',
           got['pairs'].shape == (6, 6) and np.array_equal(got['pairs'][:3, :2],
                                                           [[0, 1], [0, 2], [0, 3]])
@@ -14466,6 +14519,9 @@ def test_eikonal(build, work):
     ## the times, need not move with half a cycle at every station
     transverse_block(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}',
                      'master=0', side='timesout')
+    transverse_even(build, work, 'ek_e1', 'eikonal', f'recs={rp}', *base, f'ref={cp}',
+                    'master=0', side='timesout',
+                    blocks={b: (vp, []) for b in ('ZZ', 'TT', 'RR')})
     outs = []
     for nthr in (1, 3):
         p, got = ek_run(build, work, f'e1t{nthr}', vp, rp, *base, f'ref={cp}', 'stackr=300',
