@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `89e74c75` (2026-12-13) ddreloc: a share given back is held to maxstep= and turns no step against itself (issue #229)
 - `132ce7b1` (2026-12-13) ddreloc: the summary line counts the events relocated beside a column with no ground (closes #229)
 - `42db3970` (2026-12-13) ddreloc: what a face or the ground limit cuts from a step is given back to that event's own cluster (part of #229)
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
