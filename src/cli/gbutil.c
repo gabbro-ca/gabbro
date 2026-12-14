@@ -11,6 +11,7 @@
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
 #include <inttypes.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -22,6 +23,7 @@
 #include "fmt.h"
 #include "gbcli.h"
 #include "hdr.h"
+#include "gbreal.h"
 #include "gbutil.h"
 
 /* keys the destination handle derives for itself. copying them across
@@ -298,6 +300,56 @@ void gbcli_warn_trace_axis(const gb_file *f, const char *prog)
             "(label2=\"Trace\", no unit2), and its o2 and d2 are taken "
             "for the offsets as they are; put the offsets on it first: "
             "%sput o2= d2= label2=Offset unit2=\n", prog, GB_CLI_PREFIX);
+}
+
+int gbcli_read_offsets(const char *prog, const char *path, int n,
+                       double *x, char *unit, size_t nunit)
+{
+    gb_error e;
+    gb_file *f = NULL;
+    gb_axis  ax;
+    ssize_t  got;
+    int      j, rc = 1;
+
+    gb_error_clear(&e);
+    f = gb_open_read(path, &e);
+    if (f == NULL) return gbcli_fail(prog, &e);
+    if (gb_real_kind(f) == GB_REAL_NONE) {
+        gb_refuse_type(prog, f, NULL, "x= must be float or double");
+        goto done;
+    }
+    if (gb_size(f) != (int64_t)n) {
+        fprintf(stderr, "%s: x= holds %" PRId64 " offsets for %d traces\n",
+                prog, gb_size(f), n);
+        goto done;
+    }
+    got = gb_read_reals(f, x, (size_t)n, &e);
+    if (got < 0) {
+        gbcli_fail(prog, &e);
+        goto done;
+    }
+    if (got < (ssize_t)n) {
+        fprintf(stderr, "%s: x= ended early\n", prog);
+        goto done;
+    }
+    for (j = 0; j < n; j++) {
+        char b[GB_NUM_MAX];
+
+        if (isfinite(x[j])) continue;
+        if (gb_fmt_double(b, GB_NUM_MAX, x[j]) < 0)
+            snprintf(b, GB_NUM_MAX, "?");
+        fprintf(stderr, "%s: x= holds %s at trace %d, not an offset\n",
+                prog, b, j + 1);
+        goto done;
+    }
+    ax = gb_axis_get(f, 1);
+    if (unit != NULL)
+        snprintf(unit, nunit, "%s", ax.unit != NULL ? ax.unit : "");
+    rc = 0;
+
+done:
+    gb_close(f, &e);
+    return rc;
 }
 
 int32_t gb_sat_int32(double v)

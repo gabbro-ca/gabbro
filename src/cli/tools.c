@@ -3217,6 +3217,9 @@ static const gb_param params_inmo[] = {
     { "vel", "string", "none",
       "a velocity file: one trace of rms velocity on the input's "
       "exact time axis", NULL, "in" },
+    { "x",   "string", NULL,
+      "a float or double file of one offset per trace, in place of "
+      "o2 + j d2; a count other than n2 is refused", NULL, "in" },
 };
 static const char desc_inmo[] =
     "The inverse of nmo under the same velocity: an event lying flat\n"
@@ -3272,9 +3275,20 @@ static const char desc_inmo[] =
     "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
     "says so in one line on stderr and runs on it as it is, o2 and d2\n"
     "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
-    "offsets first.\n";
+    "offsets first, or x= gives them, and then nothing is said.\n"
+    "\n"
+    "Offsets that are not a regular spread come from x=, a float or\n"
+    "double file of one offset per trace, n2 of them in trace order,\n"
+    "as headermath expr=offset writes them from a header table: they\n"
+    "replace o2 + j d2, the offset the tool otherwise gives trace j,\n"
+    "for every gather of the input, and o2 and d2 are then not read.\n"
+    "The output header is the input's, as without x=. A file that\n"
+    "holds other than n2 offsets is refused, naming both counts, and\n"
+    "so is one that holds a nan or inf; without x= the tool runs as\n"
+    "it did. Changed 2026-12-14 15:41 MST (issue #285, ruled by the\n"
+    "maintainer 2026-12-06): no file of offsets was taken.\n";
 static const char *const usage_inmo[] = {
-    "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
+    "" GB_CLI_PREFIX "inmo v=... [x=offsets.rsf] flat.rsf out.rsf",
     "" GB_CLI_PREFIX "inmo vel=vrms.rsf < flat.rsf > gather.rsf",
 };
 static const gb_input inputs_inmo[] = {
@@ -3282,6 +3296,8 @@ static const gb_input inputs_inmo[] = {
       "a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
     { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
+    { "x=offsets.rsf", "one or none", "float or double",
+      "one offset per trace, n2 of them, in place of o2 and d2" },
 };
 static const gb_example examples_inmo[] = {
     { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 comes out at t=5 on the x=4 trace",
@@ -3947,22 +3963,25 @@ static const char *const refs_membrane[] = {
 };
 
 static const gb_param params_mutter[] = {
-    { "t0",    "float", "0",
+    { "t0",    "float",  "0",
       "the mute time at x = x0, in axis-1 units", NULL, NULL },
-    { "slope", "float", "0",
+    { "slope", "float",  "0",
       "the line's slope in time per offset unit; v0= says the same "
       "as a velocity", NULL, NULL },
-    { "v0",    "float", "none",
+    { "v0",    "float",  "none",
       "the line's slope as a velocity, slope = 1/v0; not with "
       "slope=", NULL, NULL },
-    { "x0",    "float", "0",
+    { "x0",    "float",  "0",
       "the offset the line is centred on, in axis-2 units; the line "
       "uses |x - x0|", NULL, NULL },
-    { "tlen",  "float", "0",
+    { "tlen",  "float",  "0",
       "linear taper length past the line, in axis-1 units; 0 cuts "
       "sharp", NULL, NULL },
-    { "inner", "bool",  "false",
+    { "inner", "bool",   "false",
       "zero after the line instead of before it", NULL, NULL },
+    { "x",     "string", NULL,
+      "a float or double file of one offset per trace, in place of "
+      "o2 + j d2; a count other than n2 is refused", NULL, "in" },
 };
 static const char desc_mutter[] =
     "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\n"
@@ -3983,14 +4002,28 @@ static const char desc_mutter[] =
     "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
     "says so in one line on stderr and runs on it as it is, o2 and d2\n"
     "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
-    "offsets first.\n";
+    "offsets first, or x= gives them, and then nothing is said.\n"
+    "\n"
+    "Offsets that are not a regular spread come from x=, a float or\n"
+    "double file of one offset per trace, n2 of them in trace order,\n"
+    "as headermath expr=offset writes them from a header table: they\n"
+    "replace o2 + j d2, the offset the tool otherwise gives trace j,\n"
+    "for every gather of the input, and o2 and d2 are then not read.\n"
+    "The output header is the input's, as without x=; x0= is still an\n"
+    "offset, the centre of the line. A file that holds other than n2\n"
+    "offsets is refused, naming both counts, and so is one that holds\n"
+    "a nan or inf; without x= the tool runs as it did. Changed\n"
+    "2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n"
+    "2026-12-06): no file of offsets was taken.\n";
 static const char *const usage_mutter[] = {
-    "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] [x=offsets.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
 };
 static const gb_input inputs_mutter[] = {
     { "in.rsf", "one", "float or double",
       "a gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+    { "x=offsets.rsf", "one or none", "float or double",
+      "one offset per trace, n2 of them, in place of o2 and d2" },
 };
 static const gb_example examples_mutter[] = {
     { "The line t = x on a constant gather of ones",
@@ -4016,6 +4049,9 @@ static const gb_param params_nmo[] = {
     { "str", "float",  "0",
       "stretch mute: zero a sample whose input time exceeds str "
       "times its output time; above 1, or 0 for none", NULL, NULL },
+    { "x",   "string", NULL,
+      "a float or double file of one offset per trace, in place of "
+      "o2 + j d2; a count other than n2 is refused", NULL, "in" },
 };
 static const char desc_nmo[] =
     "Each sample of the output is read from its hyperbola: at\n"
@@ -4055,9 +4091,20 @@ static const char desc_nmo[] =
     "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
     "says so in one line on stderr and runs on it as it is, o2 and d2\n"
     "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
-    "offsets first.\n";
+    "offsets first, or x= gives them, and then nothing is said.\n"
+    "\n"
+    "Offsets that are not a regular spread come from x=, a float or\n"
+    "double file of one offset per trace, n2 of them in trace order,\n"
+    "as headermath expr=offset writes them from a header table: they\n"
+    "replace o2 + j d2, the offset the tool otherwise gives trace j,\n"
+    "for every gather of the input, and o2 and d2 are then not read.\n"
+    "The output header is the input's, as without x=. A file that\n"
+    "holds other than n2 offsets is refused, naming both counts, and\n"
+    "so is one that holds a nan or inf; without x= the tool runs as\n"
+    "it did. Changed 2026-12-14 15:41 MST (issue #285, ruled by the\n"
+    "maintainer 2026-12-06): no file of offsets was taken.\n";
 static const char *const usage_nmo[] = {
-    "" GB_CLI_PREFIX "nmo v=... [str=...] gather.rsf out.rsf",
+    "" GB_CLI_PREFIX "nmo v=... [str=...] [x=offsets.rsf] gather.rsf out.rsf",
     "" GB_CLI_PREFIX "nmo vel=vrms.rsf < gather.rsf > flat.rsf",
 };
 static const gb_input inputs_nmo[] = {
@@ -4065,6 +4112,8 @@ static const gb_input inputs_nmo[] = {
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
     { "vel=vrms.rsf", "one or none", "float or double",
       "rms velocity, one trace on the input's exact time axis; or give one v=" },
+    { "x=offsets.rsf", "one or none", "float or double",
+      "one offset per trace, n2 of them, in place of o2 and d2" },
 };
 static const gb_example examples_nmo[] = {
     { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3",
@@ -6265,22 +6314,27 @@ static const gb_example examples_segment[] = {
 };
 
 static const gb_param params_slant[] = {
-    { "p0",  "float", "none",
+    { "p0",  "float",  "none",
       "first slope, in time per offset unit; forward only", NULL, NULL },
-    { "dp",  "float", "none",
+    { "dp",  "float",  "none",
       "slope step, in time per offset unit; forward only", NULL, NULL },
-    { "np",  "int",   "none",
+    { "np",  "int",    "none",
       "how many slopes; forward only", NULL, NULL },
-    { "inv", "bool",  "false",
+    { "inv", "bool",   "false",
       "the adjoint: spread the tau-p panel back to offset", NULL, NULL },
-    { "x0",  "float", "the recorded slant_o2",
+    { "x0",  "float",  "the recorded slant_o2",
       "inv=y: offset origin to restore, in offset units, when the "
       "header does not say", NULL, NULL },
-    { "dx",  "float", "the recorded slant_d2",
+    { "dx",  "float",  "the recorded slant_d2",
       "inv=y: offset interval to restore, in offset units, when the "
       "header does not say", NULL, NULL },
-    { "nx",  "int",   "the recorded slant_n2",
+    { "nx",  "int",    "the recorded slant_n2",
       "inv=y: offset count to restore when the header does not say", NULL, NULL },
+    { "x",   "string", NULL,
+      "a float or double file of one offset per trace: the "
+      "forward's input traces in place of o2 + j d2, or under inv=y "
+      "the output traces in place of x0 + j dx; a count other than "
+      "the traces' is refused", NULL, "in" },
 };
 static const char desc_slant[] =
     "The forward sums each gather along lines t = tau + p x, offset x\n"
@@ -6312,14 +6366,36 @@ static const char desc_slant[] =
     "SEG-Y or SU read (label2=\"Trace\" and no unit2, as convert leaves\n"
     "it), the tool says so in one line on stderr and runs on it as it\n"
     "is, o2 and d2 taken for the offsets; put o2= d2= label2=Offset\n"
-    "unit2= sets the offsets first.\n";
+    "unit2= sets the offsets first, or x= gives them, and then nothing\n"
+    "is said.\n"
+    "\n"
+    "Offsets that are not a regular spread come from x=, a float or\n"
+    "double file of one offset per trace, as headermath expr=offset\n"
+    "writes them from a header table. In the forward it holds n2 of\n"
+    "them in trace order and replaces o2 + j d2, the offset the\n"
+    "forward otherwise gives input trace j, for every gather of the\n"
+    "input; the slope unit is then unit1 over unit1 of x=, the slant_\n"
+    "keys still record axis 2 as typed, and slant_x= the file named.\n"
+    "Under inv=y it replaces x0 + j dx, the offset of output trace j,\n"
+    "and holds as many offsets as the restored axis has traces\n"
+    "(slant_n2 or nx=); that axis is still laid out by the slant_\n"
+    "keys or x0=, dx= and nx=, as without x=, so a forward and an\n"
+    "adjoint given the same x= pass the dot-product test. An adjoint\n"
+    "run without x= on a panel whose forward took one says so in one\n"
+    "line on stderr. A file that holds other than that count of\n"
+    "offsets is refused, naming both counts, and so is one that holds\n"
+    "a nan or inf; without x= the tool runs as it did. Changed\n"
+    "2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n"
+    "2026-12-06): no file of offsets was taken.\n";
 static const char *const usage_slant[] = {
-    "" GB_CLI_PREFIX "slant p0=... dp=... np=... gather.rsf taup.rsf",
+    "" GB_CLI_PREFIX "slant p0=... dp=... np=... [x=offsets.rsf] gather.rsf taup.rsf",
     "" GB_CLI_PREFIX "slant inv=y < taup.rsf > gather.rsf",
 };
 static const gb_input inputs_slant[] = {
     { "gather.rsf", "one", "float or double",
       "time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named" },
+    { "x=offsets.rsf", "one or none", "float or double",
+      "one offset per trace, in place of o2 and d2 (forward) or x0 and dx (inv=y)" },
 };
 static const gb_example examples_slant[] = {
     { "A linear event of three spikes stacks to 3 at its intercept and slope",
@@ -7191,16 +7267,19 @@ static const char *const refs_ttfield[] = {
 };
 
 static const gb_param params_velan[] = {
-    { "v0",   "float", "none",
+    { "v0",   "float",  "none",
       "first trial velocity, in offset units per time unit; must be "
       "given and positive", NULL, NULL },
-    { "dv",   "float", "none",
+    { "dv",   "float",  "none",
       "trial velocity step, in offset units per time unit; must be "
       "given and positive", NULL, NULL },
-    { "nv",   "int",   "none",
+    { "nv",   "int",    "none",
       "how many trial velocities; must be given and positive", NULL, NULL },
-    { "rect", "int",   "5",
+    { "rect", "int",    "5",
       "semblance window half-width plus one on the time axis", NULL, NULL },
+    { "x",    "string", NULL,
+      "a float or double file of one offset per trace, in place of "
+      "o2 + j d2; a count other than n2 is refused", NULL, "in" },
 };
 static const char desc_velan[] =
     "For each trial velocity the gather is moveout-corrected as nmo\n"
@@ -7226,14 +7305,28 @@ static const char desc_velan[] =
     "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
     "says so in one line on stderr and runs on it as it is, o2 and d2\n"
     "taken for the offsets; put o2= d2= label2=Offset unit2= sets the\n"
-    "offsets first.\n";
+    "offsets first, or x= gives them, and then nothing is said.\n"
+    "\n"
+    "Offsets that are not a regular spread come from x=, a float or\n"
+    "double file of one offset per trace, n2 of them in trace order,\n"
+    "as headermath expr=offset writes them from a header table: they\n"
+    "replace o2 + j d2, the offset the tool otherwise gives trace j,\n"
+    "for every gather of the input, and o2 and d2 are then not read.\n"
+    "The panel's velocity unit is then unit1 of x= over unit1, in\n"
+    "place of unit2 over unit1. A file that holds other than n2\n"
+    "offsets is refused, naming both counts, and so is one that holds\n"
+    "a nan or inf; without x= the tool runs as it did. Changed\n"
+    "2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n"
+    "2026-12-06): no file of offsets was taken.\n";
 static const char *const usage_velan[] = {
-    "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
+    "" GB_CLI_PREFIX "velan v0=... dv=... nv=... [x=offsets.rsf] gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
 };
 static const gb_input inputs_velan[] = {
     { "gather.rsf", "one", "float or double",
       "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+    { "x=offsets.rsf", "one or none", "float or double",
+      "one offset per trace, n2 of them, in place of o2 and d2" },
 };
 static const gb_example examples_velan[] = {
     { "The 3-4-5 spike gather scores semblance one at its own velocity",

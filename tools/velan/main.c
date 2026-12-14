@@ -115,6 +115,9 @@ int gb_tool_velan(int argc, char **argv)
     double   *pfy  = NULL;
     double   *tlx  = NULL;      /* a double gather's block tails */
     double   *tly  = NULL;
+    double   *xoff = NULL;      /* the offsets of x=, when given */
+    const char *xpath, *xu;
+    char      xunit[64];
     gb_axis   ax1, ax2, vax;
     char      unit_buf[128];
     double    v0, dv;
@@ -155,6 +158,7 @@ int gb_tool_velan(int argc, char **argv)
     dv   = gbcli_float(&a, "dv", 0.0);
     nv   = gbcli_int(&a, "nv", 0);
     rect = gbcli_int(&a, "rect", 5);
+    xpath = gbcli_str(&a, "x", NULL);
     if (need_finite("v0", v0) || need_finite("dv", dv)) {
         rc = 1;
         goto done;
@@ -197,7 +201,8 @@ int gb_tool_velan(int argc, char **argv)
         goto done;
     }
     if (need_finite("d1", ax1.d) || need_finite("o1", ax1.o) ||
-        need_finite("d2", ax2.d) || need_finite("o2", ax2.o)) {
+        (xpath == NULL &&
+         (need_finite("d2", ax2.d) || need_finite("o2", ax2.o)))) {
         rc = 1;
         goto done;
     }
@@ -217,6 +222,23 @@ int gb_tool_velan(int argc, char **argv)
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
+    /* x= gives one offset per trace in place of o2 and d2 (issue
+     * #285), and its unit1 names the velocity unit in place of unit2;
+     * without it the offsets are o2 + j d2, as they were */
+    xu = ax2.unit;
+    if (xpath != NULL) {
+        xoff = malloc((size_t)n2 * sizeof *xoff);
+        if (xoff == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+        if (gbcli_read_offsets("velan", xpath, n2, xoff, xunit,
+                               sizeof xunit) != 0) {
+            rc = 1;
+            goto done;
+        }
+        xu = xunit;
+    }
     if (dbl) {
         ddat = malloc((size_t)total * sizeof *ddat);
         dres = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *dres);
@@ -244,7 +266,7 @@ int gb_tool_velan(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
-    gbcli_warn_trace_axis(in, "velan");
+    if (xpath == NULL) gbcli_warn_trace_axis(in, "velan");
 
     w = 2 * (int64_t)rect - 1;
     for (rest = 0; rest < nrest; rest++) {
@@ -259,7 +281,8 @@ int gb_tool_velan(int argc, char **argv)
             }
             for (j = 0; j < n2; j++) {
                 const int64_t at = (rest * n2 + j) * n1;
-                double        x  = ax2.o + (double)j * ax2.d;
+                double        x  = xoff != NULL ? xoff[j]
+                                                : ax2.o + (double)j * ax2.d;
 
                 for (i = 0; i < n1; i++) {
                     double t0 = ax1.o + (double)i * ax1.d;
@@ -330,8 +353,8 @@ int gb_tool_velan(int argc, char **argv)
     vax.d     = dv;
     vax.o     = v0;
     vax.label = "Velocity";
-    if (ax2.unit && ax2.unit[0] && ax1.unit && ax1.unit[0]) {
-        snprintf(unit_buf, sizeof unit_buf, "%s/%s", ax2.unit, ax1.unit);
+    if (xu && xu[0] && ax1.unit && ax1.unit[0]) {
+        snprintf(unit_buf, sizeof unit_buf, "%s/%s", xu, ax1.unit);
         vax.unit = unit_buf;
     } else {
         vax.unit = NULL;
@@ -360,6 +383,7 @@ done:
     free(pfy);
     free(tlx);
     free(tly);
+    free(xoff);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("velan", &e);

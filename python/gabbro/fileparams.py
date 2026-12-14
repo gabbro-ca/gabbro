@@ -115,6 +115,7 @@ FILE_PARAMS = {
     },
     'inmo': {
         'vel': 'in',
+        'x':   'in',
     },
     'jointvs': {
         'start':     'in',
@@ -140,8 +141,12 @@ FILE_PARAMS = {
         'recs': 'in',
         'srcs': 'in',
     },
+    'mutter': {
+        'x': 'in',
+    },
     'nmo': {
         'vel': 'in',
+        'x':   'in',
     },
     'noisecorr': {
         'srcs': 'in',
@@ -211,6 +216,9 @@ FILE_PARAMS = {
         'stackout':  'out',
         'beamout':   'out',
     },
+    'slant': {
+        'x': 'in',
+    },
     'srclocate': {
         'recs':    'in',
         'vout':    'out',
@@ -222,6 +230,9 @@ FILE_PARAMS = {
     },
     'ttfield': {
         'stations': 'in',
+    },
+    'velan': {
+        'x': 'in',
     },
     'velbody': {
         'coord': 'in',
