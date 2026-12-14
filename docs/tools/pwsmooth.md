@@ -24,7 +24,10 @@ constant stays constant; a plane wave at the given dip passes
 through unchanged wherever the data is linear along the walk.
 Each step from trace j to j+1 adds the slope of trace j at the
 walked position, and the step back subtracts it, the same pairing
-pwd destroys. Axes beyond the second index panels. The whole
+pwd destroys. A slope past n1-1 samples per trace steps past the
+whole trace, so p= past that bound is refused, and so is a dip=
+holding such a slope or one that is not finite, named by sample
+and trace. Axes beyond the second index panels. The whole
 input is held in memory, with the output and any dip= field
 beside it. Float or double data; run dd first for anything else.
 The output is double (native_double) when the input or dip= is
@@ -43,7 +46,7 @@ it always was.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `rect=` | int | 3 | triangle half-width plus one across traces; 1 changes nothing and is refused |
-| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan or inf is refused |
+| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan, inf, or a slope past n1-1 is refused |
 | `dip=` | string, file in | none | a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis) |
 
 ## Examples

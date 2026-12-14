@@ -58,6 +58,46 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* refuse a slope that steps past the whole trace, |p| > n1-1: no
+ * read of the neighbour stays on it, and the weights grow as its
+ * square until the output overflows (issue #478). */
+static int need_readable(const char *key, double v, int n1)
+{
+    char b[GB_NUM_MAX];
+
+    if (fabs(v) <= (double)(n1 - 1)) return 0;
+    fprintf(stderr, "pwsmooth: %s=%s steps past the whole trace; |%s| must "
+            "be at most n1-1 = %d samples per trace\n", key, num(b, v),
+            key, n1 - 1);
+    return 1;
+}
+
+/* the same bound on every sample of a dip= field, and a slope that
+ * is not finite: the first offender is named by sample and trace. */
+static int need_readable_field(const float *f, const double *d,
+                               int64_t total, int n1)
+{
+    char    b[GB_NUM_MAX];
+    int64_t k;
+
+    for (k = 0; k < total; k++) {
+        double v = d != NULL ? d[k] : (double)f[k];
+
+        if (fabs(v) <= (double)(n1 - 1)) continue;
+        if (isfinite(v))
+            fprintf(stderr, "pwsmooth: dip= holds %s at sample %lld of trace "
+                    "%lld, past the whole trace; |p| must be at most "
+                    "n1-1 = %d samples per trace\n", num(b, v),
+                    (long long)(k % n1), (long long)(k / n1), n1 - 1);
+        else
+            fprintf(stderr, "pwsmooth: dip= holds %s at sample %lld of trace "
+                    "%lld; a slope must be finite\n", num(b, v),
+                    (long long)(k % n1), (long long)(k / n1));
+        return 1;
+    }
+    return 0;
+}
+
 /* whether two files have the same axes, n, d and o alike on every
  * one: an axis past a file's last is read as n=1 d=1 o=0, so a
  * trailing axis of one sample written out matches its absence. */
@@ -218,6 +258,10 @@ int gb_tool_pwsmooth(int argc, char **argv)
                       "between");
         goto done;
     }
+    if (have_p && need_readable("p", pconst, n1)) {
+        rc = 1;
+        goto done;
+    }
 
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(double)) {
@@ -271,6 +315,10 @@ int gb_tool_pwsmooth(int argc, char **argv)
         if (got < (ssize_t)total) {
             rc = got < 0 ? gbcli_fail("pwsmooth", &e)
                          : fail_msg("the dip file ended early");
+            goto done;
+        }
+        if (need_readable_field(dip, ddip, total, n1)) {
+            rc = 1;
             goto done;
         }
     }

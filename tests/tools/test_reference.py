@@ -6555,6 +6555,47 @@ def dip_axes_refusals(build, work, tool, *extra):
                   p.stderr)
 
 
+## issue #478: a slope past n1-1 samples per trace reads nothing of
+## the neighbour and overflowed to inf or nan with exit 0; it is
+## refused in one sentence, p= or a dip= sample (named by sample and
+## trace, a nan too), and a slope of exactly n1-1 gives finite samples
+def slope_bound_checks(build, work, tool, *extra):
+    rng  = np.random.default_rng(478)
+    axes = [rsf.Axis(20, 1.0, 0.0, None, None),
+            rsf.Axis(5, 1.0, 0.0, None, None)]
+    src  = work / f'{tool}_sb_in.rsf'
+    write_input(src, rng.standard_normal((5, 20)).astype('=f4'), axes)
+    out  = work / f'{tool}_sb_out.rsf'
+    tail = ' steps past the whole trace; |p| must be at most n1-1 = 19 ' \
+           'samples per trace\n'
+    for v, shown in (('1e20', '100000000000000000000'), ('-19.5', '-19.5'),
+                     ('-1e200', '-1' + '0' * 200)):
+        p = run(build, tool, *extra, f'p={v}', src, out=out)
+        check(f'{tool} refuses p={v}, past the whole trace',
+              p.returncode == 1 and p.stderr == f'{tool}: p={shown}' + tail,
+              f'exit {p.returncode} {p.stderr!r}')
+    for v in ('19', '-19'):
+        p = run(build, tool, *extra, f'p={v}', src, out=out)
+        ok = p.returncode == 0 and np.all(np.isfinite(read_output(out)))
+        check(f'{tool} p={v}, n1-1 itself, runs and writes finite samples',
+              ok, p.stderr)
+    for bad, said in ((1e10, '10000000000, past the whole trace; |p| must '
+                       'be at most n1-1 = 19 samples per trace'),
+                      (np.nan, 'nan; a slope must be finite')):
+        field = np.full((5, 20), 0.5, dtype='=f4')
+        field[3, 7] = bad
+        dsrc = work / f'{tool}_sb_dip.rsf'
+        write_input(dsrc, field, axes)
+        p = run(build, tool, *extra, f'dip={dsrc}', src, out=out)
+        num, rest = (said.split(', ', 1) if bad == bad
+                     else said.split('; ', 1))
+        sep = ', ' if bad == bad else '; '
+        check(f'{tool} refuses a dip= holding {num}',
+              p.returncode == 1 and p.stderr ==
+              f'{tool}: dip= holds {num} at sample 7 of trace 3{sep}{rest}\n',
+              f'exit {p.returncode} {p.stderr!r}')
+
+
 def test_pwd(build, work):
     rng = np.random.default_rng(20260925)
     n1, n2 = 30, 8
@@ -6579,6 +6620,7 @@ def test_pwd(build, work):
     dsrc = work / 'pwd_dip.rsf'
     write_input(dsrc, dip, axes)
     dip_axes_refusals(build, work, 'pwd')
+    slope_bound_checks(build, work, 'pwd')
 
     p = run(build, 'pwd', f'dip={dsrc}', src, out=out)
     check('pwd dip field runs', p.returncode == 0, p.stderr)
@@ -6908,6 +6950,28 @@ def test_dip(build, work):
             check('[control] dip on the noisy plane wave: passes 2 to 5 '
                   'move the median', mv > 0.1, f'moved {mv}')
 
+    ## issue #478: p0= past n1-1 samples per trace is refused in one
+    ## sentence (1e39 overflowed float to inf with exit 0); a pmax=
+    ## past it is no cap beyond it, and the field stays finite
+    bsrc = work / 'dip_bound_in.rsf'
+    write_input(bsrc, rng.standard_normal((5, 20)).astype('=f4'),
+                [rsf.Axis(20, 1.0, 0.0, None, None),
+                 rsf.Axis(5, 1.0, 0.0, None, None)])
+    p = run(build, 'dip', 'p0=1e39', 'pmax=1e39', bsrc,
+            out=work / 'dip_bound_out.rsf')
+    check('dip refuses p0=1e39, past the whole trace',
+          p.returncode == 1 and p.stderr ==
+          'dip: p0=1000000000000000000000000000000000000000 steps past '
+          'the whole trace; |p0| must be at most n1-1 = 19 samples per '
+          'trace\n', f'exit {p.returncode} {p.stderr!r}')
+    p = run(build, 'dip', 'p0=18.5', 'pmax=1e39', 'niter=40', 'rect1=2',
+            bsrc, out=work / 'dip_bound_out.rsf')
+    g = read_output(work / 'dip_bound_out.rsf') if p.returncode == 0 else None
+    check('dip pmax=1e39 from p0=18.5 runs, its field finite and within '
+          'n1-1 = 19',
+          g is not None and np.all(np.isfinite(g)) and
+          np.all(np.abs(g) <= 19.0), p.stderr)
+
     ## the manual's ramp: one pass gives the exact answer, and more
     ## passes keep it
     ramp = np.array([[i - 0.5 * j for i in range(4)] for j in range(3)],
@@ -7004,6 +7068,7 @@ def test_pwsmooth(build, work):
               detail)
 
     dip_axes_refusals(build, work, 'pwsmooth', 'rect=2')
+    slope_bound_checks(build, work, 'pwsmooth', 'rect=2')
 
     ## p=0 reduces to a plain triangle across traces.
     p = run(build, 'pwsmooth', 'p=0', 'rect=3', src, out=out)

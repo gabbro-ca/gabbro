@@ -33,7 +33,10 @@ has no residual of its own and carries its neighbour's slope.
 The start must lie within about a sample per trace of the truth
 for the linearization to pull the right way, as with any local
 method; p0= is where to say what you know. A start outside
-|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.
+|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused,
+and so is a p0= past n1-1 samples per trace, which steps past the
+whole trace; the estimate is never clipped beyond n1-1, whatever
+pmax= says.
 Axes beyond the
 second index panels. The whole input is held in memory, and the
 slope field beside it. Float or double data, and the output keeps
@@ -54,8 +57,8 @@ as float, as it always has. Run dd first for anything else.
 | `rect1=` | int | 5 | smoothing half-width plus one on the time axis, of the update's box and the slope's triangle |
 | `rect2=` | int | 1 | smoothing half-width plus one across traces, of the update's box and the slope's triangle |
 | `niter=` | int | 5 | Gauss-Newton passes |
-| `p0=` | float | 0 | starting slope, in time samples per trace |
-| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace; must be positive |
+| `p0=` | float | 0 | starting slope, in time samples per trace; past n1-1 it is refused |
+| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace, and never past n1-1; must be positive |
 
 ## Examples
 

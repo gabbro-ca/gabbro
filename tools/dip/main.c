@@ -243,6 +243,19 @@ int gb_tool_dip(int argc, char **argv)
                       "between");
         goto done;
     }
+    /* a slope past n1-1 samples per trace steps past the whole trace
+     * and reads nothing of it (issue #478): p0= there is refused, and
+     * the estimate is never clipped beyond it, whatever pmax= says. */
+    if (!(fabs(p0) <= (double)(n1 - 1))) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "dip: p0=%s steps past the whole trace; |p0| must "
+                "be at most n1-1 = %d samples per trace\n",
+                numstr(b1, p0), n1 - 1);
+        rc = 1;
+        goto done;
+    }
+    if (pmax > (double)(n1 - 1)) pmax = (double)(n1 - 1);
     if ((int64_t)2 * rect1 - 1 > n1 || (int64_t)2 * rect2 - 1 > n2) {
         fprintf(stderr, "dip: rect1=%d rect2=%d puts a %lld by %lld box "
                 "on a panel of %d by %d\n", rect1, rect2,

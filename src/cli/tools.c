@@ -1569,10 +1569,11 @@ static const gb_param params_dip[] = {
       "box and the slope's triangle", NULL, NULL },
     { "niter", "int",   "5", "Gauss-Newton passes", NULL, NULL },
     { "p0",    "float", "0",
-      "starting slope, in time samples per trace", NULL, NULL },
+      "starting slope, in time samples per trace; past n1-1 it is "
+      "refused", NULL, NULL },
     { "pmax",  "float", "2",
       "the estimate is clipped to |p| <= pmax, in time samples per "
-      "trace; must be positive", NULL, NULL },
+      "trace, and never past n1-1; must be positive", NULL, NULL },
 };
 static const char desc_dip[] =
     "The slope that pwd would need to destroy the data, estimated per\n"
@@ -1598,7 +1599,10 @@ static const char desc_dip[] =
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"
     "method; p0= is where to say what you know. A start outside\n"
-    "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
+    "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused,\n"
+    "and so is a p0= past n1-1 samples per trace, which steps past the\n"
+    "whole trace; the estimate is never clipped beyond n1-1, whatever\n"
+    "pmax= says.\n"
     "Axes beyond the\n"
     "second index panels. The whole input is held in memory, and the\n"
     "slope field beside it. Float or double data, and the output keeps\n"
@@ -5247,7 +5251,7 @@ static const gb_example examples_put[] = {
 static const gb_param params_pwd[] = {
     { "p",   "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL, NULL },
+      "trace; nan, inf, or a slope past n1-1 is refused", NULL, NULL },
     { "dip", "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
       "and axes (n, d and o of every axis)", NULL, "in" },
@@ -5263,7 +5267,10 @@ static const char desc_pwd[] =
     "through quadratics, so a dipping ramp is destroyed exactly; its\n"
     "sweet range is about a sample per trace, and a much steeper dip\n"
     "aliases rather than erring loudly, as Fomel's construction it\n"
-    "follows. The last trace of each panel has no right neighbour to\n"
+    "follows. A slope past n1-1 samples per trace steps past the whole\n"
+    "trace and reads nothing of it, so p= past that bound is refused,\n"
+    "and so is a dip= holding such a slope or one that is not finite,\n"
+    "named by sample and trace. The last trace of each panel has no right neighbour to\n"
     "predict and is written as zero. Axes beyond the second index\n"
     "panels. The whole input is held in memory, with the output and\n"
     "any dip= field beside it. Float or double data; run dd first for\n"
@@ -5301,7 +5308,7 @@ static const gb_param params_pwsmooth[] = {
       "nothing and is refused", NULL, NULL },
     { "p",    "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL, NULL },
+      "trace; nan, inf, or a slope past n1-1 is refused", NULL, NULL },
     { "dip",  "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
       "and axes (n, d and o of every axis)", NULL, "in" },
@@ -5321,7 +5328,10 @@ static const char desc_pwsmooth[] =
     "through unchanged wherever the data is linear along the walk.\n"
     "Each step from trace j to j+1 adds the slope of trace j at the\n"
     "walked position, and the step back subtracts it, the same pairing\n"
-    "pwd destroys. Axes beyond the second index panels. The whole\n"
+    "pwd destroys. A slope past n1-1 samples per trace steps past the\n"
+    "whole trace, so p= past that bound is refused, and so is a dip=\n"
+    "holding such a slope or one that is not finite, named by sample\n"
+    "and trace. Axes beyond the second index panels. The whole\n"
     "input is held in memory, with the output and any dip= field\n"
     "beside it. Float or double data; run dd first for anything else.\n"
     "The output is double (native_double) when the input or dip= is\n"
