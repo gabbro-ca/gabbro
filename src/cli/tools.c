@@ -7808,14 +7808,19 @@ static const char desc_zerocross[] =
     "zeroes that many samples at zero lag and ramps the next as many back;\n"
     "t0half=y halves the zero-lag sample, which removes a constant offset\n"
     "from the one-sided spectrum of a folded trace. One master's\n"
-    "correlations are held at a time.\n";
+    "correlations are held at a time. Float or double data: a double\n"
+    "volume is read as float, as dd type=float would narrow it, and one\n"
+    "line on stderr says so, since the dots are the program's binary32\n"
+    "arithmetic (spec D1, D11) and are written as complex float, which RSF\n"
+    "holds only as a pair of float32; the outputs are then those of dd\n"
+    "type=float and zerocross, to the byte. Run dd first for anything else.\n";
 static const char *const usage_zerocross[] = {
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",
 };
 static const gb_input inputs_zerocross[] = {
-    { "c.rsf", "one", "float",
-      "the correlation volume: lag, receiver, master, blocks; stdin when no file is named" },
+    { "c.rsf", "one", "float or double",
+      "the correlation volume: lag, receiver, master, blocks; stdin when no file is named; a double one is read as float" },
     { "recs=recs.rsf", "one", "float",
       "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };

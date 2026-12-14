@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-13 23:42 MST
+Updated 2026-12-14 00:14 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -271,3 +271,11 @@ Changed on the follow-up of #195, issue #471:
   contract above (double in, double out, computed in double) cannot
   hold for it as it holds for the others. It is left on #471 for that
   ruling, with `fft1` ruled to stay float32.
+- 2026-12-14 00:14 MST (issue #471, decided on the maintainer's rules 2026-12-13):
+  `zerocross` takes double the way that holds for it: a double volume
+  is narrowed to float as it is read, by the cast `dd type=float` uses,
+  and one line on stderr says so, so its outputs are the bytes of `dd
+  type=float` and `zerocross`, and its binary32 arithmetic (D1, D11)
+  and complex float outputs are kept; its page says why, as `fft1`'s
+  does. `fft1` stays float32, ruled. With this #471 closes: of its
+  five tools only `fft1` still refuses double, and its page says why.

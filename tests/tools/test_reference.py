@@ -2832,6 +2832,7 @@ def test_dd_complex(build, work):
         ('eventmask',  lambda x: [x],                               both, '',       '', iv),
         ('deburst',    lambda x: ['domain=time', x],                both, '',       '', iv),
         ('pickpanel',  lambda x: [x],                               both, '',       '', iv),
+        ('zerocross',  lambda x: [f'recs={fl}', x],                  both, '',       '', iv),
         ('convolve',   lambda x: [x, fl],                           both, '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
         ('bandpass',   lambda x: ['flo=0.2', x],                    both, band,     band, iv),
@@ -16260,6 +16261,37 @@ def test_zerocross(build, work):
     check('zerocross Z10 refuses kernel=j0 for a lone RR block read with no block=',
           p.returncode == 1 and 'block RR reads with kernel=dj1, not kernel=j0' in p.stderr,
           p.stderr)
+
+    ## Z11, issue #471: a double volume is read as float, as dd type=float
+    ## narrows it, and one line on stderr says so, since the arithmetic is
+    ## the program's binary32 (D1, D11) and the dots are complex float:
+    ## every output is the bytes of dd type=float and zerocross. its
+    ## values float32 cannot hold, so the narrowing is not a no-op
+    p11, _, _, _ = zc_volume(work, 'z11', noise=0.05, seed=11)
+    v32 = read_output(p11['vol'])
+    v64 = v32.astype('=f8') * (1.0 + 1e-9 * np.random.default_rng(471).standard_normal(v32.shape))
+    d11 = {'vol': work / 'zc_z11_vol64.rsf', 'recs': p11['recs']}
+    f11 = {'vol': work / 'zc_z11_vol32.rsf', 'recs': p11['recs']}
+    write_double(d11['vol'], v64, list(rsf.RsfFile(p11['vol']).axes))
+    pd = run(build, 'dd', 'type=float', d11['vol'], out=f11['vol'])
+    pa, ga = zc_run(build, work, 'z11d', d11, *base, 'kmin=-6', 'kmax=6')
+    pb, gf = zc_run(build, work, 'z11f', f11, *base, 'kmin=-6', 'kmax=6')
+    note = f'zerocross: {d11["vol"]} is double and is read as float'
+    lines = pa.stderr.splitlines()
+    check('zerocross Z11 a double volume runs, the float run\'s stderr and one line saying it '
+          'is read as float',
+          pd.returncode == 0 and ga is not None and gf is not None and
+          sum(ln.startswith(note) for ln in lines) == 1 and
+          [ln for ln in lines if not ln.startswith(note)] == pb.stderr.splitlines(),
+          pd.stderr + pa.stderr)
+    if ga is not None and gf is not None:
+        fmt = {t: [rsf.RsfFile(work / f'zc_{t}_{k}.rsf').data_format for k in ga]
+               for t in ('z11d', 'z11f')}
+        check('zerocross Z11 every output of a double volume is the bytes of dd type=float and '
+              'zerocross, in the same formats',
+              not np.array_equal(v64, v64.astype('=f4')) and fmt['z11d'] == fmt['z11f'] and
+              all(ga[k].tobytes() == gf[k].tobytes() for k in ga),
+              f'{fmt}')
 
 
 ## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---
