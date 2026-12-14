@@ -1,6 +1,6 @@
 # miniSEED data records, read only: spec, v1
 
-Updated 2026-12-13 23:52 MST
+Updated 2026-12-14 00:04 MST
 
 **Status: proposed 2026-12-13 (issue #452, route (a) as the maintainer
 ruled it on 2026-12-13), not yet accepted.** Written from the published
@@ -19,20 +19,22 @@ network, a SmartSolo float32 day file) to the same samples as
 `gabbro.io.mseed`. ObsPy is not a dependency and makes no committed
 fixture: `tests/io/test_mseed.py` writes its own files from this page.
 
-**Changed 2026-12-13 23:52 MST (issue #452, decided on the maintainer's
-rules 2026-12-13): a drift past one sample is refused.** Each record
-joins when it starts within half a sample of the end of the one
-before, so a channel's record times could stray from the grid of its
-first sample without bound, and `gbconvert` wrote the samples on that
-grid with one line on stderr: thirty records each 0.4 sample late were
-written 11.6 samples off. Once the drift passes one sample the
-conversion is now refused, in one sentence that names the first record
-that far off and its drift (sect. 3, sect. 4); up to one sample it is
-written with the line, as before. `read` joins as before and gives the
-record as `Trace.stray`. Nothing else changes: the 93 reads and
-conversions of `tests/io/test_mseed.py` as it was are identical, the
-headers, samples, exit status and stderr of each, but for that one
-file of 11.6 samples, now refused.
+**Changed 2026-12-13 23:52 MST (issue #452, decided on the
+maintainer's rules 2026-12-13): a drift past one sample is refused.**
+Each record joins when it starts within half a sample of the end of
+the one before, so a channel's record times could stray from the grid
+of its first sample without bound, and `gbconvert` wrote the samples
+on that grid with one line on stderr: in the review's case thirty
+records, each 0.4 sample late on the one before, were written 11.6
+samples off. Once the drift passes one sample the conversion is now
+refused, in one sentence that names the first record that far off and
+its drift (sect. 3, sect. 4); up to one sample it is written with the
+line, as before. `read` joins as before and gives the record as
+`Trace.stray`. Nothing else changes: the 93 reads and conversions of
+`tests/io/test_mseed.py` as it was are identical, the headers,
+samples, exit status and stderr of each, but for its file of thirty
+records each 0.2 sample late, 5.8 samples off at the last, now
+refused.
 
 **Changed 2026-12-13 23:03 MST (the review of 2026-12-13, issue #452).** One rate
 stated two ways was refused as a rate change ("from 250 to 250"):
@@ -148,11 +150,11 @@ record before. When the record times of a series stray further than
 half a sample from the grid of its first sample, and at most one
 sample, `gbconvert` says so in one line and writes the samples on the
 grid. Past one sample it refuses the conversion: on the grid that
-`epoch1` and `d1` state, the samples of that record and of the records
-after it would be off their times by more than a sample. `read` still
-returns the series, with `drift`, the largest offset, and `stray`, the
-byte offset, start and offset of the first record more than one
-sample off the grid (`None` when there is none).
+`epoch1` and `d1` state, the samples of that record would be off their
+times by more than a sample. `read` still returns the series, with
+`drift`, the largest offset, and `stray`, the byte offset, start and
+offset of the first record more than one sample off the grid (`None`
+when there is none).
 
 ## 4. To RSF
 
@@ -199,22 +201,23 @@ whose decode bits name no layout.
 
 `tests/io/test_mseed.py` writes its files with a writer of its own
 from this page and checks: the six encodings in every pairing of
-header and data byte order; every Steim layout in both word orders
-and in records of 512 and 4096 bytes; the integrity report; blockette
+header and data byte order; every Steim layout in both word orders and
+in records of 512 and 4096 bytes; the integrity report; blockette
 1001, the time correction applied and not, the rate cases and
 blockette 100; the joins (a gap and an overlap refused with their
-sizes, jitter within half a sample joined, records out of order
-joined in time order, a rate change refused, a drift of 0.8 and of
-exactly one sample written with the line, and one of 11.6 samples
-refused, naming the seventh record, 1.2 samples off); three channels on axis
-2 with `epoch1` and `mseed_ids`, `channel=`, and a span refused;
-version 3 in every encoding, with a period, an empty location and a
-file of both versions joined; each refusal of sect. 4; and the cases of
-the review of 2026-12-13: one rate stated two ways (a period and a
-rate, blockette 100 beside the factor and multiplier, a wandering
-actual rate), two rates told apart, a positive leap second joined with
-its note and its flag cleared refused, a record cut inside its first
-blockette, and a text channel beside the data.
+sizes, jitter within half a sample joined, records out of order joined
+in time order, a rate change refused, a drift of 0.8 and of exactly
+one sample written with the line, and one of 5.8 samples refused,
+naming the seventh record, the first more than one sample off (1.2
+samples)); three channels on axis 2 with `epoch1` and `mseed_ids`,
+`channel=`, and a span refused; version 3 in every encoding, with a
+period, an empty location and a file of both versions joined; each
+refusal of sect. 4; and the cases of the review of 2026-12-13: one
+rate stated two ways (a period and a rate, blockette 100 beside the
+factor and multiplier, a wandering actual rate), two rates told apart,
+a positive leap second joined with its note and its flag cleared
+refused, a record cut inside its first blockette, and a text channel
+beside the data.
 
 A day of 500 samples per second (43.2 million samples) of Steim-2 in
 512-byte records reads in about 1.5 s on the Mac, and `gbconvert`

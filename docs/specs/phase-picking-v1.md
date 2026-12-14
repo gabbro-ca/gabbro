@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 23:45 MST
+Updated 2026-12-14 00:04 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -34,24 +34,24 @@ relative to their event's start. A record without `epoch1` gives the
 tables as before, to the byte: the 89 runs of the checks of sect. 6 as
 they were are identical, headers included. T8 and A6 hold the key.
 
-**Changed 2026-12-13 23:38 MST (issue #403, decided on the maintainer's
-rules 2026-12-13): an event ends where fewer than `coin=` of its
-stations remain triggered.** Its window ran to the latest end of its
-triggers, and every trigger that began before that end belonged to no
-other event, so one station's long trigger (a noise burst, a coda) hid
-a later event at the others. The window now ends at the `coin=`-th
-latest end of its triggers, and not before the last of them begins; a
-trigger that outlasts it is cut there in `trigout=` (sect. 3 item 3).
-T7 (sect. 6) holds the review's case: the event the burst hid is
-declared. The ends of the windows and of the triggers move, and
+**Changed 2026-12-13 23:38 MST (issue #403, decided on the
+maintainer's rules 2026-12-13): an event ends where fewer than `coin=`
+of its stations remain triggered.** Its window ran to the latest end
+of its triggers, and every trigger that began before that end belonged
+to no other event, so one station's long trigger (a noise burst, a
+coda) hid a later event at the others. The window now ends at the
+`coin=`-th latest end of its triggers, and not before the last of them
+begins; a trigger that outlasts it is cut there in `trigout=` (sect. 3
+item 3). T7 (sect. 6) holds the review's case: the event the burst hid
+is declared. The ends of the windows and of the triggers move, and
 nothing else: of the 89 runs of the checks of sect. 6 as they were,
-the 12 of `pickphase`, `hypoloc` and `ttfield` (E1's picks, events and
-locations among them) and 37 of the 77 of `stalta` are identical to
-the byte, and the other 40 differ only in the end column of the events
-and of the triggers. The measurement on real records (sect. 6) was
-made before this rule: the first event of each window and its picks do
-not depend on where the window ends, and the count of later events was
-not measured again.
+the 12 of `pickphase`, `hypoloc` and `ttfield` (E1's picks,
+`eventsout=` and locations among them) and 37 of the 77 of `stalta`
+are identical to the byte, and the other 40 differ only in the end
+column of the events and of the triggers. The measurement on real
+records (sect. 6) was made before this rule: the first event of each
+window and its picks do not depend on where the window ends, and the
+count of later events was not measured again.
 
 **Changed 2026-12-13 23:03 MST (issue #403): a gap, and `win=` in whole
 samples.** A record of zeros followed by plain noise declared an event
