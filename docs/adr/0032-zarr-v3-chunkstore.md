@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-13 21:49 MST
+Updated 2026-12-13 22:20 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -127,9 +127,10 @@ files, and `rayleigh` for the Kilauea draft #120, which changed
 The python tools of tranches 2 and 3 also follow the work of #197,
 which is rewriting their modules as functions a flow calls;
 converting one before that work is merged would conflict with it.
-No tool is ruled to stay float32 yet; a tool whose conversion finds a
-reason to (a float32 file format it writes, a table it must match)
-says so on its page, and that page closes its part of #195.
+One tool is ruled to stay float32, `fft1` (2026-12-13, below); a
+tool whose conversion finds a reason to (a float32 file format it
+writes, a table it must match) says so on its page, and that page
+closes its part of #195.
 
 The first pull request converts tranche 1, `math` (the example the
 issue gives) among it. A converted tool's page says it takes float or
@@ -236,3 +237,10 @@ Corrected on review of the fourth pull request:
   float32, and RSF here holds no complex double, so whether its
   forward takes double and writes complex float, or the format gains
   a complex double, is a choice we haven't clarified yet.
+- 2026-12-13 22:20 MST: ruled by Aaron Girard on 2026-12-13 about 22:15 MST:
+  `fft1` stays float32, with no code change, and its page says why:
+  its forward writes complex float, and RSF holds no complex double,
+  so a double input is refused. #195 closes with the fourth pull
+  request, its own condition met. `deburst`, `eventmask`, `pickpanel`,
+  `zerocross` and `fft1`, the tools still float-only, are left to a
+  follow-up issue.

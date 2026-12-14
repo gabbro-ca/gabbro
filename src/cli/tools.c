@@ -2231,9 +2231,11 @@ static const char desc_fft1[] =
     "identity under each.\n"
     "\n"
     "Float input only for the forward transform, complex only for the\n"
-    "inverse; run dd first for anything else. The transform is done in\n"
-    "double precision, one block of traces at a time, so memory is a\n"
-    "few traces, not the file.\n";
+    "inverse; run dd first for anything else. A double input stays\n"
+    "refused, since the forward writes complex float and RSF holds no\n"
+    "complex double. The transform is done in double precision, one\n"
+    "block of traces at a time, so memory is a few traces, not the\n"
+    "file.\n";
 static const char *const usage_fft1[] = {
     "" GB_CLI_PREFIX "fft1 [norm=backward] [n1=...] [opt=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "fft1 inv=y [n1=...] < spectrum.rsf > trace.rsf",
