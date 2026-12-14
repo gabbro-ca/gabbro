@@ -117,6 +117,18 @@ count  = "one"
 format = "float"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers"
+
+[[input]]
+name   = "ref=ref.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the reference curve, n1 = 2 (frequency Hz, velocity m/s) as pickpanel refout= writes it, or one axis in Hz"
+
 [[example]]
 title   = "A pulse one second out at one kilometre: one pair kept, its geometry written"
 cmd     = '''

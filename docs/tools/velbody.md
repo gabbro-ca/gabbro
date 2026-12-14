@@ -35,6 +35,8 @@ float; a named file. stderr counts the cells touched. numpy only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `v.rsf` | one | float | the base field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin |
+| `coord=coord.rsf` | one or none | float | op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test |
+| `col=col.rsf` | one or none | float | op=column: the column, n1 = the field's slices; needed by op=column |
 
 ## Parameters
 

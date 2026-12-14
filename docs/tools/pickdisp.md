@@ -86,6 +86,8 @@ data only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `recs=recs.rsf` | one | float | station coordinates, n1 = 2 (x, y in metres), n2 = receivers |
+| `ref=ref.rsf` | one | float or double | the reference curve, n1 = 2 (frequency Hz, velocity m/s) as pickpanel refout= writes it, or one axis in Hz |
 
 ## Parameters
 

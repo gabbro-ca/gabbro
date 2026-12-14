@@ -49,6 +49,8 @@ and stops without it.
 | input | count | format | meaning |
 |---|---|---|---|
 | `c.rsf` | one | float | phase velocity in m/s: x and y on axes 1 and 2 in metres, frequency on axis 3 in Hz; named, never stdin |
+| `recs=recs.rsf` | one | float | station coordinates, n1 = 2 (x, y in metres), n2 = stations |
+| `srcs=srcs.rsf` | one | float | the targets, n1 at least 2 (x, y in metres, as noisesrc writes them), n2 = targets |
 
 ## Parameters
 

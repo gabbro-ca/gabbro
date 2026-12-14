@@ -56,6 +56,7 @@ file of indices for either.
 | input | count | format | meaning |
 |---|---|---|---|
 | `in.rsf` | one | float or double | the windowed volume, one window per index of axis 3; stdin when no file is named |
+| `drop=idx.rsf` | one or none | int | window indices, each one of the input's windows, to exclude before the level is set |
 
 ## Parameters
 

@@ -45,6 +45,7 @@ the output's. Run dd first for anything else.
 | input | count | format | meaning |
 |---|---|---|---|
 | `in.rsf` | one | float or double | the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named |
+| `recs=recs.rsf` | one | float or double | receiver coordinates, n1 = 2 (x, y in metres), n2 = receivers |
 
 ## Parameters
 

@@ -63,6 +63,12 @@ count  = "one"
 format = "float"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers"
+
 [[example]]
 title   = "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0"
 cmd     = '''

@@ -102,6 +102,18 @@ count  = "one"
 format = "float or double"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float or double"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers"
+
+[[input]]
+name   = "ref=ref.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the reference phase-velocity curve, pickdisp's: n1 = 2 (frequency Hz, velocity m/s), or one axis in Hz"
+
 [[example]]
 title   = "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for"
 cmd     = '''

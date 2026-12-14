@@ -43,6 +43,7 @@ n_src^2 bytes. numpy only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `g.rsf` | one | complex: what membrane writes | Green's functions: stations on axis 1, targets on axis 2, frequency on axis 3; named, never stdin |
+| `srcs=srcs.rsf` | one | float | the target table membrane was given, n1 at least 3 (x, y, group), n2 = the input's targets |
 
 ## Parameters
 

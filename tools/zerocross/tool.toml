@@ -75,6 +75,12 @@ count  = "one"
 format = "float"
 doc    = "the correlation volume: lag, receiver, master, blocks; stdin when no file is named"
 
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers"
+
 [[example]]
 title   = "The stations are required"
 cmd     = "{gb}spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 | {gb}zerocross"

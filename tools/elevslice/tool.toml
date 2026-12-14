@@ -44,6 +44,18 @@ count  = "one"
 format = "float"
 doc    = "the column model: x and y on axes 1 and 2 in metres, layers from the top on axis 3; named, never stdin"
 
+[[input]]
+name   = "th=th.rsf"
+count  = "one"
+format = "float"
+doc    = "layer thicknesses in metres, the input's axes, the last layer a half space"
+
+[[input]]
+name   = "zs=zs.rsf"
+count  = "one"
+format = "float"
+doc    = "each cell's surface elevation in metres, one slice on the input's x and y"
+
 [[example]]
 title   = "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s"
 cmd     = '''

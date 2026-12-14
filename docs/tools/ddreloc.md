@@ -67,6 +67,12 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | input | count | format | meaning |
 |---|---|---|---|
 | `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
+| `ttp=ttp.rsf` | one | float or double | the P travel-time fields ttfield wrote |
+| `tts=tts.rsf` | one or none | float or double | the S travel-time fields, the grid and stations of ttp=; or give vpvs= |
+| `ground=vel.rsf` | one | float or double | the velocity cube the fields were made from, for its ground surface |
+| `hypo=abs.rsf` | one | float or double | the absolute locations as hypoloc writes them, n1 at least 4 (x, y, depth in m, origin shift in s) |
+| `pairhypo=full.rsf` | one or none | float or double | an event table, n1 at least 3 (x, y, depth), that the pairs are found from in place of hypo= |
+| `pairs=pairs.rsf` | one or none | float or double | the rows as given in place of finding them, n1 = 2 (pick a, pick b, indices into the picks) |
 
 ## Parameters
 

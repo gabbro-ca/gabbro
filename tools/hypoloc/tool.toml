@@ -101,6 +101,30 @@ count  = "one"
 format = "float or double"
 doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type"
 
+[[input]]
+name   = "ttp=ttp.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the P travel-time fields ttfield wrote: depth, x, y and station on axes 1 to 4"
+
+[[input]]
+name   = "tts=tts.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the S travel-time fields, the grid and stations of ttp=; or give vpvs="
+
+[[input]]
+name   = "ground=vel.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the velocity cube the fields were made from, for its ground surface"
+
+[[input]]
+name   = "hypo=start.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the start positions, n1 at least 3 (x, y, depth in metres), one column per event"
+
 [[example]]
 title   = "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre"
 cmd     = '''

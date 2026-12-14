@@ -61,6 +61,10 @@ dots volume is held in memory.
 | input | count | format | meaning |
 |---|---|---|---|
 | `dots.rsf` | one | complex | the dots: complex (frequency in Hz, phase velocity in m/s), crossings on axis 1, branches on axis 2, pairs on axis 3; stdin when no file is named |
+| `pairs=pairs.rsf` | one | float | the pair table, n1 = 6 (master, receiver, their x and y in metres) or 3, n2 = the dots' pairs |
+| `curves=curves.rsf` | one or none | complex | the diagonal-offset curves the reference is seeded from, as zerocross curvesout= writes them; or give ref= |
+| `ref=ref.rsf` | one or none | float | a reference curve, frequency on axis 1, in m/s or km/s; or give curves= |
+| `recs=recs.rsf` | one or none | float | station coordinates, n1 = 2 (x, y in metres), n2 = stations; for pairout= when pairs= has n1 = 3 |
 
 ## Parameters
 

@@ -71,6 +71,12 @@ count  = "one"
 format = "float or double"
 doc    = "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named"
 
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float or double"
+doc    = "receiver coordinates, n1 = 2 (x, y in metres), n2 = receivers"
+
 [[example]]
 title   = "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges"
 cmd     = '''

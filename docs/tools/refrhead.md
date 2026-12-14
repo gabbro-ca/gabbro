@@ -68,6 +68,10 @@ tables and do not decide the type.
 | input | count | format | meaning |
 |---|---|---|---|
 | `gather.rsf` | one | float or double | the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named |
+| `fold=fold.rsf` | one or none | float or double | pairs per offset bin, n1 = offsets; without it every bin is kept |
+| `column=col.rsf` | one or none | float or double | the overburden for the depth, n1 = 2 (thickness m, velocity m/s), n2 = layers |
+| `split=halves.rsf` | one or none | float or double | two gathers of independent halves of the virtual sources on axis 3, the gather's axes below |
+| `splitfold=hf.rsf` | one or none | float or double | the folds of split=, n1 = offsets, n2 = 2 |
 
 ## Parameters
 

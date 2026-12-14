@@ -90,6 +90,42 @@ count  = "one"
 format = "float or double"
 doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin"
 
+[[input]]
+name   = "ttp=ttp.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the P travel-time fields ttfield wrote"
+
+[[input]]
+name   = "tts=tts.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the S travel-time fields, the grid and stations of ttp=; or give vpvs="
+
+[[input]]
+name   = "ground=vel.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the velocity cube the fields were made from, for its ground surface"
+
+[[input]]
+name   = "hypo=abs.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the absolute locations as hypoloc writes them, n1 at least 4 (x, y, depth in m, origin shift in s)"
+
+[[input]]
+name   = "pairhypo=full.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "an event table, n1 at least 3 (x, y, depth), that the pairs are found from in place of hypo="
+
+[[input]]
+name   = "pairs=pairs.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the rows as given in place of finding them, n1 = 2 (pick a, pick b, indices into the picks)"
+
 [[example]]
 title   = "Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre"
 cmd     = '''
