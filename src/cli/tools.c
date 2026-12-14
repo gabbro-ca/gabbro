@@ -542,14 +542,17 @@ static const gb_param params_convert[] = {
     { "to",      "enum",   NULL,
       "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "hdr",     "string", NULL,
-      "the trace header table: a destination when reading segy (or "
-      "none to drop, stated), a source when writing it", NULL, NULL },
+      "the trace header table: written when reading segy or su (or "
+      "none to drop the headers, stated), read when writing either, "
+      "as its row among the inputs says", NULL, NULL },
     { "text",    "string", NULL,
-      "the 3,200-byte textual header as ascii text: a dump "
-      "destination when reading, a source when writing", NULL, NULL },
+      "the 3,200-byte textual header as ascii text: written when "
+      "reading segy (a dump), read when writing it, as its row "
+      "among the inputs says", NULL, NULL },
     { "xtext",   "string", NULL,
-      "the extended textual records, 40 lines each: a dump "
-      "destination when reading, a source when writing", NULL, NULL },
+      "the extended textual records, 40 lines each: written when "
+      "reading segy (a dump), read when writing it, as its row "
+      "among the inputs says", NULL, NULL },
     { "bin",     "string", NULL,
       "reading only: dump the binary reel header, by name, to this "
       "file", NULL, "out" },
@@ -625,6 +628,12 @@ static const char *const usage_convert[] = {
 static const gb_input inputs_convert[] = {
     { "line.sgy", "one", "any",
       "the file to convert, in the from= format; a named seekable file, never a pipe" },
+    { "hdr=hdr.rsf", "one or none", "int",
+      "writing segy or su: the trace header table read, 92 rows on axis 1 and a column per trace, as a read writes it (a zarr store when the cube is one); unset, a minimal one is built. reading segy or su, hdr= names the table written instead" },
+    { "text=text.txt", "one or none", "ascii text",
+      "writing segy: the 3,200-byte textual header read, as ascii text; unset, a fresh one is written. reading segy, text= names the dump of the header written instead" },
+    { "xtext=xtext.txt", "one or none", "ascii text",
+      "writing segy: the extended textual records read, 40 lines each; unset, none are written. reading segy, xtext= names the dump of the records written instead" },
 };
 static const gb_example examples_convert[] = {
     { "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact",

@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-13 21:45 MST
+Updated 2026-12-13 23:31 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -63,7 +63,12 @@ remove or retype one, without bumping the version.
   open-parameter tool lists the files it binds under names of the
   call's choosing as one entry (`name=file.rsf` of `math`).
   `scripts/check_docs.py` fails a parameter with `file = "in"` that
-  has no entry.
+  has no entry. `hdr=`, `text=` and `xtext=` of `convert` carry no
+  `file` key, since a call that writes SEG-Y reads them and one that
+  reads SEG-Y writes them; each has an entry all the same, whose
+  words say in which calls it is read, and its parameter's words say
+  in which it is written. *Changed 2026-12-13 23:31 MST (issue #306,
+  decided on the maintainer's rules 2026-12-13).*
 - `examples[]` are executed by `scripts/test_examples.py`: `cmd` runs
   under `bash -c` in an empty directory with the tools on PATH and a
   private `GB_DATAPATH`, and `expect` must occur in its stdout, or

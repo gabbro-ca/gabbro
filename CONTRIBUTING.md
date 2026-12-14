@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-13 21:45 MST
+Updated 2026-12-13 23:31 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -176,7 +176,10 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   The command line and the flow engine count only the inputs read by
   position, so the block changes no call. `scripts/check_docs.py`
   fails a parameter with `file = "in"` that has no such block
-  (issue #306).
+  (issue #306). A parameter that one call reads and another writes
+  (`hdr=` of `convert`) has no file key and a block all the same,
+  whose `doc` says in which calls the file is read; its `[[param]]`
+  says in which it is written.
 - one `[[param]]` per parameter with `type`, `default`, and `doc`. A
   parameter that names a file says so and in which direction:
   `file = "in"` for a file the tool reads through it (`vel=` of
