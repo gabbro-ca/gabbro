@@ -20,6 +20,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -39,15 +40,29 @@ static void normalize_block(float *buf, int64_t n)
             buf[i] = (float)((double)buf[i] / top);
 }
 
+/* the same for a block of a double input, in double */
+static void normalize_block_d(double *buf, int64_t n)
+{
+    double  top = 0.0;
+    int64_t i;
+
+    for (i = 0; i < n; i++)
+        if (fabs(buf[i]) > top) top = fabs(buf[i]);
+    if (top > 0.0)
+        for (i = 0; i < n; i++)
+            buf[i] = buf[i] / top;
+}
+
 int gb_tool_scale(int argc, char **argv)
 {
     gb_args   a;
     gb_error  e;
-    gb_file  *in  = NULL;
-    gb_file  *out = NULL;
-    float    *buf = NULL;
+    gb_file  *in   = NULL;
+    gb_file  *out  = NULL;
+    float    *buf  = NULL;
+    double   *dbuf = NULL;      /* a double input's samples */
     double    factor;
-    int       axis, nd, ax, nthr, nblk;
+    int       axis, nd, ax, nthr, nblk, dbl;
     int64_t   block, nblocks, t, i, left;
     ssize_t   got;
     int       rc = 0;
@@ -94,13 +109,14 @@ int gb_tool_scale(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("scale", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        gb_refuse_type("scale", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("scale", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
+    /* a double input is held and scaled in double; a float one is
+     * held as float, as it always was */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     nd = gb_ndim(in);
     if (axis < 0 || axis > nd) {
@@ -133,8 +149,9 @@ int gb_tool_scale(int argc, char **argv)
         /* one pass, a chunk at a time, the count the header's: a pipe
          * cannot be measured at open, so a short stream and a long one
          * are both found here. */
-        buf = malloc(CHUNK * sizeof *buf);
-        if (buf == NULL) {
+        if (dbl) dbuf = malloc(CHUNK * sizeof *dbuf);
+        else     buf  = malloc(CHUNK * sizeof *buf);
+        if (buf == NULL && dbuf == NULL) {
             fprintf(stderr, "scale: out of memory\n");
             rc = 1;
             goto done;
@@ -143,22 +160,28 @@ int gb_tool_scale(int argc, char **argv)
         while (left > 0) {
             size_t want = left > CHUNK ? CHUNK : (size_t)left;
 
-            got = gb_read_floats(in, buf, want, &e);
+            got = dbl ? gb_read_reals(in, dbuf, want, &e)
+                      : gb_read_floats(in, buf, want, &e);
             if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
             if ((size_t)got < want) {
                 fprintf(stderr, "scale: the input ended early\n");
                 rc = 1;
                 goto done;
             }
-            for (i = 0; i < got; i++)
-                buf[i] = (float)(factor * (double)buf[i]);
-            if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
+            if (dbl)
+                for (i = 0; i < got; i++) dbuf[i] = factor * dbuf[i];
+            else
+                for (i = 0; i < got; i++)
+                    buf[i] = (float)(factor * (double)buf[i]);
+            if ((dbl ? gb_write_reals(out, dbuf, (size_t)got, &e)
+                     : gb_write_floats(out, buf, (size_t)got, &e)) < 0) {
                 rc = gbcli_fail("scale", &e);
                 goto done;
             }
             left -= got;
         }
-        got = gb_read_floats(in, buf, 1, &e);
+        got = dbl ? gb_read_reals(in, dbuf, 1, &e)
+                  : gb_read_floats(in, buf, 1, &e);
         if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
         if (got > 0) {
             fprintf(stderr, "scale: the input holds more than the header declares\n");
@@ -184,13 +207,15 @@ int gb_tool_scale(int argc, char **argv)
     if (nblk > nblocks)              nblk = (int)nblocks;
     if (nblk > BLOCK_FLOATS / block) nblk = (int)(BLOCK_FLOATS / block);
     if (nblk < 1)                    nblk = 1;
-    if ((uint64_t)block > SIZE_MAX / sizeof *buf / (size_t)nblk) {
+    if ((uint64_t)block >
+        SIZE_MAX / (dbl ? sizeof *dbuf : sizeof *buf) / (size_t)nblk) {
         fprintf(stderr, "scale: block too large\n");
         rc = 1;
         goto done;
     }
-    buf = malloc((size_t)nblk * (size_t)block * sizeof *buf);
-    if (buf == NULL) {
+    if (dbl) dbuf = malloc((size_t)nblk * (size_t)block * sizeof *dbuf);
+    else     buf  = malloc((size_t)nblk * (size_t)block * sizeof *buf);
+    if (buf == NULL && dbuf == NULL) {
         fprintf(stderr, "scale: out of memory\n");
         rc = 1;
         goto done;
@@ -200,7 +225,8 @@ int gb_tool_scale(int argc, char **argv)
         const int nb = nblocks - t < nblk ? (int)(nblocks - t) : nblk;
         int       b;
 
-        got = gb_read_floats(in, buf, (size_t)nb * (size_t)block, &e);
+        got = dbl ? gb_read_reals(in, dbuf, (size_t)nb * (size_t)block, &e)
+                  : gb_read_floats(in, buf, (size_t)nb * (size_t)block, &e);
         if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
         if (got < (ssize_t)(nb * block)) {
             fprintf(stderr, "scale: the input ended early\n");
@@ -210,14 +236,18 @@ int gb_tool_scale(int argc, char **argv)
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static)
 #endif
-        for (b = 0; b < nb; b++)
-            normalize_block(buf + (size_t)b * (size_t)block, block);
-        if (gb_write_floats(out, buf, (size_t)nb * (size_t)block, &e) < 0) {
+        for (b = 0; b < nb; b++) {
+            if (dbl) normalize_block_d(dbuf + (size_t)b * (size_t)block, block);
+            else     normalize_block(buf + (size_t)b * (size_t)block, block);
+        }
+        if ((dbl ? gb_write_reals(out, dbuf, (size_t)nb * (size_t)block, &e)
+                 : gb_write_floats(out, buf, (size_t)nb * (size_t)block,
+                                   &e)) < 0) {
             rc = gbcli_fail("scale", &e);
             goto done;
         }
     }
-    got = gb_read_floats(in, buf, 1, &e);
+    got = dbl ? gb_read_reals(in, dbuf, 1, &e) : gb_read_floats(in, buf, 1, &e);
     if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
     if (got > 0) {
         fprintf(stderr, "scale: the input holds more than the header declares\n");
@@ -227,6 +257,7 @@ int gb_tool_scale(int argc, char **argv)
 
 done:
     free(buf);
+    free(dbuf);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("scale", &e);

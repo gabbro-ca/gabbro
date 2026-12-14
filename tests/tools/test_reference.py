@@ -1558,6 +1558,44 @@ def test_scale(build, work):
               np.allclose(got, ref, rtol=1e-6, atol=1e-9),
               f'max diff {np.max(np.abs(got - ref))}')
 
+    ## float64 in, float64 out (issue #195): one multiply or one divide
+    ## a sample, in double, so numpy's float64 gives the same bits. an
+    ## all-zero block stays zero, and a block of a double input is
+    ## normalized by its own largest magnitude, not a narrowed one
+    a64 = fine64(rng, (3, 4, 6))
+    a64[1] = 0.0
+    src8 = work / 'sc_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    out8 = work / 'sc_out64.rsf'
+    top1 = np.max(np.abs(a64), axis=2, keepdims=True)
+    top2 = np.max(np.abs(a64), axis=(1, 2), keepdims=True)
+    for args, ref in [
+        (['dscale=-2.5'], a64 * -2.5),
+        (['rscale=0.1'],  a64 * 0.1),
+        (['axis=1'],      np.where(top1 > 0, a64 / np.where(top1 > 0, top1, 1.0), 0.0)),
+        (['axis=2'],      np.where(top2 > 0, a64 / np.where(top2 > 0, top2, 1.0), 0.0)),
+        (['axis=3'],      a64 / np.max(np.abs(a64))),
+    ]:
+        p = run(build, 'scale', *args, src8, out=out8)
+        check(f'scale {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out8)
+        check(f'scale {" ".join(args)} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'scale {" ".join(args)} on double equals numpy float64, '
+              'exactly',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.array_equal(got, ref),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'scale', 'axis=1', src, out=out8)
+    check('scale [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
 
 ## ---- add -----------------------------------------------------------
 
@@ -2788,7 +2826,7 @@ def test_dd_complex(build, work):
         ('psd',        lambda x: [x],                               both, '',       '', iv),
         ('envelope',   lambda x: [x],                               both, '',       '', iv),
         ('correlate',  lambda x: [fl, x],                           both, '',       '', iv),
-        ('scale',      lambda x: ['dscale=2', x],                   flt,  '',       '', iv),
+        ('scale',      lambda x: ['dscale=2', x],                   both, '',       '', iv),
         ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
         ('taper',      lambda x: [x],                               flt,  '',       '', iv),
         ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),

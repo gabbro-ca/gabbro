@@ -5763,16 +5763,17 @@ static const gb_param params_scale[] = {
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
     "are refused, and so are dscale= and rscale= together, which\n"
-    "name one parameter. An all-zero block stays zero. Float data\n"
-    "only; run dd first for anything else. A constant streams\n"
-    "block by block; a normalization holds a few blocks at a time,\n"
-    "never the whole input.\n";
+    "name one parameter. An all-zero block stays zero. Float or\n"
+    "double data; run dd first for anything else. The output keeps\n"
+    "the input's type, and a double input is scaled or normalized in\n"
+    "double. A constant streams block by block; a normalization holds\n"
+    "a few blocks at a time, never the whole input.\n";
 static const char *const usage_scale[] = {
     "" GB_CLI_PREFIX "scale dscale=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "scale axis=2 < in.rsf > out.rsf",
 };
 static const gb_input inputs_scale[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_scale[] = {
