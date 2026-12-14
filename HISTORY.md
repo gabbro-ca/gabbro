@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8624aee7` (2026-12-14) pwd, dip, pwsmooth: the read splits a slope at its nearest whole sample, so its seam is at half slopes, off p=0 and every whole slope (issue #474)
 - `1f078b72` (2026-12-14) tests: the smoke suite holds pwd's ramp residual to (s - p) / N(f), the all-pass read's (issue #474)
 - `cc8c1a55` (2026-12-14) pwd, dip, pwsmooth: one three-point all-pass read after Fomel (2002), whose noise gain does not depend on the slope (closes #474, closes #479)
 - `547accf9` (2026-12-13) examples/dip_smoothing: the page gives the error left along the dip now that pwsmooth drops reads off a trace, 0.370 (issue #476)
