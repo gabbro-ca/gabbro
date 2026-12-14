@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-13 22:22 MST
+Updated 2026-12-13 23:28 MST
 
 This page explains when the flow engine runs a task, what it compares
 to decide, and what `gb why` says for each reason, with real output
@@ -858,6 +858,10 @@ not. Each of these is a way to get a stale result without knowing it:
   tool's float64 factorizations, the library's rounding and not a bug
   in the tool, and it still replans nothing
   (`docs/guide/resources-and-executors.md`).*
+  *Changed 2026-12-13 23:28 MST (issue #435, decided on the
+  maintainer's rules 2026-12-13): that exception is closed: a
+  python-backed tool's process gets `OMP_NUM_THREADS=1` as well, and
+  its pool reads the task's cpus from `GB_CPUS` (ADR 0018).*
 - **The environment at large.** Only the allowlist is keyed, and it
   is empty by default; a site variable that changes a tool's output
   belongs in `f.allowlist`.

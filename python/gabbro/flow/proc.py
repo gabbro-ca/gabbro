@@ -122,10 +122,13 @@ PROC_CGROUP = '/proc/self/cgroup'
 ## OMP_NUM_THREADS (OpenBLAS's, MKL's) or in its place (Accelerate's,
 ## which numpy's wheels for an Apple-silicon Mac are built on). every
 ## task gets 1 in each, so the bytes of a python tool's dense algebra
-## do not depend on its cpus (issue #435, ruled 2026-12-13); an
-## OpenBLAS built on OpenMP reads OMP_NUM_THREADS alone.
-BLAS_VARS = ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
-             'VECLIB_MAXIMUM_THREADS')
+## do not depend on its cpus (issue #435, ruled 2026-12-13). an
+## OpenBLAS built on OpenMP reads OMP_NUM_THREADS alone, so a
+## python-backed tool's process gets PY_THREADS over the task's count
+## as well, and sizes its own pool from GB_CPUS (decided 2026-12-13).
+BLAS_VARS  = ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+              'VECLIB_MAXIMUM_THREADS')
+PY_THREADS = {'OMP_NUM_THREADS': '1'}
 
 
 class ProcError(RuntimeError):
@@ -575,22 +578,25 @@ class ProcExecutor:
         self.env  = {**os.environ, **(env or {})}
 
     def _env_for(self, task, gpus=None, cpus=None):
-        '''the task environment: OMP_NUM_THREADS is the task's
-        Resources.cpus, so a task's cpus declaration is what its
-        tools use whatever the shell had; each of BLAS_VARS is 1, so
-        numpy's BLAS in a python tool runs on one thread at any cpus;
-        and the pool's gpu lease is CUDA_VISIBLE_DEVICES so
-        concurrent gpu tasks never share a card by accident. none
-        enters the task key (the same exclusion as GB_DATAPATH; ADR
-        0018): they move work, and the threaded tools write the same
-        bytes at any count. a task that takes all of the budget
-        (cpus=0) is told the budget at admission; run without a
-        pool (an sbatch job on an exclusive node) it takes the node.'''
+        '''the task environment: OMP_NUM_THREADS and GB_CPUS are the
+        task's Resources.cpus, so a task's cpus declaration is what
+        its tools use whatever the shell had (a python-backed tool
+        takes OMP_NUM_THREADS=1 over it in _head, and its pool reads
+        GB_CPUS); each of BLAS_VARS is 1, so numpy's BLAS in a python
+        tool runs on one thread at any cpus; and the pool's gpu lease
+        is CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share a
+        card by accident. none enters the task key (the same
+        exclusion as GB_DATAPATH; ADR 0018): they move work, and the
+        threaded tools write the same bytes at any count. a task that
+        takes all of the budget (cpus=0) is told the budget at
+        admission; run without a pool (an sbatch job on an exclusive
+        node) it takes the node.'''
         res = self.flow.resources_of(task)
         if cpus is None:
             cpus = node_cpus() if res.takes_all else res.cpus
-        env = {**self.env, **dict.fromkeys(BLAS_VARS, '1'),
-               'OMP_NUM_THREADS': str(max(1, int(cpus)))}
+        cpus = str(max(1, int(cpus)))
+        env  = {**self.env, **dict.fromkeys(BLAS_VARS, '1'),
+                'OMP_NUM_THREADS': cpus, 'GB_CPUS': cpus}
         if gpus:
             env['CUDA_VISIBLE_DEVICES'] = ','.join(gpus)
         return env
@@ -613,10 +619,13 @@ class ProcExecutor:
     def _head(self, task, tool, info, params):
         '''what starts a tool, and what its environment gains: the
         binary and nothing, or for a python-backed tool its module
-        and what the shim would have set (seam_start). the shim also
-        refused a name the registry does not hold before it started
-        python; with no shim in the way the engine refuses it here,
-        for a tool that declares its parameters.'''
+        and what the shim would have set (seam_start), with
+        PY_THREADS over the task's count: its BLAS on one thread
+        whatever library numpy is built on, its pool sized from
+        GB_CPUS (issue #435). the shim also refused a name the
+        registry does not hold before it started python; with no
+        shim in the way the engine refuses it here, for a tool that
+        declares its parameters.'''
         seam = seam_start(tool, info, self.env)
         if seam is None:
             return [info.binary], {}
@@ -628,7 +637,8 @@ class ProcExecutor:
                     self._discard(task.output)
                     raise ProcError(f'task {task.name}: {tool} has no '
                                     f'option named {k!r}')
-        return seam
+        head, add = seam
+        return head, {**add, **PY_THREADS}
 
     def argv(self, task):
         return self._start(task)[0]

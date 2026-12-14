@@ -450,15 +450,16 @@ def body(work):
           done == 2 and ex.seen == [None, None], repr(ex.seen))
 
     ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES and the
-    ## task's cpus as OMP_NUM_THREADS, whatever the shell had, and the
-    ## variable each BLAS reads ahead of it or in its place is 1 at
-    ## any cpus (issue #435); no lease leaves the lease variable as the
-    ## shell had it. none is in the default key allowlist (ADR 0018).
+    ## task's cpus as OMP_NUM_THREADS and GB_CPUS, whatever the shell
+    ## had, and the variable each BLAS reads ahead of it or in its
+    ## place is 1 at any cpus (issue #435); no lease leaves the lease
+    ## variable as the shell had it. none is in the default key
+    ## allowlist (ADR 0018).
     from gabbro.flow.cli import DEFAULT_ALLOWLIST
     from gabbro.flow import keys
     blas  = ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
              'VECLIB_MAXIMUM_THREADS')
-    shell = dict.fromkeys(('OMP_NUM_THREADS',) + blas, '64')
+    shell = dict.fromkeys(('OMP_NUM_THREADS', 'GB_CPUS') + blas, '64')
     eflow = Flow(workdir=work / '.gabbro-env')
     pe    = ProcExecutor(eflow, env=shell)
     t4    = Task(name='t4', tool='x', inputs=[], output='o.rsf',
@@ -469,6 +470,8 @@ def body(work):
           env.get('CUDA_VISIBLE_DEVICES') == '1,3')
     check('the task cpus export OMP_NUM_THREADS over the shell value',
           env.get('OMP_NUM_THREADS') == '4')
+    check('the task cpus export GB_CPUS over the shell value',
+          env.get('GB_CPUS') == '4', env.get('GB_CPUS'))
     check('each BLAS variable is one thread over the shell value',
           all(env.get(v) == '1' for v in blas),
           {v: env.get(v) for v in blas})
@@ -476,7 +479,7 @@ def body(work):
     check('no lease leaves the lease variable as the shell had it',
           env.get('CUDA_VISIBLE_DEVICES') == pe.env.get('CUDA_VISIBLE_DEVICES'))
     check('the flow default cpus export one thread',
-          env.get('OMP_NUM_THREADS') == '1')
+          env.get('OMP_NUM_THREADS') == '1' and env.get('GB_CPUS') == '1')
     check('the flow default cpus hold each BLAS to one thread too',
           all(env.get(v) == '1' for v in blas),
           {v: env.get(v) for v in blas})
@@ -489,9 +492,9 @@ def body(work):
     ## output.
     script = work / 'thr.sh'
     script.write_text('#!/bin/sh\nfor last; do :; done\n'
-                      'printf "%s %s %s %s" "$OMP_NUM_THREADS" '
+                      'printf "%s %s %s %s %s" "$OMP_NUM_THREADS" '
                       '"$OPENBLAS_NUM_THREADS" "$MKL_NUM_THREADS" '
-                      '"$VECLIB_MAXIMUM_THREADS" > "$last"\n')
+                      '"$VECLIB_MAXIMUM_THREADS" "$GB_CPUS" > "$last"\n')
     script.chmod(0o755)
     sflow = Flow(workdir=work / '.gabbro-thr')
     sflow.tool(ToolInfo(name='thr', tool_id='thr@0', binary=str(script)))
@@ -502,8 +505,35 @@ def body(work):
                    output=str(work / 'thr_b.txt')))
     done = sflow.run(executor=ProcExecutor(sflow, env=shell))
     check('a tool subprocess runs with its task cpus as threads',
-          done == 2 and (work / 'thr_a.txt').read_text() == '3 1 1 1'
-          and (work / 'thr_b.txt').read_text() == '1 1 1 1')
+          done == 2 and (work / 'thr_a.txt').read_text() == '3 1 1 1 3'
+          and (work / 'thr_b.txt').read_text() == '1 1 1 1 1',
+          [(work / f'thr_{n}.txt').read_text() for n in 'ab'
+           if (work / f'thr_{n}.txt').exists()])
+
+    ## a python-backed tool (graph.PYTHON_SEAM) is started as its
+    ## module, here a stand-in for raytomo's in a package GB_PYTHONPATH
+    ## names: its process holds OMP_NUM_THREADS to 1, which an
+    ## OpenBLAS built on OpenMP reads alone, and reads its pool's
+    ## count from GB_CPUS (issue #435, decided 2026-12-13).
+    pkg = work / 'seam_pkg'
+    (pkg / 'gabbro' / 'passive').mkdir(parents=True)
+    (pkg / 'gabbro' / '__init__.py').write_text('')
+    (pkg / 'gabbro' / 'passive' / '__init__.py').write_text('')
+    (pkg / 'gabbro' / 'passive' / 'raytomo.py').write_text(
+        'import os, sys\n'
+        'open(sys.argv[-1], "w").write(" ".join(os.environ.get(v, "-") for v in\n'
+        '    ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "GB_CPUS")))\n')
+    pflow = Flow(workdir=work / '.gabbro-seam')
+    pflow.tool(ToolInfo(name='raytomo', tool_id='raytomo@0', binary=str(script)))
+    for n, c in (('c', 3), ('d', 1)):
+        pflow.add(Task(name=n, tool='raytomo', inputs=[],
+                       output=str(work / f'thr_{n}.txt'),
+                       resources=Resources(cpus=c)))
+    done = pflow.run(executor=ProcExecutor(pflow, env={**shell, 'GB_PYTHONPATH': str(pkg)}))
+    got  = [(work / f'thr_{n}.txt').read_text() for n in 'cd'
+            if (work / f'thr_{n}.txt').exists()]
+    check('a python-backed tool runs on one OpenMP thread and reads its cpus from GB_CPUS',
+          done == 2 and got == ['1 1 3', '1 1 1'], f'{done} {got}')
 
     ## detection: a preset CUDA_VISIBLE_DEVICES is the outer lease
     ## and wins over any probe.
