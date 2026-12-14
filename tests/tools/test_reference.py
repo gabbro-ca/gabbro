@@ -7638,6 +7638,102 @@ def test_offgather(build, work):
               got.shape == acc2.shape and np.allclose(got, acc2, atol=1e-5),
               f'{got.shape} vs {acc2.shape}')
 
+    ## float64 in, float64 out (issue #195): a double volume is gathered,
+    ## filled, normalized and stacked in double, where a float one sums
+    ## and divides float traces. the samples and the receivers, at UTM
+    ## size, are values float32 cannot hold, and doff= keeps every pair
+    ## clear of a bin's edge. the fold is a count and stays float
+    def gather64(c8, xy8, doff, maxoff, maxgap, minfold, norm):
+        d8   = np.hypot(xy8[:, None, 0] - xy8[None, :, 0], xy8[:, None, 1] - xy8[None, :, 1])
+        nb   = int(np.floor(maxoff / doff + 0.5)) + 1
+        acc8 = np.zeros((nblk, nb, nr, nlag))
+        fld  = np.zeros((nr, nb))
+        for m in range(nr):
+            for r in range(nr):
+                ib = int(np.floor(d8[m, r] / doff + 0.5))
+                if d8[m, r] <= maxoff and ib < nb:
+                    acc8[:, ib, r] += c8[:, m, r]
+                    fld[r, ib]     += 1
+        for r in range(nr):
+            for ib in range(nb):
+                if fld[r, ib] >= minfold:
+                    acc8[:, ib, r] /= fld[r, ib]
+                else:
+                    acc8[:, ib, r], fld[r, ib] = 0.0, 0.0
+        for r in range(nr):
+            filled = np.nonzero(fld[r] > 0)[0]
+            for lo, hi in zip(filled[:-1], filled[1:]):
+                if 1 <= hi - lo - 1 <= maxgap:
+                    for g in range(lo + 1, hi):
+                        w = (g - lo) / (hi - lo)
+                        acc8[:, g, r] = (1 - w) * acc8[:, lo, r] + w * acc8[:, hi, r]
+        if norm:
+            rms8 = np.sqrt(np.mean(acc8 ** 2, axis=-1, keepdims=True))
+            acc8 = np.where(rms8 > 0, acc8 / np.where(rms8 > 0, rms8, 1), 0.0)
+        stk8 = np.zeros((nblk, nb, nlag))
+        for ib in range(nb):
+            live = fld[:, ib] > 0
+            if live.any():
+                stk8[:, ib] = acc8[:, ib, live].sum(1) / live.sum()
+        return acc8, fld, stk8
+
+    xy8   = xy.astype('=f8') + [500000.123456789, 4100000.987654321]     # [m]
+    c64   = fine64(rng, (nblk, nr, nr, nlag))
+    src8  = work / 'og_in64.rsf'
+    recs8 = work / 'og_recs64.rsf'
+    write_double(src8, c64, [rsf.Axis(nlag, 0.1, -1.0, 'Lag', 's'),
+                             rsf.Axis(nr, 1.0, 0.0, 'Receiver', None),
+                             rsf.Axis(nr, 1.0, 0.0, 'Master', None),
+                             rsf.Axis(nblk, 1.0, 0.0, 'Block', None)])
+    write_double(recs8, xy8, [rsf.Axis(2, 1.0, 0.0, None, 'm'),
+                              rsf.Axis(nr, 1.0, 0.0, 'Station', None)])
+    out8, fout8, sout8 = (work / 'og_out64.rsf', work / 'og_fold64.rsf',
+                          work / 'og_stack64.rsf')
+    for args, maxgap8, minfold8, norm8 in [
+        (['maxgap=1'],                          1, 1, False),
+        (['maxgap=2', 'minfold=2', 'norm=y'],   2, 2, True),
+    ]:
+        name = ' '.join(['doff=97', 'maxoff=500'] + args)
+        p = run(build, 'offgather', f'recs={recs8}', 'doff=97', 'maxoff=500', *args,
+                f'foldout={fout8}', f'stackout={sout8}', src8, out=out8)
+        check(f'offgather {name} on double runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        acc8, fld8, stk8 = gather64(c64, xy8, 97.0, 500.0, maxgap8, minfold8, norm8)
+        g8, s8 = read_output(out8), read_output(sout8)
+        check(f'offgather {name} on double writes native_double, the fold float',
+              out_format(out8) == 'native_double' and out_format(sout8) == 'native_double'
+              and out_format(fout8) == 'native_float',
+              f'{out_format(out8)} {out_format(sout8)} {out_format(fout8)}')
+        check(f'offgather {name} on double matches numpy float64 to {DTOL:g}, the gather, '
+              'the fold and the stack',
+              g8.dtype == np.float64 and g8.shape == acc8.shape and
+              np.allclose(g8, acc8, rtol=DTOL, atol=DTOL) and
+              np.array_equal(read_output(fout8), fld8.T) and
+              s8.size == stk8.size and
+              np.allclose(s8.reshape(stk8.shape), stk8, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(g8 - acc8)) if g8.shape == acc8.shape else g8.shape}')
+
+    ## recs= is a table of coordinates, not samples: the output's type
+    ## follows the volume. a double volume with a float recs= is double,
+    ## a float volume with a double recs= float, and a double recs= of
+    ## float32 values gives a float volume its float bytes
+    p = run(build, 'offgather', f'recs={recs}', 'doff=100', src8, out=out8)
+    check('offgather double volume, float recs= is double',
+          p.returncode == 0 and out_format(out8) == 'native_double', p.stderr)
+    p = run(build, 'offgather', f'recs={recs8}', 'doff=97', src, out=out8)
+    check('offgather float volume, double recs= runs and is float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+    write_double(recs8, xy.astype('=f8'), [rsf.Axis(2, 1.0, 0.0, None, 'm'),
+                                           rsf.Axis(nr, 1.0, 0.0, 'Station', None)])
+    ref8 = work / 'og_ref32.rsf'
+    p0 = run(build, 'offgather', f'recs={recs}', 'doff=100', 'maxgap=1', 'norm=y', src, out=ref8)
+    p  = run(build, 'offgather', f'recs={recs8}', 'doff=100', 'maxgap=1', 'norm=y', src, out=out8)
+    check('offgather [control] a double recs= of float32 values gives a float volume its '
+          'float bytes',
+          p0.returncode == 0 and p.returncode == 0 and
+          read_output(out8).tobytes() == read_output(ref8).tobytes(), p0.stderr + p.stderr)
+
 
 
 def test_offgather_hand(build, work):

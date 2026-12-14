@@ -4048,8 +4048,8 @@ static const gb_example examples_noisesrc[] = {
 
 static const gb_param params_offgather[] = {
     { "recs",     "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, "in" },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL, "in" },
     { "doff",     "float",  "the 10th percentile of the distances",
       "the offset bin width, metres", NULL, NULL },
     { "maxoff",   "float",  "the largest distance",
@@ -4092,14 +4092,19 @@ static const char desc_offgather[] =
     "receivers with a nonzero fold in each bin and divided by their\n"
     "count, so a trace the gap fill made is not in it (lag, bins,\n"
     "blocks). The input is read one master slice at a\n"
-    "time; the whole output gather is held in memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "time; the whole output gather is held in memory. Float or double\n"
+    "data, and the gathers and stackout= keep the volume's type: a\n"
+    "double volume is gathered, filled, normalized and stacked in\n"
+    "double, where a float one in float, as it always has been. recs=\n"
+    "is a table of coordinates, float or double, so its type does not\n"
+    "set the output's; foldout=, a count, is float either way. Run dd\n"
+    "first for anything else.\n";
 static const char *const usage_offgather[] = {
     "" GB_CLI_PREFIX "offgather recs=recs.rsf [doff=...] [maxoff=...] [maxgap=0] [minfold=1] [norm=n] [foldout=fold.rsf] [stackout=stack.rsf] c.rsf gathers.rsf",
     "" GB_CLI_PREFIX "offgather recs=recs.rsf doff=50 maxoff=6500 maxgap=3 stackout=off.rsf < c.rsf > gathers.rsf",
 };
 static const gb_input inputs_offgather[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
 };
 static const gb_example examples_offgather[] = {
