@@ -35,9 +35,9 @@ SPECFEM3D or MTUQ installed.
 - a deck from a small model and stand-in templates (data/templates,
   written for this suite): every file holds what the inputs say, and
   bad decks are refused naming the reason (units, physics, cover,
-  resolution, Courant, the absorbing layer, a template's missing key,
-  refused before any file is written, a folder that held a deck
-  keeping every byte).
+  resolution, Courant, the absorbing layer, a template's missing key
+  or a template that cannot be read, refused before any file is
+  written, a folder that held a deck keeping every byte).
 - a value of the settings, the mesh or the frame that cannot work (a
   NaN, a time step, a length or a count of zero or below where it
   cannot be, a number given as text where the deck computes with it,
@@ -765,6 +765,26 @@ def test_refusals(tmp):
         now = tree(held)
         check(now == was, f'{name} without {key}: the folder that held a deck changed: '
                           f'{sorted(k for k in set(now) | set(was) if now.get(k) != was.get(k))}')
+    ## a template file that cannot be read ended in python's
+    ## FileNotFoundError: it is refused in one sentence naming the file,
+    ## as the survey mode does, before any file is written (after #466)
+    gone = tmp / 'no_such_template'
+    for name, par, mpar in (('par_template', gone, tpl / 'Mesh_Par_file'),
+                            ('mesh_par_template', tpl / 'Par_file', gone)):
+        for root in (tmp / f'fresh_{name}', held):
+            try:
+                sf.write_deck(root, m['vp'], m['vs'], m['rho'], top, MESH, FRAME, SET,
+                              stations_near(), par, mpar)
+            except Exception as exc:
+                msg = str(exc)
+                check(isinstance(exc, E) and '\n' not in msg
+                      and f'{name} ({gone}): cannot be read' in msg,
+                      f'{name} missing, into {root.name}: {type(exc).__name__}: {msg}')
+            else:
+                check(False, f'{name} missing, into {root.name}: no refusal')
+        check(not (tmp / f'fresh_{name}').exists(),
+              f'{name} missing: the fresh folder holds {sorted(tree(tmp / f"fresh_{name}"))}')
+        check(tree(held) == was, f'{name} missing: the folder that held a deck changed')
     ## a warning, not a refusal: ppw between the limits
     m = deck(settings=dc.replace(SET, fmax=1.0))
     check(any('GLL points' in w for w in m['checks']['warnings']),

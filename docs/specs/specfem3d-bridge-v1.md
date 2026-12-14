@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-13 23:44 MST
+Updated 2026-12-14 00:05 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -95,8 +95,10 @@ whole block. Every key the bridge sets is in `par_file()` and
 `mesh_par()`; `Settings.par` adds or overrides any other. The
 templates are read and patched after the checks of sect. 4 and before
 any file is written, as in the survey mode (sect. 11.4): a template
-missing a key is refused with nothing written, and a folder that
-already held a deck keeps every byte.
+that cannot be read (a file not there, say) is refused in one
+sentence naming it (`par_template (path): cannot be read (...)`), a
+template missing a key is refused naming the key, each with nothing
+written, and a folder that already held a deck keeps every byte.
 
 **Changed 2026-12-13 23:44 MST (issue #466).** The templates were
 patched as their files were written, after `tomography_model.xyz`
@@ -107,6 +109,14 @@ looked half built, and over a deck of another model it replaced that
 deck's `tomography_model.xyz` under its `deck.json`. Each is now
 refused with the folder as it was. A deck that builds writes the
 same files as before, byte for byte.
+
+**Changed 2026-12-14 00:05 MST (after issue #466, decided on the
+maintainer's rules 2026-12-13).** A template file that could not be
+read ended in python's `FileNotFoundError` (or another error of the
+reading), where the survey mode refuses it in one sentence. It is now
+refused the survey mode's way, naming the template and its path,
+both in one sentence when both cannot be read, before any file is
+written. A deck whose templates read writes the same files as before.
 
 **Numbers.** A number keeps the decimals its file has always carried
 when they hold it, so a deck those decimals held is the same to the

@@ -1346,11 +1346,20 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
     tz, tax = _grid(top, 'topography')
     tgrid = (tz.reshape(tax[1][2], tax[0][2]), tax[:2])
     rep   = check_deck(mesh, frame, settings, model, tgrid, stations, positions)
-    ## the templates patched before any file is written: one missing a
-    ## key is refused with the folder as it was (#466)
+    ## the templates read and patched before any file is written: one
+    ## that cannot be read, as in the survey mode, or that misses a key
+    ## is refused with the folder as it was (#466)
+    txt, bad = {}, []
+    for name, path in (('mesh_par_template', mesh_par_template), ('par_template', par_template)):
+        try:
+            txt[name] = Path(path).read_text()
+        except (OSError, TypeError, UnicodeDecodeError) as exc:
+            bad.append(f'{name} ({path}): cannot be read ({exc})')
+    if bad:
+        raise Specfem3dError('; '.join(bad))
     nproc = mesh.nproc_x * mesh.nproc_y
-    mtext = mesh_par(Path(mesh_par_template).read_text(), mesh, settings, frame.zone)
-    ptext = Path(par_template).read_text()
+    mtext = mesh_par(txt['mesh_par_template'], mesh, settings, frame.zone)
+    ptext = txt['par_template']
     texts = {'meshfem3D_files/Mesh_Par_file': mtext,
              'Par_file':                      par_file(ptext, settings, nproc, False, frame.zone),
              'Par_file.force':                par_file(ptext, settings, nproc, True, frame.zone)}
