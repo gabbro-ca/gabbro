@@ -30,6 +30,15 @@ static int weave_row(int i, int k, const void *ctx)
     return k <= c[0] ? (k - 1) * c[1] + i + 1 : 0;
 }
 
+/* no row keeps its name. */
+static int drop_row(int i, int k, const void *ctx)
+{
+    (void)i;
+    (void)k;
+    (void)ctx;
+    return 0;
+}
+
 int gb_tool_interleave(int argc, char **argv)
 {
     gb_args        a;
@@ -39,6 +48,8 @@ int gb_tool_interleave(int argc, char **argv)
     unsigned char *blk = NULL;
     gb_axis        cax[GB_MAX_DIM + 1];
     int            wmap[2];
+    const char    *dup = NULL;  /* a row name the weave would repeat */
+    int            rep = 0;
     int            nin, i, ax, nd, axis, na, k, ascii;
     size_t         esize;
     int64_t        inner, outer, t;
@@ -130,21 +141,36 @@ int gb_tool_interleave(int argc, char **argv)
         goto done;
     }
 
+    /* along axis 1 the names key1..keyN of a header table alternate
+     * as the rows do, each row keeping its input's name, while they
+     * stay unique: rows are picked by name, so where two rows would
+     * share one (tables that share names) the names are dropped, said
+     * once (issue #483). */
+    wmap[0] = na;
+    wmap[1] = nin;
+    if (axis == 1) rep = gb_row_names_repeat(in, nin, weave_row, wmap, &dup);
+    if (rep < 0) {
+        fprintf(stderr, "interleave: out of memory\n");
+        rc = 1;
+        goto done;
+    }
+
     out = gbcli_open_output(&a, -1, &e);
     if (out == NULL) { rc = gbcli_fail("interleave", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("interleave"), &a, gbcli_ninput(&a), &e) != 0) {
         rc = gbcli_fail("interleave", &e);
         goto done;
     }
-    /* along axis 1 the names key1..keyN of a header table alternate
-     * as the rows do, each row keeping its input's name (issue #483). */
-    wmap[0] = na;
-    wmap[1] = nin;
-    if ((axis == 1 ? gb_copy_meta_rows(in, nin, out, weave_row, wmap, &e)
+    if ((axis == 1 ? gb_copy_meta_rows(in, nin, out, rep ? drop_row : weave_row,
+                                       wmap, &e)
                    : gb_copy_meta(in[0], out, &e)) != 0) {
         rc = gbcli_fail("interleave", &e);
         goto done;
     }
+    if (rep)
+        fprintf(stderr, "interleave: axis=1 would give two rows the name "
+                "\"%s\", so the row names key1=, key2=, ... are dropped\n",
+                dup);
     {
         gb_axis oax = cax[axis];
 

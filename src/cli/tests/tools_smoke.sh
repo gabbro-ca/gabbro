@@ -1673,10 +1673,21 @@ check "pad beg1=1 moves the row names and leaves a padded row unnamed" \
 check "[control] pad end1=1 leaves the row names" \
     'key1="year" key2="day" key3="hour" key4="minute" keyword="kept"' \
     "$("$GB"pad end1=1 < "$WORK/tbl.rsf" > "$WORK/tbl_pe.rsf" && namesof "$WORK/tbl_pe.rsf")"
-"$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl.rsf" > "$WORK/tbl_il.rsf"
-check "interleave axis=1 alternates the row names as the rows" \
-    'keyword="kept" key1="year" key2="year" key3="day" key4="day" key5="hour" key6="hour" key7="minute" key8="minute" | 2 2' \
-    "$(namesof "$WORK/tbl_il.rsf") | $(rowsof day "$WORK/tbl_il.rsf")"
+# interleave alternates the names while they stay unique; where two
+# rows would share one, as with tables that share names, a name picks
+# no row, so the names are dropped and one line on stderr says so.
+"$GB"spike n1=4 n2=2 d1=1 | "$GB"math expr="10*(x1+1)" \
+    | "$GB"put key1=lat key2=lon key3=elev key4=depth > "$WORK/tbl2.rsf"
+"$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl2.rsf" > "$WORK/tbl_il.rsf"
+check "interleave axis=1 alternates distinct row names as the rows" \
+    'keyword="kept" key1="year" key2="lat" key3="day" key4="lon" key5="hour" key6="elev" key7="minute" key8="depth" | 20 20 | 2 2' \
+    "$(namesof "$WORK/tbl_il.rsf") | $(rowsof lon "$WORK/tbl_il.rsf") | $(rowsof day "$WORK/tbl_il.rsf")"
+"$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl.rsf" > "$WORK/tbl_ils.rsf" 2> "$WORK/tbl_ils.err"
+check "interleave axis=1 drops row names that would repeat, said once" \
+    'keyword="kept" | 1 | 1' \
+    "$(namesof "$WORK/tbl_ils.rsf") | $(wc -l < "$WORK/tbl_ils.err" | tr -d ' ') | $(grep -c '^interleave: axis=1 would give two rows the name "day", so the row names' "$WORK/tbl_ils.err")"
+check "interleave axis=1 of shared names leaves no row to pick by name" "1" \
+    "$("$GB"window rows=day < "$WORK/tbl_ils.rsf" 2>&1 >/dev/null | grep -c 'no key1=..key8= holds it')"
 "$GB"spike n1=4 n2=2 > "$WORK/tbl_bare.rsf"
 check "interleave axis=1 leaves the rows of an unnamed input unnamed" \
     'keyword="kept" key1="year" key3="day" key5="hour" key7="minute"' \

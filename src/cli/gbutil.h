@@ -71,6 +71,13 @@ typedef int (*gb_row_map)(int i, int k, const void *ctx);
 int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
                       gb_row_map map, const void *ctx, gb_error *err);
 
+/* 1 when map would give two output rows one name, with *name that
+ * name; 0 when the names stay unique; -1 when memory ran out. rows
+ * are picked by name, so a name must not repeat: a tool that would
+ * repeat one drops the names instead (issue #483). */
+int gb_row_names_repeat(gb_file *const *in, int nin, gb_row_map map,
+                        const void *ctx, const char **name);
+
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
 
