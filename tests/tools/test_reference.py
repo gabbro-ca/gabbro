@@ -2828,7 +2828,7 @@ def test_dd_complex(build, work):
         ('correlate',  lambda x: [fl, x],                           both, '',       '', iv),
         ('scale',      lambda x: ['dscale=2', x],                   both, '',       '', iv),
         ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
-        ('taper',      lambda x: [x],                               flt,  '',       '', iv),
+        ('taper',      lambda x: [x],                               both, '',       '', iv),
         ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
         ('convolve',   lambda x: [x, fl],                           flt,  '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
@@ -3600,6 +3600,46 @@ def test_taper(build, work):
           not bad and worst < 1e-6, f'{bad[:2]} max diff {worst:.2e}')
     p = run(build, 'taper', 'len1=10', srco, out=out)
     check('taper F01 refuses len1= past the trace', p.returncode != 0)
+
+    ## float64 in, float64 out (issue #195): a double input is held and
+    ## tapered in double, where a float one is narrowed after each axis;
+    ## a corner of two tapered axes and the overlap of a full-length
+    ## taper are multiplied twice, so they fail the check if a product
+    ## is narrowed between
+    a64  = fine64(rng, (3, 4, 9))
+    src8 = work / 'tap_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(9, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    out8 = work / 'tap_out64.rsf'
+    for args, l1, l2, l3, typ, beg, end in [
+        (['len1=3'],                      3, 0, 0, 'hann',   True,  True),
+        (['len1=4', 'type=linear'],       4, 0, 0, 'linear', True,  True),
+        (['len1=2', 'len2=2', 'len3=1'],  2, 2, 1, 'hann',   True,  True),
+        (['len1=9', 'len2=4'],            9, 4, 0, 'hann',   True,  True),
+        (['len1=3', 'len3=3', 'beg=n'],   3, 0, 3, 'hann',   False, True),
+    ]:
+        p = run(build, 'taper', *args, src8, out=out8)
+        check(f'taper {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = a64 \
+            * taper_window(9, l1, typ, beg, end)[None, None, :] \
+            * taper_window(4, l2, typ, beg, end)[None, :, None] \
+            * taper_window(3, l3, typ, beg, end)[:, None, None]
+        got = read_output(out8)
+        check(f'taper {" ".join(args)} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'taper {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'taper', 'len1=3', 'len2=2', src, out=out8)
+    check('taper [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
 
 
 ## ---- agc -----------------------------------------------------------

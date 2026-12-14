@@ -4315,7 +4315,7 @@
    "name": "taper",
    "binary": "gbtaper",
    "summary": "Taper the ends of chosen axes with a raised cosine or a ramp.",
-   "description": "len<k>=L multiplies the first and last L samples of axis k by\nweights that rise toward one: w(i) = sin^2(pi (i+1) / (2 (L+1)))\nfor type=hann, (i+1)/(L+1) for type=linear, with i counting in\nfrom the end. No sample is multiplied by zero; the weight one\nsample outside each end would be. beg=n or end=n leaves that end\nof every tapered axis alone (both at once taper nothing and are\nrefused). A length may reach the axis length, and the two ends\nthen overlap by multiplying; a longer one is refused before\nanything is written. The whole input is held in memory. Float\ndata only; run dd first for anything else.\n",
+   "description": "len<k>=L multiplies the first and last L samples of axis k by\nweights that rise toward one: w(i) = sin^2(pi (i+1) / (2 (L+1)))\nfor type=hann, (i+1)/(L+1) for type=linear, with i counting in\nfrom the end. No sample is multiplied by zero; the weight one\nsample outside each end would be. beg=n or end=n leaves that end\nof every tapered axis alone (both at once taper nothing and are\nrefused). A length may reach the axis length, and the two ends\nthen overlap by multiplying; a longer one is refused before\nanything is written. The whole input is held in memory. Float\nor double data, and the output keeps the input's type: a double\ninput is tapered in double, where a float one is narrowed to\nfloat after each axis, as it always has been. Run dd first for\nanything else.\n",
    "params": [
     {
      "name": "type",

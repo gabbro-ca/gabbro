@@ -17,6 +17,7 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -42,6 +43,15 @@ static double weight(int type, int i, int L)
     return sin(M_PI * u / 2.0) * sin(M_PI * u / 2.0);
 }
 
+/* sample k times w, in place, held as float (f) or as double (d), the
+ * other NULL: a float sample takes the product narrowed, as each axis
+ * of the float path has always stored it. */
+static void mul(float *f, double *d, int64_t k, double w)
+{
+    if (d != NULL) d[k] = d[k] * w;
+    else           f[k] = (float)((double)f[k] * w);
+}
+
 int gb_tool_taper(int argc, char **argv)
 {
     gb_args   a;
@@ -49,10 +59,11 @@ int gb_tool_taper(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
+    double   *ddat = NULL;      /* a double input's samples */
     double   *w    = NULL;
     int       len[GB_MAX_DIM + 1];
     int       n[GB_MAX_DIM + 1];
-    int       nd, ax, type, beg, end, maxlen;
+    int       nd, ax, type, beg, end, maxlen, dbl;
     int64_t   total;
     ssize_t   got;
     int       rc = 0;
@@ -97,13 +108,14 @@ int gb_tool_taper(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("taper", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        gb_refuse_type("taper", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        gb_refuse_type("taper", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
     }
+    /* a double input is held and tapered in double; a float one is
+     * held as float and narrowed after each axis, as it always was */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
 
     nd = gb_ndim(in);
     for (ax = nd + 1; ax <= GB_MAX_DIM; ax++) {
@@ -146,20 +158,23 @@ int gb_tool_taper(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 || (uint64_t)total >
+        SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         fprintf(stderr, "taper: the input holds nothing to taper\n");
         rc = 1;
         goto done;
     }
-    data = malloc((size_t)total * sizeof *data);
-    w    = malloc((size_t)maxlen * sizeof *w);
-    if (data == NULL || w == NULL) {
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
+    w = malloc((size_t)maxlen * sizeof *w);
+    if ((data == NULL && ddat == NULL) || w == NULL) {
         fprintf(stderr, "taper: out of memory\n");
         rc = 1;
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("taper", &e); goto done; }
     if (got < (ssize_t)total) {
         fprintf(stderr, "taper: the input ended early\n");
@@ -191,8 +206,8 @@ int gb_tool_taper(int argc, char **argv)
                 int64_t lo = base + (int64_t)i * stride;
                 int64_t hi = base + (int64_t)(n[ax] - 1 - i) * stride;
 
-                if (beg) data[lo] = (float)((double)data[lo] * w[i]);
-                if (end) data[hi] = (float)((double)data[hi] * w[i]);
+                if (beg) mul(data, ddat, lo, w[i]);
+                if (end) mul(data, ddat, hi, w[i]);
             }
         }
     }
@@ -207,13 +222,15 @@ int gb_tool_taper(int argc, char **argv)
         rc = gbcli_fail("taper", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, ddat, (size_t)total, &e)
+             : gb_write_floats(out, data, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("taper", &e);
         goto done;
     }
 
 done:
     free(data);
+    free(ddat);
     free(w);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);

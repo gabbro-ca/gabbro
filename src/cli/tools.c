@@ -6401,13 +6401,16 @@ static const char desc_taper[] =
     "refused). A length may reach the axis length, and the two ends\n"
     "then overlap by multiplying; a longer one is refused before\n"
     "anything is written. The whole input is held in memory. Float\n"
-    "data only; run dd first for anything else.\n";
+    "or double data, and the output keeps the input's type: a double\n"
+    "input is tapered in double, where a float one is narrowed to\n"
+    "float after each axis, as it always has been. Run dd first for\n"
+    "anything else.\n";
 static const char *const usage_taper[] = {
     "" GB_CLI_PREFIX "taper len1=... [len2=...] [type=hann] [beg=y] [end=y] in.rsf out.rsf",
     "" GB_CLI_PREFIX "taper len1=20 < in.rsf > out.rsf",
 };
 static const gb_input inputs_taper[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_taper[] = {
