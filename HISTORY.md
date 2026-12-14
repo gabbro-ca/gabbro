@@ -131,7 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `04784b8d` (2026-12-14) ddreloc: the summary line counts the events held on the face of a column with no ground, as it counts those held on a face of the grid (issue #470)
 - `a411f845` (2026-12-14) tests: the tutorial runner takes a tool folder out of its copy only when every file in it is one the page writes, and runs tutorial 4 again with runsum committed (issue #313)
+- `b6157d17` (2026-12-13) ddreloc: the cut given back is shared out to every cluster at once, writing the same bytes (issue #229)
+- `9676a14d` (2026-12-13) hypoloc, ddreloc: a column with no ground is a face of the grid, its differences one-sided, a step cut at it and the cut given back, and no step takes an event over one (closes #470, closes #469)
 - `ce214640` (2026-12-13) tests: ftan, eikonal and pickdisp read ZZ, TT and RR under xcorr_transverse=counterclockwise as under clockwise, and a sign turned on any of them fails (issue #69)
 - `50486f41` (2026-12-13) nmo: one line on stderr counts the input times a velocity in blocks makes it write twice, in inmo's wording, and the output is unchanged (issue #440)
 - `7d780566` (2026-12-13) convert: hdr=, text= and xtext= are listed among its inputs, their words saying in which calls each is read (issue #306)

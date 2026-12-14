@@ -64,16 +64,18 @@ step was not cut, so the tie of its mean holds on the steps taken and
 an event held does not draw the others back. An event relocated onto
 a face of the grid or onto the ground limit is held there: it is
 written as relocated, and
-the summary line on stderr counts the events held on a face and those
-held on the ground limit. An event that hypo= gives off the grid, or
+the summary line on stderr counts the events held on a face, those
+held on the ground limit and those held on the face of a column with
+no ground. An event that hypo= gives off the grid, or
 over a column of ground= with no ground, is left out of the system: it
 is in no pair and takes no neighbour's place, it is written as given,
-not relocated, and the summary line counts it. An event relocated
-that starts or ends within a node spacing plus h= of a column with no
-ground is counted by the summary line too, as hypoloc counts it: the
-fields hold no travel time there, and times are read across such a
-column all the same; nothing else of it changes, and the fix of both
-tools is #470. The equations
+not relocated, and the summary line counts it. A column with no
+ground is a face, as in hypoloc: an event whose time would read its
+nodes is put on its face, the move given back to its cluster, a step
+is cut at it and the cut given back as at a face of the grid, and a
+difference that would read it is one-sided; an event relocated that
+reads its nodes all the same is counted by the summary line. The
+equations
 are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
@@ -187,7 +189,7 @@ doc  = "S times as this times the P times, when there is no tts=; positive and f
 name = "ground"
 type = "string"
 file = "in"
-doc  = "the velocity cube the fields were made from, for its ground surface; must be given; an event relocated that starts or ends within a node spacing plus h= of a column with no ground is counted in the summary line: the fields hold no travel time there"
+doc  = "the velocity cube the fields were made from, for its ground surface; must be given; a column with no ground is a face, as one of the grid is: an event whose time would read its nodes is put on it, a step is cut at it and a difference that would read it is one-sided; an event relocated that reads its nodes all the same is counted in the summary line"
 
 [[param]]
 name = "hypo"
