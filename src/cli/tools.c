@@ -6252,7 +6252,9 @@ static const gb_param params_sort[] = {
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
     "shape, which is what picking a threshold or a quantile\n"
-    "wants. Float or double data, and the output keeps the input's\n"
+    "wants. A NaN goes last in either order, after every number,\n"
+    "with absolute= or without (issue #482). Float or double data,\n"
+    "and the output keeps the input's\n"
     "type; run dd first for anything else. The whole input is held\n"
     "in memory.\n";
 static const char *const usage_sort[] = {

@@ -1533,6 +1533,29 @@ check "sort absolute=n keeps the signs" \
     "$("$GB"sort order=asc absolute=n < "$WORK/sn.rsf" | "$GB"disfil | sed -n 1p)"
 check "sort rejects an unknown order" "1" \
     "$("$GB"sort order=q < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# a nan goes last in either order and the numbers keep their order
+# (issue #482): a comparison with a nan is false both ways, and qsort
+# left [1 nan 8] as it was under order=desc. float [-3 nan 8 nan 1],
+# then double [1 nan 8], written by hand.
+printf '\000\000\100\300\000\000\300\177\000\000\000\101\000\000\300\177\000\000\200\077' \
+    > "$WORK/snan.rsf@"
+printf 'n1=5\nesize=4\ndata_format="native_float"\nin="snan.rsf@"\n' > "$WORK/snan.rsf"
+printf '\000\000\000\000\000\000\360\077\000\000\000\000\000\000\370\177\000\000\000\000\000\000\040\100' \
+    > "$WORK/snand.rsf@"
+printf 'n1=3\nesize=8\ndata_format="native_double"\nin="snand.rsf@"\n' > "$WORK/snand.rsf"
+sortvals() {
+    "$GB"sort "$@" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+check "sort puts a nan last, descending" "8 3 1 nan nan" \
+    "$(sortvals < "$WORK/snan.rsf")"
+check "sort puts a nan last, ascending" "1 3 8 nan nan" \
+    "$(sortvals order=asc < "$WORK/snan.rsf")"
+check "sort puts a nan last, descending with signs" "8 1 -3 nan nan" \
+    "$(sortvals absolute=n < "$WORK/snan.rsf")"
+check "sort puts a nan last, ascending with signs" "-3 1 8 nan nan" \
+    "$(sortvals order=asc absolute=n < "$WORK/snan.rsf")"
+check "sort puts a nan last in double data" "8 1 nan" \
+    "$(sortvals < "$WORK/snand.rsf")"
 
 # ---- cut -----------------------------------------------------------
 check "cut zeroes by index" \
