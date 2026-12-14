@@ -179,8 +179,9 @@ install(FILES ${CMAKE_BINARY_DIR}/modulefile
 ## the licence texts travel with the binaries: NOTICE says pocketfft's
 ## BSD text must be reproduced in a binary redistribution, so every
 ## install lays down LICENSE, NOTICE and each vendored tree's licence
-## under share/doc/<name>/. the Makefile's install target does the
-## same; a change here belongs there too.
+## and notice under share/doc/<name>/ (the two specfem ports carry a
+## NOTICE, issue #472). the Makefile's install target does the same; a
+## change here belongs there too.
 install(FILES LICENSE NOTICE DESTINATION share/doc/${GB_NAME})
 install(DIRECTORY third_party/ DESTINATION share/doc/${GB_NAME}/third_party
-        FILES_MATCHING PATTERN "LICENSE*")
+        FILES_MATCHING PATTERN "LICENSE*" PATTERN "NOTICE*")

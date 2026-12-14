@@ -203,7 +203,8 @@ This places, under the prefix:
 - in `share/bash-completion/completions/gb`, the bash completion;
 - in `include/gb` and `lib`, the libgb headers and archive, for a C
   program of our own;
-- in `share/doc/gabbro`, the licence texts;
+- in `share/doc/gabbro`, the licence texts, with the licence and
+  notice of each vendored or ported work under `third_party`;
 - in `share/modulefiles/gabbro/<version>`, a modulefile.
 
 Nothing needs sourcing: `PATH` is the whole environment, and `gb run`

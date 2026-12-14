@@ -775,7 +775,7 @@ install: tools
 	install -m 644 LICENSE NOTICE $(DOCDIR)/
 	@for d in third_party/*/; do \
 	    n=$$(basename $$d); mkdir -p $(DOCDIR)/third_party/$$n; \
-	    for f in $$d/LICENSE*; do [ -f "$$f" ] && install -m 644 "$$f" $(DOCDIR)/third_party/$$n/; done; \
+	    for f in $$d/LICENSE* $$d/NOTICE*; do [ ! -f "$$f" ] || install -m 644 "$$f" $(DOCDIR)/third_party/$$n/; done; \
 	done
 	@sed -e 's|@PREFIX@|$(PREFIX)|g' -e 's|@VERSION@|$(VERSION)|g' \
 	     -e 's|@NAME@|$(PROJ_NAME)|g' meta/modulefile.in > $(MODDIR)/$(VERSION)
@@ -798,7 +798,7 @@ uninstall:
 	rm -f $(DOCDIR)/LICENSE $(DOCDIR)/NOTICE
 	@for d in third_party/*/; do \
 	    n=$$(basename $$d); \
-	    for f in $$d/LICENSE*; do [ -f "$$f" ] && rm -f $(DOCDIR)/third_party/$$n/$$(basename $$f); done; \
+	    for f in $$d/LICENSE* $$d/NOTICE*; do [ -f "$$f" ] && rm -f $(DOCDIR)/third_party/$$n/$$(basename $$f); done; \
 	    rmdir $(DOCDIR)/third_party/$$n 2>/dev/null; \
 	done; \
 	for d in $(DOCDIR)/third_party $(DOCDIR) $(INCDIR) $(MODDIR) $(PYDIR) $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME); do \
