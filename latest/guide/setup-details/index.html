@@ -2080,7 +2080,7 @@
 
 
 <h1 id="where-binaries-go-and-other-details-of-the-setup">Where binaries go, and other details of the setup<a class="headerlink" href="#where-binaries-go-and-other-details-of-the-setup" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:26 MST</p>
+<p>Updated 2026-12-13 21:34 MST</p>
 <p>This page holds what <a href="../../getting-started/">getting started</a> leaves
 out: where the tools put the binaries of the files they write and
 what to do when one goes missing, what <code>make install</code> places, tab
@@ -2265,7 +2265,10 @@ and none of them needs a flow file:</p>
   every header under the current directory for its <code>in=</code>, keeps any
   binary one of them names (a header moved to another directory still
   reads its binary), and lists what would go; <code>gb orphans --remove
-  --yes</code> deletes that and nothing else.</li>
+  --yes</code> deletes that and nothing else. A binary it cannot delete (in
+  a directory we cannot write) is named on stderr and counted in the
+  last line, the rest are still deleted, and it exits 1, with <code>--json</code>
+  or without; it exits 0 when every one is deleted.</li>
 <li>After a project is moved (<code>mv proj proj_moved</code>) its headers still
   read their binaries, and <code>gb orphans --remove</code> keeps those only if
   it reads the headers: it reads the ones under the current directory
@@ -2459,14 +2462,14 @@ cat<span class="w"> </span>notes.txt
 
 <p>The tool names the file and says it <code>already holds data; a header
 cannot follow it: write to a new name</code>, and <code>notes.txt</code> still holds
-<code>hello</code>. If a tool says "run dd first", it wants float data:
-<code>gbdd type=float &lt; in.rsf | ...</code>.</p>
+<code>hello</code>. If a tool says "run dd first", it wants float data, or
+double where it names it: <code>gbdd type=float &lt; in.rsf | ...</code>.</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gbdd<span class="w"> </span><span class="nv">type</span><span class="o">=</span>int<span class="w"> </span>&lt;<span class="w"> </span>ten.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbsmooth<span class="w"> </span><span class="nv">rect1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span>&gt;<span class="w"> </span>/dev/null<span class="w"> </span><span class="o">||</span>
 <span class="w">    </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"refused, exit </span><span class="nv">$?</span><span class="s2">"</span>
 </code></pre></div>
 <!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>smooth: float data only; run dd first
+<div class="language-text highlight"><pre><span></span><code>smooth: float or double data only; run dd first
 refused, exit 1
 </code></pre></div>
 <p>In a flow, a refusal names the task and the stage, and the target is
@@ -2537,7 +2540,7 @@ one, and a helper should not take the name of an installed module.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1878,13 +1878,22 @@ iterc4= and c4= from there. An event with fewer than mindt= rows of
 weight leaves the system and keeps its absolute position. Steps are
 capped at maxstep= metres, cut at a face of the grid of the fields and
 kept below= metres under the ground, as in hypoloc, so no event in the
-system leaves the grid. An event relocated onto a face of the grid or
-onto the ground limit is held there: it is written as relocated, and
+system leaves the grid. What a face or the ground limit cuts from the
+steps of a cluster is given back, in equal shares, to its events whose
+step was not cut, so the tie of its mean holds on the steps taken and
+an event held does not draw the others back. An event relocated onto
+a face of the grid or onto the ground limit is held there: it is
+written as relocated, and
 the summary line on stderr counts the events held on a face and those
 held on the ground limit. An event that hypo= gives off the grid, or
 over a column of ground= with no ground, is left out of the system: it
 is in no pair and takes no neighbour's place, it is written as given,
-not relocated, and the summary line counts it. The equations
+not relocated, and the summary line counts it. An event relocated
+that starts or ends within a node spacing plus h= of a column with no
+ground is counted by the summary line too, as hypoloc counts it: the
+fields hold no travel time there, and times are read across such a
+column all the same; nothing else of it changes, and the fix of both
+tools is #470. The equations
 are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
@@ -1913,6 +1922,42 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.</p>
 <td>one</td>
 <td>float or double</td>
 <td>the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin</td>
+</tr>
+<tr>
+<td><code>ttp=ttp.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>the P travel-time fields ttfield wrote</td>
+</tr>
+<tr>
+<td><code>tts=tts.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the S travel-time fields, the grid and stations of ttp=; or give vpvs=</td>
+</tr>
+<tr>
+<td><code>ground=vel.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>the velocity cube the fields were made from, for its ground surface</td>
+</tr>
+<tr>
+<td><code>hypo=abs.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>the absolute locations as hypoloc writes them, n1 at least 4 (x, y, depth in m, origin shift in s)</td>
+</tr>
+<tr>
+<td><code>pairhypo=full.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>an event table, n1 at least 3 (x, y, depth), that the pairs are found from in place of hypo=</td>
+</tr>
+<tr>
+<td><code>pairs=pairs.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the rows as given in place of finding them, n1 = 2 (pick a, pick b, indices into the picks)</td>
 </tr>
 </tbody>
 </table>
@@ -1949,7 +1994,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.</p>
 <td><code>ground=</code></td>
 <td>string, file in</td>
 <td><code>-</code></td>
-<td>the velocity cube the fields were made from, for its ground surface; must be given</td>
+<td>the velocity cube the fields were made from, for its ground surface; must be given; an event relocated that starts or ends within a node spacing plus h= of a column with no ground is counted in the summary line: the fields hold no travel time there</td>
 </tr>
 <tr>
 <td><code>hypo=</code></td>
@@ -2141,7 +2186,7 @@ gbddreloc<span class="w"> </span><span class="nv">ttp</span><span class="o">=</s
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

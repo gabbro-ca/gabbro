@@ -2068,7 +2068,7 @@
 
 
 <h1 id="resources-and-executors">Resources and executors<a class="headerlink" href="#resources-and-executors" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:03 MST</p>
+<p>Updated 2026-12-13 22:11 MST</p>
 <p>This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
 SLURM as submitted jobs or as steps inside an allocation, and the
@@ -2127,13 +2127,27 @@ job, and the srun executor below is built for that.</p>
 <p>The engine sets <code>OMP_NUM_THREADS</code> for every process a task runs to
 its <code>Resources.cpus</code>, over whatever the shell had, and to the whole
 budget for <code>cpus=0</code>. The threaded tools write the same bytes at any
-count. We show the number with a program that is not a gabbro tool, a
-shell script registered with <code>f.tool</code> that writes the count it was
-given into its output:</p>
+count. The BLAS that numpy calls for a python tool's dense algebra
+does not: at another thread count it can round a factorization
+differently in the last bits. So the engine holds it to one thread in
+every task, whatever the cpus: it sets <code>OPENBLAS_NUM_THREADS</code>,
+<code>MKL_NUM_THREADS</code> and <code>VECLIB_MAXIMUM_THREADS</code> to 1, over the shell's
+too, the variables OpenBLAS and MKL read ahead of <code>OMP_NUM_THREADS</code>
+and Accelerate (which numpy's wheels for an Apple-silicon Mac are
+built on) reads in its place. With an OpenBLAS built on pthreads, MKL
+or Accelerate, a python tool then writes the same bytes at any
+<code>cpus</code>. The exception is an OpenBLAS built on OpenMP, as conda-forge's
+for a Mac is: it reads only <code>OMP_NUM_THREADS</code>, so it takes the task's
+count, and a change of <code>cpus</code> can move the last bits of a python
+tool's dense algebra there. A python tool that runs a pool of its own
+(<code>gbraytomo</code>, <code>gbjointvs</code>) sizes it from <code>OMP_NUM_THREADS</code>. We show
+two of the counts with a program that is not a gabbro tool, a shell
+script registered with <code>f.tool</code> that writes them into its output:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>threads<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>threads
 <span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="s1">'#!/bin/sh'</span><span class="w"> </span><span class="s1">'for last; do :; done'</span><span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">'printf "%s\n" "$OMP_NUM_THREADS" &gt; "$last"'</span><span class="w"> </span>&gt;<span class="w"> </span>threads.sh
+<span class="w">    </span><span class="s1">'printf "%s %s\n" "$OMP_NUM_THREADS" "$OPENBLAS_NUM_THREADS" &gt; "$last"'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&gt;<span class="w"> </span>threads.sh
 chmod<span class="w"> </span>+x<span class="w"> </span>threads.sh
 </code></pre></div>
 <!-- file: flow.py -->
@@ -2150,24 +2164,25 @@ chmod<span class="w"> </span>+x<span class="w"> </span>threads.sh
                    <span class="n">resources</span><span class="o">=</span><span class="n">Resources</span><span class="p">(</span><span class="n">cpus</span><span class="o">=</span><span class="n">cpus</span><span class="p">)))</span>
 </code></pre></div>
 <!-- run -->
-<div class="language-sh highlight"><pre><span></span><code><span class="nv">OMP_NUM_THREADS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">4</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">OMP_NUM_THREADS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">4</span>
 head<span class="w"> </span>cpus*.txt
 </code></pre></div>
 <!-- expect -->
 <div class="language-text highlight"><pre><span></span><code>local pool: 4 cpus (--jobs)
 3 task(s) ran, 0 up to date
 ==&gt; cpus0.txt &lt;==
-4
+4 1
 
 ==&gt; cpus1.txt &lt;==
-1
+1 1
 
 ==&gt; cpus3.txt &lt;==
-3
+3 1
 </code></pre></div>
-<p>The shell's 16 reached none of them: each got its <code>cpus</code>, and
-<code>cpus=0</code> got the budget of four. A python action runs inside the
-driver and is not given a count; it manages its own threads.</p>
+<p>The shell's 16 reached none of them: each got its <code>cpus</code> as
+<code>OMP_NUM_THREADS</code>, <code>cpus=0</code> the budget of four, and the BLAS one
+thread. A python action runs inside the driver and is not given a
+count; it manages its own threads.</p>
 <h2 id="one-run-at-a-time-per-flow">One run at a time per flow<a class="headerlink" href="#one-run-at-a-time-per-flow" title="Permanent link">&para;</a></h2>
 <p><code>gb run</code> and <code>gb clean</code> take a lock, <code>.gabbro/run.lock</code>, holding the
 host, the pid, the start time, and the command. A second run on the
@@ -2547,7 +2562,7 @@ together.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

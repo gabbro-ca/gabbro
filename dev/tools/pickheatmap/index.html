@@ -1908,6 +1908,30 @@ dots volume is held in memory.</p>
 <td>complex</td>
 <td>the dots: complex (frequency in Hz, phase velocity in m/s), crossings on axis 1, branches on axis 2, pairs on axis 3; stdin when no file is named</td>
 </tr>
+<tr>
+<td><code>pairs=pairs.rsf</code></td>
+<td>one</td>
+<td>float</td>
+<td>the pair table, n1 = 6 (master, receiver, their x and y in metres) or 3, n2 = the dots' pairs</td>
+</tr>
+<tr>
+<td><code>curves=curves.rsf</code></td>
+<td>one or none</td>
+<td>complex</td>
+<td>the diagonal-offset curves the reference is seeded from, as zerocross curvesout= writes them; or give ref=</td>
+</tr>
+<tr>
+<td><code>ref=ref.rsf</code></td>
+<td>one or none</td>
+<td>float</td>
+<td>a reference curve, frequency on axis 1, in m/s or km/s; or give curves=</td>
+</tr>
+<tr>
+<td><code>recs=recs.rsf</code></td>
+<td>one or none</td>
+<td>float</td>
+<td>station coordinates, n1 = 2 (x, y in metres), n2 = stations; for pairout= when pairs= has n1 = 3</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -2169,7 +2193,7 @@ gbpickheatmap<span class="w"> </span><span class="nv">pairs</span><span class="o
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

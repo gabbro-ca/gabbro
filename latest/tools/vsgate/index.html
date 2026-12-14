@@ -1883,6 +1883,30 @@ the elevations; nan where a statistic has too few cells. numpy only.</p>
 <td>float</td>
 <td>the volume compared: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin</td>
 </tr>
+<tr>
+<td><code>ref=b.rsf</code></td>
+<td>one</td>
+<td>float</td>
+<td>the volume compared against, the input's axes</td>
+</tr>
+<tr>
+<td><code>top=top.rsf</code></td>
+<td>one</td>
+<td>float</td>
+<td>the input's layer tops, elevation in metres, the input's axes (jointvs topout=)</td>
+</tr>
+<tr>
+<td><code>reftop=topb.rsf</code></td>
+<td>one or none</td>
+<td>float</td>
+<td>ref='s layer tops, the input's axes; top= when none is named</td>
+</tr>
+<tr>
+<td><code>sens=sens.rsf</code></td>
+<td>one or none</td>
+<td>float</td>
+<td>the input's sensitivity, the input's axes (jointvs sensout=)</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -1966,7 +1990,7 @@ the elevations; nan where a statistic has too few cells. numpy only.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

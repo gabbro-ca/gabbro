@@ -2002,7 +2002,7 @@
 
 
 <h1 id="writing-a-tool-of-our-own">Writing a tool of our own<a class="headerlink" href="#writing-a-tool-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:03 MST</p>
+<p>Updated 2026-12-13 21:41 MST</p>
 <p><a href="../../tutorials/04-first-tool/">Tutorial 4</a> adds a tool the way a
 contribution is added, with every gate the project runs. This page
 covers what it leaves out: the shortest path to a tool for our own
@@ -2209,8 +2209,10 @@ the tool and its length. We save this as <code>tools/onset/tool.toml</code>:</p>
   <code>gbcli_float(&amp;a, "frac", 0.5)</code> returns the value given, or its last
   argument when <code>frac=</code> is absent. That argument is the default the
   tool computes with; the <code>default</code> in <code>tool.toml</code> is the one the
-  manual prints. The two are written separately, so we keep them
-  equal. A value that is not a number never reaches this line:
+  manual prints. The two are written separately, and
+  <code>make checkdefaults</code> holds the <code>default</code> to the argument: it fails
+  when they differ. A value that is not a number never reaches this
+  line:
   <code>gbcli_parse</code> has refused it already.</li>
 <li><strong>The axis is read whole.</strong> <code>gb_axis_get(in, 1)</code> gives the count,
   the sampling, the origin, the label and the unit, so the pick is the
@@ -2307,11 +2309,7 @@ the manual prints:</p>
 </code></pre></div>
 <p>The eight modified files are the lists every tool is in, so a tool of
 our own in the tree is a standing local change to files that each new
-tool upstream rewrites as well. It also fails the project's own check
-of its pages: <code>make tutorials</code>, and <code>make check</code> with it, run this
-page and tutorial 4 in a copy of the working tree, and with <code>onset</code>
-(or <code>runsum</code>) already there the copy's <code>codegen.py</code> has nothing to
-write and the block that shows <code>wrote docs/tools/onset.md</code> fails.</p>
+tool upstream rewrites as well.</p>
 <p>So a tool leaves the tree when we are done trying it. We move its
 folder to a directory of our own, where the next section builds it,
 let <code>codegen.py</code> write the lists without it, and build:</p>
@@ -2725,7 +2723,7 @@ any code is written, as sect. 6 of the first asks.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

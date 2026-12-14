@@ -1867,6 +1867,18 @@ float; a named file. numpy only.</p>
 <td>float</td>
 <td>the column model: x and y on axes 1 and 2 in metres, layers from the top on axis 3; named, never stdin</td>
 </tr>
+<tr>
+<td><code>th=th.rsf</code></td>
+<td>one</td>
+<td>float</td>
+<td>layer thicknesses in metres, the input's axes, the last layer a half space</td>
+</tr>
+<tr>
+<td><code>zs=zs.rsf</code></td>
+<td>one</td>
+<td>float</td>
+<td>each cell's surface elevation in metres, one slice on the input's x and y</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -1932,7 +1944,7 @@ gbdisfil<span class="w"> </span>&lt;<span class="w"> </span>s.rsf
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

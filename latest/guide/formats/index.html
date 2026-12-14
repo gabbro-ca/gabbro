@@ -877,6 +877,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#miniseed-with-gbconvert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        miniSEED with gbconvert
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sac-from-python" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2129,6 +2140,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#miniseed-with-gbconvert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        miniSEED with gbconvert
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sac-from-python" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2180,12 +2202,12 @@
 
 
 <h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-05 23:34 MST</p>
+<p>Updated 2026-12-13 21:49 MST</p>
 <p>This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
-ways in: SEG-Y with its trace headers, by hand and inside a flow; SAC
-from python; and, for every other format, a reader of our own and
-<code>rsf.create</code>. It needs a built checkout
+ways in: SEG-Y with its trace headers, by hand and inside a flow;
+miniSEED; SAC from python; and, for every other format, a reader of
+our own and <code>rsf.create</code>. It needs a built checkout
 (<a href="../../getting-started/">getting started</a>, Build) and a python 3 with
 numpy. The page makes every file it uses, and each is a few
 kilobytes.</p>
@@ -2237,7 +2259,14 @@ kilobytes.</p>
 <td><a href="#sac-from-python">SAC, from python</a> below</td>
 </tr>
 <tr>
-<td>miniSEED and SEED</td>
+<td>miniSEED, versions 2 and 3</td>
+<td>yes</td>
+<td>no</td>
+<td><code>gbconvert</code>, and <code>gabbro.io.mseed</code></td>
+<td><a href="#miniseed-with-gbconvert">miniSEED</a> below, and <code>docs/specs/mseed-v1.md</code> in the repository</td>
+</tr>
+<tr>
+<td>full SEED volumes, with their control headers</td>
 <td>no</td>
 <td>no</td>
 <td></td>
@@ -2273,13 +2302,13 @@ kilobytes.</p>
 </tr>
 </tbody>
 </table>
-<p>The first five rows are all there is. The other rows are the formats
+<p>The first six rows are all there is. The other rows are the formats
 most often asked about, and a format this table does not name is not
 read either. For all of them the way in is a reader of our own, shown
 <a href="#a-format-gabbro-does-not-read">below</a>.</p>
-<p>The tools themselves read RSF and nothing else. SEG-Y, SU and zarr
-become RSF through <code>gbconvert</code>, which has both ends of a conversion
-named (<code>from=</code>, <code>to=</code>) and never guesses from a file name. <code>gbin</code> is
+<p>The tools themselves read RSF and nothing else. SEG-Y, SU, zarr and
+miniSEED become RSF through <code>gbconvert</code>, which has both ends of a
+conversion named (<code>from=</code>, <code>to=</code>) and never guesses from a file name. <code>gbin</code> is
 the one other tool that takes a zarr store, to describe it.</p>
 <p>To follow along, from the root of a built checkout:</p>
 <!-- run -->
@@ -2287,12 +2316,12 @@ the one other tool that takes a zarr store, to describe it.</p>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/python"</span><span class="w">         </span><span class="c1"># import gabbro, no install needed</span>
 mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/formats<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/formats
 </code></pre></div>
-<p><code>gbconvert</code> knows four names, and says so when asked for a fifth:</p>
+<p><code>gbconvert</code> writes four formats, and says so when asked for a fifth:</p>
 <!-- run: refuses -->
-<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>day.mseed<span class="w"> </span>day.rsf
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>mseed<span class="w"> </span>day.rsf<span class="w"> </span>day.mseed
 </code></pre></div>
 <!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>convert: from=mseed is not one of rsf, segy, su, or zarr
+<div class="language-text highlight"><pre><span></span><code>convert: to=mseed is not one of rsf, segy, su, or zarr
 </code></pre></div>
 <h2 id="seg-y-with-gbconvert">SEG-Y with <code>gbconvert</code><a class="headerlink" href="#seg-y-with-gbconvert" title="Permanent link">&para;</a></h2>
 <p>We have no SEG-Y file yet, so we write one: a small gather from
@@ -2616,6 +2645,94 @@ the <code>inputs=</code> of a pipeline whose first tool reads one input, unless 
 parameter of a stage names that file, because the first stage is
 handed every input that no parameter names, takes the second one for
 its output, and overwrites it.</p>
+<h2 id="miniseed-with-gbconvert">miniSEED with <code>gbconvert</code><a class="headerlink" href="#miniseed-with-gbconvert" title="Permanent link">&para;</a></h2>
+<p>A miniSEED file is a sequence of records, each a header and a few
+hundred to a few thousand samples of one channel. <code>gbconvert
+from=mseed</code> reads records of version 2 and version 3, with their
+samples as 16- or 32-bit integers, 4- or 8-byte floats, or Steim-1 or
+Steim-2 compressed, in either byte order. We write a small file
+ourselves, two channels of two records each, so that we can see what
+is in one: a 48-byte header, blockette 1000, which states the
+encoding and the record length, and the samples from byte 64.</p>
+<!-- run -->
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">struct</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">cha</span><span class="p">,</span> <span class="n">second</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">'''a 512-byte miniSEED 2 record of int32 samples at 100 sps.'''</span>
+    <span class="n">head</span>  <span class="o">=</span> <span class="n">struct</span><span class="o">.</span><span class="n">pack</span><span class="p">(</span><span class="s1">'&gt;6s2s5s2s3s2sHHBBBBHHhhBBBBiHH'</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'</span><span class="si">%06d</span><span class="s1">'</span> <span class="o">%</span> <span class="n">seq</span><span class="p">,</span>
+                        <span class="sa">b</span><span class="s1">'D '</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'N01  '</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'00'</span><span class="p">,</span> <span class="n">cha</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'XX'</span><span class="p">,</span> <span class="mi">2026</span><span class="p">,</span> <span class="mi">337</span><span class="p">,</span>
+                        <span class="mi">18</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">second</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span>
+                        <span class="mi">0</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="mi">48</span><span class="p">)</span>
+    <span class="n">b1000</span> <span class="o">=</span> <span class="n">struct</span><span class="o">.</span><span class="n">pack</span><span class="p">(</span><span class="s1">'&gt;HHBBBB'</span><span class="p">,</span> <span class="mi">1000</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">9</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">rec</span>   <span class="o">=</span> <span class="n">head</span> <span class="o">+</span> <span class="n">b1000</span> <span class="o">+</span> <span class="nb">bytes</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span> <span class="o">+</span> <span class="n">x</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">'&gt;i4'</span><span class="p">)</span><span class="o">.</span><span class="n">tobytes</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">rec</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'</span><span class="se">\0</span><span class="s1">'</span><span class="p">)</span>
+
+
+<span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span> <span class="o">/</span> <span class="mi">100</span>                                <span class="c1"># [s] 100 sps</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1000</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">t</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s1">'day.mseed'</span><span class="p">,</span> <span class="s1">'wb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">cha</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">((</span><span class="sa">b</span><span class="s1">'HHZ'</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'HHN'</span><span class="p">)):</span>
+        <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">record</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">cha</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="p">[:</span><span class="mi">100</span><span class="p">]))</span>
+        <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">record</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">2</span><span class="p">,</span> <span class="n">cha</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="mi">100</span><span class="p">:]))</span>
+<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s1">'gap.mseed'</span><span class="p">,</span> <span class="s1">'wb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">record</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'HHZ'</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="p">[:</span><span class="mi">100</span><span class="p">]))</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">record</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'HHZ'</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="mi">100</span><span class="p">:]))</span>
+</code></pre></div>
+<p>Day 337 of 2026 is 3 December. A read takes no table and no option:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>day.mseed<span class="w"> </span>day.rsf<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
+gbin<span class="w"> </span>day.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>day.rsf:
+    in="stdin"
+    esize=4 type=int form=native
+    n1=200         d1=0.01        o1=0          label1="Time" unit1="s"
+    n2=2           d2=1           o2=0          label2="Channel"
+    epoch1="2026-12-03T18:00:00.000000000Z"
+    mseed_ids="XX.N01.00.HHN,XX.N01.00.HHZ"
+    400 elements 1600 bytes
+</code></pre></div>
+<ul>
+<li><strong>Time</strong> is axis 1: <code>d1</code> is the sample interval and <code>o1</code> is 0,
+  because the time of the first sample is <code>epoch1</code>, in UTC, by the
+  convention of <a href="#a-format-gabbro-does-not-read">the last section</a>.</li>
+<li><strong>The channels</strong> are axis 2, one trace each, in the order of their
+  ids (<code>NET.STA.LOC.CHA</code>), which <code>mseed_ids</code> lists. Channels share the
+  axis only when they have one sample interval, one first sample and
+  one length; a file whose channels differ is refused by name, and
+  <code>channel=</code> picks the ones to convert, <code>channel=XX.N01.00.HHZ</code> or
+  <code>channel=*.HHZ</code>.</li>
+<li><strong>The samples</strong> keep their type: integers stay integers, so most
+  tools want a <code>gbdd type=float</code> first.</li>
+</ul>
+<p>The records of a channel are joined only where each starts within
+half a sample of the end of the one before. <code>gap.mseed</code> has a second
+of nothing between its two records, and is refused:</p>
+<!-- run: refuses -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>gap.mseed<span class="w"> </span>gap.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>convert: gap.mseed: XX.N01.00.HHZ is not one continuous series: a gap of 1 s (100 samples) before the record that starts at 2026-12-03T18:00:02.000000000Z; records are joined only where each starts within half a sample of the end of the one before, and gabbro.io.mseed.read returns the pieces
+</code></pre></div>
+<p>An overlap is refused the same way. From python, <code>gabbro.io.mseed</code>
+returns each continuous piece as its own series, and what to do
+with a gap is then ours to say:</p>
+<!-- run -->
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">mseed</span>
+
+<span class="k">for</span> <span class="n">tr</span> <span class="ow">in</span> <span class="n">mseed</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="s1">'gap.mseed'</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">tr</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">tr</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">tr</span><span class="o">.</span><span class="n">d</span><span class="p">,</span> <span class="n">tr</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>XX.N01.00.HHZ 2026-12-03T18:00:00.000000000 0.01 100
+XX.N01.00.HHZ 2026-12-03T18:00:02.000000000 0.01 100
+</code></pre></div>
+<p>Nothing writes miniSEED, and a full SEED volume, with its control
+headers, is refused. The full description, with every refusal, is
+<code>docs/specs/mseed-v1.md</code> in the repository.</p>
 <h2 id="sac-from-python">SAC, from python<a class="headerlink" href="#sac-from-python" title="Permanent link">&para;</a></h2>
 <p><code>gabbro.io.sac</code> reads and writes the evenly sampled SAC time series,
 one trace per file, in either byte order, with header version 6 or 7.
@@ -2671,8 +2788,8 @@ their arrays are put together as (stations, samples), the array of
 the next section. <code>help(gabbro.io.sac)</code> lists the header names, and
 the full description is <code>docs/specs/sac-v1.md</code> in the repository.</p>
 <h2 id="a-format-gabbro-does-not-read">A format gabbro does not read<a class="headerlink" href="#a-format-gabbro-does-not-read" title="Permanent link">&para;</a></h2>
-<p>For miniSEED, HDF5, a DAS file or anything else in the lower rows of
-the table, we read the file with a reader of our own choosing and
+<p>For HDF5, a DAS file or anything else in the lower rows of the
+table, we read the file with a reader of our own choosing and
 hand the array to <code>rsf.create</code>. Below, a numpy array stands for what
 that reader returned: three stations of 200 samples.</p>
 <!-- run -->
@@ -2784,7 +2901,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

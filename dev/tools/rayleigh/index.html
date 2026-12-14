@@ -1897,7 +1897,9 @@ The group velocity is the centred difference of the wavenumber over
 frequency steps of 1e-4. A value without the mode is written as zero
 and counted on stderr. Output: frequency on axis 1 (one sample, the
 peak, under kind=hvpeak), the model's columns above it. Runs in the
-python package (numpy only). Float data only.</p>
+python package (numpy only). The model is float or double, read
+in double either way, and the curves keep its type: double for a
+double model, float otherwise; kernelout= is float64 either way.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1912,7 +1914,7 @@ python package (numpy only). Float data only.</p>
 <tr>
 <td><code>model.rsf</code></td>
 <td>one</td>
-<td>float</td>
+<td>float or double</td>
 <td>the layered columns: n1 = 3 (thickness m, Vp m/s, Vs m/s) or 4 (and density kg/m^3), n2 = layers with the half space last, columns above</td>
 </tr>
 </tbody>
@@ -2048,7 +2050,7 @@ gbdisfil<span class="w"> </span>c.rsf
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

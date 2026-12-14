@@ -1926,6 +1926,18 @@ nstkout= stays float.</p>
 <td>float or double</td>
 <td>the time-domain correlation volume from xcorr domain=time; stdin when no file is named</td>
 </tr>
+<tr>
+<td><code>recs=recs.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>station coordinates, n1 = 2 (x, y in metres), n2 = receivers</td>
+</tr>
+<tr>
+<td><code>ref=ref.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>the reference phase-velocity curve, pickdisp's: n1 = 2 (frequency Hz, velocity m/s), or one axis in Hz</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -1955,7 +1967,7 @@ nstkout= stays float.</p>
 <td><code>block=</code></td>
 <td>string</td>
 <td><code>-</code></td>
-<td>the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused</td>
+<td>the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused; a block of one T index (RT, TR, ZT, TZ, TP, PT) turns sign with T and is read with T clockwise from R, as xcorr records it in xcorr_transverse=: a volume that says counterclockwise has the block negated as it is read, and one with another value or without the key is read as clockwise; each but clockwise says so in one line on stderr (surface-wave D6)</td>
 </tr>
 <tr>
 <td><code>fmin=</code></td>
@@ -2204,7 +2216,7 @@ gbftan<span class="w"> </span><span class="nv">recs</span><span class="o">=</spa
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

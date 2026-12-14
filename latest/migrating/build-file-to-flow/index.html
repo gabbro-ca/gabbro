@@ -1914,7 +1914,7 @@
 
 
 <h1 id="from-an-sconstruct-to-a-flowpy-side-by-side">From an SConstruct to a flow.py, side by side<a class="headerlink" href="#from-an-sconstruct-to-a-flowpy-side-by-side" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-03 21:47 MST</p>
+<p>Updated 2026-12-13 21:38 MST</p>
 <p>One small processing project written twice: as the <code>SConstruct</code> a
 Madagascar user writes, and as the <code>flow.py</code> that does the same here.
 The build file below was written for this page; it uses only the
@@ -2087,7 +2087,7 @@ local pool: 2 cpus (--jobs)
 </tr>
 <tr>
 <td><code>scons -n</code></td>
-<td><code>gb plan</code> (<code>--tree</code> draws the graph)</td>
+<td><code>gb plan</code> (<code>--tree</code> draws the graph); <code>gb run --dry-run</code> lists the same with each command</td>
 </tr>
 <tr>
 <td><code>scons -c</code></td>
@@ -2095,7 +2095,7 @@ local pool: 2 cpus (--jobs)
 </tr>
 <tr>
 <td><code>scons mean.vpl</code> (one target)</td>
-<td>no counterpart: <code>gb run</code> brings the whole flow up to date. <code>gb why mean.rsf</code> says what that target waits for</td>
+<td><code>gb run mean.png</code>: the picture and what it is made from, and nothing else. <code>gb why mean.png</code> says what that target waits for</td>
 </tr>
 <tr>
 <td><code>scons -j 4</code></td>
@@ -2125,7 +2125,7 @@ ported call meets under another name.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

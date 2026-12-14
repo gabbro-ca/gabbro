@@ -1844,8 +1844,11 @@ centred with a negative o1 is zero phase. The output stays on the
 input's grid; what the sum needs outside the input is zero (the
 transient convention), and nothing is trimmed. The filter must
 share the data's d1 exactly and hold a single trace. The whole
-input is held in memory, and the output beside it. Float data
-only; run dd first for anything else.</p>
+input is held in memory, and the output beside it. Float or
+double data and filter: the sums are double either way, and the
+output is double when either input is, the float one widened
+exactly, and float when both are float, as before. Run dd first
+for anything else.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1860,13 +1863,13 @@ only; run dd first for anything else.</p>
 <tr>
 <td><code>in.rsf</code></td>
 <td>one</td>
-<td>float</td>
+<td>float or double</td>
 <td>the traces along axis 1; - names stdin</td>
 </tr>
 <tr>
 <td><code>flt.rsf</code></td>
 <td>one</td>
-<td>float</td>
+<td>float or double</td>
 <td>the filter: one trace whose o1 is the first tap's lag and whose d1 matches the data</td>
 </tr>
 </tbody>
@@ -1908,7 +1911,7 @@ gbconvolve<span class="w"> </span>a.rsf<span class="w"> </span>-
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

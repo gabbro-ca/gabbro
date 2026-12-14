@@ -1845,19 +1845,20 @@
 <p>Convert between storage formats, the pair named explicitly.</p>
 <div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segy<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>line.sgy<span class="w"> </span>line.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf
 gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>line.rsf<span class="w"> </span>line.sgy<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>day.mseed<span class="w"> </span>day.rsf
 </code></pre></div>
 <p>One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
-join rsf with segy, with su, and with zarr, and segy with zarr;
-both ends are named seekable files (a zarr store is a
-directory), never pipes. The conversion rules, the byte-identical
-round trips they guarantee, and every refusal are stated in the
-SEG-Y header convention and ChunkStore specs, which this tool
-implements; SU is the same trace layout with no reel header,
-native endian, floats only, and a zarr store carries one cube
-with its axes, keys, and history, chunked (chunk=, RSF axis
-order) and compressed.</p>
+join rsf with segy, with su, and with zarr, and segy with zarr,
+and miniSEED is read into rsf; both ends are named seekable
+files (a zarr store is a directory), never pipes. The conversion
+rules, the byte-identical round trips they guarantee, and every
+refusal are stated in the SEG-Y header convention and ChunkStore
+specs, which this tool implements; SU is the same trace layout
+with no reel header, native endian, floats only, and a zarr
+store carries one cube with its axes, keys, and history, chunked
+(chunk=, RSF axis order) and compressed.</p>
 <p>Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
 92-row trace header table, or hdr=none to state the headers are
@@ -1876,6 +1877,16 @@ implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where
 samples are converted.</p>
+<p>Reading miniSEED (versions 2 and 3; int16, int32, float32,
+float64, Steim-1 and Steim-2, either byte order) writes one trace
+per channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis
+2, time on axis 1: d1 the sample interval, o1 0, and epoch1 the
+UTC time of the first sample. A channel's records are joined only
+where each starts within half a sample of the end of the one
+before: a gap or an overlap is refused in one sentence that names
+it, and so are channels that differ in interval, first sample or
+length; channel= picks the ones to convert. Integers stay
+integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1910,7 +1921,7 @@ samples are converted.</p>
 <td><code>from=</code></td>
 <td>enum</td>
 <td><code>-</code></td>
-<td>the input format: rsf, segy, su, or zarr</td>
+<td>the input format: rsf, segy, su, zarr, or mseed (miniSEED, read only, into rsf)</td>
 </tr>
 <tr>
 <td><code>to=</code></td>
@@ -1966,6 +1977,12 @@ samples are converted.</p>
 <td><code>-</code></td>
 <td>writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick</td>
 </tr>
+<tr>
+<td><code>channel=</code></td>
+<td>string</td>
+<td><code>-</code></td>
+<td>reading mseed: the channels to convert, a comma list of NET.STA.LOC.CHA ids, each may hold * and ?; unset, every channel the file holds</td>
+</tr>
 </tbody>
 </table>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -2015,6 +2032,8 @@ gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</
 <li>Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y revision 2.0 Data Exchange format: SEG Technical Standards Committee.</li>
 <li>Stockwell, J. W., Jr., 1999, The CWP/SU: Seismic Un*x package: Computers &amp; Geosciences, 25, 415-419, doi:10.1016/S0098-3004(98)00145-9.</li>
 <li>Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.</li>
+<li>FDSN, 2012, SEED Reference Manual, version 2.4: International Federation of Digital Seismograph Networks, https://www.fdsn.org/pdf/SEEDManual_V2.4.pdf.</li>
+<li>FDSN, 2023, miniSEED 3 specification, rev. 2023-01-18: International Federation of Digital Seismograph Networks, https://docs.fdsn.org/projects/miniseed3/.</li>
 </ul>
 <p>Every tool also takes the universal options (<code>gbconvert --help</code> lists them); <code>gbconvert --describe</code> emits this whole reference as json, <code>gb doc convert</code> prints it.</p>
 
@@ -2030,7 +2049,7 @@ gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

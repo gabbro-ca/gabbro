@@ -1958,13 +1958,15 @@
 
 
 <h1 id="the-rebuild-model-and-gb-why">The rebuild model and <code>gb why</code><a class="headerlink" href="#the-rebuild-model-and-gb-why" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:03 MST</p>
+<p>Updated 2026-12-13 22:22 MST</p>
 <p>This page explains when the flow engine runs a task, what it compares
 to decide, and what <code>gb why</code> says for each reason, with real output
 for each case. It ends with what the engine does not track, which
 matters as much as what it does.</p>
 <h2 id="when-a-task-runs">When a task runs<a class="headerlink" href="#when-a-task-runs" title="Permanent link">&para;</a></h2>
-<p>A task runs when either of two things is true, and not otherwise:</p>
+<p>A task runs when either of two things is true, and not otherwise,
+unless <code>gb run --force</code> asks for it again ("One target, a task
+again, and the commands" below):</p>
 <ol>
 <li>its key is not in the cache, or</li>
 <li>its key is in the cache, but the output the cache recorded under
@@ -2500,6 +2502,176 @@ removed: the engine names its files relative to that directory, the
 run lock among them, and in a pool the directory is that of every
 task running beside it.
 
+## One target, a task again, and the commands
+
+`gb run` brings every task up to date. Targets, task names or output
+paths named after the verb or under `--targets` (as `gb clean` and
+`gb cancel` take them), limit it to those tasks and everything
+upstream of them. The rest of the flow is not looked at, so an input
+missing from a branch the targets do not need stops nothing, and a
+name no task has is refused at exit 2 before anything runs. In a
+directory of its own, with the tools on `PATH` as above:
+
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/rebuild-model/targets<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/rebuild-model/targets
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbnoise<span class="w"> </span><span class="nv">seed</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">var</span><span class="o">=</span><span class="m">0</span>.01<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>raw.rsf
+</code></pre></div>
+
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">wind</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'wind.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">'raw.rsf'</span><span class="p">],</span>
+                 <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">j1</span><span class="o">=</span><span class="mi">2</span><span class="p">)])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'smooth.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">wind</span><span class="p">],</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="mi">3</span><span class="p">)])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'env.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">wind</span><span class="p">],</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">envelope</span><span class="p">()])</span>
+</code></pre></div>
+
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span>smooth.rsf
+</code></pre></div>
+
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>local pool: 2 cpus (--jobs)
+2 task(s) ran, 0 up to date, 1 not needed by the targets
+</code></pre></div>
+
+`--force` runs the targets named, or every task when none is named,
+again where they are up to date, as `gb clean --targets` and then
+`gb run` would; what they read runs only if it is out of date. The
+task runs under the key it had and its result is recorded as any run
+records it, so where its bytes come out the same the tasks that read
+it stay up to date. Nothing is removed before the task starts: a run
+refused before then leaves every output in place, and one that fails
+removes the output as any failed task does. There is no `-B`: make's
+`-B` remakes every prerequisite of a target as well, which `--force`
+does not.
+
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span>--force<span class="w"> </span>smooth.rsf
+gb<span class="w"> </span>plan
+</code></pre></div>
+
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date, 1 not needed by the targets
+ok    wind
+ok    smooth
+run   env     this task has not run before
+1 of 3 task(s) would run
+</code></pre></div>
+
+`--dry-run` runs nothing and takes no lock: it prints what `gb plan`
+prints, with the command of each task that would run under its line,
+and with targets or `--force` it lists what that run would do.
+`--verbose` prints each task's command as the task starts, beside a
+local run or an srun one; under sbatch the tasks start in their jobs,
+and `--verbose` is refused there. The command is the task's tool line
+as a shell takes it: each tool by its binary, the stages of a pipeline
+joined by `|` and the last one's output sent to the target by `>`. A
+python action runs inside `gb run`, and is named instead.
+
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span>--dry-run<span class="w"> </span>--force<span class="w"> </span>smooth.rsf
+gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w"> </span>--verbose
+</code></pre></div>
+
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>ok    wind
+run   smooth  it is up to date, and --force runs it again
+              /home/you/gabbro/build-make/gbsmooth rect1=3 wind.rsf pack=y &gt; smooth.rsf
+1 of 2 task(s) would run, 1 not needed by the targets
+local pool: 2 cpus (--jobs)
+run   env     /home/you/gabbro/build-make/gbenvelope wind.rsf pack=y &gt; env.rsf
+1 task(s) ran, 2 up to date
+</code></pre></div>
+<!-- expect: run   smooth  it is up to date, and --force runs it again -->
+<!-- expect: gbsmooth rect1=3 wind.rsf pack=y > smooth.rsf -->
+<!-- expect: 1 of 2 task(s) would run, 1 not needed by the targets -->
+<!-- expect: gbenvelope wind.rsf pack=y > env.rsf -->
+<!-- expect: 1 task(s) ran, 2 up to date -->
+
+Typed by hand in the flow's directory, the command writes what the
+task writes:
+
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>cp<span class="w"> </span>smooth.rsf<span class="w"> </span>kept.rsf
+gb<span class="w"> </span>run<span class="w"> </span>--dry-run<span class="w"> </span>--force<span class="w"> </span>smooth.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>gbsmooth<span class="w"> </span>&gt;<span class="w"> </span>again.sh
+sh<span class="w"> </span>again.sh<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cmp<span class="w"> </span>smooth.rsf<span class="w"> </span>kept.rsf<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span>the<span class="w"> </span>same<span class="w"> </span>bytes
+</code></pre></div>
+
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>the same bytes
+</code></pre></div>
+
+### A value from a file or the environment
+
+*Changed 2026-12-13 22:22 MST (issue #246, ruled by the maintainer 2026-12-13):
+`gb run` takes no value on its command line. A word holding `=` that
+names no task or output, `gb run rect1=5` say, is refused at exit 2.*
+
+A value that changes from one run to the next is read in `flow.py`,
+from a JSON file beside it or from an environment variable, so that
+every verb (`gb plan`, `gb why`, `gb status`, `gb repro`) loads the
+flow `gb run` ran. The value reaches the key through the parameter it
+sets: a change to it runs again exactly the tasks that use it, and
+`gb why` names the parameter. The flow above, with `rect1` read so:
+
+<!-- file: par.json -->
+<div class="language-json highlight"><span class="filename">par.json</span><pre><span></span><code><span class="p">{</span><span class="nt">"rect1"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">}</span>
+</code></pre></div>
+
+<!-- file: flow.py -->
+<div class="language-python highlight"><span class="filename">flow.py</span><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">T</span>
+
+<span class="n">par</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s1">'par.json'</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+<span class="n">par</span><span class="p">[</span><span class="s1">'rect1'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'RECT1'</span><span class="p">,</span> <span class="n">par</span><span class="p">[</span><span class="s1">'rect1'</span><span class="p">]))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">wind</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'wind.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">'raw.rsf'</span><span class="p">],</span>
+                 <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">n1</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">j1</span><span class="o">=</span><span class="mi">2</span><span class="p">)])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'smooth.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">wind</span><span class="p">],</span>
+          <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="n">rect1</span><span class="o">=</span><span class="n">par</span><span class="p">[</span><span class="s1">'rect1'</span><span class="p">])])</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s1">'env.rsf'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">wind</span><span class="p">],</span> <span class="n">pipeline</span><span class="o">=</span><span class="p">[</span><span class="n">T</span><span class="o">.</span><span class="n">envelope</span><span class="p">()])</span>
+</code></pre></div>
+
+<!-- run: refuses -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>run<span class="w"> </span><span class="nv">rect1</span><span class="o">=</span><span class="m">5</span>
+</code></pre></div>
+
+<!-- expect: names no task or output, and gb run takes no value on its command line -->
+
+With nothing changed nothing would run; the variable set for one
+verb, or the same value written to the file, moves the parameter:
+
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan
+<span class="nv">RECT1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span>gb<span class="w"> </span>why<span class="w"> </span>smooth.rsf
+<span class="nb">echo</span><span class="w"> </span><span class="s1">'{"rect1": 5}'</span><span class="w"> </span>&gt;<span class="w"> </span>par.json
+gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span>
+</code></pre></div>
+
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>ok    wind
+ok    smooth
+ok    env
+0 of 3 task(s) would run
+smooth will rebuild because:
+  stage 1 (smooth): param rect1 changed (3 -&gt; 5)
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 2 up to date
+</code></pre></div>
+
+A variable is seen only by a verb started with it set, so a value
+kept there is exported once in the project's shell, as `GB_DATAPATH`
+is, and every verb then reads the same flow.
+
 ## What the engine does not track
 
 The engine is exact about what is in the key and blind to what is
@@ -2510,6 +2682,14 @@ not. Each of these is a way to get a stale result without knowing it:
   `GB_DATAPATH`, and `pack=` change where bytes are computed or
   stored, never what they are, so changing them replans nothing. A
   tool whose output depends on its thread count is a bug in the tool.
+  *Changed 2026-12-13 22:11 MST (issue #435, ruled by the maintainer
+  2026-12-13): numpy's BLAS is held to one thread in every task, so a
+  python tool's dense algebra does not move with `cpus` either, except
+  over an OpenBLAS built on OpenMP, which reads `OMP_NUM_THREADS`
+  alone. There a change of `cpus` can move the last bits of a python
+  tool's float64 factorizations, the library's rounding and not a bug
+  in the tool, and it still replans nothing
+  (`docs/guide/resources-and-executors.md`).*
 - **The environment at large.** Only the allowlist is keyed, and it
   is empty by default; a site variable that changes a tool's output
   belongs in `f.allowlist`.
@@ -2591,7 +2771,7 @@ stale result.
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1803,7 +1803,7 @@
 
 
 <h1 id="tutorials">Tutorials<a class="headerlink" href="#tutorials" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:09 MST</p>
+<p>Updated 2026-12-13 21:34 MST</p>
 <p>Five tutorials, meant to be followed in order, each a sequence of
 commands we run and outputs we should see. They assume a built
 checkout (<code>docs/getting-started.md</code>) and nothing else; each says what
@@ -1853,7 +1853,9 @@ an output depends on the machine (a cpu count) or on a scheduler's
 queue (job ids, timings), the tutorial says so. Tutorial 3's outputs
 come from a real one-node SLURM cluster, and the tests run it against
 a stubbed scheduler; they run tutorial 4 in a throwaway copy of the
-checkout, so the tool it adds never reaches the tree.</p>
+checkout, so the tool it adds never reaches the tree, and take that
+tool out of the copy first, so a checkout where tutorial 4 was
+followed runs it as a clean one does.</p>
 
 
 
@@ -1867,7 +1869,7 @@ checkout, so the tool it adds never reaches the tree.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

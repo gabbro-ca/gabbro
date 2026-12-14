@@ -2044,7 +2044,7 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:03 MST</p>
+<p>Updated 2026-12-13 21:27 MST</p>
 <p><code>pip install gabbro</code> alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, <code>gb</code> and a
 <code>gb&lt;name&gt;</code> link for each, build from a source checkout with <code>make</code>
@@ -2105,19 +2105,21 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build
 with (<code>-O2 -g</code>).</p>
 <p>The tools that work in parallel (<code>bandpass</code>, <code>fft1</code>, <code>psd</code> and
 others) use OpenMP when the compiler has it, and one thread when it
-does not. Apple's clang does not, so a Mac builds on one thread unless
-it is asked for more, with Homebrew's libomp:</p>
+does not. Apple's clang has it only with Homebrew's libomp, which
+<code>make</code> and CMake then find on their own:</p>
 <div class="language-sh highlight"><pre><span></span><code>brew<span class="w"> </span>install<span class="w"> </span>libomp<span class="w">               </span><span class="c1"># a Mac only</span>
-make<span class="w"> </span>clean<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span><span class="nv">OPENMP</span><span class="o">=</span>y<span class="w">       </span><span class="c1"># OPENMP=y on every later make too</span>
-<span class="c1"># the same, with CMake</span>
-cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DOpenMP_ROOT<span class="o">=</span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="w"> </span>libomp<span class="k">)</span><span class="s2">"</span>
+make<span class="w"> </span>clean<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w">                </span><span class="c1"># clean first if this tree was built before</span>
 </code></pre></div>
-<p>Each build says in one line which it is, <code>openmp: on</code> or <code>openmp: off</code>,
-and on a Mac that has libomp how to ask for it. The bytes written are
-the same at any thread count, and <code>OMP_NUM_THREADS</code> sets the count.
-<code>make OPENMP=n</code> builds without it anywhere. It is not the default on a
-Mac: with 14 threads on a busy machine, the reference suite's check of
-<code>bandpass</code>'s peak memory failed in 2 runs of 20.</p>
+<p>Each build says in one line which it is, <code>openmp: on</code> or <code>openmp: off</code>.
+On a Mac the build looks for libomp where <code>brew --prefix libomp</code> says,
+then in <code>/opt/homebrew/opt/libomp</code> and <code>/usr/local/opt/libomp</code>;
+<code>make LIBOMP=&lt;dir&gt;</code> or <code>cmake -DOpenMP_ROOT=&lt;dir&gt;</code> names another place.
+The bytes written are the same at any thread count, and
+<code>OMP_NUM_THREADS</code> sets the count. <code>make OPENMP=n</code> builds without
+OpenMP anywhere, as does <code>-DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=ON</code> for
+CMake. A build tree is one or the other, so <code>make clean</code> comes before
+a change; and a <code>gb</code> built with libomp needs it to run: after
+<code>brew uninstall libomp</code>, build again from clean.</p>
 <h2 id="the-python-package">The Python package<a class="headerlink" href="#the-python-package" title="Permanent link">&para;</a></h2>
 <p>Python 3.11 or newer, in a virtual environment of its own. This is
 the block of <a href="../getting-started/#build">Getting started</a>; <code>.[plot]</code>
@@ -2209,7 +2211,7 @@ install, which does not help: the build above is what is missing.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

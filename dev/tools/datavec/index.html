@@ -1894,6 +1894,84 @@ stations and the rows each rule removed. Runs in the python package
 <td>-</td>
 <td>the maps and tables are named: eik=, eikscat=, eikhits= and recs= must be given</td>
 </tr>
+<tr>
+<td><code>eik=eik.rsf</code></td>
+<td>one</td>
+<td>float, double or int</td>
+<td>the eikonal phase velocity in m/s, zero where none: x, y and band on axes 1 to 3</td>
+</tr>
+<tr>
+<td><code>eikscat=scat.rsf</code></td>
+<td>one</td>
+<td>float, double or int</td>
+<td>the scatter of the phase slowness over the sources, a fraction, on eik='s grid</td>
+</tr>
+<tr>
+<td><code>eikhits=hits.rsf</code></td>
+<td>one</td>
+<td>float, double or int</td>
+<td>the sources per cell, on eik='s grid</td>
+</tr>
+<tr>
+<td><code>eikgroup=group.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>the eikonal group velocity in m/s, on eik='s grid; needed by group=</td>
+</tr>
+<tr>
+<td><code>tomo=tomo.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>the path-tomography phase velocity in m/s, on eik='s grid; needs tomoerr=</td>
+</tr>
+<tr>
+<td><code>checker=chk.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>the checkerboard recovery of each cell, on eik='s grid; needed by holes=</td>
+</tr>
+<tr>
+<td><code>holes=holes.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone</td>
+</tr>
+<tr>
+<td><code>recs=recs.rsf</code></td>
+<td>one</td>
+<td>float, double or int</td>
+<td>the stations, n1 = 3 (x, y, elevation in metres, positive up), n2 = stations</td>
+</tr>
+<tr>
+<td><code>hv=hv.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>per station in recs='s order, n1 = 2 (site peak in Hz, 1 inside the reference set)</td>
+</tr>
+<tr>
+<td><code>dem=dem.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>the surface elevation in metres, x on axis 1 and y on axis 2 in the grid's frame</td>
+</tr>
+<tr>
+<td><code>array=array.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>array-scale rows in the table's form, n1 = 7, appended as given</td>
+</tr>
+<tr>
+<td><code>mode1=m1.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>grouped rows, n1 = 8 (f, value, sigma, type, mode, ix, iy, group); needs lines=</td>
+</tr>
+<tr>
+<td><code>lines=lines.rsf</code></td>
+<td>one or none</td>
+<td>float, double or int</td>
+<td>the cells of each group of mode1=, n1 = 3 (group, ix, iy), n2 = cells</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -2136,7 +2214,7 @@ gbdatavec<span class="w"> </span><span class="nv">recs</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

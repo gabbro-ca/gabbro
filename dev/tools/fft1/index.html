@@ -1874,9 +1874,11 @@ inverse, ortho scales both by 1/sqrt(n), forward divides the
 forward sum. The names are numpy's, and a round trip is an
 identity under each.</p>
 <p>Float input only for the forward transform, complex only for the
-inverse; run dd first for anything else. The transform is done in
-double precision, one block of traces at a time, so memory is a
-few traces, not the file.</p>
+inverse; run dd first for anything else. A double input stays
+refused, since the forward writes complex float and RSF holds no
+complex double. The transform is done in double precision, one
+block of traces at a time, so memory is a few traces, not the
+file.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1978,7 +1980,7 @@ few traces, not the file.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

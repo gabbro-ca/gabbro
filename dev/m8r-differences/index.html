@@ -2024,7 +2024,7 @@
 
 
 <h1 id="where-the-tools-differ-from-their-madagascar-counterparts">Where the tools differ from their Madagascar counterparts<a class="headerlink" href="#where-the-tools-differ-from-their-madagascar-counterparts" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 14:58 MST</p>
+<p>Updated 2026-12-13 21:46 MST</p>
 <p>For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
 each, and the ruling on it, is ADR 0025
@@ -2183,9 +2183,19 @@ verified black-box during development.</p>
   the far, shallow one that <code>nmo str=</code> usually mutes, so a gather
   that <code>nmo</code> corrected with a <code>vel=</code> is put back with it from each
   offset's earliest moveout time on. A map that rises everywhere is
-  inverted as before, with nothing on stderr. A map that turns back
-  once more past its minimum is refused, the offset and the time in
-  the message: that branch has no inverse either.
+  inverted as before, with nothing on stderr. A velocity that jumps
+  upward at depth (interval velocities, picks held constant between
+  knots) makes the map turn back past its minimum at each jump, at
+  the far offsets: each band of samples before the jump, whose
+  moveout times deeper samples reach again, is zeroed the same way
+  and counted on a second line on stderr, and the map is inverted
+  between the kept samples on either side, interpolated in moveout
+  time. The samples zeroed are the ones <code>nmo</code> wrote twice, so nmo
+  then inmo returns the gather over the whole range of moveout
+  times; an event lying flat in a band does not come out of inmo.
+  <em>Changed 2026-12-13 21:45 MST (issue #440, ruled by the maintainer
+  2026-12-13): a map that turns back past its minimum was refused,
+  the offset and the time in the message.</em>
   <em>Amended 2026-12-06 13:45 MST (issue #259, ruled 2026-12-06 about
   12:45 MST): the fold at the start of the map is zeroed and
   counted. Before, a velocity whose moveout is non-monotone at any
@@ -2661,7 +2671,7 @@ fit; what replaces it is a python API, not an SCons dialect
 </tr>
 <tr>
 <td><code>scons -n</code></td>
-<td><code>gb plan</code> (<code>--tree</code>, <code>--boxy</code>, <code>--dot</code> draw the DAG)</td>
+<td><code>gb plan</code> (<code>--tree</code>, <code>--boxy</code>, <code>--dot</code> draw the DAG), or <code>gb run --dry-run</code>, the same list with the command of each task that would run under its line</td>
 </tr>
 <tr>
 <td>guessing why something rebuilt</td>
@@ -2701,11 +2711,11 @@ fit; what replaces it is a python API, not an SCons dialect
 </tr>
 <tr>
 <td>one target brought up to date and nothing else</td>
-<td>no counterpart: <code>gb run</code> brings the whole flow up to date, and takes no target. <code>gb plan</code> says which tasks that is, and <code>gb why &lt;target&gt;</code> what one target waits for</td>
+<td><code>gb run out.rsf</code> (or <code>gb run --targets out.rsf</code>): the task that makes it and everything upstream of it, and nothing else. <code>gb run --dry-run out.rsf</code> says which tasks that is, and <code>gb why out.rsf</code> what the target waits for</td>
 </tr>
 <tr>
 <td>a rebuild forced whatever the signatures say</td>
-<td>no flag: a task runs when something it was made from has changed. To make one output again, <code>gb clean --targets out.rsf</code> and then <code>gb run</code>, which runs that task and what depends on it</td>
+<td><code>gb run --force out.rsf</code> runs that task again, as <code>gb clean --targets out.rsf</code> and then <code>gb run out.rsf</code> would, and what it reads only where that is out of date; <code>gb run --force</code> alone runs every task again. The task's result is recorded under the key it had, so where it comes out the same the tasks that read it stay up to date</td>
 </tr>
 <tr>
 <td>a parameter given on the command line of the build</td>
@@ -2713,7 +2723,7 @@ fit; what replaces it is a python API, not an SCons dialect
 </tr>
 <tr>
 <td>the commands printed as they run</td>
-<td><code>gb run</code> prints none. Every output's sidecar (<code>out.rsf.prov.json</code>) records each stage with every parameter, the header's history lines say the same, and <code>gb lineage out.rsf</code> walks back through them</td>
+<td><code>gb run --verbose</code> prints each task's command line as the task starts, and <code>gb run --dry-run</code> prints them without running; typed by hand, each writes what its task writes. After the run, every output's sidecar (<code>out.rsf.prov.json</code>) records each stage with every parameter, the header's history lines say the same, and <code>gb lineage out.rsf</code> walks back through them</td>
 </tr>
 <tr>
 <td>the message of a command that failed</td>
@@ -2750,7 +2760,7 @@ example.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

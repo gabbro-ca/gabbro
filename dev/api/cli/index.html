@@ -2190,7 +2190,7 @@
 
 
 <h1 id="the-tool-layer">The tool layer<a class="headerlink" href="#the-tool-layer" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 23:13 MST</p>
+<p>Updated 2026-12-13 21:41 MST</p>
 <p><a href="../c/">The C API</a> is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
 in three headers of <code>src/cli</code>: <code>gbcli.h</code> (the arguments, the inputs
@@ -2429,7 +2429,12 @@ checked the value against them already.</p>
 <code>default</code> of the <code>tool.toml</code> is the one the manual and <code>--describe</code>
 print, and no getter reads it: <code>probe</code> declares <code>default = "7"</code> for
 <code>n</code> and calls <code>gbcli_int(&amp;a, "n", 3)</code>, and with no <code>n=</code> it gets 3. So
-the two are written separately and we keep them equal. A <code>default</code> in
+the two are written separately, the tool computes with <code>def</code>, and
+<code>make checkdefaults</code> (<code>scripts/check_defaults.py</code>) holds the <code>default</code>
+of the <code>tool.toml</code> to it wherever both are literals: it fails <code>probe</code>.
+<code>make checkseam</code> holds the page to the keyword defaults of a
+python-backed tool's <code>run()</code> the same way. A default that either side
+derives is skipped, and we keep it equal by hand. A <code>default</code> in
 words (<code>"none"</code>, <code>"the longer length less one"</code>) documents a default
 the tool derives, and <code>gbcli_has</code> is how the tool tells that the
 parameter was left out.</p>
@@ -2856,7 +2861,7 @@ is said of them is what the header says: <code>gbcli_device_select</code>,
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

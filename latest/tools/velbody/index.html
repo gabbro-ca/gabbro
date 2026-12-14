@@ -1871,6 +1871,18 @@ float; a named file. stderr counts the cells touched. numpy only.</p>
 <td>float</td>
 <td>the base field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin</td>
 </tr>
+<tr>
+<td><code>coord=coord.rsf</code></td>
+<td>one or none</td>
+<td>float</td>
+<td>op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test</td>
+</tr>
+<tr>
+<td><code>col=col.rsf</code></td>
+<td>one or none</td>
+<td>float</td>
+<td>op=column: the column, n1 = the field's slices; needed by op=column</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -1983,7 +1995,7 @@ gbvelbody<span class="w"> </span><span class="nv">op</span><span class="o">=</sp
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

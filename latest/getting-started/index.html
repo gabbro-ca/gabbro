@@ -2056,7 +2056,7 @@
 
 
 <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:03 MST</p>
+<p>Updated 2026-12-13 21:38 MST</p>
 <p>A quick start: we build the tools, run a pipeline and draw it, learn
 the grammar and how to find a tool, and run a first flow. It needs a
 C99 compiler and make, and for the pictures a python 3.11 or newer.
@@ -2320,6 +2320,8 @@ the task key and what <code>gb why</code> says for each kind of change.</p>
 <p>The verbs, which need only a stock <code>python3</code>:</p>
 <div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan<span class="w">            </span><span class="c1"># what would run, and why (--tree, --boxy, --dot draw it)</span>
 gb<span class="w"> </span>run<span class="w"> </span>--jobs<span class="w"> </span><span class="m">4</span><span class="w">    </span><span class="c1"># bring it up to date on a budget of 4 cpus</span>
+gb<span class="w"> </span>run<span class="w"> </span>sm.rsf<span class="w">      </span><span class="c1"># sm.rsf and what it is made from, nothing else</span>
+gb<span class="w"> </span>run<span class="w"> </span>--dry-run<span class="w">   </span><span class="c1"># what would run, each with its command</span>
 gb<span class="w"> </span>why<span class="w"> </span>sm.rsf<span class="w">      </span><span class="c1"># the causal chain for one target</span>
 gb<span class="w"> </span>status<span class="w">          </span><span class="c1"># per task: done, stale, or in the queue</span>
 gb<span class="w"> </span>clean<span class="w">           </span><span class="c1"># remove outputs and their sidecars</span>
@@ -2374,7 +2376,7 @@ the reporting verbs.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

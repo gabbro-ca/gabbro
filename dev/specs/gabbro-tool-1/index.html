@@ -1803,7 +1803,7 @@
 
 
 <h1 id="the-tool-schema-gabbrotool1">The tool schema: <code>gabbro.tool/1</code><a class="headerlink" href="#the-tool-schema-gabbrotool1" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 23:19 MST</p>
+<p>Updated 2026-12-13 21:45 MST</p>
 <p>The json a tool emits for <code>--describe</code>, and that <code>gb doc</code>, <code>--help</code>,
 the manuals, the python wrappers, and the flow engine's plan-time
 validation all read from the same registry. Normative: a consumer
@@ -1855,11 +1855,15 @@ remove or retype one, without bumping the version.</p>
   positional ones say how many positionals the tool takes as inputs
   before its output, and the flow engine holds the first tool of a
   pipeline to that number: <code>one</code> and <code>one or none</code> are one each,
-  <code>none</code> is none, and the other counts set no limit. Until 0.2.0 a
-  file read through a parameter may be declared by its parameter
-  alone, with no entry here: five tools list such a file among their
-  inputs (<code>nmo</code>, <code>inmo</code>, <code>pwd</code>, <code>pwsmooth</code>, <code>math</code>) and the others
-  do not (issue #306).</li>
+  <code>none</code> is none, and the other counts set no limit; no <code>key=file</code>
+  entry is counted. Every parameter that names a file the tool reads
+  (<code>params[].file</code> is <code>in</code>) has an entry here named <code>key=file</code>, its
+  count <code>one</code> when the parameter must be given and <code>one or none</code>
+  when it may be left out (2026-12-13, issue #306); an
+  open-parameter tool lists the files it binds under names of the
+  call's choosing as one entry (<code>name=file.rsf</code> of <code>math</code>).
+  <code>scripts/check_docs.py</code> fails a parameter with <code>file = "in"</code> that
+  has no entry.</li>
 <li><code>examples[]</code> are executed by <code>scripts/test_examples.py</code>: <code>cmd</code> runs
   under <code>bash -c</code> in an empty directory with the tools on PATH and a
   private <code>GB_DATAPATH</code>, and <code>expect</code> must occur in its stdout, or
@@ -1928,7 +1932,7 @@ author writes.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

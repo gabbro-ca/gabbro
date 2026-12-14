@@ -2864,6 +2864,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#gabbro.flow.ProcExecutor.command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        command
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#gabbro.flow.ProcExecutor.run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5520,6 +5531,17 @@
     <span class="md-ellipsis">
       
         positionals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.ProcExecutor.command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        command
       
     </span>
   </a>
@@ -10075,7 +10097,9 @@ each connected cluster of the events in the system tying its mean
 change to zero, the weights cut and then reweighted by Tukey's
 biweight. An event left with too few
 differences keeps its absolute position. No event in the system leaves
-the grid of the fields, and an event that hypo= gives off the grid,
+the grid of the fields; what a face or the ground limit cuts from the
+steps of a cluster is given back, in equal shares, to its events whose
+step was not cut (issue #229). An event that hypo= gives off the grid,
 or over a column of ground= with no ground, is left out and written as
 given. With pairs= the rows are given, in place of finding them. numpy
 only.</p>
@@ -10084,7 +10108,10 @@ at INFO; the command line prints the first with verbose=y, and the
 second always. The summary counts the events relocated, those of
 hypo= left out, and those relocated onto a face of the grid of the
 fields or onto the ground limit, which are held there and written as
-relocated. It counts the clusters too when there is more than one,
+relocated, and those relocated that start or end beside a column of
+ground= with no ground, where a time or a difference reads nodes that
+hold no travel time, as hypoloc counts them (issue #229). It counts the
+clusters too when there is more than one,
 the events in the system that the rows in use at the last iteration
 join, no pair between two of them: each has its own tie and is
 written as it is when run alone (issue #429). Its inputs reach the
@@ -15053,7 +15080,7 @@ velocity.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>name to store, out first: out, float32, frequency on axis 1 [Hz] (one sample, the peak, under kind=hvpeak), the model's columns above it; phase or group velocity [m/s], the signed ellipticity, or the H/V peak [Hz], zero where a column has no value of the mode; the keys rayleigh_kind and rayleigh_unit, and rayleigh_solver under solver=fe. kernelout, under kind=phase or group with mode 0 only, computed the first time it is read: float64, d ln v / d ln p of each layer's Vp, Vs and density with the other two held, n1 = 3 (Vp, Vs, density), n2 = layers, out's axes above; variational under solver=fe, forward differences of fdstep in the log otherwise; zero where a kernel has no value; the keys rayleigh_kind, rayleigh_solver and rayleigh_kernel</p>
+                <p>name to store, out first: out, float64 for a double model and float32 otherwise, frequency on axis 1 [Hz] (one sample, the peak, under kind=hvpeak), the model's columns above it; phase or group velocity [m/s], the signed ellipticity, or the H/V peak [Hz], zero where a column has no value of the mode; the keys rayleigh_kind and rayleigh_unit, and rayleigh_solver under solver=fe. kernelout, under kind=phase or group with mode 0 only, computed the first time it is read: float64, d ln v / d ln p of each layer's Vp, Vs and density with the other two held, n1 = 3 (Vp, Vs, density), n2 = layers, out's axes above; variational under solver=fe, forward differences of fdstep in the log otherwise; zero where a kernel has no value; the keys rayleigh_kind, rayleigh_solver and rayleigh_kernel</p>
               </div>
             </td>
           </tr>
@@ -16510,7 +16537,9 @@ by_out (task lookups by name and by output path), tools (name to
 ToolInfo), env and allowlist (what a task key may notice of the
 environment), resources (the default Resources), pack (the
 default output layout), trusted and trusted_stat (inputs hashed
-once), results (named result sets), engine_version.</p>
+once), results (named result sets), engine_version, only and
+forced (the tasks a run is limited to and the tasks it runs again
+when they are up to date, which gb run's targets and --force set).</p>
 
 
 
@@ -17813,6 +17842,25 @@ cli_path.</p>
 <div class="doc doc-object doc-function">
 
 
+<h5 id="gabbro.flow.ProcExecutor.command" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">command</span><span class="p">(</span><span class="n">task</span><span class="p">)</span></code>
+
+<a href="#gabbro.flow.ProcExecutor.command" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>the command line of a tool's task as a shell takes it
+(proc.command says the form).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h5 id="gabbro.flow.ProcExecutor.run" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">run</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">gpus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cpus</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
@@ -18188,7 +18236,7 @@ a 2-D cube. returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

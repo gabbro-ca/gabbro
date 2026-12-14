@@ -2070,7 +2070,7 @@
 
 
 <h1 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 23:19 MST</p>
+<p>Updated 2026-12-13 21:45 MST</p>
 <p>Thank you for considering a contribution. Before you open a PR, please
 read <code>CLEANROOM.md</code>. It is short and it is binding.</p>
 <p>Code is released under the Apache License 2.0 (see <code>LICENSE</code>).
@@ -2211,10 +2211,15 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:</p>
   share), and <code>doc</code>. This is the answer to "what does this tool
   expect of its files", stated once and printed everywhere. A
   generator declares one input with <code>count = "none"</code>. A file read
-  through a parameter (<code>vel=</code> of <code>nmo</code>) is declared by its
-  <code>[[param]]</code>, below; a block for it here, named <code>key=file</code>
-  (<code>vel=vrms.rsf</code>), lists it among the inputs of the manual, and
-  until 0.2.0 it may be left out (issue #306).</li>
+  through a parameter (<code>vel=</code> of <code>nmo</code>) is declared twice: by its
+  <code>[[param]]</code>, below, with <code>file = "in"</code>, and by a block here named
+  <code>key=file</code> (<code>vel=vrms.rsf</code>), which lists it among the inputs of
+  the manual, <code>gb doc</code> and <code>--describe</code>, its count <code>one</code> when the
+  parameter must be given and <code>one or none</code> when it may be left out.
+  The command line and the flow engine count only the inputs read by
+  position, so the block changes no call. <code>scripts/check_docs.py</code>
+  fails a parameter with <code>file = "in"</code> that has no such block
+  (issue #306).</li>
 <li>one <code>[[param]]</code> per parameter with <code>type</code>, <code>default</code>, and <code>doc</code>. A
   parameter that names a file says so and in which direction:
   <code>file = "in"</code> for a file the tool reads through it (<code>vel=</code> of
@@ -2291,6 +2296,7 @@ about seven minutes), and the policy scripts ci runs first
 <code>scripts/check_abi.py</code>, <code>scripts/check_history.py</code>, <code>scripts/check_build_lists.py</code>,
 <code>scripts/codegen.py --check</code>, <code>scripts/check_docs.py</code>,
 <code>scripts/check_citations.py</code>, <code>scripts/check_seam.py</code>,
+<code>scripts/check_defaults.py</code>,
 <code>scripts/stamp_headers.py --check</code>, <code>scripts/check_python_floor.py</code>,
 and <code>reuse lint</code> from a venv). The scripts need python 3.11 or newer,
 as the package does (they read toml with <code>tomllib</code>); an older
@@ -2426,7 +2432,7 @@ the same shape everywhere.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1912,6 +1912,30 @@ tables and do not decide the type.</p>
 <td>float or double</td>
 <td>the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named</td>
 </tr>
+<tr>
+<td><code>fold=fold.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>pairs per offset bin, n1 = offsets; without it every bin is kept</td>
+</tr>
+<tr>
+<td><code>column=col.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the overburden for the depth, n1 = 2 (thickness m, velocity m/s), n2 = layers</td>
+</tr>
+<tr>
+<td><code>split=halves.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>two gathers of independent halves of the virtual sources on axis 3, the gather's axes below</td>
+</tr>
+<tr>
+<td><code>splitfold=hf.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the folds of split=, n1 = offsets, n2 = 2</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -2100,7 +2124,7 @@ gbrefrhead<span class="w"> </span><span class="nv">band</span><span class="o">=<
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

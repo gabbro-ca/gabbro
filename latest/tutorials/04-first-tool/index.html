@@ -2134,7 +2134,7 @@
 
 
 <h1 id="tutorial-4-write-your-first-tool">Tutorial 4: write your first tool<a class="headerlink" href="#tutorial-4-write-your-first-tool" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:03 MST</p>
+<p>Updated 2026-12-13 21:41 MST</p>
 <p>In this tutorial we add a tool to the toolbox: <code>runsum</code>, a running sum
 along axis 1 that starts again on every trace. We write its
 <code>tool.toml</code>, the one file every piece of its documentation and
@@ -2195,8 +2195,10 @@ prose of its own. One thing is written twice. A parameter's <code>default</code>
 here is the one the manual and <code>--describe</code> print; the default the
 tool computes with is the last argument of the getter in the C source
 (<code>gbcli_float(&amp;a, "scale", 1.0)</code> below), and no getter reads this
-file's. The two are written separately, so we keep them equal. We
-save this as <code>tools/runsum/tool.toml</code>:</p>
+file's. The two are written separately: the tool computes with the
+getter's, and <code>make checkdefaults</code> holds this file's to it wherever
+both are literals, failing a tool whose two differ. We save this as
+<code>tools/runsum/tool.toml</code>:</p>
 <!-- file: tools/runsum/tool.toml -->
 <div class="language-toml highlight"><span class="filename">tools/runsum/tool.toml</span><pre><span></span><code><span class="n">name</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s2">"runsum"</span>
 <span class="n">summary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Running sum along axis 1, restarted on every trace."</span>
@@ -2598,12 +2600,11 @@ the reference test added to
 missing, that is the commit series <code>CONTRIBUTING.md</code> sect. 3
 describes, and its PR checklist (sign-off, headers, the declaration
 about prior exposure) applies from there.</p>
-<p>One thing to know before running the project's checks in this
-checkout: while <code>runsum</code> is in the tree, <code>make tutorials</code>, and so
-<code>make check</code>, fails at this tutorial's own generator block, which
-expects to add the tool and finds it there.
-<code>docs/guide/writing-a-tool.md</code> shows how to take a tool out of the
-tree again.</p>
+<p><code>make tutorials</code> passes in this checkout with <code>runsum</code> in it: it takes
+the tool out of its copy of the checkout before this page's first
+block, the folder and what <code>codegen.py</code> made of it, so the page runs
+as in a clean checkout. <code>docs/guide/writing-a-tool.md</code> shows how to
+take a tool out of the tree again.</p>
 <ul>
 <li><code>docs/guide/writing-a-tool.md</code> goes on from here: a tool for our
   own use without the checks a merge asks for, one kept outside the
@@ -2634,7 +2635,7 @@ tree again.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

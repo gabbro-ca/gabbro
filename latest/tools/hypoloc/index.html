@@ -1926,6 +1926,30 @@ outputs are named files. Float or double data.</p>
 <td>float or double</td>
 <td>the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type</td>
 </tr>
+<tr>
+<td><code>ttp=ttp.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>the P travel-time fields ttfield wrote: depth, x, y and station on axes 1 to 4</td>
+</tr>
+<tr>
+<td><code>tts=tts.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the S travel-time fields, the grid and stations of ttp=; or give vpvs=</td>
+</tr>
+<tr>
+<td><code>ground=vel.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>the velocity cube the fields were made from, for its ground surface</td>
+</tr>
+<tr>
+<td><code>hypo=start.rsf</code></td>
+<td>one</td>
+<td>float or double</td>
+<td>the start positions, n1 at least 3 (x, y, depth in metres), one column per event</td>
+</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
@@ -2102,7 +2126,7 @@ gbhypoloc<span class="w"> </span><span class="nv">hypo</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Built from commit <code>fed8e2c47538</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
