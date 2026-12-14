@@ -32,7 +32,8 @@ wherever both are literals, and fails on a pair that differs:
    per-axis keys, "n%d" for n1 to n9 and "n%dout" for n1out to n9out;
 3. its default argument is a literal when it is a number, a string,
    NULL, true or false (stdbool's 1 and 0), a #define of one in the
-   same files, another getter (the value
+   same files, one of these under a cast (a whole type truncates
+   toward zero as C does, so (int)0.5 is 0), another getter (the value
    that one gives when its own key is left out too), or `ax == 1 ? a :
    b` over the axis a family's snprintf names. Any other argument is a
    default the source derives, and is skipped, as is a declared
@@ -62,6 +63,7 @@ Standard library only.
 import argparse
 import ast
 import collections
+import math
 import operator
 import re
 import shutil
@@ -84,7 +86,7 @@ NUM    = re.compile(r'[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
 C_INT  = re.compile(r'([+-]?)\s*0(?:[xX]([0-9a-fA-F]+)|([0-7]+))[uUlL]*')
 C_NUM  = re.compile(r'([+-]?)\s*((?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[fFlLuU]*')
 C_STR  = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
-C_CAST = re.compile(r'\(\s*(?:int|long|double|float|unsigned|int64_t|size_t)\s*\)\s*(.+)')
+C_CAST = re.compile(r'\(\s*(int|long|double|float|unsigned|int64_t|size_t)\s*\)\s*(.+)')
 DEFINE = re.compile(r'^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(.+?)[ \t]*$', re.M)
 TERN   = re.compile(r'\(?\s*(\w+)\s*(==|!=|<=|>=|<|>)\s*([0-9]+)\s*\)?\s*\?\s*(.+?)\s*:\s*(.+)')
 FILL   = r'\bsnprintf\s*\(\s*{}\s*,[^;]*?,\s*"([A-Za-z0-9_]*)%d([A-Za-z0-9_]*)"\s*,\s*(\w+)\s*\)'
@@ -349,7 +351,16 @@ def c_value(arg, defines, axis=None, var=None, seen=()):
     arg = arg.strip()
     m   = C_CAST.fullmatch(arg)
     if m:
-        arg = m.group(1).strip()
+        ## a cast to a whole type truncates toward zero, as C does:
+        ## (int)0.5 is 0 (issue #489); an unsigned of a negative is
+        ## left as a default the source derives
+        val = c_value(m.group(2), defines, axis, var, seen)
+        if m.group(1) in ('double', 'float'):
+            return val
+        if (not isinstance(val, tuple) or len(val) != 1
+                or (m.group(1) in ('unsigned', 'size_t') and val[0] < 0)):
+            return None
+        return (float(math.trunc(val[0])),)
     while arg[:1] == '(' and _wrapped(arg):
         arg = arg[1:-1].strip()
     if arg == 'NULL':
@@ -787,6 +798,14 @@ def self_test():
          main_with('"flo", 0.0)', '"flo", 5.0)'), 1),
         ('a literal default the page declares and no getter reads',
          {'tools/aa/tool.toml': _PAGE + _FAMILY + '[[param]]\nname = "gap"\ntype = "int"\ndefault = "2"\n'}, 1),
+        ('a float the page says 1.5 and the getter reads with (int)1.5, which is 1',
+         main_with('"scale", 1.5)', '"scale", (int)1.5)'), 1),
+        ('an int the page says 3 and the getter reads with (int)3.9, which is 3',
+         main_with('"n", 3)', '"n", (int)3.9)'), 0),
+        ('an int the page says 0 and the getter reads with (long)(-0.5), which is 0',
+         main_with('"lag", 0)', '"lag", (long)(-0.5))'), 0),
+        ('a float read with (double)1.5, a cast that keeps the value',
+         main_with('"scale", 1.5)', '"scale", (double)1.5)'), 0),
         ('a none the page declares and no getter reads, the word for unset',
          {'tools/aa/tool.toml': _PAGE + _FAMILY + '[[param]]\nname = "gap"\ntype = "int"\ndefault = "none"\n'}, 0),
     ]
