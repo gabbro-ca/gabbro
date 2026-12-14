@@ -383,7 +383,8 @@ def joins(tmp):
     got = mseed.read(f)
     check(len(got) == 1 and abs(got[0].drift - 0.0116) < 1e-9,
           f'drift: {[(g.start, g.drift) for g in got]}')
-    rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'drift.rsf'))
+    rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'drift.rsf'),
+                  'pack=y')
     check(rc == 0 and 'stray from the grid of its first sample by up to '
           '0.0116 s (5.8 samples)' in err, f'drift line: rc={rc} {err!r}')
 
