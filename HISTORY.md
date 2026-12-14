@@ -131,6 +131,24 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6f26c983` (2026-12-13) tests: the drift check of test_mseed packs its output, so it passes where GB_DATAPATH is unset, as on ci's runners (#452)
+- `bd53e5f5` (2026-12-13) offgather: the recs= row of its inputs says float or double, as the tool reads it now (#306 and #195 together)
+- `f9977c88` (2026-12-13) pickphase: trig= is listed among its inputs, the row check_docs asks of a file read through a parameter (#306 and #403 together)
+- `6c6d3e09` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
+- `508fc7f6` (2026-12-13) Merge branch 'float64-4' into int-sprint-2026-12-13
+- `c5217936` (2026-12-13) Merge branch 'gb-run-options-246' into int-sprint-2026-12-13
+- `842a2c8a` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
+- `a8376a81` (2026-12-13) Merge branch 'mseed-reader-452' into int-sprint-2026-12-13
+- `b3075d95` (2026-12-13) Merge branch 'input-blocks-306' into int-sprint-2026-12-13
+- `a713625d` (2026-12-13) Merge branch 'inmo-blocks-440' into int-sprint-2026-12-13
+- `7d1668b8` (2026-12-13) Merge branch 'direction-keys-69' into int-sprint-2026-12-13
+- `adf2a590` (2026-12-13) Merge branch 'specfem-unlabelled-375' into int-sprint-2026-12-13
+- `4c3611f9` (2026-12-13) Merge branch 'blas-threads-435' into int-sprint-2026-12-13
+- `e4e161de` (2026-12-13) Merge branch 'default-check-303' into int-sprint-2026-12-13
+- `db132d90` (2026-12-13) Merge branch 'macos-libomp-171' into int-sprint-2026-12-13
+- `4d5c81f6` (2026-12-13) Merge branch 'tutorial4-rerun-313' into int-sprint-2026-12-13
+- `60efd4a8` (2026-12-13) Merge branch 'ci-flakes-445-446' into int-sprint-2026-12-13
+- `5896e127` (2026-12-13) Merge branch 'orphans-exit-436' into int-sprint-2026-12-13
 - `132ce7b1` (2026-12-13) ddreloc: the summary line counts the events relocated beside a column with no ground (closes #229)
 - `42db3970` (2026-12-13) ddreloc: what a face or the ground limit cuts from a step is given back to that event's own cluster (part of #229)
 - `4831e36a` (2026-12-13) adr 0032: the five float-only tools are left to #471 (issue #195)
