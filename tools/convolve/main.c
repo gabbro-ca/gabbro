@@ -19,6 +19,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -49,14 +50,6 @@ static int64_t clip_lag(double r, int nin, int nf)
     return (int64_t)r;
 }
 
-static int float_format(const gb_file *f)
-{
-    gb_format fmt = gb_format_get(f);
-
-    return fmt == GB_NATIVE_FLOAT || fmt == GB_XDR_FLOAT ||
-           fmt == GB_ASCII_FLOAT;
-}
-
 int gb_tool_convolve(int argc, char **argv)
 {
     gb_args   a;
@@ -67,10 +60,13 @@ int gb_tool_convolve(int argc, char **argv)
     float    *data = NULL;
     float    *flt  = NULL;
     float    *res  = NULL;
+    double   *ddat = NULL;      /* a double run's data, */
+    double   *dflt = NULL;      /* filter */
+    double   *dres = NULL;      /* and output */
     gb_axis   ax1, axf;
     double    lag, whole;
     int64_t   total, ntr, tr, lag0;
-    int       nin, nf, i, k;
+    int       nin, nf, i, k, dbl;
     ssize_t   got;
     int       rc = 0;
 
@@ -106,11 +102,17 @@ int gb_tool_convolve(int argc, char **argv)
     fin = gb_open_read(gbcli_input(&a, 1), &e);
     if (fin == NULL) { rc = gbcli_fail("convolve", &e); goto done; }
 
-    if (!float_format(in) || !float_format(fin)) {
-        rc = gb_refuse_type("convolve", float_format(in) ? fin : in, NULL,
-                            "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE || gb_real_kind(fin) == GB_REAL_NONE) {
+        rc = gb_refuse_type("convolve",
+                            gb_real_kind(in) != GB_REAL_NONE ? fin : in, NULL,
+                            GB_REAL_TAKES);
         goto done;
     }
+    /* a double data or filter makes the run double: both are held and
+     * the output written as double, the float one widened exactly; a
+     * float data and filter are held as float, as they always were */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE ||
+          gb_real_kind(fin) == GB_REAL_DOUBLE;
 
     ax1 = gb_axis_get(in, 1);
     axf = gb_axis_get(fin, 1);
@@ -166,33 +168,60 @@ int gb_tool_convolve(int argc, char **argv)
     lag0 = clip_lag(whole, nin, nf);
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to convolve");
         goto done;
     }
     ntr  = total / nin;
-    data = malloc((size_t)total * sizeof *data);
-    flt  = malloc((size_t)nf * sizeof *flt);
-    res  = malloc((size_t)total * sizeof *res);
-    if (data == NULL || flt == NULL || res == NULL) {
+    if (dbl) {
+        ddat = malloc((size_t)total * sizeof *ddat);
+        dflt = malloc((size_t)nf * sizeof *dflt);
+        dres = malloc((size_t)total * sizeof *dres);
+    } else {
+        data = malloc((size_t)total * sizeof *data);
+        flt  = malloc((size_t)nf * sizeof *flt);
+        res  = malloc((size_t)total * sizeof *res);
+    }
+    if (dbl ? ddat == NULL || dflt == NULL || dres == NULL
+            : data == NULL || flt == NULL || res == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
-    got = gb_read_floats(fin, flt, (size_t)nf, &e);
+    got = dbl ? gb_read_reals(fin, dflt, (size_t)nf, &e)
+              : gb_read_floats(fin, flt, (size_t)nf, &e);
     if (got < (ssize_t)nf) {
         rc = got < 0 ? gbcli_fail("convolve", &e)
                      : fail_msg("the filter ended early");
         goto done;
     }
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("convolve", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
         goto done;
     }
 
-    for (tr = 0; tr < ntr; tr++) {
+    /* a double run: the sums as below, the samples double throughout */
+    for (tr = 0; dbl && tr < ntr; tr++) {
+        const double *src = ddat + tr * nin;
+        double       *dst = dres + tr * nin;
+
+        for (i = 0; i < nin; i++) {
+            double acc = 0.0;
+
+            for (k = 0; k < nf; k++) {
+                int64_t j = (int64_t)i - lag0 - k;
+
+                if (j >= 0 && j < nin)
+                    acc += dflt[k] * src[j];
+            }
+            dst[i] = acc;
+        }
+    }
+    for (tr = 0; !dbl && tr < ntr; tr++) {
         const float *src = data + tr * nin;
         float       *dst = res  + tr * nin;
 
@@ -217,11 +246,14 @@ int gb_tool_convolve(int argc, char **argv)
         rc = gbcli_fail("convolve", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    /* the data's format, double when a double filter made the run so */
+    if (gb_copy_meta(in, out, &e) != 0 ||
+        (dbl && gb_format_set(out, GB_NATIVE_DOUBLE, &e) != 0)) {
         rc = gbcli_fail("convolve", &e);
         goto done;
     }
-    if (gb_write_floats(out, res, (size_t)total, &e) < 0) {
+    if ((dbl ? gb_write_reals(out, dres, (size_t)total, &e)
+             : gb_write_floats(out, res, (size_t)total, &e)) < 0) {
         rc = gbcli_fail("convolve", &e);
         goto done;
     }
@@ -230,6 +262,9 @@ done:
     free(data);
     free(flt);
     free(res);
+    free(ddat);
+    free(dflt);
+    free(dres);
     gb_close(in, &e);
     gb_close(fin, &e);
     if (rc != 0) gb_discard(out);

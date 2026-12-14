@@ -641,16 +641,19 @@ static const char desc_convolve[] =
     "input's grid; what the sum needs outside the input is zero (the\n"
     "transient convention), and nothing is trimmed. The filter must\n"
     "share the data's d1 exactly and hold a single trace. The whole\n"
-    "input is held in memory, and the output beside it. Float data\n"
-    "only; run dd first for anything else.\n";
+    "input is held in memory, and the output beside it. Float or\n"
+    "double data and filter: the sums are double either way, and the\n"
+    "output is double when either input is, the float one widened\n"
+    "exactly, and float when both are float, as before. Run dd first\n"
+    "for anything else.\n";
 static const char *const usage_convolve[] = {
     "" GB_CLI_PREFIX "convolve in.rsf flt.rsf out.rsf",
     "" GB_CLI_PREFIX "convolve - flt.rsf < in.rsf > out.rsf",
 };
 static const gb_input inputs_convolve[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
-    { "flt.rsf", "one", "float",
+    { "flt.rsf", "one", "float or double",
       "the filter: one trace whose o1 is the first tap's lag and whose d1 matches the data" },
 };
 static const gb_example examples_convolve[] = {

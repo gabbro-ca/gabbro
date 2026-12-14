@@ -330,7 +330,7 @@
    "name": "convolve",
    "binary": "gbconvolve",
    "summary": "Convolve each trace with a filter along axis 1.",
-   "description": "Each trace of the first input is convolved with the one-trace\nsecond input: out(t) = sum over taps of flt(tau) in(t - tau).\nThe filter's own axis says where its taps are: its o1 is the lag\nof the first tap and must be on the data's grid (a multiple of\nthe data's d1), so a filter made with o1=0 is causal and one\ncentred with a negative o1 is zero phase. The output stays on the\ninput's grid; what the sum needs outside the input is zero (the\ntransient convention), and nothing is trimmed. The filter must\nshare the data's d1 exactly and hold a single trace. The whole\ninput is held in memory, and the output beside it. Float data\nonly; run dd first for anything else.\n",
+   "description": "Each trace of the first input is convolved with the one-trace\nsecond input: out(t) = sum over taps of flt(tau) in(t - tau).\nThe filter's own axis says where its taps are: its o1 is the lag\nof the first tap and must be on the data's grid (a multiple of\nthe data's d1), so a filter made with o1=0 is causal and one\ncentred with a negative o1 is zero phase. The output stays on the\ninput's grid; what the sum needs outside the input is zero (the\ntransient convention), and nothing is trimmed. The filter must\nshare the data's d1 exactly and hold a single trace. The whole\ninput is held in memory, and the output beside it. Float or\ndouble data and filter: the sums are double either way, and the\noutput is double when either input is, the float one widened\nexactly, and float when both are float, as before. Run dd first\nfor anything else.\n",
    "params": [],
    "page": "convolve.md"
   },

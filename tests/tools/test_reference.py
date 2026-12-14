@@ -2830,7 +2830,7 @@ def test_dd_complex(build, work):
         ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
         ('taper',      lambda x: [x],                               both, '',       '', iv),
         ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
-        ('convolve',   lambda x: [x, fl],                           flt,  '',       '', iv),
+        ('convolve',   lambda x: [x, fl],                           both, '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
         ('bandpass',   lambda x: ['flo=0.2', x],                    both, band,     band, iv),
         ('headermath', lambda x: ['expr=N+1', x],
@@ -4386,6 +4386,39 @@ def test_convolve(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'convolve {name} matches numpy.convolve', ok, detail)
+
+    ## float64 (issue #195): a double data or a double filter makes the
+    ## run double, the float one widened exactly, and the output double;
+    ## float and float stay float. the sums were double already
+    a64, f64 = fine64(rng, (4, 40)), fine64(rng, 7)
+    src8, fsrc8 = work / 'cnv_in64.rsf', work / 'cnv_flt64.rsf'
+    write_double(src8, a64, [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+                             rsf.Axis(4, 0.1, 0.0, None, None)])
+    write_double(fsrc8, f64, [rsf.Axis(7, 0.004, -3 * 0.004, 'Time', 's')])
+    fsrc4 = work / 'cnv_flt_zerophase.rsf'
+    out8  = work / 'cnv_out64.rsf'
+    for name, d, fl, dv, fv in [
+        ('double data and filter', src8, fsrc8, a64, f64),
+        ('double data, float filter', src8, fsrc4, a64, flt.astype('=f8')),
+        ('float data, double filter', src, fsrc8, arr.astype('=f8'), f64),
+    ]:
+        p = run(build, 'convolve', d, fl, out=out8)
+        check(f'convolve {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.zeros_like(dv)
+        for r, tr in enumerate(dv):
+            ref[r] = np.convolve(tr, fv)[3:3 + dv.shape[1]]
+        got = read_output(out8)
+        check(f'convolve {name} writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'convolve {name} matches numpy.convolve in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'convolve', src, fsrc4, out=out8)
+    check('convolve [control] float data and filter still write native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
 
 
 ## ---- correlate -----------------------------------------------------
