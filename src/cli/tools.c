@@ -3620,9 +3620,13 @@ static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
     "and zero per element outside; at least one bound must be\n"
     "given. Float or double data; run dd first for anything else.\n"
-    "Each value is compared in double with the bounds, so a double\n"
-    "input is masked at its own precision. The input streams block\n"
-    "by block; nothing is held whole.\n";
+    "A bound is compared in the input's own type: on float data it\n"
+    "is rounded to float first, so max=0.1 keeps a sample written\n"
+    "as 0.1, and double data is masked at its own precision.\n"
+    "Changed 2026-12-13 23:47 MST (issue #485, decided on the\n"
+    "maintainer's rules 2026-12-13): a float sample equal to a\n"
+    "bound with no exact binary form was left outside. The input\n"
+    "streams block by block; nothing is held whole.\n";
 static const char *const usage_mask[] = {
     "" GB_CLI_PREFIX "mask min=0 [max=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mask max=0.5 < in.rsf > out.rsf",

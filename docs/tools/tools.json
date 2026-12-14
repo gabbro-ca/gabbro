@@ -2202,7 +2202,7 @@
    "name": "mask",
    "binary": "gbmask",
    "summary": "One where a value is inside the bounds, zero outside.",
-   "description": "The output is int data, one per element inside the bounds\nand zero per element outside; at least one bound must be\ngiven. Float or double data; run dd first for anything else.\nEach value is compared in double with the bounds, so a double\ninput is masked at its own precision. The input streams block\nby block; nothing is held whole.\n",
+   "description": "The output is int data, one per element inside the bounds\nand zero per element outside; at least one bound must be\ngiven. Float or double data; run dd first for anything else.\nA bound is compared in the input's own type: on float data it\nis rounded to float first, so max=0.1 keeps a sample written\nas 0.1, and double data is masked at its own precision.\nChanged 2026-12-13 23:47 MST (issue #485, decided on the\nmaintainer's rules 2026-12-13): a float sample equal to a\nbound with no exact binary form was left outside. The input\nstreams block by block; nothing is held whole.\n",
    "params": [
     {
      "name": "min",

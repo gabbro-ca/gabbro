@@ -1585,6 +1585,21 @@ check "mask with min alone is a threshold" \
     "$("$GB"mask min=4 < "$WORK/a.rsf" | "$GB"disfil)"
 check "mask requires a bound" "1" \
     "$("$GB"mask < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# a bound is compared in the input's own type (issue #485): the float
+# sample spike writes for 0.1 is inside min=0.1 and max=0.1 both; the
+# same sample widened to double is 0.10000000149..., past max=0.1.
+"$GB"spike n1=3 k1=2 mag=0.1 > "$WORK/m01.rsf"
+maskvals() {
+    "$GB"mask "$@" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+check "mask keeps a float sample on max=0.1" "1 1 1" \
+    "$(maskvals max=0.1 < "$WORK/m01.rsf")"
+check "mask keeps a float sample on min=0.1" "0 1 0" \
+    "$(maskvals min=0.1 < "$WORK/m01.rsf")"
+check "mask keeps a float sample on min=0.1 max=0.1" "0 1 0" \
+    "$(maskvals min=0.1 max=0.1 < "$WORK/m01.rsf")"
+check "[control] mask compares double data in double" "1 0 1" \
+    "$("$GB"dd type=double < "$WORK/m01.rsf" | "$GB"mask max=0.1 | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//')"
 
 # ---- interleave ----------------------------------------------------
 # distinct inputs, so the plane order is what is checked.
