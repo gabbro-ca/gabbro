@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d7398376` (2026-12-14) stalta, convert: one trace, one trigger and a drift of one sample read in the singular (part of #489)
 - `3a358d52` (2026-12-14) hypoloc: the summary line counts the events held on the face of a column with no ground, in ddreloc's words (part of #489)
 - `53275c89` (2026-12-14) zerocross: recs= is read in its own type, float or double, and a double table is no longer refused (part of #489)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
