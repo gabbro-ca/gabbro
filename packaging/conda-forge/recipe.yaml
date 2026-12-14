@@ -19,10 +19,9 @@ package:
 
 source:
   url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
-  ## a placeholder: the sha256 of the sdist pypi serves for this
-  ## version, filled in once it is published. the sums file of the
-  ## github release carries the same number.
-  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+  ## the sha256 pypi gives for this version's sdist (455,762 bytes);
+  ## the sums file of the github release carries the same number.
+  sha256: 82e3e01aad5f5aa6f40299336c3d854ec645b0aea7598cc53f30661afe011df4
 
 build:
   number: 0
@@ -70,6 +69,8 @@ about:
     - NOTICE
     - third_party/seislib/LICENSE.txt
 
+## the code owners of the repository (.github/CODEOWNERS).
 extra:
   recipe-maintainers:
     - aaronjgirard
+    - jshragge

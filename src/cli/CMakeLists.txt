@@ -84,12 +84,47 @@ osx ${CMAKE_OSX_ARCHITECTURES} ${CMAKE_OSX_DEPLOYMENT_TARGET} ${CMAKE_OSX_SYSROO
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/toolhash-$<CONFIG>.cfg
      CONTENT "${_gb_cfg}")
 
+## a cross build cannot run the gb_toolhash it compiles for the target,
+## and cmake would then look for the bare name on PATH (#472). there a
+## copy compiled for the build machine runs instead, with the compiler
+## GB_BUILD_CC names: CC_FOR_BUILD of the environment, as conda-forge's
+## cross builds set it, else cc. the program reads files and writes
+## text, so its table is the one the target's own copy writes. with an
+## emulator (CMAKE_CROSSCOMPILING_EMULATOR) cmake runs the target's
+## copy through it, and a native build runs the target as before.
+set(GB_TOOLHASH_RUN gb_toolhash)
+set(_gb_toolhash_dep "")
+if(CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
+    if(NOT "$ENV{CC_FOR_BUILD}" STREQUAL "")
+        set(_gb_build_cc "$ENV{CC_FOR_BUILD}")
+    else()
+        set(_gb_build_cc cc)
+    endif()
+    set(GB_BUILD_CC "${_gb_build_cc}" CACHE STRING
+        "the build machine's c compiler, for gb_toolhash in a cross build")
+    if(CMAKE_HOST_APPLE)
+        set(_gb_build_def -D_DARWIN_C_SOURCE)
+    else()
+        set(_gb_build_def -D_XOPEN_SOURCE=700)
+    endif()
+    set(GB_TOOLHASH_RUN ${CMAKE_CURRENT_BINARY_DIR}/build-machine/gb_toolhash)
+    add_custom_command(OUTPUT ${GB_TOOLHASH_RUN}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/build-machine
+        COMMAND ${GB_BUILD_CC} -std=c99 -O2 -D_FILE_OFFSET_BITS=64 ${_gb_build_def}
+                "-DGB_NAME=\"${GB_NAME}\"" -o ${GB_TOOLHASH_RUN}
+                ${CMAKE_SOURCE_DIR}/src/toolhash/toolhash.c
+        DEPENDS ${CMAKE_SOURCE_DIR}/src/toolhash/toolhash.c
+        VERBATIM)
+    set(_gb_toolhash_dep DEPENDS ${GB_TOOLHASH_RUN})
+    message(STATUS "cross build: gb_toolhash is compiled for the build machine with ${GB_BUILD_CC} (-DGB_BUILD_CC= names another)")
+endif()
+
 set(_gb_toolhash_args "")
 foreach(t IN LISTS GB_TOOL_NAMES)
     list(APPEND _gb_toolhash_args -t ${t})
 endforeach()
 add_custom_target(gb_tool_hashes
-    COMMAND gb_toolhash -r ${CMAKE_SOURCE_DIR}
+    COMMAND ${GB_TOOLHASH_RUN} -r ${CMAKE_SOURCE_DIR}
             -c ${CMAKE_CURRENT_BINARY_DIR}/toolhash-$<CONFIG>.cfg
             -o ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c
             -s src/libgb -s src/cli -s third_party/pocketfft
@@ -97,6 +132,7 @@ add_custom_target(gb_tool_hashes
             -d ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/gb_launcher.dir/tool_hashes.c.o
             -d ${CMAKE_CURRENT_BINARY_DIR}/${GB_CLI_PREFIX}
             ${_gb_toolhash_args}
+    ${_gb_toolhash_dep}
     BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c
     VERBATIM)
 target_sources(gb_launcher PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/tool_hashes.c)

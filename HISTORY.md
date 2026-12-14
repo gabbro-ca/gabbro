@@ -131,6 +131,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `41de8557` (2026-12-13) packaging: the conda-forge recipe carries the 0.1.0 sdist's sha256 and both maintainers (closes #472)
+- `58314398` (2026-12-13) build: the GB_INSTALL_PYTHON comment names no project, as gate 9b asks (issue #472)
+- `9f623422` (2026-12-13) tests: tools_smoke's copy of the launcher starts in an installed prefix (issue #472)
+- `aa3e16dd` (2026-12-13) packaging: the third-party licences and notices travel in the sdist, the wheel and both installs (issue #472)
+- `a0db5558` (2026-12-13) build: GB_WERROR is off outside ci, and the cmake install places libgb.a and the python package only when asked (issue #472)
+- `aedc33e9` (2026-12-13) build: a cmake cross build runs a gb_toolhash compiled for the build machine (issue #472)
 - `13d9c986` (2026-12-13) parity_location: L7's drift from the source is the ruled one-sided derivative of #81, and --onesided gives the source that rule (closes #468)
 - `8a3133dd` (2026-12-13) README, docs: the five rules gabbro is built to, as its principles
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13

@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-13 21:27 MST
+Updated 2026-12-13 23:34 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -47,6 +47,24 @@ export PATH="$PWD/build/src/cli:$PATH"  # where this build puts gb and its links
 With no build type given, a Makefile or Ninja build takes
 `RelWithDebInfo` and says so; that is the optimisation `make` builds
 with (`-O2 -g`).
+
+A packager's CMake build has a few more switches; the defaults suit a
+build from a checkout.
+
+| option | default | what it does |
+|---|---|---|
+| `GB_WERROR` | `OFF` | a warning stops the build; ci builds with `ON` |
+| `GB_INSTALL_STATIC` | `OFF` | the install places `lib/libgb.a` beside the shared libgb |
+| `GB_INSTALL_PYTHON` | `ON` | the install places the python package in `lib/gabbro/python`, where `gb` finds it; `OFF` when the package is installed apart (pip, conda), which `gb` then runs |
+| `GB_BUILD_CC` | `$CC_FOR_BUILD`, else `cc` | a cross build only: the build machine's compiler for `gb_toolhash`, which writes the tools' build hashes while the build runs |
+
+Changed 2026-12-13 23:34 MST (issue #472, decided on the maintainer's
+rules 2026-12-13): `GB_WERROR` is off by default, so a compiler newer
+than ci's that warns somewhere new does not stop a packager's build;
+ci passes `-DGB_WERROR=ON`, as it passes `WERROR=1` to `make`. A cross
+build (`CMAKE_CROSSCOMPILING`, with no emulator) needs nothing more:
+its table of build hashes is the one a native build of the same
+configuration writes.
 
 The tools that work in parallel (`bandpass`, `fft1`, `psd` and
 others) use OpenMP when the compiler has it, and one thread when it

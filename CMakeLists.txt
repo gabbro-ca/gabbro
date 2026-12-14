@@ -55,9 +55,14 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS        OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(GB_BUILD_TESTS "build the c test suite"          ON)
-option(GB_WERROR      "treat warnings as errors"        ON)
-option(GB_SANITIZE    "build with asan and ubsan"       OFF)
+## -Werror only when asked for: a compiler newer than the ones ci holds
+## the code to may warn where they do not, and a packager's build
+## (conda-forge's, a distribution's) should not stop on that. ci builds
+## with -DGB_WERROR=ON on every leg (issue #472).
+option(GB_BUILD_TESTS    "build the c test suite"                    ON)
+option(GB_WERROR         "treat warnings as errors (ci turns it on)" OFF)
+option(GB_SANITIZE       "build with asan and ubsan"                 OFF)
+option(GB_INSTALL_PYTHON "install the python package for gb to find" ON)
 
 add_library(gb_flags INTERFACE)
 target_compile_options(gb_flags INTERFACE
@@ -145,9 +150,14 @@ add_subdirectory(benchmarks)
 ## probes for it, the completion file, and a modulefile that adds bin
 ## to PATH and nothing else. mirrors the Makefile's install target,
 ## which places no shared libgb: this one installs it too while
-## GB_SHARED is on, the default (issue 299).
-install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
-        PATTERN __pycache__ EXCLUDE)
+## GB_SHARED is on, the default (issue 299). GB_INSTALL_PYTHON=OFF
+## leaves the python package out, for a packager that ships it as a
+## package of its own (pip, conda): gb then runs a python3 that
+## imports that one (issue #472).
+if(GB_INSTALL_PYTHON)
+    install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
+            PATTERN __pycache__ EXCLUDE)
+endif()
 install(FILES completions/${GB_CLI_PREFIX}.bash
         DESTINATION share/bash-completion/completions
         RENAME ${GB_CLI_PREFIX})
@@ -169,8 +179,9 @@ install(FILES ${CMAKE_BINARY_DIR}/modulefile
 ## the licence texts travel with the binaries: NOTICE says pocketfft's
 ## BSD text must be reproduced in a binary redistribution, so every
 ## install lays down LICENSE, NOTICE and each vendored tree's licence
-## under share/doc/<name>/. the Makefile's install target does the
-## same; a change here belongs there too.
+## and notice under share/doc/<name>/ (the two specfem ports carry a
+## NOTICE, issue #472). the Makefile's install target does the same; a
+## change here belongs there too.
 install(FILES LICENSE NOTICE DESTINATION share/doc/${GB_NAME})
 install(DIRECTORY third_party/ DESTINATION share/doc/${GB_NAME}/third_party
-        FILES_MATCHING PATTERN "LICENSE*")
+        FILES_MATCHING PATTERN "LICENSE*" PATTERN "NOTICE*")
