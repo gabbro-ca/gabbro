@@ -6653,7 +6653,7 @@ static const char desc_stalta[] =
     "pickphase reads, double, n1 = 4 (event, station, the time the\n"
     "trigger began and the time it ended or its window did, on axis 1),\n"
     "n2 = triggers, by event and then by time. A record that binds epoch1,\n"
-    "the UTC time of the zero of its axis 1 (gbconvert from=mseed writes\n"
+    "the UTC time of the zero of its axis 1 (" GB_CLI_PREFIX "convert from=mseed writes\n"
     "it), gives both tables its value as record_epoch1, a key bound to no\n"
     "axis: a time of the tables is that instant plus the time. ratioout=\n"
     "writes the ratio itself, the input's shape and type, and is written\n"

@@ -60,7 +60,7 @@ sample. trigout= writes the triggers of the events, the table
 pickphase reads, double, n1 = 4 (event, station, the time the
 trigger began and the time it ended or its window did, on axis 1),
 n2 = triggers, by event and then by time. A record that binds epoch1,
-the UTC time of the zero of its axis 1 (gbconvert from=mseed writes
+the UTC time of the zero of its axis 1 ({gb}convert from=mseed writes
 it), gives both tables its value as record_epoch1, a key bound to no
 axis: a time of the tables is that instant plus the time. ratioout=
 writes the ratio itself, the input's shape and type, and is written
