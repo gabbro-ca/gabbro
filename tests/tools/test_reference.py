@@ -18122,6 +18122,86 @@ def test_stalta(build, work):
     check('stalta T6 two triggers k samples apart are one event for win=k d1 and none one sample further, '
           'k = 1, 2, 3, from ten first samples', not miss, f'{miss}')
 
+    ## T7 (the review of 2026-12-13): stations 1 to 4 record events at 20
+    ## and 23 s; station 0 has no earthquake, only a noise burst from
+    ## 20.3 s that grows until 60 s, within win= of the first. the window
+    ## ends where fewer than coin= of its stations remain triggered, the
+    ## coin-th latest end of their triggers, and the burst's trigger is
+    ## cut there, so the later event is declared; each trace alone with
+    ## coin=1 gives the triggers uncut
+    rng7 = np.random.default_rng(5)
+    t7   = d1 * np.arange(8000)
+    arr7 = lambda t0: 15.0 * np.sin(2 * np.pi * 8 * np.clip(t7 - t0, 0, None)) \
+        * np.exp(-np.clip(t7 - t0, 0, None) / 0.6) * (t7 >= t0)
+    rng7.standard_normal((5, 8000))
+    rec7 = rng7.standard_normal((5, 8000))
+    for s in range(1, 5):
+        rec7[s] += arr7(20.0 + 0.1 * s) + arr7(23.0 + 0.1 * s)
+    g7 = (t7 >= 20.3) & (t7 < 60.0)
+    rec7[0, g7] += 10.0 * rng7.standard_normal(g7.sum()) * np.exp((t7[g7] - 20.3) / 4.0)
+    rec7 = rec7.astype('=f4')
+    src7, ev7, trig7 = work / 'pk_t7.rsf', work / 'pk_t7_ev.rsf', work / 'pk_t7_trig.rsf'
+    write_input(src7, rec7, pk_axes(8000, d1, 5))
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', f'trigout={trig7}', src7, out=ev7)
+    uncut = {}
+    for s in range(5):
+        one = work / 'pk_t7_one.rsf'
+        write_input(one, rec7[s:s + 1], pk_axes(8000, d1, 1))
+        q = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=1', 'win=0', f'trigout={work / "pk_t7_onet.rsf"}', one,
+                out=work / 'pk_t7_onee.rsf')
+        if q.returncode == 0:
+            for row in read_output(work / 'pk_t7_onet.rsf').reshape(-1, 4):
+                uncut[(s, row[2])] = row[3]
+    e7 = read_output(ev7).reshape(-1, 3) if p.returncode == 0 else np.zeros((0, 3))
+    tt = read_output(trig7).reshape(-1, 4) if p.returncode == 0 else np.zeros((0, 4))
+    check('stalta T7 a long trigger at one station hides no later event: two events, of five and four stations',
+          p.returncode == 0 and e7.shape == (2, 3) and list(e7[:, 2]) == [5.0, 4.0]
+          and abs(e7[0, 0] - 20.1) < 0.1 and abs(e7[1, 0] - 23.1) < 0.1
+          and sorted(tt[tt[:, 0] == 1, 1].astype(int)) == [1, 2, 3, 4], p.stderr + f'{e7}')
+    if e7.shape == (2, 3):
+        mine = tt[tt[:, 0] == 0]
+        offs = [uncut.get((int(r[1]), r[2]), np.nan) for r in mine]
+        want = max(mine[:, 2].max(), sorted(offs)[-4])
+        check('stalta T7 the window ends at the fourth latest end of its triggers, and each trigger that outlasts '
+              'it, the burst\'s among them, is cut there',
+              e7[0, 1] == want and list(mine[:, 3]) == [min(o, want) for o in offs]
+              and uncut.get((0, mine[mine[:, 1] == 0][0, 2]), 0.0) > want + 4.0, f'{mine} {offs} {want}')
+
+    ## T8: a record that binds epoch1 gives tables that carry it as
+    ## record_epoch1, a key bound to no axis; one without gives none
+    epoch = '2026-12-13T06:00:00.123456789Z'
+    src8  = work / 'pk_t8.rsf'
+    with rsf.create(src8, axes=pk_axes(8000, d1, 5), data_format='native_float', keys={'epoch1': epoch}) as w:
+        w.array[:] = rec7
+    ev8, trig8 = work / 'pk_t8_ev.rsf', work / 'pk_t8_trig.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', f'trigout={trig8}', src8, out=ev8)
+    keys = [rsf.RsfFile(f).header.get('record_epoch1') for f in (ev8, trig8)] if p.returncode == 0 else []
+    same = p.returncode == 0 and np.array_equal(read_output(ev8), read_output(ev7)) \
+        and np.array_equal(read_output(trig8), read_output(trig7))
+    check('stalta T8 the events and trigout= carry the record\'s epoch1 as record_epoch1, the same rows',
+          keys == [epoch, epoch] and same, p.stderr + f'{keys}')
+    check('stalta T8 a record without epoch1 gives tables without the key',
+          all('record_epoch1' not in rsf.RsfFile(f).header for f in (ev7, trig7)), '')
+
+    ## T9 (the review of 2026-12-13): an lta= shorter than the record that
+    ## rounds to its length is refused with a sentence about lta=, not as
+    ## a ratio that reached on= nowhere; one station is "1 station"
+    x9 = np.stack([base, base])
+    x9[0, 50] = 10.0
+    src9 = work / 'pk_t9.rsf'
+    write_input(src9, x9.astype('=f4'), pk_axes(100, 0.1, 2))
+    p = run(build, 'stalta', 'sta=0.1', 'lta=9.97', 'coin=1', src9, out=work / 'pk_t9_ev.rsf')
+    check('stalta T9 an lta= that rounds to the record length is refused, the sentence about lta=',
+          p.returncode == 1 and p.stderr == 'stalta: lta=9.97 rounds to 100 samples of 0.1, the whole record, '
+          'and no trigger begins within lta= of the start of a trace\n', p.stderr)
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=2', 'win=0.3', src9, out=work / 'pk_t9_ev.rsf')
+    check('stalta T9 one station that began a trigger reads "1 station"',
+          p.returncode == 1 and 'no event: at most 1 station began a trigger within win=0.3, fewer than coin=2\n'
+          in p.stderr, p.stderr)
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src9, out=work / 'pk_t9_ev.rsf')
+    check('stalta T9 coin=1 reads "1 station or more"',
+          p.returncode == 0 and '1 event of 1 station or more within win=0.3' in p.stderr, p.stderr)
+
 
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)
@@ -18217,6 +18297,34 @@ def test_pickphase(build, work):
     p = run(build, 'pickphase', f'trig={trig}', 'before=0.02', src, out=work / 'pk_a5.rsf')
     check('pickphase A5 a before= under three samples is refused',
           p.returncode == 1 and 'must each span three samples' in p.stderr, p.stderr)
+
+    ## A6: a record that binds epoch1 gives picks and eventsout= that
+    ## carry it as record_epoch1, the picks' times relative as before:
+    ## the absolute time of a pick is it plus its event's start plus its
+    ## time, within a sample of its onset's
+    epoch = '2026-12-13T06:00:00.123456789Z'
+    rec   = pk_record(rng, ons[:4], 20.0, n1, d1)
+    src6  = work / 'pk_a6.rsf'
+    with rsf.create(src6, axes=pk_axes(n1, d1, 4), data_format='native_float', keys={'epoch1': epoch}) as w:
+        w.array[:] = rec.astype('=f4')
+    trig6, picks6, evo6 = (work / f'pk_a6_{n}.rsf' for n in ('trig', 'picks', 'ev'))
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig6}', src6,
+            out=work / 'pk_a6_events.rsf')
+    q = run(build, 'pickphase', f'trig={trig6}', 'before=0.5', 'after=0.3', f'eventsout={evo6}', src6, out=picks6)
+    ok = p.returncode == 0 and q.returncode == 0
+    if ok:
+        pf, ef = rsf.RsfFile(picks6), rsf.RsfFile(evo6)
+        pk, eo = read_output(picks6).reshape(-1, 5).astype('=f8'), read_output(evo6).reshape(-1, 3)
+        e0  = np.datetime64(epoch[:-1], 'ns')
+        got = e0 + ((eo[pk[:, 0].astype(int), 1] + pk[:, 3]) * 1e9).round().astype('timedelta64[ns]')
+        off = (got - (e0 + (ons[pk[:, 1].astype(int)] * 1e9).round().astype('timedelta64[ns]'))) \
+            / np.timedelta64(1, 's')
+    check('pickphase A6 the picks and eventsout= carry the record\'s epoch1 as record_epoch1, and the '
+          'absolute times they give are within two samples of the onsets\'',
+          ok and pf.header.get('record_epoch1') == epoch and ef.header.get('record_epoch1') == epoch
+          and len(pk) == 4 and bool(np.abs(off).max() <= 2 * d1 + 1e-9), p.stderr + q.stderr)
+    check('pickphase A6 a record without epoch1 gives picks without the key',
+          'record_epoch1' not in rsf.RsfFile(picks).header, '')
 
 
 def test_pickphase_hypoloc(build, work):

@@ -598,6 +598,23 @@ def _break_line(src, sid, pieces):
          f'gabbro.io.mseed.read returns the pieces')
 
 
+def _stray_line(src, tr):
+    '''the sentence that refuses a channel whose record times stray
+    more than one sample from the grid of its first sample: the first
+    record that far off, and how far, with the digits that show it is
+    past one sample.'''
+    pos, t0, off = tr.stray
+    smp = abs(off) / tr.d
+    nd  = next((k for k in range(1, 10) if round(smp, k) > 1), 9)
+    fail(f'{src}: the record times of {tr.id} stray from the grid of its '
+         f'first sample by more than one sample, first by '
+         f'{rsf._fmt(round(abs(off), 9))} s ({rsf._fmt(round(smp, nd))} '
+         f'samples) at the record at byte {pos} that starts at '
+         f'{mseed.iso(t0)}; written on that grid, which epoch1 and d1 '
+         f'state, its samples would be off their times by more than a '
+         f'sample, so the conversion is refused')
+
+
 def mseed_to_rsf(src, dst, opt):
     traces = mseed.read(src, select=opt.get('channel'))
     if not traces:
@@ -608,6 +625,9 @@ def mseed_to_rsf(src, dst, opt):
     for sid, pieces in byid.items():
         if len(pieces) > 1:
             _break_line(src, sid, pieces)
+    for tr in traces:
+        if tr.stray is not None:
+            _stray_line(src, tr)
 
     ## one axis 2 of channels, in id order, when they share the time
     ## axis; anything else is refused by name (spec, channels)

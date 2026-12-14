@@ -617,7 +617,9 @@ static const char desc_convert[] =
     "UTC time of the first sample. A channel's records are joined only\n"
     "where each starts within half a sample of the end of the one\n"
     "before: a gap or an overlap is refused in one sentence that names\n"
-    "it, and so are channels that differ in interval, first sample or\n"
+    "it, and so are a channel whose record times stray more than one\n"
+    "sample from the grid of its first sample, naming the first record\n"
+    "that far off, and channels that differ in interval, first sample or\n"
     "length; channel= picks the ones to convert. Integers stay\n"
     "integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.\n";
 static const char *const usage_convert[] = {
@@ -5148,7 +5150,11 @@ static const char desc_pickphase[] =
     "time measured from a start keeps the small numbers float holds to\n"
     "the sample. eventsout= writes, double, n1 = 3 (the event's index in\n"
     "stalta's tables, its start on axis 1 of the record, its picks),\n"
-    "n2 = events written. A trigger table that is not n1 = 4, holds a\n"
+    "n2 = events written. A record that binds epoch1, the UTC time of the\n"
+    "zero of its axis 1, gives the picks and eventsout= its value as\n"
+    "record_epoch1, a key bound to no axis, and the picks' times stay\n"
+    "relative: a pick's absolute time is that instant plus its event's\n"
+    "start plus its time. A trigger table that is not n1 = 4, holds a\n"
     "value that is nan or inf, an event or station that is not a whole\n"
     "number, or a station beyond the traces of the record is refused,\n"
     "and so is a run that writes no event. One trace is held at a time.\n";
@@ -6607,7 +6613,8 @@ static const gb_param params_stalta[] = {
       "at least one sample", NULL, NULL },
     { "lta",      "float",  "10",
       "the length of the long-term average, in the unit of axis 1; "
-      "longer than sta= and shorter than the record", NULL, NULL },
+      "longer than sta= and shorter than the record, also once "
+      "rounded to whole samples", NULL, NULL },
     { "on",       "float",  "4",
       "a trigger begins where the ratio of the averages reaches "
       "this", NULL, NULL },
@@ -6626,7 +6633,8 @@ static const gb_param params_stalta[] = {
     { "trigout",  "string", NULL,
       "where to write the triggers of the events, the table "
       "pickphase reads: double, n1 = 4 (event, station, begin, end "
-      "on axis 1), n2 = triggers", NULL, "out" },
+      "on axis 1, an end cut at the end of the event's window), n2 "
+      "= triggers", NULL, "out" },
     { "ratioout", "string", NULL,
       "where to write the ratio of the short and the long average, "
       "the input's shape and type; written in full before a refusal", NULL, "out" },
@@ -6656,8 +6664,12 @@ static const char desc_stalta[] =
     "declared where the triggers of coin= stations or more begin within\n"
     "win= of the first of them, counted in whole samples (k samples after\n"
     "it are within when k d1 is win= or less): its window runs from that first trigger\n"
-    "to the latest end of its triggers, and each station enters it with\n"
-    "its first trigger in win=. A trigger that begins within the win= of\n"
+    "to where fewer than coin= of its stations remain triggered, the\n"
+    "coin=-th latest end of their triggers and not before the last of\n"
+    "them begins, and each station enters it with its first trigger in\n"
+    "win=. A trigger that outlasts the window is cut at its end, so one\n"
+    "station's long trigger, a noise burst or a coda, does not hide a\n"
+    "later event at the others. A trigger that begins within the win= of\n"
     "an event or before its window ends belongs to no other event, so an\n"
     "S wave or a coda that begins within either declares no second one;\n"
     "one that begins after both does, until an association step tells\n"
@@ -6668,11 +6680,14 @@ static const char desc_stalta[] =
     "a few hundred samples a second has times float cannot hold to the\n"
     "sample. trigout= writes the triggers of the events, the table\n"
     "pickphase reads, double, n1 = 4 (event, station, the time the\n"
-    "trigger began and the time it ended, on axis 1), n2 = triggers, by\n"
-    "event and then by time. ratioout= writes the ratio itself, the\n"
-    "input's shape and type, and is written in full before a refusal,\n"
-    "so it outlives a run that finds no event. A record with no event\n"
-    "is refused, in one line that says how many stations began a\n"
+    "trigger began and the time it ended or its window did, on axis 1),\n"
+    "n2 = triggers, by event and then by time. A record that binds epoch1,\n"
+    "the UTC time of the zero of its axis 1 (" GB_CLI_PREFIX "convert from=mseed writes\n"
+    "it), gives both tables its value as record_epoch1, a key bound to no\n"
+    "axis: a time of the tables is that instant plus the time. ratioout=\n"
+    "writes the ratio itself, the input's shape and type, and is written\n"
+    "in full before a refusal, so it outlives a run that finds no event.\n"
+    "A record with no event is refused, in one line that says how many stations began a\n"
     "trigger within win= at most; so is a sample that is nan or inf,\n"
     "named with its trace and time. One trace is held at a time; the\n"
     "triggers are held until the end.\n";
@@ -6685,9 +6700,9 @@ static const gb_input inputs_stalta[] = {
       "the continuous record, time on axis 1, one trace per station on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_stalta[] = {
-    { "Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.97 s",
+    { "Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.69 s, where the first of the four triggers ends",
       "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=4 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input+20*sin(2*pi*8*(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/2)\\\n*exp(-(abs(x1-6-0.1*x2)+x1-6-0.1*x2)/0.6)\" |\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 | " GB_CLI_PREFIX "disfil",
-      "0:          6.01         6.97            4", 0,
+      "0:          6.01         6.69            4", 0,
       NULL, NULL },
     { "Noise alone triggers no event",
       "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=4 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 on=6 coin=4 win=1",

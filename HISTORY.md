@@ -131,8 +131,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `db36c364` (2026-12-14) specs: the follow-up notes state the suite's drift file as 5.8 samples and name eventsout= among E1's identical outputs (issue #403, issue #452)
 - `04784b8d` (2026-12-14) ddreloc: the summary line counts the events held on the face of a column with no ground, as it counts those held on a face of the grid (issue #470)
 - `a411f845` (2026-12-14) tests: the tutorial runner takes a tool folder out of its copy only when every file in it is one the page writes, and runs tutorial 4 again with runsum committed (issue #313)
+- `f1442149` (2026-12-13) stalta: the manual names gbconvert through the cli prefix, as check_docs asks (issue #403)
+- `85ed0249` (2026-12-13) mseed, convert: a channel whose record times stray more than one sample from the grid of its first sample is refused, naming the first record that far off (issue #452)
+- `52a4c20d` (2026-12-13) stalta: an lta= that rounds to the record length is refused in a sentence about lta=, and a count of one reads "1 station" (issue #403)
+- `9546c6b4` (2026-12-13) stalta, pickphase: the tables carry the record's epoch1 as record_epoch1, and the picks' times stay relative (issue #403)
+- `fa52234b` (2026-12-13) stalta: an event ends where fewer than coin= of its stations remain triggered, and a trigger that outlasts it is cut there (issue #403)
 - `b6157d17` (2026-12-13) ddreloc: the cut given back is shared out to every cluster at once, writing the same bytes (issue #229)
 - `9676a14d` (2026-12-13) hypoloc, ddreloc: a column with no ground is a face of the grid, its differences one-sided, a step cut at it and the cut given back, and no step takes an event over one (closes #470, closes #469)
 - `ce214640` (2026-12-13) tests: ftan, eikonal and pickdisp read ZZ, TT and RR under xcorr_transverse=counterclockwise as under clockwise, and a sign turned on any of them fails (issue #69)

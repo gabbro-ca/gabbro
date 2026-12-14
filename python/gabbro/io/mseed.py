@@ -103,6 +103,8 @@ class Trace:
     encoding: str = ''              # the encodings met, comma separated
     drift:    float = 0.0           # [s] largest record time off the grid
     after:    np.datetime64 = None  # [ns] where the last record's samples end
+    stray:    tuple = None          # (byte, [ns] start, [s] offset) of the
+                                    # first record over a sample off the grid
     notes:    list = field(default_factory=list)
 
 
@@ -605,6 +607,8 @@ def read(path, select=None):
                         f'it are one second '
                         f'{"late" if r.step < 0 else "early"}')
             last = run[-1]
+            far  = np.flatnonzero(np.abs(dev) > dt)
+            far  = int(far[0]) if far.size else -1
             out.append(Trace(
                 id=sid, start=np.datetime64(run[0].t0, 'ns'),
                 d=float(1 / run[0].rate), data=x, version=run[0].ver,
@@ -613,6 +617,8 @@ def read(path, select=None):
                 after=np.datetime64(last.t0 + int(round(last.n * 1e9 /
                                                         float(last.rate))),
                                     'ns'),
+                stray=None if far < 0 else (
+                    run[far].pos, run[far].t0, float(dev[far]) * 1e-9),
                 notes=notes))
     del buf
     return out

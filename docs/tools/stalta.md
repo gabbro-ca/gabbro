@@ -34,8 +34,12 @@ last sample, and no trigger begins within lta= after it. An event is
 declared where the triggers of coin= stations or more begin within
 win= of the first of them, counted in whole samples (k samples after
 it are within when k d1 is win= or less): its window runs from that first trigger
-to the latest end of its triggers, and each station enters it with
-its first trigger in win=. A trigger that begins within the win= of
+to where fewer than coin= of its stations remain triggered, the
+coin=-th latest end of their triggers and not before the last of
+them begins, and each station enters it with its first trigger in
+win=. A trigger that outlasts the window is cut at its end, so one
+station's long trigger, a noise burst or a coda, does not hide a
+later event at the others. A trigger that begins within the win= of
 an event or before its window ends belongs to no other event, so an
 S wave or a coda that begins within either declares no second one;
 one that begins after both does, until an association step tells
@@ -46,11 +50,14 @@ axis, and the stations in it), n2 = events: a record a day long at
 a few hundred samples a second has times float cannot hold to the
 sample. trigout= writes the triggers of the events, the table
 pickphase reads, double, n1 = 4 (event, station, the time the
-trigger began and the time it ended, on axis 1), n2 = triggers, by
-event and then by time. ratioout= writes the ratio itself, the
-input's shape and type, and is written in full before a refusal,
-so it outlives a run that finds no event. A record with no event
-is refused, in one line that says how many stations began a
+trigger began and the time it ended or its window did, on axis 1),
+n2 = triggers, by event and then by time. A record that binds epoch1,
+the UTC time of the zero of its axis 1 (gbconvert from=mseed writes
+it), gives both tables its value as record_epoch1, a key bound to no
+axis: a time of the tables is that instant plus the time. ratioout=
+writes the ratio itself, the input's shape and type, and is written
+in full before a refusal, so it outlives a run that finds no event.
+A record with no event is refused, in one line that says how many stations began a
 trigger within win= at most; so is a sample that is nan or inf,
 named with its trace and time. One trace is held at a time; the
 triggers are held until the end.
@@ -66,19 +73,19 @@ triggers are held until the end.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `sta=` | float | 0.5 | the length of the short-term average, in the unit of axis 1; at least one sample |
-| `lta=` | float | 10 | the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record |
+| `lta=` | float | 10 | the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record, also once rounded to whole samples |
 | `on=` | float | 4 | a trigger begins where the ratio of the averages reaches this |
 | `off=` | float | 1.5 | a trigger ends where the ratio falls below this; positive and at most on= |
 | `coin=` | int | 4 | the stations whose triggers must begin within win= for an event; at least 1 and at most the traces. four picks at three stations are what hypoloc locates from |
 | `win=` | float | 2 | the coincidence window, in the unit of axis 1: at least the longest moveout of the first arrival across the array; a trigger that begins within it of an event's first trigger belongs to no other event |
-| `trigout=` | string, file out | `-` | where to write the triggers of the events, the table pickphase reads: double, n1 = 4 (event, station, begin, end on axis 1), n2 = triggers |
+| `trigout=` | string, file out | `-` | where to write the triggers of the events, the table pickphase reads: double, n1 = 4 (event, station, begin, end on axis 1, an end cut at the end of the event's window), n2 = triggers |
 | `ratioout=` | string, file out | `-` | where to write the ratio of the short and the long average, the input's shape and type; written in full before a refusal |
 
 ## Examples
 
 Every example below runs in ci with `GB_DATAPATH` set, and prints what it says it prints (`scripts/test_examples.py`).
 
-**Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.97 s**
+**Four stations, an onset 0.1 s later at each from 6 s, in noise: one event of four, from its first trigger at 6.01 s to 6.69 s, where the first of the four triggers ends**
 
 ```sh
 gbspike n1=1200 d1=0.01 n2=4 d2=1 mag=0 | gbnoise seed=3 var=1 |
@@ -90,7 +97,7 @@ gbstalta sta=0.2 lta=3 coin=4 win=1 | gbdisfil
 prints:
 
 ```
-0:          6.01         6.97            4
+0:          6.01         6.69            4
 ```
 
 **Noise alone triggers no event**
