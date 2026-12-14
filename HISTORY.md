@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ea2e9e81` (2026-12-14) tests: the raytomo and jointvs pool checks set GB_CPUS with OMP_NUM_THREADS, so a GB_CPUS of the caller's shell does not choose their count (part of #489)
 - `28581d85` (2026-12-14) check_defaults: a cast in a getter's default is honoured, a whole type truncating toward zero, so (int)0.5 is read as 0 (part of #489)
 - `f2a216d3` (2026-12-14) check_hardcoded_name: only folders named build* are skipped, so scripts/build_manual.py is read and takes the name from meta/project.toml (part of #489)
 - `b56fdaef` (2026-12-14) gb repro: a target after an option is a target, as gb run takes them (part of #489)
