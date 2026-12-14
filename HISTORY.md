@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `aa3e16dd` (2026-12-13) packaging: the third-party licences and notices travel in the sdist, the wheel and both installs (issue #472)
 - `a0db5558` (2026-12-13) build: GB_WERROR is off outside ci, and the cmake install places libgb.a and the python package only when asked (issue #472)
 - `aedc33e9` (2026-12-13) build: a cmake cross build runs a gb_toolhash compiled for the build machine (issue #472)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
