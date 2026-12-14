@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 21:38 MST
 
 This page explains when the flow engine runs a task, what it compares
 to decide, and what `gb why` says for each reason, with real output
@@ -9,7 +9,9 @@ matters as much as what it does.
 
 ## When a task runs
 
-A task runs when either of two things is true, and not otherwise:
+A task runs when either of two things is true, and not otherwise,
+unless `gb run --force` asks for it again ("One target, a task
+again, and the commands" below):
 
 1. its key is not in the cache, or
 2. its key is in the cache, but the output the cache recorded under
@@ -652,6 +654,119 @@ working directory is put back and refused in one line, its output
 removed: the engine names its files relative to that directory, the
 run lock among them, and in a pool the directory is that of every
 task running beside it.
+
+## One target, a task again, and the commands
+
+`gb run` brings every task up to date. Targets, task names or output
+paths named after the verb or under `--targets` (as `gb clean` and
+`gb cancel` take them), limit it to those tasks and everything
+upstream of them. The rest of the flow is not looked at, so an input
+missing from a branch the targets do not need stops nothing, and a
+name no task has is refused at exit 2 before anything runs. In a
+directory of its own, with the tools on `PATH` as above:
+
+<!-- run -->
+```sh
+mkdir -p ~/gb-guide/rebuild-model/targets && cd ~/gb-guide/rebuild-model/targets
+gbspike n1=1000 n2=10 k1=300 | gbnoise seed=1 var=0.01 pack=y > raw.rsf
+```
+
+<!-- file: flow.py -->
+```python
+from gabbro import tools as T
+
+
+def build(f):
+    wind = f.run('wind.rsf', inputs=['raw.rsf'],
+                 pipeline=[T.window(n1=400, j1=2)])
+    f.run('smooth.rsf', inputs=[wind], pipeline=[T.smooth(rect1=3)])
+    f.run('env.rsf', inputs=[wind], pipeline=[T.envelope()])
+```
+
+<!-- run -->
+```sh
+gb run --jobs 2 smooth.rsf
+```
+
+<!-- expect -->
+```text
+local pool: 2 cpus (--jobs)
+2 task(s) ran, 0 up to date, 1 not needed by the targets
+```
+
+`--force` runs the targets named, or every task when none is named,
+again where they are up to date, as `gb clean --targets` and then
+`gb run` would; what they read runs only if it is out of date. The
+task runs under the key it had and its result is recorded as any run
+records it, so where its bytes come out the same the tasks that read
+it stay up to date. Nothing is removed before the task starts: a run
+refused before then leaves every output in place, and one that fails
+removes the output as any failed task does. There is no `-B`: make's
+`-B` remakes every prerequisite of a target as well, which `--force`
+does not.
+
+<!-- run -->
+```sh
+gb run --jobs 2 --force smooth.rsf
+gb plan
+```
+
+<!-- expect -->
+```text
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date, 1 not needed by the targets
+ok    wind
+ok    smooth
+run   env     this task has not run before
+1 of 3 task(s) would run
+```
+
+`--dry-run` runs nothing and takes no lock: it prints what `gb plan`
+prints, with the command of each task that would run under its line,
+and with targets or `--force` it lists what that run would do.
+`--verbose` prints each task's command as the task starts, beside a
+local run or an srun one; under sbatch the tasks start in their jobs,
+and `--verbose` is refused there. The command is the task's tool line
+as a shell takes it: each tool by its binary, the stages of a pipeline
+joined by `|` and the last one's output sent to the target by `>`. A
+python action runs inside `gb run`, and is named instead.
+
+<!-- run -->
+```sh
+gb run --dry-run --force smooth.rsf
+gb run --jobs 2 --verbose
+```
+
+<!-- output -->
+```text
+ok    wind
+run   smooth  it is up to date, and --force runs it again
+              /home/you/gabbro/build-make/gbsmooth rect1=3 wind.rsf pack=y > smooth.rsf
+1 of 2 task(s) would run, 1 not needed by the targets
+local pool: 2 cpus (--jobs)
+run   env     /home/you/gabbro/build-make/gbenvelope wind.rsf pack=y > env.rsf
+1 task(s) ran, 2 up to date
+```
+<!-- expect: run   smooth  it is up to date, and --force runs it again -->
+<!-- expect: gbsmooth rect1=3 wind.rsf pack=y > smooth.rsf -->
+<!-- expect: 1 of 2 task(s) would run, 1 not needed by the targets -->
+<!-- expect: gbenvelope wind.rsf pack=y > env.rsf -->
+<!-- expect: 1 task(s) ran, 2 up to date -->
+
+Typed by hand in the flow's directory, the command writes what the
+task writes:
+
+<!-- run -->
+```sh
+cp smooth.rsf kept.rsf
+gb run --dry-run --force smooth.rsf | grep gbsmooth > again.sh
+sh again.sh && cmp smooth.rsf kept.rsf && echo the same bytes
+```
+
+<!-- expect -->
+```text
+the same bytes
+```
 
 ## What the engine does not track
 

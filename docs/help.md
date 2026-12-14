@@ -1,6 +1,6 @@
 # Help, citing, and known limits
 
-Updated 2026-12-03 19:08 MST
+Updated 2026-12-13 21:38 MST
 
 Where to ask, where to report, how to cite, where to read what
 changed, and what gabbro does not do.
@@ -73,10 +73,6 @@ What gabbro does not do, on purpose:
   differently.
 - **The passive tools with a GPU backend are in a package of their
   own**, `gabbro-passive` (`docs/install.md`).
-- **`gb run` brings the whole flow up to date.** It takes no target
-  and has no flag that forces a task to run again: a task runs when
-  something it was made from has changed, and `gb why <target>` says
-  what.
 - **A C tool is a program, not a python function.** `gabbro.tools`
   builds the stages of a flow; it does not run a tool on an array in
   memory.

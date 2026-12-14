@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-06 14:58 MST
+Updated 2026-12-13 21:38 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -475,7 +475,7 @@ fit; what replaces it is a python API, not an SCons dialect
 | a build rule whose command is a pipe of two programs | `f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])` |
 | `scons` | `gb run` (`--jobs N` for `scons -jN`) |
 | a build run inside a batch script, or spread over the nodes of a cluster | `gb run --executor slurm` submits one job per task, each waiting on its producers, and exits; `gb run --executor srun` runs the tasks as steps of the allocation it is started in (`docs/tutorials/03-same-flow-on-slurm.md`, `docs/guide/resources-and-executors.md`) |
-| `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG) |
+| `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG), or `gb run --dry-run`, the same list with the command of each task that would run under its line |
 | guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
 | `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
 | nothing stops two `scons` runs in one directory | a second `gb run` on one flow is refused, naming the one that holds it (`.gabbro/run.lock`) |
@@ -485,10 +485,10 @@ fit; what replaces it is a python API, not an SCons dialect
 | one rule per shot, made in a loop | `f.map(...)`: one task per element, each with its own key and output, and one job array under SLURM (`docs/tutorials/03-same-flow-on-slurm.md`) |
 | a rule whose command is a python function of our own | `f.add(Task(..., tool='py', action=fn))` (`docs/guide/python-cookbook.md`) |
 | a rule with two targets | a task has one output. A second file is written through the parameter that names it (`gbconvert hdr=`, `gbwinselect keepout=`), and a later task that reads it lists it and the first task's output (`docs/guide/formats.md`, "The same read inside a flow") |
-| one target brought up to date and nothing else | no counterpart: `gb run` brings the whole flow up to date, and takes no target. `gb plan` says which tasks that is, and `gb why <target>` what one target waits for |
-| a rebuild forced whatever the signatures say | no flag: a task runs when something it was made from has changed. To make one output again, `gb clean --targets out.rsf` and then `gb run`, which runs that task and what depends on it |
+| one target brought up to date and nothing else | `gb run out.rsf` (or `gb run --targets out.rsf`): the task that makes it and everything upstream of it, and nothing else. `gb run --dry-run out.rsf` says which tasks that is, and `gb why out.rsf` what the target waits for |
+| a rebuild forced whatever the signatures say | `gb run --force out.rsf` runs that task again, as `gb clean --targets out.rsf` and then `gb run out.rsf` would, and what it reads only where that is out of date; `gb run --force` alone runs every task again. The task's result is recorded under the key it had, so where it comes out the same the tasks that read it stay up to date |
 | a parameter given on the command line of the build | no counterpart: the numbers are in the flow file, which the examples keep in one dictionary at its top. Editing one runs again exactly the tasks that use it, and `gb why` names it |
-| the commands printed as they run | `gb run` prints none. Every output's sidecar (`out.rsf.prov.json`) records each stage with every parameter, the header's history lines say the same, and `gb lineage out.rsf` walks back through them |
+| the commands printed as they run | `gb run --verbose` prints each task's command line as the task starts, and `gb run --dry-run` prints them without running; typed by hand, each writes what its task writes. After the run, every output's sidecar (`out.rsf.prov.json`) records each stage with every parameter, the header's history lines say the same, and `gb lineage out.rsf` walks back through them |
 | the message of a command that failed | the run stops with one line that names the task, the stage, and what the tool said; under SLURM each job's output is in `.gabbro/logs/<task>/` |
 | several plots composed into one figure, side by side or one over another | one python function drawing on matplotlib axes (`docs/guide/looking-at-data.md`); there are no movies |
 
