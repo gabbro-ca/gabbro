@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-13 21:32 MST
+Updated 2026-12-13 23:44 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -92,7 +92,21 @@ a template of another version fails loudly. The material and region
 rows that follow `NMATERIALS` and `NREGIONS` are replaced in place
 (`replace_block`): one tomography material, one region over the
 whole block. Every key the bridge sets is in `par_file()` and
-`mesh_par()`; `Settings.par` adds or overrides any other.
+`mesh_par()`; `Settings.par` adds or overrides any other. The
+templates are read and patched after the checks of sect. 4 and before
+any file is written, as in the survey mode (sect. 11.4): a template
+missing a key is refused with nothing written, and a folder that
+already held a deck keeps every byte.
+
+**Changed 2026-12-13 23:44 MST (issue #466).** The templates were
+patched as their files were written, after `tomography_model.xyz`
+and the interface files (and, for `Par_file`, after
+`Mesh_Par_file`): a `Mesh_Par_file` without `NEX_XI` or a `Par_file`
+without `NSTEP` was refused with those files written, a folder that
+looked half built, and over a deck of another model it replaced that
+deck's `tomography_model.xyz` under its `deck.json`. Each is now
+refused with the folder as it was. A deck that builds writes the
+same files as before, byte for byte.
 
 **Numbers.** A number keeps the decimals its file has always carried
 when they hold it, so a deck those decimals held is the same to the
