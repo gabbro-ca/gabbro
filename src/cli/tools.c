@@ -4919,12 +4919,13 @@ static const gb_param params_pickpanel[] = {
     { "vmax",   "float",  "the axis",
       "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
-      "where to write the panel value at every pick: float, the "
-      "curve's axes", NULL, "out" },
+      "where to write the panel value at every pick: the panel's "
+      "type, the curve's axes", NULL, "out" },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
-      "ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the "
-      "bins on the curve, a bin outside it left out; one panel only", NULL, "out" },
+      "ref= of pickdisp, ftan and eikonal: the panel's type, n1 = "
+      "2, n2 = the bins on the curve, a bin outside it left out; "
+      "one panel only", NULL, "out" },
     { "method", "enum",   "guided",
       "guided, the corridor-guided maximum; ridge, the "
       "continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A "
@@ -4971,7 +4972,7 @@ static const gb_param params_pickpanel[] = {
       "not an error; the curve's layout", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
-      "elsewhere; the curve's layout", NULL, "out" },
+      "elsewhere; float, the curve's layout", NULL, "out" },
 };
 static const char desc_pickpanel[] =
     "A dispersion curve from a panel, by one of two pickers. The input is\n"
@@ -5029,15 +5030,18 @@ static const char desc_pickpanel[] =
     "\n"
     "Neither picker claims optimality, and they have not been compared\n"
     "with each other (ADR 0055 note 1): read the curve against the panel\n"
-    "it came from. The whole input is held in memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "it came from. The whole input is held in memory. Float or\n"
+    "double data: a double panel is held and picked in double, and the\n"
+    "curve, qout=, refout= and hwout= are written as double, where a\n"
+    "float one gives float, as it always has; gapout=, a flag, is float\n"
+    "either way. Run dd first for anything else.\n";
 static const char *const usage_pickpanel[] = {
     "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [nfac=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
 };
 static const gb_input inputs_pickpanel[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_pickpanel[] = {

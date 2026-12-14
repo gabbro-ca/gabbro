@@ -1,6 +1,16 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-13 21:35 MST
+Updated 2026-12-13 23:41 MST
+
+**Changed 2026-12-13 23:41 MST (issue #471, decided on the maintainer's rules
+2026-12-13): `pickpanel` takes double.** Its panel may be float or
+double (sect. 3). A double panel is held and picked in double: the
+guided maximum compares double values, the ridge reads them as they
+are, and the curve, `qout=`, `refout=` and `hwout=` are written as
+double, so two velocities whose values differ only past float32's
+precision are told apart. `gapout=`, a flag, is float either way. A
+float panel is held as float and gives the same bytes as before;
+`docs/specs/panel-ridge-v1.md` D6 has the note for the ridge.
 
 **Change of 2026-12-13 21:35 MST, issue #69, ruled by the maintainer on
 2026-12-03: the slowness's direction is in the header.** `beamsteer`

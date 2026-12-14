@@ -2831,6 +2831,7 @@ def test_dd_complex(build, work):
         ('taper',      lambda x: [x],                               both, '',       '', iv),
         ('eventmask',  lambda x: [x],                               both, '',       '', iv),
         ('deburst',    lambda x: ['domain=time', x],                both, '',       '', iv),
+        ('pickpanel',  lambda x: [x],                               both, '',       '', iv),
         ('convolve',   lambda x: [x, fl],                           both, '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
         ('bandpass',   lambda x: ['flo=0.2', x],                    both, band,     band, iv),
@@ -15913,6 +15914,89 @@ def test_pickpanel_refout(build, work):
           c[2][-400:])
 
 
+## ---- pickpanel on a double panel --------------------------------------
+
+def test_pickpanel_double(build, work):
+    '''float64 in, float64 out (issue #471): a double panel is held and
+    picked in double, and its curve, qout=, refout= and hwout= are
+    double; gapout=, a flag, is float either way.'''
+    rng = np.random.default_rng(20261213)
+    nk, nv = 30, 120
+    o1, d1 = 0.5, 0.0625 + 1e-12                         # [Hz]
+    o2, d2 = 100.1, 2.3                                  # [m/s]
+    ## a ridge at velocity index 50 in every bin, strongest at bin 10, on
+    ## a background float32 cannot hold; at bin 20 a second peak two
+    ## samples faster is larger by 1e-12, which float32 cannot see
+    B = 0.01 * rng.random((nk, nv)) + 1e-9
+    B[:, 50] = 0.9 + 1e-3 * np.arange(nk) + 1e-9
+    B[10, 50] = 2.0 + 1e-9
+    B[20, 50] = 1.0
+    B[20, 52] = 1.0 + 1e-12
+    axes = [rsf.Axis(nk, d1, o1, 'Frequency', 'Hz'), rsf.Axis(nv, d2, o2, 'Velocity', 'm/s')]
+    pin8, pin4 = work / 'pp64_panel.rsf', work / 'pp32_panel.rsf'
+    write_double(pin8, B.T, axes)
+    write_input(pin4, B.T.astype('=f4'), axes)
+    ## o2 + iv d2 is one fused multiply-add where the compiler fuses it
+    ## (clang on arm64), so the picks are held to DTOL, not to the bit
+    iv = np.full(nk, 50)
+    iv[20] = 52
+    want = o2 + iv * d2                                  # [m/s]
+    outs = {k: work / f'pp64_{k}.rsf' for k in ('c', 'q', 'r')}
+    p = run(build, 'pickpanel', f'qout={outs["q"]}', f'refout={outs["r"]}', pin8,
+            out=outs['c'])
+    check('pickpanel on a double panel runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        c8, q8, r8 = (read_output(outs[k]) for k in ('c', 'q', 'r'))
+        check('pickpanel on a double panel writes the curve, qout= and refout= as native_double',
+              all(out_format(v) == 'native_double' for v in outs.values()),
+              str([out_format(v) for v in outs.values()]))
+        check(f'pickpanel on a double panel picks o2 + iv d2 in double to {DTOL:g}, the '
+              'peak float32 cannot see included',
+              c8.dtype == np.float64 and np.allclose(c8.reshape(-1), want, rtol=DTOL, atol=0),
+              f'{c8.reshape(-1)[18:23]} vs {want[18:23]}')
+        check('pickpanel qout= of a double panel is the panel at each pick, to the bit',
+              np.array_equal(q8.reshape(-1), B[np.arange(nk), iv]))
+        check('pickpanel refout= of a double panel is (k d1 + o1, the curve) in double, '
+              'to the bit',
+              np.array_equal(r8.reshape(-1, 2),
+                             np.column_stack([np.arange(nk) * d1 + o1, c8.reshape(-1)])),
+              f'{r8.reshape(-1, 2)[:2]}')
+    cur4 = work / 'pp32_c.rsf'
+    p = run(build, 'pickpanel', pin4, out=cur4)
+    check('pickpanel [control] a float panel keeps the first of the two peaks float32 makes '
+          'equal, and writes native_float',
+          p.returncode == 0 and out_format(cur4) == 'native_float' and
+          np.allclose(read_output(cur4).reshape(-1), o2 + np.full(nk, 50) * d2, rtol=1e-6, atol=0),
+          p.stderr)
+
+    ## method=ridge on a double panel against the reference in float64:
+    ## the same path, every value to rounding, hwout= double, gapout= float
+    P = dict(RG_DEF)
+    f, c, B4 = rg_panel(0, 0.02)
+    B8 = B4.astype('=f8') + 1e-9 * rng.random(B4.shape)
+    ref = rg_reference(B8, c, P)
+    pin = work / 'pp64_rg_panel.rsf'
+    write_double(pin, B8.T, [rsf.Axis(len(f), float(f[1] - f[0]), float(f[0]), None, None),
+                             rsf.Axis(len(c), float(c[1] - c[0]), float(c[0]), None, None)])
+    ro = {k: work / f'pp64_rg_{k}.rsf' for k in ('c', 'q', 'hw', 'gap')}
+    p = run(build, 'pickpanel', 'method=ridge', f'qout={ro["q"]}', f'hwout={ro["hw"]}',
+            f'gapout={ro["gap"]}', pin, out=ro['c'])
+    check('pickpanel method=ridge on a double panel runs and has a ridge',
+          p.returncode == 0 and ref is not None, p.stderr)
+    if p.returncode == 0 and ref is not None:
+        got = {k: read_output(v).ravel() for k, v in ro.items()}
+        check('pickpanel method=ridge on a double panel writes the curve, qout= and hwout= as '
+              'native_double, gapout= as native_float',
+              [out_format(ro[k]) for k in ('c', 'q', 'hw', 'gap')] ==
+              ['native_double'] * 3 + ['native_float'],
+              str([out_format(ro[k]) for k in ro]))
+        worst = {k: float(np.max(np.abs(got[k] - w) / np.maximum(np.abs(w), 1.0)))
+                 for k, w in (('c', ref['c']), ('q', ref['b']), ('hw', ref['hw']),
+                              ('gap', ref['gap']))}
+        check(f'pickpanel method=ridge on a double panel is the float64 reference to {DTOL:g}',
+              max(worst.values()) < DTOL, str(worst))
+
+
 ## ---- zerocross ------------------------------------------------------
 ## the zero-crossing candidates of the Kilauea chain (docs/specs/
 ## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
@@ -18432,6 +18516,7 @@ def main():
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)
         test_pickpanel_nfac(build, work)
+        test_pickpanel_double(build, work)
         test_zerocross(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)

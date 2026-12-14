@@ -38,6 +38,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -77,16 +78,32 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* sample i of the panel, held as float (f) or as double (d), the
+ * other NULL: a float widens exactly, so the comparisons are those of
+ * the float values. */
+static double pv(const float *f, const double *d, int64_t i)
+{
+    return d != NULL ? d[i] : (double)f[i];
+}
+
+/* a pick as it is held: the picks are double, and a float run's are
+ * rounded to float where the float path always rounded them, so they
+ * are written to the same bytes. */
+static double nar(int dbl, double v)
+{
+    return dbl ? v : (double)(float)v;
+}
+
 /* the index of the largest panel value at bin k among velocities
  * lo..hi; -1 when the range is empty */
-static int argmax_v(const float *panel, int nk, int k, int lo, int hi,
-                    float *val)
+static int argmax_v(const float *panel, const double *dpanel, int nk, int k,
+                    int lo, int hi, double *val)
 {
-    int   iv, best = -1;
-    float m = 0.0f;
+    int    iv, best = -1;
+    double m = 0.0;
 
     for (iv = lo; iv <= hi; iv++) {
-        float p = panel[(int64_t)iv * nk + k];
+        double p = pv(panel, dpanel, (int64_t)iv * nk + k);
 
         if (best < 0 || p > m) { m = p; best = iv; }
     }
@@ -99,17 +116,18 @@ static int argmax_v(const float *panel, int nk, int k, int lo, int hi,
  * the curve, is left out; the frequency of bin k is o1 + k d1, the
  * product rounded before the sum, as two statements keep it (clang
  * fuses a multiply-add within one). returns the count of pairs. */
-static int ref_pairs(const float *pick, int nk, double o1, double d1, float *pr)
+static int ref_pairs(const double *pick, int nk, double o1, double d1, int dbl,
+                     double *pr)
 {
     int k, n = 0;
 
     for (k = 0; k < nk; k++) {
         double f;
 
-        if (pick[k] == 0.0f) continue;
+        if (pick[k] == 0.0) continue;
         f  = (double)k * d1;
         f += o1;
-        pr[2 * n]     = (float)f;
+        pr[2 * n]     = nar(dbl, f);
         pr[2 * n + 1] = pick[k];
         n++;
     }
@@ -151,9 +169,10 @@ static int noise_floor(const gb_file *in, double nfac, double *cut)
 }
 
 /* walk from k0 in steps of dir, corridor around the previous pick */
-static void walk(const float *panel, int nk, int nv, double o2, double d2,
-                 int k0, int dir, double prev, double corr, double qcut,
-                 int blo, int bhi, float *pick, float *q)
+static void walk(const float *panel, const double *dpanel, int nk, int nv,
+                 double o2, double d2, int k0, int dir, double prev,
+                 double corr, double qcut, int blo, int bhi, int dbl,
+                 double *pick, double *q)
 {
     int k;
 
@@ -161,16 +180,16 @@ static void walk(const float *panel, int nk, int nv, double o2, double d2,
         double vlo = prev * (1.0 - corr), vhi = prev * (1.0 + corr);
         int    lo  = sat_int(ceil ((vlo - o2) / d2 - 1e-9));
         int    hi  = sat_int(floor((vhi - o2) / d2 + 1e-9));
-        float  val;
+        double val;
         int    iv;
 
         if (lo < blo) lo = blo;
         if (hi > bhi) hi = bhi;
         if (hi < lo) break;
-        iv = argmax_v(panel, nk, k, lo, hi, &val);
-        if (iv < 0 || (double)val < qcut) break;
+        iv = argmax_v(panel, dpanel, nk, k, lo, hi, &val);
+        if (iv < 0 || val < qcut) break;
         prev    = o2 + iv * d2;
-        pick[k] = (float)prev;
+        pick[k] = nar(dbl, prev);
         q[k]    = val;
     }
     (void)nv;
@@ -305,7 +324,8 @@ static void rg_grow(int nk, int nv, int mc, const int *ncand, const int *cand, c
  * -1 when memory runs out. */
 static int rg_ridge(const double *B, int nk, int nv, const double *cax, const double *lc,
                     int lo, int hi, const rg_par *p, const unsigned char *excl, int k0force,
-                    float *pick, float *q, float *hw, float *gap, unsigned char *okr)
+                    int dbl, double *pick, double *q, double *hw, float *gap,
+                    unsigned char *okr)
 {
     int           *ncand = NULL, *cand = NULL, *path = NULL, *bk = NULL, *bs = NULL;
     double        *bn = NULL, *thr = NULL, *tmp = NULL, *S = NULL;
@@ -415,9 +435,9 @@ static int rg_ridge(const double *B, int nk, int nv, const double *cax, const do
             }
             gap[k] = 1.0f;
         }
-        pick[k] = (float)c;
-        q[k]    = (float)row[iv];
-        hw[k]   = (float)rg_half_width(row, nv, iv, cax);
+        pick[k] = nar(dbl, c);
+        q[k]    = nar(dbl, row[iv]);
+        hw[k]   = nar(dbl, rg_half_width(row, nv, iv, cax));
     }
     rc = 1;
 out:
@@ -435,10 +455,12 @@ int gb_tool_pickpanel(int argc, char **argv)
     gb_file    *qf    = NULL;
     gb_file    *rf    = NULL;
     float      *data  = NULL;
-    float      *pick  = NULL;
-    float      *qual  = NULL;
-    float      *pairs = NULL;
-    float      *hwv   = NULL, *gapv = NULL, *scr = NULL;
+    double     *ddat  = NULL;       /* a double input's panels */
+    double     *pick  = NULL;
+    double     *qual  = NULL;
+    double     *pairs = NULL;
+    double     *hwv   = NULL, *dscr = NULL;
+    float      *gapv  = NULL, *scr = NULL;
     double     *bd    = NULL, *cax = NULL, *lc = NULL;
     unsigned char *okr = NULL;
     gb_file    *side[2] = { NULL, NULL };
@@ -446,7 +468,7 @@ int gb_tool_pickpanel(int argc, char **argv)
     gb_axis     ax1, ax2;
     rg_par      rp;
     double      corr, qmin, nfac, nfloor = 0.0, f0, vmin, vmax;
-    int         nd, nk, nv, blo, bhi, npan, pn, ax, ridge, which = 1, nnone = 0, q;
+    int         nd, nk, nv, blo, bhi, npan, pn, ax, ridge, which = 1, nnone = 0, q, dbl;
     int64_t     total;
     ssize_t     got;
     int         rc = 0;
@@ -574,12 +596,14 @@ int gb_tool_pickpanel(int argc, char **argv)
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = gb_refuse_type("pickpanel", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("pickpanel", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    /* a double panel is held and picked in double, and its curves
+     * written as double; a float one is held as float, as it always
+     * was */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     nd = gb_ndim(in);
     if (nd < 2 || gb_axis_get(in, 2).n < 2) {
         rc = fail_msg("a panel needs phase velocity on axis 2");
@@ -620,7 +644,8 @@ int gb_tool_pickpanel(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to pick from");
         goto done;
     }
@@ -636,15 +661,18 @@ int gb_tool_pickpanel(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    data  = malloc((size_t)total * sizeof *data);
+    if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
+    else     data = malloc((size_t)total * sizeof *data);
     pick  = calloc((size_t)nk * (size_t)npan, sizeof *pick);
     qual  = calloc((size_t)nk * (size_t)npan, sizeof *qual);
     if (rpath != NULL) pairs = malloc(2 * (size_t)nk * sizeof *pairs);
-    if (data == NULL || pick == NULL || qual == NULL || (rpath != NULL && pairs == NULL)) {
+    if ((data == NULL && ddat == NULL) || pick == NULL || qual == NULL ||
+        (rpath != NULL && pairs == NULL)) {
         rc = fail_msg("out of memory");
         goto done;
     }
-    got = gb_read_floats(in, data, (size_t)total, &e);
+    got = dbl ? gb_read_reals(in, ddat, (size_t)total, &e)
+              : gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("pickpanel", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
@@ -657,11 +685,12 @@ int gb_tool_pickpanel(int argc, char **argv)
         cax  = malloc((size_t)nv * sizeof *cax);
         lc   = malloc((size_t)nv * sizeof *lc);
         okr  = malloc(2 * (size_t)nk);
-        scr  = malloc(4 * (size_t)nk * sizeof *scr);
+        scr  = malloc((size_t)nk * sizeof *scr);
+        dscr = malloc(3 * (size_t)nk * sizeof *dscr);
         hwv  = calloc((size_t)nk * (size_t)npan, sizeof *hwv);
         gapv = calloc((size_t)nk * (size_t)npan, sizeof *gapv);
         if (bd == NULL || cax == NULL || lc == NULL || okr == NULL || scr == NULL ||
-            hwv == NULL || gapv == NULL) {
+            dscr == NULL || hwv == NULL || gapv == NULL) {
             rc = fail_msg("out of memory");
             goto done;
         }
@@ -674,19 +703,21 @@ int gb_tool_pickpanel(int argc, char **argv)
     }
 
     for (pn = 0; pn < npan; pn++) {
-        const float *panel = data + (int64_t)pn * nk * nv;
-        float       *pk    = pick + (int64_t)pn * nk;
-        float       *qq    = qual + (int64_t)pn * nk;
-        float        gmax  = 0.0f, val;
-        int          k, kg = 0, k0, iv;
-        double       qcut, prev;
+        const float  *panel  = dbl ? NULL : data + (int64_t)pn * nk * nv;
+        const double *dpanel = dbl ? ddat + (int64_t)pn * nk * nv : NULL;
+        double       *pk     = pick + (int64_t)pn * nk;
+        double       *qq     = qual + (int64_t)pn * nk;
+        double        gmax   = 0.0, val;
+        int           k, kg = 0, k0, iv;
+        double        qcut, prev;
 
         if (ridge) {
             int k0f = -1, r;
 
             for (k = 0; k < nk; k++)
                 for (iv = 0; iv < nv; iv++)
-                    bd[(size_t)k * (size_t)nv + (size_t)iv] = panel[(int64_t)iv * nk + k];
+                    bd[(size_t)k * (size_t)nv + (size_t)iv] = pv(panel, dpanel,
+                                                                 (int64_t)iv * nk + k);
             if (gbcli_has(&a, "f0")) {
                 f0 = gbcli_float(&a, "f0", 0.0);
                 if (need_finite("f0", f0)) {
@@ -698,14 +729,15 @@ int gb_tool_pickpanel(int argc, char **argv)
                 if (k0f > nk - 1) k0f = nk - 1;
             }
             if (which == 1) {
-                r = rg_ridge(bd, nk, nv, cax, lc, blo, bhi, &rp, NULL, k0f, pk, qq,
+                r = rg_ridge(bd, nk, nv, cax, lc, blo, bhi, &rp, NULL, k0f, dbl, pk, qq,
                              hwv + (int64_t)pn * nk, gapv + (int64_t)pn * nk, okr);
             } else {
-                memset(scr, 0, 4 * (size_t)nk * sizeof *scr);
-                r = rg_ridge(bd, nk, nv, cax, lc, blo, bhi, &rp, NULL, k0f, scr, scr + nk,
-                             scr + 2 * nk, scr + 3 * nk, okr);
+                memset(dscr, 0, 3 * (size_t)nk * sizeof *dscr);
+                memset(scr, 0, (size_t)nk * sizeof *scr);
+                r = rg_ridge(bd, nk, nv, cax, lc, blo, bhi, &rp, NULL, k0f, dbl, dscr,
+                             dscr + nk, dscr + 2 * nk, scr, okr);
                 if (r > 0)
-                    r = rg_ridge(bd, nk, nv, cax, lc, blo, bhi, &rp, okr, -1, pk, qq,
+                    r = rg_ridge(bd, nk, nv, cax, lc, blo, bhi, &rp, okr, -1, dbl, pk, qq,
                                  hwv + (int64_t)pn * nk, gapv + (int64_t)pn * nk, okr + nk);
             }
             if (r < 0) { rc = fail_msg("out of memory"); goto done; }
@@ -714,12 +746,12 @@ int gb_tool_pickpanel(int argc, char **argv)
         }
 
         for (k = 0; k < nk; k++) {
-            int best = argmax_v(panel, nk, k, blo, bhi, &val);
+            int best = argmax_v(panel, dpanel, nk, k, blo, bhi, &val);
 
             if (best >= 0 && (k == 0 || val > gmax)) { gmax = val; kg = k; }
         }
         /* the larger of the two floors ends the curve */
-        qcut = qmin * (double)gmax;
+        qcut = qmin * gmax;
         if (nfloor > qcut) qcut = nfloor;
         if (gbcli_has(&a, "f0")) {
             f0 = gbcli_float(&a, "f0", 0.0);
@@ -733,15 +765,15 @@ int gb_tool_pickpanel(int argc, char **argv)
         } else {
             k0 = kg;
         }
-        iv = argmax_v(panel, nk, k0, blo, bhi, &val);
-        if (iv < 0 || (double)val < qcut) continue;
+        iv = argmax_v(panel, dpanel, nk, k0, blo, bhi, &val);
+        if (iv < 0 || val < qcut) continue;
         prev   = ax2.o + iv * ax2.d;
-        pk[k0] = (float)prev;
+        pk[k0] = nar(dbl, prev);
         qq[k0] = val;
-        walk(panel, nk, nv, ax2.o, ax2.d, k0, +1, prev, corr, qcut,
-             blo, bhi, pk, qq);
-        walk(panel, nk, nv, ax2.o, ax2.d, k0, -1, prev, corr, qcut,
-             blo, bhi, pk, qq);
+        walk(panel, dpanel, nk, nv, ax2.o, ax2.d, k0, +1, prev, corr, qcut,
+             blo, bhi, dbl, pk, qq);
+        walk(panel, dpanel, nk, nv, ax2.o, ax2.d, k0, -1, prev, corr, qcut,
+             blo, bhi, dbl, pk, qq);
     }
 
     out = gbcli_open_output(&a, 1, &e);
@@ -766,7 +798,7 @@ int gb_tool_pickpanel(int argc, char **argv)
             goto done;
         }
     }
-    if (gb_write_floats(out, pick, (size_t)nk * (size_t)npan, &e) < 0) {
+    if (gb_write_reals(out, pick, (size_t)nk * (size_t)npan, &e) < 0) {
         rc = gbcli_fail("pickpanel", &e);
         goto done;
     }
@@ -775,7 +807,7 @@ int gb_tool_pickpanel(int argc, char **argv)
         if (qf == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
         if (gbcli_stamp(qf, gb_tool_find("pickpanel"), &a, 1, &e) != 0 ||
             gb_copy_meta(out, qf, &e) != 0 ||
-            gb_write_floats(qf, qual, (size_t)nk * (size_t)npan, &e) < 0) {
+            gb_write_reals(qf, qual, (size_t)nk * (size_t)npan, &e) < 0) {
             rc = gbcli_fail("pickpanel", &e);
             goto done;
         }
@@ -784,15 +816,18 @@ int gb_tool_pickpanel(int argc, char **argv)
         if (spath[q] == NULL) continue;
         side[q] = gb_open_write(spath[q], &e);
         if (side[q] == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
+        /* gapout=, a flag, is float either way */
         if (gbcli_stamp(side[q], gb_tool_find("pickpanel"), &a, 1, &e) != 0 ||
             gb_copy_meta(out, side[q], &e) != 0 ||
-            gb_write_floats(side[q], q == 0 ? hwv : gapv, (size_t)nk * (size_t)npan, &e) < 0) {
+            (q == 1 && dbl && gb_format_set(side[q], GB_NATIVE_FLOAT, &e) != 0) ||
+            (q == 0 ? gb_write_reals(side[q], hwv, (size_t)nk * (size_t)npan, &e)
+                    : gb_write_floats(side[q], gapv, (size_t)nk * (size_t)npan, &e)) < 0) {
             rc = gbcli_fail("pickpanel", &e);
             goto done;
         }
     }
     if (rpath != NULL) {
-        int     npr = ref_pairs(pick, nk, ax1.o, ax1.d, pairs);
+        int     npr = ref_pairs(pick, nk, ax1.o, ax1.d, dbl, pairs);
         gb_axis pa, pb;
 
         pa.n = 2;   pa.d = 1.0; pa.o = 0.0; pa.label = NULL; pa.unit = NULL;
@@ -802,7 +837,7 @@ int gb_tool_pickpanel(int argc, char **argv)
         if (gbcli_stamp(rf, gb_tool_find("pickpanel"), &a, 1, &e) != 0 ||
             gb_format_set(rf, gb_format_get(in), &e) != 0 ||
             gb_axis_set(rf, 1, pa, &e) != 0 || gb_axis_set(rf, 2, pb, &e) != 0 ||
-            gb_write_floats(rf, pairs, 2 * (size_t)npr, &e) < 0) {
+            gb_write_reals(rf, pairs, 2 * (size_t)npr, &e) < 0) {
             rc = gbcli_fail("pickpanel", &e);
             goto done;
         }
@@ -816,7 +851,8 @@ done:
     free(pick);
     free(qual);
     free(pairs);
-    free(hwv); free(gapv); free(scr); free(bd); free(cax); free(lc); free(okr);
+    free(ddat);
+    free(hwv); free(gapv); free(scr); free(dscr); free(bd); free(cax); free(lc); free(okr);
     gb_close(in, &e);
     if (rc != 0) {
         gb_discard(out); gb_discard(qf); gb_discard(side[0]); gb_discard(side[1]);
