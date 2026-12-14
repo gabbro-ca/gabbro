@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)
 - `3bd484ce` (2026-12-14) check_docs: the named list's comments and hint name the tool schema under docs/specs, not its file, as check_hardcoded_name asks (issue #306)
 - `739e2a77` (2026-12-14) Merge branch 'float64-5' into int-batch2-2026-12-14
 - `39fdb5fa` (2026-12-14) Merge branch 'shape-480-485' into int-batch2-2026-12-14
