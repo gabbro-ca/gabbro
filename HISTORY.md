@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `172118dc` (2026-12-13) Merge remote-tracking branch 'origin/main' into history-455
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
 - `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
 - `fed8e2c4` (2026-12-12) tests, examples: the smooth watchdog's report kept off the smoke suite's stderr; the quarry blast README under 80 columns (#455)
