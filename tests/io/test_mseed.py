@@ -410,6 +410,10 @@ def joins(tmp):
         check(len(got) == 1 and got[0].stray is None and rc == 0
               and 'stray from the grid of its first sample ' + line in err,
               f'drift of {nrec} records: rc={rc} {err!r}')
+        ## a drift that rounds to one sample reads "1 sample" (issue #489)
+        if nrec == 6:
+            check('(1 sample), each record within half a sample' in err,
+                  f'drift of one sample: {err!r}')
 
     ## records out of order are put in time order
     f = tmp / 'order.mseed'

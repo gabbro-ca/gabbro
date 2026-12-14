@@ -19035,6 +19035,20 @@ def test_stalta(build, work):
     check('stalta T9 coin=1 reads "1 station or more"',
           p.returncode == 0 and '1 event of 1 station or more within win=0.3' in p.stderr, p.stderr)
 
+    ## T10 (issue #489): one trace and one trigger read "1 trace" and "1
+    ## trigger" in the summary line, its count of the triggers in the
+    ## events too; two traces read "2 traces"
+    src10 = work / 'pk_t10.rsf'
+    write_input(src10, x9[:1].astype('=f4'), pk_axes(100, 0.1, 1))
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src10, out=work / 'pk_t10_ev.rsf')
+    check('stalta T10 one trace and one trigger read in the singular',
+          p.returncode == 0 and re.fullmatch(r'stalta: 1 trace, 1 trigger, 1 event of 1 station or more within '
+                                             r'win=0\.3 \(1 trigger in them\), \d+\.\d s\n', p.stderr) is not None,
+          p.stderr)
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src9, out=work / 'pk_t10_ev.rsf')
+    check('stalta T10 [control] two traces read "2 traces"',
+          p.returncode == 0 and p.stderr.startswith('stalta: 2 traces, '), p.stderr)
+
 
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)
