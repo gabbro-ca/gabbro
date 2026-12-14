@@ -131,6 +131,18 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3bd484ce` (2026-12-14) check_docs: the named list's comments and hint name the tool schema under docs/specs, not its file, as check_hardcoded_name asks (issue #306)
+- `739e2a77` (2026-12-14) Merge branch 'float64-5' into int-batch2-2026-12-14
+- `39fdb5fa` (2026-12-14) Merge branch 'shape-480-485' into int-batch2-2026-12-14
+- `28e50094` (2026-12-14) Merge branch 'bridges-464-467' into int-batch2-2026-12-14
+- `9103b460` (2026-12-14) Merge branch 'dips-474-479' into int-batch2-2026-12-14
+- `0f840671` (2026-12-14) Merge branch 'picker-mseed-followups' into int-batch2-2026-12-14
+- `4b7c3fb9` (2026-12-14) Merge branch 'location-469-470' into int-batch2-2026-12-14
+- `3b4439a1` (2026-12-14) check_docs: a parameter one call reads and another writes keeps its row, from a named list (issue #306)
+- `79e70c27` (2026-12-14) Merge branch 'docs-rows-nmo-sign' into int-batch2-2026-12-14
+- `014ac40c` (2026-12-14) Merge branch 'flow-followups-1213' into int-batch2-2026-12-14
+- `8064f4d3` (2026-12-14) Merge branch 'packaging-472' into int-batch2-2026-12-14
+- `c0dc3392` (2026-12-14) Merge branch 'l7-parity-468' into int-batch2-2026-12-14
 - `6be2370e` (2026-12-14) zerocross: a double volume is read as float, as dd type=float narrows it, and one line on stderr says so (closes #471)
 - `b026e633` (2026-12-14) interleave: row names that would repeat along axis 1 are dropped with one line, since a row is picked by its name (issue #483)
 - `6facc9c3` (2026-12-14) specfem2d: a Settings.factor given as a flag, python's or numpy's True or False, is refused in one sentence naming it, before any file is written (after issue #467)
