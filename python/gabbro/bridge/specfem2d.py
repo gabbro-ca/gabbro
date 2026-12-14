@@ -198,7 +198,8 @@ class Settings:
                                (default the model's last depth)
         factor        (str)  : the source amplitude, a Fortran literal
                                (default 1.d9 for the Ricker, 1.d0
-                               for wav=); one not finite is refused
+                               for wav=); one not finite is refused,
+                               and zero is zero, with a warning
         courant       (float): the Courant number the step is set by
         resolution    (bool) : refuse past the refusal limits; False
                                reports them as warnings and builds
@@ -256,6 +257,15 @@ def _spelled(v):
         except ValueError:
             pass
     return v
+
+
+def _amplitude(v):
+    '''a value as the solver reads it, a Fortran literal (1.d9) or a
+    number, as a float; None when it reads as neither.'''
+    try:
+        return fortran_float(v) if isinstance(v, str) else float(v)
+    except (TypeError, ValueError):
+        return None
 
 
 def _read_numbers(settings):
@@ -356,14 +366,10 @@ def _check_settings(settings):
     ## factor is written into SOURCE as given: one that reads as a
     ## number, a Fortran literal or a float, and is not finite is
     ## refused (#467); text that reads as no number is written as before
-    if s.factor is not None:
-        try:
-            amp = fortran_float(s.factor) if isinstance(s.factor, str) else float(s.factor)
-        except (TypeError, ValueError):
-            amp = 0.0
-        if not math.isfinite(amp):
-            raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be '
-                                 f'finite (a Fortran literal such as 1.d9, written into SOURCE)')
+    amp = None if s.factor is None else _amplitude(s.factor)
+    if amp is not None and not math.isfinite(amp):
+        raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be '
+                             f'finite (a Fortran literal such as 1.d9, written into SOURCE)')
     if s.rows is not None and not all(whole(_number(r)) for r in s.rows):
         raise Specfem2dError(f'Settings.rows = {list(s.rows)}: every entry must be a '
                              f'whole number of element rows')
@@ -1486,7 +1492,13 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     xs, zs = float(src_xz[0]), float(src_xz[1])
     if not (xmin <= xs <= xmax and 0 <= zs <= zbot):
         raise Specfem2dError(f'the source ({xs:g}, {zs:g}) lies outside the box')
-    factor = s.factor or (FACTOR_RICKER if wavelet is None else FACTOR_WAV)
+    ## a factor of zero is zero, not the default, and says so (#467);
+    ## None or blank text is not given
+    given  = s.factor is not None and not (isinstance(s.factor, str) and not s.factor.strip())
+    factor = s.factor if given else (FACTOR_RICKER if wavelet is None else FACTOR_WAV)
+    if given and _amplitude(factor) == 0:
+        log(f'warning, factor: Settings.factor = {factor}: the source then has zero amplitude, '
+            f'and every seismogram is zero')
     spatch = {'xs': '%.6f' % xs, 'zs': '%.6f' % (ztop - zs), 'f0': '%.6f' % fpeak,
               'factor': str(factor), 'source_type': '1'}
     if wavelet is None:

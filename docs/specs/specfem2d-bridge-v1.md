@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-13 23:41 MST
+Updated 2026-12-13 23:56 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -319,6 +319,20 @@ tested: a NaN, as a float or as the text `nan`, built and wrote
 finite is refused as above, naming it, before any file is written.
 A finite one, and text that reads as no number, are written as
 before.
+
+A `factor` not given (`None`, or blank text) takes the default of
+sect. 3 ($10^9$ for the solver's Ricker, 1 for `wav`); any other is
+written into `SOURCE` as given, zero among them, and a `factor` that
+reads as zero (`0`, `0.0`, `0.d0`) warns in one line on stderr that
+the source then has zero amplitude, so every seismogram is zero.
+
+**Changed 2026-12-13 23:56 MST (after issue #467, decided on the
+maintainer's rules 2026-12-13).** A `factor` of zero given as a
+number (`0`, `0.0`) was taken as not given and replaced by the
+default, $10^9$ for the solver's Ricker, without a word. It is now
+written as zero, with the warning; a zero given as a literal
+(`0.d0`), always written as zero, now warns too. A deck given any
+other `factor`, or none, is unchanged.
 
 **Changed 2026-12-12 07:41 MST (issue #461, ruled by the maintainer
 2026-12-12).** Three NaNs still built: `pml_elems` without a C-PML,

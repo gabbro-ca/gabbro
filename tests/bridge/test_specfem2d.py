@@ -674,6 +674,25 @@ def test_settings(tmp, base):
         got = [ln.split('=', 1)[1].split('#', 1)[0].strip()
                for ln in open(d / out / 'DATA' / 'SOURCE') if ln.split('=', 1)[0].strip() == 'factor']
         check(got == [text], f'[control] factor = {v!r} written as {got}')
+    ## a factor of zero was taken as not given and replaced by the
+    ## default without a word: it is written as zero, with one warning
+    ## line, as a number or a literal; None or blank text is not given
+    ## and builds the default's deck without the warning (after #467)
+    for i, (v, text) in enumerate(((0, '0'), (0.0, '0.0'), (np.float64(-0.0), '-0.0'),
+                                   ('0.d0', '0.d0'), (None, '1.d9'), ('', '1.d9'))):
+        log = Log()
+        deck_of(d, out=f'fac0_{i}', sett=settings(factor=v), log=log)
+        got  = [ln.split('=', 1)[1].split('#', 1)[0].strip()
+                for ln in open(d / f'fac0_{i}' / 'DATA' / 'SOURCE')
+                if ln.split('=', 1)[0].strip() == 'factor']
+        warn = [ln for ln in log.lines if 'zero amplitude' in ln]
+        zero = text != '1.d9'
+        check(got == [text] and len(warn) == int(zero)
+              and all(ln.startswith('warning, factor: Settings.factor = ') for ln in warn),
+              f'factor = {v!r} written as {got}, warned {warn}')
+        if not zero:
+            check(data_files(d / f'fac0_{i}') == data_files(base / 'deck'),
+                  f'[control] factor = {v!r} built another deck than the default')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
