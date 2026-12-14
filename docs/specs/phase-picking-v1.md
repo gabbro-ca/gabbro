@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 21:38 MST
+Updated 2026-12-13 21:57 MST
 
 Status: proposed 2026-12-13, issue #403. The maintainer ruled on
 2026-12-13 that steps 1 and 2 of the issue's plan are built now:
@@ -33,7 +33,8 @@ A chain from a continuous record to locations:
 
 ```
 gbbandpass flo=2 fhi=15 < rec.rsf > band.rsf
-gbstalta sta=0.5 lta=10 on=4 off=1.5 coin=6 win=3 trigout=trig.rsf band.rsf events.rsf
+gbstalta sta=0.5 lta=10 on=4 off=1.5 coin=6 win=3 trigout=trig.rsf \
+    band.rsf events.rsf
 gbpickphase trig=trig.rsf eventsout=ev.rsf band.rsf picks.rsf
 gbhypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf
 ```
