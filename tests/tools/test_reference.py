@@ -98,6 +98,26 @@ def run(build, tool, *args, out=None):
     return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
 
 
+@contextlib.contextmanager
+def pool_cpus(n):
+    '''the cpus a python tool's worker pool is given, n, in both the
+    variables it reads (GB_CPUS first, then OMP_NUM_THREADS), so a
+    GB_CPUS of the caller's shell does not choose the count (issue
+    #489); both put back after.'''
+    names = ('GB_CPUS', 'OMP_NUM_THREADS')
+    keep  = {v: os.environ.get(v) for v in names}
+    try:
+        for v in names:
+            os.environ[v] = str(n)
+        yield
+    finally:
+        for v in names:
+            if keep[v] is None:
+                os.environ.pop(v, None)
+            else:
+                os.environ[v] = keep[v]
+
+
 def write_input(path, arr, axes):
     with rsf.create(path, axes=axes, data_format='native_float') as w:
         w.array[:] = arr
@@ -10988,26 +11008,19 @@ def test_raytomo_pool(build, work):
     c    = 1500.0 + 40.0 * rng.standard_normal((len(xa), nf))
     cp, pp = rt_write(work, 'pool', xa, ya, xb, yb, c, fo=0.5, fd=0.5)
     outs = {}
-    keep = os.environ.get('OMP_NUM_THREADS')
-    try:
-        for n in ('1', '3'):
-            os.environ['OMP_NUM_THREADS'] = n
+    for n in ('1', '3'):
+        with pool_cpus(n):
             o = {k: work / f'rt_pool{n}_{k}.rsf' for k in ('map', 'hits', 'eps', 'res')}
             p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
                     f'dy={dy}', f'ox={ox}', f'oy={oy}', 'neps=5', f'hitsout={o["hits"]}',
                     f'epsout={o["eps"]}', f'resout={o["res"]}', cp, out=o['map'])
-            check(f'raytomo pool runs on {n} cpus', p.returncode == 0, p.stderr)
-            outs[n] = o
-        os.environ['OMP_NUM_THREADS'] = '1'
-        cap = work / 'rt_pool_cap.rsf'
-        pc  = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
-                  f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=1e3',
-                  'niter=1', cp, out=cap)
-    finally:
-        if keep is None:
-            os.environ.pop('OMP_NUM_THREADS', None)
-        else:
-            os.environ['OMP_NUM_THREADS'] = keep
+        check(f'raytomo pool runs on {n} cpus', p.returncode == 0, p.stderr)
+        outs[n] = o
+    cap = work / 'rt_pool_cap.rsf'
+    with pool_cpus(1):
+        pc = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
+                 f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=1e3',
+                 'niter=1', cp, out=cap)
     if all(outs[n]['map'].exists() for n in outs):
         same = all(np.array_equal(read_output(outs['1'][k]), read_output(outs['3'][k]))
                    for k in ('map', 'hits', 'eps', 'res'))
@@ -17765,21 +17778,14 @@ def test_jointvs(build, work):
     tp4 = work / 'jv_table4.rsf'
     write_input(tp4, ntab.astype('=f8'), [rsf.Axis(7, 1, 0, 'field', None), rsf.Axis(len(ntab), 1, 0, 'row', None)])
     outs = {}
-    keep = os.environ.get('OMP_NUM_THREADS')
-    try:
-        for n in ('1', '2'):
-            os.environ['OMP_NUM_THREADS'] = n
-            o = work / f'jv_vol{n}.rsf'
+    for n in ('1', '2'):
+        o = work / f'jv_vol{n}.rsf'
+        with pool_cpus(n):
             pr = run(build, 'jointvs', f'start={sp}', f'cells={cp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0',
                      'betalat=1', 'betaver=0.001', 'alphak=100', 'niter=20', 'fewin=2', 'ne=48', 'nprobe=0',
                      'quiet=y', 'tolcost=0', 'mindisp=2', tp4, out=o)
-            check(f'jointvs J4 runs on {n} cpus', pr.returncode == 0, pr.stderr)
-            outs[n] = o
-    finally:
-        if keep is None:
-            os.environ.pop('OMP_NUM_THREADS', None)
-        else:
-            os.environ['OMP_NUM_THREADS'] = keep
+        check(f'jointvs J4 runs on {n} cpus', pr.returncode == 0, pr.stderr)
+        outs[n] = o
     if all(o.exists() for o in outs.values()):
         a1, a2 = read_output(outs['1']), read_output(outs['2'])
         h = rsf.RsfFile(outs['1'])
