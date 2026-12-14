@@ -551,6 +551,22 @@ def test_settings(tmp, base):
                              "Settings.par['f0_attenuation'] = nan: ")):
         refused(lambda sett=sett, out=out: deck_of(d, out=out, sett=sett), f'{out}', name)
         check(not (d / out).exists(), f'{out} wrote a deck')
+    ## a value of par given as text that spells a number not finite (nan,
+    ## inf, -inf in any case, a Fortran literal past a double) went into
+    ## Par_file as that text, and so did a float infinity: each is refused
+    ## as a float NaN is, naming the key (after #461)
+    info = 'NTSTEP_BETWEEN_OUTPUT_INFO'
+    for i, v in enumerate(('nan', 'NaN', ' NAN ', 'inf', '-inf', 'Infinity', '1.d999', inf, -inf)):
+        refused(lambda v=v, i=i: deck_of(d, out=f'parx{i}', sett=settings(par={info: v})),
+                f'Settings.par value {v!r}', f"Settings.par['{info}'] = {v}: ",
+                'would be written into Par_file')
+        check(not (d / f'parx{i}').exists(), f'Settings.par value {v!r} wrote a deck')
+    ## the controls: a finite number as text and text that reads as no
+    ## number are written as given
+    deck_of(d, out='par_ok', sett=settings(par={info: '500', 'output_color_image': '.true.'}))
+    got = sf.read_par(d / 'par_ok' / 'DATA' / 'Par_file')
+    check(got[info] == '500' and got['output_color_image'] == '.true.',
+          f'[control] par written as {got[info]}, {got["output_color_image"]}')
     ## the control: an infinite seismos_every builds, one write at the end
     deck_of(d, out='seis_inf', sett=settings(seismos_every=inf))
     ## a whole float pml_elems builds and is written as an integer (it

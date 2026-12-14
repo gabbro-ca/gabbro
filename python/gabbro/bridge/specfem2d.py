@@ -306,9 +306,10 @@ def _check_settings(settings):
     Beside pad_sem, which sets the box, pad is not read, so it only
     has to be finite (deck.json records it). A NaN is refused even
     where it is not read (pml_elems without a C-PML) and in
-    seismos_every, where it acted as an infinity, and a NaN in par,
-    which went into Par_file as the text nan; so is a factor that is
-    not finite, which went into SOURCE the same way (#467).
+    seismos_every, where it acted as an infinity, and a value of par
+    that is not finite, a float or text (nan, inf, -inf), which went
+    into Par_file as that text; so is a factor that is not finite,
+    which went into SOURCE the same way (#467).
     '''
     s   = settings
     fin = math.isfinite
@@ -375,9 +376,14 @@ def _check_settings(settings):
                                  f'value is not read')
         if not unread.get(name) and not ok(_number(v)):
             raise Specfem2dError(f'Settings.{name} = {v}: {must}')
+    ## a value of par is written into Par_file as given: one that reads
+    ## as a number not finite, a float or text (nan, inf, -inf in any
+    ## case, a Fortran literal past a double), is refused (#461)
     for k, v in s.par.items():
-        if isnan(v):
-            raise Specfem2dError(f'Settings.par[{k!r}] = {v}: a NaN would be written into '
+        x = _amplitude(v)
+        if x is not None and not math.isfinite(x):
+            what = 'a NaN' if math.isnan(x) else 'an infinity'
+            raise Specfem2dError(f'Settings.par[{k!r}] = {v}: {what} would be written into '
                                  f'Par_file')
     ## factor is written into SOURCE as given: one that reads as a
     ## number, a Fortran literal or a float, and is not finite is

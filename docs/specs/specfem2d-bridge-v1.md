@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-13 23:59 MST
+Updated 2026-12-14 00:02 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -281,7 +281,10 @@ which sets the box, `pad` is not read and only has to be finite);
 not a whole number, and `pml_elems` negative; `nt` not a whole
 number; `seismos_every` a NaN or not a whole number (an infinite one
 writes once, at the end); a NaN in `pml_elems` even without a C-PML,
-where it is not read, or in a value of `par`; a `factor` that reads
+where it is not read; a value of `par` that reads as a number and is
+not finite, a float or text (`nan`, `inf`, `-inf` in any case, a
+Fortran literal past a double), since it is written into `Par_file`
+as given; a `factor` that reads
 as a number, a float or a Fortran literal, and is not finite (`nan`,
 `inf`, `1.d999`), since it is written into `SOURCE` as given; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
 `aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
@@ -297,7 +300,8 @@ bridge: the deck is the deck of the number, and `deck.json` records
 the number. Text that spells no number is refused as above, naming
 it, and text that spells a NaN is refused as a NaN. `factor`,
 `title` and the values of `par` are text by design and are written as
-given, but for a `factor` that is not finite, refused as above. A
+given, but for a `factor` or a value of `par` that is not finite,
+refused as above. A
 flag of `Settings` (`pml`, `resolution`) given as text is read as the
 flag it spells, `true`, `yes`, `on` or `1` as True and `false`, `no`,
 `off` or `0` as False, in any case and with spaces around it, and
@@ -346,6 +350,14 @@ default, $10^9$ for the solver's Ricker, without a word. It is now
 written as zero, with the warning; a zero given as a literal
 (`0.d0`), always written as zero, now warns too. A deck given any
 other `factor`, or none, is unchanged.
+
+**Changed 2026-12-14 00:02 MST (after issue #461, decided on the
+maintainer's rules 2026-12-13).** A value of `par` given as the text
+`nan`, `NaN`, `inf` or `-inf` was written into `Par_file` as that
+text, as was a float infinity, while a float NaN was refused (issue
+#461). Each is refused as above, naming the key, before any file is
+written, and the sentence says whether it is a NaN or an infinity.
+Any other value of `par` is written as before.
 
 **Changed 2026-12-12 07:41 MST (issue #461, ruled by the maintainer
 2026-12-12).** Three NaNs still built: `pml_elems` without a C-PML,
