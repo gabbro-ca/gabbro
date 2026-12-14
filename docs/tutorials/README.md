@@ -1,6 +1,6 @@
 # Tutorials
 
-Updated 2026-12-13 21:34 MST
+Updated 2026-12-14 00:05 MST
 
 Five tutorials, meant to be followed in order, each a sequence of
 commands we run and outputs we should see. They assume a built
@@ -27,4 +27,9 @@ come from a real one-node SLURM cluster, and the tests run it against
 a stubbed scheduler; they run tutorial 4 in a throwaway copy of the
 checkout, so the tool it adds never reaches the tree, and take that
 tool out of the copy first, so a checkout where tutorial 4 was
-followed runs it as a clean one does.
+followed runs it as a clean one does. *Changed 2026-12-14 00:05 MST (issue #313,
+decided on the maintainer's rules 2026-12-13): a tool folder is taken
+out of the copy only when every file in it is one the tutorial's
+file blocks write, committed or not; a folder that holds another
+file, an upstream tool a page edits, is kept, and the run says so in
+one line.*

@@ -182,6 +182,7 @@ int gb_tool_pickphase(int argc, char **argv)
     }
 
     tpath  = gbcli_str  (&a, "trig", NULL);
+    (void)   gbcli_str  (&a, "method", "aic");   /* the one method; the parser refuses another */
     before = gbcli_float(&a, "before", 1.0);
     after  = gbcli_float(&a, "after", 0.5);
     unc    = gbcli_float(&a, "unc", 0.05);

@@ -31,21 +31,26 @@ wherever both are literals, and fails on a pair that differs:
    snprintf above it filled from a format with one %d: a family of
    per-axis keys, "n%d" for n1 to n9 and "n%dout" for n1out to n9out;
 3. its default argument is a literal when it is a number, a string,
-   NULL, a #define of one in the same files, another getter (the value
+   NULL, true or false (stdbool's 1 and 0), a #define of one in the
+   same files, another getter (the value
    that one gives when its own key is left out too), or `ax == 1 ? a :
    b` over the axis a family's snprintf names. Any other argument is a
    default the source derives, and is skipped, as is a declared
    default in words ("the input's n1", a string with a space in it) or
    none at all. What is skipped is kept equal by hand, and the gate
-   says how many it skipped;
+   says how many it skipped. A literal default the page declares and
+   no getter names fails: the tool does not read the parameter, or
+   reads it under a key this gate cannot name, and either way the
+   page states a value the source does not show;
 4. every getter of a key is held, one under gbcli_has too: its
    argument is never used, so it costs nothing to keep equal, and a
    reader of the source is not shown two values. NULL or "" states no
    default (the source settles what is not given, or gbcli_str reads
    a number's text for a message). none in tool.toml, the tree's word
    for unset, agrees with NULL, "" or none and differs from any other
-   string; a number read against it is the tool's mark for "not
-   given", and is skipped.
+   string; a 0 read against it is the tool's mark for "not given",
+   and is skipped, and any other number differs from it. A bool's
+   default is read in any letter case (y, Y, TRUE).
 
 Standard library only.
 
@@ -140,7 +145,8 @@ def page_value(ptype, default):
         return None
     word = default.strip()
     if ptype == 'bool':
-        return (1.0,) if word in TRUE else (0.0,) if word in FALSE else None
+        low = word.lower()
+        return (1.0,) if low in TRUE else (0.0,) if low in FALSE else None
     if word == 'none':
         return ()
     if ptype in ('int', 'float'):
@@ -193,14 +199,14 @@ def agree(ptype, said, have, kind=None):
     Returns:
         bool: True or False, or None when the two are not a pair to
         hold: no value to hold, NULL or None on the source's side, or a
-        number marking "not given" where the page says none
+        0 marking "not given" where the page says none
     '''
     if said is None or have is None:
         return None
     if have == () and said != ():
         return None
     if said == () and have != () and (kind or ptype) in ('int', 'float'):
-        return None
+        return None if isinstance(have, tuple) and not any(have) else False
     if ptype == 'bool':
         if isinstance(have, str):
             have = (1.0,) if have in TRUE else (0.0,) if have in FALSE else have
@@ -348,6 +354,9 @@ def c_value(arg, defines, axis=None, var=None, seen=()):
         arg = arg[1:-1].strip()
     if arg == 'NULL':
         return ()
+    if arg in ('true', 'false'):
+        ## stdbool's two macros
+        return (1.0,) if arg == 'true' else (0.0,)
     m = C_STR.fullmatch(arg)
     if m:
         return text_value(m.group(1))
@@ -578,7 +587,9 @@ def pair(tool, p, reads, rows, cnt):
         why = 'unset' if unset else 'derived'
     cnt[why or 'pairs'] += 1
     if why:
-        rows.append(Row(why, tool, name, default, '', '', None))
+        ## a literal no getter names is a value the source does not show
+        loud = 'UNREAD' if why == 'unread' and said != () else why
+        rows.append(Row(loud, tool, name, default, '', '', None))
 
 
 def problems(root):
@@ -606,6 +617,9 @@ def problems(root):
     out = [f'{r.where}: {r.call} computes with {r.name}={shown(r.have)} when {r.name}= '
            f'is left out, and tools/{r.tool}/tool.toml says default = "{r.default}"; '
            f'make the two one value' for r in rows if r.verdict == 'DIFFERS']
+    out += [f'tools/{r.tool}/tool.toml says default = "{r.default}" for {r.name}=, and no '
+            f'getter of the tool reads {r.name}=; read it with that default, or drop the '
+            f'default the source does not show' for r in rows if r.verdict == 'UNREAD']
     return out, rows, cnt
 
 
@@ -636,6 +650,10 @@ default = "fast"
 [[param]]
 name = "taper"
 type = "string"
+default = "none"
+[[param]]
+name = "flo"
+type = "float"
 default = "none"
 [[param]]
 name = "flag"
@@ -678,6 +696,7 @@ int gb_tool_aa(int argc, char **argv)
     scale = gbcli_float(&a, "scale", 1.5);
     mode  = gbcli_str(&a, "mode", "fast");
     taper = gbcli_str(&a, "taper", NULL);
+    flo   = gbcli_float(&a, "flo", 0.0);
     flag  = gbcli_bool(&a, "flag", 1);
     rate  = gbcli_float(&a, "rate", RATE);
     ds    = gbcli_float(&a, "dscale", gbcli_float(&a, "rscale", 1.0));
@@ -758,6 +777,18 @@ def self_test():
          main_with('"n", 3)', '"n", argc)'), 0),
         ('a getter with no default where the page has one',
          main_with('"mode", "fast")', '"mode", NULL)'), 0),
+        ('a bool the page says y and the getter reads with false',
+         main_with('"flag", 1)', '"flag", false)'), 1),
+        ('a bool the page says y and the getter reads with true',
+         main_with('"flag", 1)', '"flag", true)'), 0),
+        ('a bool the page spells FALSE and the getter reads with 1',
+         {'tools/aa/tool.toml': (_PAGE + _FAMILY).replace('default = "y"', 'default = "FALSE"')}, 1),
+        ('a float the page says none and the getter reads with 5',
+         main_with('"flo", 0.0)', '"flo", 5.0)'), 1),
+        ('a literal default the page declares and no getter reads',
+         {'tools/aa/tool.toml': _PAGE + _FAMILY + '[[param]]\nname = "gap"\ntype = "int"\ndefault = "2"\n'}, 1),
+        ('a none the page declares and no getter reads, the word for unset',
+         {'tools/aa/tool.toml': _PAGE + _FAMILY + '[[param]]\nname = "gap"\ntype = "int"\ndefault = "none"\n'}, 0),
     ]
     bad = 0
     for what, over, want in cases:

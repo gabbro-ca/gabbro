@@ -76,6 +76,18 @@ of `cpus` can move the last bits of a python tool's dense algebra,
 the library's rounding and not a bug in the tool, and it still
 replans nothing.*
 
+*Changed 2026-12-13 23:28 MST (issue #435, decided on the maintainer's
+rules 2026-12-13): the exception above is closed. A python-backed
+tool's process (`graph.PYTHON_SEAM`, started by `proc.seam_start`) gets
+`OMP_NUM_THREADS=1` as well, so an OpenBLAS built on OpenMP runs on
+one thread there too, and every process a task runs gets the task's
+cpus as `GB_CPUS`, a variable of the engine's own. The python tools
+that size a pool of worker processes (`gbraytomo`, `gbjointvs`) read
+`GB_CPUS` first, then `OMP_NUM_THREADS`, so they keep their speed;
+C tools and programs a flow registers keep `OMP_NUM_THREADS` equal to
+the cpus. No library is added for this (threadpoolctl would have held
+the BLAS from inside the process). Neither variable enters the key.*
+
 ## Consequences
 
 - A change of `cpus=` in a flow, or of `--jobs`, never replans.

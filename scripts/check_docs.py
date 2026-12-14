@@ -49,7 +49,9 @@ module with no run() gives none for what it reads (convert). A
 parameter with file = "in" has an [[input]] block named key=file
 as well (nmo's vel=vrms.rsf), by which the manual, gb doc and
 --describe list the file among the inputs; one without fails by
-name.
+name, and so does a block named key=file whose key is no parameter
+(unless the tool has open_params, as math's name=file.rsf), is a
+parameter without file = "in", or is listed twice.
 
     scripts/check_docs.py [--root DIR]
     scripts/check_docs.py --self-test     the gate fails a tool it should
@@ -204,9 +206,14 @@ def check_files(root, toml_path, t, where):
 
 def check_rows(t, where):
     '''every parameter with file = "in" has an [[input]] block named
-    key=file; the failures go to fails.'''
-    rows = {str(i.get('name', '')).split('=')[0] for i in t.get('input', [])
-            if '=' in str(i.get('name', ''))}
+    key=file, and every block named key=file is one, once: its key is
+    a parameter (or, for a tool with open_params, stands for the open
+    keywords) with file = "in", named by no other block; the failures
+    go to fails.'''
+    params = {p.get('name'): p for p in t.get('param', [])}
+    keys   = [str(i.get('name', '')).split('=')[0] for i in t.get('input', [])
+              if '=' in str(i.get('name', ''))]
+    rows   = set(keys)
     for p in t.get('param', []):
         name = p.get('name')
         if p.get('file') == 'in' and name not in rows:
@@ -214,6 +221,20 @@ def check_rows(t, where):
                         f'named {name}=file; add one, count "one" or "one or none", '
                         f'by which the manual, gb doc and --describe list the file '
                         f'among the inputs')
+    for key in sorted(rows):
+        p = params.get(key)
+        if keys.count(key) > 1:
+            fail(where, f'[[input]] {key}=file is listed {keys.count(key)} times; '
+                        f'keep one, which the manual, gb doc and --describe list once')
+        if p is None and not t.get('open_params', False):
+            fail(where, f'[[input]] {key}=file names no parameter: the tool has no '
+                        f'{key}= to read the file through; name the block for the '
+                        f'parameter that reads it, or remove it')
+        elif p is not None and p.get('file') != 'in':
+            has = f'file = "{p["file"]}"' if 'file' in p else 'no file key'
+            fail(where, f'[[input]] {key}=file names param {key!r}, which has {has}; '
+                        f'a block of the inputs is for a parameter with file = "in", '
+                        f'so write that key on the parameter or remove the block')
 
 
 def check_tree(root):
@@ -346,17 +367,24 @@ def run(data, tab=None, n=1):
 """
 
 
-def files_toml(tab=None, side=None, more=None, rows=True):
+def input_row(key):
+    '''an [[input]] block named key=file.'''
+    return (f'\n[[input]]\nname   = "{key}={key}.rsf"\ncount  = "one or none"\n'
+            f'format = "any"\ndoc    = "a file named"\n')
+
+
+def files_toml(tab=None, side=None, more=None, rows=True, extra=()):
     '''the stand-in tool.toml with three string parameters and one
     int, each file key as given; with rows, a parameter with
-    file = "in" has its [[input]] block named key=file.'''
+    file = "in" has its [[input]] block named key=file, and each key
+    of extra one more such block.'''
     out = TOOL_TOML
     for name, kind in (('tab', tab), ('side', side), ('more', more)):
         key  = f'file = "{kind}"\n' if kind else ''
         out += f'\n[[param]]\nname = "{name}"\ntype = "string"\n{key}doc  = "a file named"\n'
         if rows and kind == 'in':
-            out += (f'\n[[input]]\nname   = "{name}={name}.rsf"\ncount  = "one or none"\n'
-                    f'format = "any"\ndoc    = "a file named"\n')
+            out += input_row(name)
+    out += ''.join(input_row(k) for k in extra)
     return out + '\n[[param]]\nname = "n"\ntype = "int"\ndoc  = "a count kept"\n'
 
 
@@ -367,7 +395,10 @@ def self_test():
     command over several lines passes; a parameter the source opens
     as a file fails without the file key of its direction, in a C
     tool and in a python-backed one, and passes with it; one with
-    file = "in" fails without its [[input]] block named key=file.
+    file = "in" fails without its [[input]] block named key=file; and
+    a block for no parameter, for a parameter without file = "in", or
+    listed twice fails, while a tool with open_params keeps a block
+    for its open keywords.
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -412,6 +443,15 @@ def self_test():
             keyed[lang, what] = run()
         (tool / 'tool.toml').write_text(files_toml(tab='in', side='out', more='out', rows=False))
         keyed[lang, 'norow'] = run()
+        ## the blocks themselves: one for no parameter, one for a
+        ## parameter not read as a file, one twice; and the block of a
+        ## tool with open_params, whose key stands for its open keywords
+        for what, extra in (('ghost', ('ghost',)), ('notin', ('side',)), ('twice', ('tab',))):
+            (tool / 'tool.toml').write_text(files_toml(tab='in', side='out', more='out', extra=extra))
+            keyed[lang, what] = run()
+        (tool / 'tool.toml').write_text('open_params = true\n' +
+                                        files_toml(tab='in', side='out', more='out', extra=('name',)))
+        keyed[lang, 'open'] = run()
     fails.clear()
     shutil.rmtree(work, ignore_errors=True)
     cases = [('an Algorithm: line without references fails, by name',
@@ -438,7 +478,18 @@ def self_test():
              len(part) == 1 and "param 'more'" in part[0], part),
             (f'a file = "in" parameter of the {lang} tool without its [[input]] block fails alone, by name',
              len(keyed[lang, 'norow']) == 1 and "param 'tab' has file = \"in\" and no [[input]] block "
-             'named tab=file' in keyed[lang, 'norow'][0], keyed[lang, 'norow'])]
+             'named tab=file' in keyed[lang, 'norow'][0], keyed[lang, 'norow']),
+            (f'an [[input]] block of the {lang} tool for no parameter fails alone, by name',
+             len(keyed[lang, 'ghost']) == 1 and '[[input]] ghost=file names no parameter'
+             in keyed[lang, 'ghost'][0], keyed[lang, 'ghost']),
+            (f'an [[input]] block of the {lang} tool for a parameter without file = "in" fails alone, by name',
+             len(keyed[lang, 'notin']) == 1 and "[[input]] side=file names param 'side', which has "
+             'file = "out"' in keyed[lang, 'notin'][0], keyed[lang, 'notin']),
+            (f'an [[input]] block of the {lang} tool listed twice fails alone, by name',
+             len(keyed[lang, 'twice']) == 1 and '[[input]] tab=file is listed 2 times'
+             in keyed[lang, 'twice'][0], keyed[lang, 'twice']),
+            (f'the block of a {lang} tool with open_params for its open keywords passes',
+             not keyed[lang, 'open'], keyed[lang, 'open'])]
     for name, ok, why in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
         if not ok:

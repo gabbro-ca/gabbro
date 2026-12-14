@@ -1141,13 +1141,14 @@ def hvsr_gate(cells, pred):
 ## ---------------------------------------------------------------- the driver
 
 def task_cpus():
-    '''the cpus the task was given: OMP_NUM_THREADS, else those the process may use'''
-    try:
-        n = int(os.environ.get('OMP_NUM_THREADS', ''))
-        if n >= 1:
-            return n
-    except ValueError:
-        pass
+    '''the cpus the task was given: GB_CPUS (the engine's, issue #435), else OMP_NUM_THREADS, else those the process may use'''
+    for var in ('GB_CPUS', 'OMP_NUM_THREADS'):
+        try:
+            n = int(os.environ.get(var, ''))
+            if n >= 1:
+                return n
+        except ValueError:
+            pass
     if hasattr(os, 'sched_getaffinity'):
         return max(1, len(os.sched_getaffinity(0)))
     return max(1, os.cpu_count() or 1)
@@ -1684,8 +1685,9 @@ def run(table, *, start=None, cells=None, th=TH, thdeep=400.0, ndeep=5, hang='ab
     H/V peaks and refractions: every cell at once, the smoothing
     weights picked on a ladder or given.
 
-    On more than one cpu (OMP_NUM_THREADS, else the cpus the process
-    may use) the cells are worked in a pool of that many worker
+    On more than one cpu (GB_CPUS, which gb run sets to the task's
+    cpus, else OMP_NUM_THREADS, else the cpus the process may use)
+    the cells are worked in a pool of that many worker
     processes forked from the caller; the result does not depend on
     the count. Every side output is computed the first time it is
     read: sdout and sdkout run the Hutchinson posterior then when

@@ -5655,8 +5655,9 @@ static const char desc_raytomo[] =
     "says how many frequencies stopped at niter= first. Runs in the\n"
     "python package (numpy only); the frequencies are independent and\n"
     "are inverted by as many worker processes as the task's cpus\n"
-    "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
-    "the ray operator, with the same bytes at any count. The outputs are\n"
+    "(GB_CPUS, which gb run sets, else OMP_NUM_THREADS, else the cpus the\n"
+    "process may use), each holding the ray operator, with the same bytes\n"
+    "at any count. The outputs are\n"
     "named files. Float or double curves; double curves give every\n"
     "output but hitsout= (a count) as double. pairs= does not decide.\n";
 static const char *const usage_raytomo[] = {

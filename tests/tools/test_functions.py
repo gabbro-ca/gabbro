@@ -192,6 +192,30 @@ def same_as_file(name, res, path, rsf, np):
           tuple(res.axes) == tuple(f.axes), f'{res.axes} vs {f.axes}')
 
 
+def pool_counts(name, mod):
+    '''what a pool tool's task_cpus reads (issue #435): GB_CPUS, which
+    gb run sets to the task's cpus while it holds OMP_NUM_THREADS to 1,
+    over OMP_NUM_THREADS; OMP_NUM_THREADS without it or past a word.'''
+    keep = {v: os.environ.get(v) for v in ('GB_CPUS', 'OMP_NUM_THREADS')}
+    got  = []
+    try:
+        for pair in (('5', '1'), (None, '3'), ('x', '2')):
+            for v, x in zip(keep, pair):
+                if x is None:
+                    os.environ.pop(v, None)
+                else:
+                    os.environ[v] = x
+            got.append(mod.task_cpus())
+    finally:
+        for v, x in keep.items():
+            if x is None:
+                os.environ.pop(v, None)
+            else:
+                os.environ[v] = x
+    check(f'{name}: the pool is GB_CPUS over OMP_NUM_THREADS, OMP_NUM_THREADS without it',
+          got == [5, 3, 2], str(got))
+
+
 def rewritten(name, res, path, work, store):
     '''write() of the result under the file's own history line is the file.'''
     from gabbro.io import rsf
@@ -920,7 +944,9 @@ def main():
     ## ---- raytomo: pickdisp's curves in, a map and five side outputs out
     from gabbro.passive import raytomo
     omp  = os.environ.get('OMP_NUM_THREADS')
+    gbc  = os.environ.pop('GB_CPUS', None)                 # read ahead of it (issue #435)
     os.environ['OMP_NUM_THREADS'] = '1'                    # no pool of workers in this process
+    pool_counts('raytomo', raytomo)
     cv, pp = 'pd0_out.rsf', 'pd0_pairout.rsf'
     grid   = dict(pairs=pp, nx=5, ny=4, minrays=2)
     gargs  = [f'pairs={pp}', 'nx=5', 'ny=4', 'minrays=2']
@@ -1030,8 +1056,9 @@ def main():
         'for n, s in res.items():\n'
         '    store.write(f"rtpool_{n}.rsf", s, pack=True)\n'
         'print(raytomo.task_cpus())\n')
+    ## the two from GB_CPUS over OMP_NUM_THREADS=1, as gb run starts it
     p = subprocess.run([sys.executable, '-B', 'rtpool.py'], capture_output=True, text=True,
-                       env={**os.environ, 'OMP_NUM_THREADS': '2'})
+                       env={**os.environ, 'OMP_NUM_THREADS': '1', 'GB_CPUS': '2'})
     check('raytomo.run() on a pool of two from an unguarded script runs, printing nothing else',
           p.returncode == 0 and p.stdout == '2\n' and p.stderr == '',
           f'{p.returncode} {p.stdout!r} {p.stderr[-300:]!r}')
@@ -1045,6 +1072,8 @@ def main():
         del os.environ['OMP_NUM_THREADS']
     else:
         os.environ['OMP_NUM_THREADS'] = omp
+    if gbc is not None:
+        os.environ['GB_CPUS'] = gbc
 
     print(f'test_functions: {checks} checks, {fails} failed')
     return 1 if fails else 0
@@ -1770,7 +1799,9 @@ def surface_waves(build, work, rsf, store, np):
     ## ---- jointvs: a table in, a volume and its side outputs out --------
     from gabbro.passive import jointvs
     omp = os.environ.get('OMP_NUM_THREADS')
+    gbc = os.environ.pop('GB_CPUS', None)
     os.environ['OMP_NUM_THREADS'] = '1'
+    pool_counts('jointvs', jointvs)
     tab   = put('jv_t.rsf', [[0.5, 2600, 0.05, 0, 0, -1, 0], [1, 2100, 0.05, 0, 0, -1, 0]],
                 [rsf.Axis(7), rsf.Axis(2)])
     st    = put('jv_s.rsf', [1500, 2200, 2800], [rsf.Axis(3)])
@@ -1918,7 +1949,7 @@ def surface_waves(build, work, rsf, store, np):
         'store.write("jvpool.rsf", res["out"], pack=True)\n'
         'print(jointvs.task_cpus())\n')
     p = subprocess.run([sys.executable, '-B', 'jvpool.py'], capture_output=True, text=True,
-                       env={**os.environ, 'OMP_NUM_THREADS': '2'})
+                       env={**os.environ, 'OMP_NUM_THREADS': '1', 'GB_CPUS': '2'})
     check('jointvs.run() on a pool of two from an unguarded script runs, printing nothing else',
           p.returncode == 0 and p.stdout == '2\n' and p.stderr == '',
           f'{p.returncode} {p.stdout!r} {p.stderr[-300:]!r}')
@@ -1928,6 +1959,8 @@ def surface_waves(build, work, rsf, store, np):
         del os.environ['OMP_NUM_THREADS']
     else:
         os.environ['OMP_NUM_THREADS'] = omp
+    if gbc is not None:
+        os.environ['GB_CPUS'] = gbc
 
 
 def missing_files(build):
