@@ -886,7 +886,9 @@ static const gb_param params_cut[] = {
 static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
     "place of extracted, the shape and header untouched. An\n"
-    "element is zeroed only where every axis selects it.\n"
+    "explicit f or n wins over min or max as there, whatever the\n"
+    "sign of d (issue #484). An element is zeroed only where every\n"
+    "axis selects it.\n"
     "Float or double data, and the output keeps the input's type;\n"
     "run dd first for anything else. A bound that\n"
     "is not a number, or on an axis whose d is 0, is refused. The\n"
@@ -7535,7 +7537,14 @@ static const gb_param params_window[] = {
 };
 static const char desc_window[] =
     "Each output axis starts at o+f*d and is sampled at j*d.\n"
-    "An explicit f or n wins over min or max. A window that\n"
+    "An explicit f or n wins over min or max, whatever the sign of\n"
+    "d: with f given min is not read, and with n given max is not\n"
+    "read. On an axis with d < 0, as reverse writes it, max sets the\n"
+    "start and min the end, so an explicit f or n leaves both\n"
+    "unread there. Changed 2026-12-13 23:39 MST (issue #484, decided\n"
+    "on the maintainer's rules 2026-12-13): on d < 0, min still cut\n"
+    "the end after an explicit f, and max still moved the start\n"
+    "under an explicit n. A window that\n"
     "selects nothing, or reaches outside the input, is refused\n"
     "before the output exists. On a header table, rows= keeps\n"
     "axis-1 rows by the names key1=, key2=, ... give them, in\n"

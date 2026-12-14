@@ -867,6 +867,30 @@ check "window keeps the sample on min1 late in a day" "n1=15 o1=86388.02" \
     "$("$GB"window min1=86388.02 < "$WORK/late.rsf" | "$GB"in | sed -n 4p | grep -o 'n1=[0-9]*\|o1=[0-9.]*' | tr '\n' ' ' | sed 's/ $//')"
 check "cut zeroes both samples on bounds late in a day" "3.7416575" \
     "$("$GB"cut min1=86388.02 max1=86388.04 < "$WORK/late.rsf" | "$GB"attr want=norm)"
+# an explicit f or n wins over min or max whatever the sign of d
+# (issue #484): on d < 0, as reverse writes it, min1 cut the end after
+# an explicit f1 and max1 moved the start under an explicit n1.
+"$GB"spike n1=10 d1=0.1 | "$GB"math expr=x1 > "$WORK/pos.rsf"
+"$GB"reverse which=1 < "$WORK/pos.rsf" > "$WORK/neg.rsf"
+winvals() {
+    "$GB"window "$@" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+check "[control] window f1 wins over min1 on d > 0" "0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9" \
+    "$(winvals f1=2 min1=0.55 < "$WORK/pos.rsf")"
+check "[control] window n1 wins over max1 on d > 0" "0 0.1 0.2" \
+    "$(winvals n1=3 max1=0.45 < "$WORK/pos.rsf")"
+check "window f1 wins over min1 on d < 0" "0.9 0.8 0.7 0.6 0.5 0.4 0.3 0.2 0.1 0" \
+    "$(winvals f1=0 min1=0.55 < "$WORK/neg.rsf")"
+check "window n1 wins over max1 on d < 0" "0.9 0.8 0.7" \
+    "$(winvals n1=3 max1=0.45 < "$WORK/neg.rsf")"
+check "window f1 leaves max1 unread on d < 0" "0.7 0.6 0.5 0.4 0.3 0.2 0.1 0" \
+    "$(winvals f1=2 max1=0.45 < "$WORK/neg.rsf")"
+check "window n1 leaves min1 unread on d < 0" "0.9 0.8 0.7" \
+    "$(winvals n1=3 min1=0.55 < "$WORK/neg.rsf")"
+check "[control] window min1 and max1 alone on d < 0" "0.6 0.5 0.4 0.3" \
+    "$(winvals min1=0.25 max1=0.65 < "$WORK/neg.rsf")"
+check "cut f1 wins over min1 on d < 0" "0" \
+    "$("$GB"cut f1=0 min1=0.55 < "$WORK/neg.rsf" | "$GB"attr want=norm)"
 # dd's narrowing saturates: past int it is the limit, nan is 0, and a
 # uchar clamps the same way.
 check "dd type=int saturates a value past int" \

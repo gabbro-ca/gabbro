@@ -11,7 +11,14 @@ gbwindow n1=400 j2=2 < in.rsf > out.rsf
 ```
 
 Each output axis starts at o+f*d and is sampled at j*d.
-An explicit f or n wins over min or max. A window that
+An explicit f or n wins over min or max, whatever the sign of
+d: with f given min is not read, and with n given max is not
+read. On an axis with d < 0, as reverse writes it, max sets the
+start and min the end, so an explicit f or n leaves both
+unread there. Changed 2026-12-13 23:39 MST (issue #484, decided
+on the maintainer's rules 2026-12-13): on d < 0, min still cut
+the end after an explicit f, and max still moved the start
+under an explicit n. A window that
 selects nothing, or reaches outside the input, is refused
 before the output exists. On a header table, rows= keeps
 axis-1 rows by the names key1=, key2=, ... give them, in

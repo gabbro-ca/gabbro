@@ -609,6 +609,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
 {
     char fkey[16], nkey[16], jkey[16], minkey[16], maxkey[16];
     int  last = in.n - 1;
+    int  has_f, has_n;
 
     snprintf(fkey,   sizeof fkey,   "f%d",   ax);
     snprintf(nkey,   sizeof nkey,   "n%d",   ax);
@@ -623,11 +624,16 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     }
 
     /* the coordinate bounds turn into indices; which bound sets the
-     * start depends on the sign of d. an explicit f or n wins. an
-     * axis with d = 0 has no coordinates, so a bound on it is refused
-     * rather than ignored. */
-    w->f = 0;
-    if (gbcli_has(a, fkey)) {
+     * start depends on the sign of d. an explicit f or n wins over
+     * min or max whatever that sign (issue #484): f leaves min unread
+     * and n leaves max unread, so on d < 0, where max sets the start
+     * and min the end, either leaves both unread. an axis with d = 0
+     * has no coordinates, so a bound on it is refused rather than
+     * ignored. */
+    has_f = gbcli_has(a, fkey);
+    has_n = gbcli_has(a, nkey);
+    w->f  = 0;
+    if (has_f) {
         w->f = gbcli_int(a, fkey, 0);
         if (w->f < 0) w->f += in.n;
         if (w->f < 0 || w->f >= in.n) {
@@ -638,7 +644,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     } else {
         const char *key = in.d >= 0.0 ? minkey : maxkey;
 
-        if (gbcli_has(a, key)) {
+        if (gbcli_has(a, key) && !(in.d < 0.0 && has_n)) {
             int lo;
 
             if (coord_index(a, prog, ax, key, in, 1, &lo) != 0) return -1;
@@ -651,7 +657,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
         }
     }
 
-    if (gbcli_has(a, nkey)) {
+    if (has_n) {
         w->n = gbcli_int(a, nkey, 0);
         if (w->n < 1) {
             fprintf(stderr, "%s: %s=%d must be positive\n",
@@ -667,7 +673,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     } else {
         const char *key = in.d >= 0.0 ? maxkey : minkey;
 
-        if (gbcli_has(a, key)) {
+        if (gbcli_has(a, key) && !(in.d < 0.0 && has_f)) {
             int hi;
 
             if (coord_index(a, prog, ax, key, in, 0, &hi) != 0) return -1;
