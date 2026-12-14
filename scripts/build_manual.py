@@ -23,7 +23,7 @@ tool.toml files, and the build is stamped with the commit it came
 from (SOURCE_DATE_EPOCH is the commit time, so the same tree gives
 the same pdf).
 
-    scripts/build_manual.py                   build build-make/gabbro-manual.pdf
+    scripts/build_manual.py                   build build-make/<name>-manual.pdf
     scripts/build_manual.py -o some/out.pdf   build elsewhere
     scripts/build_manual.py --keep-tmp        leave the .tex and logs behind
 
@@ -56,7 +56,7 @@ subtitle = _meta['brand']['subtitle']
 
 guides = ['docs/getting-started.md', 'docs/m8r-differences.md']
 specs  = ['docs/specs/rsf-v1.md', 'docs/specs/segy-v1.md',
-          'docs/specs/gabbro-tool-1.md', 'docs/specs/gabbro-prov-1.md']
+          f'docs/specs/{name}-tool-1.md', f'docs/specs/{name}-prov-1.md']
 
 
 def map_outside_fences(text, func):
@@ -268,7 +268,7 @@ def build(out, keep_tmp=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[1])
     ap.add_argument('-o', '--out', type=Path,
-                    default=repo_root / 'build-make' / 'gabbro-manual.pdf',
+                    default=repo_root / 'build-make' / f'{name}-manual.pdf',
                     help='output pdf path')
     ap.add_argument('--keep-tmp', action='store_true',
                     help='leave the .tex, .idx, and logs behind')

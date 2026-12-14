@@ -98,11 +98,12 @@ skip_dirs = {'.git', '.claude', '.ruff_cache', '.hypothesis', '.venv', 'venv', '
 
 ## an out-of-source build tree can be named anything; catch the
 ## conventional spellings so that generated artefacts, which quote
-## absolute paths, are never scanned.
+## absolute paths, are never scanned. only the folders of a path are
+## held to these: a file named build_manual.py is read (issue #489).
 skip_dir_prefixes = ('build', 'cmake-build')
 
 def is_skipped(path) -> bool:
-    for part in path.parts:
+    for part in path.parts[:-1]:
         if part in skip_dirs or part.startswith(skip_dir_prefixes):
             return True
     return False
@@ -132,9 +133,17 @@ def self_test() -> int:
     (work / 'src').mkdir()
     (work / 'src/x.c').write_text(f'/* the {name} launcher */\n')
     caught = [v.split(':')[0] for v in violations_in(work, name)] == ['src/x.c']
+    ## a file named build* is read; a build folder is not (issue #489)
+    (work / 'src/x.c').unlink()
+    (work / 'scripts').mkdir()
+    (work / 'scripts/build_x.py').write_text(f'## the {name} manual\n')
+    (work / 'build-gcc').mkdir()
+    (work / 'build-gcc/x.c').write_text(f'/* the {name} launcher */\n')
+    named = [v.split(':')[0] for v in violations_in(work, name)] == ['scripts/build_x.py']
     shutil.rmtree(work, ignore_errors=True)
     cases = [('the three workflows may name the core', allowed),
-             ('a source file that names it fails', caught)]
+             ('a source file that names it fails', caught),
+             ('a file named build* is read, a build folder is not', named)]
     for what, ok in cases:
         print(f'{"ok  " if ok else "FAIL"} {what}')
     return 0 if all(ok for _, ok in cases) else 1
