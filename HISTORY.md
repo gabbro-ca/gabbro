@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b026e633` (2026-12-14) interleave: row names that would repeat along axis 1 are dropped with one line, since a row is picked by its name (issue #483)
 - `77c7baf9` (2026-12-13) reverse, rotate, pad, interleave: a header table's row names move with their rows; spray axis=1 drops them with one line (closes #483)
 - `bc258ba5` (2026-12-13) mask: a bound is compared in the input's own type, so a float sample on max=0.1 is inside (closes #485)
 - `398641ed` (2026-12-13) sort: a nan goes last in either order and the numbers keep their order (closes #482)
