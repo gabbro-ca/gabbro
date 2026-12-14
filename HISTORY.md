@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
+- `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
 - `fed8e2c4` (2026-12-12) tests, examples: the smooth watchdog's report kept off the smoke suite's stderr; the quarry blast README under 80 columns (#455)
 - `d3dc0768` (2026-12-11) specfem2d: a rebuild removes the DATA/ files of the bridge's own set that the new deck does not write (closes #459)
 - `56722998` (2026-12-11) specfem2d: an infinite check limit is recorded in deck.json as the text "inf", and deck.json is written with allow_nan=False (closes #458)

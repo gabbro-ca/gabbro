@@ -254,7 +254,10 @@ def _check_settings(settings):
     negative pad is refused with or without a C-PML: without one it
     used to build a box inside the model, a crop nobody asked for.
     Beside pad_sem, which sets the box, pad is not read, so it only
-    has to be finite (deck.json records it).
+    has to be finite (deck.json records it). A NaN is refused even
+    where it is not read (pml_elems without a C-PML) and in
+    seismos_every, where it acted as an infinity, and a NaN in par,
+    which went into Par_file as the text nan.
     '''
     s   = settings
     fin = math.isfinite
@@ -278,7 +281,10 @@ def _check_settings(settings):
         return not math.isnan(v)
 
     def steps(v):
-        return not fin(v) or v == math.floor(v)
+        return not math.isnan(v) and (not fin(v) or v == math.floor(v))
+
+    def isnan(v):
+        return isinstance(v, (float, np.floating)) and math.isnan(v)
     crop = '(a negative pad crops the model)'
     if s.pad_sem is None:
         pad, padded = nonneg, f'the absorbing pad [m] must be finite and not negative {crop}'
@@ -297,7 +303,7 @@ def _check_settings(settings):
                                    'not negative'))
     ## a count the clamp would cut: a fraction is refused (#457)
     rules += (('seismos_every', steps, 'the solver steps between seismogram writes must be a '
-                                       'whole number'),)
+                                       'whole number or inf'),)
     limit = 'a check limit must be a number (a NaN switches its check off)'
     rules += tuple((name, num, limit) for name in ('ppw_warn', 'ppw_refuse', 'aspect_warn',
                                                    'aspect_refuse', 'msub_warn', 'msub_refuse'))
@@ -305,8 +311,15 @@ def _check_settings(settings):
               'pml_elems': s.pml_elems is None or not s.pml}
     for name, ok, must in rules:
         v = getattr(s, name)
+        if unread.get(name) and isnan(v):
+            raise Specfem2dError(f'Settings.{name} = {v}: a NaN is refused even where the '
+                                 f'value is not read')
         if not unread.get(name) and not ok(_number(v)):
             raise Specfem2dError(f'Settings.{name} = {v}: {must}')
+    for k, v in s.par.items():
+        if isnan(v):
+            raise Specfem2dError(f'Settings.par[{k!r}] = {v}: a NaN would be written into '
+                                 f'Par_file')
     if s.rows is not None and not all(whole(_number(r)) for r in s.rows):
         raise Specfem2dError(f'Settings.rows = {list(s.rows)}: every entry must be a '
                              f'whole number of element rows')
@@ -1595,8 +1608,8 @@ def _json(v):
 def _json_text(v):
     '''
     v as deck.json records it, RFC 8259 json: a float that is not
-    finite as the text that names it (NONFIN: an infinite limit, or a
-    NaN of a setting the deck does not read), through dicts, lists and
+    finite as the text that names it (NONFIN: an infinite limit, say),
+    through dicts, lists and
     tuples; every other value as it is (#458).
     '''
     if isinstance(v, dict):
