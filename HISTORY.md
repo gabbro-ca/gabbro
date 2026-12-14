@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `95f0f7d6` (2026-12-14) pwd, pwsmooth, examples/dip_smoothing: the pages give the read's true bounds, exact through quartics inside and quadratics at the ends, and the example's numbers measured again (issue #474)
 - `abf61af7` (2026-12-14) dip: a residual whose taps fall off the trace is left out of its boxes, so the ends read the slope as the interior does (issue #474)
 - `b03d5c25` (2026-12-14) pwsmooth: a sample that is not finite stays where it is, read as 0 by the moves and written nan where the walk reads it (issue #474)
 - `8624aee7` (2026-12-14) pwd, dip, pwsmooth: the read splits a slope at its nearest whole sample, so its seam is at half slopes, off p=0 and every whole slope (issue #474)
