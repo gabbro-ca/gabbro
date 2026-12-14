@@ -849,6 +849,32 @@ def _solve_cg(gc, gv, d, na, wc, lam, cl, nc, tol=1e-12, maxit=20000):
     return x
 
 
+def give_back(dx, dtau, full, tfull, act, lab):
+    '''
+    What the faces and the ground limit cut from the steps of a cluster,
+    given back to it (issue #229): the sum of the parts cut from its
+    events' steps, the origin shift with them, is added in equal shares
+    to the steps of its events whose step was not cut, so that the tie
+    holds on the steps taken. A cluster whose every step was cut gets
+    nothing back.
+
+    Args:
+        dx    (array): (n_ev, 3) the steps taken [m]; changed in place
+        dtau  (array): (n_ev,) the origin-shift steps taken [s]; changed in place
+        full  (array): (n_ev, 3) the steps before the two rules cut them [m]
+        tfull (array): (n_ev,) the origin-shift steps before the two rules cut them [s]
+        act   (array): (n_ev,) bool, the events in the system
+        lab   (array): (n_ev,) int, the cluster of each event in the system
+    '''
+    cut = act & ((dx != full).any(axis=1) | (dtau != tfull))
+    for c in np.unique(lab[cut]):
+        k = cut & (lab == c)
+        g = act & ~cut & (lab == c)
+        if g.any():
+            dx[g]   += (full[k] - dx[k]).sum(0) / g.sum()
+            dtau[g] += (tfull[k] - dtau[k]).sum() / g.sum()
+
+
 def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
     '''
     Double-difference relocation: damped least squares on catalogue
@@ -857,7 +883,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     reweighting schedule, and the step cap, the rule of the faces and
     the ground rule of the absolute locations: a step is cut at a face
     of the grid of the fields, and no event in the system leaves the
-    grid.
+    grid. What the faces and the ground limit cut from the steps of a
+    cluster is given back, in equal shares, to its events whose step
+    was not cut, so that the tie holds on the steps taken (issue
+    #229); after the step, as before, an event past a face is put on
+    it and one above the ground limit on the limit.
     The four rows are written once for each connected cluster of the
     active events, the clusters found in each iteration from the rows
     in use in it and counted for the last: where no row joins two
@@ -976,6 +1006,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         cap  = np.where(step > par_loc['max_step_m'], par_loc['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dx   *= cap[:, None]
         dtau *= cap
+        full, tfull = dx.copy(), dtau.copy()
         ## the step is shortened along its direction where it would leave the grid of the fields
         fe    = edge_cut(blo, bhi, np.clip(pos, blo, bhi), dx)
         dx   *= fe[:, None]
@@ -989,6 +1020,10 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         fr[on] = 1.0
         dx   *= fr[:, None]
         dtau *= fr
+        ## what the two rules cut is given back to the cut event's own cluster (#229)
+        lab = np.full(n_ev, -1)
+        lab[act] = cl
+        give_back(dx, dtau, full, tfull, act, lab)
         pos += dx
         tau += dtau
         pos[ong] = np.clip(pos[ong], blo, bhi)

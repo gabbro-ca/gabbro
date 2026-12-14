@@ -32,7 +32,9 @@ each connected cluster of the events in the system tying its mean
 change to zero, the weights cut and then reweighted by Tukey's
 biweight. An event left with too few
 differences keeps its absolute position. No event in the system leaves
-the grid of the fields, and an event that hypo= gives off the grid,
+the grid of the fields; what a face or the ground limit cuts from the
+steps of a cluster is given back, in equal shares, to its events whose
+step was not cut (issue #229). An event that hypo= gives off the grid,
 or over a column of ground= with no ground, is left out and written as
 given. With pairs= the rows are given, in place of finding them. numpy
 only.
