@@ -733,6 +733,13 @@ def test_settings(tmp, base):
         if not zero:
             check(data_files(d / f'fac0_{i}') == data_files(base / 'deck'),
                   f'[control] factor = {v!r} built another deck than the default')
+    ## a flag given as factor, python's or numpy's, was written into
+    ## SOURCE as the text True or False: it is refused naming it, before
+    ## any file is written (after #467)
+    for i, v in enumerate((True, False, np.True_, np.False_)):
+        refused(lambda v=v, i=i: deck_of(d, out=f'facb{i}', sett=settings(factor=v)),
+                f'Settings.factor = {v!r}', f'Settings.factor = {v}: ', 'not a flag')
+        check(not (d / f'facb{i}').exists(), f'Settings.factor = {v!r} wrote a deck')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):

@@ -202,8 +202,9 @@ class Settings:
                                (default the model's last depth)
         factor        (str)  : the source amplitude, a Fortran literal
                                (default 1.d9 for the Ricker, 1.d0
-                               for wav=); one not finite is refused,
-                               and zero is zero, with a warning
+                               for wav=); one not finite, or a flag,
+                               is refused, and zero is zero, with a
+                               warning
         courant       (float): the Courant number the step is set by
         resolution    (bool) : refuse past the refusal limits; False
                                reports them as warnings and builds
@@ -387,7 +388,11 @@ def _check_settings(settings):
                                  f'Par_file')
     ## factor is written into SOURCE as given: one that reads as a
     ## number, a Fortran literal or a float, and is not finite is
-    ## refused (#467); text that reads as no number is written as before
+    ## refused (#467); text that reads as no number is written as before.
+    ## a flag, python's or numpy's, went in as the text True or False
+    if isinstance(s.factor, (bool, np.bool_)):
+        raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be a '
+                             f'number or a Fortran literal such as 1.d9, not a flag')
     amp = None if s.factor is None else _amplitude(s.factor)
     if amp is not None and not math.isfinite(amp):
         raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be '

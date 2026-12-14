@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-14 00:02 MST
+Updated 2026-12-14 00:11 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -286,7 +286,8 @@ not finite, a float or text (`nan`, `inf`, `-inf` in any case, a
 Fortran literal past a double), since it is written into `Par_file`
 as given; a `factor` that reads
 as a number, a float or a Fortran literal, and is not finite (`nan`,
-`inf`, `1.d999`), since it is written into `SOURCE` as given; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
+`inf`, `1.d999`), since it is written into `SOURCE` as given, and a
+`factor` that is a flag (`True` or `False`, python's or numpy's); a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
 `aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
 wavelet whose $d_1$ is not finite or not above zero, since it becomes
 `dt`. The six limits are only compared, so any other number works (an
@@ -338,10 +339,11 @@ A finite one, and text that reads as no number, are written as
 before.
 
 A `factor` not given (`None`, or blank text) takes the default of
-sect. 3 ($10^9$ for the solver's Ricker, 1 for `wav`); any other is
-written into `SOURCE` as given, zero among them, and a `factor` that
-reads as zero (`0`, `0.0`, `0.d0`) warns in one line on stderr that
-the source then has zero amplitude, so every seismogram is zero.
+sect. 3 ($10^9$ for the solver's Ricker, 1 for `wav`); any other but a
+flag is written into `SOURCE` as given, zero among them, and a
+`factor` that reads as zero (`0`, `0.0`, `0.d0`) warns in one line on
+stderr that the source then has zero amplitude, so every seismogram
+is zero.
 
 **Changed 2026-12-13 23:56 MST (after issue #467, decided on the
 maintainer's rules 2026-12-13).** A `factor` of zero given as a
@@ -350,6 +352,13 @@ default, $10^9$ for the solver's Ricker, without a word. It is now
 written as zero, with the warning; a zero given as a literal
 (`0.d0`), always written as zero, now warns too. A deck given any
 other `factor`, or none, is unchanged.
+
+**Changed 2026-12-14 00:11 MST (after issue #467, decided on the
+maintainer's rules 2026-12-13).** With the default taken only for a
+`factor` not given, a `factor` of `True` or `False` (python's or
+numpy's) was written into `SOURCE` as that text, where `False` had
+given the default and `True` had always been written so. A flag is
+refused as above, naming it, before any file is written.
 
 **Changed 2026-12-14 00:02 MST (after issue #461, decided on the
 maintainer's rules 2026-12-13).** A value of `par` given as the text
