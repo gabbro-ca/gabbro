@@ -7516,6 +7516,29 @@ def test_pwsmooth(build, work):
               np.allclose(g, ref, rtol=1e-5, atol=1e-5),
               f'max diff {np.max(np.abs(g - ref))}')
 
+    ## issue #489: a constant p= moves every trace by one plan of the
+    ## system, made once for the run and applied to several traces at
+    ## once, where a dip= field solves it a sample at a time; the moves
+    ## are the same arithmetic, so a dip= field of that one slope gives
+    ## the bytes of p=, on float and double input, at whole, half and
+    ## fractional slopes and on more traces than one batch
+    wide = rng.standard_normal((11, 40))
+    wax  = [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(11, 25.0, 0.0, 'Distance', 'm')]
+    for kind, put_in in (('float', write_input), ('double', write_double)):
+        wsrc = work / f'pws_wide_{kind}.rsf'
+        put_in(wsrc, wide.astype('=f4') if kind == 'float' else wide, wax)
+        for pv, rect in ((0.25, 3), (-0.5, 5), (0.5, 4), (1.0, 6), (-2.75, 7)):
+            csrc = work / 'pws_const_dip.rsf'
+            put_in(csrc, np.full((11, 40), pv, '=f4' if kind == 'float' else '=f8'), wax)
+            pa = run(build, 'pwsmooth', f'p={pv}', f'rect={rect}', wsrc, out=work / 'pws_const_p.rsf')
+            pb = run(build, 'pwsmooth', f'dip={csrc}', f'rect={rect}', wsrc, out=work / 'pws_const_f.rsf')
+            check(f'pwsmooth p={pv} rect={rect} gives the bytes of a dip= field of that slope ({kind})',
+                  pa.returncode == 0 and pb.returncode == 0 and
+                  read_output(work / 'pws_const_p.rsf').tobytes()
+                  == read_output(work / 'pws_const_f.rsf').tobytes(),
+                  pa.stderr + pb.stderr)
+
     ## issue #479 with #474: one read. pwsmooth moves a trace with the
     ## explicit shift pwd destroys with in its implicit form, both
     ## splitting a slope at its nearest whole sample, so on two double
