@@ -333,6 +333,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#show-me-code" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1868,6 +1879,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#show-me-code" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1922,6 +1944,25 @@ data first. Small command-line tools read and write RSF files and
 chain in shell pipes; a Python flow engine runs the same tools as a
 graph, on a laptop or a SLURM cluster, rebuilds only what changed,
 and records how every output was made.</p>
+<h2 id="principles">Principles<a class="headerlink" href="#principles" title="Permanent link">&para;</a></h2>
+<p>gabbro is built to five rules; when two pull apart, the earlier one
+wins.</p>
+<ol>
+<li><strong>Reproducible.</strong> The same inputs give the same bytes, and every
+   output records how it was made.</li>
+<li><strong>Correct, then fast.</strong> The tools are checked against reference
+   answers, in closed form where one exists. The work is vectorised
+   and runs in parallel where that pays, never at the price of a
+   wrong number.</li>
+<li><strong>Interoperable.</strong> gabbro reads the formats seismic data arrive in
+   and writes the ones other tools read: SEG-Y, SU, RSF and Zarr both
+   ways, SAC through Python, and miniSEED in. In Python its data are
+   plain numpy arrays, and its files name their axes and units.</li>
+<li><strong>Few dependencies.</strong> The core needs a C99 compiler and make, and
+   the Python package needs numpy. Anything more is optional.</li>
+<li><strong>Documented for a smart reader.</strong> Each page states its rule once,
+   plainly, with the reason and a command that shows it.</li>
+</ol>
 <h2 id="show-me-code">Show me code<a class="headerlink" href="#show-me-code" title="Permanent link">&para;</a></h2>
 <p>A pipeline, checkable by hand:</p>
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbwindow<span class="w"> </span><span class="nv">f1</span><span class="o">=</span><span class="m">300</span><span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">400</span><span class="w"> </span><span class="nv">j2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span><span class="se">\</span>
@@ -1947,7 +1988,7 @@ make
 </code></pre></div>
 <p><a href="install/">Install</a> has the details, and
 <a href="getting-started/">Getting started</a> takes it from there.</p>
-  <p class="gb-stamp">Last verified against commit <code>f2d24bf3b94a</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
