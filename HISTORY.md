@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f1442149` (2026-12-13) stalta: the manual names gbconvert through the cli prefix, as check_docs asks (issue #403)
 - `85ed0249` (2026-12-13) mseed, convert: a channel whose record times stray more than one sample from the grid of its first sample is refused, naming the first record that far off (issue #452)
 - `52a4c20d` (2026-12-13) stalta: an lta= that rounds to the record length is refused in a sentence about lta=, and a count of one reads "1 station" (issue #403)
 - `9546c6b4` (2026-12-13) stalta, pickphase: the tables carry the record's epoch1 as record_epoch1, and the picks' times stay relative (issue #403)
