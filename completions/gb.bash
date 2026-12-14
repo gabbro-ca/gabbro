@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -74,6 +74,7 @@ _gb_params() {
     pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= minlam= minlam2= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= kernel= tier= xstep= nstep= maxiter= minpicks= block= qout= qfloor= repick= tierout= pairout= zcout=" ;;
     pickheatmap) echo "pairs= curves= ref= recs= fmin= fmax= nf= cmin= cmax= nc= fwidth= cheight= vmin= vmax= priorup= priordn= hwup= hwdn= slopetol= refwt= reflo= refhi= p95wt= niter= pick= ireal= seed= spacing= kernel= pairout= qout= refout=" ;;
     pickpanel) echo "f0= corr= qmin= nfac= vmin= vmax= qout= refout= method= lam= dlmax= ngap= gpen= bias= bfac= bmin= cfac= prom= edge= hwmax= ridge= hwout= gapout=" ;;
+    pickphase) echo "trig= method= before= after= unc= eventsout=" ;;
     psd) echo "taper=" ;;
     put) echo "" ;;
     pwd) echo "p= dip=" ;;
@@ -95,6 +96,7 @@ _gb_params() {
     spray) echo "axis= n= d= o= label= unit=" ;;
     srclocate) echo "recs= dx= dy= margin= vmin= vmax= nv= amin= smin= nsub= seed= sign= refx= refy= vout= bestout=" ;;
     stack) echo "axis= op= count=" ;;
+    stalta) echo "sta= lta= on= off= coin= win= trigout= ratioout=" ;;
     stretch) echo "rule= power= n1= inv=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;
@@ -143,6 +145,7 @@ _gb_choices() {
     pickheatmap:spacing) echo "spacing=program spacing=zeros" ;;
     pickheatmap:kernel) echo "kernel=j0 kernel=dj1 kernel=j1" ;;
     pickpanel:method) echo "method=guided method=ridge" ;;
+    pickphase:method) echo "method=aic" ;;
     psd:taper) echo "taper=hann taper=none" ;;
     rayleigh:kind) echo "kind=phase kind=group kind=ellipticity kind=hvpeak" ;;
     rayleigh:solver) echo "solver=kernel solver=fe" ;;
@@ -244,6 +247,7 @@ complete -o nospace -o filenames -F _gb_complete gbpairasym
 complete -o nospace -o filenames -F _gb_complete gbpickdisp
 complete -o nospace -o filenames -F _gb_complete gbpickheatmap
 complete -o nospace -o filenames -F _gb_complete gbpickpanel
+complete -o nospace -o filenames -F _gb_complete gbpickphase
 complete -o nospace -o filenames -F _gb_complete gbpsd
 complete -o nospace -o filenames -F _gb_complete gbput
 complete -o nospace -o filenames -F _gb_complete gbpwd
@@ -265,6 +269,7 @@ complete -o nospace -o filenames -F _gb_complete gbspike
 complete -o nospace -o filenames -F _gb_complete gbspray
 complete -o nospace -o filenames -F _gb_complete gbsrclocate
 complete -o nospace -o filenames -F _gb_complete gbstack
+complete -o nospace -o filenames -F _gb_complete gbstalta
 complete -o nospace -o filenames -F _gb_complete gbstretch
 complete -o nospace -o filenames -F _gb_complete gbtaper
 complete -o nospace -o filenames -F _gb_complete gbthreshold

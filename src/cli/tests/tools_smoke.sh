@@ -3404,6 +3404,27 @@ else
     skips=$((skips + 2))
 fi
 
+# ---- stalta and pickphase -----------------------------------------
+# four traces that step from 1 to 10 at 5 s, sampled every 0.25 s: with
+# sta=0.5 and lta=2.5 (2 and 10 samples) the step's first sample has
+# S = 1 + 99/2 and L = 1 + 99/10, a ratio of 50.5/10.9 = 4.633 over
+# on=4, so every trace triggers at 5 s; the ratio falls below off=1.5
+# ten samples on, at 7.5 s. the AIC of the window 4 samples before to
+# 3 after splits it at the step, where both parts have no variance.
+"$GB"math n1=40 d1=0.25 n2=4 result="1+9*floor(x1/5)" > "$WORK/pk_step.rsf"
+check "stalta finds the step on four traces, one event from 5 to 7.5 s" \
+    "   0:             5          7.5            4" \
+    "$("$GB"stalta sta=0.5 lta=2.5 coin=4 win=0 trigout="$WORK/pk_trig.rsf" "$WORK/pk_step.rsf" "$WORK/pk_ev.rsf" 2>/dev/null && "$GB"disfil < "$WORK/pk_ev.rsf")"
+check "stalta's ratio at the step is 50.5/10.9" "   0:     4.6330276" \
+    "$("$GB"stalta sta=0.5 lta=2.5 coin=4 win=0 ratioout="$WORK/pk_ratio.rsf" "$WORK/pk_step.rsf" "$WORK/pk_ev.rsf" 2>/dev/null && "$GB"window n1=1 f1=20 n2=1 < "$WORK/pk_ratio.rsf" | "$GB"disfil)"
+check "stalta refuses off= above on=" "1" \
+    "$("$GB"stalta on=2 off=3 "$WORK/pk_step.rsf" "$WORK/pk_ev.rsf" > /dev/null 2>&1; echo $?)"
+check "pickphase picks the step at the event's start on every trace" \
+    "   0:             0            0            0            0" \
+    "$("$GB"pickphase trig="$WORK/pk_trig.rsf" after=0.75 "$WORK/pk_step.rsf" "$WORK/pk_picks.rsf" 2>/dev/null && "$GB"window n1=1 f1=3 < "$WORK/pk_picks.rsf" | "$GB"disfil)"
+check "pickphase refuses a run without trig=" "1" \
+    "$("$GB"pickphase "$WORK/pk_step.rsf" "$WORK/pk_picks.rsf" > /dev/null 2>&1; echo $?)"
+
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
         "$checks" "$fail" "$skips" >&3

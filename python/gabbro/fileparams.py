@@ -177,6 +177,10 @@ FILE_PARAMS = {
         'hwout':  'out',
         'gapout': 'out',
     },
+    'pickphase': {
+        'trig':      'in',
+        'eventsout': 'out',
+    },
     'pwd': {
         'dip': 'in',
     },
@@ -211,6 +215,10 @@ FILE_PARAMS = {
         'recs':    'in',
         'vout':    'out',
         'bestout': 'out',
+    },
+    'stalta': {
+        'trigout':  'out',
+        'ratioout': 'out',
     },
     'ttfield': {
         'stations': 'in',

@@ -12,6 +12,7 @@ Updated 2026-12-03 14:56 MST
 Updated 2026-12-04 21:56 MST
 Updated 2026-12-05 00:32 MST
 Updated 2026-12-06 21:18 MST
+Updated 2026-12-13 21:40 MST
 Updated 2026-12-13 21:49 MST
 
 Running record of every external source consulted, per module. Updated
@@ -647,6 +648,7 @@ have their line here too.
 - `tools/pickdisp/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Kastle, Soomro, Weemstra, Boschi and Meier (2016), Geophysical Journal International 207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair image after Girard (2026), unpublished design, and Aki (1957), Bull. Earthq. Res. Inst. 35:415-456; its far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957); Yao et al. (2006); Lin et al. (2008); Boschi et al. (2013); Bensen et al. (2007).
 - `tools/pickheatmap/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient DELIVERABLES/src Mheatmap_dispersion.c, a maintainer's program; the zero-crossing candidates after Ekstrom, Abers and Webb (2009), Geophysical Research Letters 36(18):L18301, doi:10.1029/2009GL039131.`; its tool.toml cites Ekstrom et al. (2009).
 - `tools/pickpanel/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.` and `Algorithm: method=ridge after Girard (2026), Kilauea_ambient REV1/c4_disp/c4_ridge.py, a maintainer's program; the path by dynamic programming after Viterbi (1967), IEEE Transactions on Information Theory 13(2):260-269, doi:10.1109/TIT.1967.1054010; image-analysis picking as in Yao, van der Hilst and de Hoop (2006), Geophysical Journal International 166(2):732-744, doi:10.1111/j.1365-246X.2006.03028.x, and as reviewed by Foti and others (2018), Bulletin of Earthquake Engineering 16:2367-2420, doi:10.1007/s10518-017-0206-7.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024); Viterbi (1967); Yao et al. (2006); Foti et al. (2018).
+- `tools/pickphase/`: its header reads `Provenance: original work`; its tool.toml cites Maeda (1985); Sleeman and van Eck (1999).
 - `tools/psd/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Draganov, Campman, Thorbecke and Verdel (2013), JGR Solid Earth 118:4345-4360.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
 - `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
@@ -668,6 +670,7 @@ have their line here too.
 - `tools/spray/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/srclocate/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient SRCTEST script src_locate.py, a maintainer's program; the source grid search after Shapiro, Ritzwoller and Bensen (2006), Geophysical Research Letters 33:L18310, doi:10.1029/2006GL027010.`; its tool.toml cites Shapiro et al. (2006); Stehly et al. (2006).
 - `tools/stack/`: its header reads `Provenance: original work`; its tool.toml cites Mayne (1962).
+- `tools/stalta/`: its header reads `Provenance: original work`; its tool.toml cites Allen (1978); Withers et al. (1998).
 - `tools/stretch/`: its header reads `Provenance: original work`; its tool.toml cites Stolt (1978); Cohen (1993).
 - `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites Harris (1978).
 - `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).

@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bde5bd1f` (2026-12-13) phase-picking spec: D1 to D7 ruled by the maintainer as built, and the spec accepted (issue #403)
+- `c106fecc` (2026-12-13) phase-picking spec: the chain's stalta line broken under 80 columns (issue #403)
+- `6e28403c` (2026-12-13) stalta, pickphase: events by a recursive STA/LTA and P picks by the AIC, written as the picks hypoloc reads (issue #403)
 - `e469519e` (2026-12-13) convert: the manual's first paragraph wrapped again after the miniSEED pair (#452)
 - `06550048` (2026-12-13) io, convert: miniSEED records of versions 2 and 3 are read, and gbconvert from=mseed writes them as RSF with epoch1, a gap or an overlap refused by name (closes #452)
 - `61906e74` (2026-12-13) tools: every file a tool reads through a parameter is listed among its inputs, and check_docs fails one that is not (closes #306)

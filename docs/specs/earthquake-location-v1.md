@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-06 07:38 MST
+Updated 2026-12-13 21:40 MST
 
 **Changed 2026-12-06 07:38 MST, issue #429: `ddreloc` ties the mean of
 each cluster.** The four rows of sect. 5 item 3 were one tie for the
@@ -647,6 +647,13 @@ today, so its maker sets the key: `keys={'vertical': 'depth'}` in
 `gabbro.io.rsf.create`, or `gbput vertical=depth` on a table that
 exists (added 2026-12-06 00:55 MST, issue #371, ruled by the maintainer on
 2026-12-05).
+
+**Where the picks come from** (added 2026-12-13 21:40 MST, issue #403). `stalta`
+and `pickphase` (`phase-picking-v1.md`) write such a table from a
+continuous record: P picks only, for now, with column 4 the time after
+the event's first trigger rather than after a catalogue origin time,
+so that the origin shift `hypoloc` solves for is the origin less that
+start.
 
 **`hypoloc`**: the input is the picks, named: float or double, n1 = 5 (event,
 station, phase 0 P or 1 S, travel time in s after the event's
