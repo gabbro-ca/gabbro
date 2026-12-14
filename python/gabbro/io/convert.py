@@ -612,7 +612,10 @@ def _stray_line(src, tr):
          f'samples) at the record at byte {pos} that starts at '
          f'{mseed.iso(t0)}; written on that grid, which epoch1 and d1 '
          f'state, its samples would be off their times by more than a '
-         f'sample, so the conversion is refused')
+         f'sample, so the conversion is refused: cut the file at that '
+         f'record and convert the parts apart (channel= converts this '
+         f'channel apart from the others), or read the series from '
+         f'python with gabbro.io.mseed.read')
 
 
 def mseed_to_rsf(src, dst, opt):

@@ -398,7 +398,10 @@ def joins(tmp):
           'at byte 3072 that starts at 2026-12-03T18:00:00.122400000Z; '
           'written on that grid, which epoch1 and d1 state, its samples '
           'would be off their times by more than a sample, so the '
-          'conversion is refused\n' and not (tmp / 'drift.rsf').exists(),
+          'conversion is refused: cut the file at that record and convert '
+          'the parts apart (channel= converts this channel apart from the '
+          'others), or read the series from python with '
+          'gabbro.io.mseed.read\n' and not (tmp / 'drift.rsf').exists(),
           f'drift refusal: rc={rc} {err!r}')
     for nrec, line in ((5, 'by up to 0.0016 s (0.8 samples)'),
                        (6, 'by up to 0.002 s')):

@@ -1,6 +1,6 @@
 # miniSEED data records, read only: spec, v1
 
-Updated 2026-12-14 00:04 MST
+Updated 2026-12-14 15:23 MST
 
 **Status: proposed 2026-12-13 (issue #452, route (a) as the maintainer
 ruled it on 2026-12-13), not yet accepted.** Written from the published
@@ -18,6 +18,15 @@ real files (Steim-1 and Steim-2 strong-motion day files of the HV
 network, a SmartSolo float32 day file) to the same samples as
 `gabbro.io.mseed`. ObsPy is not a dependency and makes no committed
 fixture: `tests/io/test_mseed.py` writes its own files from this page.
+
+**Changed 2026-12-14 15:23 MST (issue #452, ruled by the maintainer
+2026-12-14): the refusal of a drift past one sample says what to do.**
+The sentence, which names the channel, the first record more than one
+sample off and its drift in samples, now ends by saying to cut the
+file at that record and convert the parts apart (`channel=` converts
+the channel apart from the others), or to read the series from python
+with `gabbro.io.mseed.read`. What is written and what is refused do
+not change: a drift up to one sample is written with the line.
 
 **Changed 2026-12-13 23:52 MST (issue #452, decided on the
 maintainer's rules 2026-12-13): a drift past one sample is refused.**
@@ -180,7 +189,8 @@ It refuses, each in one sentence that names what it found:
 - a channel whose record times stray more than one sample from the
   grid of its first sample (sect. 3): the first record that far off,
   by byte offset and start time, and its offset in seconds and
-  samples;
+  samples, and to cut the file at that record or read the series from
+  python;
 - channels that differ in interval, first sample time or sample
   count, naming the first that differs; `channel=` picks the channels
   to convert, a comma list of ids that may hold `*` and `?`;
