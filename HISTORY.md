@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6be2370e` (2026-12-14) zerocross: a double volume is read as float, as dd type=float narrows it, and one line on stderr says so (closes #471)
 - `91d62748` (2026-12-13) adr 0032: deburst, eventmask and pickpanel take double, and zerocross waits on a ruling (issue #471)
 - `5ddb38e7` (2026-12-13) pickpanel: a double panel is picked in double, and its curve, qout=, refout= and hwout= written as double (issue #471)
 - `62cedc0d` (2026-12-13) eventmask: a double volume is masked in double, and the output and maskout= written as double (issue #471)
