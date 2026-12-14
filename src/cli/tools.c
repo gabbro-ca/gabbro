@@ -5250,7 +5250,7 @@ static const gb_param params_pwd[] = {
       "trace; nan or inf is refused", NULL, NULL },
     { "dip", "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL, "in" },
+      "and axes (n, d and o of every axis)", NULL, "in" },
 };
 static const char desc_pwd[] =
     "Each trace is predicted from its left neighbour shifted along the\n"
@@ -5258,8 +5258,8 @@ static const char desc_pwd[] =
     "local plane wave leaves nothing, and whatever cuts across the\n"
     "dips remains. The dip is a grid slope in time samples per trace,\n"
     "one p= for the whole panel or dip=, a file of the input's exact\n"
-    "shape and axes; one of the two must be given and both at once is\n"
-    "refused. The shift is a three-point Lagrange interpolator, exact\n"
+    "shape and axes (n, d and o of every axis, the panels' too); one of\n"
+    "the two must be given and both at once is refused. The shift is a three-point Lagrange interpolator, exact\n"
     "through quadratics, so a dipping ramp is destroyed exactly; its\n"
     "sweet range is about a sample per trace, and a much steeper dip\n"
     "aliases rather than erring loudly, as Fomel's construction it\n"
@@ -5304,7 +5304,7 @@ static const gb_param params_pwsmooth[] = {
       "trace; nan or inf is refused", NULL, NULL },
     { "dip",  "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL, "in" },
+      "and axes (n, d and o of every axis)", NULL, "in" },
 };
 static const char desc_pwsmooth[] =
     "Each sample is replaced by a triangle-weighted average of its\n"
@@ -5314,7 +5314,8 @@ static const char desc_pwsmooth[] =
     "three-point shift pwd uses. Structure is kept and what cuts\n"
     "across it blurs. The slope grammar is pwd's: grid slope in time\n"
     "samples per trace, one p= or a dip= file of the input's exact\n"
-    "shape and axes (dip as the tool of that name writes). At the\n"
+    "shape and axes, n, d and o of every axis (dip as the tool of that\n"
+    "name writes). At the\n"
     "panel's sides the window clips and the weights renormalize, so a\n"
     "constant stays constant; a plane wave at the given dip passes\n"
     "through unchanged wherever the data is linear along the walk.\n"

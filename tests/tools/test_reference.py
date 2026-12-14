@@ -6521,6 +6521,40 @@ def pwd_ref(d, slope):
     return out
 
 
+## issue #477: dip= must have the input's every axis, panels
+## included: n3 and n4 swapped (the same 720 samples), another o3 and
+## d3, and the d2 of the old check, each refused in the one sentence;
+## the same axes, a trailing n5=1 written out among them, are taken
+def dip_axes_refusals(build, work, tool, *extra):
+    def ax(n, d=1.0, o=0.0):
+        return rsf.Axis(n, d, o, None, None)
+
+    base = [ax(20), ax(6), ax(3), ax(2)]
+    data = np.zeros((2, 3, 6, 20), dtype='=f4') + np.arange(20)
+    src  = work / f'{tool}_ax_in.rsf'
+    write_input(src, data, base)
+    cases = [('n3 and n4 swapped', [ax(20), ax(6), ax(2), ax(3)], 1),
+             ('o3=100 d3=5',       [ax(20), ax(6), ax(3, 5.0, 100.0), ax(2)],
+              1),
+             ('[control] d2=2',    [ax(20), ax(6, 2.0), ax(3), ax(2)], 1),
+             ('[control] the same axes, n5=1 written out',
+              base + [ax(1)], 0)]
+    for name, axes, refused in cases:
+        dsrc = work / f'{tool}_ax_dip.rsf'
+        write_input(dsrc, np.full([a.n for a in axes][::-1], 0.5,
+                                  dtype='=f4'), axes)
+        p = run(build, tool, *extra, f'dip={dsrc}', src,
+                out=work / f'{tool}_ax_out.rsf')
+        if refused:
+            check(f'{tool} refuses a dip= with {name}',
+                  p.returncode == 1 and p.stderr ==
+                  f"{tool}: dip= must have the input's exact shape and "
+                  'axes\n', f'exit {p.returncode} {p.stderr!r}')
+        else:
+            check(f'{tool} takes a dip= with {name}', p.returncode == 0,
+                  p.stderr)
+
+
 def test_pwd(build, work):
     rng = np.random.default_rng(20260925)
     n1, n2 = 30, 8
@@ -6544,6 +6578,8 @@ def test_pwd(build, work):
            .reshape(n2, n1)).astype('=f4')
     dsrc = work / 'pwd_dip.rsf'
     write_input(dsrc, dip, axes)
+    dip_axes_refusals(build, work, 'pwd')
+
     p = run(build, 'pwd', f'dip={dsrc}', src, out=out)
     check('pwd dip field runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
@@ -6966,6 +7002,8 @@ def test_pwsmooth(build, work):
         detail = '' if ok else f'max diff {np.max(np.abs(got - ref))}'
         check(f'pwsmooth {args[0].split("=")[0]}= matches numpy', ok,
               detail)
+
+    dip_axes_refusals(build, work, 'pwsmooth', 'rect=2')
 
     ## p=0 reduces to a plain triangle across traces.
     p = run(build, 'pwsmooth', 'p=0', 'rect=3', src, out=out)

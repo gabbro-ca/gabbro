@@ -58,6 +58,26 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* whether two files have the same axes, n, d and o alike on every
+ * one: an axis past a file's last is read as n=1 d=1 o=0, so a
+ * trailing axis of one sample written out matches its absence. */
+static int same_axes(const gb_file *a, const gb_file *b)
+{
+    int na = gb_ndim(a);
+    int nb = gb_ndim(b);
+    int i;
+
+    for (i = 1; i <= (na > nb ? na : nb); i++) {
+        gb_axis x = gb_axis_get(a, i);
+        gb_axis y = gb_axis_get(b, i);
+
+        if (i > na) { x.n = 1; x.d = 1.0; x.o = 0.0; }
+        if (i > nb) { y.n = 1; y.d = 1.0; y.o = 0.0; }
+        if (x.n != y.n || x.d != y.d || x.o != y.o) return 0;
+    }
+    return 1;
+}
+
 /* sample k of a buffer held as float (f) or as double (d), the other
  * NULL: a float widens exactly. */
 static double val(const float *f, const double *d, int64_t k)
@@ -235,13 +255,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
     }
 
     if (have_dip) {
-        gb_axis dax1, dax2;
-
-        dax1 = gb_axis_get(df, 1);
-        dax2 = gb_axis_get(df, 2);
-        if (gb_size(df) != total || dax1.n != n1 || dax2.n != n2 ||
-            dax1.d != ax1.d || dax1.o != ax1.o ||
-            dax2.d != ax2.d || dax2.o != ax2.o) {
+        if (gb_size(df) != total || !same_axes(in, df)) {
             rc = fail_msg("dip= must have the input's exact shape "
                           "and axes");
             goto done;

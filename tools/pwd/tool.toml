@@ -24,8 +24,8 @@ local dip, and the output is what the prediction misses: a clean
 local plane wave leaves nothing, and whatever cuts across the
 dips remains. The dip is a grid slope in time samples per trace,
 one p= for the whole panel or dip=, a file of the input's exact
-shape and axes; one of the two must be given and both at once is
-refused. The shift is a three-point Lagrange interpolator, exact
+shape and axes (n, d and o of every axis, the panels' too); one of
+the two must be given and both at once is refused. The shift is a three-point Lagrange interpolator, exact
 through quadratics, so a dipping ramp is destroyed exactly; its
 sweet range is about a sample per trace, and a much steeper dip
 aliases rather than erring loudly, as Fomel's construction it
@@ -81,4 +81,4 @@ name = "dip"
 type = "string"
 file = "in"
 default = "none"
-doc  = "a dip file: grid slope per sample, the input's exact shape and axes"
+doc  = "a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis)"

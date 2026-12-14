@@ -26,7 +26,8 @@ reading each visited trace at the walked position with the
 three-point shift pwd uses. Structure is kept and what cuts
 across it blurs. The slope grammar is pwd's: grid slope in time
 samples per trace, one p= or a dip= file of the input's exact
-shape and axes (dip as the tool of that name writes). At the
+shape and axes, n, d and o of every axis (dip as the tool of that
+name writes). At the
 panel's sides the window clips and the weights renormalize, so a
 constant stays constant; a plane wave at the given dip passes
 through unchanged wherever the data is linear along the walk.
@@ -88,4 +89,4 @@ name = "dip"
 type = "string"
 file = "in"
 default = "none"
-doc  = "a dip file: grid slope per sample, the input's exact shape and axes"
+doc  = "a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis)"
