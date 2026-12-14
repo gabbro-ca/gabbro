@@ -54,9 +54,9 @@ name, and so does a block named key=file whose key is no parameter
 parameter without file = "in", or is listed twice. A parameter that
 one call reads and another writes carries no file key and keeps its
 block all the same; READ_AND_WRITTEN names each such parameter
-(convert's hdr=, text= and xtext=), as the sentence of
-docs/specs/gabbro-tool-1.md on the inputs does, and a block for any
-other parameter without file = "in" fails.
+(convert's hdr=, text= and xtext=), as the sentence on the inputs of
+the tool schema under docs/specs does, and a block for any other
+parameter without file = "in" fails.
 
     scripts/check_docs.py [--root DIR]
     scripts/check_docs.py --self-test     the gate fails a tool it should
@@ -212,9 +212,9 @@ def check_files(root, toml_path, t, where):
 ## the parameters one call of a tool reads and another writes, by tool:
 ## no file key fits them, so they carry none, and their [[input]] block
 ## stands all the same, its words saying in which calls the file is
-## read. the sentence of docs/specs/gabbro-tool-1.md on the inputs
-## names the same ones; a block for any other parameter without
-## file = "in" fails (issue #306)
+## read. the sentence on the inputs of the tool schema under
+## docs/specs names the same ones; a block for any other parameter
+## without file = "in" fails (issue #306)
 READ_AND_WRITTEN = {
     'convert': ('hdr', 'text', 'xtext'),
 }
@@ -253,7 +253,7 @@ def check_rows(t, where):
             hint = ('' if 'file' in p else
                     '; a parameter one call reads and another writes keeps its block '
                     'only where READ_AND_WRITTEN of scripts/check_docs.py names it, '
-                    'with the sentence of docs/specs/gabbro-tool-1.md on the inputs')
+                    'with the sentence on the inputs of the tool schema under docs/specs')
             fail(where, f'[[input]] {key}=file names param {key!r}, which has {has}; '
                         f'a block of the inputs is for a parameter with file = "in", '
                         f'so write that key on the parameter or remove the block{hint}')
