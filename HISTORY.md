@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `91d62748` (2026-12-13) adr 0032: deburst, eventmask and pickpanel take double, and zerocross waits on a ruling (issue #471)
 - `5ddb38e7` (2026-12-13) pickpanel: a double panel is picked in double, and its curve, qout=, refout= and hwout= written as double (issue #471)
 - `62cedc0d` (2026-12-13) eventmask: a double volume is masked in double, and the output and maskout= written as double (issue #471)
 - `d661585b` (2026-12-13) deburst: a double input is gained and transformed in double, and written as double (issue #471)
