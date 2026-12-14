@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d661585b` (2026-12-13) deburst: a double input is gained and transformed in double, and written as double (issue #471)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
 - `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
 - `a2faaf3e` (2026-12-13) Merge branch 'mseed-reader-452' into int-sprint-2026-12-13
