@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b6157d17` (2026-12-13) ddreloc: the cut given back is shared out to every cluster at once, writing the same bytes (issue #229)
 - `9676a14d` (2026-12-13) hypoloc, ddreloc: a column with no ground is a face of the grid, its differences one-sided, a step cut at it and the cut given back, and no step takes an event over one (closes #470, closes #469)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
 - `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
