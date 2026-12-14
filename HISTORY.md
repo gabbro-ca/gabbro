@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1865a036` (2026-12-13) tests: tutorial 4 passes in a checkout where it was followed, its tool taken out of the runner's copy first (closes #313)
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
 - `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
 - `43d2f415` (2026-12-12) Merge main into fix-width-smooth-race: #209 and #211 to #214 under the two fixes; HISTORY kept newest first
