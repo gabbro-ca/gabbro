@@ -12,6 +12,7 @@ Updated 2026-12-03 14:56 MST
 Updated 2026-12-04 21:56 MST
 Updated 2026-12-05 00:32 MST
 Updated 2026-12-06 21:18 MST
+Updated 2026-12-13 21:49 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -599,7 +600,7 @@ have their line here too.
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
-- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023).
+- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023).
 - `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -1646,3 +1647,31 @@ have their line here too.
              `MANIFEST.toml` is Aaron Girard's text from his review
              of #209, with the sentence on how this port took the
              rows rule in its author's own words.
+
+## miniSEED, read only (2026-12-13)
+
+### python/gabbro/io/mseed.py, python/gabbro/io/convert.py (the mseed pair), tools/convert/tool.toml, tests/io/test_mseed.py, docs/specs/mseed-v1.md
+- source:    the FDSN SEED Reference Manual, version 2.4 (chapter 3,
+             the binary types and BTIME; chapter 8, the fixed section
+             of the data header and blockettes 100, 1000 and 1001;
+             appendix B, Steim-1 and Steim-2), the FDSN miniSEED 3
+             specification (the record layout and data encodings
+             pages) and the FDSN Source Identifiers specification,
+             fetched from fdsn.org and docs.fdsn.org; ObsPy 1.4.2
+             (LGPL-3.0) run as a black box on the Mac, to write files
+             in every encoding, byte order and record length and to
+             read real files, never imported by committed code; real
+             files read as data (HV strong-motion day files, a
+             SmartSolo day file), none committed.
+- consulted: 2026-12-13
+- by:        aaronjgirard, through an agentic session
+- what:      the record layouts, the rate rule, the time correction,
+             the Steim frame and difference layouts; from the black
+             box, the field-by-field swap of a little-endian Steim
+             record (spec sect. 2); checked by reading ObsPy's files
+             and the real files to the same samples and times. No
+             ObsPy, libmseed or other reader's source was consulted.
+- copied?:   no; the headers read
+             `Provenance: implements miniSEED 2 and 3 data records, see docs/specs/mseed-v1.md`
+             (the module and the suite) and name the spec beside the
+             SEG-Y one (the converter and the tool).

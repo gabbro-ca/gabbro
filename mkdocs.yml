@@ -63,6 +63,7 @@ exclude_docs: |
   specs/specfem3d-bridge-v1.md
   specs/sac-v1.md
   specs/specfem2d-bridge-v1.md
+  specs/mseed-v1.md
   theme/overrides/
 
 hooks:

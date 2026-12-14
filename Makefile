@@ -469,11 +469,13 @@ properties:
 
 ## the segy and su conversion rules of docs/specs/segy-v1.md and the
 ## chunkstore of docs/specs/chunkstore-v1.md, both directions, from
-## hand-built fixtures, and the converter on top of them. needs
-## numpy; the zarr suite skips out loud when zarr is not installed.
+## hand-built fixtures, the miniseed reader of docs/specs/mseed-v1.md,
+## and the converter on top of them. needs numpy; the zarr suite
+## skips out loud when zarr is not installed.
 segy:
 	@$(PYTHON) -B tests/io/test_segy.py
 	@$(PYTHON) -B tests/io/test_su.py
+	@$(PYTHON) -B tests/io/test_mseed.py
 	@$(PYTHON) -B tests/io/test_convert.py
 	@$(PYTHON) -B tests/io/test_zarr.py
 

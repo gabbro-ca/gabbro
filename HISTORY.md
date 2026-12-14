@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e469519e` (2026-12-13) convert: the manual's first paragraph wrapped again after the miniSEED pair (#452)
+- `06550048` (2026-12-13) io, convert: miniSEED records of versions 2 and 3 are read, and gbconvert from=mseed writes them as RSF with epoch1, a gap or an overlap refused by name (closes #452)
 - `61906e74` (2026-12-13) tools: every file a tool reads through a parameter is listed among its inputs, and check_docs fails one that is not (closes #306)
 - `00f66109` (2026-12-13) inmo: a map that turns back past its minimum is inverted around each band, the band zeroed and counted on a second line (closes #440)
 - `0ff29029` (2026-12-13) surface-wave D6: beamsteer writes beamsteer_slowness=propagation, and ftan, eikonal and pickdisp read xcorr_transverse= on a block of one T index (closes #69)

@@ -1,0 +1,161 @@
+# miniSEED data records, read only: spec, v1
+
+Updated 2026-12-13 21:49 MST
+
+**Status: proposed 2026-12-13 (issue #452, route (a) as the maintainer
+ruled it on 2026-12-13), not yet accepted.** Written from the published
+format descriptions: the FDSN SEED Reference Manual, version 2.4
+(chapter 3 for the binary types and BTIME, chapter 8 for the fixed
+section of the data header and blockettes 100, 1000 and 1001, and
+appendix B for Steim-1 and Steim-2), the FDSN miniSEED 3
+specification (the record layout and the data encodings pages), and
+the FDSN Source Identifiers specification, all read on 2026-12-13 from
+fdsn.org and docs.fdsn.org. No ObsPy, libmseed or other reader's
+source was consulted. ObsPy 1.4.2 was run as a black box on the Mac:
+it wrote files in every encoding, byte order and record length, which
+`gabbro.io.mseed` reads to the same samples and times, and it read
+real files (Steim-1 and Steim-2 strong-motion day files of the HV
+network, a SmartSolo float32 day file) to the same samples as
+`gabbro.io.mseed`. ObsPy is not a dependency and makes no committed
+fixture: `tests/io/test_mseed.py` writes its own files from this page.
+
+`gabbro.io.mseed` reads; `gbconvert from=mseed to=rsf` writes what it
+read as one RSF file. Nothing writes miniSEED.
+
+## 1. Records
+
+A file is a sequence of records, read in file order, each standing
+alone. A record that begins with the bytes `MS` and the version byte
+3 is a miniSEED 3 record; any other is read as a version 2 data
+record. The two may be mixed in one file.
+
+**Version 2.** The 48-byte fixed section of the data header: a
+six-character sequence number (digits, spaces or NUL), the quality
+indicator `D`, `R`, `Q` or `M`, the station, location, channel and
+network codes, the start time (BTIME), the sample count, the sample
+rate factor and multiplier, the activity flags, the number of
+blockettes, the time correction, the offset of the data and the
+offset of the first blockette. The header is in either byte order,
+settled per record by the start year and day: the order in which the
+year lies in 1900 to 2100 and the day in 1 to 366. The blockette
+chain is walked from the first blockette by each one's next offset:
+
+| blockette | read |
+|:--|:--|
+| 1000 | required: the encoding, the word order of the data (1 big-endian, 0 little-endian), and the record length, 2 to the power its exponent |
+| 1001 | the microsecond offset, added to the start time |
+| 100 | the actual sample rate, which overrides the factor and multiplier, as chapter 8 says |
+
+Every other blockette is passed over. The data are the bytes from
+the data offset to the end of the record.
+
+**Version 3.** The 40-byte header, little-endian: the start time in
+nanoseconds, year, day of year, hour, minute and second, the
+encoding, the sample rate (a positive value in samples per second, a
+negative value the sample period in seconds), the sample count, the
+lengths of the identifier, of the extra headers and of the payload.
+The CRC is not checked, and the extra headers (JSON) are passed over.
+
+## 2. Values
+
+- **Channel.** `NET.STA.LOC.CHA`, each code without its padding, so an
+  empty location reads `IU.ANMO..BHZ`. A version 3 identifier
+  `FDSN:NET_STA_LOC_B_S_SS` reads as `NET.STA.LOC.BSSS`, the band,
+  source and subsource joined into the channel; any other identifier
+  is kept whole.
+- **Time.** UTC as POSIX time counts it, without leap seconds: a
+  BTIME second of 60 is the next minute's first second. Version 2
+  adds the 0.0001 s field, the blockette 1001 microseconds, and the
+  time correction (in 0.0001 s) when bit 1 of the activity flags says
+  it has not been applied. Times are kept as integer nanoseconds.
+- **Rate.** The factor and multiplier by the four cases of chapter 8,
+  kept exact as a fraction: 3306 and -10 are 330.6 samples per
+  second, -60 and 1 one sample a minute. A record with samples and
+  no rate is refused.
+- **Encodings.** int16 (1), int32 (3), float32 (4), float64 (5),
+  Steim-1 (10) and Steim-2 (11), in the byte order blockette 1000
+  states, and in version 3 little-endian for the four fixed sizes and
+  big-endian for Steim. Steim frames are 64 bytes, word 0 holding the
+  sixteen 2-bit codes, c0 the highest; words 1 and 2 of a record's
+  first frame are the forward and reverse integration constants; the
+  record's first difference is replaced by the forward constant and
+  the differences after it are summed; differences past the sample
+  count are ignored. A little-endian Steim record, which the manual
+  has not allowed since 2003 but writers make on request, swaps each
+  field on its own: a 32-bit word whole, each 16-bit difference of
+  Steim-1 within its half, and four 8-bit differences not at all (as
+  ObsPy writes it, observed as a black box). Every other code is
+  refused by its number and name.
+- **Integrity.** A Steim record whose last sample is not its reverse
+  integration constant is reported, in one sentence that counts such
+  records and names the first by its byte offset, and its samples are
+  kept as decoded.
+
+## 3. Series
+
+The records of one channel, those with samples, are put in time order
+(by start time, then file order) and joined while each starts within
+half a sample of where the one before ends: start plus count times
+interval. A record that starts later begins a new series after a gap,
+one that starts earlier a new series after an overlap; nothing is
+joined across either, and no sample is dropped, filled or moved.
+`read` returns every series, by channel and then by time, each with
+its first sample time, interval, samples and notes. A channel whose
+rate changes from one record to the next is refused.
+
+Each joined record may start up to half a sample from the grid of the
+record before. When the record times of a series stray further than
+half a sample from the grid of its first sample, `gbconvert` says so
+in one line and writes the samples on the grid.
+
+## 4. To RSF
+
+`gbconvert from=mseed to=rsf in.mseed out.rsf` writes:
+
+- **Axis 1**, time: `n1` the sample count, `d1` the interval in
+  seconds, `o1` 0, `label1="Time"`, `unit1="s"`, and `epoch1` the UTC
+  time of the first sample with nine fraction digits, by the
+  `epoch<i>` convention of `rsf-v1.md`.
+- **Axis 2**, the channels, `label2="Channel"`, in id order (`n2=1`
+  for one), with their ids in that order as `mseed_ids`, a comma list.
+- **The samples** in their own type: `native_short`, `native_int`
+  (Steim too), `native_float` or `native_double`; channels or records
+  of more than one type become the type numpy promotes them to, which
+  holds each exactly (int32 with float32 is float64).
+
+It refuses, each in one sentence that names what it found:
+
+- a channel read as more than one series: the first gap or overlap,
+  its size in seconds and samples, its time, and how many more there
+  are; the pieces are for `gabbro.io.mseed.read`, from python;
+- channels that differ in interval, first sample time or sample
+  count, naming the first that differs; `channel=` picks the channels
+  to convert, a comma list of ids that may hold `*` and `?`;
+- a `channel=` entry that matches no channel, naming the channels the
+  file holds.
+
+The reader refuses, each by byte offset: an empty file, bytes that
+start no record, a SEED control header (a full SEED volume is not
+read), a record without blockette 1000, a start date that reads in
+neither byte order, a record longer than what is left of the file, a
+blockette chain that leaves its record or goes back, an encoding not
+read, a sample count larger than the data hold, and a Steim-2 word
+whose decode bits name no layout.
+
+## 5. Tests
+
+`tests/io/test_mseed.py` writes its files with a writer of its own
+from this page and checks: the six encodings in every pairing of
+header and data byte order; every Steim layout in both word orders
+and in records of 512 and 4096 bytes; the integrity report; blockette
+1001, the time correction applied and not, the rate cases and
+blockette 100; the joins (a gap and an overlap refused with their
+sizes, jitter within half a sample joined, records out of order
+joined in time order, a rate change refused); three channels on axis
+2 with `epoch1` and `mseed_ids`, `channel=`, and a span refused;
+version 3 in every encoding, with a period, an empty location and a
+file of both versions joined; and each refusal of sect. 4.
+
+A day of 500 samples per second (43.2 million samples) of Steim-2 in
+512-byte records reads in about 1.5 s on the Mac, and `gbconvert`
+writes it in under 2 s, timed on 2026-12-13 with other jobs running.
