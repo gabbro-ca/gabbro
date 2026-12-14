@@ -596,8 +596,9 @@ def main():
           and '2 stale binaries would be removed' in p.stderr, p.stderr)
 
     ## a removal that fails: the directory of the mirror cannot be
-    ## written, so nothing in it can go. a root user's unlink ignores
-    ## the mode, and the check then says it is skipped.
+    ## written, so nothing in it can go, and the exit is 1 (issue
+    ## #436). a root user's unlink ignores the mode, and the check
+    ## then says it is skipped.
     if os.geteuid() == 0:
         print('recovery: skips the failed removal of --remove --json as '
               'root, whose unlink ignores a read-only directory')
@@ -605,7 +606,7 @@ def main():
         mdir.chmod(0o555)
         try:
             p = run('orphans', '--remove', '--yes', '--json', '--read',
-                    str(jproj), cwd=jside)
+                    str(jproj), expect=1, cwd=jside)
         finally:
             mdir.chmod(0o755)
         recs = listed(p)
@@ -616,6 +617,10 @@ def main():
               and set(recs.get(jgone, {})) == keys | {'action', 'reason'}
               and 'cannot remove' in p.stderr and binaries() == held,
               p.stdout + p.stderr)
+        check('the last line, on stderr, counts the removals that failed',
+              p.stderr.rstrip().splitlines()[-1:]
+              == ['removed 0 stale binaries; 2 could not be removed'],
+              p.stderr)
 
     p    = run('orphans', '--remove', '--yes', '--json', '--read',
                str(jproj), cwd=jside)
@@ -642,6 +647,46 @@ def main():
     run('orphans', '--remove', '--yes')
     check('the binaries of the --json checks are cleared away',
           not binaries(), repr(binaries()))
+
+    ## without --json a removal that fails ends in exit 1 as well
+    ## (issue #436): it is named on stderr and counted in the last
+    ## line, and every other stale binary still goes, here one in a
+    ## subdirectory of the mirror, which can be written. once nothing
+    ## fails, the last line and the exit are what they were [control].
+    if os.geteuid() == 0:
+        print('recovery: skips the failed removal of --remove --yes as '
+              'root, whose unlink ignores a read-only directory')
+    else:
+        (work / 'fsub').mkdir()
+        tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'fstuck.rsf')
+        tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'fsub' / 'ffree.rsf')
+        (work / 'fstuck.rsf').unlink()
+        (work / 'fsub' / 'ffree.rsf').unlink()
+        fstuck = mdir / 'fstuck.rsf@'
+        ffree  = mdir / 'fsub' / 'ffree.rsf@'
+        both   = binaries()
+        mdir.chmod(0o555)
+        try:
+            p = run('orphans', '--remove', '--yes', expect=1)
+        finally:
+            mdir.chmod(0o755)
+        check('[control] two stale binaries, one in a directory that '
+              'cannot be written', both == sorted([fstuck, ffree]),
+              repr(both))
+        check('a removal that fails is named on stderr, the other binary '
+              'still goes, and the last line counts both',
+              f'cannot remove {fstuck}' in p.stderr
+              and binaries() == [fstuck]
+              and p.stdout.rstrip().splitlines()[-1:]
+              == ['removed 1 stale binaries; 1 could not be removed'],
+              p.stdout + p.stderr)
+        p = run('orphans', '--remove', '--yes')
+        check('[control] with nothing failing the last line is as it was, '
+              'at exit 0',
+              p.stdout.rstrip().splitlines()[-1:]
+              == ['removed 1 stale binaries'] and not binaries(),
+              p.stdout + p.stderr)
+        (work / 'fsub').rmdir()
 
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong

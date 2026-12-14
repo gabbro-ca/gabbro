@@ -772,6 +772,11 @@ def cmd_orphans(args):
     written when the removal is done. --json alone is the listing it
     was, with no action.
 
+    a removal under --yes that fails (issue #436) is said on stderr
+    and counted in the last line, and the other binaries still go;
+    the exit is then 1, with --json or without, and 0 when every one
+    went.
+
     --headers DIR asks the reverse question (issue #305): the split
     headers under DIR whose binary is missing, as a scratch purge
     leaves them. it needs no GB_DATAPATH, ignores packed files, and
@@ -879,10 +884,11 @@ def cmd_orphans(args):
         gone += 1
         done[b] = 'removed'
         line(f'{"removed":10s} {datapath.human(n):>8s}  {b}')
-    note(f'removed {gone} stale binaries')
+    note(f'removed {gone} stale binaries'
+         + (f'; {len(why)} could not be removed' if why else ''))
     if args.json:
         print(json.dumps(_records(rows, done, why), indent=1))
-    return 0
+    return 1 if why else 0
 
 
 def _mute(*args):
@@ -1107,7 +1113,8 @@ def _main(argv):
                         'names is kept')
     p.add_argument('--yes', action='store_true',
                    help='with --remove: delete what it lists, and only '
-                        'that')
+                        'that; exits 1 if one of them could not be '
+                        'removed, 0 otherwise')
     p.add_argument('--read', action='append', default=[], metavar='DIR',
                    help='with --remove: read the headers under DIR as '
                         'well, such as a moved project the current '
