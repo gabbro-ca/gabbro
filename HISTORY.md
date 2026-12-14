@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c106fecc` (2026-12-13) phase-picking spec: the chain's stalta line broken under 80 columns (issue #403)
 - `6e28403c` (2026-12-13) stalta, pickphase: events by a recursive STA/LTA and P picks by the AIC, written as the picks hypoloc reads (issue #403)
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
 - `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
