@@ -63,7 +63,7 @@ def fail(msg):
 
 BOOL_PARAMS  = set()
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
-                'endian', 'd1', 'chunk', 'channel'}
+                'endian', 'd1', 'chunk', 'channel', 'fill'}
 
 
 def parse_args(argv):
@@ -579,12 +579,16 @@ def rsf_to_su(src, dst, opt):
 
 ## ---- miniseed to rsf -------------------------------------------------
 
-def _break_line(src, sid, pieces):
+def _break_line(src, sid, pieces, fill):
     '''the sentence that refuses a channel read as more than one
-    series: the first gap or overlap, and how many more there are.'''
+    series: the first gap or overlap, and how many more there are.
+    with fill= set only an overlap breaks a series.'''
     a, b  = pieces[0], pieces[1]
     jump  = int((b.start - a.after) / np.timedelta64(1, 'ns')) * 1e-9  # [s]
     what  = 'a gap' if jump > 0 else 'an overlap'
+    hint  = ' or, with fill=, across a gap, never an overlap' \
+        if fill is not None else \
+        ' (fill= writes a value into the samples of a gap)'
     more  = len(pieces) - 2
     tail  = '' if more == 0 else \
         f', and {more} more gap{"s" if more > 1 else ""} or overlap' \
@@ -594,7 +598,7 @@ def _break_line(src, sid, pieces):
          f'({rsf._fmt(round(abs(jump) / a.d, 1))} samples) before the '
          f'record that starts at {mseed.iso(b.start)}'
          f'{tail}; records are joined only where each starts within half '
-         f'a sample of the end of the one before, and '
+         f'a sample of the end of the one before{hint}, and '
          f'gabbro.io.mseed.read returns the pieces')
 
 
@@ -618,8 +622,21 @@ def _stray_line(src, tr):
          f'python with gabbro.io.mseed.read')
 
 
+def _fill(opt):
+    '''the value fill= writes into the samples of a gap, or None.'''
+    raw = opt.get('fill')
+    if raw is None:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        fail(f'fill= takes a number (nan too), the value written into '
+             f'the samples of a gap, not {raw!r}')
+
+
 def mseed_to_rsf(src, dst, opt):
-    traces = mseed.read(src, select=opt.get('channel'))
+    fill   = _fill(opt)
+    traces = mseed.read(src, select=opt.get('channel'), fill=fill)
     if not traces:
         fail(f'{src}: no record holds a sample')
     byid = {}
@@ -627,7 +644,7 @@ def mseed_to_rsf(src, dst, opt):
         byid.setdefault(tr.id, []).append(tr)
     for sid, pieces in byid.items():
         if len(pieces) > 1:
-            _break_line(src, sid, pieces)
+            _break_line(src, sid, pieces, fill)
     for tr in traces:
         if tr.stray is not None:
             _stray_line(src, tr)
@@ -653,6 +670,14 @@ def mseed_to_rsf(src, dst, opt):
     for tr in traces:
         for note in tr.notes:
             print(f'{PROG}: {src}: {note}', file=sys.stderr)
+        if tr.gaps:
+            ngap = len(tr.gaps)
+            nsmp = sum(c for _, c in tr.gaps)
+            print(f'{PROG}: {src}: {ngap} gap{"s" if ngap > 1 else ""} of '
+                  f'{tr.id}, {nsmp} sample{"s" if nsmp > 1 else ""}'
+                  f'{" in all" if ngap > 1 else ""}, filled with '
+                  f'{rsf._fmt(fill)} as fill= asks; '
+                  f'mseed_gaps lists them', file=sys.stderr)
         if tr.drift > 0.5 * tr.d:
             print(f'{PROG}: {src}: the record times of {tr.id} stray from '
                   f'the grid of its first sample by up to '
@@ -666,6 +691,10 @@ def mseed_to_rsf(src, dst, opt):
              rsf.Axis(len(traces), 1.0, 0.0, 'Channel', None))
     keys  = {'epoch1': mseed.iso(ref.start),
              'mseed_ids': ','.join(tr.id for tr in traces)}
+    gaps  = [f'{i}+{c}@{tr.id}' for tr in traces for i, c in tr.gaps]
+    if gaps:
+        keys['mseed_fill'] = fill
+        keys['mseed_gaps'] = ','.join(gaps)
     line  = stamp(opt, [src])
     with _cube_sink('rsf', dst, axes, dtype, keys, line, opt) as g:
         for k, tr in enumerate(traces):

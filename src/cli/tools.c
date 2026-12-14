@@ -576,6 +576,11 @@ static const gb_param params_convert[] = {
       "reading mseed: the channels to convert, a comma list of "
       "NET.STA.LOC.CHA ids, each may hold * and ?; unset, every "
       "channel the file holds", NULL, NULL },
+    { "fill",    "float",  NULL,
+      "reading mseed: the value written into the samples of a gap "
+      "(nan too), so a channel with gaps comes out as one regular "
+      "trace, each gap listed in the mseed_gaps key; unset, a gap "
+      "is refused. an overlap is refused either way", NULL, NULL },
 };
 static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
@@ -620,8 +625,13 @@ static const char desc_convert[] =
     "it, and so are a channel whose record times stray more than one\n"
     "sample from the grid of its first sample, naming the first record\n"
     "that far off, and channels that differ in interval, first sample or\n"
-    "length; channel= picks the ones to convert. Integers stay\n"
-    "integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.\n";
+    "length; channel= picks the ones to convert. fill= joins across a\n"
+    "gap instead, its samples set to the value fill= names, so the\n"
+    "channel comes out as one regular trace; the mseed_gaps key lists\n"
+    "each gap filled (first sample+count@channel) and mseed_fill the\n"
+    "value, and an overlap is still refused. Integers stay integers\n"
+    "when the value is a whole number they hold. The rules are in the\n"
+    "miniSEED spec, docs/specs/mseed-v1.md.\n";
 static const char *const usage_convert[] = {
     "" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf",
