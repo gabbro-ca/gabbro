@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-14 15:29 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -155,7 +155,7 @@ stages         bandpass@0.1.0  build-2b398d93888e6d6666a067706efc5a22  5 params
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
 env            {}
-engine_version 3
+engine_version 4
 key            7975e9e82df838259f92a81a6147397c
 started        2026-09-26T15:50:10Z
 elapsed_s      0.009
@@ -172,7 +172,7 @@ made on another kind of processor can differ in its last bits
 (`docs/guide/provenance.md`). The names and the parameters are the
 part to compare.
 <!-- expect: {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'} -->
-<!-- expect: engine_version 3 -->
+<!-- expect: engine_version 4 -->
 <!-- expect: 46 params -->
 
 The record says what ran (each stage of the pipeline by name,

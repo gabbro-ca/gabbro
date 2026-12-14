@@ -1,6 +1,6 @@
 # The reasoning behind the guide
 
-Updated 2026-12-11 12:09 MST
+Updated 2026-12-14 15:29 MST
 
 Until 2026-12-03 the five guide pages on the format and the flow
 engine (`docs/guide/data-model.md`, `axis-ordering.md`,
@@ -76,14 +76,16 @@ tour.
 
 **The output in the key.** The output path joined the key on
 2026-09-26, which moved the engine version to 2; the build hash took
-the place of the binary's digest on 2026-12-04, which moved it to 3:
+the place of the binary's digest on 2026-12-04, which moved it to 3;
+the values of a class body and of a module taken whole joined an
+action's identity on 2026-12-14, which moved it to 4 (issue #424):
 
 ```sh
 python3 -c "from gabbro.flow import ENGINE_VERSION; print(ENGINE_VERSION)"
 ```
 
 ```text
-3
+4
 ```
 
 The digests are BLAKE2b at 128 bits. The build hash is made from the

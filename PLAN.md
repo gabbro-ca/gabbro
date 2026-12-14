@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-13 23:37 MST
+Updated 2026-12-14 15:29 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -585,6 +585,8 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 *Amended 2026-09-26 10:52 MDT: the tool slot of a python action follows every file its code reaches that is not the environment; the boundary was the action's own directory tree (review 2026-09-26, E8, ruled in `docs/design/critic-review-2026-09-26.md` sect. 9a item 1). A file under a `site-packages` or `dist-packages` directory, the standard library, and gabbro itself are the environment, named and not followed, and `gb why` lists the files of the environment an action reached. A followed file is hashed with its source text and named by its path relative to the action's directory inside that tree, by its module name outside it, so the same flow keys the same when the checkout moves; the record is the docstring of `Flow._action_identity`.*
 
 *Amended 2026-12-04 17:47 MST, the maintainer's ruling of 2026-12-04 on #240: a tool of the core is keyed by its build hash, a digest of what it is built from (its own folder, all of `src/libgb` and `src/cli`, the vendored fft, every header under `tools/`, the build file, the compiler and the flags), written into `gb` by `src/toolhash/toolhash.c` at build time, not by the digest of the whole `gb` binary, so a change to one tool reruns only that tool's tasks. A tool that reports none keeps the binary's digest. `engine_version` 3. ADR 0076 (accepted 2026-12-04 23:18 MST) and `docs/design/per-tool-hash.md`.*
+
+*Amended 2026-12-14 15:29 MST, the maintainer's ruling of 2026-12-14 on #424 (course 1): the tool slot of a python action folds, beside the text of each class and of each module taken whole, the values that text left as they are in the process taking the key (a class's attributes that are not code, a module's values that are neither code nor modules, by `keys.canonical`), so a session that edited such a statement and did not load the file again keys what it ran. A value the encoder cannot fold there is not refused: the task runs and is not recorded, as for code that is not its text (#338). `engine_version` 4. ADR 0008, the entry of 2026-12-14.*
 
 - `tool_identity` = tool name + tool version + the tool's build hash, which its `--describe` reports (a hash of the tool binary, cached by inode/mtime/size, for a tool that reports none; amended 2026-12-04, below).
 - `canonical_params` = params serialized in sorted-key JSON, with defaults *resolved and included*. Two flows that differ only by an explicit default must produce the same key.

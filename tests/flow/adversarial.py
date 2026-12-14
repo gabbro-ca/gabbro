@@ -1136,6 +1136,255 @@ def a43_action_file_edited_after_it_was_loaded(eng, root):
                           eng, root, 'a43_act', False)
 
 
+## a45 and a46 (issue #424): a statement python ran once as the module
+## loaded, a class attribute or a module-level value read through
+## getattr, edited in a session that keeps what it loaded. {v} is the
+## version.
+VALUE_SHAPES = {
+    'a45': ('a45_act.py', {
+        'a45_act.py': ("from pathlib import Path\n\n\n"
+                       "class Writer:\n"
+                       "    TAG = 'algorithm v{v}'\n\n"
+                       "    def __call__(self, inputs, output, params):\n"
+                       "        Path(output).write_text(self.TAG)\n\n\n"
+                       "action = Writer()\n")}),
+    'a46': ('a46_consts.py', {
+        'a46_act.py': ("from pathlib import Path\n"
+                       "import a46_consts\n\n\n"
+                       "def action(inputs, output, params):\n"
+                       "    Path(output).write_text("
+                       "getattr(a46_consts, 'T' + 'AG'))\n"),
+        'a46_consts.py': "TAG = 'algorithm v{v}'\n"}),
+}
+
+
+def _old_value_case(name, eng, root, tag):
+    '''a session whose action reads the value of v1 while its file
+    holds v2, then gb (issue #424). the session imports the flow's
+    code at v1 and runs its flow; the key it takes then must be the
+    one another process takes for the same text. the edited file is
+    rewritten at v2 and not loaded again, and the session plans and
+    runs a flow of the action it holds: the walk reads v2's text, the
+    old value runs. the session's key must then be its own, text and
+    value both, since the record it makes is of v1's value; the flow
+    loaded as gb loads it must rebuild t1, leave v2's output, and be
+    recorded by that run.'''
+    edited, files = VALUE_SHAPES[tag]
+    root = _fresh_root(root)
+    out  = root / 'work' / 'out.txt'
+    _write(root, {'flow.py': _flow(root, f'from {tag}_act import action',
+                                   '{}', 'action')})
+    _write(root, {k: v.replace('{v}', '1') for k, v in files.items()})
+    with _plain_session(root):
+        for k in files:
+            sys.modules.pop(k[:-3], None)
+        m = importlib.import_module(f'{tag}_act')
+        eng.run(_api_flow(root, m.action))
+        mine   = _key_of(_api_flow(root, m.action))
+        theirs = _key_elsewhere(root, 1)
+        if mine != theirs:
+            return Result(name, False, f'[control] the session and another '
+                                       f'process take two keys for one text '
+                                       f'and value: {mine} and {theirs}')
+        _write(root, {edited: files[edited].replace('{v}', '2')})
+        m.action([], str(root / 'probe.txt'), {})
+        if (root / 'probe.txt').read_text() != 'algorithm v1':
+            return Result(name, False, '[control] the session reads the new '
+                                       'value: the file was loaded again')
+        flow = _api_flow(root, m.action)
+        r = _cmp(f'{name}: the session', eng.plan_set(flow), {'t1'})
+        if not r.passed:
+            return r
+        eng.run(flow)
+        for k in files:
+            sys.modules.pop(k[:-3], None)
+    later = _load(root)
+    if _key_of(flow) == _key_of(later):
+        return Result(name, False, 'the session keyed the old value\'s '
+                                   'output by the new text alone, the key gb '
+                                   'takes', critical=True)
+    r = _cmp(f'{name}: gb after the session', eng.plan_set(later), {'t1'})
+    if not r.passed:
+        return r
+    eng.run(later)
+    have = out.read_text()
+    if have != 'algorithm v2':
+        return Result(name, False, f'the output is {have!r}', critical=True)
+    left = set(eng.plan_set(_load(root)))
+    return Result(name, not left, '' if not left else
+                  f'the run of the loaded flow left no record: '
+                  f'{sorted(left)} rebuilds again')
+
+
+def a45_class_attribute_edited_after_it_was_loaded(eng, root):
+    '''a43 for a statement of a class body outside its methods (issue
+    #424): a class attribute the action reads, edited in a session
+    that keeps the instance it loaded. python ran the class body once
+    and kept no code to hold against the text, so the engine keys the
+    attribute's value beside the text.'''
+    return _old_value_case('a45 class attribute edited after it was loaded',
+                           eng, root, 'a45')
+
+
+def a46_whole_module_value_edited_after_it_was_loaded(eng, root):
+    '''a43 for a module-level value of a module the walk takes whole
+    (issue #424): the action reads it through getattr, by a name the
+    code does not spell, and the session keeps the module it loaded.
+    the engine keys the module's values beside its text.'''
+    return _old_value_case('a46 module-level value read through getattr, '
+                           'edited after it was loaded', eng, root, 'a46')
+
+
+LOCKED = ("import threading\n"
+          "from pathlib import Path\n\n\n"
+          "class Writer:\n"
+          "    TAG  = 'algorithm v1'\n"
+          "    lock = threading.Lock()\n\n"
+          "    def __call__(self, inputs, output, params):\n"
+          "        with self.lock:\n"
+          "            Path(output).write_text(self.TAG)\n\n\n"
+          "action = Writer()\n")
+
+
+def a47_class_value_the_key_cannot_fold(eng, root):
+    '''the conservative side of a45 (issue #424): a class attribute
+    the key cannot fold (a lock, whose identity is its address) is
+    not refused, since the code never names it, and nothing could
+    tell a session's old lock from the text's: the task runs at every
+    plan, the plan names the value, and no record or sidecar is kept,
+    as for code that is not its text (issue #338).'''
+    name = 'a47 a class value the key cannot fold'
+    root = _fresh_root(root)
+    out  = root / 'work' / 'out.txt'
+    _write(root, {'flow.py': _flow(root, 'from a47_act import action', '{}',
+                                   'action'),
+                  'a47_act.py': LOCKED})
+    flow = _load(root)
+    r = _cmp(f'{name}: the first plan', eng.plan_set(flow), {'t1'})
+    if not r.passed:
+        return r
+    eng.run(flow)
+    if out.read_text() != 'algorithm v1':
+        return Result(name, False, f'the output is {out.read_text()!r}')
+    flow = _load(root)
+    r = _cmp(f'{name}: the second plan', eng.plan_set(flow), {'t1'})
+    if not r.passed:
+        return r
+    why = flow.why('t1')
+    if 'a47_act.py (Writer.lock, a _thread.lock)' not in why:
+        return Result(name, False, f'the plan does not name the value: '
+                                   f'{why.splitlines()[1:2]}')
+    if Path(f'{out}.prov.json').exists():
+        return Result(name, False, 'a sidecar was left beside the output')
+    return Result(name, True)
+
+
+KINDS = """import abc
+import collections
+import dataclasses
+import enum
+import functools
+import logging
+import typing
+from pathlib import Path
+
+TAG = 'kinds'
+T   = typing.TypeVar('T')
+
+
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def __call__(self, inputs, output, params): ...
+
+
+class Color(enum.Enum):
+    RED  = 1
+    BLUE = 2
+
+
+class Bits(enum.IntFlag):
+    A = 1
+    B = 2
+
+
+@dataclasses.dataclass
+class Cfg:
+    n:  int  = 3
+    xs: list = dataclasses.field(default_factory=list)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Frozen:
+    n: int = 4
+
+
+class Pair(typing.NamedTuple):
+    a: int
+    b: float = 2.0
+
+
+class Proto(typing.Protocol):
+    def f(self) -> int: ...
+
+
+class Box(typing.Generic[T]):
+    x: int = 1
+
+
+class Writer(Base):
+    __slots__ = ()
+    HOME  = Path(__file__).parent / 'data'
+    LOG   = logging.getLogger('a48')
+    TABLE = collections.OrderedDict(a=1)
+    ON    = Bits.A | Bits.B
+
+    @property
+    def p(self):
+        return Color.RED.name
+
+    @functools.cached_property
+    def q(self):
+        return 0
+
+    def __call__(self, inputs, output, params):
+        Path(output).write_text(' '.join(str(x) for x in (
+            getattr(globals()['typing'], 'Any'), self.p, Cfg().n, Frozen().n,
+            Pair(1).b, Box.x, self.ON, self.TABLE['a'], TAG)))
+
+
+action = Writer()
+"""
+
+
+def a48_class_kinds_keyed_alike_everywhere(eng, root):
+    '''the other side of a45 and a46 (issue #424): the values python
+    and the standard library leave in a class's namespace and a
+    module's (abc's registry, an enum's tables, a dataclass's fields,
+    a NamedTuple's, a protocol's, a property, a slot, a path beside
+    the module) are folded, or left out, the same in every process:
+    the task is recorded by its run and a second plan rebuilds
+    nothing.'''
+    name = 'a48 class kinds keyed alike everywhere'
+    root = _fresh_root(root)
+    _write(root, {'flow.py': _flow(root, 'from a48_act import action',
+                                   '{}', 'action'),
+                  'a48_kinds.py': KINDS,
+                  'a48_act.py': ("import a48_kinds\n\n\n"
+                                 "def action(inputs, output, params):\n"
+                                 "    getattr(a48_kinds, 'act' + 'ion')"
+                                 "(inputs, output, params)\n")})
+    flow = _load(root)
+    r = _cmp(f'{name}: the first plan', eng.plan_set(flow), {'t1'})
+    if not r.passed:
+        return r
+    eng.run(flow)
+    left = set(eng.plan_set(_load(root)))
+    if left:
+        why = _load(root).why('t1').splitlines()[1:2]
+        return Result(name, False, f'spurious {sorted(left)}: {why}')
+    return _stable_across_processes(name, root)
+
+
 SHAPES = """import functools
 from pathlib import Path
 
@@ -1949,4 +2198,8 @@ ALL = [
     a42b_stale_bytecode_cache_and_whole_seconds,
     a43_action_file_edited_after_it_was_loaded,
     a44_code_that_is_its_text_is_recorded,
+    a45_class_attribute_edited_after_it_was_loaded,
+    a46_whole_module_value_edited_after_it_was_loaded,
+    a47_class_value_the_key_cannot_fold,
+    a48_class_kinds_keyed_alike_everywhere,
 ]
