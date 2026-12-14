@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-13 21:32 MST
+Updated 2026-12-14 00:11 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -135,7 +135,22 @@ the pads (and down to the box bottom when the bottom layer is
 tomographic), with every node outside the tomographic layers given
 the nearest tomographic sample of its column, so the solver's
 interpolation never mixes water or a homogeneous layer into a
-tomographic element.
+tomographic element. Its depth range is that of the tomographic
+layers on the mesher's curves, at their own samples and in the pads,
+as for the thickness above, with ten rows of the grid more above and
+below.
+
+**Changed 2026-12-13 23:33 MST (issue #464, decided on the
+maintainer's rules 2026-12-13).** The depth range was taken on the
+curves at the grid's columns. A tomographic basement whose top,
+sampled every 5 m on the 20 m grid, rose 280 m between two columns
+reached 80 m above the top of the file's grid, without a word. The
+range is now taken on the mesher's curves, so the file covers every
+element of a tomographic layer; the nodes it adds take the nearest
+tomographic sample of their column, as every node outside the layers
+does. Where the curves are sampled at the grid's columns, as in every
+deck of the suite and the worked example, every file under `DATA/`
+is unchanged.
 
 **The time step.** The Courant rule per layer,
 $\Delta t_C = 0.5\thinspace g\thinspace\min(h_x, h_z^{\rm lo}) / v_{\max}$ with
@@ -266,12 +281,92 @@ which sets the box, `pad` is not read and only has to be finite);
 not a whole number, and `pml_elems` negative; `nt` not a whole
 number; `seismos_every` a NaN or not a whole number (an infinite one
 writes once, at the end); a NaN in `pml_elems` even without a C-PML,
-where it is not read, or in a value of `par`; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
+where it is not read; a value of `par` that reads as a number and is
+not finite, a float or text (`nan`, `inf`, `-inf` in any case, a
+Fortran literal past a double), since it is written into `Par_file`
+as given; a `factor` that reads
+as a number, a float or a Fortran literal, and is not finite (`nan`,
+`inf`, `1.d999`), since it is written into `SOURCE` as given, and a
+`factor` that is a flag (`True` or `False`, python's or numpy's); a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
 `aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
 wavelet whose $d_1$ is not finite or not above zero, since it becomes
 `dt`. The six limits are only compared, so any other number works (an
 infinite one never binds); `seismos_every` is clamped to the solver
 steps per output sample, and only a fraction of it is refused.
+
+A number of `Settings` given as text, as a json file or a shell gives
+it (`'20'`, `'2.5'`, `'1e-3'`, `'inf'`), an entry of `rows` among them,
+is read as the number it spells, as python reads it, everywhere in the
+bridge: the deck is the deck of the number, and `deck.json` records
+the number. Text that spells no number is refused as above, naming
+it, and text that spells a NaN is refused as a NaN. `factor`,
+`title` and the values of `par` are text by design and are written as
+given, but for a `factor` or a value of `par` that is not finite,
+refused as above. A
+flag of `Settings` (`pml`, `resolution`) given as text is read as the
+flag it spells, `true`, `yes`, `on` or `1` as True and `false`, `no`,
+`off` or `0` as False, in any case and with spaces around it, and
+`deck.json` records the flag; any other text, the empty among it, is
+refused in one sentence naming it.
+
+**Changed 2026-12-13 23:38 MST (issue #465, decided on the
+maintainer's rules 2026-12-13).** `hx`, `dt` and `nt` given as text
+built, with `deck.json` recording the text, while `ppw_refuse`,
+`msub_warn`, `pad`, `seismos_every`, `courant` and the other limits
+given as text ended in a python `TypeError`, `nt = '900.0'` and a row
+`'15.0'` in a `ValueError`, and `nt` and `dt` as text were refused as
+disagreeing with a wavelet's axis of those numbers. Each now builds
+the deck of its number, every file under `DATA/` the same; `'nan'`
+given for `pml_elems` without a C-PML, which built, is refused as the
+NaN it spells. A deck given numbers is unchanged. The SPECFEM3D
+bridge refuses a number given as text where it computes with it (its
+spec, sect. 4).
+
+**Changed 2026-12-13 23:59 MST (after issue #465, decided on the
+maintainer's rules 2026-12-13).** A flag given as text was read by
+python's truth: any text but the empty was True, so `pml = 'false'`
+built a C-PML deck and `resolution = 'no'` enforced the refusal
+limits, with `deck.json` recording the text, while an empty `pml`
+built Stacey. Each is now read as above, and other text, the empty
+among it, is refused. A deck given True or False is unchanged.
+
+**Changed 2026-12-13 23:41 MST (issue #467).** `factor` was not
+tested: a NaN, as a float or as the text `nan`, built and wrote
+`factor = nan` into `SOURCE`, a file the solver reads, as a NaN in
+`par` went into `Par_file` before issue #461. A `factor` that is not
+finite is refused as above, naming it, before any file is written.
+A finite one, and text that reads as no number, are written as
+before.
+
+A `factor` not given (`None`, or blank text) takes the default of
+sect. 3 ($10^9$ for the solver's Ricker, 1 for `wav`); any other but a
+flag is written into `SOURCE` as given, zero among them, and a
+`factor` that reads as zero (`0`, `0.0`, `0.d0`) warns in one line on
+stderr that the source then has zero amplitude, so every seismogram
+is zero.
+
+**Changed 2026-12-13 23:56 MST (after issue #467, decided on the
+maintainer's rules 2026-12-13).** A `factor` of zero given as a
+number (`0`, `0.0`) was taken as not given and replaced by the
+default, $10^9$ for the solver's Ricker, without a word. It is now
+written as zero, with the warning; a zero given as a literal
+(`0.d0`), always written as zero, now warns too. A deck given any
+other `factor`, or none, is unchanged.
+
+**Changed 2026-12-14 00:11 MST (after issue #467, decided on the
+maintainer's rules 2026-12-13).** With the default taken only for a
+`factor` not given, a `factor` of `True` or `False` (python's or
+numpy's) was written into `SOURCE` as that text, where `False` had
+given the default and `True` had always been written so. A flag is
+refused as above, naming it, before any file is written.
+
+**Changed 2026-12-14 00:02 MST (after issue #461, decided on the
+maintainer's rules 2026-12-13).** A value of `par` given as the text
+`nan`, `NaN`, `inf` or `-inf` was written into `Par_file` as that
+text, as was a float infinity, while a float NaN was refused (issue
+#461). Each is refused as above, naming the key, before any file is
+written, and the sentence says whether it is a NaN or an infinity.
+Any other value of `par` is written as before.
 
 **Changed 2026-12-12 07:41 MST (issue #461, ruled by the maintainer
 2026-12-12).** Three NaNs still built: `pml_elems` without a C-PML,

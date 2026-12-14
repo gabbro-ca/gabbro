@@ -35,7 +35,9 @@ SPECFEM3D or MTUQ installed.
 - a deck from a small model and stand-in templates (data/templates,
   written for this suite): every file holds what the inputs say, and
   bad decks are refused naming the reason (units, physics, cover,
-  resolution, Courant, the absorbing layer, a template's missing key).
+  resolution, Courant, the absorbing layer, a template's missing key
+  or a template that cannot be read, refused before any file is
+  written, a folder that held a deck keeping every byte).
 - a value of the settings, the mesh or the frame that cannot work (a
   NaN, a time step, a length or a count of zero or below where it
   cannot be, a number given as text where the deck computes with it,
@@ -735,6 +737,54 @@ def test_refusals(tmp):
     bad = tmp / 'Par_file_old'
     bad.write_text((tpl / 'Par_file').read_text().replace('GPU_MODE', 'CUDA_MODE'))
     refuses(lambda: deck(par=bad), 'template key', 'GPU_MODE (0 times)', E)
+    ## a template missing a key is refused before any file is written: a
+    ## fresh folder is not made, and a folder that held a deck of another
+    ## model keeps every byte (#466). the tomography file, the interface
+    ## files and, for the Par_file, Mesh_Par_file were written before the
+    ## refusal
+    held = tmp / 'held'
+    m    = small_model()
+    sf.write_deck(held, m['vp'], m['vs'], m['rho'], top, MESH, FRAME, SET, stations_near(),
+                  tpl / 'Par_file', tpl / 'Mesh_Par_file')
+    def tree(d):
+        return {str(f.relative_to(d)): f.read_bytes() for f in sorted(d.rglob('*')) if f.is_file()}
+    was = tree(held)
+    m   = small_model(vs=1050.0, vp=1900.0, rho=2100.0)
+    for name, key in (('Mesh_Par_file', 'NEX_XI'), ('Par_file', 'NSTEP')):
+        cut = tmp / f'{name}.cut'
+        cut.write_text(''.join(ln for ln in (tpl / name).read_text().splitlines(True)
+                               if not ln.lstrip().startswith(key + ' ')))
+        par  = cut if name == 'Par_file' else tpl / 'Par_file'
+        mpar = cut if name == 'Mesh_Par_file' else tpl / 'Mesh_Par_file'
+        for root in (tmp / f'fresh_{name}', held):
+            refuses(lambda root=root, par=par, mpar=mpar: sf.write_deck(
+                        root, m['vp'], m['vs'], m['rho'], top, MESH, FRAME, SET, stations_near(),
+                        par, mpar), f'{name} without {key} into {root.name}', f'{key} (0 times)', E)
+        check(not (tmp / f'fresh_{name}').exists(),
+              f'{name} without {key}: the fresh folder holds {sorted(tree(tmp / f"fresh_{name}"))}')
+        now = tree(held)
+        check(now == was, f'{name} without {key}: the folder that held a deck changed: '
+                          f'{sorted(k for k in set(now) | set(was) if now.get(k) != was.get(k))}')
+    ## a template file that cannot be read ended in python's
+    ## FileNotFoundError: it is refused in one sentence naming the file,
+    ## as the survey mode does, before any file is written (after #466)
+    gone = tmp / 'no_such_template'
+    for name, par, mpar in (('par_template', gone, tpl / 'Mesh_Par_file'),
+                            ('mesh_par_template', tpl / 'Par_file', gone)):
+        for root in (tmp / f'fresh_{name}', held):
+            try:
+                sf.write_deck(root, m['vp'], m['vs'], m['rho'], top, MESH, FRAME, SET,
+                              stations_near(), par, mpar)
+            except Exception as exc:
+                msg = str(exc)
+                check(isinstance(exc, E) and '\n' not in msg
+                      and f'{name} ({gone}): cannot be read' in msg,
+                      f'{name} missing, into {root.name}: {type(exc).__name__}: {msg}')
+            else:
+                check(False, f'{name} missing, into {root.name}: no refusal')
+        check(not (tmp / f'fresh_{name}').exists(),
+              f'{name} missing: the fresh folder holds {sorted(tree(tmp / f"fresh_{name}"))}')
+        check(tree(held) == was, f'{name} missing: the folder that held a deck changed')
     ## a warning, not a refusal: ppw between the limits
     m = deck(settings=dc.replace(SET, fmax=1.0))
     check(any('GLL points' in w for w in m['checks']['warnings']),

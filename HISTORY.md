@@ -131,9 +131,18 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6facc9c3` (2026-12-14) specfem2d: a Settings.factor given as a flag, python's or numpy's True or False, is refused in one sentence naming it, before any file is written (after issue #467)
+- `e0660bf1` (2026-12-14) specfem3d: a template file of write_deck that cannot be read is refused in one sentence naming it, before any file is written, as the survey mode does (issue #466)
+- `a10d384a` (2026-12-14) specfem2d: a value of Settings.par that reads as a number not finite, the text nan, inf or -inf in any case among them, is refused naming the key, as a float NaN is (issue #461)
+- `502ebd75` (2026-12-14) specfem2d: a Settings flag given as text is read as the flag it spells, true/false, yes/no, on/off or 1/0 in any case, and other text is refused naming it (issue #465)
 - `db36c364` (2026-12-14) specs: the follow-up notes state the suite's drift file as 5.8 samples and name eventsout= among E1's identical outputs (issue #403, issue #452)
 - `04784b8d` (2026-12-14) ddreloc: the summary line counts the events held on the face of a column with no ground, as it counts those held on a face of the grid (issue #470)
 - `a411f845` (2026-12-14) tests: the tutorial runner takes a tool folder out of its copy only when every file in it is one the page writes, and runs tutorial 4 again with runsum committed (issue #313)
+- `261df53c` (2026-12-13) specfem2d: a Settings.factor of zero is written as zero, with one warning line that the source then has zero amplitude, not replaced by the default (issue #467)
+- `46c50412` (2026-12-13) specfem3d: the deck's templates are patched before any file is written, so a template missing a key is refused with the folder as it was (closes #466)
+- `d98b35b6` (2026-12-13) specfem2d: a Settings.factor that is not finite is refused in one sentence naming it, before any file is written (closes #467)
+- `1ef27a07` (2026-12-13) specfem2d: a Settings number given as text is read as the number it spells everywhere in the bridge, an entry of rows among them (closes #465)
+- `3884b128` (2026-12-13) specfem2d: tomo_file.xyz's depth range is taken on the mesher's curves, so a tomographic layer whose top or bottom moves between two columns is covered (closes #464)
 - `547accf9` (2026-12-13) examples/dip_smoothing: the page gives the error left along the dip now that pwsmooth drops reads off a trace, 0.370 (issue #476)
 - `122f109d` (2026-12-13) pwsmooth: its page says how its read differs from pwd's at half a sample per trace and above (issue #479)
 - `9f6aab5f` (2026-12-13) pwsmooth: a read the walk takes past the first or last sample is dropped and the weights renormalize (closes #476)

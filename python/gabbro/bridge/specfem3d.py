@@ -1315,6 +1315,9 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
     mesher files, STATIONS and its map, the two Par_files, and
     deck.json, which records every input and the checks, a float that
     is not finite as the text NaN, Infinity or -Infinity (_json_text).
+    The checks and the templates' keys come before any file is
+    written: a refused deck writes nothing, and a folder that held a
+    deck keeps every byte.
 
     Args:
         root              (str)     : the deck folder (DATA/ and
@@ -1343,6 +1346,23 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
     tz, tax = _grid(top, 'topography')
     tgrid = (tz.reshape(tax[1][2], tax[0][2]), tax[:2])
     rep   = check_deck(mesh, frame, settings, model, tgrid, stations, positions)
+    ## the templates read and patched before any file is written: one
+    ## that cannot be read, as in the survey mode, or that misses a key
+    ## is refused with the folder as it was (#466)
+    txt, bad = {}, []
+    for name, path in (('mesh_par_template', mesh_par_template), ('par_template', par_template)):
+        try:
+            txt[name] = Path(path).read_text()
+        except (OSError, TypeError, UnicodeDecodeError) as exc:
+            bad.append(f'{name} ({path}): cannot be read ({exc})')
+    if bad:
+        raise Specfem3dError('; '.join(bad))
+    nproc = mesh.nproc_x * mesh.nproc_y
+    mtext = mesh_par(txt['mesh_par_template'], mesh, settings, frame.zone)
+    ptext = txt['par_template']
+    texts = {'meshfem3D_files/Mesh_Par_file': mtext,
+             'Par_file':                      par_file(ptext, settings, nproc, False, frame.zone),
+             'Par_file.force':                par_file(ptext, settings, nproc, True, frame.zone)}
     root  = Path(root)
     dd    = root / 'DATA'
     for sub in (dd / 'tomo_files', dd / 'meshfem3D_files', root / 'OUTPUT_FILES' / 'DATABASES_MPI'):
@@ -1350,12 +1370,8 @@ def write_deck(root, vp, vs, rho, top, mesh, frame, settings, stations,
     tomo  = write_tomography(dd / 'tomo_files' / 'tomography_model.xyz',
                              model['vp'], model['vs'], model['rho'])
     write_interfaces(dd / 'meshfem3D_files', mesh, tgrid)
-    (dd / 'meshfem3D_files' / 'Mesh_Par_file').write_text(
-        mesh_par(Path(mesh_par_template).read_text(), mesh, settings, frame.zone))
-    nproc = mesh.nproc_x * mesh.nproc_y
-    ptext = Path(par_template).read_text()
-    (dd / 'Par_file').write_text(par_file(ptext, settings, nproc, False, frame.zone))
-    (dd / 'Par_file.force').write_text(par_file(ptext, settings, nproc, True, frame.zone))
+    for rel, text in texts.items():
+        (dd / rel).write_text(text)
     nsta  = write_stations(dd, stations, frame, settings.network)
     ## the mesher reads a source file, so one stands in until the runs
     write_cmt(dd / 'CMTSOLUTION', settings, 0.5 * mesh.lx + mesh.x0,
