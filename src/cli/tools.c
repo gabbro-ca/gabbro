@@ -614,7 +614,9 @@ static const char desc_convert[] =
     "UTC time of the first sample. A channel's records are joined only\n"
     "where each starts within half a sample of the end of the one\n"
     "before: a gap or an overlap is refused in one sentence that names\n"
-    "it, and so are channels that differ in interval, first sample or\n"
+    "it, and so are a channel whose record times stray more than one\n"
+    "sample from the grid of its first sample, naming the first record\n"
+    "that far off, and channels that differ in interval, first sample or\n"
     "length; channel= picks the ones to convert. Integers stay\n"
     "integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.\n";
 static const char *const usage_convert[] = {

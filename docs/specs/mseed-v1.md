@@ -1,6 +1,6 @@
 # miniSEED data records, read only: spec, v1
 
-Updated 2026-12-13 23:03 MST
+Updated 2026-12-13 23:52 MST
 
 **Status: proposed 2026-12-13 (issue #452, route (a) as the maintainer
 ruled it on 2026-12-13), not yet accepted.** Written from the published
@@ -18,6 +18,21 @@ real files (Steim-1 and Steim-2 strong-motion day files of the HV
 network, a SmartSolo float32 day file) to the same samples as
 `gabbro.io.mseed`. ObsPy is not a dependency and makes no committed
 fixture: `tests/io/test_mseed.py` writes its own files from this page.
+
+**Changed 2026-12-13 23:52 MST (issue #452, decided on the maintainer's
+rules 2026-12-13): a drift past one sample is refused.** Each record
+joins when it starts within half a sample of the end of the one
+before, so a channel's record times could stray from the grid of its
+first sample without bound, and `gbconvert` wrote the samples on that
+grid with one line on stderr: thirty records each 0.4 sample late were
+written 11.6 samples off. Once the drift passes one sample the
+conversion is now refused, in one sentence that names the first record
+that far off and its drift (sect. 3, sect. 4); up to one sample it is
+written with the line, as before. `read` joins as before and gives the
+record as `Trace.stray`. Nothing else changes: the 93 reads and
+conversions of `tests/io/test_mseed.py` as it was are identical, the
+headers, samples, exit status and stderr of each, but for that one
+file of 11.6 samples, now refused.
 
 **Changed 2026-12-13 23:03 MST (the review of 2026-12-13, issue #452).** One rate
 stated two ways was refused as a rate change ("from 250 to 250"):
@@ -130,8 +145,14 @@ such flag.
 
 Each joined record may start up to half a sample from the grid of the
 record before. When the record times of a series stray further than
-half a sample from the grid of its first sample, `gbconvert` says so
-in one line and writes the samples on the grid.
+half a sample from the grid of its first sample, and at most one
+sample, `gbconvert` says so in one line and writes the samples on the
+grid. Past one sample it refuses the conversion: on the grid that
+`epoch1` and `d1` state, the samples of that record and of the records
+after it would be off their times by more than a sample. `read` still
+returns the series, with `drift`, the largest offset, and `stray`, the
+byte offset, start and offset of the first record more than one
+sample off the grid (`None` when there is none).
 
 ## 4. To RSF
 
@@ -154,6 +175,10 @@ It refuses, each in one sentence that names what it found:
   its size in seconds and samples from the end of the last record
   before it, its time, and how many more there are; the pieces are for
   `gabbro.io.mseed.read`, from python;
+- a channel whose record times stray more than one sample from the
+  grid of its first sample (sect. 3): the first record that far off,
+  by byte offset and start time, and its offset in seconds and
+  samples;
 - channels that differ in interval, first sample time or sample
   count, naming the first that differs; `channel=` picks the channels
   to convert, a comma list of ids that may hold `*` and `?`;
@@ -179,7 +204,9 @@ and in records of 512 and 4096 bytes; the integrity report; blockette
 1001, the time correction applied and not, the rate cases and
 blockette 100; the joins (a gap and an overlap refused with their
 sizes, jitter within half a sample joined, records out of order
-joined in time order, a rate change refused); three channels on axis
+joined in time order, a rate change refused, a drift of 0.8 and of
+exactly one sample written with the line, and one of 11.6 samples
+refused, naming the seventh record, 1.2 samples off); three channels on axis
 2 with `epoch1` and `mseed_ids`, `channel=`, and a span refused;
 version 3 in every encoding, with a period, an empty location and a
 file of both versions joined; each refusal of sect. 4; and the cases of
