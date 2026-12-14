@@ -2444,7 +2444,18 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   places, its origin shifts within $1.5 \times 10^{-12}$ s, and the run
   with `below=650` is the same to the byte. Compared with the branch before this
   change, every run of the location group of the reference suite in
-  which no step is cut writes the same bytes.
+  which no step is cut writes the same bytes. **Changed 2026-12-13
+  23:57 MST** (#229, decided on the maintainer's rules 2026-12-13): the
+  share is found for every cluster at once, where a loop over the
+  clusters took each in turn and tested every event for each; the
+  sums of the clusters with as many cut events are taken together, so
+  that each is summed as numpy summed it alone. Nothing else changes:
+  on 300 random sets of steps, cuts and clusters the two write the
+  same bytes, and so do the 182 runs of the location group of the
+  reference suite, the examples of the two manuals and
+  `examples/earthquake_location`. One call with 16000 clusters of four events, a
+  third of them cut, took 5.5 to 6.0 s and takes 0.006 to 0.03 s, on
+  the Mac shared with some ten other runs.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:

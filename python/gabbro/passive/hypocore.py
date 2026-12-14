@@ -1088,23 +1088,44 @@ def give_back(dx, dtau, full, tfull, act, lab, cap):
         cap   (float): the longest step, maxstep= [m]
     '''
     cut = act & ((dx != full).any(axis=1) | (dtau != tfull))
-    for c in np.unique(lab[cut]):
-        k = cut & (lab == c)
-        g = act & ~cut & (lab == c)
-        if not g.any():
-            continue
-        s, st = (full[k] - dx[k]).sum(0) / g.sum(), (tfull[k] - dtau[k]).sum() / g.sum()
-        ## the share of an event whose step it opposes is no longer than stops that step along its own direction
-        d   = dx[g]
-        dot = d @ s
-        al  = np.where(dot < 0, np.minimum(1.0, (d * d).sum(1) / np.where(dot < 0, -dot, 1.0)), 1.0)
-        dx[g]   += al[:, None] * s
-        dtau[g] += al * st
-        ## the step and its share no longer than maxstep=
-        n   = np.linalg.norm(dx[g], axis=1)
-        f   = np.where(n > cap, cap / np.maximum(n, 1e-300), 1.0)
-        dx[g]   *= f[:, None]
-        dtau[g] *= f
+    if not cut.any():
+        return
+    ## every cluster at once (the decision on #229's speed, 2026-12-13): the cut events by cluster, in their order
+    nl = int(lab.max()) + 1
+    k  = np.flatnonzero(cut)
+    k  = k[np.argsort(lab[k], kind='stable')]
+    lk = lab[k]
+    cs = np.flatnonzero(np.r_[True, lk[1:] != lk[:-1]])
+    c  = lk[cs]
+    nk = np.diff(np.r_[cs, len(k)])
+    ng = np.bincount(lab[act & ~cut], minlength=nl)[c]
+    ## the sums of the clusters with as many cut events summed together, as numpy sums one cluster's
+    s, st = np.zeros((len(c), 3)), np.zeros(len(c))
+    for m in np.unique(nk):
+        j     = np.flatnonzero(nk == m)
+        ev    = k[cs[j, None] + np.arange(m)]
+        s[j]  = (full[ev] - dx[ev]).sum(1)
+        st[j] = (tfull[ev] - dtau[ev]).sum(1)
+    on = ng > 0
+    sh, sht, has = np.zeros((nl, 3)), np.zeros(nl), np.zeros(nl, bool)
+    sh[c[on]]  = s[on] / ng[on, None]
+    sht[c[on]] = st[on] / ng[on]
+    has[c[on]] = True
+    g = np.flatnonzero(act & ~cut & has[np.maximum(lab, 0)])
+    if len(g) == 0:
+        return
+    ## the share of an event whose step it opposes is no longer than stops that step along its own direction
+    sg  = sh[lab[g]]
+    d   = dx[g]
+    dot = np.matmul(d[:, None, :], sg[:, :, None])[:, 0, 0]
+    al  = np.where(dot < 0, np.minimum(1.0, (d * d).sum(1) / np.where(dot < 0, -dot, 1.0)), 1.0)
+    dx[g]   += al[:, None] * sg
+    dtau[g] += al * sht[lab[g]]
+    ## the step and its share no longer than maxstep=
+    n   = np.linalg.norm(dx[g], axis=1)
+    f   = np.where(n > cap, cap / np.maximum(n, 1e-300), 1.0)
+    dx[g]   *= f[:, None]
+    dtau[g] *= f
 
 
 def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
