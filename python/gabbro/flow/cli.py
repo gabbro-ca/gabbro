@@ -1272,17 +1272,20 @@ def _main(argv):
                    help='one record per target on stdout')
     p.add_argument('targets', nargs='*', metavar='T',
                    help='task names or output paths, rerun with '
-                        'everything upstream of them (default: every task)')
+                        'everything upstream of them, before, between or '
+                        'after the options (default: every task)')
     p.set_defaults(fn=cmd_repro)
 
     args, extra = ap.parse_known_args(argv)
-    ## gb run's targets may stand between its options (gb run a --jobs
-    ## 1 b): argparse ends the list at the first option and leaves the
-    ## words after it over, which are targets when no option is among
-    ## them (decided 2026-12-13, issue #246)
-    if (args.verb == 'run' and extra
+    ## the targets of gb run and gb repro may stand between their
+    ## options (gb run a --jobs 1 b): argparse ends the list at the
+    ## first option and leaves the words after it over, which are
+    ## targets when no option is among them (decided 2026-12-13, issue
+    ## #246; gb repro from issue #489)
+    dest = {'run': 'names', 'repro': 'targets'}.get(args.verb)
+    if (dest and extra
             and not any(e.startswith('-') for e in extra)):
-        args.names += extra
+        setattr(args, dest, getattr(args, dest) + extra)
         extra = []
     if extra:
         _unknown(ap, sub.choices[args.verb], extra)
