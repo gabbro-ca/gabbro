@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `41de8557` (2026-12-13) packaging: the conda-forge recipe carries the 0.1.0 sdist's sha256 and both maintainers (closes #472)
 - `58314398` (2026-12-13) build: the GB_INSTALL_PYTHON comment names no project, as gate 9b asks (issue #472)
 - `9f623422` (2026-12-13) tests: tools_smoke's copy of the launcher starts in an installed prefix (issue #472)
 - `aa3e16dd` (2026-12-13) packaging: the third-party licences and notices travel in the sdist, the wheel and both installs (issue #472)
