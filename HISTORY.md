@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3badb92b` (2026-12-13) mseed: one rate stated two ways is one rate, a positive leap second joins as a one-second step, and a record cut inside a blockette is refused in one sentence (issue #452)
 - `e469519e` (2026-12-13) convert: the manual's first paragraph wrapped again after the miniSEED pair (#452)
 - `06550048` (2026-12-13) io, convert: miniSEED records of versions 2 and 3 are read, and gbconvert from=mseed writes them as RSF with epoch1, a gap or an overlap refused by name (closes #452)
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
