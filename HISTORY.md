@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bc258ba5` (2026-12-13) mask: a bound is compared in the input's own type, so a float sample on max=0.1 is inside (closes #485)
 - `398641ed` (2026-12-13) sort: a nan goes last in either order and the numbers keep their order (closes #482)
 - `8dda6526` (2026-12-13) interleave: the axis that grows comes from the inputs' common shape, whatever their order (closes #481)
 - `74036bda` (2026-12-13) window, cut: an explicit f or n wins over min or max whatever the sign of d (closes #484)
