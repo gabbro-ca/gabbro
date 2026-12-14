@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b9824f03` (2026-12-13) specfem2d, specfem3d: a model with unlabelled axes read without axes= is warned about on stderr, naming the order taken (closes #375)
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
 - `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
 - `43d2f415` (2026-12-12) Merge main into fix-width-smooth-race: #209 and #211 to #214 under the two fixes; HISTORY kept newest first
