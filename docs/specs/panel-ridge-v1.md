@@ -1,6 +1,6 @@
 # The continuity-tracked ridge of a panel: spec, v1
 
-Updated 2026-11-30 23:41 MST
+Updated 2026-12-13 23:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -167,4 +167,7 @@ sect. 9.4 and the captions of Figure 9.5 for what it was run on.
   on an unnormalised panel it may mean nothing. Flagged: whether it
   should be a fraction of the panel's maximum, as `qmin=` is.
 - **D6, the median of a bin in double**, as numpy takes it; the panel
-  is read in binary32 and the search runs in double.
+  is read in binary32 and the search runs in double. *Changed 2026-12-13 23:41 MST
+  (issue #471, decided on the maintainer's rules 2026-12-13): a double
+  panel is read in double, and the curve, `qout=` and `hwout=` are
+  written as double; a binary32 panel is read and written as before.*

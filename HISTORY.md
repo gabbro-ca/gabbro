@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6be2370e` (2026-12-14) zerocross: a double volume is read as float, as dd type=float narrows it, and one line on stderr says so (closes #471)
 - `b026e633` (2026-12-14) interleave: row names that would repeat along axis 1 are dropped with one line, since a row is picked by its name (issue #483)
 - `6facc9c3` (2026-12-14) specfem2d: a Settings.factor given as a flag, python's or numpy's True or False, is refused in one sentence naming it, before any file is written (after issue #467)
 - `e0660bf1` (2026-12-14) specfem3d: a template file of write_deck that cannot be read is refused in one sentence naming it, before any file is written, as the survey mode does (issue #466)
@@ -139,6 +140,10 @@ Newest entries appear at the top of each section.
 - `db36c364` (2026-12-14) specs: the follow-up notes state the suite's drift file as 5.8 samples and name eventsout= among E1's identical outputs (issue #403, issue #452)
 - `04784b8d` (2026-12-14) ddreloc: the summary line counts the events held on the face of a column with no ground, as it counts those held on a face of the grid (issue #470)
 - `a411f845` (2026-12-14) tests: the tutorial runner takes a tool folder out of its copy only when every file in it is one the page writes, and runs tutorial 4 again with runsum committed (issue #313)
+- `91d62748` (2026-12-13) adr 0032: deburst, eventmask and pickpanel take double, and zerocross waits on a ruling (issue #471)
+- `5ddb38e7` (2026-12-13) pickpanel: a double panel is picked in double, and its curve, qout=, refout= and hwout= written as double (issue #471)
+- `62cedc0d` (2026-12-13) eventmask: a double volume is masked in double, and the output and maskout= written as double (issue #471)
+- `d661585b` (2026-12-13) deburst: a double input is gained and transformed in double, and written as double (issue #471)
 - `77c7baf9` (2026-12-13) reverse, rotate, pad, interleave: a header table's row names move with their rows; spray axis=1 drops them with one line (closes #483)
 - `bc258ba5` (2026-12-13) mask: a bound is compared in the input's own type, so a float sample on max=0.1 is inside (closes #485)
 - `398641ed` (2026-12-13) sort: a nan goes last in either order and the numbers keep their order (closes #482)

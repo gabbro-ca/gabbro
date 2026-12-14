@@ -66,14 +66,17 @@ bridged bin.
 
 Neither picker claims optimality, and they have not been compared
 with each other (ADR 0055 note 1): read the curve against the panel
-it came from. The whole input is held in memory. Float data
-only; run dd first for anything else.
+it came from. The whole input is held in memory. Float or
+double data: a double panel is held and picked in double, and the
+curve, qout=, refout= and hwout= are written as double, where a
+float one gives float, as it always has; gapout=, a flag, is float
+either way. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named |
 
 ## Parameters
 
@@ -85,8 +88,8 @@ only; run dd first for anything else.
 | `nfac=` | float | 0 | method=guided: a pick below this many times the panel's noise floor, 1/sqrt(m) for the m live traces of dispersion_live=, ends the curve on its side; 0 sets no such floor |
 | `vmin=` | float | the axis | the lowest velocity searched, in axis-2 units |
 | `vmax=` | float | the axis | the highest velocity searched, in axis-2 units |
-| `qout=` | string, file out | `-` | where to write the panel value at every pick: float, the curve's axes |
-| `refout=` | string, file out | `-` | where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only |
+| `qout=` | string, file out | `-` | where to write the panel value at every pick: the panel's type, the curve's axes |
+| `refout=` | string, file out | `-` | where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: the panel's type, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only |
 | `method=` | enum | guided | guided, the corridor-guided maximum; ridge, the continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A parameter of the other method is refused |
 | `lam=` | float | 6 | method=ridge: the penalty on (d ln c)^2 per bin, against a bin's value over its maximum |
 | `dlmax=` | float | 0.2 | method=ridge: the largest &#124;d ln c&#124; a step may take per bin |
@@ -101,7 +104,7 @@ only; run dd first for anything else.
 | `hwmax=` | float | 0.9 | method=ridge: a state's half-width at half height is at most this times its velocity |
 | `ridge=` | int | 1 | method=ridge: 1 writes the first ridge; 2 the second, seeded at the strongest state outside the bins of the first (f0= seeds the first only) |
 | `hwout=` | string, file out | `-` | method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout |
-| `gapout=` | string, file out | `-` | method=ridge: where to write 1 at a bridged bin and 0 elsewhere; the curve's layout |
+| `gapout=` | string, file out | `-` | method=ridge: where to write 1 at a bridged bin and 0 elsewhere; float, the curve's layout |
 
 ## Examples
 

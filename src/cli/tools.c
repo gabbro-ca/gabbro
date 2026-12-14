@@ -1399,14 +1399,17 @@ static const char desc_deburst[] =
     "and transforms back with the phase untouched; one pass is exact\n"
     "there, and niter= is ignored. domain= must be given. Axis 1\n"
     "needs at least two samples. Traces stream through a block at\n"
-    "a time, so the input may be larger than memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "a time, so the input may be larger than memory. Float or double\n"
+    "data, and the output keeps the input's type: a double input is\n"
+    "gained and transformed in double, where a float one is narrowed\n"
+    "to float after each pass, as it always has been. Run dd first\n"
+    "for anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
 };
 static const gb_input inputs_deburst[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; stdin when no file is named" },
 };
 static const gb_example examples_deburst[] = {
@@ -2243,7 +2246,8 @@ static const gb_param params_eventmask[] = {
       "box half-width plus one for smoothing the stacked excess; 1 "
       "leaves it unsmoothed", NULL, NULL },
     { "maskout", "string", NULL,
-      "where to write the masks: float, n1 = samples, n2 = windows", NULL, "out" },
+      "where to write the masks: float, or double for a double "
+      "input, n1 = samples, n2 = windows", NULL, "out" },
 };
 static const char desc_eventmask[] =
     "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -2268,13 +2272,16 @@ static const char desc_eventmask[] =
     "twice, a block of traces each time, once for the stack and once\n"
     "for the mask, so only a few traces are in memory; a pipe, which\n"
     "cannot be read twice, holds one window whole in memory. Float\n"
-    "data only; run dd first for anything else.\n";
+    "or double data, and the output keeps the input's type: a double\n"
+    "input is masked in double and maskout= written as double, where a\n"
+    "float one takes its mask narrowed to float, as it always has.\n"
+    "Run dd first for anything else.\n";
 static const char *const usage_eventmask[] = {
     "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
 };
 static const gb_input inputs_eventmask[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_eventmask[] = {
@@ -4968,12 +4975,13 @@ static const gb_param params_pickpanel[] = {
     { "vmax",   "float",  "the axis",
       "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
-      "where to write the panel value at every pick: float, the "
-      "curve's axes", NULL, "out" },
+      "where to write the panel value at every pick: the panel's "
+      "type, the curve's axes", NULL, "out" },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
-      "ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the "
-      "bins on the curve, a bin outside it left out; one panel only", NULL, "out" },
+      "ref= of pickdisp, ftan and eikonal: the panel's type, n1 = "
+      "2, n2 = the bins on the curve, a bin outside it left out; "
+      "one panel only", NULL, "out" },
     { "method", "enum",   "guided",
       "guided, the corridor-guided maximum; ridge, the "
       "continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A "
@@ -5020,7 +5028,7 @@ static const gb_param params_pickpanel[] = {
       "not an error; the curve's layout", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
-      "elsewhere; the curve's layout", NULL, "out" },
+      "elsewhere; float, the curve's layout", NULL, "out" },
 };
 static const char desc_pickpanel[] =
     "A dispersion curve from a panel, by one of two pickers. The input is\n"
@@ -5078,15 +5086,18 @@ static const char desc_pickpanel[] =
     "\n"
     "Neither picker claims optimality, and they have not been compared\n"
     "with each other (ADR 0055 note 1): read the curve against the panel\n"
-    "it came from. The whole input is held in memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "it came from. The whole input is held in memory. Float or\n"
+    "double data: a double panel is held and picked in double, and the\n"
+    "curve, qout=, refout= and hwout= are written as double, where a\n"
+    "float one gives float, as it always has; gapout=, a flag, is float\n"
+    "either way. Run dd first for anything else.\n";
 static const char *const usage_pickpanel[] = {
     "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [nfac=0] [vmin=...] [vmax=...] [qout=q.rsf] [refout=ref.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [refout=ref.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
 };
 static const gb_input inputs_pickpanel[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_pickpanel[] = {
@@ -7906,14 +7917,19 @@ static const char desc_zerocross[] =
     "zeroes that many samples at zero lag and ramps the next as many back;\n"
     "t0half=y halves the zero-lag sample, which removes a constant offset\n"
     "from the one-sided spectrum of a folded trace. One master's\n"
-    "correlations are held at a time.\n";
+    "correlations are held at a time. Float or double data: a double\n"
+    "volume is read as float, as dd type=float would narrow it, and one\n"
+    "line on stderr says so, since the dots are the program's binary32\n"
+    "arithmetic (spec D1, D11) and are written as complex float, which RSF\n"
+    "holds only as a pair of float32; the outputs are then those of dd\n"
+    "type=float and zerocross, to the byte. Run dd first for anything else.\n";
 static const char *const usage_zerocross[] = {
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",
 };
 static const gb_input inputs_zerocross[] = {
-    { "c.rsf", "one", "float",
-      "the correlation volume: lag, receiver, master, blocks; stdin when no file is named" },
+    { "c.rsf", "one", "float or double",
+      "the correlation volume: lag, receiver, master, blocks; stdin when no file is named; a double one is read as float" },
     { "recs=recs.rsf", "one", "float",
       "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };

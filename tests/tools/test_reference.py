@@ -2829,7 +2829,10 @@ def test_dd_complex(build, work):
         ('scale',      lambda x: ['dscale=2', x],                   both, '',       '', iv),
         ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
         ('taper',      lambda x: [x],                               both, '',       '', iv),
-        ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
+        ('eventmask',  lambda x: [x],                               both, '',       '', iv),
+        ('deburst',    lambda x: ['domain=time', x],                both, '',       '', iv),
+        ('pickpanel',  lambda x: [x],                               both, '',       '', iv),
+        ('zerocross',  lambda x: [f'recs={fl}', x],                  both, '',       '', iv),
         ('convolve',   lambda x: [x, fl],                           both, '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
         ('bandpass',   lambda x: ['flo=0.2', x],                    both, band,     band, iv),
@@ -7617,6 +7620,53 @@ def test_eventmask(build, work):
     ## issue #366: segment's window axis is refused, transp plane=23 runs
     qc_window_axis(build, work, 'eventmask', ['len=4'], ['maskout'])
 
+    ## float64 in, float64 out (issue #471): a double volume is
+    ## enveloped, stacked and masked in double and its mask held and
+    ## written as double, so numpy's float64 construction gives the
+    ## output and maskout= to rounding, where a float volume takes its
+    ## mask narrowed to float. read twice from a file, and once whole
+    ## from a pipe
+    a64 = rng.standard_normal((2, n2, n1)) + 1e-9
+    a64[0] += 20.0 * np.exp(-0.5 * ((t - 200) / 4.0) ** 2)
+    src8 = work / 'em_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(n2, 0.01, 0.0, 'Distance', 'km'),
+        rsf.Axis(2, 1.6, 0.0, 'Window', 's')])
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    for how in ('file', 'pipe'):
+        out8, mout8 = work / f'em_out64_{how}.rsf', work / f'em_mask64_{how}.rsf'
+        args = ['pct=20', 'ramp=10', f'len={L}', f'maskout={mout8}']
+        if how == 'file':
+            p = run(build, 'eventmask', *args, src8, out=out8)
+        else:
+            p = subprocess.run(f'{build / "gb"} window < {src8} | {build / "gb"} eventmask '
+                               f'{" ".join(args)} > {out8}', shell=True,
+                               capture_output=True, text=True, env=env)
+        check(f'eventmask on double, from a {how}, runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'eventmask on double, from a {how}, writes native_double, maskout= too',
+              out_format(out8) == 'native_double' and out_format(mout8) == 'native_double',
+              f'{out_format(out8)} {out_format(mout8)}')
+        got8, gotm8 = read_output(out8), read_output(mout8)
+        for w in range(2):
+            ref, mask, _ = eventmask_ref(a64[w], 20.0, 10.0, L)
+            check(f'eventmask window {w} of a double volume, from a {how}, equals numpy '
+                  f'float64 to {DTOL:g}, its mask too',
+                  got8.dtype == np.float64 and
+                  np.allclose(got8[w], ref, rtol=DTOL, atol=DTOL * np.abs(ref).max()) and
+                  np.allclose(gotm8[w], mask, rtol=DTOL, atol=DTOL),
+                  f'max diff {np.abs(got8[w] - ref).max()}, mask {np.abs(gotm8[w] - mask).max()}')
+            check(f'eventmask window {w} of a double volume, from a {how}, is its input '
+                  'times maskout=, to the bit',
+                  np.array_equal(got8[w], a64[w] * gotm8[w]))
+    p = run(build, 'eventmask', 'pct=20', 'ramp=10', f'len={L}', f'maskout={mout}', src,
+            out=out)
+    check('eventmask [control] a float input still writes native_float, maskout= too',
+          p.returncode == 0 and out_format(out) == 'native_float'
+          and out_format(mout) == 'native_float', p.stderr)
+
 
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
@@ -8497,6 +8547,55 @@ def test_deburst(build, work):
               f'quiet change {np.abs(yt[100:250] - xt[100:250]).max():.4f}, loud {loud:.4f}')
     else:
         check('deburst F06 domain=time runs', False, p.stderr)
+
+    ## float64 in, float64 out (issue #471): a double trace is held,
+    ## gained and transformed in double, every pass of niter= included,
+    ## so numpy's float64 construction gives it to rounding, where the
+    ## float path narrows the trace after each pass. both traces hold
+    ## values float32 cannot, so a narrowing anywhere fails the check
+    r64 = np.random.default_rng(20261213)
+    x64 = np.convolve(r64.standard_normal(n1 + 8), np.ones(9) / 9.0, 'valid')
+    x64 = x64 / np.sqrt(np.mean(x64 ** 2)) + 1e-9
+    x64[300:304] += 10.0
+    nf  = 512
+    y64 = r64.standard_normal(nf) + 8.0 * np.cos(2 * np.pi * 40 * np.arange(nf) / nf) + 1e-9
+    src8, srcf8, out8 = work / 'db_in64.rsf', work / 'db_freq64.rsf', work / 'db_out64.rsf'
+    write_double(src8, x64[None, :], [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                                      rsf.Axis(1, 1.0, 0.0, None, None)])
+    write_double(srcf8, y64[None, :], [rsf.Axis(nf, 0.004, 0.0, 'Time', 's'),
+                                       rsf.Axis(1, 1.0, 0.0, None, None)])
+    e64 = analytic_env(x64)
+    X64 = np.fft.rfft(y64)
+    M64 = np.abs(X64)
+    med = np.array([np.median(M64[max(0, k - 4):min(len(M64) - 1, k + 4) + 1])
+                    for k in range(len(M64))])
+
+    def freq_ref(thr):
+        return np.fft.irfft(X64 * np.minimum(1.0, thr / np.where(M64 > 0, M64, 1.0)), nf)
+
+    for args, src_, ref in [
+        (['domain=time', 'pct=70'],              src8,  deburst_time_ref(x64, 70.0, 1, 1e-3)[0]),
+        (['domain=time', 'pct=70', 'niter=5'],   src8,  deburst_time_ref(x64, 70.0, 5, 1e-3)[0]),
+        (['domain=time', 'pct=70', 'clip=soft'], src8,
+         x64 / np.sqrt(1.0 + (e64 / np.percentile(e64, 70.0)) ** 2)),
+        (['domain=freq', 'pct=90'],              srcf8, freq_ref(np.percentile(M64, 90.0))),
+        (['domain=freq', 'back=local', 'rect=5', 'ratio=3'], srcf8, freq_ref(3.0 * med)),
+    ]:
+        tag = ' '.join(args)
+        p = run(build, 'deburst', *args, src_, out=out8)
+        check(f'deburst {tag} on double runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out8)[0]
+        check(f'deburst {tag} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'deburst {tag} on double equals numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL * np.abs(ref).max()),
+              f'max diff {np.abs(got - ref).max() if got.shape == ref.shape else got.shape}')
+    p = run(build, 'deburst', 'domain=time', 'pct=70', 'niter=5', src, out=out8)
+    check('deburst [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
 
 
 def psd_ref(x, d, hann):
@@ -16181,6 +16280,89 @@ def test_pickpanel_refout(build, work):
           c[2][-400:])
 
 
+## ---- pickpanel on a double panel --------------------------------------
+
+def test_pickpanel_double(build, work):
+    '''float64 in, float64 out (issue #471): a double panel is held and
+    picked in double, and its curve, qout=, refout= and hwout= are
+    double; gapout=, a flag, is float either way.'''
+    rng = np.random.default_rng(20261213)
+    nk, nv = 30, 120
+    o1, d1 = 0.5, 0.0625 + 1e-12                         # [Hz]
+    o2, d2 = 100.1, 2.3                                  # [m/s]
+    ## a ridge at velocity index 50 in every bin, strongest at bin 10, on
+    ## a background float32 cannot hold; at bin 20 a second peak two
+    ## samples faster is larger by 1e-12, which float32 cannot see
+    B = 0.01 * rng.random((nk, nv)) + 1e-9
+    B[:, 50] = 0.9 + 1e-3 * np.arange(nk) + 1e-9
+    B[10, 50] = 2.0 + 1e-9
+    B[20, 50] = 1.0
+    B[20, 52] = 1.0 + 1e-12
+    axes = [rsf.Axis(nk, d1, o1, 'Frequency', 'Hz'), rsf.Axis(nv, d2, o2, 'Velocity', 'm/s')]
+    pin8, pin4 = work / 'pp64_panel.rsf', work / 'pp32_panel.rsf'
+    write_double(pin8, B.T, axes)
+    write_input(pin4, B.T.astype('=f4'), axes)
+    ## o2 + iv d2 is one fused multiply-add where the compiler fuses it
+    ## (clang on arm64), so the picks are held to DTOL, not to the bit
+    iv = np.full(nk, 50)
+    iv[20] = 52
+    want = o2 + iv * d2                                  # [m/s]
+    outs = {k: work / f'pp64_{k}.rsf' for k in ('c', 'q', 'r')}
+    p = run(build, 'pickpanel', f'qout={outs["q"]}', f'refout={outs["r"]}', pin8,
+            out=outs['c'])
+    check('pickpanel on a double panel runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        c8, q8, r8 = (read_output(outs[k]) for k in ('c', 'q', 'r'))
+        check('pickpanel on a double panel writes the curve, qout= and refout= as native_double',
+              all(out_format(v) == 'native_double' for v in outs.values()),
+              str([out_format(v) for v in outs.values()]))
+        check(f'pickpanel on a double panel picks o2 + iv d2 in double to {DTOL:g}, the '
+              'peak float32 cannot see included',
+              c8.dtype == np.float64 and np.allclose(c8.reshape(-1), want, rtol=DTOL, atol=0),
+              f'{c8.reshape(-1)[18:23]} vs {want[18:23]}')
+        check('pickpanel qout= of a double panel is the panel at each pick, to the bit',
+              np.array_equal(q8.reshape(-1), B[np.arange(nk), iv]))
+        check('pickpanel refout= of a double panel is (k d1 + o1, the curve) in double, '
+              'to the bit',
+              np.array_equal(r8.reshape(-1, 2),
+                             np.column_stack([np.arange(nk) * d1 + o1, c8.reshape(-1)])),
+              f'{r8.reshape(-1, 2)[:2]}')
+    cur4 = work / 'pp32_c.rsf'
+    p = run(build, 'pickpanel', pin4, out=cur4)
+    check('pickpanel [control] a float panel keeps the first of the two peaks float32 makes '
+          'equal, and writes native_float',
+          p.returncode == 0 and out_format(cur4) == 'native_float' and
+          np.allclose(read_output(cur4).reshape(-1), o2 + np.full(nk, 50) * d2, rtol=1e-6, atol=0),
+          p.stderr)
+
+    ## method=ridge on a double panel against the reference in float64:
+    ## the same path, every value to rounding, hwout= double, gapout= float
+    P = dict(RG_DEF)
+    f, c, B4 = rg_panel(0, 0.02)
+    B8 = B4.astype('=f8') + 1e-9 * rng.random(B4.shape)
+    ref = rg_reference(B8, c, P)
+    pin = work / 'pp64_rg_panel.rsf'
+    write_double(pin, B8.T, [rsf.Axis(len(f), float(f[1] - f[0]), float(f[0]), None, None),
+                             rsf.Axis(len(c), float(c[1] - c[0]), float(c[0]), None, None)])
+    ro = {k: work / f'pp64_rg_{k}.rsf' for k in ('c', 'q', 'hw', 'gap')}
+    p = run(build, 'pickpanel', 'method=ridge', f'qout={ro["q"]}', f'hwout={ro["hw"]}',
+            f'gapout={ro["gap"]}', pin, out=ro['c'])
+    check('pickpanel method=ridge on a double panel runs and has a ridge',
+          p.returncode == 0 and ref is not None, p.stderr)
+    if p.returncode == 0 and ref is not None:
+        got = {k: read_output(v).ravel() for k, v in ro.items()}
+        check('pickpanel method=ridge on a double panel writes the curve, qout= and hwout= as '
+              'native_double, gapout= as native_float',
+              [out_format(ro[k]) for k in ('c', 'q', 'hw', 'gap')] ==
+              ['native_double'] * 3 + ['native_float'],
+              str([out_format(ro[k]) for k in ro]))
+        worst = {k: float(np.max(np.abs(got[k] - w) / np.maximum(np.abs(w), 1.0)))
+                 for k, w in (('c', ref['c']), ('q', ref['b']), ('hw', ref['hw']),
+                              ('gap', ref['gap']))}
+        check(f'pickpanel method=ridge on a double panel is the float64 reference to {DTOL:g}',
+              max(worst.values()) < DTOL, str(worst))
+
+
 ## ---- zerocross ------------------------------------------------------
 ## the zero-crossing candidates of the Kilauea chain (docs/specs/
 ## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
@@ -16444,6 +16626,37 @@ def test_zerocross(build, work):
     check('zerocross Z10 refuses kernel=j0 for a lone RR block read with no block=',
           p.returncode == 1 and 'block RR reads with kernel=dj1, not kernel=j0' in p.stderr,
           p.stderr)
+
+    ## Z11, issue #471: a double volume is read as float, as dd type=float
+    ## narrows it, and one line on stderr says so, since the arithmetic is
+    ## the program's binary32 (D1, D11) and the dots are complex float:
+    ## every output is the bytes of dd type=float and zerocross. its
+    ## values float32 cannot hold, so the narrowing is not a no-op
+    p11, _, _, _ = zc_volume(work, 'z11', noise=0.05, seed=11)
+    v32 = read_output(p11['vol'])
+    v64 = v32.astype('=f8') * (1.0 + 1e-9 * np.random.default_rng(471).standard_normal(v32.shape))
+    d11 = {'vol': work / 'zc_z11_vol64.rsf', 'recs': p11['recs']}
+    f11 = {'vol': work / 'zc_z11_vol32.rsf', 'recs': p11['recs']}
+    write_double(d11['vol'], v64, list(rsf.RsfFile(p11['vol']).axes))
+    pd = run(build, 'dd', 'type=float', d11['vol'], out=f11['vol'])
+    pa, ga = zc_run(build, work, 'z11d', d11, *base, 'kmin=-6', 'kmax=6')
+    pb, gf = zc_run(build, work, 'z11f', f11, *base, 'kmin=-6', 'kmax=6')
+    note = f'zerocross: {d11["vol"]} is double and is read as float'
+    lines = pa.stderr.splitlines()
+    check('zerocross Z11 a double volume runs, the float run\'s stderr and one line saying it '
+          'is read as float',
+          pd.returncode == 0 and ga is not None and gf is not None and
+          sum(ln.startswith(note) for ln in lines) == 1 and
+          [ln for ln in lines if not ln.startswith(note)] == pb.stderr.splitlines(),
+          pd.stderr + pa.stderr)
+    if ga is not None and gf is not None:
+        fmt = {t: [rsf.RsfFile(work / f'zc_{t}_{k}.rsf').data_format for k in ga]
+               for t in ('z11d', 'z11f')}
+        check('zerocross Z11 every output of a double volume is the bytes of dd type=float and '
+              'zerocross, in the same formats',
+              not np.array_equal(v64, v64.astype('=f4')) and fmt['z11d'] == fmt['z11f'] and
+              all(ga[k].tobytes() == gf[k].tobytes() for k in ga),
+              f'{fmt}')
 
 
 ## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---
@@ -18808,6 +19021,7 @@ def main():
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)
         test_pickpanel_nfac(build, work)
+        test_pickpanel_double(build, work)
         test_zerocross(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)

@@ -46,13 +46,18 @@ group velocity, r over the time of the ratio's envelope peak. t0mute=
 zeroes that many samples at zero lag and ramps the next as many back;
 t0half=y halves the zero-lag sample, which removes a constant offset
 from the one-sided spectrum of a folded trace. One master's
-correlations are held at a time.
+correlations are held at a time. Float or double data: a double
+volume is read as float, as dd type=float would narrow it, and one
+line on stderr says so, since the dots are the program's binary32
+arithmetic (spec D1, D11) and are written as complex float, which RSF
+holds only as a pair of float32; the outputs are then those of dd
+type=float and zerocross, to the byte. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the correlation volume: lag, receiver, master, blocks; stdin when no file is named |
+| `c.rsf` | one | float or double | the correlation volume: lag, receiver, master, blocks; stdin when no file is named; a double one is read as float |
 | `recs=recs.rsf` | one | float | station coordinates, n1 = 2 (x, y in metres), n2 = receivers |
 
 ## Parameters
