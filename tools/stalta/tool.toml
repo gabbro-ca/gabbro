@@ -109,7 +109,7 @@ doc     = "the length of the short-term average, in the unit of axis 1; at least
 name    = "lta"
 type    = "float"
 default = "10"
-doc     = "the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record"
+doc     = "the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record, also once rounded to whole samples"
 
 [[param]]
 name    = "on"

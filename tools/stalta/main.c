@@ -317,6 +317,13 @@ int gb_tool_stalta(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    if (nl >= n1) {
+        fprintf(stderr, PROG ": lta=%s rounds to %d samples of %s, the whole record, and no "
+                "trigger begins within lta= of the start of a trace\n", num(b1, lta), nl,
+                num(b2, ax1.d));
+        rc = 1;
+        goto done;
+    }
     if ((int64_t)coin > ntr) {
         fprintf(stderr, PROG ": coin=%d is more than the %lld traces of the record\n", coin,
                 (long long)ntr);
@@ -442,8 +449,8 @@ int gb_tool_stalta(int argc, char **argv)
         goto done;
     }
     if (nev == 0) {
-        fprintf(stderr, PROG ": no event: at most %d stations began a trigger within win=%s, "
-                "fewer than coin=%d\n", most, num(b1, win), coin);
+        fprintf(stderr, PROG ": no event: at most %d station%s began a trigger within win=%s, "
+                "fewer than coin=%d\n", most, most == 1 ? "" : "s", num(b1, win), coin);
         rc = 1;
         goto done;
     }
@@ -472,9 +479,9 @@ int gb_tool_stalta(int argc, char **argv)
             goto done;
         }
     }
-    fprintf(stderr, PROG ": %lld traces, %zu triggers, %d event%s of %d stations or more within "
+    fprintf(stderr, PROG ": %lld traces, %zu triggers, %d event%s of %d station%s or more within "
             "win=%s (%zu triggers in them), %.1f s\n", (long long)ntr, nlist, nev,
-            nev == 1 ? "" : "s", coin, num(b1, win), nmem, now_s() - t0);
+            nev == 1 ? "" : "s", coin, coin == 1 ? "" : "s", num(b1, win), nmem, now_s() - t0);
 
 done:
     free(x);

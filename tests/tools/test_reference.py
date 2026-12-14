@@ -18057,6 +18057,25 @@ def test_stalta(build, work):
     check('stalta T8 a record without epoch1 gives tables without the key',
           all('record_epoch1' not in rsf.RsfFile(f).header for f in (ev7, trig7)), '')
 
+    ## T9 (the review of 2026-12-13): an lta= shorter than the record that
+    ## rounds to its length is refused with a sentence about lta=, not as
+    ## a ratio that reached on= nowhere; one station is "1 station"
+    x9 = np.stack([base, base])
+    x9[0, 50] = 10.0
+    src9 = work / 'pk_t9.rsf'
+    write_input(src9, x9.astype('=f4'), pk_axes(100, 0.1, 2))
+    p = run(build, 'stalta', 'sta=0.1', 'lta=9.97', 'coin=1', src9, out=work / 'pk_t9_ev.rsf')
+    check('stalta T9 an lta= that rounds to the record length is refused, the sentence about lta=',
+          p.returncode == 1 and p.stderr == 'stalta: lta=9.97 rounds to 100 samples of 0.1, the whole record, '
+          'and no trigger begins within lta= of the start of a trace\n', p.stderr)
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=2', 'win=0.3', src9, out=work / 'pk_t9_ev.rsf')
+    check('stalta T9 one station that began a trigger reads "1 station"',
+          p.returncode == 1 and 'no event: at most 1 station began a trigger within win=0.3, fewer than coin=2\n'
+          in p.stderr, p.stderr)
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src9, out=work / 'pk_t9_ev.rsf')
+    check('stalta T9 coin=1 reads "1 station or more"',
+          p.returncode == 0 and '1 event of 1 station or more within win=0.3' in p.stderr, p.stderr)
+
 
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)

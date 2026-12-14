@@ -6582,7 +6582,8 @@ static const gb_param params_stalta[] = {
       "at least one sample", NULL, NULL },
     { "lta",      "float",  "10",
       "the length of the long-term average, in the unit of axis 1; "
-      "longer than sta= and shorter than the record", NULL, NULL },
+      "longer than sta= and shorter than the record, also once "
+      "rounded to whole samples", NULL, NULL },
     { "on",       "float",  "4",
       "a trigger begins where the ratio of the averages reaches "
       "this", NULL, NULL },

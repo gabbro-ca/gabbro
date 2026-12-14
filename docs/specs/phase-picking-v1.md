@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 23:42 MST
+Updated 2026-12-13 23:45 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,17 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-13 23:45 MST (issue #403, decided on the maintainer's
+rules 2026-12-13): an `lta=` that rounds to the record, and "1
+station".** An `lta=` shorter than the record that rounds to its
+length in samples left no sample where a trigger could begin, and the
+run ended in "the ratio reached on= on no trace"; it is now refused in
+a sentence about `lta=` (sect. 2). And a count of one reads "1
+station" in the two lines that count stations. Only those lines
+change: of the 89 runs of the checks of sect. 6 as they were, 31 differ
+in their stderr alone (T1's summary, T6's thirty refusals), and every
+output is identical to the byte. T9 holds both.
 
 **Changed 2026-12-13 23:42 MST (issue #403, decided on the maintainer's
 rules 2026-12-13): the tables carry the record's `epoch1`.** A record
@@ -114,7 +125,8 @@ the ratio of the averages, the shape and the type of the record.
 `win=` not finite; an `off=` that is not positive or is above `on=`; a
 negative `win=`; a `coin=` below 1 or above the traces; a `sta=`
 shorter than one sample; a `lta=` not longer than `sta=`, or not
-shorter than the record; a sample that is nan or inf, named with its
+shorter than the record, or that rounds to its length in samples (no
+trigger could begin); a sample that is nan or inf, named with its
 trace and time; and a record with no event, saying how many stations
 began a trigger within `win=` at most (or that no trace reached
 `on=`). `ratioout=` is written in full before that last refusal.
@@ -260,6 +272,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T6 | two triggers $k$ = 1, 2, 3 samples apart at ten first samples, $d_1$ = 0.1 s: one event with `win=` $k d_1$, none with one sample more | all 60 runs |
 | T7 | the review's case: four stations with events at 20 and 23 s, a fifth with a noise burst from 20.3 s that outlasts the first: two events, of five stations and of four; the first window ends at the fourth latest end of its triggers (each trace alone with `coin=1` gives them uncut), and the burst's trigger is cut there | exact |
 | T8 | a record with `epoch1`: the events and `trigout=` carry it as `record_epoch1`, the rows those of T7; a record without it, no key | exact |
+| T9 | an `lta=` that rounds to the record length; one station that began a trigger, and `coin=1` | one line each |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |

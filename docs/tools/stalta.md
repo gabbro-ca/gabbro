@@ -73,7 +73,7 @@ triggers are held until the end.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `sta=` | float | 0.5 | the length of the short-term average, in the unit of axis 1; at least one sample |
-| `lta=` | float | 10 | the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record |
+| `lta=` | float | 10 | the length of the long-term average, in the unit of axis 1; longer than sta= and shorter than the record, also once rounded to whole samples |
 | `on=` | float | 4 | a trigger begins where the ratio of the averages reaches this |
 | `off=` | float | 1.5 | a trigger ends where the ratio falls below this; positive and at most on= |
 | `coin=` | int | 4 | the stations whose triggers must begin within win= for an event; at least 1 and at most the traces. four picks at three stations are what hypoloc locates from |
