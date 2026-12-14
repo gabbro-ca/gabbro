@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e8f9f8cf` (2026-12-13) tests: rayleigh's run() on a double model gives the double curves its command line writes (issue #195)
 - `9def0424` (2026-12-13) adr 0032: what the fourth pull request converts, rayleigh recorded in tranche 2, and what is left of #195
 - `546ce9a3` (2026-12-13) convolve: a double data or filter makes the run double, and the output double
 - `696ba5e3` (2026-12-13) offgather: a double volume is gathered, filled, normalized and stacked in double, and written as double
