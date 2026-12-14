@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `db36c364` (2026-12-14) specs: the follow-up notes state the suite's drift file as 5.8 samples and name eventsout= among E1's identical outputs (issue #403, issue #452)
 - `f1442149` (2026-12-13) stalta: the manual names gbconvert through the cli prefix, as check_docs asks (issue #403)
 - `85ed0249` (2026-12-13) mseed, convert: a channel whose record times stray more than one sample from the grid of its first sample is refused, naming the first record that far off (issue #452)
 - `52a4c20d` (2026-12-13) stalta: an lta= that rounds to the record length is refused in a sentence about lta=, and a count of one reads "1 station" (issue #403)
