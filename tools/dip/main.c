@@ -175,11 +175,13 @@ int gb_tool_dip(int argc, char **argv)
     double   *dsfl = NULL;      /* and its slope field, kept double */
     double   *num  = NULL;
     double   *den  = NULL;
+    double   *nfb  = NULL;      /* the residuals off the trace's ends, */
+    double   *dfb  = NULL;      /* for a box that holds no other      */
     double   *pfx  = NULL;
     double   *cum  = NULL;
     gb_axis   ax1, ax2;
     double    p0, pmax;
-    int       rect1, rect2, niter, n1, n2, w, i, j, it, dbl;
+    int       rect1, rect2, niter, n1, n2, w, i, j, it, dbl, fb;
     int64_t   total, nrest, rest;
     ssize_t   got;
     int       rc = 0;
@@ -300,6 +302,18 @@ int gb_tool_dip(int argc, char **argv)
     }
     num   = malloc((size_t)n1 * (size_t)w * sizeof *num);
     den   = malloc((size_t)n1 * (size_t)w * sizeof *den);
+    /* a box of rect1 >= floor(pmax + 1/2) + 2 always holds a residual
+     * whose taps are on the trace; a smaller one at a trace's end may
+     * hold none, and steps on the ones off it instead */
+    fb    = (double)rect1 < floor(pmax + 0.5) + 2.0;
+    if (fb) {
+        nfb = malloc((size_t)n1 * (size_t)w * sizeof *nfb);
+        dfb = malloc((size_t)n1 * (size_t)w * sizeof *dfb);
+        if (nfb == NULL || dfb == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+    }
     pfx   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * sizeof *pfx);
     cum   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * 2 * sizeof *cum);
     if ((dbl ? ddat == NULL || dsfl == NULL : data == NULL || sfld == NULL) ||
@@ -353,32 +367,51 @@ int gb_tool_dip(int argc, char **argv)
                 int64_t right = left + n1;
 
                 for (i = 0; i < n1; i++) {
-                    double g;
-                    double r = pw_resid(pf, pd, left, right, n1, i,
-                                        val(sf, sd, j * n1 + i), &g);
+                    int64_t k  = (int64_t)j * n1 + i;
+                    double  sv = val(sf, sd, k);
+                    double  g;
+                    double  r  = pw_resid(pf, pd, left, right, n1, i, sv,
+                                          &g);
+                    double  nm = -r * g;
+                    double  dn = g * g;
+                    int     ok = isfinite(nm) && isfinite(dn);
+                    int     on = pw_taps_on(n1, i, sv);
 
                     /* a residual that reads a sample that is not
                      * finite is left out of the boxes that hold it
                      * (issue #475): they step on their other samples,
-                     * and no other box sees it. */
-                    num[j * n1 + i] = -r * g;
-                    den[j * n1 + i] = g * g;
-                    if (!isfinite(num[j * n1 + i]) ||
-                        !isfinite(den[j * n1 + i])) {
-                        num[j * n1 + i] = 0.0;
-                        den[j * n1 + i] = 0.0;
+                     * and no other box sees it. so is one whose taps
+                     * fall off the trace, whose noise grows with the
+                     * slope on the end quadratics and drew the
+                     * estimate at the first and last samples (issue
+                     * #474, the review), unless its box holds no
+                     * other: then the box steps on those. */
+                    num[k] = ok && on ? nm : 0.0;
+                    den[k] = ok && on ? dn : 0.0;
+                    if (fb) {
+                        nfb[k] = ok && !on ? nm : 0.0;
+                        dfb[k] = ok && !on ? dn : 0.0;
                     }
                 }
             }
             box2(num, n1, w, rect1, rect2, pfx, cum);
             box2(den, n1, w, rect1, rect2, pfx, cum);
+            if (fb) {
+                box2(nfb, n1, w, rect1, rect2, pfx, cum);
+                box2(dfb, n1, w, rect1, rect2, pfx, cum);
+            }
             for (j = 0; j < w; j++) {
                 for (i = 0; i < n1; i++) {
                     double d  = den[j * n1 + i];
                     double nm = num[j * n1 + i];
-                    double ds = d > 0.0 && isfinite(d) && isfinite(nm)
-                              ? nm / d : 0.0;
-                    double s;
+                    double ds, s;
+
+                    if (fb && !(d > 0.0)) {
+                        d  = dfb[j * n1 + i];
+                        nm = nfb[j * n1 + i];
+                    }
+                    ds = d > 0.0 && isfinite(d) && isfinite(nm) ? nm / d
+                                                                : 0.0;
 
                     if (ds >  1.0) ds =  1.0;
                     if (ds < -1.0) ds = -1.0;
@@ -425,6 +458,8 @@ done:
     free(dsfl);
     free(num);
     free(den);
+    free(nfb);
+    free(dfb);
     free(pfx);
     free(cum);
     gb_close(in, &e);

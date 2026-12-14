@@ -43,12 +43,20 @@ sums its own samples and no others, so a large amplitude elsewhere
 takes nothing from a small box, and a residual that reads an input
 sample that is not finite is left out of the boxes that hold it
 (they step on their other samples, and one stderr line counts such
-samples and names the first). The output is the input's shape, in
-grid slope, time samples per trace, which is what pwd and pwsmooth
-read; on a clean constant-dip ramp one pass gives the exact
-answer. The last trace of a panel has no residual of its own and
-carries its neighbour's slope. The start must lie within about a
-sample per trace of the truth for the linearization to pull the
+samples and names the first). So is a residual whose taps fall off
+the trace, within |n|+1 samples of its first or last sample (n the
+slope's nearest whole sample): those taps are read on the end
+quadratics, whose noise grows with the slope and drew the estimate
+there. A box that then holds no residual, as at the ends when
+rect1 is under floor(pmax+1/2)+2, steps on the ends' own. Changed
+2026-12-14 01:10 MST (issue #474, decided on the maintainer's
+rules 2026-12-14): at the first samples a true 0.75 at 17 dB read
+0.20 low, and now reads within 0.02. The output is the input's
+shape, in grid slope, time samples per trace, which is what pwd
+and pwsmooth read; on a clean constant-dip ramp one pass gives the
+exact answer. The last trace of a panel has no residual of its own
+and carries its neighbour's slope. The start must lie within about
+a sample per trace of the truth for the linearization to pull the
 right way, as with any local method; p0= is where to say what you
 know. A start outside |p| <= pmax, or a p0= or pmax= that is nan
 or inf, is refused, and so is a p0= past n1-1 samples per trace,

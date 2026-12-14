@@ -6838,6 +6838,7 @@ def dip_ref(d, rect1, rect2, niter, p0, pmax):
     n2, n1 = d.shape
     w = n2 - 1
     s = np.full((n2, n1), p0)
+    i = np.arange(n1)
     pmax = min(pmax, n1 - 1)
 
     def box(v, r, axis):
@@ -6864,12 +6865,27 @@ def dip_ref(d, rect1, rect2, niter, p0, pmax):
     for _ in range(niter):
         num = np.zeros((w, n1))
         den = np.zeros((w, n1))
+        nfb = np.zeros((w, n1))
+        dfb = np.zeros((w, n1))
         for j in range(w):
             r, g = pw_resid(d[j], d[j + 1], s[j])
-            num[j] = -r * g
-            den[j] = g * g
+            ## a residual whose taps fall off the trace is left out
+            ## (issue #474, the review), unless its box holds no other
+            n  = np.floor(s[j] + 0.5)
+            on = ((i >= 1) & (i <= n1 - 2) & (i - n - 1 >= 0)
+                  & (i - n + 1 <= n1 - 1))
+            num[j] = np.where(on, -r * g, 0.0)
+            den[j] = np.where(on, g * g, 0.0)
+            nfb[j] = np.where(on, 0.0, -r * g)
+            dfb[j] = np.where(on, 0.0, g * g)
         num = box(box(num, rect1, 1), rect2, 0)
         den = box(box(den, rect1, 1), rect2, 0)
+        if rect1 < np.floor(pmax + 0.5) + 2:
+            nfb = box(box(nfb, rect1, 1), rect2, 0)
+            dfb = box(box(dfb, rect1, 1), rect2, 0)
+            empty = ~(den > 0)
+            num = np.where(empty, nfb, num)
+            den = np.where(empty, dfb, den)
         ds = np.clip(np.where(den > 0, num / np.where(den > 0, den, 1),
                               0.0), -1.0, 1.0)
         s[:w] = np.clip(s[:w] + ds, -pmax, pmax)
@@ -7061,15 +7077,16 @@ def test_dip(build, work):
               '100 move nothing', moved <= 1e-6, f'largest move {moved}')
 
     ## the issue's seeded noise: the spread does not grow from 5 to 50
-    ## passes, past 5 percent on the seam at 0.5 and past 2 percent off
-    ## it at 0.4, and the median stays within 0.05 of the truth; the
-    ## control shows the passes do move the estimate. the tolerances are
-    ## issue #474's: the read passes noise with one power at every
-    ## slope, so nothing draws the noisy estimate to one slope any more
-    ## (the earlier read's pull toward 1/sqrt(2) held it there, off the
-    ## truth), and on the seam the two forms' estimates alternate at a
-    ## few samples; 45 more passes take the spread from 0.1404 to 0.1454
-    ## at 0.5 and from 0.1381 to 0.1398 at 0.4
+    ## passes past 5 percent, at 0.5 and at 0.4, and the median stays
+    ## within 0.05 of the truth; the control shows the passes do move
+    ## the estimate. the tolerance is issue #474's: the read passes
+    ## noise with one power at every slope, so nothing draws the noisy
+    ## estimate to one slope any more (the earlier read's pull toward
+    ## 1/sqrt(2) held it there, off the truth), and the few samples
+    ## whose estimate reaches a half slope, where the read changes form,
+    ## alternate there; the spread settles within 4 percent of its fifth
+    ## pass, 0.1253 to 0.1285 at 0.5 and 0.1256 to 0.1291 at 0.4, and so
+    ## stays to 1000 passes
     nsrc = work / 'dip_plane_noisy.rsf'
     p    = run(build, 'noise', 'seed=3', 'var=0.04', psrc, out=nsrc)
     check('noise makes the noisy plane wave', p.returncode == 0, p.stderr)
@@ -7099,8 +7116,8 @@ def test_dip(build, work):
             s5, s50 = (float(np.subtract(*np.percentile(v, [90, 10])))
                        for v in (n5, n50))
             check('dip on the noisy plane wave of 0.4: the spread does not '
-                  'grow from 5 to 50 passes, past 2 percent',
-                  s50 <= 1.02 * s5,
+                  'grow from 5 to 50 passes, past 5 percent',
+                  s50 <= 1.05 * s5,
                   f'90th less 10th percentile {s5} at 5, {s50} at 50')
 
     ## issue #474, the review: split at the whole sample below, the read
@@ -7108,7 +7125,8 @@ def test_dip(build, work):
     ## alternated there between passes (up to 0.026 at flat events);
     ## split at the nearest whole sample it is continuous across p = 0
     ## and p = 1, and on #474's wave of 17 dB passes 50 and 51 move
-    ## nothing inside the trace; at 0.5, on the seam, they move by up
+    ## nothing, at the trace's ends too since the residuals whose taps
+    ## fall off it are left out; at 0.5, on the seam, they move by up
     ## to 0.03 at a few samples
     for p_true, most in ((0.0, 1e-6), (1.0, 1e-6), (0.5, 0.03)):
         wv   = np.stack([np.sin(2 * np.pi * (t - p_true * j) / 25)
@@ -7123,9 +7141,45 @@ def test_dip(build, work):
         if a50 is None or a51 is None:
             check(f'dip runs on the seam wave of {p_true}', False, p.stderr)
             continue
-        moved = float(np.max(np.abs(a51 - a50)[1:-1, 10:-10]))
-        check(f'dip at {p_true}: passes 50 and 51 move at most {most:g} '
-              'inside the trace', moved <= most, f'largest move {moved}')
+        moved = float(np.max(np.abs(a51 - a50)))
+        check(f'dip at {p_true}: passes 50 and 51 move at most {most:g}',
+              moved <= most, f'largest move {moved}')
+
+    ## issue #474, the review: a residual whose taps fall off the trace
+    ## reads the end quadratics, whose noise power grows with the slope,
+    ## and drew the estimate at the first and last samples (-0.20 at the
+    ## first for a true 0.75 at 17 dB, rect1=10 rect2=5); left out of the
+    ## boxes, it draws nothing: over three seeds the median error of the
+    ## first and of the last three samples is within 0.03 (+0.017 and
+    ## +0.013 measured, +0.008 and +0.001 with rect1=20 rect2=10), and
+    ## the clean wave's ends read the truth within 0.001
+    wv   = np.stack([np.sin(2 * np.pi * (t - 0.75 * j) / 25)
+                     for j in range(40)]).astype('=f4')
+    esrc = work / 'dip_ends.rsf'
+    write_input(esrc, wv, [rsf.Axis(200, 1.0, 0.0, None, None),
+                           rsf.Axis(40, 1.0, 0.0, None, None)])
+    for args in (['rect1=10', 'rect2=5', 'niter=20'],
+                 ['rect1=20', 'rect2=10', 'niter=20']):
+        runs = []
+        for seed in (1, 2, 3):
+            nsrc = work / f'dip_ends_{seed}.rsf'
+            p    = run(build, 'noise', f'seed={seed}', 'var=0.01', esrc,
+                       out=nsrc)
+            runs.append(est(nsrc, *args) if p.returncode == 0 else None)
+        c = est(esrc, *args)
+        if c is None or any(r is None for r in runs):
+            check(f'dip {" ".join(args)} runs on the ends wave', False)
+            continue
+        err   = np.stack(runs)[:, :-1] - 0.75
+        first = float(np.median(err[:, :, :3]))
+        last  = float(np.median(err[:, :, -3:]))
+        check(f'dip {" ".join(args)}: the first and last three samples '
+              'read a noisy 0.75 within 0.03',
+              abs(first) <= 0.03 and abs(last) <= 0.03,
+              f'median error first {first}, last {last}')
+        ce = float(np.max(np.abs(c[:-1, [0, 1, 2, -3, -2, -1]] - 0.75)))
+        check(f'dip {" ".join(args)}: the clean ends read 0.75 within 0.001',
+              ce <= 0.001, f'largest error {ce}')
 
     ## issue #474: a plane wave of 25 samples a cycle, clean and with
     ## seeded noise of variance 0.01 (17 dB), rect1=10 rect2=5
@@ -7224,6 +7278,19 @@ def test_dip(build, work):
               'field from sample 100 on, within 1e-3',
               np.max(np.abs(g[:, 100:] - c[:, 100:])) <= 1e-3,
               f'max diff {np.max(np.abs(g[:, 100:] - c[:, 100:]))}')
+
+    ## a box that holds no residual on the trace, as at the ends with
+    ## rect1=1, steps on the ends' own residuals: rect1=1 still reads a
+    ## ramp of 0.5 at every sample (issue #474, the review)
+    r8   = np.array([[i - 0.5 * j for i in range(8)] for j in range(3)],
+                    dtype='=f4')
+    r8src = work / 'dip_ramp8.rsf'
+    write_input(r8src, r8, [rsf.Axis(8, 1.0, 0.0, 'Time', 's'),
+                            rsf.Axis(3, 1.0, 0.0, 'Distance', 'm')])
+    g = est(r8src, 'rect1=1')
+    if g is not None:
+        check('dip rect1=1 reads the ramp as 0.5 at every sample, its ends '
+              'too', np.all(g == 0.5), f'range {g.min()} to {g.max()}')
 
     ## the manual's ramp: one pass gives the exact answer, and more
     ## passes keep it

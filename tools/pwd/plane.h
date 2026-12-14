@@ -127,6 +127,18 @@ static inline double pw_resid(const float *xf, const double *xd,
     return rho / nn;
 }
 
+/* whether every tap of pw_resid at sample i for the slope s lies on
+ * the trace of n1, none read on the end quadratics, whose weights, and
+ * so the noise the residual passes, grow with the slope: the right
+ * trace's i-1 to i+1 and the left one's i-n-1 to i-n+1. */
+static inline int pw_taps_on(int n1, int i, double s)
+{
+    int64_t n = (int64_t)floor(s + 0.5);
+
+    return i >= 1 && i <= n1 - 2 && (int64_t)i - n - 1 >= 0 &&
+           (int64_t)i - n + 1 <= (int64_t)n1 - 1;
+}
+
 /* move a trace x of n1 (at least 3) along the slopes sig, one a
  * sample: y(i) reads x at i - sig(i), by the explicit form of the same
  * shift, the tridiagonal system
