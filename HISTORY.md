@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9546c6b4` (2026-12-13) stalta, pickphase: the tables carry the record's epoch1 as record_epoch1, and the picks' times stay relative (issue #403)
 - `fa52234b` (2026-12-13) stalta: an event ends where fewer than coin= of its stations remain triggered, and a trigger that outlasts it is cut there (issue #403)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
 - `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
