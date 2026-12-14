@@ -19,15 +19,18 @@ centred with a negative o1 is zero phase. The output stays on the
 input's grid; what the sum needs outside the input is zero (the
 transient convention), and nothing is trimmed. The filter must
 share the data's d1 exactly and hold a single trace. The whole
-input is held in memory, and the output beside it. Float data
-only; run dd first for anything else.
+input is held in memory, and the output beside it. Float or
+double data and filter: the sums are double either way, and the
+output is double when either input is, the float one widened
+exactly, and float when both are float, as before. Run dd first
+for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the traces along axis 1; - names stdin |
-| `flt.rsf` | one | float | the filter: one trace whose o1 is the first tap's lag and whose d1 matches the data |
+| `in.rsf` | one | float or double | the traces along axis 1; - names stdin |
+| `flt.rsf` | one | float or double | the filter: one trace whose o1 is the first tap's lag and whose d1 matches the data |
 
 ## Examples
 

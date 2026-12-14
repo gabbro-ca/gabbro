@@ -1,6 +1,6 @@
 # Where binaries go, and other details of the setup
 
-Updated 2026-12-13 21:17 MST
+Updated 2026-12-13 21:34 MST
 
 This page holds what [getting started](../getting-started.md) leaves
 out: where the tools put the binaries of the files they write and
@@ -394,8 +394,8 @@ cat notes.txt
 
 The tool names the file and says it `already holds data; a header
 cannot follow it: write to a new name`, and `notes.txt` still holds
-`hello`. If a tool says "run dd first", it wants float data:
-`gbdd type=float < in.rsf | ...`.
+`hello`. If a tool says "run dd first", it wants float data, or
+double where it names it: `gbdd type=float < in.rsf | ...`.
 
 <!-- run -->
 ```sh
@@ -405,7 +405,7 @@ gbdd type=int < ten.rsf | gbsmooth rect1=3 > /dev/null ||
 
 <!-- expect -->
 ```text
-smooth: float data only; run dd first
+smooth: float or double data only; run dd first
 refused, exit 1
 ```
 

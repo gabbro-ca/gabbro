@@ -102,9 +102,10 @@ def open_input(name, scratch):
 
 def read_model(m, garda, gardb):
     '''
-    the columns of a model file: float, n1 = 3 (thickness m, Vp m/s, Vs
-    m/s; density by Gardner) or 4 (and density kg/m^3), n2 = layers, the
-    last the half space; every further axis numbers columns.
+    the columns of a model file: float or double, read in double, n1 = 3
+    (thickness m, Vp m/s, Vs m/s; density by Gardner) or 4 (and density
+    kg/m^3), n2 = layers, the last the half space; every further axis
+    numbers columns.
 
     Returns:
         (list, list): per column (th, vp, vs, rho) in km, km/s, g/cm^3,
@@ -235,7 +236,7 @@ def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc
         fdstep (float):        the step in the log of each parameter of the forward-difference kernels, above 0 and below 0.5
 
     Returns:
-        (dict): name to store, out first: out, float32, frequency on axis 1 [Hz] (one sample, the peak, under kind=hvpeak), the model's columns above it; phase or group velocity [m/s], the signed ellipticity, or the H/V peak [Hz], zero where a column has no value of the mode; the keys rayleigh_kind and rayleigh_unit, and rayleigh_solver under solver=fe. kernelout, under kind=phase or group with mode 0 only, computed the first time it is read: float64, d ln v / d ln p of each layer's Vp, Vs and density with the other two held, n1 = 3 (Vp, Vs, density), n2 = layers, out's axes above; variational under solver=fe, forward differences of fdstep in the log otherwise; zero where a kernel has no value; the keys rayleigh_kind, rayleigh_solver and rayleigh_kernel
+        (dict): name to store, out first: out, float64 for a double model and float32 otherwise, frequency on axis 1 [Hz] (one sample, the peak, under kind=hvpeak), the model's columns above it; phase or group velocity [m/s], the signed ellipticity, or the H/V peak [Hz], zero where a column has no value of the mode; the keys rayleigh_kind and rayleigh_unit, and rayleigh_solver under solver=fe. kernelout, under kind=phase or group with mode 0 only, computed the first time it is read: float64, d ln v / d ln p of each layer's Vp, Vs and density with the other two held, n1 = 3 (Vp, Vs, density), n2 = layers, out's axes above; variational under solver=fe, forward differences of fdstep in the log otherwise; zero where a kernel has no value; the keys rayleigh_kind, rayleigh_solver and rayleigh_kernel
 
     Raises:
         ToolError: the refusal the command line prints
@@ -262,7 +263,8 @@ def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc
     step = float(fdstep)
     if not 0 < step < 0.5:
         fail('need 0 < fdstep < 0.5')
-    cols, upper = read_model(store.as_store(model), float(garda), float(gardb))
+    src  = store.as_store(model)
+    cols, upper = read_model(src, float(garda), float(gardb))
     sg.given(fail, 'fmin', fmin)
     sg.given(fail, 'fmax', fmax)
     flo, fhi = float(fmin), float(fmax)
@@ -300,8 +302,11 @@ def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc
     keys = {'rayleigh_kind': kind, 'rayleigh_unit': unit or 'ratio'}
     if solver == 'fe':
         keys['rayleigh_solver'] = solver
-    arr  = store.result_array(tuple(a.n for a in axes[::-1]), '=f4')
-    arr[...] = res.reshape(arr.shape).astype('=f4')
+    ## the curves in the model's type (issue #195): a double model gives
+    ## double curves, any other float32, as before
+    odt  = cp.out_type(src)
+    arr  = store.result_array(tuple(a.n for a in axes[::-1]), odt)
+    arr[...] = res.reshape(arr.shape).astype(odt)
     out  = {'out': store.MemoryStore(arr, axes, header=keys, history=hist)}
     if not fundamental(kind, mode):
         return out

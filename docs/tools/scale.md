@@ -12,16 +12,17 @@ gbscale axis=2 < in.rsf > out.rsf
 
 One or the other: a constant and a normalization together
 are refused, and so are dscale= and rscale= together, which
-name one parameter. An all-zero block stays zero. Float data
-only; run dd first for anything else. A constant streams
-block by block; a normalization holds a few blocks at a time,
-never the whole input.
+name one parameter. An all-zero block stays zero. Float or
+double data; run dd first for anything else. The output keeps
+the input's type, and a double input is scaled or normalized in
+double. A constant streams block by block; a normalization holds
+a few blocks at a time, never the whole input.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 

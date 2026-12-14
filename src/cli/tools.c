@@ -667,16 +667,19 @@ static const char desc_convolve[] =
     "input's grid; what the sum needs outside the input is zero (the\n"
     "transient convention), and nothing is trimmed. The filter must\n"
     "share the data's d1 exactly and hold a single trace. The whole\n"
-    "input is held in memory, and the output beside it. Float data\n"
-    "only; run dd first for anything else.\n";
+    "input is held in memory, and the output beside it. Float or\n"
+    "double data and filter: the sums are double either way, and the\n"
+    "output is double when either input is, the float one widened\n"
+    "exactly, and float when both are float, as before. Run dd first\n"
+    "for anything else.\n";
 static const char *const usage_convolve[] = {
     "" GB_CLI_PREFIX "convolve in.rsf flt.rsf out.rsf",
     "" GB_CLI_PREFIX "convolve - flt.rsf < in.rsf > out.rsf",
 };
 static const gb_input inputs_convolve[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
-    { "flt.rsf", "one", "float",
+    { "flt.rsf", "one", "float or double",
       "the filter: one trace whose o1 is the first tap's lag and whose d1 matches the data" },
 };
 static const gb_example examples_convolve[] = {
@@ -2308,9 +2311,11 @@ static const char desc_fft1[] =
     "identity under each.\n"
     "\n"
     "Float input only for the forward transform, complex only for the\n"
-    "inverse; run dd first for anything else. The transform is done in\n"
-    "double precision, one block of traces at a time, so memory is a\n"
-    "few traces, not the file.\n";
+    "inverse; run dd first for anything else. A double input stays\n"
+    "refused, since the forward writes complex float and RSF holds no\n"
+    "complex double. The transform is done in double precision, one\n"
+    "block of traces at a time, so memory is a few traces, not the\n"
+    "file.\n";
 static const char *const usage_fft1[] = {
     "" GB_CLI_PREFIX "fft1 [norm=backward] [n1=...] [opt=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "fft1 inv=y [n1=...] < spectrum.rsf > trace.rsf",
@@ -4177,8 +4182,8 @@ static const gb_example examples_noisesrc[] = {
 
 static const gb_param params_offgather[] = {
     { "recs",     "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, "in" },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL, "in" },
     { "doff",     "float",  "the 10th percentile of the distances",
       "the offset bin width, metres", NULL, NULL },
     { "maxoff",   "float",  "the largest distance",
@@ -4221,14 +4226,19 @@ static const char desc_offgather[] =
     "receivers with a nonzero fold in each bin and divided by their\n"
     "count, so a trace the gap fill made is not in it (lag, bins,\n"
     "blocks). The input is read one master slice at a\n"
-    "time; the whole output gather is held in memory. Float data\n"
-    "only; run dd first for anything else.\n";
+    "time; the whole output gather is held in memory. Float or double\n"
+    "data, and the gathers and stackout= keep the volume's type: a\n"
+    "double volume is gathered, filled, normalized and stacked in\n"
+    "double, where a float one in float, as it always has been. recs=\n"
+    "is a table of coordinates, float or double, so its type does not\n"
+    "set the output's; foldout=, a count, is float either way. Run dd\n"
+    "first for anything else.\n";
 static const char *const usage_offgather[] = {
     "" GB_CLI_PREFIX "offgather recs=recs.rsf [doff=...] [maxoff=...] [maxgap=0] [minfold=1] [norm=n] [foldout=fold.rsf] [stackout=stack.rsf] c.rsf gathers.rsf",
     "" GB_CLI_PREFIX "offgather recs=recs.rsf doff=50 maxoff=6500 maxgap=3 stackout=off.rsf < c.rsf > gathers.rsf",
 };
 static const gb_input inputs_offgather[] = {
-    { "c.rsf", "one", "float",
+    { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
     { "recs=recs.rsf", "one", "float",
       "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
@@ -5475,14 +5485,16 @@ static const char desc_rayleigh[] =
     "frequency steps of 1e-4. A value without the mode is written as zero\n"
     "and counted on stderr. Output: frequency on axis 1 (one sample, the\n"
     "peak, under kind=hvpeak), the model's columns above it. Runs in the\n"
-    "python package (numpy only). Float data only.\n";
+    "python package (numpy only). The model is float or double, read\n"
+    "in double either way, and the curves keep its type: double for a\n"
+    "double model, float otherwise; kernelout= is float64 either way.\n";
 static const char *const usage_rayleigh[] = {
     "" GB_CLI_PREFIX "rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
     "" GB_CLI_PREFIX "rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf",
     "" GB_CLI_PREFIX "rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.02] model.rsf curves.rsf",
 };
 static const gb_input inputs_rayleigh[] = {
-    { "model.rsf", "one", "float",
+    { "model.rsf", "one", "float or double",
       "the layered columns: n1 = 3 (thickness m, Vp m/s, Vs m/s) or 4 (and density kg/m^3), n2 = layers with the half space last, columns above" },
 };
 static const gb_example examples_rayleigh[] = {
@@ -6007,16 +6019,17 @@ static const gb_param params_scale[] = {
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
     "are refused, and so are dscale= and rscale= together, which\n"
-    "name one parameter. An all-zero block stays zero. Float data\n"
-    "only; run dd first for anything else. A constant streams\n"
-    "block by block; a normalization holds a few blocks at a time,\n"
-    "never the whole input.\n";
+    "name one parameter. An all-zero block stays zero. Float or\n"
+    "double data; run dd first for anything else. The output keeps\n"
+    "the input's type, and a double input is scaled or normalized in\n"
+    "double. A constant streams block by block; a normalization holds\n"
+    "a few blocks at a time, never the whole input.\n";
 static const char *const usage_scale[] = {
     "" GB_CLI_PREFIX "scale dscale=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "scale axis=2 < in.rsf > out.rsf",
 };
 static const gb_input inputs_scale[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_scale[] = {
@@ -6111,7 +6124,11 @@ static const char desc_slant[] =
     "axis it replaced as slant_ keys and inv=y restores it as typed,\n"
     "or takes x0=/dx=/nx= when the keys are absent; a contradiction is\n"
     "refused. The whole input is held in memory, and the output\n"
-    "beside it. Float data only; run dd first for anything else.\n"
+    "beside it. Float or double data, and the output keeps the\n"
+    "input's type: a double input is held and its lines summed in\n"
+    "double, the forward and inv=y alike, where a float one sums them\n"
+    "into float traces, as it always has. Run dd first for anything\n"
+    "else.\n"
     "\n"
     "When axis 2 of the forward's input is still the trace number of a\n"
     "SEG-Y or SU read (label2=\"Trace\" and no unit2, as convert leaves\n"
@@ -6123,7 +6140,7 @@ static const char *const usage_slant[] = {
     "" GB_CLI_PREFIX "slant inv=y < taup.rsf > gather.rsf",
 };
 static const gb_input inputs_slant[] = {
-    { "gather.rsf", "one", "float",
+    { "gather.rsf", "one", "float or double",
       "time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_slant[] = {
@@ -6172,10 +6189,10 @@ static const gb_param params_smooth[] = {
       "apply the whole smoothing this many times", NULL, NULL },
     { "mem",    "float", "70 percent of the memory limit",
       "gigabytes the tool may hold at once: the input, 4 bytes a "
-      "sample, and a scratch of at most 40 bytes for each sample of "
-      "the widest rect plus 33 kilobytes; an input past it is "
-      "refused. the default is 70 percent of the tightest of the "
-      "cgroup, SLURM, and node limits", NULL, NULL },
+      "sample (8 for a double input), and a scratch of at most 40 "
+      "bytes for each sample of the widest rect plus 33 kilobytes; "
+      "an input past it is refused. the default is 70 percent of "
+      "the tightest of the cgroup, SLURM, and node limits", NULL, NULL },
 };
 static const char desc_smooth[] =
     "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
@@ -6185,13 +6202,16 @@ static const char desc_smooth[] =
     "time does not grow with rect and no rounding is carried along\n"
     "a line. The whole input is held in memory, once, and smoothed\n"
     "in place; an input that does not fit mem= is refused before it\n"
-    "is read. Float data only; run dd first for anything else.\n";
+    "is read. Float or double data, and the output keeps the input's\n"
+    "type: a double input is held and smoothed in double, where a\n"
+    "float one is narrowed to float after each axis and each repeat,\n"
+    "as it always has been. Run dd first for anything else.\n";
 static const char *const usage_smooth[] = {
     "" GB_CLI_PREFIX "smooth rect1=... [rect2=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "smooth rect1=3 < in.rsf > out.rsf",
 };
 static const gb_input inputs_smooth[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_smooth[] = {
@@ -6732,13 +6752,16 @@ static const char desc_taper[] =
     "refused). A length may reach the axis length, and the two ends\n"
     "then overlap by multiplying; a longer one is refused before\n"
     "anything is written. The whole input is held in memory. Float\n"
-    "data only; run dd first for anything else.\n";
+    "or double data, and the output keeps the input's type: a double\n"
+    "input is tapered in double, where a float one is narrowed to\n"
+    "float after each axis, as it always has been. Run dd first for\n"
+    "anything else.\n";
 static const char *const usage_taper[] = {
     "" GB_CLI_PREFIX "taper len1=... [len2=...] [type=hann] [beg=y] [end=y] in.rsf out.rsf",
     "" GB_CLI_PREFIX "taper len1=20 < in.rsf > out.rsf",
 };
 static const gb_input inputs_taper[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_taper[] = {

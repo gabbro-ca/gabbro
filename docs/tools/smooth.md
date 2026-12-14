@@ -17,13 +17,16 @@ r in a row, each a running sum made by additions alone, so the
 time does not grow with rect and no rounding is carried along
 a line. The whole input is held in memory, once, and smoothed
 in place; an input that does not fit mem= is refused before it
-is read. Float data only; run dd first for anything else.
+is read. Float or double data, and the output keeps the input's
+type: a double input is held and smoothed in double, where a
+float one is narrowed to float after each axis and each repeat,
+as it always has been. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+| `in.rsf` | one | float or double | the data; stdin when no file is named. run dd first for anything else |
 
 ## Parameters
 
@@ -39,7 +42,7 @@ is read. Float data only; run dd first for anything else.
 | `rect8=` | int | 1 | triangle half-width plus one on axis 8, in samples; 1 leaves the axis alone |
 | `rect9=` | int | 1 | triangle half-width plus one on axis 9, in samples; 1 leaves the axis alone |
 | `repeat=` | int | 1 | apply the whole smoothing this many times |
-| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once: the input, 4 bytes a sample, and a scratch of at most 40 bytes for each sample of the widest rect plus 33 kilobytes; an input past it is refused. the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
+| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once: the input, 4 bytes a sample (8 for a double input), and a scratch of at most 40 bytes for each sample of the widest rect plus 33 kilobytes; an input past it is refused. the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
 
 ## Examples
 

@@ -131,6 +131,17 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4831e36a` (2026-12-13) adr 0032: the five float-only tools are left to #471 (issue #195)
+- `86b32656` (2026-12-13) fft1: its page says why a double input stays refused, and ADR 0032 leaves the five float-only tools to a follow-up issue (closes #195)
+- `e8f9f8cf` (2026-12-13) tests: rayleigh's run() on a double model gives the double curves its command line writes (issue #195)
+- `9def0424` (2026-12-13) adr 0032: what the fourth pull request converts, rayleigh recorded in tranche 2, and what is left of #195
+- `546ce9a3` (2026-12-13) convolve: a double data or filter makes the run double, and the output double
+- `696ba5e3` (2026-12-13) offgather: a double volume is gathered, filled, normalized and stacked in double, and written as double
+- `18032ccd` (2026-12-13) rayleigh: a double model gives double curves
+- `ce96f905` (2026-12-13) taper: a double input is tapered in double, and written as double
+- `92469b6f` (2026-12-13) scale: a double input is scaled or normalized in double, and written as double
+- `88687f9e` (2026-12-13) slant: a double gather or panel is held and its lines summed in double, and written as double
+- `93a5256d` (2026-12-13) smooth: a double input is held and smoothed in double, and written as double
 - `5059e353` (2026-12-13) flow: gb run refuses a value on its command line and says where one is read (#246)
 - `b2cdcb61` (2026-12-13) flow: gb run takes targets, --force, --dry-run and --verbose (closes #246)
 - `bde5bd1f` (2026-12-13) phase-picking spec: D1 to D7 ruled by the maintainer as built, and the spec accepted (issue #403)

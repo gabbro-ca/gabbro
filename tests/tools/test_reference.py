@@ -663,6 +663,93 @@ def test_smooth(build, work):
           p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
           'mem=0 must be positive' in p.stderr, p.stderr)
 
+    ## float64 in, float64 out (issue #195): a double input is held and
+    ## smoothed in double, where a float one is narrowed after each axis
+    ## and each repeat, so several passes over values float32 cannot
+    ## hold fail the check if any pass narrows. a line longer than the
+    ## 4096 samples of a piece carries its halo in double too
+    a64   = fine64(rng, (3, 5, 9))
+    src8  = work / 'smo_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(9, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    w64   = fine64(rng, (2, 9000))
+    srcw8 = work / 'smo_wide64.rsf'
+    write_double(srcw8, w64, [
+        rsf.Axis(9000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(2, 0.1, 0.0, None, None)])
+    out8 = work / 'smo_out64.rsf'
+    for args, rects, repeat, s8, x8 in [
+        (['rect1=3'],                        (3, 1, 1),  1, src8,  a64),
+        (['rect1=4', 'rect2=2', 'rect3=2'],  (4, 2, 2),  1, src8,  a64),
+        (['rect1=2', 'rect2=3', 'repeat=3'], (2, 3, 1),  3, src8,  a64),
+        (['rect1=12'],                       (12, 1, 1), 1, src8,  a64),   # past the axis
+        (['rect2=11'],                       (1, 11, 1), 1, src8,  a64),   # a period and one
+        (['rect1=4097'],                     (4097, 1),  1, srcw8, w64),   # longer than a piece
+    ]:
+        p = run(build, 'smooth', *args, s8, out=out8)
+        check(f'smooth {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = x8
+        for _ in range(repeat):
+            for k, r in enumerate(rects):
+                ref = triangle_1d(ref, r, axis=x8.ndim - 1 - k)
+        got = read_output(out8)
+        check(f'smooth {" ".join(args)} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'smooth {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'smooth', 'rect1=3', srcw, out=out8)
+    check('smooth [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+    ## mem= counts 8 bytes a sample of a double input: the budget that
+    ## held the float input above refuses its samples as double, and
+    ## names the need, the double input and the same scratch
+    srcd = work / 'smo_wide_d.rsf'
+    write_double(srcd, wide.astype('=f8'), [
+        rsf.Axis(9000, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(3, 0.1, 0.0, None, None)])
+    outm.unlink(missing_ok=True)
+    p = run(build, 'smooth', 'rect1=3', 'mem=1.32e-4', srcd, out=outm)
+    check('smooth mem=1.32e-4 refuses the same input as double, 216 kB, in '
+          'one line that names 0.000232 GB',
+          p.returncode != 0 and len(p.stderr.splitlines()) == 1 and
+          '0.000232 GB' in p.stderr and 'raise mem=' in p.stderr and
+          not outm.exists(), p.stderr)
+    p = run(build, 'smooth', 'rect1=3', 'mem=2.32e-4', srcd, out=outm)
+    check('smooth mem=2.32e-4 holds it, and its float32 values smooth in '
+          'double to what the float run writes, narrowed once',
+          p.returncode == 0 and
+          np.array_equal(read_output(outm).astype('=f4'), read_output(out)),
+          p.stderr)
+
+    ## a float input is held as float: the double run's peak exceeds the
+    ## float run's by at least half of the 4 bytes a sample it gains
+    peaks = []
+    big   = np.random.default_rng(20261213).standard_normal((8, 200_000))
+    for name, fmt in (('smo_mem32', 'native_float'),
+                      ('smo_mem64', 'native_double')):
+        msrc = work / f'{name}.rsf'
+        with rsf.create(msrc, axes=[rsf.Axis(200_000, 0.004, 0.0, 'Time', 's'),
+                                    rsf.Axis(8, 1.0, 0.0, None, None)],
+                        data_format=fmt) as wr:
+            wr.array[:] = big
+        rc, rss = peak_rss(build, 'smooth', ['rect1=5'], msrc,
+                           work / f'{name}_out.rsf')
+        check(f'smooth {fmt} of 8 x 200000 runs', rc == 0, f'exit {rc}')
+        peaks.append(rss)
+    check('smooth holds a float input as float: its peak memory is below '
+          'the double run\'s by the input',
+          peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
+          f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
 
 ## ---- in ------------------------------------------------------------
 ## gbin --json carries the free keys, each as its last binding, and the
@@ -1470,6 +1557,44 @@ def test_scale(build, work):
         check(f'scale axis={axis} matches numpy',
               np.allclose(got, ref, rtol=1e-6, atol=1e-9),
               f'max diff {np.max(np.abs(got - ref))}')
+
+    ## float64 in, float64 out (issue #195): one multiply or one divide
+    ## a sample, in double, so numpy's float64 gives the same bits. an
+    ## all-zero block stays zero, and a block of a double input is
+    ## normalized by its own largest magnitude, not a narrowed one
+    a64 = fine64(rng, (3, 4, 6))
+    a64[1] = 0.0
+    src8 = work / 'sc_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    out8 = work / 'sc_out64.rsf'
+    top1 = np.max(np.abs(a64), axis=2, keepdims=True)
+    top2 = np.max(np.abs(a64), axis=(1, 2), keepdims=True)
+    for args, ref in [
+        (['dscale=-2.5'], a64 * -2.5),
+        (['rscale=0.1'],  a64 * 0.1),
+        (['axis=1'],      np.where(top1 > 0, a64 / np.where(top1 > 0, top1, 1.0), 0.0)),
+        (['axis=2'],      np.where(top2 > 0, a64 / np.where(top2 > 0, top2, 1.0), 0.0)),
+        (['axis=3'],      a64 / np.max(np.abs(a64))),
+    ]:
+        p = run(build, 'scale', *args, src8, out=out8)
+        check(f'scale {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out8)
+        check(f'scale {" ".join(args)} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'scale {" ".join(args)} on double equals numpy float64, '
+              'exactly',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.array_equal(got, ref),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'scale', 'axis=1', src, out=out8)
+    check('scale [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
 
 
 ## ---- add -----------------------------------------------------------
@@ -2701,11 +2826,11 @@ def test_dd_complex(build, work):
         ('psd',        lambda x: [x],                               both, '',       '', iv),
         ('envelope',   lambda x: [x],                               both, '',       '', iv),
         ('correlate',  lambda x: [fl, x],                           both, '',       '', iv),
-        ('scale',      lambda x: ['dscale=2', x],                   flt,  '',       '', iv),
-        ('smooth',     lambda x: ['rect1=3', x],                    flt,  '',       '', iv),
-        ('taper',      lambda x: [x],                               flt,  '',       '', iv),
+        ('scale',      lambda x: ['dscale=2', x],                   both, '',       '', iv),
+        ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
+        ('taper',      lambda x: [x],                               both, '',       '', iv),
         ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
-        ('convolve',   lambda x: [x, fl],                           flt,  '',       '', iv),
+        ('convolve',   lambda x: [x, fl],                           both, '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
         ('bandpass',   lambda x: ['flo=0.2', x],                    both, band,     band, iv),
         ('headermath', lambda x: ['expr=N+1', x],
@@ -3476,6 +3601,46 @@ def test_taper(build, work):
     p = run(build, 'taper', 'len1=10', srco, out=out)
     check('taper F01 refuses len1= past the trace', p.returncode != 0)
 
+    ## float64 in, float64 out (issue #195): a double input is held and
+    ## tapered in double, where a float one is narrowed after each axis;
+    ## a corner of two tapered axes and the overlap of a full-length
+    ## taper are multiplied twice, so they fail the check if a product
+    ## is narrowed between
+    a64  = fine64(rng, (3, 4, 9))
+    src8 = work / 'tap_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(9, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    out8 = work / 'tap_out64.rsf'
+    for args, l1, l2, l3, typ, beg, end in [
+        (['len1=3'],                      3, 0, 0, 'hann',   True,  True),
+        (['len1=4', 'type=linear'],       4, 0, 0, 'linear', True,  True),
+        (['len1=2', 'len2=2', 'len3=1'],  2, 2, 1, 'hann',   True,  True),
+        (['len1=9', 'len2=4'],            9, 4, 0, 'hann',   True,  True),
+        (['len1=3', 'len3=3', 'beg=n'],   3, 0, 3, 'hann',   False, True),
+    ]:
+        p = run(build, 'taper', *args, src8, out=out8)
+        check(f'taper {" ".join(args)} on double runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = a64 \
+            * taper_window(9, l1, typ, beg, end)[None, None, :] \
+            * taper_window(4, l2, typ, beg, end)[None, :, None] \
+            * taper_window(3, l3, typ, beg, end)[:, None, None]
+        got = read_output(out8)
+        check(f'taper {" ".join(args)} on double writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'taper {" ".join(args)} on double matches numpy float64 '
+              f'to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'taper', 'len1=3', 'len2=2', src, out=out8)
+    check('taper [control] a float input still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
 
 ## ---- agc -----------------------------------------------------------
 ## the sliding rms against a numpy construction from prefix sums,
@@ -4221,6 +4386,39 @@ def test_convolve(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'convolve {name} matches numpy.convolve', ok, detail)
+
+    ## float64 (issue #195): a double data or a double filter makes the
+    ## run double, the float one widened exactly, and the output double;
+    ## float and float stay float. the sums were double already
+    a64, f64 = fine64(rng, (4, 40)), fine64(rng, 7)
+    src8, fsrc8 = work / 'cnv_in64.rsf', work / 'cnv_flt64.rsf'
+    write_double(src8, a64, [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+                             rsf.Axis(4, 0.1, 0.0, None, None)])
+    write_double(fsrc8, f64, [rsf.Axis(7, 0.004, -3 * 0.004, 'Time', 's')])
+    fsrc4 = work / 'cnv_flt_zerophase.rsf'
+    out8  = work / 'cnv_out64.rsf'
+    for name, d, fl, dv, fv in [
+        ('double data and filter', src8, fsrc8, a64, f64),
+        ('double data, float filter', src8, fsrc4, a64, flt.astype('=f8')),
+        ('float data, double filter', src, fsrc8, arr.astype('=f8'), f64),
+    ]:
+        p = run(build, 'convolve', d, fl, out=out8)
+        check(f'convolve {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.zeros_like(dv)
+        for r, tr in enumerate(dv):
+            ref[r] = np.convolve(tr, fv)[3:3 + dv.shape[1]]
+        got = read_output(out8)
+        check(f'convolve {name} writes native_double',
+              out_format(out8) == 'native_double', out_format(out8))
+        check(f'convolve {name} matches numpy.convolve in float64 to {DTOL:g}',
+              got.dtype == np.float64 and got.shape == ref.shape and
+              np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref)) if got.shape == ref.shape else got.shape}')
+    p = run(build, 'convolve', src, fsrc4, out=out8)
+    check('convolve [control] float data and filter still write native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
 
 
 ## ---- correlate -----------------------------------------------------
@@ -6061,6 +6259,55 @@ def test_slant(build, work):
     check('slant passes the dot-product test',
           np.isclose(lhs, rhs, rtol=1e-4), f'{lhs} vs {rhs}')
 
+    ## float64 in, float64 out (issue #195): a double gather is held and
+    ## its lines summed in double, the forward and the adjoint alike,
+    ## where a float one sums each line into a float trace; the pair
+    ## then passes the dot-product test to double precision
+    d64  = fine64(rng, (n2, n1))
+    m64  = fine64(rng, (npp, n1))
+    dsrc8, msrc8 = work / 'sl_d64.rsf', work / 'sl_mm64.rsf'
+    write_double(dsrc8, d64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    write_double(msrc8, m64, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(npp, dp, p0, 'Slope', 's/m')])
+    out8, back8 = work / 'sl_m64.rsf', work / 'sl_back64.rsf'
+    p = run(build, 'slant', f'p0={p0}', f'dp={dp}', f'np={npp}', dsrc8,
+            out=out8)
+    q = run(build, 'slant', 'inv=y', 'x0=0', f'dx={d2}', f'nx={n2}', msrc8,
+            out=back8)
+    check('slant forward and adjoint on double run',
+          p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        g8, b8 = read_output(out8), read_output(back8)
+        r8, a8 = slant_fwd(d64, t, x, pgrid), slant_adj(m64, t, x, pgrid)
+        check('slant forward and adjoint on double write native_double',
+              out_format(out8) == 'native_double' and
+              out_format(back8) == 'native_double',
+              f'{out_format(out8)} {out_format(back8)}')
+        check(f'slant forward on double matches numpy float64 to {DTOL:g}',
+              g8.dtype == np.float64 and g8.shape == r8.shape and
+              np.allclose(g8, r8, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(g8 - r8)) if g8.shape == r8.shape else g8.shape}')
+        check(f'slant adjoint on double matches numpy float64 to {DTOL:g}',
+              b8.dtype == np.float64 and b8.shape == a8.shape and
+              np.allclose(b8, a8, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(b8 - a8)) if b8.shape == a8.shape else b8.shape}')
+        lhs = float(np.sum(g8 * m64))
+        rhs = float(np.sum(d64 * b8))
+        check('slant on double passes the dot-product test to 1e-12',
+              np.isclose(lhs, rhs, rtol=1e-12), f'{lhs} vs {rhs}')
+    p = run(build, 'slant', 'inv=y', out8, out=back8)
+    check('slant inv=y takes the double panel back to a double gather on '
+          'the offsets the forward recorded',
+          p.returncode == 0 and out_format(back8) == 'native_double' and
+          read_output(back8).shape == d64.shape, p.stderr)
+    p = run(build, 'slant', f'p0={p0}', f'dp={dp}', f'np={npp}', dsrc,
+            out=out8)
+    check('slant [control] a float gather still writes native_float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
     slant_ends(build, work)
 
 
@@ -7601,6 +7848,102 @@ def test_offgather(build, work):
         check('offgather minfold= zeroes thin bins and norm= scales to unit rms',
               got.shape == acc2.shape and np.allclose(got, acc2, atol=1e-5),
               f'{got.shape} vs {acc2.shape}')
+
+    ## float64 in, float64 out (issue #195): a double volume is gathered,
+    ## filled, normalized and stacked in double, where a float one sums
+    ## and divides float traces. the samples and the receivers, at UTM
+    ## size, are values float32 cannot hold, and doff= keeps every pair
+    ## clear of a bin's edge. the fold is a count and stays float
+    def gather64(c8, xy8, doff, maxoff, maxgap, minfold, norm):
+        d8   = np.hypot(xy8[:, None, 0] - xy8[None, :, 0], xy8[:, None, 1] - xy8[None, :, 1])
+        nb   = int(np.floor(maxoff / doff + 0.5)) + 1
+        acc8 = np.zeros((nblk, nb, nr, nlag))
+        fld  = np.zeros((nr, nb))
+        for m in range(nr):
+            for r in range(nr):
+                ib = int(np.floor(d8[m, r] / doff + 0.5))
+                if d8[m, r] <= maxoff and ib < nb:
+                    acc8[:, ib, r] += c8[:, m, r]
+                    fld[r, ib]     += 1
+        for r in range(nr):
+            for ib in range(nb):
+                if fld[r, ib] >= minfold:
+                    acc8[:, ib, r] /= fld[r, ib]
+                else:
+                    acc8[:, ib, r], fld[r, ib] = 0.0, 0.0
+        for r in range(nr):
+            filled = np.nonzero(fld[r] > 0)[0]
+            for lo, hi in zip(filled[:-1], filled[1:]):
+                if 1 <= hi - lo - 1 <= maxgap:
+                    for g in range(lo + 1, hi):
+                        w = (g - lo) / (hi - lo)
+                        acc8[:, g, r] = (1 - w) * acc8[:, lo, r] + w * acc8[:, hi, r]
+        if norm:
+            rms8 = np.sqrt(np.mean(acc8 ** 2, axis=-1, keepdims=True))
+            acc8 = np.where(rms8 > 0, acc8 / np.where(rms8 > 0, rms8, 1), 0.0)
+        stk8 = np.zeros((nblk, nb, nlag))
+        for ib in range(nb):
+            live = fld[:, ib] > 0
+            if live.any():
+                stk8[:, ib] = acc8[:, ib, live].sum(1) / live.sum()
+        return acc8, fld, stk8
+
+    xy8   = xy.astype('=f8') + [500000.123456789, 4100000.987654321]     # [m]
+    c64   = fine64(rng, (nblk, nr, nr, nlag))
+    src8  = work / 'og_in64.rsf'
+    recs8 = work / 'og_recs64.rsf'
+    write_double(src8, c64, [rsf.Axis(nlag, 0.1, -1.0, 'Lag', 's'),
+                             rsf.Axis(nr, 1.0, 0.0, 'Receiver', None),
+                             rsf.Axis(nr, 1.0, 0.0, 'Master', None),
+                             rsf.Axis(nblk, 1.0, 0.0, 'Block', None)])
+    write_double(recs8, xy8, [rsf.Axis(2, 1.0, 0.0, None, 'm'),
+                              rsf.Axis(nr, 1.0, 0.0, 'Station', None)])
+    out8, fout8, sout8 = (work / 'og_out64.rsf', work / 'og_fold64.rsf',
+                          work / 'og_stack64.rsf')
+    for args, maxgap8, minfold8, norm8 in [
+        (['maxgap=1'],                          1, 1, False),
+        (['maxgap=2', 'minfold=2', 'norm=y'],   2, 2, True),
+    ]:
+        name = ' '.join(['doff=97', 'maxoff=500'] + args)
+        p = run(build, 'offgather', f'recs={recs8}', 'doff=97', 'maxoff=500', *args,
+                f'foldout={fout8}', f'stackout={sout8}', src8, out=out8)
+        check(f'offgather {name} on double runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        acc8, fld8, stk8 = gather64(c64, xy8, 97.0, 500.0, maxgap8, minfold8, norm8)
+        g8, s8 = read_output(out8), read_output(sout8)
+        check(f'offgather {name} on double writes native_double, the fold float',
+              out_format(out8) == 'native_double' and out_format(sout8) == 'native_double'
+              and out_format(fout8) == 'native_float',
+              f'{out_format(out8)} {out_format(sout8)} {out_format(fout8)}')
+        check(f'offgather {name} on double matches numpy float64 to {DTOL:g}, the gather, '
+              'the fold and the stack',
+              g8.dtype == np.float64 and g8.shape == acc8.shape and
+              np.allclose(g8, acc8, rtol=DTOL, atol=DTOL) and
+              np.array_equal(read_output(fout8), fld8.T) and
+              s8.size == stk8.size and
+              np.allclose(s8.reshape(stk8.shape), stk8, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(g8 - acc8)) if g8.shape == acc8.shape else g8.shape}')
+
+    ## recs= is a table of coordinates, not samples: the output's type
+    ## follows the volume. a double volume with a float recs= is double,
+    ## a float volume with a double recs= float, and a double recs= of
+    ## float32 values gives a float volume its float bytes
+    p = run(build, 'offgather', f'recs={recs}', 'doff=100', src8, out=out8)
+    check('offgather double volume, float recs= is double',
+          p.returncode == 0 and out_format(out8) == 'native_double', p.stderr)
+    p = run(build, 'offgather', f'recs={recs8}', 'doff=97', src, out=out8)
+    check('offgather float volume, double recs= runs and is float',
+          p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+    write_double(recs8, xy.astype('=f8'), [rsf.Axis(2, 1.0, 0.0, None, 'm'),
+                                           rsf.Axis(nr, 1.0, 0.0, 'Station', None)])
+    ref8 = work / 'og_ref32.rsf'
+    p0 = run(build, 'offgather', f'recs={recs}', 'doff=100', 'maxgap=1', 'norm=y', src, out=ref8)
+    p  = run(build, 'offgather', f'recs={recs8}', 'doff=100', 'maxgap=1', 'norm=y', src, out=out8)
+    check('offgather [control] a double recs= of float32 values gives a float volume its '
+          'float bytes',
+          p0.returncode == 0 and p.returncode == 0 and
+          read_output(out8).tobytes() == read_output(ref8).tobytes(), p0.stderr + p.stderr)
 
 
 
@@ -16237,6 +16580,28 @@ def test_rayleigh(build, work):
               ok and np.allclose(read_output(vo), read_output(work / f'ray_k8_{tag}.rsf'), rtol=1e-12, atol=0)
               and np.allclose(read_output(ko), read_output(work / f'ray_k8_{tag}_k.rsf'), rtol=1e-9, atol=1e-12),
               f'{p.returncode} {p.stderr[-600:]}')
+    ## K10, float64 in, float64 out (issue #195): the model is read in
+    ## double either way, and a double one gives double curves. a half
+    ## space of a Vs float32 cannot hold, Vp sqrt(3) Vs, gives xi Vs at
+    ## every frequency to 1e-10, which neither a narrowed model nor
+    ## float32 curves can hold
+    vs8 = 2000.000123456789                                      # [m/s]
+    mpd = work / 'ray_m64.rsf'
+    write_double(mpd, np.array([[1000.0, np.sqrt(3.0) * vs8, vs8, 2500.0]]),
+                 [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(1, 1, 0, 'layer', None)])
+    od  = work / 'ray_c64.rsf'
+    p   = run(build, 'rayleigh', 'fmin=0.5', 'fmax=2', 'nf=4', mpd, out=od)
+    ok  = p.returncode == 0
+    check('rayleigh K10 a double model writes native_double',
+          ok and out_format(od) == 'native_double', p.stderr[-400:] if not ok else out_format(od))
+    if ok:
+        got = read_output(od)
+        check('rayleigh K10 a double model gives xi Vs to 1e-10, in float64',
+              got.dtype == np.float64 and np.allclose(got, xi * vs8, rtol=1e-10, atol=0),
+              f'{got.ravel()} against {xi * vs8}')
+    p = run(build, 'rayleigh', 'fmin=0.5', 'fmax=2', 'nf=4', mp, out=od)
+    check('rayleigh K10 [control] a float model still writes native_float',
+          p.returncode == 0 and out_format(od) == 'native_float', p.stderr[-400:])
     ## K6: disba (BSD-3-Clause) as a black box, never imported by the tool:
     ## velocity increasing with depth, the cases the kernels agree on
     try:

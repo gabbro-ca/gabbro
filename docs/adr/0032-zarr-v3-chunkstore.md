@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-04 20:12 MST
+Updated 2026-12-13 22:24 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -120,16 +120,19 @@ float32 before it sums them in float64. Holding those buffers as
 double would change their float output, so each needs a double branch
 beside its unchanged float path, as `clip` and `sort` have (`dip` and
 `backproject` have one since the second pull request, `beamsteer` and
-`dispersion` since the third).
-`slant` waits for #322 and `smooth` for #230, which change their
-files. `rayleigh` waits until the Kilauea draft #120, which changes
-`rayleigh.py`, is merged.
+`dispersion` since the third, `slant` and `smooth` since the fourth).
+`slant` waited for #322 and `smooth` for #230, which changed their
+files, and `rayleigh` for the Kilauea draft #120, which changed
+`rayleigh.py`; all three are merged.
 The python tools of tranches 2 and 3 also follow the work of #197,
 which is rewriting their modules as functions a flow calls;
 converting one before that work is merged would conflict with it.
-No tool is ruled to stay float32 yet; a tool whose conversion finds a
-reason to (a float32 file format it writes, a table it must match)
-says so on its page, and that page closes its part of #195.
+One tool is ruled to stay float32, `fft1` (2026-12-13, below); a
+tool whose conversion finds a reason to (a float32 file format it
+writes, a table it must match) says so on its page, and that page
+closes its part of #195. The tools still float-only when #195 closed,
+`deburst`, `eventmask`, `pickpanel`, `zerocross` and `fft1`, are left
+to #471.
 
 The first pull request converts tranche 1, `math` (the example the
 issue gives) among it. A converted tool's page says it takes float or
@@ -200,3 +203,46 @@ Corrected on review of the third pull request:
   the Kilauea draft #120, which changes `rayleigh.py`. No tool of the
   third pull request was left unconverted, and none was found to have
   a reason to stay float32.
+
+Corrected on review of the fourth pull request:
+
+- 2026-12-13 21:49 MST: the fourth pull request converts the last three tools of
+  the issue's list. `slant` and `smooth` go the tranche 3 way, each
+  with a double branch beside its unchanged float path: `slant` sums
+  each line, narrowed, into a float trace, the forward and `inv=y`
+  alike, and `smooth` narrows its samples after each axis and each
+  repeat and reads them back for the next.
+- 2026-12-13 21:49 MST: `rayleigh` moves from tranche 3 to tranche 2: it read its
+  model in float64 and computed in float64, and only the write
+  narrowed the curves to float32. A double model now gives double
+  curves; `kernelout=` was float64 already.
+- 2026-12-13 21:49 MST: nine tools outside the issue's list of 44 pages refused
+  double too. Seven of their pages say "Float data only" across a
+  line break, which the count of the issue missed (`scale`, `taper`,
+  `convolve`, `offgather`, `deburst`, `eventmask`, `pickpanel`), the
+  page of `zerocross` gives the type in its input table alone, and
+  `fft1` says "Float input only for the forward transform". The
+  fourth pull request converts four of them, the ones the tutorial
+  and passive chains use most: `scale` keeps float buffers for a float
+  input and scales or normalizes a double one in double; `taper` and
+  `offgather` go the tranche 3 way (`taper` narrows after each axis,
+  so a corner of two tapered axes is multiplied again after a
+  narrowing, and `offgather` sums, divides, fills and stacks float
+  traces); `convolve` summed in double already, and since it takes
+  two data inputs, a double data or filter makes the run double.
+  `offgather` reads a double `recs=` as a table of coordinates whose
+  type does not set the output's, as `beamsteer` does, and its
+  `foldout=`, a count, stays float.
+- 2026-12-13 21:49 MST: what is left of #195: no tool of the issue's list.
+  `deburst`, `eventmask`, `pickpanel` and `zerocross` still refuse
+  double. `fft1`'s forward transform writes `native_complex`, a pair of
+  float32, and RSF here holds no complex double, so whether its
+  forward takes double and writes complex float, or the format gains
+  a complex double, is a choice we haven't clarified yet.
+- 2026-12-13 22:20 MST: ruled by Aaron Girard on 2026-12-13 about 22:15 MST:
+  `fft1` stays float32, with no code change, and its page says why:
+  its forward writes complex float, and RSF holds no complex double,
+  so a double input is refused. #195 closes with the fourth pull
+  request, its own condition met. `deburst`, `eventmask`, `pickpanel`,
+  `zerocross` and `fft1`, the tools still float-only, are left to
+  #471.

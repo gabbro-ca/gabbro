@@ -26,6 +26,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
@@ -65,6 +66,13 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* coordinate k of recs=, held as float (f) or as double (d), the
+ * other NULL: a float widens exactly. */
+static double coord(const float *f, const double *d, int k)
+{
+    return d != NULL ? d[k] : (double)f[k];
+}
+
 static int cmp_double(const void *pa, const void *pb)
 {
     double a = *(const double *)pa, b = *(const double *)pb;
@@ -79,11 +87,13 @@ int gb_tool_offgather(int argc, char **argv)
     gb_file    *in = NULL, *rf = NULL, *out = NULL, *ff = NULL, *sf = NULL;
     float      *slab = NULL, *xy = NULL, *acc = NULL, *fold = NULL, *stk = NULL, *ft = NULL;
     double     *dist = NULL, *srt = NULL;
+    double     *dslab = NULL, *dacc = NULL, *dstk = NULL;   /* a double volume's */
+    double     *dxy = NULL;                                 /* a double recs= */
     const char *rpath, *fpath, *spath;
     gb_axis     ax1, ax3, oax;
     double      doff, maxoff;
     int         nd, nlag, nr, nm, nblk, nbin, maxgap, minfold, norm;
-    int         b, m, r, ib, i, rc = 0;
+    int         b, m, r, ib, i, dbl, rdbl, rc = 0;
     int64_t     nnz, plane, total;
     size_t      per;
 
@@ -140,12 +150,13 @@ int gb_tool_offgather(int argc, char **argv)
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = gb_refuse_type("offgather", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("offgather", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    /* a double volume is gathered, filled, normalized and stacked in
+     * double; a float one in float, as it always has been */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     nd = gb_ndim(in);
     if (nd < 3) {
         rc = fail_msg("the volume needs lag, receivers, and masters on axes 1 to 3");
@@ -157,7 +168,8 @@ int gb_tool_offgather(int argc, char **argv)
     nr   = gb_axis_get(in, 2).n;
     nm   = ax3.n;
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to gather");
         goto done;
     }
@@ -178,16 +190,21 @@ int gb_tool_offgather(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    xy = malloc((size_t)nr * 2 * sizeof *xy);
+    /* recs= is a table of coordinates, not samples: a double one is
+     * held as double, and the output's type follows the volume alone */
+    rdbl = gb_real_kind(rf) == GB_REAL_DOUBLE;
+    if (rdbl) dxy = malloc((size_t)nr * 2 * sizeof *dxy);
+    else      xy  = malloc((size_t)nr * 2 * sizeof *xy);
     dist = malloc((size_t)nr * (size_t)nr * sizeof *dist);
     srt  = malloc((size_t)nr * (size_t)nr * sizeof *srt);
-    if (xy == NULL || dist == NULL || srt == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (gb_read_floats(rf, xy, (size_t)nr * 2, &e) < 2 * nr) {
+    if ((xy == NULL && dxy == NULL) || dist == NULL || srt == NULL) { rc = fail_msg("out of memory"); goto done; }
+    if ((rdbl ? gb_read_reals(rf, dxy, (size_t)nr * 2, &e)
+              : gb_read_floats(rf, xy, (size_t)nr * 2, &e)) < 2 * nr) {
         rc = fail_msg("recs= ended early");
         goto done;
     }
     for (m = 0; m < nr; m++)
-        if (!isfinite(xy[2 * m]) || !isfinite(xy[2 * m + 1])) {
+        if (!isfinite(coord(xy, dxy, 2 * m)) || !isfinite(coord(xy, dxy, 2 * m + 1))) {
             fprintf(stderr, "offgather: recs= holds a coordinate that is nan or inf at station %d\n", m);
             rc = 1;
             goto done;
@@ -195,7 +212,8 @@ int gb_tool_offgather(int argc, char **argv)
     nnz = 0;
     for (m = 0; m < nr; m++)
         for (r = 0; r < nr; r++) {
-            double d = hypot((double)xy[2 * r] - xy[2 * m], (double)xy[2 * r + 1] - xy[2 * m + 1]);
+            double d = hypot(coord(xy, dxy, 2 * r) - coord(xy, dxy, 2 * m),
+                             coord(xy, dxy, 2 * r + 1) - coord(xy, dxy, 2 * m + 1));
 
             dist[(size_t)m * (size_t)nr + (size_t)r] = d;
             if (d > 0.0) srt[nnz++] = d;
@@ -234,32 +252,49 @@ int gb_tool_offgather(int argc, char **argv)
 
     per   = (size_t)nlag * (size_t)nr;                  /* one master slice */
     plane = (int64_t)nlag * nr * nbin;                  /* one block's gather */
-    if ((uint64_t)plane > SIZE_MAX / sizeof(float) / (uint64_t)nblk) {
+    if ((uint64_t)plane > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float)) / (uint64_t)nblk) {
         fprintf(stderr, "offgather: a gather of %d offset bins is too large to allocate\n", nbin);
         rc = 1;
         goto done;
     }
-    slab  = malloc(per * sizeof *slab);
-    acc   = calloc((size_t)plane * (size_t)nblk, sizeof *acc);
+    if (dbl) {
+        dslab = malloc(per * sizeof *dslab);
+        dacc  = calloc((size_t)plane * (size_t)nblk, sizeof *dacc);
+    } else {
+        slab  = malloc(per * sizeof *slab);
+        acc   = calloc((size_t)plane * (size_t)nblk, sizeof *acc);
+    }
     fold  = calloc((size_t)nr * (size_t)nbin, sizeof *fold);
-    if (slab == NULL || acc == NULL || fold == NULL) { rc = fail_msg("out of memory"); goto done; }
+    if ((dbl ? dslab == NULL || dacc == NULL : slab == NULL || acc == NULL) || fold == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
 
     /* the gather: one master slice at a time, every block */
     for (b = 0; b < nblk; b++) {
         for (m = 0; m < nm; m++) {
-            if (gb_read_floats(in, slab, per, &e) < (ssize_t)per) {
+            if ((dbl ? gb_read_reals(in, dslab, per, &e)
+                     : gb_read_floats(in, slab, per, &e)) < (ssize_t)per) {
                 rc = gb_error_ok(&e) ? fail_msg("the input ended early") : gbcli_fail("offgather", &e);
                 goto done;
             }
             for (r = 0; r < nr; r++) {
                 double d = dist[(size_t)m * (size_t)nr + (size_t)r];
-                float *dst;
+                size_t at;
 
                 if (d > maxoff) continue;
                 ib = sat_int(floor(d / doff + 0.5));
                 if (ib >= nbin) continue;
-                dst = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
-                for (i = 0; i < nlag; i++) dst[i] += slab[(size_t)r * (size_t)nlag + (size_t)i];
+                at = (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                if (dbl) {
+                    double *dst = dacc + at;
+
+                    for (i = 0; i < nlag; i++) dst[i] += dslab[(size_t)r * (size_t)nlag + (size_t)i];
+                } else {
+                    float *dst = acc + at;
+
+                    for (i = 0; i < nlag; i++) dst[i] += slab[(size_t)r * (size_t)nlag + (size_t)i];
+                }
                 if (b == 0) fold[(size_t)r * (size_t)nbin + (size_t)ib] += 1.0f;
             }
         }
@@ -267,13 +302,27 @@ int gb_tool_offgather(int argc, char **argv)
     for (b = 0; b < nblk; b++)
         for (r = 0; r < nr; r++)
             for (ib = 0; ib < nbin; ib++) {
-                float  f   = fold[(size_t)r * (size_t)nbin + (size_t)ib];
-                float *dst = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                float  f  = fold[(size_t)r * (size_t)nbin + (size_t)ib];
+                size_t at = (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
 
-                if (f >= (float)minfold) {
-                    for (i = 0; i < nlag; i++) dst[i] /= f;
-                } else {
-                    for (i = 0; i < nlag; i++) dst[i] = 0.0f;
+                if (dbl) {
+                    double *dst = dacc + at;
+
+                    if (f >= (float)minfold) {
+                        for (i = 0; i < nlag; i++) dst[i] /= (double)f;
+                    } else {
+                        for (i = 0; i < nlag; i++) dst[i] = 0.0;
+                    }
+                    continue;
+                }
+                {
+                    float *dst = acc + at;
+
+                    if (f >= (float)minfold) {
+                        for (i = 0; i < nlag; i++) dst[i] /= f;
+                    } else {
+                        for (i = 0; i < nlag; i++) dst[i] = 0.0f;
+                    }
                 }
             }
     for (r = 0; r < nr; r++)
@@ -295,12 +344,23 @@ int gb_tool_offgather(int argc, char **argv)
                         double w = (double)(g - prev) / (double)(ib - prev);
 
                         for (b = 0; b < nblk; b++) {
-                            const float *lo = acc + (size_t)b * (size_t)plane + ((size_t)prev * (size_t)nr + (size_t)r) * (size_t)nlag;
-                            const float *hi = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
-                            float       *dst = acc + (size_t)b * (size_t)plane + ((size_t)g * (size_t)nr + (size_t)r) * (size_t)nlag;
+                            const size_t a0 = (size_t)b * (size_t)plane + ((size_t)prev * (size_t)nr + (size_t)r) * (size_t)nlag;
+                            const size_t a1 = (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                            const size_t ag = (size_t)b * (size_t)plane + ((size_t)g * (size_t)nr + (size_t)r) * (size_t)nlag;
 
-                            for (i = 0; i < nlag; i++)
-                                dst[i] = (float)((1.0 - w) * lo[i] + w * hi[i]);
+                            if (dbl) {
+                                for (i = 0; i < nlag; i++)
+                                    dacc[ag + (size_t)i] = (1.0 - w) * dacc[a0 + (size_t)i] + w * dacc[a1 + (size_t)i];
+                                continue;
+                            }
+                            {
+                                const float *lo = acc + a0;
+                                const float *hi = acc + a1;
+                                float       *dst = acc + ag;
+
+                                for (i = 0; i < nlag; i++)
+                                    dst[i] = (float)((1.0 - w) * lo[i] + w * hi[i]);
+                            }
                         }
                     }
                 }
@@ -312,14 +372,29 @@ int gb_tool_offgather(int argc, char **argv)
         for (b = 0; b < nblk; b++)
             for (ib = 0; ib < nbin; ib++)
                 for (r = 0; r < nr; r++) {
-                    float *dst = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                    size_t at = (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
                     double ss = 0.0;
 
-                    for (i = 0; i < nlag; i++) ss += (double)dst[i] * dst[i];
-                    if (ss > 0.0) {
-                        double s = sqrt(ss / nlag);
+                    if (dbl) {
+                        double *dst = dacc + at;
 
-                        for (i = 0; i < nlag; i++) dst[i] = (float)(dst[i] / s);
+                        for (i = 0; i < nlag; i++) ss += dst[i] * dst[i];
+                        if (ss > 0.0) {
+                            double s = sqrt(ss / nlag);
+
+                            for (i = 0; i < nlag; i++) dst[i] = dst[i] / s;
+                        }
+                        continue;
+                    }
+                    {
+                        float *dst = acc + at;
+
+                        for (i = 0; i < nlag; i++) ss += (double)dst[i] * dst[i];
+                        if (ss > 0.0) {
+                            double s = sqrt(ss / nlag);
+
+                            for (i = 0; i < nlag; i++) dst[i] = (float)(dst[i] / s);
+                        }
                     }
                 }
     }
@@ -333,7 +408,8 @@ int gb_tool_offgather(int argc, char **argv)
     }
     oax.n = nbin; oax.d = gb_snap(doff); oax.o = 0.0; oax.label = "Offset"; oax.unit = "m";
     if (gb_axis_set(out, 3, oax, &e) != 0 ||
-        gb_write_floats(out, acc, (size_t)plane * (size_t)nblk, &e) < 0) {
+        (dbl ? gb_write_reals(out, dacc, (size_t)plane * (size_t)nblk, &e)
+             : gb_write_floats(out, acc, (size_t)plane * (size_t)nblk, &e)) < 0) {
         rc = gbcli_fail("offgather", &e);
         goto done;
     }
@@ -359,21 +435,24 @@ int gb_tool_offgather(int argc, char **argv)
     if (spath != NULL) {
         gb_axis sax;
 
-        stk = calloc((size_t)nlag * (size_t)nbin * (size_t)nblk, sizeof *stk);
-        if (stk == NULL) { rc = fail_msg("out of memory"); goto done; }
+        if (dbl) dstk = calloc((size_t)nlag * (size_t)nbin * (size_t)nblk, sizeof *dstk);
+        else     stk  = calloc((size_t)nlag * (size_t)nbin * (size_t)nblk, sizeof *stk);
+        if (stk == NULL && dstk == NULL) { rc = fail_msg("out of memory"); goto done; }
         for (b = 0; b < nblk; b++)
             for (ib = 0; ib < nbin; ib++) {
-                int    cnt = 0;
-                float *dst = stk + ((size_t)b * (size_t)nbin + (size_t)ib) * (size_t)nlag;
+                int          cnt = 0;
+                const size_t at  = ((size_t)b * (size_t)nbin + (size_t)ib) * (size_t)nlag;
 
                 for (r = 0; r < nr; r++) {
-                    const float *src = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                    const size_t from = (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
 
                     if (fold[(size_t)r * (size_t)nbin + (size_t)ib] <= 0.0f) continue;
                     cnt++;
-                    for (i = 0; i < nlag; i++) dst[i] += src[i];
+                    if (dbl) for (i = 0; i < nlag; i++) dstk[at + (size_t)i] += dacc[from + (size_t)i];
+                    else     for (i = 0; i < nlag; i++) stk[at + (size_t)i]  += acc[from + (size_t)i];
                 }
-                if (cnt > 0) for (i = 0; i < nlag; i++) dst[i] /= (float)cnt;
+                if (cnt > 0 && dbl) for (i = 0; i < nlag; i++) dstk[at + (size_t)i] /= (double)cnt;
+                if (cnt > 0 && !dbl) for (i = 0; i < nlag; i++) stk[at + (size_t)i] /= (float)cnt;
             }
         sf = gb_open_write(spath, &e);
         if (sf == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
@@ -392,7 +471,8 @@ int gb_tool_offgather(int argc, char **argv)
             one.n = 1; one.d = 1.0; one.o = 0.0; one.label = NULL; one.unit = NULL;
             if (gb_axis_set(sf, 4, one, &e) != 0) { rc = gbcli_fail("offgather", &e); goto done; }
         }
-        if (gb_write_floats(sf, stk, (size_t)nlag * (size_t)nbin * (size_t)nblk, &e) < 0) {
+        if ((dbl ? gb_write_reals(sf, dstk, (size_t)nlag * (size_t)nbin * (size_t)nblk, &e)
+                 : gb_write_floats(sf, stk, (size_t)nlag * (size_t)nbin * (size_t)nblk, &e)) < 0) {
             rc = gbcli_fail("offgather", &e);
             goto done;
         }
@@ -400,6 +480,7 @@ int gb_tool_offgather(int argc, char **argv)
 
 done:
     free(slab); free(xy); free(acc); free(fold); free(stk); free(dist); free(srt); free(ft);
+    free(dslab); free(dacc); free(dstk); free(dxy);
     gb_close(in, &e);
     gb_close(rf, &e);
     if (rc != 0) { gb_discard(out); gb_discard(ff); gb_discard(sf); }

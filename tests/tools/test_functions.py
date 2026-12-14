@@ -1734,6 +1734,19 @@ def surface_waves(build, work, rsf, store, np):
               and len(res['out'].history) == 1 and res['out'].history[0].startswith('# rayleigh ')
               and 'kind:phase fmin:0.5 fmax:3 nf:6' in res['out'].history[0]
               and res['out'].history[0].endswith('< (memory)'), f'{res["out"].header} {res["out"].history}')
+    ## float64 (issue #195): a double model gives double curves, from
+    ## run() on the file and on a float64 store held in memory as from
+    ## the command line
+    m8 = 'ry_m8.rsf'
+    with rsf.create(m8, rsf.open(m3).axes, data_format='native_double', pack=True) as w:
+        w.array[:] = np.asarray(rsf.open(m3).array, '=f8') + 1e-9
+    p = shell(build, 'rayleigh', *calls[0][3], m8, 'ry8.rsf')
+    check('rayleigh a double model: the command line runs and writes native_double',
+          p.returncode == 0 and rsf.open('ry8.rsf').data_format == 'native_double', p.stderr)
+    for what, src8 in (('a double model', m8), ('a double model held in memory', held_copy(m8, rsf, store, np))):
+        res, _, _ = by_tool('rayleigh', rayleigh.run, src8, **calls[0][2])
+        if res is not None:
+            same_as_file(f'rayleigh {what}', res['out'], 'ry8.rsf', rsf, np)
     bad = put('ry_bad.rsf', [[1000, 2000, 2000]], [rsf.Axis(3), rsf.Axis(1, 1.0, 0.0, 'layer', None)])
     for what, src, kw, argv in [
             ('an ellipticity of mode 1', m3, dict(kind='ellipticity', mode=1, fmin=1, fmax=2, nf=3),

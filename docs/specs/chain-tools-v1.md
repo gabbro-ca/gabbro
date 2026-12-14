@@ -1,6 +1,6 @@
 # The three tools the WA DNR chain still needed, and the chain's layout: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-13 21:47 MST
 
 **Changed 2026-09-26 08:43 MDT, the first review's 3.9: `detrend`'s
 ends.** The Gaussian windows were normalized over the samples
@@ -113,7 +113,11 @@ program defines it:
    is their count. Output `n1` = lag (copied), `n2` = receivers,
    `n3` = offset bins (`o3 = 0`, `d3 =` `doff`, label `Offset`,
    unit `m`), `n4` = blocks copied. `foldout=`: float, `n1` =
-   receivers, `n2` = bins.
+   receivers, `n2` = bins. The volume and `recs=` may be float or
+   double: a double volume's gathers and `stackout=` are double,
+   computed in double throughout, a float one's float, as before,
+   and `foldout=`, a count, is float either way (added 2026-12-13,
+   issue #195).
 3. **Fold floor**: `minfold=` (default 1): a stacked trace with a
    smaller fold is zeroed and its fold set to zero.
 4. **Gap interpolation**: `maxgap=` (default 0, none): along the
