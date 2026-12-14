@@ -1999,13 +1999,22 @@ fi
 # then answers every call this way; the message names both (issue
 # #308).
 ln -s "$BUILD/$PREFIX" "$WORK/${PREFIX}gonetool"
-cp "$BUILD/$PREFIX" "$WORK/${PREFIX}mine"
+# the copy goes in a bin folder of its own, beside a lib that is the
+# launcher's ../lib when it has one: an installed launcher may find a
+# shared runtime (libomp) through a relative rpath, ../lib, as every
+# conda build links it, which a copy anywhere else cannot follow
+# (issue #472).
+mkdir -p "$WORK/mine/bin"
+if [ -d "$BUILD/../lib" ]; then
+    ln -s "$(cd "$BUILD/../lib" && pwd)" "$WORK/mine/lib"
+fi
+cp "$BUILD/$PREFIX" "$WORK/mine/bin/${PREFIX}mine"
 check "a stale link says what it may be, and exits 1" \
     "1 $PREFIX: no tool named 'gonetool': ${PREFIX}gonetool is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
     "$("$WORK/${PREFIX}gonetool" n1=3 > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
 check "a launcher named with the prefix is told so, whatever it is asked" \
     "1 $PREFIX: no tool named 'mine': ${PREFIX}mine is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
-    "$("$WORK/${PREFIX}mine" list > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
+    "$("$WORK/mine/bin/${PREFIX}mine" list > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 # the registry's own count, from the tool list codegen writes beside
