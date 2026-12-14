@@ -12445,8 +12445,32 @@ def test_ddreloc(build, work):
                 check(f'ddreloc L24 an event whose picks put it {name} leaves the system, and is written as hypo= gives it',
                       bool((h[:, 4] == (1, 1, 1, 1, 0)).all() and np.array_equal(h[4, :3], s[4].astype('=f4')))
                       and '4 of 5 events relocated' in p.stderr and 'held' not in p.stderr, f'{h[:, 4]} {p.stderr}')
-            check(f'ddreloc L24 with an event whose picks put it {name} the other four are within 10 m of where they are, '
-                  'what the face cut being given back to them', bool(err.max() < 10.0), f'{err}')
+            check(f'ddreloc L24 with an event whose picks put it {name} the other four are within 15 m of where they are, '
+                  'what the face cut being given back to them', bool(err.max() < 15.0), f'{err}')
+    ## a share was given past maxstep= (#229): four events whose picks put them 100 m past the x face, held on it, and a
+    ## fifth inside, maxstep=20 and one iteration. the fifth took what the face cut from the four and moved 30.0 m,
+    ## against its own step; with twelve iterations it was driven onto the face, 134 m off
+    big, _ = eq_cube(work, 'ddbig', lambda h: 3000.0 + 0.0 * h, n2=45)
+    ttb    = work / 'eq_ddttb.rsf'
+    run(build, 'ttfield', f'stations={work / "eq_sta8.rsf"}', big, out=ttb)
+    four = [(2100.0, 1000.0, 600.0), (2100.0, 1050.0, 650.0), (2100.0, 950.0, 550.0), (2100.0, 1100.0, 700.0),
+            (1900.0, 1000.0, 600.0)]
+    s    = np.clip(np.array(four) + off, [0.0, 0.0, 25.0], [2000.0, 2000.0, 1900.0])
+    pp   = eq_table(work, 'ddfourpicks', eq_picks(read_output(ttb).astype('=f8'), zax, four, tau))
+    for n, what in ((1, 'no event moves further than maxstep=20 in one iteration'),
+                    (12, 'the event inside is not driven onto the face, and is within 25 m of where it is')):
+        out = work / 'eq_dd_four.rsf'
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}',
+                f'hypo={eq_table(work, "ddfour", np.c_[s, np.zeros(len(four))])}', 'mindt=4', f'niter={n}', 'maxstep=20', pp,
+                out=out)
+        check(f'ddreloc L24 runs with four events held on the x face and maxstep=20, niter={n}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        h  = read_output(out).reshape(len(four), 6).astype('=f8')
+        mv = np.linalg.norm(h[:, :3] - s, axis=1)
+        ok = mv.max() <= 20.0 + 1e-3 if n == 1 else (h[4, 0] < 2000.0 and np.linalg.norm(h[4, :3] - four[4]) < 25.0)
+        check(f'ddreloc L24 with four events held on the x face and maxstep=20, {what}', bool(ok and (h[:, 4] == 1).all()),
+              f'{mv} {h[:, :5]}')
     ## a cut step moved the centroid (#229): one of five events on the x
     ## face itself, its start inside, exact picks. the face cut its step
     ## and the five were written 3.2 to 3.7 m off, there still with niter=60

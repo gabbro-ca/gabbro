@@ -849,14 +849,18 @@ def _solve_cg(gc, gv, d, na, wc, lam, cl, nc, tol=1e-12, maxit=20000):
     return x
 
 
-def give_back(dx, dtau, full, tfull, act, lab):
+def give_back(dx, dtau, full, tfull, act, lab, cap):
     '''
     What the faces and the ground limit cut from the steps of a cluster,
     given back to it (issue #229): the sum of the parts cut from its
     events' steps, the origin shift with them, is added in equal shares
     to the steps of its events whose step was not cut, so that the tie
     holds on the steps taken. A cluster whose every step was cut gets
-    nothing back.
+    nothing back. A share turns no step against itself: where it would,
+    the share of that event is shortened until its step stops along its
+    own direction. The step and its share are then held to cap,
+    shortened along themselves, the origin shift with them. What either
+    takes from a share is not given back.
 
     Args:
         dx    (array): (n_ev, 3) the steps taken [m]; changed in place
@@ -865,14 +869,26 @@ def give_back(dx, dtau, full, tfull, act, lab):
         tfull (array): (n_ev,) the origin-shift steps before the two rules cut them [s]
         act   (array): (n_ev,) bool, the events in the system
         lab   (array): (n_ev,) int, the cluster of each event in the system
+        cap   (float): the longest step, maxstep= [m]
     '''
     cut = act & ((dx != full).any(axis=1) | (dtau != tfull))
     for c in np.unique(lab[cut]):
         k = cut & (lab == c)
         g = act & ~cut & (lab == c)
-        if g.any():
-            dx[g]   += (full[k] - dx[k]).sum(0) / g.sum()
-            dtau[g] += (tfull[k] - dtau[k]).sum() / g.sum()
+        if not g.any():
+            continue
+        s, st = (full[k] - dx[k]).sum(0) / g.sum(), (tfull[k] - dtau[k]).sum() / g.sum()
+        ## the share of an event whose step it opposes is no longer than stops that step along its own direction
+        d   = dx[g]
+        dot = d @ s
+        al  = np.where(dot < 0, np.minimum(1.0, (d * d).sum(1) / np.where(dot < 0, -dot, 1.0)), 1.0)
+        dx[g]   += al[:, None] * s
+        dtau[g] += al * st
+        ## the step and its share no longer than maxstep=
+        n   = np.linalg.norm(dx[g], axis=1)
+        f   = np.where(n > cap, cap / np.maximum(n, 1e-300), 1.0)
+        dx[g]   *= f[:, None]
+        dtau[g] *= f
 
 
 def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
@@ -1028,7 +1044,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         ## what the two rules cut is given back to the cut event's own cluster (#229)
         lab = np.full(n_ev, -1)
         lab[act] = cl
-        give_back(dx, dtau, full, tfull, act, lab)
+        give_back(dx, dtau, full, tfull, act, lab, par_loc['max_step_m'])
         pos += dx
         tau += dtau
         pos[ong] = np.clip(pos[ong], blo, bhi)

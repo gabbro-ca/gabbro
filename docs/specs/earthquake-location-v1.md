@@ -1,6 +1,27 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-13 22:24 MST
+Updated 2026-12-13 23:03 MST
+
+**Changed 2026-12-13 23:03 MST (issue #229): a share given back is held
+to `maxstep=` and turns no step against itself.** The rule of the cut
+given back (the note of 21:37 below) added the shares after the cap of
+`maxstep=`, and nothing held them: in a review of the branch, four
+events held on the x face and one inside, the one inside was given
+what the face cut from the four, moved 30.0 m in one iteration under
+`maxstep=20`, against its own step, and in twelve was driven onto the
+face, 134 m from where it is. Now the share of an event whose step it
+opposes is shortened until that step stops along its own direction,
+and the step and its share are then held to `maxstep=`, shortened
+along themselves (sect. 5 item 4, D17). The same case moves 19.5 m in
+one iteration and ends 18.3 m off in twelve; at the default
+`maxstep=500` it is as before, 24.8 m off. Of the cases of L24, the
+four by the x face are 3.4 to 6.2 m from where they are (3.8 to 6.7 m
+before this change) and those by the bottom 11.9 to 12.1 m (9.3 to
+9.8 m); the event on the face itself is written at the same places,
+its origin shifts within $1.5 \times 10^{-12}$ s, and the run with
+`below=650` is written as before, to the byte. Every run in which no step is cut is
+written as before, to the byte, in the location group of the reference
+suite (D17). L24 (sect. 6) is the test.
 
 **Changed 2026-12-13 22:24 MST (issue #229, ruled by the maintainer
 2026-12-13): `ddreloc` counts the events it relocates beside a column
@@ -1087,7 +1108,13 @@ them, and is written where `hypo=` gives it.
    taken, and a cluster whose every step was cut gets nothing back
    (#229, D17). The share is added after the two rules, and after the
    step, as before, an event past a face is put on it and one above
-   the limit on the limit; what that moves is not given back. Before
+   the limit on the limit; what that moves is not given back. A share
+   turns no step against itself: where it would, the share of that
+   event is shortened until its step stops along its own direction.
+   The step and its share are then held to `maxstep=`, shortened along
+   themselves, the origin shift with them; what either takes from a
+   share is not given back, so the tie holds on the steps taken only
+   where neither binds (2026-12-13 23:03 MST, D17). Before
    #229 a step that was cut was no longer the one the tie balanced
    (D17). An event in the system
    at the end whose position is on a face of the grid (the first or
@@ -1385,11 +1412,15 @@ this spec, and `tests/tools/parity_location.py` for the source:
   Before the change the fifth was written 378 m past the x face and
   369 m below the bottom, relocated. What the face cuts from the
   fifth's step is given back to the other four (#229, 2026-12-13):
-  in both runs they are within 10 m of where they are, where they were
+  in both runs they are within 15 m of where they are, where they were
   88 to 94 m and 100 to 102 m off, and at the bottom the fifth, left
   fewer than `mindt=` rows of weight by them, leaves the system and is
   written as `hypo=` gives it, on the bottom, 4 of 5 relocated and
-  none held. One of five events on the x face itself, exact picks, its
+  none held. Four events whose picks put them 100 m past the x face and
+  a fifth inside, `maxstep=20` (2026-12-13 23:03 MST): no event moves
+  further than 20 m in one iteration, and in twelve the fifth is within
+  25 m of where it is, not on the face; the shares once took it 30.0 m
+  in one iteration and onto the face, 134 m off. One of five events on the x face itself, exact picks, its
   start 12 m inside: every event within 0.1 m of where it is, the
   centroid of the starts held within 0.1 m; before #229 the five were
   3.2 to 3.7 m off. The summary line of the run by the x face
@@ -2251,7 +2282,36 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   by its flow, and of the tools' side of L7, but the three runs of L24
   named in the note at the top. The run of L24 with `below=1700` under
   relief, every step of whose cluster is cut, gets nothing back and is
-  the same to the byte.
+  the same to the byte. **Changed 2026-12-13 23:03 MST** (#229): the
+  shares were added after the cap of `maxstep=` and nothing held them,
+  so a step could be longer than `maxstep=` allows and point against
+  the event's own step: with four events held on the x face and one
+  inside, under `maxstep=20`, the one inside took the four cuts, moved
+  30.0 m in one iteration, and in twelve was driven onto the face,
+  134 m off (a review of the branch, 2026-12-13). Two rules hold a
+  share now. The share of an event whose step it opposes, the dot
+  product of the two negative, is shortened until that step stops
+  along its own direction, so that its step keeps a direction within a
+  right angle of its own. Each event's share is shortened alone: to
+  shorten every share of the cluster alike, to keep them equal, would
+  let one event with a short step, as near the end of a run, hold back
+  the shares of all, and the tie with them. Then the step and its share
+  are held to `maxstep=`, shortened along themselves, as the step of
+  sect. 5 item 4 is, the origin shift with them. The cap, which comes
+  first in item 4, breaks the tie already where it binds, since it
+  shortens some steps of a cluster and not others; what it and the two
+  rules of the share take is not given back, so the tie holds on the
+  steps taken where neither binds, and only there. That case now moves
+  19.5 m in one iteration and ends 18.3 m from where it is in twelve,
+  and 24.8 m at the default `maxstep=500`, as before. On the cases of
+  L24 the share is shortened in some iterations: the four by the x
+  face are 3.4 to 6.2 m from where they are, where the rule gave 3.8
+  to 6.7 m, and those by the bottom 11.9 to 12.1 m, where it gave 9.3
+  to 9.8 m; the event on the face itself is written at the same
+  places, its origin shifts within $1.5 \times 10^{-12}$ s, and the run
+  with `below=650` is the same to the byte. Compared with the branch before this
+  change, every run of the location group of the reference suite in
+  which no step is cut writes the same bytes.
 
   **Unchanged on valid input, to the byte** (2026-12-03). Compared as
   in D16, with the tree of main at 2c2a6cf2 and with the two changes:
