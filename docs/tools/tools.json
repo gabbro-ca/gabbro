@@ -1838,7 +1838,7 @@
    "name": "interleave",
    "binary": "gbinterleave",
    "summary": "Merge files plane by plane along an axis.",
-   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... The standard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs, and a file\n-i (input=) names is read first, before them. The inputs\nstream one plane at a time; nothing is held whole.\n",
+   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... An axis past an input's last n<i> counts as length 1,\nand the axis that grows is taken from the first input that\ndeclares it, so the order of the inputs does not change the\noutput's shape (issue #481). The standard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs, and a file\n-i (input=) names is read first, before them. The inputs\nstream one plane at a time; nothing is held whole.\n",
    "params": [
     {
      "name": "axis",

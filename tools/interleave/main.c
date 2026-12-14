@@ -28,6 +28,7 @@ int gb_tool_interleave(int argc, char **argv)
     gb_file       *in[MAXIN] = { NULL };
     gb_file       *out = NULL;
     unsigned char *blk = NULL;
+    gb_axis        cax[GB_MAX_DIM + 1];
     int            nin, i, ax, nd, axis, na, k, ascii;
     size_t         esize;
     int64_t        inner, outer, t;
@@ -102,7 +103,16 @@ int gb_tool_interleave(int argc, char **argv)
             }
         }
     }
-    na = gb_axis_get(in[0], axis).n;
+    /* the inputs' common shape: each axis as the first input that
+     * declares it has it, so an axis past the first input's last n<i>
+     * (length 1 by the check above) is not read there as n=0, and the
+     * order of the inputs does not change the output (issue #481). */
+    for (ax = 1; ax <= nd; ax++) {
+        i = 0;
+        while (gb_ndim(in[i]) < ax) i++;
+        cax[ax] = gb_axis_get(in[i], ax);
+    }
+    na = cax[axis].n;
     if ((int64_t)na * nin > INT_MAX) {
         fprintf(stderr, "interleave: axis %d would hold %lld samples, past "
                 "the int limit\n", axis, (long long)na * nin);
@@ -121,7 +131,7 @@ int gb_tool_interleave(int argc, char **argv)
         goto done;
     }
     {
-        gb_axis oax = gb_axis_get(in[0], axis);
+        gb_axis oax = cax[axis];
 
         oax.n = na * nin;
         if (gb_axis_set(out, axis, oax, &e) != 0) {
@@ -133,10 +143,9 @@ int gb_tool_interleave(int argc, char **argv)
     ascii = gb_format_get(in[0]) == GB_ASCII_FLOAT;
     esize = ascii ? sizeof(float) : gb_esize(in[0]);
     inner = 1;
-    for (ax = 1; ax < axis; ax++) inner *= gb_axis_get(in[0], ax).n;
+    for (ax = 1; ax < axis; ax++) inner *= cax[ax].n;
     outer = 1;
-    for (ax = axis + 1; ax <= nd; ax++)
-        outer *= ax <= gb_ndim(in[0]) ? gb_axis_get(in[0], ax).n : 1;
+    for (ax = axis + 1; ax <= nd; ax++) outer *= cax[ax].n;
 
     if ((uint64_t)inner > SIZE_MAX / esize) {
         fprintf(stderr, "interleave: plane too large\n");

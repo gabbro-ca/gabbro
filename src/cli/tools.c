@@ -3251,7 +3251,10 @@ static const gb_param params_interleave[] = {
 static const char desc_interleave[] =
     "Every input must share one shape and one format; the axis\n"
     "grows by the input count, its planes alternating a1 b1 a2\n"
-    "b2 ... The standard input joins only where a '-' names it:\n"
+    "b2 ... An axis past an input's last n<i> counts as length 1,\n"
+    "and the axis that grows is taken from the first input that\n"
+    "declares it, so the order of the inputs does not change the\n"
+    "output's shape (issue #481). The standard input joins only where a '-' names it:\n"
     "without one, a pipe or a file on the standard input is not\n"
     "read, and one line on stderr says so. The output is the\n"
     "standard output or -o; positionals are all inputs, and a file\n"

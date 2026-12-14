@@ -1582,6 +1582,23 @@ check "interleave wants at least two inputs" "1" \
 check "interleave refuses a shape mismatch" "1" \
     "$("$GB"interleave axis=2 "$WORK/a.rsf" "$WORK/c4.rsf" \
        >/dev/null 2>&1; echo $?)"
+# the output axis comes from the inputs' common shape, so the order of
+# the inputs does not change it (issue #481): a first input whose
+# header stops before axis= gave n2=0 and no samples at exit 0.
+"$GB"spike n1=3 > "$WORK/il_1d.rsf"
+"$GB"spike n1=3 n2=2 mag=2 | "$GB"stack axis=2 > "$WORK/il_n21.rsf"
+for il_first in il_1d il_n21; do
+    il_second=il_n21
+    [ "$il_first" = il_n21 ] && il_second=il_1d
+    check "interleave axis=2 $il_first $il_second takes the axis from the common shape" \
+        "n2=2 6" \
+        "$("$GB"interleave axis=2 "$WORK/$il_first.rsf" "$WORK/$il_second.rsf" > "$WORK/il_c.rsf" \
+           && echo "$(grep -a -o '^n2=[0-9]*' "$WORK/il_c.rsf" | tail -1) $("$GB"attr want=total < "$WORK/il_c.rsf")")"
+done
+check "interleave axis=3 past the first input's axes keeps every plane" \
+    "   0:             1            1            1            2            2" \
+    "$("$GB"put n3=1 < "$WORK/il_n21.rsf" > "$WORK/il_n311.rsf" \
+       && "$GB"interleave axis=3 "$WORK/il_1d.rsf" "$WORK/il_n311.rsf" | "$GB"disfil | sed -n 1p)"
 
 # ---- noise ---------------------------------------------------------
 # randomness is checked statistically in the reference tests; here
