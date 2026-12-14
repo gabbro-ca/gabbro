@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -41,7 +41,8 @@ comment on the line before a fenced block, which renders as nothing:
                             exist, and the website shows it here
     <!-- session: KIND -->  before the first block: tree-copy starts
                             the tutorial in a throwaway copy of the
-                            checkout, which it may change; slurm puts
+                            checkout, which it may change, without the
+                            tools its file blocks add; slurm puts
                             a stubbed scheduler first on PATH, or the
                             real one with --real-slurm
 
@@ -60,10 +61,19 @@ The stubbed scheduler runs each job to completion inside sbatch, so
 nothing is ever left in the queue: a block that shows a job in flight
 is shown from a real cluster and holds only its expect lines here.
 
+A tree-copy page starts as in a clean checkout: the folders its file
+blocks write under tools/ are taken out of the copy, committed or not,
+and codegen.py then takes out what it made of them, so a checkout
+where tutorial 4 was followed runs it as one where it was not (issue
+#313). A page that leaves such a tool in its copy, as tutorial 4
+leaves runsum, then runs once more from there, by the copy's own
+runner on the copy's build, and must pass again.
+
     tests/docs/run_tutorials.py --build build-make
     tests/docs/run_tutorials.py --build build-make --real-slurm
     tests/docs/run_tutorials.py --transcript DIR    each output as json
     tests/docs/run_tutorials.py --figures DIR       keep the figures
+    tests/docs/run_tutorials.py --once PAGE         no second run
 
 With --figures, the pictures a page marks are copied to
 DIR/<section>/<page>/, where scripts/site_hooks.py publishes them
@@ -390,6 +400,57 @@ def tree_copy(dest, build):
     return dest
 
 
+def tools_added(steps):
+    '''the tool folders, tools/<name>, that a page's file blocks write.'''
+    out = set()
+    for kind, arg, _, _, _ in steps:
+        parts = Path(arg).parts
+        if kind == 'file' and len(parts) > 2 and parts[0] == 'tools':
+            out.add('/'.join(parts[:2]))
+    return sorted(out)
+
+
+def take_out(tree, tools, env):
+    '''the tools a page adds leave its copy of the tree before its first
+    block, committed or not: each folder, then what codegen made of it,
+    the lists rewritten and the tool's page removed by codegen itself.
+    the page then runs as in a clean checkout (issue #313). returns the
+    folders taken out, and codegen's exit and output.'''
+    here = [t for t in tools if (tree / t).exists()
+            or (tree / 'docs' / 'tools' / f'{Path(t).name}.md').exists()]
+    if not here:
+        return here, 0, ''
+    for t in here:
+        shutil.rmtree(tree / t, ignore_errors=True)
+    p = subprocess.run([sys.executable, '-B', 'scripts/codegen.py'],
+                       cwd=tree, env=env, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True)
+    return here, p.returncode, p.stdout
+
+
+def run_again(path, home):
+    '''a tree-copy page that leaves a tool it adds in its copy, as
+    tutorial 4 leaves runsum, runs once more from there: the checkout a
+    reader has after the page, its own runner on its own build. it must
+    pass there as it does in a clean checkout (issue #313).'''
+    tree = home / f'.tree-{path.stem}'
+    left = [t for t in tools_added(parse(path)) if (tree / t).exists()]
+    if not left:
+        return
+    p = subprocess.run([sys.executable, '-B', 'tests/docs/run_tutorials.py',
+                        '--build', 'build-make', '--once', path.name],
+                       cwd=tree, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True)
+    have = ', '.join(left)
+    check(f'{path.name}: runs again in the tree it left, {have} in it',
+          p.returncode == 0,
+          f'exit {p.returncode}\n--- output ---\n{p.stdout[-4000:]}')
+    m = re.search(rf'^{re.escape(path.name)}: (\d+ blocks run, \d+ failed)$',
+                  p.stdout, re.M)
+    print(f'{path.name}: run again in the tree it left, {have} in it: '
+          + (m.group(1) if m else f'exit {p.returncode}'))
+
+
 class Terminal:
     '''the shell a reader keeps open: its directory and environment
     carry from one block to the next.'''
@@ -453,6 +514,15 @@ def run_tutorial(path, home, base_env, args):
     cwd = ROOT
     if 'tree-copy' in kinds:
         cwd = tree_copy(home / f'.tree-{path.stem}', args.build)
+        gone, rc, out = take_out(cwd, tools_added(steps), env)
+        if gone:
+            print(f'{name}: {", ".join(gone)} taken out of the copy of the '
+                  f'tree first, as a clean checkout has none')
+            check(f'{name}: codegen.py runs in the copy without '
+                  f'{", ".join(gone)}', rc == 0,
+                  f'exit {rc}\n--- output ---\n{out[-4000:]}')
+            if rc != 0:
+                return []
     if 'slurm' in kinds and not args.real_slurm:
         stubs = stub_scheduler(home / f'.stub-scheduler-{path.stem}')
         env['PATH'] = f'{stubs}{os.pathsep}{env["PATH"]}'
@@ -492,7 +562,7 @@ def run_tutorial(path, home, base_env, args):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
         elif kind == 'expect' and arg:
-            check(f'{where}: output holds {arg!r}',
+            check(f'{where}: the output must hold {arg!r}',
                   last is not None and arg in last,
                   f'--- output ---\n{(last or "")[-4000:]}')
         elif kind == 'expect':
@@ -519,6 +589,10 @@ def main():
     ap.add_argument('--figures', default=None, metavar='DIR',
                     help='copy the figures the pages mark to '
                          'DIR/<section>/<page>/ for the website')
+    ap.add_argument('--once', action='store_true',
+                    help='run each page once: a tree-copy page that leaves '
+                         'a tool it adds in its copy is not run again '
+                         'from there')
     ap.add_argument('tutorials', nargs='*',
                     help='file names under docs/tutorials, docs/guide, '
                          'or docs/migrating (default: every tutorial in '
@@ -581,6 +655,8 @@ def main():
             (out / f'{path.stem}.json').write_text(json.dumps(trans, indent=1))
         print(f'{path.name}: {len(trans)} blocks run, '
               f'{len(fails) - before} failed')
+        if len(fails) == before and not args.once:
+            run_again(path, home)
 
     print(f'tutorials: {checks} checks, {len(fails)} failed'
           + (f'; left in {home}' if fails else ''))

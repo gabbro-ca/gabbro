@@ -1,6 +1,6 @@
 # Tutorials
 
-Updated 2026-12-11 12:09 MST
+Updated 2026-12-13 21:34 MST
 
 Five tutorials, meant to be followed in order, each a sequence of
 commands we run and outputs we should see. They assume a built
@@ -25,4 +25,6 @@ an output depends on the machine (a cpu count) or on a scheduler's
 queue (job ids, timings), the tutorial says so. Tutorial 3's outputs
 come from a real one-node SLURM cluster, and the tests run it against
 a stubbed scheduler; they run tutorial 4 in a throwaway copy of the
-checkout, so the tool it adds never reaches the tree.
+checkout, so the tool it adds never reaches the tree, and take that
+tool out of the copy first, so a checkout where tutorial 4 was
+followed runs it as a clean one does.
