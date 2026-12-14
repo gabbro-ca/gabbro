@@ -3254,7 +3254,10 @@ static const char desc_interleave[] =
     "b2 ... An axis past an input's last n<i> counts as length 1,\n"
     "and the axis that grows is taken from the first input that\n"
     "declares it, so the order of the inputs does not change the\n"
-    "output's shape (issue #481). The standard input joins only where a '-' names it:\n"
+    "output's shape (issue #481). Along axis 1 the names key1=,\n"
+    "key2=, ... of a header table alternate as the rows do, each\n"
+    "row keeping the name its input gave it (issue #483). The\n"
+    "standard input joins only where a '-' names it:\n"
     "without one, a pipe or a file on the standard input is not\n"
     "read, and one line on stderr says so. The output is the\n"
     "standard output or -o; positionals are all inputs, and a file\n"
@@ -4327,8 +4330,10 @@ static const gb_param params_pad[] = {
 };
 static const char desc_pad[] =
     "Padding never removes anything: an n#out smaller than what\n"
-    "the axis holds is refused, before the output exists. The input\n"
-    "streams one row of axis 1 at a time.\n";
+    "the axis holds is refused, before the output exists. On a\n"
+    "header table, the names key1=, key2=, ... follow their rows\n"
+    "when beg1 moves them, and a padded row is unnamed (issue\n"
+    "#483). The input streams one row of axis 1 at a time.\n";
 static const char *const usage_pad[] = {
     "" GB_CLI_PREFIX "pad [beg1=...] [end1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pad n1out=512 < in.rsf > out.rsf",
@@ -5970,11 +5975,13 @@ static const gb_param params_reverse[] = {
       "both, and so on", NULL, NULL },
     { "opt",   "bool", "true",
       "rewrite d and o so the coordinates follow the flip; opt=n "
-      "leaves the header alone", NULL, NULL },
+      "leaves d and o alone", NULL, NULL },
 };
 static const char desc_reverse[] =
     "With opt=y a flipped axis keeps its coordinates: d becomes\n"
-    "-d and o moves to the far end. The input is held in memory.\n";
+    "-d and o moves to the far end. On a header table, the names\n"
+    "key1=, key2=, ... follow their rows when axis 1 is flipped,\n"
+    "whatever opt= says (issue #483). The input is held in memory.\n";
 static const char *const usage_reverse[] = {
     "" GB_CLI_PREFIX "reverse [which=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "reverse which=3 < in.rsf > out.rsf",
@@ -6011,9 +6018,13 @@ static const gb_param params_rotate[] = {
       "samples to rotate axis 9 by; negative rotates the other way", NULL, NULL },
 };
 static const char desc_rotate[] =
-    "What falls off one end comes back on the other. The header\n"
-    "does not change. Works on any element type; the input is\n"
-    "held in memory.\n";
+    "What falls off one end comes back on the other. The axes\n"
+    "and the other keys do not change; on a header table, the names\n"
+    "key1=, key2=, ... follow their rows when axis 1 rotates.\n"
+    "Changed 2026-12-13 23:52 MST (issue #483, decided on the\n"
+    "maintainer's rules 2026-12-13): the names stayed in place, so\n"
+    "a later window rows= returned another row. Works on any\n"
+    "element type; the input is held in memory.\n";
 static const char *const usage_rotate[] = {
     "" GB_CLI_PREFIX "rotate rot1=10 in.rsf out.rsf",
     "" GB_CLI_PREFIX "rotate rot2=-1 < in.rsf > out.rsf",
@@ -6403,8 +6414,11 @@ static const gb_param params_spray[] = {
 static const char desc_spray[] =
     "Every value is copied n times along the new axis. The axes\n"
     "from axis= up move up by one, and epoch<i>, coord<i>, and the\n"
-    "axis coord_<name>_axis names move with them. Works on\n"
-    "any element type; the binary is moved by raw bytes, one block\n"
+    "axis coord_<name>_axis names move with them. Along axis 1\n"
+    "the rows of a header table move to axis 2, each repeated n\n"
+    "times, so their names key1=, key2=, ... are dropped, and one\n"
+    "line on stderr says so (issue #483). Works on any element\n"
+    "type; the binary is moved by raw bytes, one block\n"
     "below the new axis at a time.\n";
 static const char *const usage_spray[] = {
     "" GB_CLI_PREFIX "spray axis=2 n=10 in.rsf out.rsf",

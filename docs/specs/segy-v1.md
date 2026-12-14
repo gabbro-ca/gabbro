@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-05 23:20 MST
+Updated 2026-12-13 23:54 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -79,6 +79,16 @@ so they drop the `key<k>` names and carry every other key; a
 `gbtransp` that leaves axis 1 in place and a `gbstack` along another
 axis keep them. (Added 2026-12-02 15:02 MST, issue #155: both kept
 `key1..keyN`, which then named rows axis 1 no longer held.)
+The tools that move the rows of axis 1 move their names with them:
+`gbreverse` flipping axis 1, `gbrotate rot1=`, `gbpad beg1=` (a
+padded row is unnamed) and `gbinterleave axis=1`, where the names
+alternate as the rows do, each row keeping the name its input gave
+it. `gbspray axis=1` moves the rows to axis 2, each repeated, so it
+drops the `key<k>` names and says so in one line on stderr; along
+any other axis it keeps them. Changed 2026-12-13 23:54 MST (issue #483,
+decided on the maintainer's rules 2026-12-13): all five kept every
+name where it was, so `rows=year` after `gbreverse which=1` returned
+the row that was `minute`.
 Expressions go by the same names:
 
 ```sh

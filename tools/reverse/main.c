@@ -20,6 +20,15 @@
 #include "gbutil.h"
 #include "tools.h"
 
+/* row k of n goes to n + 1 - k when axis 1 is flipped. */
+static int flip_row(int i, int k, const void *ctx)
+{
+    int n = *(const int *)ctx;
+
+    (void)i;
+    return k <= n ? n + 1 - k : 0;
+}
+
 int gb_tool_reverse(int argc, char **argv)
 {
     gb_args        a;
@@ -127,7 +136,11 @@ int gb_tool_reverse(int argc, char **argv)
         rc = gbcli_fail("reverse", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    /* the names key1..keyN of a header table follow their rows when
+     * axis 1 is flipped (issue #483). */
+    if ((nd >= 1 && flip[1]
+         ? gb_copy_meta_rows(&in, 1, out, flip_row, &n[1], &e)
+         : gb_copy_meta(in, out, &e)) != 0) {
         rc = gbcli_fail("reverse", &e);
         goto done;
     }

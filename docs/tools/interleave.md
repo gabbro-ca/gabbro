@@ -15,7 +15,10 @@ grows by the input count, its planes alternating a1 b1 a2
 b2 ... An axis past an input's last n<i> counts as length 1,
 and the axis that grows is taken from the first input that
 declares it, so the order of the inputs does not change the
-output's shape (issue #481). The standard input joins only where a '-' names it:
+output's shape (issue #481). Along axis 1 the names key1=,
+key2=, ... of a header table alternate as the rows do, each
+row keeping the name its input gave it (issue #483). The
+standard input joins only where a '-' names it:
 without one, a pipe or a file on the standard input is not
 read, and one line on stderr says so. The output is the
 standard output or -o; positionals are all inputs, and a file

@@ -1638,6 +1638,59 @@ check "interleave axis=3 past the first input's axes keeps every plane" \
     "$("$GB"put n3=1 < "$WORK/il_n21.rsf" > "$WORK/il_n311.rsf" \
        && "$GB"interleave axis=3 "$WORK/il_1d.rsf" "$WORK/il_n311.rsf" | "$GB"disfil | sed -n 1p)"
 
+# ---- row names of a header table under reverse, rotate, pad, interleave, spray
+# the names key1..keyN follow their rows (issue #483): every tool kept
+# them where they were, so rows=year then returned another row's
+# values. four rows year, day, hour, minute holding 1 2 3 4 over two
+# traces, and a keyword= that is no row name and rides along.
+"$GB"spike n1=4 n2=2 d1=1 | "$GB"math expr="x1+1" \
+    | "$GB"put key1=year key2=day key3=hour key4=minute keyword=kept > "$WORK/tbl.rsf"
+rowsof() {
+    "$GB"window rows="$1" < "$2" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+namesof() {
+    grep -a -o -E '^key[0-9a-z]*="[a-z]*"' "$1" | tr '\n' ' ' | sed 's/ $//'
+}
+"$GB"reverse which=1 < "$WORK/tbl.rsf" > "$WORK/tbl_rev.rsf"
+check "reverse which=1 moves the row names with their rows" \
+    'keyword="kept" key1="minute" key2="hour" key3="day" key4="year" | 1 1' \
+    "$(namesof "$WORK/tbl_rev.rsf") | $(rowsof year "$WORK/tbl_rev.rsf")"
+check "reverse which=1 opt=n moves them too" "1 1" \
+    "$("$GB"reverse which=1 opt=n < "$WORK/tbl.rsf" > "$WORK/tbl_rvn.rsf" && rowsof year "$WORK/tbl_rvn.rsf")"
+check "[control] reverse which=2 leaves the row names" \
+    'key1="year" key2="day" key3="hour" key4="minute" keyword="kept"' \
+    "$("$GB"reverse which=2 < "$WORK/tbl.rsf" > "$WORK/tbl_rv2.rsf" && namesof "$WORK/tbl_rv2.rsf")"
+"$GB"rotate rot1=1 < "$WORK/tbl.rsf" > "$WORK/tbl_rot.rsf"
+check "rotate rot1=1 moves the row names with their rows" \
+    'keyword="kept" key1="minute" key2="year" key3="day" key4="hour" | 1 1' \
+    "$(namesof "$WORK/tbl_rot.rsf") | $(rowsof year "$WORK/tbl_rot.rsf")"
+check "rotate rot1=-1 moves them the other way" "4 4" \
+    "$("$GB"rotate rot1=-1 < "$WORK/tbl.rsf" > "$WORK/tbl_rtm.rsf" && rowsof minute "$WORK/tbl_rtm.rsf")"
+"$GB"pad beg1=1 end1=1 < "$WORK/tbl.rsf" > "$WORK/tbl_pad.rsf"
+check "pad beg1=1 moves the row names and leaves a padded row unnamed" \
+    'keyword="kept" key2="year" key3="day" key4="hour" key5="minute" | 1 1' \
+    "$(namesof "$WORK/tbl_pad.rsf") | $(rowsof year "$WORK/tbl_pad.rsf")"
+check "[control] pad end1=1 leaves the row names" \
+    'key1="year" key2="day" key3="hour" key4="minute" keyword="kept"' \
+    "$("$GB"pad end1=1 < "$WORK/tbl.rsf" > "$WORK/tbl_pe.rsf" && namesof "$WORK/tbl_pe.rsf")"
+"$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl.rsf" > "$WORK/tbl_il.rsf"
+check "interleave axis=1 alternates the row names as the rows" \
+    'keyword="kept" key1="year" key2="year" key3="day" key4="day" key5="hour" key6="hour" key7="minute" key8="minute" | 2 2' \
+    "$(namesof "$WORK/tbl_il.rsf") | $(rowsof day "$WORK/tbl_il.rsf")"
+"$GB"spike n1=4 n2=2 > "$WORK/tbl_bare.rsf"
+check "interleave axis=1 leaves the rows of an unnamed input unnamed" \
+    'keyword="kept" key1="year" key3="day" key5="hour" key7="minute"' \
+    "$("$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl_bare.rsf" > "$WORK/tbl_ilb.rsf" && namesof "$WORK/tbl_ilb.rsf")"
+"$GB"spray axis=1 n=2 < "$WORK/tbl.rsf" > "$WORK/tbl_spr.rsf" 2> "$WORK/tbl_spr.err"
+check "spray axis=1 drops the row names, said once" \
+    'keyword="kept" | 1 | 1' \
+    "$(namesof "$WORK/tbl_spr.rsf") | $(wc -l < "$WORK/tbl_spr.err" | tr -d ' ') | $(grep -c '^spray: axis=1 moves the rows of the header table to axis 2' "$WORK/tbl_spr.err")"
+check "spray axis=1 leaves no name to pick a row by" "1" \
+    "$("$GB"window rows=year < "$WORK/tbl_spr.rsf" 2>&1 >/dev/null | grep -c 'no key1=..key2= holds it')"
+check "[control] spray axis=2 keeps the row names" \
+    'key1="year" key2="day" key3="hour" key4="minute" keyword="kept" | 1 1 1 1' \
+    "$("$GB"spray axis=2 n=2 < "$WORK/tbl.rsf" > "$WORK/tbl_sp2.rsf" && echo "$(namesof "$WORK/tbl_sp2.rsf") | $(rowsof year "$WORK/tbl_sp2.rsf")")"
+
 # ---- noise ---------------------------------------------------------
 # randomness is checked statistically in the reference tests; here
 # the analytic cases: zero-variance noise is exactly its mean, and

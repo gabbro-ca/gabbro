@@ -21,6 +21,15 @@
 
 #define MAXIN 64
 
+/* row k of input i goes to (k - 1) * nin + i + 1 along axis 1, the
+ * rows alternating; ctx holds the rows of each input and nin. */
+static int weave_row(int i, int k, const void *ctx)
+{
+    const int *c = ctx;
+
+    return k <= c[0] ? (k - 1) * c[1] + i + 1 : 0;
+}
+
 int gb_tool_interleave(int argc, char **argv)
 {
     gb_args        a;
@@ -29,6 +38,7 @@ int gb_tool_interleave(int argc, char **argv)
     gb_file       *out = NULL;
     unsigned char *blk = NULL;
     gb_axis        cax[GB_MAX_DIM + 1];
+    int            wmap[2];
     int            nin, i, ax, nd, axis, na, k, ascii;
     size_t         esize;
     int64_t        inner, outer, t;
@@ -126,7 +136,12 @@ int gb_tool_interleave(int argc, char **argv)
         rc = gbcli_fail("interleave", &e);
         goto done;
     }
-    if (gb_copy_meta(in[0], out, &e) != 0) {
+    /* along axis 1 the names key1..keyN of a header table alternate
+     * as the rows do, each row keeping its input's name (issue #483). */
+    wmap[0] = na;
+    wmap[1] = nin;
+    if ((axis == 1 ? gb_copy_meta_rows(in, nin, out, weave_row, wmap, &e)
+                   : gb_copy_meta(in[0], out, &e)) != 0) {
         rc = gbcli_fail("interleave", &e);
         goto done;
     }

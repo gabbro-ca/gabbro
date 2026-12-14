@@ -21,6 +21,15 @@
 #include "gbutil.h"
 #include "tools.h"
 
+/* row k of n goes to k + beg; ctx holds n and beg. */
+static int pad_row(int i, int k, const void *ctx)
+{
+    const int *c = ctx;
+
+    (void)i;
+    return k <= c[0] ? k + c[1] : 0;
+}
+
 int gb_tool_pad(int argc, char **argv)
 {
     gb_args        a;
@@ -31,6 +40,7 @@ int gb_tool_pad(int argc, char **argv)
     int            nin[GB_MAX_DIM + 1];
     int            nout[GB_MAX_DIM + 1];
     int            beg[GB_MAX_DIM + 1];
+    int            pmap[2];
     int            nd, ax, ascii;
     size_t         esize, rowbytes;
     int64_t        otr, t;
@@ -142,7 +152,12 @@ int gb_tool_pad(int argc, char **argv)
         rc = gbcli_fail("pad", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    /* the names key1..keyN of a header table follow their rows when
+     * beg1 moves them, and a padded row is unnamed (issue #483). */
+    pmap[0] = nin[1];
+    pmap[1] = beg[1];
+    if ((beg[1] != 0 ? gb_copy_meta_rows(&in, 1, out, pad_row, pmap, &e)
+                     : gb_copy_meta(in, out, &e)) != 0) {
         rc = gbcli_fail("pad", &e);
         goto done;
     }

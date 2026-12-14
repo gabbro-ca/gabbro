@@ -1838,7 +1838,7 @@
    "name": "interleave",
    "binary": "gbinterleave",
    "summary": "Merge files plane by plane along an axis.",
-   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... An axis past an input's last n<i> counts as length 1,\nand the axis that grows is taken from the first input that\ndeclares it, so the order of the inputs does not change the\noutput's shape (issue #481). The standard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs, and a file\n-i (input=) names is read first, before them. The inputs\nstream one plane at a time; nothing is held whole.\n",
+   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... An axis past an input's last n<i> counts as length 1,\nand the axis that grows is taken from the first input that\ndeclares it, so the order of the inputs does not change the\noutput's shape (issue #481). Along axis 1 the names key1=,\nkey2=, ... of a header table alternate as the rows do, each\nrow keeping the name its input gave it (issue #483). The\nstandard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs, and a file\n-i (input=) names is read first, before them. The inputs\nstream one plane at a time; nothing is held whole.\n",
    "params": [
     {
      "name": "axis",
@@ -2718,7 +2718,7 @@
    "name": "pad",
    "binary": "gbpad",
    "summary": "Pad a hypercube with zeros.",
-   "description": "Padding never removes anything: an n#out smaller than what\nthe axis holds is refused, before the output exists. The input\nstreams one row of axis 1 at a time.\n",
+   "description": "Padding never removes anything: an n#out smaller than what\nthe axis holds is refused, before the output exists. On a\nheader table, the names key1=, key2=, ... follow their rows\nwhen beg1 moves them, and a padded row is unnamed (issue\n#483). The input streams one row of axis 1 at a time.\n",
    "params": [
     {
      "name": "beg1",
@@ -3759,7 +3759,7 @@
    "name": "reverse",
    "binary": "gbreverse",
    "summary": "Reverse one or more axes.",
-   "description": "With opt=y a flipped axis keeps its coordinates: d becomes\n-d and o moves to the far end. The input is held in memory.\n",
+   "description": "With opt=y a flipped axis keeps its coordinates: d becomes\n-d and o moves to the far end. On a header table, the names\nkey1=, key2=, ... follow their rows when axis 1 is flipped,\nwhatever opt= says (issue #483). The input is held in memory.\n",
    "params": [
     {
      "name": "which",
@@ -3776,7 +3776,7 @@
    "name": "rotate",
    "binary": "gbrotate",
    "summary": "Rotate axes cyclically.",
-   "description": "What falls off one end comes back on the other. The header\ndoes not change. Works on any element type; the input is\nheld in memory.\n",
+   "description": "What falls off one end comes back on the other. The axes\nand the other keys do not change; on a header table, the names\nkey1=, key2=, ... follow their rows when axis 1 rotates.\nChanged 2026-12-13 23:52 MST (issue #483, decided on the\nmaintainer's rules 2026-12-13): the names stayed in place, so\na later window rows= returned another row. Works on any\nelement type; the input is held in memory.\n",
    "params": [
     {
      "name": "rot1",
@@ -4199,7 +4199,7 @@
    "name": "spray",
    "binary": "gbspray",
    "summary": "Replicate data along a new axis.",
-   "description": "Every value is copied n times along the new axis. The axes\nfrom axis= up move up by one, and epoch<i>, coord<i>, and the\naxis coord_<name>_axis names move with them. Works on\nany element type; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
+   "description": "Every value is copied n times along the new axis. The axes\nfrom axis= up move up by one, and epoch<i>, coord<i>, and the\naxis coord_<name>_axis names move with them. Along axis 1\nthe rows of a header table move to axis 2, each repeated n\ntimes, so their names key1=, key2=, ... are dropped, and one\nline on stderr says so (issue #483). Works on any element\ntype; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
    "params": [
     {
      "name": "axis",

@@ -152,6 +152,89 @@ int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
     return copy_shape_and_keys(in, out, skip, to, nto, err);
 }
 
+int gb_row_key(const char *key)
+{
+    int k;
+
+    if (strncmp(key, "key", 3) != 0 || key[3] < '1' || key[3] > '9')
+        return 0;
+    return gb_parse_int(key + 3, &k) ? k : 0;
+}
+
+int gb_has_row_names(const gb_file *f)
+{
+    int k;
+
+    for (k = 0; k < gb_key_count(f); k++)
+        if (gb_row_key(gb_key_at(f, k)) > 0) return 1;
+    return 0;
+}
+
+/* a name gb_copy_meta_rows writes: its output row and the text. */
+typedef struct {
+    int         row;
+    const char *name;
+} row_name;
+
+static int by_row(const void *pa, const void *pb)
+{
+    int a = ((const row_name *)pa)->row;
+    int b = ((const row_name *)pb)->row;
+
+    return (a > b) - (a < b);
+}
+
+int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
+                      gb_row_map map, const void *ctx, gb_error *err)
+{
+    row_name *rn;
+    size_t    count = 0, m;
+    int       i, k, rc = 0;
+
+    for (i = 0; i < nin; i++)
+        for (k = 0; k < gb_key_count(in[i]); k++)
+            if (gb_row_key(gb_key_at(in[i], k)) > 0) count++;
+    if (count == 0) return gb_copy_meta(in[0], out, err);
+
+    if (gb_copy_meta_moved(in[0], out, NULL, 0, "key", err) != 0) return -1;
+    for (k = 0; k < gb_key_count(in[0]); k++) {
+        const char *key = gb_key_at(in[0], k);
+        const char *val;
+
+        if (strncmp(key, "key", 3) != 0 || gb_row_key(key) > 0) continue;
+        if (gb_get_string(in[0], key, &val) &&
+            gb_put_string(out, key, val, err) != 0) return -1;
+    }
+
+    rn = malloc(count * sizeof *rn);
+    if (rn == NULL)
+        return gb_error_set(err, GB_E_NOMEM, "no memory for %zu row names",
+                            count);
+    count = 0;
+    for (i = 0; i < nin; i++)
+        for (k = 0; k < gb_key_count(in[i]); k++) {
+            const char *key = gb_key_at(in[i], k);
+            const char *val;
+            int         r   = gb_row_key(key);
+
+            if (r < 1 || !gb_get_string(in[i], key, &val)) continue;
+            r = map(i, r, ctx);
+            if (r < 1) continue;
+            rn[count].row  = r;
+            rn[count].name = val;
+            count++;
+        }
+    qsort(rn, count, sizeof *rn, by_row);
+    for (m = 0; m < count && rc == 0; m++) {
+        char key[32];
+
+        snprintf(key, sizeof key, "key%d", rn[m].row);
+        rc = gb_put_string(out, key, rn[m].name, err);
+    }
+    free(rn);
+    return rc;
+}
+
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
 {
     int i;
