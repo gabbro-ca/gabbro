@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -23,10 +24,16 @@ topography and noisy picks with outliers:
   first, 2000 m deep, lay 650 m below this cube and is now refused);
 - the double difference from those positions.
 
+With --onesided the source's absolute step takes the vertical
+derivative next to the ground surface as hypoloc has since #81 (D10),
+and its double difference keeps the central one, as ddreloc does: the
+start the script puts on the ground limit is then run alike on both
+sides (issue #468).
+
 Not part of ci: it needs the source tree, which is not in this
 repository, and scikit-fmm, which the tools do not use.
 
-    python3 tests/tools/parity_location.py --r3 <r3_reloc/code> --build build-make
+    python3 tests/tools/parity_location.py --r3 <r3_reloc/code> --build build-make [--onesided]
 '''
 import argparse
 import json
@@ -52,6 +59,24 @@ def tool(build, *args):
     if p.returncode != 0:
         raise SystemExit(f'parity_location: {args[0]} failed: {p.stderr}')
     return p.stderr.strip()
+
+
+class OneSided:
+    '''the source's model with hypoloc's vertical derivative next to the ground surface (D10)'''
+    def __init__(self, model):
+        self.model = model
+
+    def __getattr__(self, name):
+        return getattr(self.model, name)
+
+    def time_grad(self, ista, iph, x, y, z, h=50.0):
+        ## the backward difference from the point where the upper point of the central one is above the ground
+        t, gx, gy, gz = self.model.time_grad(ista, iph, x, y, z, h)
+        up = z + h > self.model.z_top(x, y)
+        if up.any():
+            tl, _, _, _ = self.model.time_grad(ista[up], iph[up], x[up], y[up], z[up] - h, h)
+            gz[up] = (t[up] - tl) / h
+        return t, gx, gy, gz
 
 
 def model(seed=3, nz=48, ny=40, nx=44, d=25.0):
@@ -102,7 +127,7 @@ def times(build, tt_lib, work):
     return out
 
 
-def locations(build, tt_lib, loc_lib, r3, work):
+def locations(build, tt_lib, loc_lib, r3, work, onesided=False):
     '''L7b: hypoloc and ddreloc against loc_lib and the multistart rule'''
     rng = np.random.default_rng(11)
     nz, ny, nx, d = 40, 48, 48, 50.0
@@ -142,9 +167,10 @@ def locations(build, tt_lib, loc_lib, r3, work):
 
     ## the source: reloc_multistart's absolute step, its choice, and the double difference
     starts = [-1000.0, -500.0, 0.0, 500.0]
+    Ma     = OneSided(M) if onesided else M
     P, R, C, U = [], [], [], []
     for zz in [np.full(ne, s) for s in starts] + [cat[:, 2]]:
-        ab = loc_lib.locate_abs(M, pk, np.c_[cat[:, :2], zz], r3['loc'], n_ev=ne)
+        ab = loc_lib.locate_abs(Ma, pk, np.c_[cat[:, :2], zz], r3['loc'], n_ev=ne)
         P.append(ab['pos'])
         U.append(ab['tau'])
         C.append(ab['conv'])
@@ -168,6 +194,7 @@ def locations(build, tt_lib, loc_lib, r3, work):
     ha = np.asarray(rsf.open(work / 'labs.rsf').array, float).reshape(ne, 13)
     hd = np.asarray(rsf.open(work / 'ldd.rsf').array, float).reshape(ne, 6)
     return dict(events=ne, picks=int(len(iev)),
+                source_dz='one-sided next to the surface (D10)' if onesided else 'central',
                 abs_max_m=float(np.abs(np.c_[ha[:, :2], -ha[:, 2]] - pos).max()),
                 abs_tau_max_s=float(np.abs(ha[:, 3] - tau).max()),
                 same_start=int((ha[:, 10] == ib).sum()), same_conv=int((ha[:, 8] == C[ib, e]).sum()),
@@ -180,13 +207,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--r3', required=True, help='the r3_reloc code directory (tt_lib.py, loc_lib.py, r3_reloc_par.json)')
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--onesided', action='store_true',
+                    help="the source's absolute step takes hypoloc's vertical derivative next to the surface (D10)")
     a = ap.parse_args()
     sys.path.insert(0, os.path.expanduser(a.r3))
     import loc_lib
     import tt_lib
     r3 = json.load(open(os.path.join(os.path.expanduser(a.r3), 'r3_reloc_par.json')))
     with tempfile.TemporaryDirectory() as tmp:
-        res = dict(times=times(a.build, tt_lib, Path(tmp)), locations=locations(a.build, tt_lib, loc_lib, r3, Path(tmp)))
+        res = dict(times=times(a.build, tt_lib, Path(tmp)),
+                   locations=locations(a.build, tt_lib, loc_lib, r3, Path(tmp), a.onesided))
     print(json.dumps(res, indent=1))
     return 0
 

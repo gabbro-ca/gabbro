@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `13d9c986` (2026-12-13) parity_location: L7's drift from the source is the ruled one-sided derivative of #81, and --onesided gives the source that rule (closes #468)
 - `8a3133dd` (2026-12-13) README, docs: the five rules gabbro is built to, as its principles
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
 - `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
