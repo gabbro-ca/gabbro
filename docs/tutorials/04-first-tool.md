@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 21:41 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -75,8 +75,10 @@ prose of its own. One thing is written twice. A parameter's `default`
 here is the one the manual and `--describe` print; the default the
 tool computes with is the last argument of the getter in the C source
 (`gbcli_float(&a, "scale", 1.0)` below), and no getter reads this
-file's. The two are written separately, so we keep them equal. We
-save this as `tools/runsum/tool.toml`:
+file's. The two are written separately: the tool computes with the
+getter's, and `make checkdefaults` holds this file's to it wherever
+both are literals, failing a tool whose two differ. We save this as
+`tools/runsum/tool.toml`:
 
 <!-- file: tools/runsum/tool.toml -->
 ```toml

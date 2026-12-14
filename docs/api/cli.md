@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-06 23:13 MST
+Updated 2026-12-13 21:41 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -206,7 +206,12 @@ checked the value against them already.
 `default` of the `tool.toml` is the one the manual and `--describe`
 print, and no getter reads it: `probe` declares `default = "7"` for
 `n` and calls `gbcli_int(&a, "n", 3)`, and with no `n=` it gets 3. So
-the two are written separately and we keep them equal. A `default` in
+the two are written separately, the tool computes with `def`, and
+`make checkdefaults` (`scripts/check_defaults.py`) holds the `default`
+of the `tool.toml` to it wherever both are literals: it fails `probe`.
+`make checkseam` holds the page to the keyword defaults of a
+python-backed tool's `run()` the same way. A default that either side
+derives is skipped, and we keep it equal by hand. A `default` in
 words (`"none"`, `"the longer length less one"`) documents a default
 the tool derives, and `gbcli_has` is how the tool tells that the
 parameter was left out.

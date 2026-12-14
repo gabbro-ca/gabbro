@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-06 23:19 MST
+Updated 2026-12-13 21:33 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -252,6 +252,7 @@ about seven minutes), and the policy scripts ci runs first
 `scripts/check_abi.py`, `scripts/check_history.py`, `scripts/check_build_lists.py`,
 `scripts/codegen.py --check`, `scripts/check_docs.py`,
 `scripts/check_citations.py`, `scripts/check_seam.py`,
+`scripts/check_defaults.py`,
 `scripts/stamp_headers.py --check`, `scripts/check_python_floor.py`,
 and `reuse lint` from a venv). The scripts need python 3.11 or newer,
 as the package does (they read toml with `tomllib`); an older
