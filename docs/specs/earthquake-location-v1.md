@@ -1,6 +1,19 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-13 23:03 MST
+Updated 2026-12-13 23:39 MST
+
+**Changed 2026-12-13 23:39 MST (issue #468): L7's parity with the
+source run again, and the change that explains its figures.** On
+L7's inputs the absolute positions of `hypoloc` now differ from the
+source's by up to 1.56 m, where L7 recorded $6.1 \times 10^{-5}$ m on
+2026-11-16, and those of `ddreloc` by 0.106 m. Building the history
+of `hypocore.py`, `hypoloc` and `ddreloc` since then puts all of it on
+one ruled change, the one-sided vertical derivative next to the
+surface of #81 (#94, D10): L7's start at depth -500 m is put on the
+ground limit, so every event runs once within `h=` of the surface.
+Given that rule (`parity_location.py --onesided`), the source agrees
+with the tools as it did on 2026-11-16. No fault was found, and no
+tool changes (sect. 6, L7).
 
 **Changed 2026-12-13 23:03 MST (issue #229): a share given back is held
 to `maxstep=` and turns no step against itself.** The rule of the cut
@@ -1237,6 +1250,48 @@ this spec, and `tests/tools/parity_location.py` for the source:
   before the change and with it: no step of the forty events is cut in
   the twenty iterations, and the rows that `hypoloc` and `ddreloc`
   write are the same to the byte.
+  **Changed 2026-12-13 23:39 MST** (issue #468): the parity with the
+  source run again, on the build of `f2d24bf3` with `make`. The
+  fields: every one of the 253440 stored nodes equal, one level and
+  two, as before. The locations: the absolute positions within 1.56 m
+  and the shifts within $6.2 \times 10^{-4}$ s, the same start for 34
+  of the forty and the same convergence for all forty, the depth range
+  within 1.88 m; the double difference within 0.106 m, the same forty
+  relocated. One ruled change explains all of it: #81 (ruled
+  2026-11-29 21:58 MST, use the published, the derivative taken from
+  points in the ground), made by #94 in `8c54bde8` (D10). Where the
+  upper point of the central vertical difference would be above the
+  ground, `hypoloc` takes the one-sided difference and the source the
+  central one. The script's fourth start, `zstarts=` -500, is above
+  the ground limit of every column and is put on it, so every event
+  runs once from within `h=` of the surface: D10's "for events that
+  stay deeper" does not describe these inputs. The 22 events that keep
+  another start on both sides are found as on 2026-11-16, within
+  $6.1 \times 10^{-5}$ m and $1.1 \times 10^{-9}$ s. The 12 that keep
+  that start on both sides are 0.40 m apart in the median and 1.56 m
+  at most, both converged, by paths that part at the first step. The
+  6 others keep different starts, that start on one side; the two
+  starts' median absolute residuals in the source's run are within
+  0.13 ms of each other (`tol=` is 2 ms). `ddreloc` keeps the central
+  difference ((d) of D10): its difference is that of the positions it
+  starts from. Found by building each merge of the first-parent
+  history that changed `hypocore.py`, `hypoloc.py` or `ddreloc.py`
+  after `9ce182a8`, and the three commits of #94, and running the
+  script at each, the travel times equal at every one: `5ef39ac4`, the
+  parent of `8c54bde8`, gives the figures of 2026-11-16 to the last
+  digit, and `8c54bde8` and every later build the figures above to the
+  last digit. The later changes, #84, #91, #112 and #122 (#228), #429
+  and #229 among them, move none of them: the rows the two tools write
+  at `f2d24bf3` are those of `218c1851`, the merge of #94, to the
+  byte, but for column 10 in 14 rows (#91), which the script does not
+  compare. With `--onesided` the source's absolute step takes D10's
+  rule and its double difference stays central, as `ddreloc`'s: the
+  absolute positions agree within $6.1 \times 10^{-5}$ m and the
+  shifts within $1.6 \times 10^{-9}$ s, the same start and convergence
+  for all forty, the depth range within $3.0 \times 10^{-5}$ m, the
+  double difference within $6.6 \times 10^{-5}$ m, the same forty
+  relocated; the build of `5ef39ac4` against `--onesided` gives 1.56 m
+  and 34 of 40 again. No fault was found.
 - **L8, real data.** The fields: eight of the 207 stations (rows 0,
   1, 50, 100, 120, 150, 200, 206) on the 25 m Kilauea cube on gpu2,
   2026-11-16, two levels, stored every fourth node, against the
