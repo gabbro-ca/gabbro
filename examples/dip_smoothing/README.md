@@ -1,6 +1,6 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-12-05 21:57 MST
+Updated 2026-12-13 23:49 MST
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
@@ -61,7 +61,7 @@ clean                 run  this task has not run before
 ```
 ok   dip estimate: median 0.7277 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
 ok   along the dip, signal kept: 0.9960 of the rms, at least 0.95
-ok   along the dip, error left: 0.386 of the input error, at most 0.5; across traces leaves 0.565
+ok   along the dip, error left: 0.370 of the input error, at most 0.5; across traces leaves 0.565
 ok   across traces, a time filter: largest difference from the predicted filter 3.8e-08 of the peak, at most 1e-05; it keeps 0.6162 of the rms
 ```
 
@@ -76,10 +76,12 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   is close enough to the true one that little is lost.
 - **Along the dip, the noise goes.** Over the noisy panel the error
   against the noise-free one falls to at most half of what it was,
-  0.386 measured. A triangle of half-width $r$ leaves white noise at
+  0.370 measured (0.386 before 2026-12-13, when the reads `pwsmooth`
+  walked past a trace's first or last sample were extrapolated,
+  issue #476). A triangle of half-width $r$ leaves white noise at
   $\sqrt{(2r^2 + 1)/(3r^3)} = 0.37$ of its rms for $r = 5$; along the
-  estimated dip we measured 0.37 of the noise left where the window
-  is whole and 0.46 in the four traces at each side, where it clips.
+  estimated dip we measured 0.357 of the noise left where the window
+  is whole and 0.445 in the four traces at each side, where it clips.
 - **Across traces, the events are filtered in time, exactly as
   predicted.** For events on parallel lines, trace $j + l$ is trace
   $j$ delayed by $l\thinspace p\thinspace\Delta x$, so a triangle across traces is a
