@@ -41,11 +41,24 @@ counts the samples zeroed and the offsets that fold, and names
 the zero-offset time the fold reaches at its deepest and the
 offset where it does. An offset whose map never rises again is
 zero throughout and counted whole. A map that rises everywhere
-is inverted as it always was, and nothing is printed. A map that
-turns back once more past its minimum, as a velocity that jumps
-upward at depth can make it at a far offset, has no inverse on
-that branch either and is refused, the offset and the time in
-the message.
+is inverted as it always was, and nothing is printed.
+
+A velocity that jumps upward at depth, as interval velocities or
+picks held constant between knots do, makes the map turn back
+past its minimum at each jump, at the far offsets: the samples
+just before the jump have moveout times that deeper samples
+reach again. Each such band is zeroed in the same way,
+and the map is inverted between the samples kept on either side
+of it, interpolated in moveout time, so no output time reads a
+sample of a band and an event lying flat in one does not come
+out. The samples zeroed are the ones nmo wrote twice, so nmo
+then inmo with such a velocity returns the gather over the whole
+range of moveout times. A second line on stderr counts the
+samples of the bands and the offsets where the map turns back,
+and names the longest band: its length, its zero-offset times
+and its offset. Changed 2026-12-13 21:45 MST (issue #440, ruled
+by the maintainer 2026-12-13): such a map was refused before,
+the offset and the time in the message.
 
 nmo then inmo is close, not bit-exact: both directions
 interpolate. The time axis must start at or after zero. The

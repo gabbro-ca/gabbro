@@ -76,6 +76,7 @@ int gb_tool_inmo(int argc, char **argv)
     double   *dres = NULL;      /* the output, when it is double */
     double   *vel  = NULL;
     double   *tmap = NULL;
+    unsigned char *kept = NULL; /* samples below every deeper one */
     gb_axis   ax1, ax2;
     double    vconst;
     int       have_v, have_vel, n1, n2, i, j;
@@ -83,6 +84,11 @@ int gb_tool_inmo(int argc, char **argv)
     int       jdeep = 0;        /* the offset of the deepest turn */
     int       ideep = 0;        /* and its sample */
     int64_t   nzero = 0;        /* input samples before a turn */
+    int       nback = 0;        /* offsets whose map turns back */
+    int       wide  = 0;        /* the longest band, in samples */
+    int       jwide = 0;        /* its offset */
+    int       iwide = 0;        /* and its first sample */
+    int64_t   nband = 0;        /* input samples in the bands */
     int64_t   total, nrest, rest;
     int       dbl_in, dbl;
     ssize_t   got;
@@ -177,7 +183,8 @@ int gb_tool_inmo(int argc, char **argv)
 
     vel  = malloc((size_t)n1 * sizeof *vel);
     tmap = malloc((size_t)n1 * sizeof *tmap);
-    if (vel == NULL || tmap == NULL) {
+    kept = malloc((size_t)n1 * sizeof *kept);
+    if (vel == NULL || tmap == NULL || kept == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -249,9 +256,10 @@ int gb_tool_inmo(int argc, char **argv)
 
     for (j = 0; j < n2; j++) {
         double x    = ax2.o + (double)j * ax2.d;
+        double low;
         int    turn = 0;
         int    none;
-        int    lo;
+        int    lo, hi, nb, run;
 
         /* the moveout map t(t0) on this offset's grid, and its turn:
          * the last sample of its minimum, 0 when the map rises from
@@ -267,20 +275,31 @@ int gb_tool_inmo(int argc, char **argv)
             tmap[i] = sqrt(t0 * t0 + xv * xv);
             if (!(tmap[i] > tmap[turn])) turn = i;
         }
-        /* from the turn on the map must rise, or that branch has no
-         * inverse either. */
+        /* a sample is kept when its moveout time lies below that of
+         * every deeper sample. the others are reached again deeper:
+         * the corner before the turn, and past it a band before each
+         * place where the map turns back, as a velocity that jumps
+         * upward at depth makes it at a far offset (issue 440). the
+         * kept samples rise, and only they are read. */
+        kept[n1 - 1] = 1;
+        low = tmap[n1 - 1];
+        for (i = n1 - 2; i >= 0; i--) {
+            kept[i] = (unsigned char)(tmap[i] < low);
+            if (kept[i]) low = tmap[i];
+        }
+        nb  = 0;
+        run = 0;
         for (i = turn + 1; i < n1; i++) {
-            if (!(tmap[i] > tmap[i - 1])) {
-                char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
-
-                fprintf(stderr, "inmo: the velocity makes the moveout "
-                        "non-monotone past its minimum at offset %s: "
-                        "it turns back at zero-offset time %s; that "
-                        "cannot be inverted\n",
-                        num(b1, gb_snap_sum(ax2.o, (double)j * ax2.d)),
-                        num(b2, gb_snap_sum(ax1.o, (double)i * ax1.d)));
-                rc = 1;
-                goto done;
+            if (kept[i]) {
+                run = 0;
+                continue;
+            }
+            nb++;
+            run++;
+            if (run > wide) {
+                wide  = run;
+                iwide = i - run + 1;
+                jwide = j;
             }
         }
         /* a map whose minimum is its last sample never rises: the
@@ -294,11 +313,17 @@ int gb_tool_inmo(int argc, char **argv)
                 jdeep = j;
             }
         }
+        if (nb > 0) {
+            nback++;
+            nband += nrest * (int64_t)nb;
+        }
 
         for (rest = 0; rest < nrest; rest++) {
             const int64_t at = (rest * n2 + j) * n1;
 
             lo = turn;
+            hi = turn + 1;
+            while (hi < n1 - 1 && !kept[hi]) hi++;
             for (i = 0; i < n1; i++) {
                 double t = ax1.o + (double)i * ax1.d;
                 double t0, p, f;
@@ -308,15 +333,40 @@ int gb_tool_inmo(int argc, char **argv)
                     put(res, dres, at + i, 0.0);
                     continue;
                 }
-                while (lo < n1 - 2 && tmap[lo + 1] < t) lo++;
+                /* lo and hi are neighbours among the kept samples,
+                 * hi the first whose moveout time is not below t */
+                while (hi < n1 - 1 && tmap[hi] < t) {
+                    lo = hi;
+                    hi = lo + 1;
+                    while (hi < n1 - 1 && !kept[hi]) hi++;
+                }
+                /* across a band, interpolated in moveout time between
+                 * the kept samples on either side of it */
+                if (hi > lo + 1) {
+                    f = (t - tmap[lo]) / (tmap[hi] - tmap[lo]);
+                    put(res, dres, at + i,
+                        (1.0 - f) * get(data, ddat, at + lo)
+                      + f         * get(data, ddat, at + hi));
+                    continue;
+                }
                 t0 = ax1.o + ax1.d * ((double)lo
-                   + (t - tmap[lo]) / (tmap[lo + 1] - tmap[lo]));
+                   + (t - tmap[lo]) / (tmap[hi] - tmap[lo]));
                 p = (t0 - ax1.o) / ax1.d;
                 if (p < 0.0)             p = 0.0;
                 if (p > (double)(n1 - 1)) p = (double)(n1 - 1);
                 k = (int)p;
                 if (k > n1 - 2) k = n1 - 2;
                 f = p - (double)k;
+                /* rounding can leave p a hair outside lo to hi: a
+                 * zeroed neighbour there is not read either */
+                if (k < lo && !kept[k]) {
+                    k = lo;
+                    f = 0.0;
+                }
+                if (k > lo && !kept[k + 1]) {
+                    k = lo;
+                    f = 1.0;
+                }
                 put(res, dres, at + i,
                     (1.0 - f) * get(data, ddat, at + k)
                   + f         * get(data, ddat, at + k + 1));
@@ -335,6 +385,26 @@ int gb_tool_inmo(int argc, char **argv)
                 nturn, n2,
                 num(b1, gb_snap_sum(ax1.o, (double)ideep * ax1.d)),
                 num(b2, gb_snap_sum(ax2.o, (double)jdeep * ax2.d)));
+    }
+    /* and the bands past the turn, on a line of their own, naming
+     * the longest: its zero-offset times and its offset */
+    if (nback > 0) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
+
+        num(b1, gb_snap_sum(ax1.o, (double)iwide * ax1.d));
+        num(b2, gb_snap_sum(ax1.o, (double)(iwide + wide - 1) * ax1.d));
+        num(b3, gb_snap_sum(ax2.o, (double)jwide * ax2.d));
+        fprintf(stderr, "inmo: zeroed %lld %s before the moveout map "
+                "turns back past its minimum, which it does at %d of %d "
+                "offsets, at most %d in a row, ",
+                (long long)nband, nband == 1 ? "sample" : "samples",
+                nback, n2, wide);
+        if (wide == 1)
+            fprintf(stderr, "at zero-offset time %s at offset %s\n",
+                    b1, b3);
+        else
+            fprintf(stderr, "from zero-offset time %s to %s at offset "
+                    "%s\n", b1, b2, b3);
     }
 
     out = gbcli_open_output(&a, 1, &e);
@@ -366,6 +436,7 @@ done:
     free(dres);
     free(vel);
     free(tmap);
+    free(kept);
     gb_close(in, &e);
     gb_close(vf, &e);
     if (rc != 0) gb_discard(out);

@@ -2748,12 +2748,20 @@ check "inmo inverts the map from its turn on" \
 check "inmo says nothing of a map that rises everywhere" "" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo v=1 2>&1 > /dev/null)"
 # a velocity that jumps from 10 to 30 at t0=5 makes the x=40 map
-# turn back there, past its minimum: that branch has no inverse.
+# turn back there, past its minimum: the moveout time of t0=4 (5.66)
+# is reached again from t0=5 (5.17), so that sample is zeroed and
+# counted, and the map is inverted on either side of it (issue 440).
 "$GB"math n1=8 d1=1 o1=0 result='10+20*floor(x1/5)' > "$WORK/inm_vj.rsf"
 "$GB"spike n1=8 n2=2 d1=1 o1=0 d2=40 o2=0 > "$WORK/inm_far.rsf"
-refuses "inmo refuses a map that turns back past its minimum" \
-    "inmo: the velocity makes the moveout non-monotone past its minimum at offset 40: it turns back at zero-offset time 5; that cannot be inverted" \
-    "$WORK/inm_far.rsf" inmo vel="$WORK/inm_vj.rsf"
+check "inmo zeroes and counts the band before the map turns back past its minimum" \
+    "0 inmo: zeroed 1 sample before the moveout map turns back past its minimum, which it does at 1 of 2 offsets, at most 1 in a row, at zero-offset time 4 at offset 40" \
+    "$("$GB"inmo vel="$WORK/inm_vj.rsf" "$WORK/inm_far.rsf" 2> "$WORK/inm_band.err" > /dev/null; echo "$? $(cat "$WORK/inm_band.err")")"
+check "inmo inverts the map on either side of the band" \
+    "   5:             1            1            1" \
+    "$("$GB"inmo vel="$WORK/inm_vj.rsf" "$WORK/inm_far.rsf" 2> /dev/null | "$GB"window f2=1 | "$GB"disfil | sed -n 2p)"
+check "inmo zeroes an event lying flat in the band" \
+    "   5:             0            0            0" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=40 o2=0 k1=5 | "$GB"inmo vel="$WORK/inm_vj.rsf" 2> /dev/null | "$GB"window f2=1 | "$GB"disfil | sed -n 2p)"
 refuses "inmo refuses a nan time origin in the header" "inmo: o1=nan is not finite" \
     "$WORK/mo_onan.rsf" inmo v=1
 

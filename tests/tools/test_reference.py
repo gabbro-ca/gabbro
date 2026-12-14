@@ -5552,17 +5552,195 @@ def test_inmo(build, work):
           and np.allclose(read_output(fout)[0], arr[0], rtol=1e-5, atol=1e-6),
           p.stderr)
 
-    ## a map that turns back once more past its minimum stays refused,
-    ## the offset and the time in the message: a velocity that doubles
-    ## at 0.12 s makes one at x = 100 m, the first offset to do so
-    vjump = np.where(t < 0.12, 1500.0, 3000.0).astype('=f4')
-    jsrc  = work / 'inm_vjump.rsf'
-    write_input(jsrc, vjump, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
-    p = run(build, 'inmo', f'vel={jsrc}', src, out=work / 'inm_jump.rsf')
-    check('inmo refuses a map that turns back past its minimum',
-          p.returncode == 1 and 'non-monotone past its minimum at offset '
-          '100: it turns back at zero-offset time 0.12;' in p.stderr,
-          f'exit {p.returncode}: {p.stderr}')
+
+## issue #440: a velocity in blocks makes the map turn back past its
+## minimum at each upward jump, at the far offsets. a sample whose
+## moveout time a deeper sample reaches again is zeroed (the corner of
+## issue #259, and past the turn a band before each jump), the rest is
+## inverted between kept neighbours, interpolated in moveout time, and
+## the bands are counted on a line of their own. on the issue's grid:
+## its step of 0.1 km/s, a step of 0.5 km/s, and a staircase.
+
+def inmo_kept(tmap):
+    '''the samples whose moveout time lies below that of every deeper
+    sample; the last is always kept (issue #440).'''
+    low  = np.minimum.accumulate(tmap[::-1])[::-1]
+    kept = np.ones(len(tmap), dtype=bool)
+    kept[:-1] = tmap[:-1] < low[1:]
+    return kept
+
+
+def inmo_blocks_ref(arr, t, x, vel):
+    '''the inversion read from the kept samples alone.'''
+    out = np.zeros_like(arr, dtype='=f8')
+    for j, xj in enumerate(x):
+        tmap = np.sqrt(t ** 2 + (xj / vel) ** 2)
+        k = inmo_turn(tmap)
+        if k == len(t) - 1:
+            continue
+        kept = inmo_kept(tmap)
+        v = np.interp(t, tmap[kept], arr[j][kept].astype('=f8'))
+        out[j] = np.where((t < tmap[k]) | (t > tmap[-1]), 0.0, v)
+    return out
+
+
+def inmo_bands(t, x, vel):
+    '''the corner and the bands of each offset, and the line that
+    counts the bands, as the tool should print it.'''
+    n1, d1 = len(t), t[1] - t[0]
+    tmaps  = [np.sqrt(t ** 2 + (xj / vel) ** 2) for xj in x]
+    corner = np.zeros((len(x), n1), dtype=bool)
+    band   = np.zeros((len(x), n1), dtype=bool)
+    wide, iwide, jwide = 0, 0, 0
+    for j, tm in enumerate(tmaps):
+        k = inmo_turn(tm)
+        corner[j, :k] = True
+        if k == n1 - 1:
+            corner[j, :] = True
+            continue
+        band[j, k + 1:] = ~inmo_kept(tm)[k + 1:]
+        run_ = 0
+        for i in range(k + 1, n1):
+            run_ = run_ + 1 if band[j, i] else 0
+            if run_ > wide:
+                wide, iwide, jwide = run_, i - run_ + 1, j
+    nb, nback = int(band.sum()), int(band.any(axis=1).sum())
+    line = None
+    if nback:
+        a = round(t[0] + iwide * d1, 9)
+        b = round(t[0] + (iwide + wide - 1) * d1, 9)
+        line = (f'inmo: zeroed {nb} sample{"s" if nb != 1 else ""} before '
+                f'the moveout map turns back past its minimum, which it '
+                f'does at {nback} of {len(x)} offsets, at most {wide} in '
+                f'a row, ' + (f'at zero-offset time {a:g}' if wide == 1 else
+                              f'from zero-offset time {a:g} to {b:g}')
+                + f' at offset {round(x[jwide], 9):g}')
+    return tmaps, corner, band, line
+
+
+def test_inmo_blocks(build, work):
+    rng = np.random.default_rng(20261213)
+    ## the issue's grid with o2=0, one trace more: an offset o2 + j d2
+    ## is contracted into one rounding by the compiler and not by
+    ## numpy, and the two differ in the last bit
+    n1, d1, n2, d2, o2 = 500, 0.004, 49, 0.025, 0.0
+    t    = d1 * np.arange(n1)
+    x    = o2 + d2 * np.arange(n2)
+    axes = [rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+            rsf.Axis(n2, d2, o2, 'Offset', 'km')]
+    vt   = [rsf.Axis(n1, d1, 0.0, 'Time', 's')]
+    idx  = np.arange(n1)
+    arr  = rng.standard_normal((n2, n1)).astype('=f4')
+    a64  = fine64(rng, (n2, n1))
+    src, src8 = work / 'inb_in.rsf', work / 'inb_in64.rsf'
+    write_input(src, arr, axes)
+    write_double(src8, a64, axes)
+    count = re.compile(r'^inmo: zeroed (\d+) samples? before the turn ')
+    bump  = sum(np.exp(-((t - c) / 0.03) ** 2)
+                for c in (0.3, 0.6, 0.95, 1.05, 1.4, 1.8))
+    smooth = np.tile(bump, (n2, 1)).astype('=f4')
+    ssrc   = work / 'inb_smooth.rsf'
+    write_input(ssrc, smooth, axes)
+
+    for name, vel, want_corner in [
+            ('the step of 0.1 km/s at 1 s',
+             np.where(idx < 250, 2.0, 2.1), False),
+            ('a step of 0.5 km/s at 1 s',
+             np.where(idx < 250, 2.0, 2.5), False),
+            ('a staircase of 0.3 km/s every 0.4 s',
+             1.5 + 0.3 * np.minimum(idx // 100, 4), True)]:
+        vel   = vel.astype('=f4')
+        vfile = work / 'inb_vel.rsf'
+        write_input(vfile, vel, vt)
+        vel   = vel.astype('=f8')
+        tmaps, corner, band, line = inmo_bands(t, x, vel)
+        zeroed = corner | band
+        ## the tool goes from moveout time to t0 and back to a sample
+        ## position, numpy straight across in moveout time: on a 2 s
+        ## trace of random samples that costs up to some 3e-13, so the
+        ## double check is held to 1e-12, not DTOL
+        for kind, dsrc, dat, put_in in [('float',  src,  arr, write_input),
+                                        ('double', src8, a64, write_double)]:
+            tol = dict(rtol=1e-12, atol=1e-12) if kind == 'double' else \
+                dict(rtol=1e-5, atol=1e-6)
+            out = work / f'inb_out_{kind}.rsf'
+            p = run(build, 'inmo', f'vel={vfile}', dsrc, out=out)
+            check(f'inmo takes {name} ({kind})',
+                  p.returncode == 0 and line is not None,
+                  f'exit {p.returncode}: {p.stderr}')
+            if p.returncode != 0:
+                continue
+            lines = p.stderr.splitlines()
+            m = count.match(lines[0]) if want_corner else None
+            check(f'inmo counts the bands of {name} on a line of their own '
+                  f'({kind})',
+                  lines[-1] == line and len(lines) == 1 + want_corner
+                  and (not want_corner or (
+                      m is not None and int(m.group(1)) == int(corner.sum()))),
+                  f'wanted "{line}" (corner {int(corner.sum())}): {p.stderr}')
+            got = read_output(out)
+            ref = inmo_blocks_ref(dat, t, x, vel)
+            check(f'inmo with {name} matches numpy ({kind})',
+                  got.shape == ref.shape and np.allclose(got, ref, **tol),
+                  f'max diff {np.max(np.abs(got - ref))}')
+            zsrc = work / f'inb_zero_{kind}.rsf'
+            zout = work / f'inb_zero_out_{kind}.rsf'
+            put_in(zsrc, np.where(zeroed, 0.0, dat), axes)
+            q = run(build, 'inmo', f'vel={vfile}', zsrc, out=zout)
+            check(f'inmo with {name} reads no sample it zeroes ({kind})',
+                  q.returncode == 0 and np.array_equal(read_output(zout), got),
+                  q.stderr)
+
+        ## nmo then inmo returns the smooth gather from each offset's
+        ## earliest moveout time to the last time nmo read inside the
+        ## data, the times reached twice included, to the tolerance of
+        ## the round trip of a constant velocity
+        mid, back = work / 'inb_mid.rsf', work / 'inb_back.rsf'
+        p = run(build, 'nmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
+        check(f'nmo then inmo runs with {name}',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode == 0 and q.returncode == 0:
+            got  = read_output(back)
+            keep = np.array([(t >= tm[inmo_turn(tm)]) &
+                             (t <= tm[tm <= t[-1]].max()) for tm in tmaps])
+            ## the output samples nearest the moveout times of the band
+            ## samples: reached again deeper, and read from there
+            twice = np.zeros((n2, n1), dtype=bool)
+            for j, (tm, b) in enumerate(zip(tmaps, band)):
+                oi = np.rint(tm[b] / d1).astype(int)
+                twice[j, oi[oi < n1]] = True
+            err = np.abs(got - smooth)
+            check(f'nmo then inmo returns the gather with {name}',
+                  np.any(twice & keep) and
+                  np.allclose(got[keep], smooth[keep], rtol=0.02, atol=0.02),
+                  f'max error {err[keep].max()}, '
+                  f'{int((twice & keep).sum())} samples reached twice')
+
+        ## and inmo then nmo returns the flat gather at each kept sample
+        ## where the stretch mute keeps it and whose moveout time is a
+        ## sample clear of the zeroed region and of every band
+        p = run(build, 'inmo', f'vel={vfile}', ssrc, out=mid)
+        q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
+        check(f'inmo then nmo runs with {name}',
+              p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        if p.returncode == 0 and q.returncode == 0:
+            got  = read_output(back)
+            keep = np.zeros((n2, n1), dtype=bool)
+            for j, tm in enumerate(tmaps):
+                k  = inmo_turn(tm)
+                kk = np.where(inmo_kept(tm))[0]
+                kk = kk[kk >= k]
+                ok = (tm <= 2.0 * t) & (tm <= t[-1] - d1) & (tm >= tm[k] + d1)
+                for c, b in zip(kk[:-1], kk[1:]):
+                    if b > c + 1:
+                        ok &= (tm + d1 < tm[c]) | (tm - d1 > tm[b])
+                keep[j, kk] = ok[kk]
+            check(f'inmo then nmo returns the flat gather with {name}',
+                  not np.any(keep & zeroed) and np.any(keep) and
+                  np.allclose(got[keep], smooth[keep], rtol=0.02, atol=0.02),
+                  f'max error {np.max(np.abs(got[keep] - smooth[keep]))}, '
+                  f'{int((keep & zeroed).sum())} kept among the zeroed')
 
 
 ## ---- velan ---------------------------------------------------------
@@ -17202,6 +17380,7 @@ def main():
         test_deco(build, work)
         test_nmo(build, work)
         test_inmo(build, work)
+        test_inmo_blocks(build, work)
         test_velan(build, work)
         test_dix(build, work)
         test_slant(build, work)

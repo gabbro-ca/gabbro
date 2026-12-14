@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-06 14:58 MST
+Updated 2026-12-13 21:46 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -155,9 +155,19 @@ verified black-box during development.
   the far, shallow one that `nmo str=` usually mutes, so a gather
   that `nmo` corrected with a `vel=` is put back with it from each
   offset's earliest moveout time on. A map that rises everywhere is
-  inverted as before, with nothing on stderr. A map that turns back
-  once more past its minimum is refused, the offset and the time in
-  the message: that branch has no inverse either.
+  inverted as before, with nothing on stderr. A velocity that jumps
+  upward at depth (interval velocities, picks held constant between
+  knots) makes the map turn back past its minimum at each jump, at
+  the far offsets: each band of samples before the jump, whose
+  moveout times deeper samples reach again, is zeroed the same way
+  and counted on a second line on stderr, and the map is inverted
+  between the kept samples on either side, interpolated in moveout
+  time. The samples zeroed are the ones `nmo` wrote twice, so nmo
+  then inmo returns the gather over the whole range of moveout
+  times; an event lying flat in a band does not come out of inmo.
+  *Changed 2026-12-13 21:45 MST (issue #440, ruled by the maintainer
+  2026-12-13): a map that turns back past its minimum was refused,
+  the offset and the time in the message.*
   *Amended 2026-12-06 13:45 MST (issue #259, ruled 2026-12-06 about
   12:45 MST): the fold at the start of the map is zeroed and
   counted. Before, a velocity whose moveout is non-monotone at any
