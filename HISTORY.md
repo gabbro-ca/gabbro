@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ce96f905` (2026-12-13) taper: a double input is tapered in double, and written as double
 - `92469b6f` (2026-12-13) scale: a double input is scaled or normalized in double, and written as double
 - `88687f9e` (2026-12-13) slant: a double gather or panel is held and its lines summed in double, and written as double
 - `93a5256d` (2026-12-13) smooth: a double input is held and smoothed in double, and written as double
