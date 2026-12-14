@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `930b1d19` (2026-12-14) stalta, pickphase: axis 1 not in seconds is refused, the unit named, and pickphase refuses a trig= whose record_epoch1 or station order disagrees with the record (part of #489)
 - `9d81d60c` (2026-12-14) stalta: a later event inside a long trigger begins a trigger of its own and is declared, the window before ending on the sample before it (issue #403)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
