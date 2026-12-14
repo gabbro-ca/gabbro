@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8dda6526` (2026-12-13) interleave: the axis that grows comes from the inputs' common shape, whatever their order (closes #481)
 - `74036bda` (2026-12-13) window, cut: an explicit f or n wins over min or max whatever the sign of d (closes #484)
 - `cd18d683` (2026-12-13) window, cut: a bound equal to a sample's coordinate keeps that sample at any origin (closes #480)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
