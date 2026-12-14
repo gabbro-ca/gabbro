@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `50486f41` (2026-12-13) nmo: one line on stderr counts the input times a velocity in blocks makes it write twice, in inmo's wording, and the output is unchanged (issue #440)
 - `7d780566` (2026-12-13) convert: hdr=, text= and xtext= are listed among its inputs, their words saying in which calls each is read (issue #306)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
 - `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
