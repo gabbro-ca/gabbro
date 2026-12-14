@@ -7546,8 +7546,11 @@ static const char desc_window[] =
     "Where squeeze moves an axis, epoch<i>, coord<i>, and the axis\n"
     "coord_<name>_axis names move with it. Other keys are kept as\n"
     "they were. A min or max on an axis whose\n"
-    "d is 0, or one that is not a number, is refused too. The input\n"
-    "streams one row of axis 1 at a time.\n";
+    "d is 0, or one that is not a number, is refused too. A min or\n"
+    "max equal to a sample's coordinate keeps that sample however\n"
+    "large the origin is next to d: the rounding of doubles that\n"
+    "size is allowed for, never more than a hundredth of a sample.\n"
+    "The input streams one row of axis 1 at a time.\n";
 static const char *const usage_window[] = {
     "" GB_CLI_PREFIX "window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "window n1=400 j2=2 < in.rsf > out.rsf",

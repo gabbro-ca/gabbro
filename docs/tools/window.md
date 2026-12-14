@@ -22,8 +22,11 @@ single kept row behind the other axes, no key1..keym is written.
 Where squeeze moves an axis, epoch<i>, coord<i>, and the axis
 coord_<name>_axis names move with it. Other keys are kept as
 they were. A min or max on an axis whose
-d is 0, or one that is not a number, is refused too. The input
-streams one row of axis 1 at a time.
+d is 0, or one that is not a number, is refused too. A min or
+max equal to a sample's coordinate keeps that sample however
+large the origin is next to d: the rounding of doubles that
+size is allowed for, never more than a hundredth of a sample.
+The input streams one row of axis 1 at a time.
 
 ## Inputs
 

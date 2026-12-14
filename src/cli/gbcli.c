@@ -12,6 +12,7 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -556,8 +557,14 @@ int gbcli_device_select(const gb_args *a, gb_device *dev)
 
 /* tolerance for turning a coordinate into an index: a coordinate that
  * misses a sample by less than this fraction of a sampling interval
- * still selects it. */
-#define COORD_EPS 1e-9
+ * still selects it. (c - o) / d carries the rounding of doubles as
+ * large as c and o, about COORD_ULPS epsilons of the larger over |d|
+ * in samples, which passes COORD_EPS once that ratio passes about
+ * 1e6, late in a day of 250 Hz samples (issue #480); the tolerance is
+ * then that rounding, never more than COORD_TOL_MAX of a sample. */
+#define COORD_EPS     1e-9
+#define COORD_ULPS    4.0
+#define COORD_TOL_MAX 1e-2
 
 /* the sample index a coordinate bound names on an axis, rounded up
  * (a lower bound) or down (an upper one), saturated to int so that a
@@ -569,7 +576,7 @@ static int coord_index(const gb_args *a, const char *prog, int ax,
 {
     const char *tok = gbcli_str(a, key, "");
     double      c   = gbcli_float(a, key, 0.0);
-    double      t;
+    double      t, tol;
 
     if (in.d == 0.0) {
         fprintf(stderr, "%s: %s= on axis %d, whose d%d=0 gives no "
@@ -587,7 +594,10 @@ static int coord_index(const gb_args *a, const char *prog, int ax,
                 prog, key, tok, ax);
         return -1;
     }
-    t = up ? ceil(t - COORD_EPS) : floor(t + COORD_EPS);
+    tol = COORD_ULPS * DBL_EPSILON * fmax(fabs(c), fabs(in.o)) / fabs(in.d);
+    if (!(tol <= COORD_TOL_MAX)) tol = COORD_TOL_MAX;
+    if (tol < COORD_EPS)         tol = COORD_EPS;
+    t = up ? ceil(t - tol) : floor(t + tol);
     if (t >= 2147483647.0)       *idx = INT_MAX;
     else if (t <= -2147483648.0) *idx = INT_MIN;
     else                         *idx = (int)t;

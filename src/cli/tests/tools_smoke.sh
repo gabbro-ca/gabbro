@@ -854,6 +854,19 @@ check "window min1 far below the axis keeps it whole" "3" \
     "$("$GB"window min1=-1e308 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
 check "window still honours a coordinate window" "2" \
     "$("$GB"window min1=-0.5 max1=0 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+# a bound equal to a sample's coordinate keeps that sample at any
+# origin (issue #480): the last 80 ms of a 250 Hz day, where samples 5
+# and 10 lie on 86388.02 and 86388.04 and a tolerance of 1e-9 of a
+# sample was smaller than the rounding of a double near 86388.
+"$GB"spike n1=20 d1=0.004 o1=86388 > "$WORK/late.rsf"
+check "window keeps both samples on bounds late in a day" "n1=6 o1=86388.02" \
+    "$("$GB"window min1=86388.02 max1=86388.04 < "$WORK/late.rsf" | "$GB"in | sed -n 4p | grep -o 'n1=[0-9]*\|o1=[0-9.]*' | tr '\n' ' ' | sed 's/ $//')"
+check "window keeps the sample on max1 late in a day" "n1=11" \
+    "$("$GB"window max1=86388.04 < "$WORK/late.rsf" | "$GB"in | grep -o 'n1=[0-9]*')"
+check "window keeps the sample on min1 late in a day" "n1=15 o1=86388.02" \
+    "$("$GB"window min1=86388.02 < "$WORK/late.rsf" | "$GB"in | sed -n 4p | grep -o 'n1=[0-9]*\|o1=[0-9.]*' | tr '\n' ' ' | sed 's/ $//')"
+check "cut zeroes both samples on bounds late in a day" "3.7416575" \
+    "$("$GB"cut min1=86388.02 max1=86388.04 < "$WORK/late.rsf" | "$GB"attr want=norm)"
 # dd's narrowing saturates: past int it is the limit, nan is 0, and a
 # uchar clamps the same way.
 check "dd type=int saturates a value past int" \
