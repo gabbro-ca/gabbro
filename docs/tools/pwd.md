@@ -15,12 +15,15 @@ local dip, and the output is what the prediction misses: a clean
 local plane wave leaves nothing, and whatever cuts across the
 dips remains. The dip is a grid slope in time samples per trace,
 one p= for the whole panel or dip=, a file of the input's exact
-shape and axes; one of the two must be given and both at once is
-refused. The shift is a three-point Lagrange interpolator, exact
+shape and axes (n, d and o of every axis, the panels' too); one of
+the two must be given and both at once is refused. The shift is a three-point Lagrange interpolator, exact
 through quadratics, so a dipping ramp is destroyed exactly; its
 sweet range is about a sample per trace, and a much steeper dip
 aliases rather than erring loudly, as Fomel's construction it
-follows. The last trace of each panel has no right neighbour to
+follows. A slope past n1-1 samples per trace steps past the whole
+trace and reads nothing of it, so p= past that bound is refused,
+and so is a dip= holding such a slope or one that is not finite,
+named by sample and trace. The last trace of each panel has no right neighbour to
 predict and is written as zero. Axes beyond the second index
 panels. The whole input is held in memory, with the output and
 any dip= field beside it. Float or double data; run dd first for
@@ -39,8 +42,8 @@ both are float, as it always was.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan or inf is refused |
-| `dip=` | string, file in | none | a dip file: grid slope per sample, the input's exact shape and axes |
+| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan, inf, or a slope past n1-1 is refused |
+| `dip=` | string, file in | none | a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis) |
 
 ## Examples
 

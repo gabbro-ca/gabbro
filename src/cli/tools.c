@@ -1583,10 +1583,11 @@ static const gb_param params_dip[] = {
       "box and the slope's triangle", NULL, NULL },
     { "niter", "int",   "5", "Gauss-Newton passes", NULL, NULL },
     { "p0",    "float", "0",
-      "starting slope, in time samples per trace", NULL, NULL },
+      "starting slope, in time samples per trace; past n1-1 it is "
+      "refused", NULL, NULL },
     { "pmax",  "float", "2",
       "the estimate is clipped to |p| <= pmax, in time samples per "
-      "trace; must be positive", NULL, NULL },
+      "trace, and never past n1-1; must be positive", NULL, NULL },
 };
 static const char desc_dip[] =
     "The slope that pwd would need to destroy the data, estimated per\n"
@@ -1604,7 +1605,12 @@ static const char desc_dip[] =
     "by alternating between two nearby fields: on a noisy plane wave\n"
     "rect1=10 rect2=5 settles, and the default rect1=5 rect2=1\n"
     "alternates by up to about a sample per trace at a few samples.\n"
-    "With rect1=1 rect2=1 nothing is averaged. The output\n"
+    "With rect1=1 rect2=1 nothing is averaged. Each box sums its own\n"
+    "samples and no others, so a large amplitude elsewhere takes\n"
+    "nothing from a small box, and a residual that reads an input\n"
+    "sample that is not finite is left out of the boxes that hold it\n"
+    "(they step on their other samples, and one stderr line counts\n"
+    "such samples and names the first). The output\n"
     "is the input's shape, in grid slope, time samples per trace,\n"
     "which is what pwd and pwsmooth read; on a clean constant-dip\n"
     "ramp one pass gives the exact answer. The last trace of a panel\n"
@@ -1612,7 +1618,10 @@ static const char desc_dip[] =
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"
     "method; p0= is where to say what you know. A start outside\n"
-    "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
+    "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused,\n"
+    "and so is a p0= past n1-1 samples per trace, which steps past the\n"
+    "whole trace; the estimate is never clipped beyond n1-1, whatever\n"
+    "pmax= says.\n"
     "Axes beyond the\n"
     "second index panels. The whole input is held in memory, and the\n"
     "slope field beside it. Float or double data, and the output keeps\n"
@@ -5281,10 +5290,10 @@ static const gb_example examples_put[] = {
 static const gb_param params_pwd[] = {
     { "p",   "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL, NULL },
+      "trace; nan, inf, or a slope past n1-1 is refused", NULL, NULL },
     { "dip", "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL, "in" },
+      "and axes (n, d and o of every axis)", NULL, "in" },
 };
 static const char desc_pwd[] =
     "Each trace is predicted from its left neighbour shifted along the\n"
@@ -5292,12 +5301,15 @@ static const char desc_pwd[] =
     "local plane wave leaves nothing, and whatever cuts across the\n"
     "dips remains. The dip is a grid slope in time samples per trace,\n"
     "one p= for the whole panel or dip=, a file of the input's exact\n"
-    "shape and axes; one of the two must be given and both at once is\n"
-    "refused. The shift is a three-point Lagrange interpolator, exact\n"
+    "shape and axes (n, d and o of every axis, the panels' too); one of\n"
+    "the two must be given and both at once is refused. The shift is a three-point Lagrange interpolator, exact\n"
     "through quadratics, so a dipping ramp is destroyed exactly; its\n"
     "sweet range is about a sample per trace, and a much steeper dip\n"
     "aliases rather than erring loudly, as Fomel's construction it\n"
-    "follows. The last trace of each panel has no right neighbour to\n"
+    "follows. A slope past n1-1 samples per trace steps past the whole\n"
+    "trace and reads nothing of it, so p= past that bound is refused,\n"
+    "and so is a dip= holding such a slope or one that is not finite,\n"
+    "named by sample and trace. The last trace of each panel has no right neighbour to\n"
     "predict and is written as zero. Axes beyond the second index\n"
     "panels. The whole input is held in memory, with the output and\n"
     "any dip= field beside it. Float or double data; run dd first for\n"
@@ -5335,31 +5347,46 @@ static const gb_param params_pwsmooth[] = {
       "nothing and is refused", NULL, NULL },
     { "p",    "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace; nan or inf is refused", NULL, NULL },
+      "trace; nan, inf, or a slope past n1-1 is refused", NULL, NULL },
     { "dip",  "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
-      "and axes", NULL, "in" },
+      "and axes (n, d and o of every axis)", NULL, "in" },
 };
 static const char desc_pwsmooth[] =
     "Each sample is replaced by a triangle-weighted average of its\n"
-    "neighbours along the local plane: the walk follows the slope\n"
-    "field trace by trace, rect=r reaching r-1 traces to each side,\n"
-    "reading each visited trace at the walked position with the\n"
-    "three-point shift pwd uses. Structure is kept and what cuts\n"
-    "across it blurs. The slope grammar is pwd's: grid slope in time\n"
-    "samples per trace, one p= or a dip= file of the input's exact\n"
-    "shape and axes (dip as the tool of that name writes). At the\n"
-    "panel's sides the window clips and the weights renormalize, so a\n"
-    "constant stays constant; a plane wave at the given dip passes\n"
-    "through unchanged wherever the data is linear along the walk.\n"
-    "Each step from trace j to j+1 adds the slope of trace j at the\n"
-    "walked position, and the step back subtracts it, the same pairing\n"
-    "pwd destroys. Axes beyond the second index panels. The whole\n"
-    "input is held in memory, with the output and any dip= field\n"
+    "neighbours along the local plane: the walk follows the slope field\n"
+    "trace by trace, rect=r reaching r-1 traces to each side, reading\n"
+    "each visited trace at the walked position with a three-point\n"
+    "Lagrange shift, as pwd does. The two reads agree while |p| is\n"
+    "below half a sample per trace and differ above it: pwsmooth\n"
+    "centres its stencil on the sample nearest the walked position, so\n"
+    "it always interpolates by at most half a sample, where pwd keeps\n"
+    "its stencil on the output sample and extrapolates past it. Changed\n"
+    "2026-12-13 23:43 MST (issue #479, decided on the maintainer's\n"
+    "rules 2026-12-13): this page said the two reads were one.\n"
+    "Structure is kept and what cuts across it blurs. The slope grammar\n"
+    "is pwd's: grid slope in time samples per trace, one p= or a dip=\n"
+    "file of the input's exact shape and axes, n, d and o of every axis\n"
+    "(dip as the tool of that name writes). At the panel's sides the\n"
+    "window clips and the weights renormalize, and so at the first and\n"
+    "last samples: a read the walk takes past either end of a trace is\n"
+    "dropped and the weights renormalize, one rule at every edge, so a\n"
+    "constant stays constant and the output is never more than 1.25\n"
+    "times the largest input sample. Changed 2026-12-13 23:42 MST\n"
+    "(issue #476, decided on the maintainer's rules 2026-12-13): such a\n"
+    "read was extrapolated from the end samples. A plane wave at the\n"
+    "given dip passes through unchanged wherever the data is linear\n"
+    "along the walk. Each step from trace j to j+1 adds the slope of\n"
+    "trace j at the walked position, and the step back subtracts it,\n"
+    "the same pairing pwd destroys. A slope past n1-1 samples per trace\n"
+    "steps past the whole trace, so p= past that bound is refused, and\n"
+    "so is a dip= holding such a slope or one that is not finite, named\n"
+    "by sample and trace. Axes beyond the second index panels. The\n"
+    "whole input is held in memory, with the output and any dip= field\n"
     "beside it. Float or double data; run dd first for anything else.\n"
     "The output is double (native_double) when the input or dip= is\n"
-    "double, a float one promoted, and float when both are float, as\n"
-    "it always was.\n";
+    "double, a float one promoted, and float when both are float, as it\n"
+    "always was.\n";
 static const char *const usage_pwsmooth[] = {
     "" GB_CLI_PREFIX "pwsmooth dip=dip.rsf [rect=3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwsmooth p=0.5 rect=4 < in.rsf > out.rsf",

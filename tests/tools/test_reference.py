@@ -6568,6 +6568,81 @@ def pwd_ref(d, slope):
     return out
 
 
+## issue #477: dip= must have the input's every axis, panels
+## included: n3 and n4 swapped (the same 720 samples), another o3 and
+## d3, and the d2 of the old check, each refused in the one sentence;
+## the same axes, a trailing n5=1 written out among them, are taken
+def dip_axes_refusals(build, work, tool, *extra):
+    def ax(n, d=1.0, o=0.0):
+        return rsf.Axis(n, d, o, None, None)
+
+    base = [ax(20), ax(6), ax(3), ax(2)]
+    data = np.zeros((2, 3, 6, 20), dtype='=f4') + np.arange(20)
+    src  = work / f'{tool}_ax_in.rsf'
+    write_input(src, data, base)
+    cases = [('n3 and n4 swapped', [ax(20), ax(6), ax(2), ax(3)], 1),
+             ('o3=100 d3=5',       [ax(20), ax(6), ax(3, 5.0, 100.0), ax(2)],
+              1),
+             ('[control] d2=2',    [ax(20), ax(6, 2.0), ax(3), ax(2)], 1),
+             ('[control] the same axes, n5=1 written out',
+              base + [ax(1)], 0)]
+    for name, axes, refused in cases:
+        dsrc = work / f'{tool}_ax_dip.rsf'
+        write_input(dsrc, np.full([a.n for a in axes][::-1], 0.5,
+                                  dtype='=f4'), axes)
+        p = run(build, tool, *extra, f'dip={dsrc}', src,
+                out=work / f'{tool}_ax_out.rsf')
+        if refused:
+            check(f'{tool} refuses a dip= with {name}',
+                  p.returncode == 1 and p.stderr ==
+                  f"{tool}: dip= must have the input's exact shape and "
+                  'axes\n', f'exit {p.returncode} {p.stderr!r}')
+        else:
+            check(f'{tool} takes a dip= with {name}', p.returncode == 0,
+                  p.stderr)
+
+
+## issue #478: a slope past n1-1 samples per trace reads nothing of
+## the neighbour and overflowed to inf or nan with exit 0; it is
+## refused in one sentence, p= or a dip= sample (named by sample and
+## trace, a nan too), and a slope of exactly n1-1 gives finite samples
+def slope_bound_checks(build, work, tool, *extra):
+    rng  = np.random.default_rng(478)
+    axes = [rsf.Axis(20, 1.0, 0.0, None, None),
+            rsf.Axis(5, 1.0, 0.0, None, None)]
+    src  = work / f'{tool}_sb_in.rsf'
+    write_input(src, rng.standard_normal((5, 20)).astype('=f4'), axes)
+    out  = work / f'{tool}_sb_out.rsf'
+    tail = ' steps past the whole trace; |p| must be at most n1-1 = 19 ' \
+           'samples per trace\n'
+    for v, shown in (('1e20', '100000000000000000000'), ('-19.5', '-19.5'),
+                     ('-1e200', '-1' + '0' * 200)):
+        p = run(build, tool, *extra, f'p={v}', src, out=out)
+        check(f'{tool} refuses p={v}, past the whole trace',
+              p.returncode == 1 and p.stderr == f'{tool}: p={shown}' + tail,
+              f'exit {p.returncode} {p.stderr!r}')
+    for v in ('19', '-19'):
+        p = run(build, tool, *extra, f'p={v}', src, out=out)
+        ok = p.returncode == 0 and np.all(np.isfinite(read_output(out)))
+        check(f'{tool} p={v}, n1-1 itself, runs and writes finite samples',
+              ok, p.stderr)
+    for bad, said in ((1e10, '10000000000, past the whole trace; |p| must '
+                       'be at most n1-1 = 19 samples per trace'),
+                      (np.nan, 'nan; a slope must be finite')):
+        field = np.full((5, 20), 0.5, dtype='=f4')
+        field[3, 7] = bad
+        dsrc = work / f'{tool}_sb_dip.rsf'
+        write_input(dsrc, field, axes)
+        p = run(build, tool, *extra, f'dip={dsrc}', src, out=out)
+        num, rest = (said.split(', ', 1) if bad == bad
+                     else said.split('; ', 1))
+        sep = ', ' if bad == bad else '; '
+        check(f'{tool} refuses a dip= holding {num}',
+              p.returncode == 1 and p.stderr ==
+              f'{tool}: dip= holds {num} at sample 7 of trace 3{sep}{rest}\n',
+              f'exit {p.returncode} {p.stderr!r}')
+
+
 def test_pwd(build, work):
     rng = np.random.default_rng(20260925)
     n1, n2 = 30, 8
@@ -6591,6 +6666,9 @@ def test_pwd(build, work):
            .reshape(n2, n1)).astype('=f4')
     dsrc = work / 'pwd_dip.rsf'
     write_input(dsrc, dip, axes)
+    dip_axes_refusals(build, work, 'pwd')
+    slope_bound_checks(build, work, 'pwd')
+
     p = run(build, 'pwd', f'dip={dsrc}', src, out=out)
     check('pwd dip field runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
@@ -6919,6 +6997,77 @@ def test_dip(build, work):
             check('[control] dip on the noisy plane wave: passes 2 to 5 '
                   'move the median', mv > 0.1, f'moved {mv}')
 
+    ## issue #478: p0= past n1-1 samples per trace is refused in one
+    ## sentence (1e39 overflowed float to inf with exit 0); a pmax=
+    ## past it is no cap beyond it, and the field stays finite
+    bsrc = work / 'dip_bound_in.rsf'
+    write_input(bsrc, rng.standard_normal((5, 20)).astype('=f4'),
+                [rsf.Axis(20, 1.0, 0.0, None, None),
+                 rsf.Axis(5, 1.0, 0.0, None, None)])
+    p = run(build, 'dip', 'p0=1e39', 'pmax=1e39', bsrc,
+            out=work / 'dip_bound_out.rsf')
+    check('dip refuses p0=1e39, past the whole trace',
+          p.returncode == 1 and p.stderr ==
+          'dip: p0=1000000000000000000000000000000000000000 steps past '
+          'the whole trace; |p0| must be at most n1-1 = 19 samples per '
+          'trace\n', f'exit {p.returncode} {p.stderr!r}')
+    p = run(build, 'dip', 'p0=18.5', 'pmax=1e39', 'niter=40', 'rect1=2',
+            bsrc, out=work / 'dip_bound_out.rsf')
+    g = read_output(work / 'dip_bound_out.rsf') if p.returncode == 0 else None
+    check('dip pmax=1e39 from p0=18.5 runs, its field finite and within '
+          'n1-1 = 19',
+          g is not None and np.all(np.isfinite(g)) and
+          np.all(np.abs(g) <= 19.0), p.stderr)
+
+    ## issue #475: the box sums are local. one nan or inf sample is
+    ## left out of the boxes that hold it, said on one stderr line, and
+    ## one pass leaves every sample beyond its box and triangle as the
+    ## clean panel gives it (the prefix sums carried it into every later
+    ## box: a field of zeros or of nan); a plane wave whose first 40
+    ## samples are 1e8 times larger reads, from sample 100 on, what the
+    ## clean one does (the prefix sums cancelled it to 0)
+    t     = np.arange(200)
+    wave  = np.stack([np.sin(2 * np.pi * (t - 0.5 * j) / 25)
+                      for j in range(30)]).astype('=f4')
+    wax   = [rsf.Axis(200, 1.0, 0.0, None, None),
+             rsf.Axis(30, 1.0, 0.0, None, None)]
+    wsrc  = work / 'dip_wave.rsf'
+    write_input(wsrc, wave, wax)
+    clean = est(wsrc, 'rect1=5', 'rect2=2', 'niter=1')
+    far   = np.ones(wave.shape, bool)
+    far[:6, :30] = False
+    for bad, said in ((np.nan, 'nan'), (np.inf, 'inf')):
+        e = wave.copy()
+        e[2, 10] = bad
+        bsrc = work / f'dip_wave_{said}.rsf'
+        write_input(bsrc, e, wax)
+        out = work / f'dip_wave_{said}_out.rsf'
+        p   = run(build, 'dip', 'rect1=5', 'rect2=2', 'niter=1', bsrc,
+                  out=out)
+        check(f'dip says once that one {said} sample is left out',
+              p.returncode == 0 and p.stderr ==
+              'dip: 1 input sample is not finite, at sample 10 of trace '
+              '2; the residuals that read it are left out of the '
+              'update\n', f'exit {p.returncode} {p.stderr!r}')
+        if p.returncode == 0 and clean is not None:
+            g = read_output(out)
+            check(f'dip with one {said} sample: finite, and one pass '
+                  'leaves every sample beyond its reach as the clean run',
+                  np.all(np.isfinite(g)) and
+                  np.array_equal(g[far], clean[far]),
+                  f'{int(np.sum(g[far] != clean[far]))} differ')
+    loud = wave.copy()
+    loud[:, :40] *= 1e8
+    lsrc = work / 'dip_wave_loud.rsf'
+    write_input(lsrc, loud, wax)
+    g = est(lsrc, 'rect1=10', 'rect2=5')
+    c = est(wsrc, 'rect1=10', 'rect2=5')
+    if g is not None and c is not None:
+        check('dip beside samples 1e8 times larger reads the clean '
+              'field from sample 100 on, within 1e-3',
+              np.max(np.abs(g[:, 100:] - c[:, 100:])) <= 1e-3,
+              f'max diff {np.max(np.abs(g[:, 100:] - c[:, 100:]))}')
+
     ## the manual's ramp: one pass gives the exact answer, and more
     ## passes keep it
     ramp = np.array([[i - 0.5 * j for i in range(4)] for j in range(3)],
@@ -6936,7 +7085,8 @@ def test_dip(build, work):
 ## ---- pwsmooth ------------------------------------------------------
 ## the dip-following triangle against a numpy rendition of the same
 ## walk, the ramp identity, and the p=0 reduction to a plain
-## cross-trace triangle.
+## cross-trace triangle. a read the walk takes past the first or last
+## sample is dropped and the weights renormalize (issue #476).
 
 def pwsmooth_ref(d, slope, rect):
     n2, n1 = d.shape
@@ -6968,16 +7118,18 @@ def pwsmooth_ref(d, slope, rect):
                 break
             wm = (rect - m) / (rect * rect)
             q = q + slope_at(j + m - 1, q)
-            acc += wm * read3(d[j + m].astype('=f8'), q)
-            ws += wm
+            on = (q >= 0) & (q <= n1 - 1)
+            acc += np.where(on, wm * read3(d[j + m].astype('=f8'), q), 0.0)
+            ws += np.where(on, wm, 0.0)
         q = i.astype('=f8')
         for m in range(1, rect):
             if j - m < 0:
                 break
             wm = (rect - m) / (rect * rect)
             q = q - slope_at(j - m, q)
-            acc += wm * read3(d[j - m].astype('=f8'), q)
-            ws += wm
+            on = (q >= 0) & (q <= n1 - 1)
+            acc += np.where(on, wm * read3(d[j - m].astype('=f8'), q), 0.0)
+            ws += np.where(on, wm, 0.0)
         out[j] = acc / ws
     return out
 
@@ -7014,6 +7166,9 @@ def test_pwsmooth(build, work):
         check(f'pwsmooth {args[0].split("=")[0]}= matches numpy', ok,
               detail)
 
+    dip_axes_refusals(build, work, 'pwsmooth', 'rect=2')
+    slope_bound_checks(build, work, 'pwsmooth', 'rect=2')
+
     ## p=0 reduces to a plain triangle across traces.
     p = run(build, 'pwsmooth', 'p=0', 'rect=3', src, out=out)
     check('pwsmooth p=0 runs', p.returncode == 0, p.stderr)
@@ -7032,6 +7187,60 @@ def test_pwsmooth(build, work):
             ref[j] = acc / ws
         check('pwsmooth p=0 is the cross-trace triangle',
               np.allclose(got, ref, rtol=1e-5, atol=1e-6))
+
+    ## issue #476: on white noise the output is a weighted average of
+    ## reads by the three-point shift (gain at most 1.25), edges
+    ## included: the walk off the first and last samples extrapolated
+    ## the stencil to 8 times the largest input sample
+    nz   = np.random.default_rng(476).standard_normal((40, 100)) \
+           .astype('=f4')
+    nsrc = work / 'pws_noise.rsf'
+    write_input(nsrc, nz, [rsf.Axis(100, 1.0, 0.0, None, None),
+                           rsf.Axis(40, 1.0, 0.0, None, None)])
+    for args in (['p=1', 'rect=10'], ['p=2', 'rect=10'],
+                 ['p=0.75', 'rect=5']):
+        p = run(build, 'pwsmooth', *args, nsrc, out=out)
+        if p.returncode != 0:
+            check(f'pwsmooth {" ".join(args)} runs on noise', False,
+                  p.stderr)
+            continue
+        g = read_output(out)
+        check(f'pwsmooth {" ".join(args)} on noise stays within 1.25 '
+              'of the largest input sample, edges included',
+              np.max(np.abs(g)) <= 1.25 * np.max(np.abs(nz)),
+              f'max |out| {np.max(np.abs(g))}, max |in| '
+              f'{np.max(np.abs(nz))}')
+        ref = pwsmooth_ref(nz, np.float64(args[0].split('=')[1]),
+                           int(args[1].split('=')[1]))
+        check(f'pwsmooth {" ".join(args)} on noise matches numpy',
+              np.allclose(g, ref, rtol=1e-5, atol=1e-5),
+              f'max diff {np.max(np.abs(g - ref))}')
+
+    ## issue #479, as the page says: pwsmooth's read of a trace is
+    ## pwd's while |p| is below half a sample per trace, and differs
+    ## above it. two
+    ## double traces and rect=2: pwsmooth's trace 1 is (2 d1 + R) / 3
+    ## with R its read of trace 0, and pwd's prediction is d1 - res0
+    two  = np.random.default_rng(479).standard_normal((2, 60))
+    tsrc = work / 'pws_two.rsf'
+    write_double(tsrc, two, [rsf.Axis(60, 1.0, 0.0, None, None),
+                             rsf.Axis(2, 1.0, 0.0, None, None)])
+    for pv, same in (('0.3', True), ('-0.45', True), ('0.8', False),
+                     ('-1.5', False)):
+        p1 = run(build, 'pwd', f'p={pv}', tsrc, out=work / 'pws_two_r.rsf')
+        p2 = run(build, 'pwsmooth', f'p={pv}', 'rect=2', tsrc,
+                 out=work / 'pws_two_s.rsf')
+        if p1.returncode != 0 or p2.returncode != 0:
+            check(f'pwd and pwsmooth p={pv} run on two traces', False,
+                  p1.stderr + p2.stderr)
+            continue
+        rr  = read_output(work / 'pws_two_r.rsf')
+        ss  = read_output(work / 'pws_two_s.rsf')
+        gap = np.max(np.abs((3 * ss[1] - 2 * two[1])[4:-4]
+                            - (two[1] - rr[0])[4:-4]))
+        check(f'pwsmooth reads trace 0 at p={pv} '
+              f'{"as pwd does" if same else "otherwise than pwd"}',
+              gap <= 1e-12 if same else gap > 1e-3, f'largest gap {gap}')
 
     ## the ramp at its own dip is invariant, edges included.
     ramp = np.stack([np.arange(n1) - 0.5 * j for j in range(n2)])         .astype('=f4')

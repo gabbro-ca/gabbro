@@ -25,7 +25,12 @@ noisy data a larger box settles too, while a small one can end
 by alternating between two nearby fields: on a noisy plane wave
 rect1=10 rect2=5 settles, and the default rect1=5 rect2=1
 alternates by up to about a sample per trace at a few samples.
-With rect1=1 rect2=1 nothing is averaged. The output
+With rect1=1 rect2=1 nothing is averaged. Each box sums its own
+samples and no others, so a large amplitude elsewhere takes
+nothing from a small box, and a residual that reads an input
+sample that is not finite is left out of the boxes that hold it
+(they step on their other samples, and one stderr line counts
+such samples and names the first). The output
 is the input's shape, in grid slope, time samples per trace,
 which is what pwd and pwsmooth read; on a clean constant-dip
 ramp one pass gives the exact answer. The last trace of a panel
@@ -33,7 +38,10 @@ has no residual of its own and carries its neighbour's slope.
 The start must lie within about a sample per trace of the truth
 for the linearization to pull the right way, as with any local
 method; p0= is where to say what you know. A start outside
-|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.
+|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused,
+and so is a p0= past n1-1 samples per trace, which steps past the
+whole trace; the estimate is never clipped beyond n1-1, whatever
+pmax= says.
 Axes beyond the
 second index panels. The whole input is held in memory, and the
 slope field beside it. Float or double data, and the output keeps
@@ -54,8 +62,8 @@ as float, as it always has. Run dd first for anything else.
 | `rect1=` | int | 5 | smoothing half-width plus one on the time axis, of the update's box and the slope's triangle |
 | `rect2=` | int | 1 | smoothing half-width plus one across traces, of the update's box and the slope's triangle |
 | `niter=` | int | 5 | Gauss-Newton passes |
-| `p0=` | float | 0 | starting slope, in time samples per trace |
-| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace; must be positive |
+| `p0=` | float | 0 | starting slope, in time samples per trace; past n1-1 it is refused |
+| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace, and never past n1-1; must be positive |
 
 ## Examples
 

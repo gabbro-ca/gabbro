@@ -58,6 +58,66 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* refuse a slope that steps past the whole trace, |p| > n1-1: no
+ * read of the neighbour stays on it, and the weights grow as its
+ * square until the output overflows (issue #478). */
+static int need_readable(const char *key, double v, int n1)
+{
+    char b[GB_NUM_MAX];
+
+    if (fabs(v) <= (double)(n1 - 1)) return 0;
+    fprintf(stderr, "pwsmooth: %s=%s steps past the whole trace; |%s| must "
+            "be at most n1-1 = %d samples per trace\n", key, num(b, v),
+            key, n1 - 1);
+    return 1;
+}
+
+/* the same bound on every sample of a dip= field, and a slope that
+ * is not finite: the first offender is named by sample and trace. */
+static int need_readable_field(const float *f, const double *d,
+                               int64_t total, int n1)
+{
+    char    b[GB_NUM_MAX];
+    int64_t k;
+
+    for (k = 0; k < total; k++) {
+        double v = d != NULL ? d[k] : (double)f[k];
+
+        if (fabs(v) <= (double)(n1 - 1)) continue;
+        if (isfinite(v))
+            fprintf(stderr, "pwsmooth: dip= holds %s at sample %lld of trace "
+                    "%lld, past the whole trace; |p| must be at most "
+                    "n1-1 = %d samples per trace\n", num(b, v),
+                    (long long)(k % n1), (long long)(k / n1), n1 - 1);
+        else
+            fprintf(stderr, "pwsmooth: dip= holds %s at sample %lld of trace "
+                    "%lld; a slope must be finite\n", num(b, v),
+                    (long long)(k % n1), (long long)(k / n1));
+        return 1;
+    }
+    return 0;
+}
+
+/* whether two files have the same axes, n, d and o alike on every
+ * one: an axis past a file's last is read as n=1 d=1 o=0, so a
+ * trailing axis of one sample written out matches its absence. */
+static int same_axes(const gb_file *a, const gb_file *b)
+{
+    int na = gb_ndim(a);
+    int nb = gb_ndim(b);
+    int i;
+
+    for (i = 1; i <= (na > nb ? na : nb); i++) {
+        gb_axis x = gb_axis_get(a, i);
+        gb_axis y = gb_axis_get(b, i);
+
+        if (i > na) { x.n = 1; x.d = 1.0; x.o = 0.0; }
+        if (i > nb) { y.n = 1; y.d = 1.0; y.o = 0.0; }
+        if (x.n != y.n || x.d != y.d || x.o != y.o) return 0;
+    }
+    return 1;
+}
+
 /* sample k of a buffer held as float (f) or as double (d), the other
  * NULL: a float widens exactly. */
 static double val(const float *f, const double *d, int64_t k)
@@ -82,6 +142,15 @@ static double read3(const float *xf, const double *xd, int64_t tr, int n1,
     w2 = 0.5 * u * (u + 1.0);
     return w0 * val(xf, xd, tr + c - 1) + w1 * val(xf, xd, tr + c)
          + w2 * val(xf, xd, tr + c + 1);
+}
+
+/* whether the walked position q lies on the trace, between its first
+ * and last samples: a read past either end would extrapolate the
+ * stencil, so it is dropped and the weights renormalize, as at the
+ * panel's sides (issue #476). nan is off it. */
+static int on_trace(double q, int n1)
+{
+    return q >= 0.0 && q <= (double)(n1 - 1);
 }
 
 /* the slope of trace j at fractional position q, linearly
@@ -198,6 +267,10 @@ int gb_tool_pwsmooth(int argc, char **argv)
                       "between");
         goto done;
     }
+    if (have_p && need_readable("p", pconst, n1)) {
+        rc = 1;
+        goto done;
+    }
 
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(double)) {
@@ -235,13 +308,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
     }
 
     if (have_dip) {
-        gb_axis dax1, dax2;
-
-        dax1 = gb_axis_get(df, 1);
-        dax2 = gb_axis_get(df, 2);
-        if (gb_size(df) != total || dax1.n != n1 || dax2.n != n2 ||
-            dax1.d != ax1.d || dax1.o != ax1.o ||
-            dax2.d != ax2.d || dax2.o != ax2.o) {
+        if (gb_size(df) != total || !same_axes(in, df)) {
             rc = fail_msg("dip= must have the input's exact shape "
                           "and axes");
             goto done;
@@ -257,6 +324,10 @@ int gb_tool_pwsmooth(int argc, char **argv)
         if (got < (ssize_t)total) {
             rc = got < 0 ? gbcli_fail("pwsmooth", &e)
                          : fail_msg("the dip file ended early");
+            goto done;
+        }
+        if (need_readable_field(dip, ddip, total, n1)) {
+            rc = 1;
             goto done;
         }
     }
@@ -297,6 +368,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
                 for (i = 0; i < n1; i++) {
                     q[i] += slope_at(sf, sd, pconst, n1,
                                      (int64_t)(j + m - 1) * n1, q[i]);
+                    if (!on_trace(q[i], n1)) continue;
                     acc[i]  += wm * read3(pf, pd, (int64_t)(j + m) * n1,
                                           n1, q[i]);
                     wsum[i] += wm;
@@ -313,6 +385,7 @@ int gb_tool_pwsmooth(int argc, char **argv)
                 for (i = 0; i < n1; i++) {
                     q[i] -= slope_at(sf, sd, pconst, n1,
                                      (int64_t)(j - m) * n1, q[i]);
+                    if (!on_trace(q[i], n1)) continue;
                     acc[i]  += wm * read3(pf, pd, (int64_t)(j - m) * n1,
                                           n1, q[i]);
                     wsum[i] += wm;
