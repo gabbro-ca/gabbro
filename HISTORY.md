@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5b952b94` (2026-12-14) nmo: one line on stderr counts the input times of the folded corner it writes twice when a velocity rises from zero time, in the form of the band line (part of #489)
 - `7f5628b5` (2026-12-14) pwsmooth: a constant p= plans its moves once for the run and applies them to four traces at once, the output the same to the bit (part of #489)
 - `d7398376` (2026-12-14) stalta, convert: one trace, one trigger and a drift of one sample read in the singular (part of #489)
 - `3a358d52` (2026-12-14) hypoloc: the summary line counts the events held on the face of a column with no ground, in ddreloc's words (part of #489)
