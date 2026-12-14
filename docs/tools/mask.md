@@ -13,9 +13,13 @@ gbmask max=0.5 < in.rsf > out.rsf
 The output is int data, one per element inside the bounds
 and zero per element outside; at least one bound must be
 given. Float or double data; run dd first for anything else.
-Each value is compared in double with the bounds, so a double
-input is masked at its own precision. The input streams block
-by block; nothing is held whole.
+A bound is compared in the input's own type: on float data it
+is rounded to float first, so max=0.1 keeps a sample written
+as 0.1, and double data is masked at its own precision.
+Changed 2026-12-13 23:47 MST (issue #485, decided on the
+maintainer's rules 2026-12-13): a float sample equal to a
+bound with no exact binary form was left outside. The input
+streams block by block; nothing is held whole.
 
 ## Inputs
 

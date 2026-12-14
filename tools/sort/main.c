@@ -21,17 +21,26 @@
 #include "gbutil.h"
 #include "tools.h"
 
+/* the comparators put every nan after every number in either order
+ * (issue #482): a comparison with a nan is false both ways, which
+ * gave qsort no order at all and left the numbers out of order. on
+ * numbers they answer as (x > y) - (x < y) always did. */
 static int cmp_asc(const void *pa, const void *pb)
 {
     float x = *(const float *)pa;
     float y = *(const float *)pb;
 
+    if (x != x || y != y) return (x != x) - (y != y);
     return (x > y) - (x < y);
 }
 
 static int cmp_desc(const void *pa, const void *pb)
 {
-    return cmp_asc(pb, pa);
+    float x = *(const float *)pa;
+    float y = *(const float *)pb;
+
+    if (x != x || y != y) return (x != x) - (y != y);
+    return (y > x) - (y < x);
 }
 
 static int cmp_asc_d(const void *pa, const void *pb)
@@ -39,12 +48,17 @@ static int cmp_asc_d(const void *pa, const void *pb)
     double x = *(const double *)pa;
     double y = *(const double *)pb;
 
+    if (x != x || y != y) return (x != x) - (y != y);
     return (x > y) - (x < y);
 }
 
 static int cmp_desc_d(const void *pa, const void *pb)
 {
-    return cmp_asc_d(pb, pa);
+    double x = *(const double *)pa;
+    double y = *(const double *)pb;
+
+    if (x != x || y != y) return (x != x) - (y != y);
+    return (y > x) - (y < x);
 }
 
 int gb_tool_sort(int argc, char **argv)

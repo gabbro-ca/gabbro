@@ -3172,6 +3172,36 @@ def test_structure2(build, work):
               got.dtype == np.float64 and np.array_equal(got, ref),
               'order differs')
 
+    ## a nan goes last in either order, the numbers in order before it
+    ## (issue #482): float vectors holding nans at random places, in
+    ## float32 and float64, against numpy's sort of the numbers.
+    rng = np.random.default_rng(20261213)
+    srcn = work / 's2_nan.rsf'
+    for args in ([], ['order=asc'], ['absolute=n'],
+                 ['order=asc', 'absolute=n']):
+        bad = []
+        for trial in range(20):
+            x = rng.standard_normal(rng.integers(2, 40))
+            x[rng.random(x.size) < 0.3] = np.nan
+            dt = '=f8' if trial % 2 else '=f4'
+            (write_double if dt == '=f8' else write_input)(
+                srcn, x.astype(dt), [rsf.Axis(x.size, 1.0, 0.0, None, None)])
+            p = run(build, 'sort', *args, srcn, out=out)
+            if p.returncode != 0:
+                bad.append(f'trial {trial}: {p.stderr.strip()}')
+                continue
+            v = np.abs(x.astype(dt)) if 'absolute=n' not in args \
+                else x.astype(dt)
+            num = np.sort(v[~np.isnan(v)])
+            if 'order=asc' not in args:
+                num = num[::-1]
+            ref = np.concatenate([num, v[np.isnan(v)]])
+            if not np.array_equal(read_output(out).ravel(), ref,
+                                  equal_nan=True):
+                bad.append(f'trial {trial}')
+        check(f'sort {" ".join(args) or "desc"} puts every nan last and '
+              'the numbers in order', not bad, '; '.join(bad[:3]))
+
 
 ## ---- noise ---------------------------------------------------------
 ## an rng cannot match a second implementation value for value, so

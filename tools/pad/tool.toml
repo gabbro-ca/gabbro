@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -20,8 +20,10 @@ usage = [
 
 description = """
 Padding never removes anything: an n#out smaller than what
-the axis holds is refused, before the output exists. The input
-streams one row of axis 1 at a time.
+the axis holds is refused, before the output exists. On a
+header table, the names key1=, key2=, ... follow their rows
+when beg1 moves them, and a padded row is unnamed (issue
+#483). The input streams one row of axis 1 at a time.
 """
 
 [[input]]

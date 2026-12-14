@@ -11,7 +11,9 @@ gbreverse which=3 < in.rsf > out.rsf
 ```
 
 With opt=y a flipped axis keeps its coordinates: d becomes
--d and o moves to the far end. The input is held in memory.
+-d and o moves to the far end. On a header table, the names
+key1=, key2=, ... follow their rows when axis 1 is flipped,
+whatever opt= says (issue #483). The input is held in memory.
 
 ## Inputs
 
@@ -24,7 +26,7 @@ With opt=y a flipped axis keeps its coordinates: d becomes
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `which=` | int | 1 | bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is both, and so on |
-| `opt=` | bool | true | rewrite d and o so the coordinates follow the flip; opt=n leaves the header alone |
+| `opt=` | bool | true | rewrite d and o so the coordinates follow the flip; opt=n leaves d and o alone |
 
 ## Examples
 

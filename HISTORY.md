@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b026e633` (2026-12-14) interleave: row names that would repeat along axis 1 are dropped with one line, since a row is picked by its name (issue #483)
 - `6facc9c3` (2026-12-14) specfem2d: a Settings.factor given as a flag, python's or numpy's True or False, is refused in one sentence naming it, before any file is written (after issue #467)
 - `e0660bf1` (2026-12-14) specfem3d: a template file of write_deck that cannot be read is refused in one sentence naming it, before any file is written, as the survey mode does (issue #466)
 - `a10d384a` (2026-12-14) specfem2d: a value of Settings.par that reads as a number not finite, the text nan, inf or -inf in any case among them, is refused naming the key, as a float NaN is (issue #461)
@@ -138,6 +139,12 @@ Newest entries appear at the top of each section.
 - `db36c364` (2026-12-14) specs: the follow-up notes state the suite's drift file as 5.8 samples and name eventsout= among E1's identical outputs (issue #403, issue #452)
 - `04784b8d` (2026-12-14) ddreloc: the summary line counts the events held on the face of a column with no ground, as it counts those held on a face of the grid (issue #470)
 - `a411f845` (2026-12-14) tests: the tutorial runner takes a tool folder out of its copy only when every file in it is one the page writes, and runs tutorial 4 again with runsum committed (issue #313)
+- `77c7baf9` (2026-12-13) reverse, rotate, pad, interleave: a header table's row names move with their rows; spray axis=1 drops them with one line (closes #483)
+- `bc258ba5` (2026-12-13) mask: a bound is compared in the input's own type, so a float sample on max=0.1 is inside (closes #485)
+- `398641ed` (2026-12-13) sort: a nan goes last in either order and the numbers keep their order (closes #482)
+- `8dda6526` (2026-12-13) interleave: the axis that grows comes from the inputs' common shape, whatever their order (closes #481)
+- `74036bda` (2026-12-13) window, cut: an explicit f or n wins over min or max whatever the sign of d (closes #484)
+- `cd18d683` (2026-12-13) window, cut: a bound equal to a sample's coordinate keeps that sample at any origin (closes #480)
 - `261df53c` (2026-12-13) specfem2d: a Settings.factor of zero is written as zero, with one warning line that the source then has zero amplitude, not replaced by the default (issue #467)
 - `46c50412` (2026-12-13) specfem3d: the deck's templates are patched before any file is written, so a template missing a key is refused with the folder as it was (closes #466)
 - `d98b35b6` (2026-12-13) specfem2d: a Settings.factor that is not finite is refused in one sentence naming it, before any file is written (closes #467)

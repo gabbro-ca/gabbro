@@ -363,7 +363,7 @@
    "name": "cut",
    "binary": "gbcut",
    "summary": "Zero a portion of a hypercube.",
-   "description": "The complement of window: the same selection, erased in\nplace of extracted, the shape and header untouched. An\nelement is zeroed only where every axis selects it.\nFloat or double data, and the output keeps the input's type;\nrun dd first for anything else. A bound that\nis not a number, or on an axis whose d is 0, is refused. The\ninput streams one row of axis 1 at a time.\n",
+   "description": "The complement of window: the same selection, erased in\nplace of extracted, the shape and header untouched. An\nexplicit f or n wins over min or max as there, whatever the\nsign of d (issue #484). An element is zeroed only where every\naxis selects it.\nFloat or double data, and the output keeps the input's type;\nrun dd first for anything else. A bound that\nis not a number, or on an axis whose d is 0, is refused. The\ninput streams one row of axis 1 at a time.\n",
    "params": [
     {
      "name": "n1",
@@ -1838,7 +1838,7 @@
    "name": "interleave",
    "binary": "gbinterleave",
    "summary": "Merge files plane by plane along an axis.",
-   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... The standard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs, and a file\n-i (input=) names is read first, before them. The inputs\nstream one plane at a time; nothing is held whole.\n",
+   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... An axis past an input's last n<i> counts as length 1,\nand the axis that grows is taken from the first input that\ndeclares it, so the order of the inputs does not change the\noutput's shape (issue #481). Along axis 1 the names key1=,\nkey2=, ... of a header table alternate as the rows do, each\nrow keeping the name its input gave it, while they stay\nunique: rows are picked by name, so where two rows would\nshare one (tables that share names) the names are dropped\nand one line on stderr says so (issue #483). The\nstandard input joins only where a '-' names it:\nwithout one, a pipe or a file on the standard input is not\nread, and one line on stderr says so. The output is the\nstandard output or -o; positionals are all inputs, and a file\n-i (input=) names is read first, before them. The inputs\nstream one plane at a time; nothing is held whole.\n",
    "params": [
     {
      "name": "axis",
@@ -2202,7 +2202,7 @@
    "name": "mask",
    "binary": "gbmask",
    "summary": "One where a value is inside the bounds, zero outside.",
-   "description": "The output is int data, one per element inside the bounds\nand zero per element outside; at least one bound must be\ngiven. Float or double data; run dd first for anything else.\nEach value is compared in double with the bounds, so a double\ninput is masked at its own precision. The input streams block\nby block; nothing is held whole.\n",
+   "description": "The output is int data, one per element inside the bounds\nand zero per element outside; at least one bound must be\ngiven. Float or double data; run dd first for anything else.\nA bound is compared in the input's own type: on float data it\nis rounded to float first, so max=0.1 keeps a sample written\nas 0.1, and double data is masked at its own precision.\nChanged 2026-12-13 23:47 MST (issue #485, decided on the\nmaintainer's rules 2026-12-13): a float sample equal to a\nbound with no exact binary form was left outside. The input\nstreams block by block; nothing is held whole.\n",
    "params": [
     {
      "name": "min",
@@ -2718,7 +2718,7 @@
    "name": "pad",
    "binary": "gbpad",
    "summary": "Pad a hypercube with zeros.",
-   "description": "Padding never removes anything: an n#out smaller than what\nthe axis holds is refused, before the output exists. The input\nstreams one row of axis 1 at a time.\n",
+   "description": "Padding never removes anything: an n#out smaller than what\nthe axis holds is refused, before the output exists. On a\nheader table, the names key1=, key2=, ... follow their rows\nwhen beg1 moves them, and a padded row is unnamed (issue\n#483). The input streams one row of axis 1 at a time.\n",
    "params": [
     {
      "name": "beg1",
@@ -3759,7 +3759,7 @@
    "name": "reverse",
    "binary": "gbreverse",
    "summary": "Reverse one or more axes.",
-   "description": "With opt=y a flipped axis keeps its coordinates: d becomes\n-d and o moves to the far end. The input is held in memory.\n",
+   "description": "With opt=y a flipped axis keeps its coordinates: d becomes\n-d and o moves to the far end. On a header table, the names\nkey1=, key2=, ... follow their rows when axis 1 is flipped,\nwhatever opt= says (issue #483). The input is held in memory.\n",
    "params": [
     {
      "name": "which",
@@ -3776,7 +3776,7 @@
    "name": "rotate",
    "binary": "gbrotate",
    "summary": "Rotate axes cyclically.",
-   "description": "What falls off one end comes back on the other. The header\ndoes not change. Works on any element type; the input is\nheld in memory.\n",
+   "description": "What falls off one end comes back on the other. The axes\nand the other keys do not change; on a header table, the names\nkey1=, key2=, ... follow their rows when axis 1 rotates.\nChanged 2026-12-13 23:52 MST (issue #483, decided on the\nmaintainer's rules 2026-12-13): the names stayed in place, so\na later window rows= returned another row. Works on any\nelement type; the input is held in memory.\n",
    "params": [
     {
      "name": "rot1",
@@ -3949,7 +3949,7 @@
    "name": "sort",
    "binary": "gbsort",
    "summary": "Sort the values of a file.",
-   "description": "The whole file sorts as one sequence and refills the same\nshape, which is what picking a threshold or a quantile\nwants. Float or double data, and the output keeps the input's\ntype; run dd first for anything else. The whole input is held\nin memory.\n",
+   "description": "The whole file sorts as one sequence and refills the same\nshape, which is what picking a threshold or a quantile\nwants. A NaN goes last in either order, after every number,\nwith absolute= or without (issue #482). Float or double data,\nand the output keeps the input's\ntype; run dd first for anything else. The whole input is held\nin memory.\n",
    "params": [
     {
      "name": "order",
@@ -4199,7 +4199,7 @@
    "name": "spray",
    "binary": "gbspray",
    "summary": "Replicate data along a new axis.",
-   "description": "Every value is copied n times along the new axis. The axes\nfrom axis= up move up by one, and epoch<i>, coord<i>, and the\naxis coord_<name>_axis names move with them. Works on\nany element type; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
+   "description": "Every value is copied n times along the new axis. The axes\nfrom axis= up move up by one, and epoch<i>, coord<i>, and the\naxis coord_<name>_axis names move with them. Along axis 1\nthe rows of a header table move to axis 2, each repeated n\ntimes, so their names key1=, key2=, ... are dropped, and one\nline on stderr says so (issue #483). Works on any element\ntype; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
    "params": [
     {
      "name": "axis",
@@ -4843,7 +4843,7 @@
    "name": "window",
    "binary": "gbwindow",
    "summary": "Keep a portion of a hypercube.",
-   "description": "Each output axis starts at o+f*d and is sampled at j*d.\nAn explicit f or n wins over min or max. A window that\nselects nothing, or reaches outside the input, is refused\nbefore the output exists. On a header table, rows= keeps\naxis-1 rows by the names key1=, key2=, ... give them, in\nthe order listed, renamed key1..keym in the output; it\nreplaces f1, j1, n1, min1, and max1. A window of axis 1 by\nthose renames the rows kept the same way. Where squeeze moves a\nsingle kept row behind the other axes, no key1..keym is written.\nWhere squeeze moves an axis, epoch<i>, coord<i>, and the axis\ncoord_<name>_axis names move with it. Other keys are kept as\nthey were. A min or max on an axis whose\nd is 0, or one that is not a number, is refused too. The input\nstreams one row of axis 1 at a time.\n",
+   "description": "Each output axis starts at o+f*d and is sampled at j*d.\nAn explicit f or n wins over min or max, whatever the sign of\nd: with f given min is not read, and with n given max is not\nread. On an axis with d < 0, as reverse writes it, max sets the\nstart and min the end, so an explicit f or n leaves both\nunread there. Changed 2026-12-13 23:39 MST (issue #484, decided\non the maintainer's rules 2026-12-13): on d < 0, min still cut\nthe end after an explicit f, and max still moved the start\nunder an explicit n. A window that\nselects nothing, or reaches outside the input, is refused\nbefore the output exists. On a header table, rows= keeps\naxis-1 rows by the names key1=, key2=, ... give them, in\nthe order listed, renamed key1..keym in the output; it\nreplaces f1, j1, n1, min1, and max1. A window of axis 1 by\nthose renames the rows kept the same way. Where squeeze moves a\nsingle kept row behind the other axes, no key1..keym is written.\nWhere squeeze moves an axis, epoch<i>, coord<i>, and the axis\ncoord_<name>_axis names move with it. Other keys are kept as\nthey were. A min or max on an axis whose\nd is 0, or one that is not a number, is refused too. A min or\nmax equal to a sample's coordinate keeps that sample however\nlarge the origin is next to d: the rounding of doubles that\nsize is allowed for, never more than a hundredth of a sample.\nThe input streams one row of axis 1 at a time.\n",
    "params": [
     {
      "name": "n1",

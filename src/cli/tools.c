@@ -897,7 +897,9 @@ static const gb_param params_cut[] = {
 static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
     "place of extracted, the shape and header untouched. An\n"
-    "element is zeroed only where every axis selects it.\n"
+    "explicit f or n wins over min or max as there, whatever the\n"
+    "sign of d (issue #484). An element is zeroed only where every\n"
+    "axis selects it.\n"
     "Float or double data, and the output keeps the input's type;\n"
     "run dd first for anything else. A bound that\n"
     "is not a number, or on an axis whose d is 0, is refused. The\n"
@@ -3276,7 +3278,16 @@ static const gb_param params_interleave[] = {
 static const char desc_interleave[] =
     "Every input must share one shape and one format; the axis\n"
     "grows by the input count, its planes alternating a1 b1 a2\n"
-    "b2 ... The standard input joins only where a '-' names it:\n"
+    "b2 ... An axis past an input's last n<i> counts as length 1,\n"
+    "and the axis that grows is taken from the first input that\n"
+    "declares it, so the order of the inputs does not change the\n"
+    "output's shape (issue #481). Along axis 1 the names key1=,\n"
+    "key2=, ... of a header table alternate as the rows do, each\n"
+    "row keeping the name its input gave it, while they stay\n"
+    "unique: rows are picked by name, so where two rows would\n"
+    "share one (tables that share names) the names are dropped\n"
+    "and one line on stderr says so (issue #483). The\n"
+    "standard input joins only where a '-' names it:\n"
     "without one, a pipe or a file on the standard input is not\n"
     "read, and one line on stderr says so. The output is the\n"
     "standard output or -o; positionals are all inputs, and a file\n"
@@ -3642,9 +3653,13 @@ static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
     "and zero per element outside; at least one bound must be\n"
     "given. Float or double data; run dd first for anything else.\n"
-    "Each value is compared in double with the bounds, so a double\n"
-    "input is masked at its own precision. The input streams block\n"
-    "by block; nothing is held whole.\n";
+    "A bound is compared in the input's own type: on float data it\n"
+    "is rounded to float first, so max=0.1 keeps a sample written\n"
+    "as 0.1, and double data is masked at its own precision.\n"
+    "Changed 2026-12-13 23:47 MST (issue #485, decided on the\n"
+    "maintainer's rules 2026-12-13): a float sample equal to a\n"
+    "bound with no exact binary form was left outside. The input\n"
+    "streams block by block; nothing is held whole.\n";
 static const char *const usage_mask[] = {
     "" GB_CLI_PREFIX "mask min=0 [max=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mask max=0.5 < in.rsf > out.rsf",
@@ -4357,8 +4372,10 @@ static const gb_param params_pad[] = {
 };
 static const char desc_pad[] =
     "Padding never removes anything: an n#out smaller than what\n"
-    "the axis holds is refused, before the output exists. The input\n"
-    "streams one row of axis 1 at a time.\n";
+    "the axis holds is refused, before the output exists. On a\n"
+    "header table, the names key1=, key2=, ... follow their rows\n"
+    "when beg1 moves them, and a padded row is unnamed (issue\n"
+    "#483). The input streams one row of axis 1 at a time.\n";
 static const char *const usage_pad[] = {
     "" GB_CLI_PREFIX "pad [beg1=...] [end1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pad n1out=512 < in.rsf > out.rsf",
@@ -6023,11 +6040,13 @@ static const gb_param params_reverse[] = {
       "both, and so on", NULL, NULL },
     { "opt",   "bool", "true",
       "rewrite d and o so the coordinates follow the flip; opt=n "
-      "leaves the header alone", NULL, NULL },
+      "leaves d and o alone", NULL, NULL },
 };
 static const char desc_reverse[] =
     "With opt=y a flipped axis keeps its coordinates: d becomes\n"
-    "-d and o moves to the far end. The input is held in memory.\n";
+    "-d and o moves to the far end. On a header table, the names\n"
+    "key1=, key2=, ... follow their rows when axis 1 is flipped,\n"
+    "whatever opt= says (issue #483). The input is held in memory.\n";
 static const char *const usage_reverse[] = {
     "" GB_CLI_PREFIX "reverse [which=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "reverse which=3 < in.rsf > out.rsf",
@@ -6064,9 +6083,13 @@ static const gb_param params_rotate[] = {
       "samples to rotate axis 9 by; negative rotates the other way", NULL, NULL },
 };
 static const char desc_rotate[] =
-    "What falls off one end comes back on the other. The header\n"
-    "does not change. Works on any element type; the input is\n"
-    "held in memory.\n";
+    "What falls off one end comes back on the other. The axes\n"
+    "and the other keys do not change; on a header table, the names\n"
+    "key1=, key2=, ... follow their rows when axis 1 rotates.\n"
+    "Changed 2026-12-13 23:52 MST (issue #483, decided on the\n"
+    "maintainer's rules 2026-12-13): the names stayed in place, so\n"
+    "a later window rows= returned another row. Works on any\n"
+    "element type; the input is held in memory.\n";
 static const char *const usage_rotate[] = {
     "" GB_CLI_PREFIX "rotate rot1=10 in.rsf out.rsf",
     "" GB_CLI_PREFIX "rotate rot2=-1 < in.rsf > out.rsf",
@@ -6309,7 +6332,9 @@ static const gb_param params_sort[] = {
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
     "shape, which is what picking a threshold or a quantile\n"
-    "wants. Float or double data, and the output keeps the input's\n"
+    "wants. A NaN goes last in either order, after every number,\n"
+    "with absolute= or without (issue #482). Float or double data,\n"
+    "and the output keeps the input's\n"
     "type; run dd first for anything else. The whole input is held\n"
     "in memory.\n";
 static const char *const usage_sort[] = {
@@ -6454,8 +6479,11 @@ static const gb_param params_spray[] = {
 static const char desc_spray[] =
     "Every value is copied n times along the new axis. The axes\n"
     "from axis= up move up by one, and epoch<i>, coord<i>, and the\n"
-    "axis coord_<name>_axis names move with them. Works on\n"
-    "any element type; the binary is moved by raw bytes, one block\n"
+    "axis coord_<name>_axis names move with them. Along axis 1\n"
+    "the rows of a header table move to axis 2, each repeated n\n"
+    "times, so their names key1=, key2=, ... are dropped, and one\n"
+    "line on stderr says so (issue #483). Works on any element\n"
+    "type; the binary is moved by raw bytes, one block\n"
     "below the new axis at a time.\n";
 static const char *const usage_spray[] = {
     "" GB_CLI_PREFIX "spray axis=2 n=10 in.rsf out.rsf",
@@ -7606,7 +7634,14 @@ static const gb_param params_window[] = {
 };
 static const char desc_window[] =
     "Each output axis starts at o+f*d and is sampled at j*d.\n"
-    "An explicit f or n wins over min or max. A window that\n"
+    "An explicit f or n wins over min or max, whatever the sign of\n"
+    "d: with f given min is not read, and with n given max is not\n"
+    "read. On an axis with d < 0, as reverse writes it, max sets the\n"
+    "start and min the end, so an explicit f or n leaves both\n"
+    "unread there. Changed 2026-12-13 23:39 MST (issue #484, decided\n"
+    "on the maintainer's rules 2026-12-13): on d < 0, min still cut\n"
+    "the end after an explicit f, and max still moved the start\n"
+    "under an explicit n. A window that\n"
     "selects nothing, or reaches outside the input, is refused\n"
     "before the output exists. On a header table, rows= keeps\n"
     "axis-1 rows by the names key1=, key2=, ... give them, in\n"
@@ -7617,8 +7652,11 @@ static const char desc_window[] =
     "Where squeeze moves an axis, epoch<i>, coord<i>, and the axis\n"
     "coord_<name>_axis names move with it. Other keys are kept as\n"
     "they were. A min or max on an axis whose\n"
-    "d is 0, or one that is not a number, is refused too. The input\n"
-    "streams one row of axis 1 at a time.\n";
+    "d is 0, or one that is not a number, is refused too. A min or\n"
+    "max equal to a sample's coordinate keeps that sample however\n"
+    "large the origin is next to d: the rounding of doubles that\n"
+    "size is allowed for, never more than a hundredth of a sample.\n"
+    "The input streams one row of axis 1 at a time.\n";
 static const char *const usage_window[] = {
     "" GB_CLI_PREFIX "window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "window n1=400 j2=2 < in.rsf > out.rsf",

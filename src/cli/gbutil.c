@@ -152,6 +152,127 @@ int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
     return copy_shape_and_keys(in, out, skip, to, nto, err);
 }
 
+int gb_row_key(const char *key)
+{
+    int k;
+
+    if (strncmp(key, "key", 3) != 0 || key[3] < '1' || key[3] > '9')
+        return 0;
+    return gb_parse_int(key + 3, &k) ? k : 0;
+}
+
+int gb_has_row_names(const gb_file *f)
+{
+    int k;
+
+    for (k = 0; k < gb_key_count(f); k++)
+        if (gb_row_key(gb_key_at(f, k)) > 0) return 1;
+    return 0;
+}
+
+/* a name a tool that moves rows writes: its output row and the text. */
+typedef struct {
+    int         row;
+    const char *name;
+} row_name;
+
+static int by_row(const void *pa, const void *pb)
+{
+    int a = ((const row_name *)pa)->row;
+    int b = ((const row_name *)pb)->row;
+
+    return (a > b) - (a < b);
+}
+
+static int by_name(const void *pa, const void *pb)
+{
+    return strcmp(((const row_name *)pa)->name, ((const row_name *)pb)->name);
+}
+
+/* the names of the rows map keeps, each with the output row it goes
+ * to, in *rn (to be freed) and their count in *count; -1 when memory
+ * ran out. */
+static int collect_rows(gb_file *const *in, int nin, gb_row_map map,
+                        const void *ctx, row_name **rn, size_t *count)
+{
+    size_t n = 0;
+    int    i, k;
+
+    *rn    = NULL;
+    *count = 0;
+    for (i = 0; i < nin; i++)
+        for (k = 0; k < gb_key_count(in[i]); k++)
+            if (gb_row_key(gb_key_at(in[i], k)) > 0) n++;
+    if (n == 0) return 0;
+    *rn = malloc(n * sizeof **rn);
+    if (*rn == NULL) return -1;
+    for (i = 0; i < nin; i++)
+        for (k = 0; k < gb_key_count(in[i]); k++) {
+            const char *key = gb_key_at(in[i], k);
+            const char *val;
+            int         r   = gb_row_key(key);
+
+            if (r < 1 || !gb_get_string(in[i], key, &val)) continue;
+            r = map(i, r, ctx);
+            if (r < 1) continue;
+            (*rn)[*count].row  = r;
+            (*rn)[*count].name = val;
+            (*count)++;
+        }
+    return 0;
+}
+
+int gb_row_names_repeat(gb_file *const *in, int nin, gb_row_map map,
+                        const void *ctx, const char **name)
+{
+    row_name *rn;
+    size_t    count, m;
+    int       rc = 0;
+
+    if (collect_rows(in, nin, map, ctx, &rn, &count) != 0) return -1;
+    if (count > 1) qsort(rn, count, sizeof *rn, by_name);
+    for (m = 1; m < count && rc == 0; m++)
+        if (strcmp(rn[m - 1].name, rn[m].name) == 0) {
+            *name = rn[m].name;
+            rc    = 1;
+        }
+    free(rn);
+    return rc;
+}
+
+int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
+                      gb_row_map map, const void *ctx, gb_error *err)
+{
+    row_name *rn;
+    size_t    count, m;
+    int       i, k, named = 0, rc = 0;
+
+    for (i = 0; i < nin && !named; i++) named = gb_has_row_names(in[i]);
+    if (!named) return gb_copy_meta(in[0], out, err);
+
+    if (gb_copy_meta_moved(in[0], out, NULL, 0, "key", err) != 0) return -1;
+    for (k = 0; k < gb_key_count(in[0]); k++) {
+        const char *key = gb_key_at(in[0], k);
+        const char *val;
+
+        if (strncmp(key, "key", 3) != 0 || gb_row_key(key) > 0) continue;
+        if (gb_get_string(in[0], key, &val) &&
+            gb_put_string(out, key, val, err) != 0) return -1;
+    }
+
+    if (collect_rows(in, nin, map, ctx, &rn, &count) != 0)
+        return gb_error_set(err, GB_E_NOMEM, "no memory for the row names");
+    if (count > 1) qsort(rn, count, sizeof *rn, by_row);
+    for (m = 0; m < count && rc == 0; m++) {
+        char key[32];
+
+        snprintf(key, sizeof key, "key%d", rn[m].row);
+        rc = gb_put_string(out, key, rn[m].name, err);
+    }
+    free(rn);
+    return rc;
+}
+
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
 {
     int i;
