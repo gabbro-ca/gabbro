@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3f45720e` (2026-12-13) tests: the two overlap checks of test_resources that were still timed wait for their overlap and then hold (closes #445)
 - `58fb5274` (2026-12-13) tests: e20 runs only the scenario that should catch each broken variant, so a slow coverage build no longer times it out (part of #445)
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
 - `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
