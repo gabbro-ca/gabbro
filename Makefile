@@ -52,8 +52,9 @@
 ##     make clean
 ##
 ## -Werror is off here on purpose: this path exists to work on an
-## unknown compiler. the cmake build turns it on by default, and ci
-## treats warnings as errors there. pass WERROR=1 to match.
+## unknown compiler. the cmake build leaves it off too (GB_WERROR), and
+## ci turns it on in both (WERROR=1, -DGB_WERROR=ON). pass WERROR=1 to
+## match.
 
 CC           ?= cc
 PYTHON       ?= python3
@@ -753,10 +754,11 @@ corpus: $(CORPUS_BIN)
 	@GB_DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
 
 ## the tree cmake --install lays down, but for the shared libgb that
-## cmake builds and installs beside the archive (GB_SHARED) and this
-## build does not (issue 299; tests/install/test_install.py compares
-## the two): a downstream C consumer needs the headers and the archive,
-## and NOTICE says pocketfft's BSD text must travel with any binary
+## cmake builds and installs (GB_SHARED) and this build does not, and
+## the archive, which cmake installs only with GB_INSTALL_STATIC=ON
+## (issues 299 and #472; tests/install/test_install.py compares the
+## two): a downstream C consumer needs the headers and a library, and
+## NOTICE says pocketfft's BSD text must travel with any binary
 ## redistribution, so both installs place them. a change here belongs
 ## in CMakeLists.txt too.
 install: tools

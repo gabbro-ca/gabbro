@@ -1,6 +1,6 @@
 # Where binaries go, and other details of the setup
 
-Updated 2026-12-13 21:34 MST
+Updated 2026-12-13 23:34 MST
 
 This page holds what [getting started](../getting-started.md) leaves
 out: where the tools put the binaries of the files they write and
@@ -224,12 +224,16 @@ as the install) takes out what the install placed and nothing else:
 `include/gb`, `lib/libgb.a` and `share/doc/gabbro`.
 
 The CMake build installs with `cmake --install build --prefix
-$HOME/.local`, which places the same files; the cmake install also
+$HOME/.local`, which places the same files but the archive
+`lib/libgb.a`, placed only when the configure is given
+`-DGB_INSTALL_STATIC=ON` (or `-DGB_SHARED=OFF`); the cmake install also
 places the shared libgb in `lib` (`libgb.so` with its versioned names,
 or `libgb.dylib` on macOS), which nothing in the install uses: a C program of our own
-linked with `-lgb` against a cmake install takes it before the
-archive and needs it found when it runs, where against a make install
-it takes the archive. After a cmake install,
+linked with `-lgb` against a cmake install takes it, before the
+archive where both are there, and needs it found when it runs, where against a make install
+it takes the archive. `-DGB_INSTALL_PYTHON=OFF` leaves out
+`lib/gabbro`, for a packager that installs the python package on its
+own; `gb` then runs a `python3` that imports that one. After a cmake install,
 `xargs rm -f < build/install_manifest.txt` takes it out again.
 
 ## Tab completion
