@@ -1,6 +1,6 @@
 # Where binaries go, and other details of the setup
 
-Updated 2026-12-13 21:34 MST
+Updated 2026-12-13 23:42 MST
 
 This page holds what [getting started](../getting-started.md) leaves
 out: where the tools put the binaries of the files they write and
@@ -170,7 +170,9 @@ and none of them needs a flow file:
   --yes` deletes that and nothing else. A binary it cannot delete (in
   a directory we cannot write) is named on stderr and counted in the
   last line, the rest are still deleted, and it exits 1, with `--json`
-  or without; it exits 0 when every one is deleted.
+  or without; it exits 0 when every one is deleted. One already gone
+  when its turn comes (a second `gb orphans` or a `gb clean` since the
+  scan) is counted as deleted.
 - After a project is moved (`mv proj proj_moved`) its headers still
   read their binaries, and `gb orphans --remove` keeps those only if
   it reads the headers: it reads the ones under the current directory

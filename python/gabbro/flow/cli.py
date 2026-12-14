@@ -973,6 +973,10 @@ def cmd_orphans(args):
     for b, n in doomed:
         try:
             b.unlink()
+        except FileNotFoundError:
+            ## gone since the scan (a second gb orphans, a gb clean):
+            ## what was asked is so, and it counts as removed
+            pass
         except OSError as exc:
             print(f'cannot remove {b}: {exc}', file=sys.stderr)
             done[b] = 'failed'
