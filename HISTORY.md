@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `83deb469` (2026-12-13) flow: a python-backed tool's process runs on one OpenMP thread, and the engine exports a task's cpus as GB_CPUS, which raytomo's and jointvs's pools read first (issue #435)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
 - `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
 - `a2faaf3e` (2026-12-13) Merge branch 'mseed-reader-452' into int-sprint-2026-12-13
