@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `696ba5e3` (2026-12-13) offgather: a double volume is gathered, filled, normalized and stacked in double, and written as double
 - `18032ccd` (2026-12-13) rayleigh: a double model gives double curves
 - `ce96f905` (2026-12-13) taper: a double input is tapered in double, and written as double
 - `92469b6f` (2026-12-13) scale: a double input is scaled or normalized in double, and written as double
