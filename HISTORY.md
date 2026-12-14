@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `abf61af7` (2026-12-14) dip: a residual whose taps fall off the trace is left out of its boxes, so the ends read the slope as the interior does (issue #474)
 - `b03d5c25` (2026-12-14) pwsmooth: a sample that is not finite stays where it is, read as 0 by the moves and written nan where the walk reads it (issue #474)
 - `8624aee7` (2026-12-14) pwd, dip, pwsmooth: the read splits a slope at its nearest whole sample, so its seam is at half slopes, off p=0 and every whole slope (issue #474)
 - `1f078b72` (2026-12-14) tests: the smoke suite holds pwd's ramp residual to (s - p) / N(f), the all-pass read's (issue #474)
