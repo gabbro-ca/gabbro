@@ -28,7 +28,10 @@ and fmax=. x_0 is the receivers' centroid, or ref= names one
 the centroid is asked for); either way it drops out of the
 semblance. p points along
 propagation: a wave that reaches receiver j at t0 + p . (x_j -
-x_0) peaks at p, and its backazimuth is p reversed. Output: px on
+x_0) peaks at p, and its backazimuth is p reversed. The header
+records it as beamsteer_slowness=propagation, so a reader of the
+panel need not assume it; a panel without the key was written
+before the key and has p along propagation all the same. Output: px on
 axis 1, py on axis 2, in s/m, one panel per window on axis 3, or
 stack=y sums the panels into one, the cumulative dip spectrum of
 the hour. The polar picture, apparent velocity 1/|p| and

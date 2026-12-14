@@ -412,7 +412,10 @@ static const char desc_beamsteer[] =
     "the centroid is asked for); either way it drops out of the\n"
     "semblance. p points along\n"
     "propagation: a wave that reaches receiver j at t0 + p . (x_j -\n"
-    "x_0) peaks at p, and its backazimuth is p reversed. Output: px on\n"
+    "x_0) peaks at p, and its backazimuth is p reversed. The header\n"
+    "records it as beamsteer_slowness=propagation, so a reader of the\n"
+    "panel need not assume it; a panel without the key was written\n"
+    "before the key and has p along propagation all the same. Output: px on\n"
     "axis 1, py on axis 2, in s/m, one panel per window on axis 3, or\n"
     "stack=y sums the panels into one, the cumulative dip spectrum of\n"
     "the hour. The polar picture, apparent velocity 1/|p| and\n"
@@ -1788,7 +1791,13 @@ static const gb_param params_eikonal[] = {
       "volume of several blocks, none of them ZZ, needs block= and "
       "is refused with the values to give; a volume whose "
       "xcorr_blocks= holds another count of names than it has "
-      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
+      "blocks, as a window of axis 4 leaves, is refused; a block of "
+      "one T index (RT, TR, ZT, TZ, TP, PT) turns sign with T and "
+      "is read with T clockwise from R, as xcorr records it in "
+      "xcorr_transverse=: a volume that says counterclockwise has "
+      "the block negated as it is read, and one with another value "
+      "or without the key is read as clockwise; each but clockwise "
+      "says so in one line on stderr (surface-wave D6)", NULL, NULL },
     { "fmin",            "float",  "none",
       "the lowest centre frequency, Hz; must be given", NULL, NULL },
     { "fmax",            "float",  "none",
@@ -2430,7 +2439,13 @@ static const gb_param params_ftan[] = {
       "volume of several blocks, none of them ZZ, needs block= and "
       "is refused with the values to give; a volume whose "
       "xcorr_blocks= holds another count of names than it has "
-      "blocks, as a window of axis 4 leaves, is refused", NULL, NULL },
+      "blocks, as a window of axis 4 leaves, is refused; a block of "
+      "one T index (RT, TR, ZT, TZ, TP, PT) turns sign with T and "
+      "is read with T clockwise from R, as xcorr records it in "
+      "xcorr_transverse=: a volume that says counterclockwise has "
+      "the block negated as it is read, and one with another value "
+      "or without the key is read as clockwise; each but clockwise "
+      "says so in one line on stderr (surface-wave D6)", NULL, NULL },
     { "fmin",      "float",  "none",
       "the lowest centre frequency, Hz; must be given", NULL, NULL },
     { "fmax",      "float",  "none",
@@ -4386,7 +4401,12 @@ static const gb_param params_pickdisp[] = {
       "or read as the only block, meets the kernel of its name in "
       "the list; a volume whose xcorr_blocks= holds another count "
       "of names than it has blocks, as a window of axis 4 leaves, "
-      "is refused", NULL, NULL },
+      "is refused; TP and PT, which turn sign with T, are read with "
+      "T clockwise from R, as xcorr records it in "
+      "xcorr_transverse=: a volume that says counterclockwise has "
+      "the block negated as it is read, and one with another value "
+      "or without the key is read as clockwise; each but clockwise "
+      "says so in one line on stderr (surface-wave D6)", NULL, NULL },
     { "qout",     "string", NULL,
       "the quality of every pick, on the curves' axes, zero where "
       "there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 "

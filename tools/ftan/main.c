@@ -296,6 +296,48 @@ static int block_index(const char *src, const char *names, const char *blk, int 
     return ib;
 }
 
+/* the sign the block named bname takes from the transverse's
+ * handedness: a block of one T index (RT, TR, ZT, TZ, TP, PT) turns
+ * sign with T, and its phase with it. xcorr takes T clockwise from R
+ * and says so in xcorr_transverse=; a volume that says counterclockwise
+ * is read negated, that convention's conversion, and one with another
+ * value or none is read as clockwise; each but clockwise says so in
+ * one line (surface-wave D6, issue #69). returns 1 or -1. */
+static int transverse_sign(const gb_file *in, const char *src, const char *bname)
+{
+    const char *s = NULL;
+    int         has;
+
+    if (strlen(bname) != 2 || (bname[0] == 'T') == (bname[1] == 'T')) return 1;
+    has = gb_get_string(in, "xcorr_transverse", &s);
+    if (has && strcmp(s, "clockwise") == 0) return 1;
+    if (has && strcmp(s, "counterclockwise") == 0) {
+        fprintf(stderr, PROG ": %s takes T counterclockwise from R "
+                "(xcorr_transverse=counterclockwise), so block %s, whose sign turns with T, "
+                "is read negated, as T clockwise from R gives it\n", src, bname);
+        return -1;
+    }
+    if (has)
+        fprintf(stderr, PROG ": %s says xcorr_transverse=%s, neither clockwise nor "
+                "counterclockwise, so block %s, whose sign turns with T, is read with T "
+                "clockwise from R, as xcorr writes it\n", src, s, bname);
+    else
+        fprintf(stderr, PROG ": %s has no xcorr_transverse=, so block %s, whose sign turns "
+                "with T, is read with T clockwise from R, as xcorr writes it; a volume xcorr "
+                "rotated before 2026-11-17 has T counterclockwise, which "
+                "xcorr_transverse=counterclockwise in its header says\n", src, bname);
+    return 1;
+}
+
+/* n samples negated in place, in the buffer that holds them */
+static void negate(float *buf, double *db, size_t n)
+{
+    size_t k;
+
+    if (db != NULL) for (k = 0; k < n; k++) db[k]  = -db[k];
+    else            for (k = 0; k < n; k++) buf[k] = -buf[k];
+}
+
 /* an output on two axes, opened and described, native_double when dbl;
  * path null is the primary output */
 static gb_file *open_out(const gb_args *a, const char *path, gb_axis a1, gb_axis a2,
@@ -342,7 +384,8 @@ int gb_tool_ftan(int argc, char **argv)
     double       f_lo, f_hi, df, vmin, vmax, bw, amin, smin, nwl, phi0, dmin, dmax;
     double       mutev, muter0, mutesmax, stackr, stackwl, t0;
     int          nf, side, after, t0mute, pad, nd, nt, nrec = 0, nblk = 1, ib, it0, npos, nfft;
-    int          npair = 0, nrp = 0, m, q, nthr = 1, mode, dbl, pdbl = 0, oneax;
+    int          npair = 0, nrp = 0, m, q, nthr = 1, mode, dbl, pdbl = 0, oneax, tsign;
+    char         bname[64];
     size_t       ng, slabn, i;
     long long    nmeas = 0, nboth = 0, nfar = 0, nstk = 0, nbad = 0;
     int          rc = 0;
@@ -490,8 +533,9 @@ int gb_tool_ftan(int argc, char **argv)
     (void)gb_get_string(in, "xcorr_blocks", &names);
     blk = gbcli_str(&a, "block", NULL);
     ib  = block_index(gbcli_input(&a, 0) ? gbcli_input(&a, 0) : "stdin", names, blk, nblk,
-                      nd >= 4 ? gb_axis_get(in, 4).n : 1, NULL, 0);
+                      nd >= 4 ? gb_axis_get(in, 4).n : 1, bname, sizeof bname);
     if (ib < 0) { rc = 1; goto done; }
+    tsign = transverse_sign(in, gbcli_input(&a, 0) ? gbcli_input(&a, 0) : "stdin", bname);
 
     /* ---- the stations and the reference curve ---- */
     rf = gb_open_read(gbcli_str(&a, "recs", NULL), &e);
@@ -718,6 +762,7 @@ int gb_tool_ftan(int argc, char **argv)
 
         if (read_all(in, slab, dslab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
         if (!inpair[m]) { progress(mode, m + 1, nrec, t0); continue; }
+        if (tsign < 0) negate(slab, dslab, slabn);
         for (r = 0; r < nrec; r++) {
             double sg;
 

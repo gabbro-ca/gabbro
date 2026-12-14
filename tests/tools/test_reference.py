@@ -8475,6 +8475,8 @@ def test_beamsteer(build, work):
     check('beamsteer axes',
           g.axes[0].n == npnt and g.axes[0].o == -pmax
           and g.axes[0].unit == 's/m' and g.axes[2].n == 2, repr(g.axes))
+    check('beamsteer writes beamsteer_slowness=propagation, the way p points (issue #69)',
+          g.header.get('beamsteer_slowness', '').strip('"') == 'propagation', str(g.header))
     p = run(build, 'beamsteer', f'recs={rf}', f'pmax={pmax}',
             f'np={npnt}', 'stack=y', src, out=out)
     check('beamsteer stack=y sums the windows',
@@ -9664,6 +9666,10 @@ def test_pickdisp_kernel(build, work):
     ## kernel by its name: a lone RR is refused under kernel=j0 and read
     ## under kernel=dj1, in the bytes block=RR gives above
     lone_block(build, work, 'pd_k6', src1, 'pickdisp', *base6, 'kernel=dj1')
+    ## issue #69: TP turns sign with T, and is read under xcorr_transverse=
+    ## (RT, TR, ZT and TZ are refused)
+    src0, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'j0', name='pd_vol_k0.rsf')
+    transverse_block(build, work, 'pd_k6', src0, 'pickdisp', *base6, tname='TP')
     srcr, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'dj1', names='RR', name='pd_vol_kr.rsf')
     p = run(build, 'pickdisp', *base6, srcr, out=outk)
     check('pickdisp K6 refuses a lone RR block, read with no block=, under kernel=j0',
@@ -10260,6 +10266,86 @@ def lone_block(build, work, tag, vol, tool, *args):
           p.returncode == 1 and len(lines) == 1 and lines[0].startswith(f'{tool}: ') and
           lines[0].endswith('the default ZZ is not among NN,EE: give block= one of those '
                             'names, or an index from 0 to 1'), p.stderr[-300:])
+
+
+def transverse_block(build, work, tag, vol, tool, *args, side=None, tname='TZ'):
+    '''
+    Issue #69 (surface-wave D6): vol, a volume of one block, put as the
+    blocks ZZ and tname (TZ) of a rotated volume. A block of one T
+    index turns sign with the transverse, so the tool reads
+    xcorr_transverse= for it: clockwise, as xcorr
+    writes it, reads the block as it is; a volume without the key reads
+    the same bytes, with one line on stderr, and so does one whose key
+    names neither handedness; counterclockwise reads the block negated,
+    the bytes the negated block gives under clockwise, and says so in
+    one line. ZZ reads as before, with nothing said. side names a second
+    output, written and compared with the first (ftan's phaseout=, where
+    the sign shows).
+    '''
+    f  = rsf.RsfFile(vol)
+    v  = np.array(f.array)
+    ax = list(f.axes[:3]) + [rsf.Axis(2, 1.0, 0.0, 'Block', None)]
+    vols = {}
+    for key, data, val in (('none', v, None), ('cw', v, 'clockwise'),
+                           ('ccw', v, 'counterclockwise'), ('neg', -v, 'clockwise'),
+                           ('odd', v, 'sideways')):
+        keys = {'xcorr_blocks': f'ZZ,{tname}', 'xcorr_rotate': 1}
+        if val is not None:
+            keys['xcorr_transverse'] = val
+        vols[key] = work / f'{tag}_tz_{key}.rsf'
+        with rsf.create(vols[key], axes=ax, data_format='native_float', keys=keys) as w:
+            w.array[:] = np.stack([v, data]).reshape(w.array.shape)
+
+    def go(key, blk):
+        out  = work / f'{tag}_tz_{key}_{blk}.rsf'
+        aux  = work / f'{tag}_tz_{key}_{blk}_side.rsf'
+        more = [f'{side}={aux}'] if side else []
+        out.unlink(missing_ok=True)
+        p    = run(build, tool, *args, f'block={blk}', *more, vols[key], out=out)
+        got  = None
+        if p.returncode == 0:
+            got = read_output(out).tobytes() + (read_output(aux).tobytes() if side else b'')
+        return p, got
+
+    def lines(p, head):
+        return [ln for ln in p.stderr.splitlines() if ln.startswith(head)]
+
+    absent = f'{tool}: {vols["none"]} has no xcorr_transverse=, so block {tname}, whose sign turns with T,'
+    odd    = (f'{tool}: {vols["odd"]} says xcorr_transverse=sideways, neither clockwise nor '
+              f'counterclockwise, so block {tname}, whose sign turns with T, is read with T clockwise from R, '
+              'as xcorr writes it')
+    ccw    = (f'{tool}: {vols["ccw"]} takes T counterclockwise from R '
+              f'(xcorr_transverse=counterclockwise), so block {tname}, whose sign turns with T, is read '
+              'negated, as T clockwise from R gives it')
+    pz, zz = go('none', 'ZZ')
+    pn, tn = go('none', tname)
+    pc, tc = go('cw', tname)
+    pa, ta = go('ccw', tname)
+    pg, tg = go('neg', tname)
+    po, to = go('odd', tname)
+    check(f'{tool} reads block ZZ of a volume without xcorr_transverse= and says nothing of T '
+          '(issue #69)', pz.returncode == 0 and 'xcorr_transverse' not in pz.stderr,
+          pz.stderr[-300:])
+    got = lines(pn, f'{tool}: ')
+    got = [ln for ln in got if 'xcorr_transverse' in ln]
+    check(f'{tool} reads block {tname} of a volume without xcorr_transverse= as clockwise, in the '
+          'bytes of the same samples as ZZ, with one line on stderr (issue #69)',
+          pn.returncode == 0 and tn == zz and len(got) == 1 and got[0].startswith(absent) and
+          got[0].endswith('a volume xcorr rotated before 2026-11-17 has T counterclockwise, which '
+                          'xcorr_transverse=counterclockwise in its header says'), pn.stderr[-400:])
+    check(f'{tool} reads block {tname} under xcorr_transverse=clockwise as it is, with nothing said '
+          '(issue #69)', pc.returncode == 0 and tc == zz and 'xcorr_transverse' not in pc.stderr,
+          pc.stderr[-300:])
+    check(f'{tool} reads block {tname} under xcorr_transverse=counterclockwise negated, in one line: '
+          'the bytes of the negated block under clockwise, not those of the block as it is '
+          '(issue #69)',
+          pa.returncode == 0 and pg.returncode == 0 and ta == tg and ta != tc and
+          lines(pa, f'{tool}: {vols["ccw"]}') == [ccw] and 'xcorr_transverse' not in pg.stderr,
+          pa.stderr[-300:] + pg.stderr[-300:])
+    check(f'{tool} reads block {tname} under an xcorr_transverse= that names neither handedness as '
+          'clockwise, in the bytes it gave, with one line naming the value (issue #69)',
+          po.returncode == 0 and to == zz and lines(po, f'{tool}: {vols["odd"]}') == [odd],
+          po.stderr[-300:])
 
 
 def sl_line_volume(o1, dt, n1, xy, v0, sides, noise=0.0, seed=7):
@@ -13121,6 +13207,8 @@ def test_ftan(build, work):
                  'fmax=1', 'nf=1', *win, out=work / 'ft_f1_refused.rsf')
     lone_block(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
                'fmax=1', 'nf=1', *win)
+    transverse_block(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
+                     'fmax=1', 'nf=1', 'phi0=0', *win, side='phaseout')
     check('ftan F1 the pairs are (master, receiver above it), with their geometry',
           got['pairs'].shape == (6, 6) and np.array_equal(got['pairs'][:3, :2],
                                                           [[0, 1], [0, 2], [0, 3]])
@@ -13708,6 +13796,10 @@ def test_eikonal(build, work):
     stale_blocks(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}',
                  out=work / 'ek_e1_refused.rsf')
     lone_block(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}')
+    ## one source's times, where the sign shows: the maps, gradients of
+    ## the times, need not move with half a cycle at every station
+    transverse_block(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}',
+                     'master=0', side='timesout')
     outs = []
     for nthr in (1, 3):
         p, got = ek_run(build, work, f'e1t{nthr}', vp, rp, *base, f'ref={cp}', 'stackr=300',

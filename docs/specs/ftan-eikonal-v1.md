@@ -1,6 +1,20 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-12-06 13:04 MST
+Updated 2026-12-13 21:35 MST
+
+**Changed 2026-12-13 21:35 MST, issue #69, ruled by the maintainer on
+2026-12-03: a block of one T index is read under
+`xcorr_transverse=`.** RT, TR, ZT, TZ, TP and PT change sign with the
+handedness of T, and with it the phase both tools measure, by half a
+cycle; neither tool looked at which way the volume turns T. Both now
+read the key `xcorr` writes under `rotate=y` (sect. 2,
+docs/specs/surface-wave-v1.md D6): `clockwise`, xcorr's convention,
+reads the block as before with nothing said; `counterclockwise`
+reads it negated, the exact conversion, in one line on stderr; a
+volume without the key, or with another value, is read as clockwise,
+as before, in one line that names the file. Every other block, and
+every volume with the key at `clockwise`, gives the bytes and the
+stderr it gave. F1 and E1 have the tests.
 
 **Changed 2026-12-06 13:04 MST, part of issue #358, ruled by the maintainer on
 2026-12-06: a point of `ref=` that is not finite is left out and
@@ -132,7 +146,15 @@ no `ZZ` being refused in a line that ends with the values to give
 (issue #270):
 `pickdisp`'s reading, unchanged, which refuses a list with another
 count of names than the volume has blocks, as a window of axis 4
-leaves (issue #368). `recs=`: float (or double: `ftan` below,
+leaves (issue #368). A block of one T index (RT, TR, ZT, TZ, TP,
+PT) changes sign with the handedness of T, so it is read with T
+clockwise from R, as `xcorr` writes it and says in
+`xcorr_transverse=clockwise`: a volume whose key says
+`counterclockwise` has the block negated as it is read, and one with
+another value or none is read as it is, as clockwise; each but
+`clockwise` says so in one line on stderr (added 2026-12-13 21:35
+MST, issue #69, docs/specs/surface-wave-v1.md D6). `recs=`: float
+(or double: `ftan` below,
 `eikonal` sect. 5), $n_1 = 2$ ($x$, $y$ in metres), $n_2$ = stations.
 `ref=`, which must be given (sect. 9 D7): `pickdisp`'s curve, float
 (or double: `ftan` below, `eikonal` sect. 5), $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
@@ -421,6 +443,14 @@ Numpy constructions and synthetics with known velocities
   percent and $2 \times 10^{-5}$ percent. Each pair is
   measured in both gathers, the trace in the second the first's
   reverse, one trace in each: the count is 2.
+  Added 2026-12-13 21:35 MST (issue #69): F1's volume put as the
+  blocks ZZ and TZ of a rotated volume: TZ without `xcorr_transverse=`
+  gives the
+  bytes of ZZ, the group velocity and `phaseout=`, with the one line;
+  under `clockwise` the same bytes and nothing said; under
+  `counterclockwise` the bytes of the block negated under `clockwise`,
+  which are not ZZ's, with its line; under another value ZZ's bytes
+  with the line naming it; ZZ itself says nothing.
 - **F2, the side rule** (item 2): the same traces on the negative
   lags give $\alpha = -1$ and the same velocities, to the bit; the
   symmetric trace gives $\alpha = 0$, the fold, and again the same
@@ -507,6 +537,11 @@ Numpy constructions and synthetics with known velocities
   #358): with three points of a reference about E1's two bands, and
   with a NaN in a bin of the curve, the checks F5 makes of a point
   that is not finite, float and double.
+  Added 2026-12-13 21:35 MST (issue #69): F1's checks of a block of
+  one T index, made on E1's volume with `master=0`, the map and
+  `timesout=`
+  compared: the map, the gradient of the times, need not move with
+  half a cycle at every station, and the times do.
 - **E2, a homogeneous medium** (item 3): 100 stations 200 m apart,
   symmetric arrivals at $r/c$, 4 Hz, `radius=300`. A plane fitted
   over a curved front averages its normals, so the map reads fast by
