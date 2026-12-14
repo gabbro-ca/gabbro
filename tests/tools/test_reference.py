@@ -5816,6 +5816,40 @@ def inmo_bands(t, x, vel):
     return tmaps, corner, band, line
 
 
+def nmo_twice_line(t, x, vel, mute=0.0):
+    '''the line nmo prints for the input times it writes twice: inmo's
+    bands, less the samples the stretch mute or the end of the trace
+    zeroes, in inmo's wording (issue #440); None when there are none.'''
+    n1, d1 = len(t), t[1] - t[0]
+    nb, nback, wide, iwide, jwide = 0, 0, 0, 0, 0
+    for j, xj in enumerate(x):
+        tm   = np.sqrt(t ** 2 + (xj / vel) ** 2)
+        k    = inmo_turn(tm)
+        band = np.zeros(n1, dtype=bool)
+        band[k + 1:] = ~inmo_kept(tm)[k + 1:]
+        band &= (tm - t[0]) / d1 <= n1 - 1
+        if mute:
+            band &= ~(tm > mute * t)
+        run_ = 0
+        for i in range(k + 1, n1):
+            run_ = run_ + 1 if band[i] else 0
+            if run_ > wide:
+                wide, iwide, jwide = run_, i - run_ + 1, j
+        nb    += int(band.sum())
+        nback += bool(band.any())
+    if not nback:
+        return None
+    a = round(t[0] + iwide * d1, 9)
+    b = round(t[0] + (iwide + wide - 1) * d1, 9)
+    return (f'nmo: wrote twice the input times of {nb} '
+            f'sample{"s" if nb != 1 else ""} before the moveout map turns '
+            f'back past its minimum, which it does at {nback} of {len(x)} '
+            f'offsets, at most {wide} in a row, '
+            + (f'at zero-offset time {a:g}' if wide == 1 else
+               f'from zero-offset time {a:g} to {b:g}')
+            + f' at offset {round(x[jwide], 9):g}')
+
+
 def test_inmo_blocks(build, work):
     rng = np.random.default_rng(20261213)
     ## the issue's grid with o2=0, one trace more: an offset o2 + j d2
@@ -5898,6 +5932,14 @@ def test_inmo_blocks(build, work):
         q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
         check(f'nmo then inmo runs with {name}',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        ## nmo wrote the input times of inmo's bands twice, and says so
+        ## on one line in inmo's wording, the same count and places
+        ## (issue #440); the corner of issue #259 is not counted
+        want = nmo_twice_line(t, x, vel)
+        check(f'nmo counts the input times it writes twice with {name}',
+              want is not None and p.stderr == want + '\n' and
+              want.split(' of ', 1)[1] == line.split('zeroed ', 1)[1],
+              f'wanted "{want}" beside "{line}": {p.stderr}')
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.array([(t >= tm[inmo_turn(tm)]) &
@@ -5922,6 +5964,11 @@ def test_inmo_blocks(build, work):
         q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
         check(f'inmo then nmo runs with {name}',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        want = nmo_twice_line(t, x, vel, mute=2.0)
+        check(f'nmo under str=2 leaves the muted samples out of its count '
+              f'with {name}',
+              q.stderr == ('' if want is None else want + '\n'),
+              f'wanted "{want}": {q.stderr}')
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.zeros((n2, n1), dtype=bool)
@@ -10191,6 +10238,10 @@ def test_pickdisp_kernel(build, work):
     ## (RT, TR, ZT and TZ are refused)
     src0, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'j0', name='pd_vol_k0.rsf')
     transverse_block(build, work, 'pd_k6', src0, 'pickdisp', *base6, tname='TP')
+    ## and ZZ, TT and RR, which do not turn with T, each with its kernel
+    transverse_even(build, work, 'pd_k6', 'pickdisp', *base6,
+                    blocks={'ZZ': (src0, []), 'TT': (src1, ['kernel=dj1']),
+                            'RR': (src1, ['kernel=dj1'])})
     srcr, _ = pd_volume_kernel(work, 8192, dt, r, cf, 'dj1', names='RR', name='pd_vol_kr.rsf')
     p = run(build, 'pickdisp', *base6, srcr, out=outk)
     check('pickdisp K6 refuses a lone RR block, read with no block=, under kernel=j0',
@@ -10867,6 +10918,52 @@ def transverse_block(build, work, tag, vol, tool, *args, side=None, tname='TZ'):
           'clockwise, in the bytes it gave, with one line naming the value (issue #69)',
           po.returncode == 0 and to == zz and lines(po, f'{tool}: {vols["odd"]}') == [odd],
           po.stderr[-300:])
+
+
+def transverse_even(build, work, tag, tool, *args, blocks, side=None):
+    '''
+    Issue #69, the blocks that do not turn with T: ZZ and RR hold no T
+    index and TT two, so under xcorr_transverse=counterclockwise, as
+    with the key clockwise or absent, each is read as it is, in the same
+    bytes and with nothing said of T. Those are not the bytes the
+    negated block gives, so a tool that turned the sign of one of them
+    fails here (the review of 2026-12-13 found that transverse_block
+    alone would not see it). blocks maps each name to the volume of one
+    block it holds and the arguments it reads with (pickdisp's kernel=);
+    the rotated volume holds them all, in that order. side names a
+    second output, compared as well.
+    '''
+    names = list(blocks)
+    datas = [np.array(rsf.RsfFile(vol).array) for vol, _ in blocks.values()]
+    first = rsf.RsfFile(blocks[names[0]][0])
+    ax    = list(first.axes[:3]) + [rsf.Axis(len(names), 1.0, 0.0, 'Block', None)]
+    vols  = {}
+    for key, sgn, val in (('none', 1, None), ('cw', 1, 'clockwise'),
+                          ('ccw', 1, 'counterclockwise'), ('neg', -1, 'clockwise')):
+        keys = {'xcorr_blocks': ','.join(names), 'xcorr_rotate': 1}
+        if val is not None:
+            keys['xcorr_transverse'] = val
+        vols[key] = work / f'{tag}_even_{key}.rsf'
+        with rsf.create(vols[key], axes=ax, data_format='native_float', keys=keys) as w:
+            w.array[:] = (sgn * np.stack(datas)).reshape(w.array.shape)
+    for blk, (_, more) in blocks.items():
+        got = {}
+        for key, vol in vols.items():
+            out = work / f'{tag}_even_{key}_{blk}.rsf'
+            aux = work / f'{tag}_even_{key}_{blk}_side.rsf'
+            out.unlink(missing_ok=True)
+            p   = run(build, tool, *args, *more, f'block={blk}',
+                      *([f'{side}={aux}'] if side else []), vol, out=out)
+            got[key] = (p, None if p.returncode != 0 else
+                        read_output(out).tobytes() + (read_output(aux).tobytes() if side else b''))
+        ran  = all(p.returncode == 0 for p, _ in got.values())
+        said = ''.join(p.stderr for p, _ in got.values())
+        check(f'{tool} reads block {blk} under xcorr_transverse=counterclockwise, and with no key, '
+              'as under clockwise: the same bytes, with nothing said of T (issue #69)',
+              ran and got['ccw'][1] == got['cw'][1] == got['none'][1]
+              and 'xcorr_transverse' not in said, said[-400:])
+        check(f'{tool} reads block {blk} negated in other bytes, so a sign turned on it would show '
+              '(issue #69)', ran and got['neg'][1] != got['cw'][1], said[-400:])
 
 
 def sl_line_volume(o1, dt, n1, xy, v0, sides, noise=0.0, seed=7):
@@ -13828,6 +13925,9 @@ def test_ftan(build, work):
                'fmax=1', 'nf=1', *win)
     transverse_block(build, work, 'ft_f1', vp, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
                      'fmax=1', 'nf=1', 'phi0=0', *win, side='phaseout')
+    transverse_even(build, work, 'ft_f1', 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1',
+                    'fmax=1', 'nf=1', 'phi0=0', *win, side='phaseout',
+                    blocks={b: (vp, []) for b in ('ZZ', 'TT', 'RR')})
     check('ftan F1 the pairs are (master, receiver above it), with their geometry',
           got['pairs'].shape == (6, 6) and np.array_equal(got['pairs'][:3, :2],
                                                           [[0, 1], [0, 2], [0, 3]])
@@ -14419,6 +14519,9 @@ def test_eikonal(build, work):
     ## the times, need not move with half a cycle at every station
     transverse_block(build, work, 'ek_e1', vp, 'eikonal', f'recs={rp}', *base, f'ref={cp}',
                      'master=0', side='timesout')
+    transverse_even(build, work, 'ek_e1', 'eikonal', f'recs={rp}', *base, f'ref={cp}',
+                    'master=0', side='timesout',
+                    blocks={b: (vp, []) for b in ('ZZ', 'TT', 'RR')})
     outs = []
     for nthr in (1, 3):
         p, got = ek_run(build, work, f'e1t{nthr}', vp, rp, *base, f'ref={cp}', 'stackr=300',

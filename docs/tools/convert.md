@@ -59,6 +59,9 @@ integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.
 | input | count | format | meaning |
 |---|---|---|---|
 | `line.sgy` | one | any | the file to convert, in the from= format; a named seekable file, never a pipe |
+| `hdr=hdr.rsf` | one or none | int | writing segy or su: the trace header table read, 92 rows on axis 1 and a column per trace, as a read writes it (a zarr store when the cube is one); unset, a minimal one is built. reading segy or su, hdr= names the table written instead |
+| `text=text.txt` | one or none | ascii text | writing segy: the 3,200-byte textual header read, as ascii text; unset, a fresh one is written. reading segy, text= names the dump of the header written instead |
+| `xtext=xtext.txt` | one or none | ascii text | writing segy: the extended textual records read, 40 lines each; unset, none are written. reading segy, xtext= names the dump of the records written instead |
 
 ## Parameters
 
@@ -66,9 +69,9 @@ integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.
 |---|---|---|---|
 | `from=` | enum | `-` | the input format: rsf, segy, su, zarr, or mseed (miniSEED, read only, into rsf) |
 | `to=` | enum | `-` | the output format: rsf, segy, su, or zarr |
-| `hdr=` | string | `-` | the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it |
-| `text=` | string | `-` | the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing |
-| `xtext=` | string | `-` | the extended textual records, 40 lines each: a dump destination when reading, a source when writing |
+| `hdr=` | string | `-` | the trace header table: written when reading segy or su (or none to drop the headers, stated), read when writing either, as its row among the inputs says |
+| `text=` | string | `-` | the 3,200-byte textual header as ascii text: written when reading segy (a dump), read when writing it, as its row among the inputs says |
+| `xtext=` | string | `-` | the extended textual records, 40 lines each: written when reading segy (a dump), read when writing it, as its row among the inputs says |
 | `bin=` | string, file out | `-` | reading only: dump the binary reel header, by name, to this file |
 | `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key a SEG-Y read left on the cube, else 5 (IEEE, exact) for float and 2 for int; 1 (IBM) rounds a float32 no IBM word holds |
 | `endian=` | enum | `-` | reading segy: force big or little; unset, the rev 2 constant then the format code settle it |
