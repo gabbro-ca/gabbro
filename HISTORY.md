@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5b6b7eb9` (2026-12-13) flow: numpy's BLAS runs on one thread in every task, OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and VECLIB_MAXIMUM_THREADS set to 1 over the shell's, so a python tool's bytes do not depend on its cpus (the maintainer's ruling on #435, 2026-12-13)
+- `c0f0098a` (2026-12-13) flow: the engine sets OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and VECLIB_MAXIMUM_THREADS to a task's cpus beside OMP_NUM_THREADS, over the shell's, so numpy's BLAS in a python tool is held to them (closes #435)
 - `e6465048` (2026-12-13) check_defaults, check_seam: a tool.toml default is held to the literal the tool computes with (closes #303)
 - `5c130bb7` (2026-12-13) build: a Mac with Homebrew's libomp builds with OpenMP by default, with or without brew on PATH (closes #171)
 - `1865a036` (2026-12-13) tests: tutorial 4 passes in a checkout where it was followed, its tool taken out of the runner's copy first (closes #313)
