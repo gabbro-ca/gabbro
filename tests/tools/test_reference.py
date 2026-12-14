@@ -7169,6 +7169,32 @@ def test_pwsmooth(build, work):
               np.allclose(g, ref, rtol=1e-5, atol=1e-5),
               f'max diff {np.max(np.abs(g - ref))}')
 
+    ## issue #479, as the page says: pwsmooth's read of a trace is
+    ## pwd's while |p| is below half a sample per trace, and differs
+    ## above it. two
+    ## double traces and rect=2: pwsmooth's trace 1 is (2 d1 + R) / 3
+    ## with R its read of trace 0, and pwd's prediction is d1 - res0
+    two  = np.random.default_rng(479).standard_normal((2, 60))
+    tsrc = work / 'pws_two.rsf'
+    write_double(tsrc, two, [rsf.Axis(60, 1.0, 0.0, None, None),
+                             rsf.Axis(2, 1.0, 0.0, None, None)])
+    for pv, same in (('0.3', True), ('-0.45', True), ('0.8', False),
+                     ('-1.5', False)):
+        p1 = run(build, 'pwd', f'p={pv}', tsrc, out=work / 'pws_two_r.rsf')
+        p2 = run(build, 'pwsmooth', f'p={pv}', 'rect=2', tsrc,
+                 out=work / 'pws_two_s.rsf')
+        if p1.returncode != 0 or p2.returncode != 0:
+            check(f'pwd and pwsmooth p={pv} run on two traces', False,
+                  p1.stderr + p2.stderr)
+            continue
+        rr  = read_output(work / 'pws_two_r.rsf')
+        ss  = read_output(work / 'pws_two_s.rsf')
+        gap = np.max(np.abs((3 * ss[1] - 2 * two[1])[4:-4]
+                            - (two[1] - rr[0])[4:-4]))
+        check(f'pwsmooth reads trace 0 at p={pv} '
+              f'{"as pwd does" if same else "otherwise than pwd"}',
+              gap <= 1e-12 if same else gap > 1e-3, f'largest gap {gap}')
+
     ## the ramp at its own dip is invariant, edges included.
     ramp = np.stack([np.arange(n1) - 0.5 * j for j in range(n2)])         .astype('=f4')
     rsrc = work / 'pws_ramp.rsf'

@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-13 23:42 MST
+Updated 2026-12-13 23:43 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -228,13 +228,15 @@ verified black-box during development.
 
 - **`pwsmooth` walks the dip pwd's way**: a step from trace j to
   j+1 adds trace j's slope at the walked position, the step back
-  subtracts it, the visited traces are read with the same
-  three-point shift, and the triangle renormalizes where the panel
-  edge clips it and where the walk leaves a trace's first or last
-  sample (a read past either end is dropped, issue #476), so a
-  constant stays constant and a plane wave at
-  its own dip passes through unchanged. The slope grammar is
-  `pwd`'s exactly.
+  subtracts it, and the visited traces are read with a three-point
+  shift that agrees with `pwd`'s while |p| is below half a sample
+  per trace (above it `pwsmooth` re-centres the stencil on the nearest sample
+  and `pwd` extrapolates, issue #479). The triangle renormalizes
+  where the panel edge clips it and where the walk leaves a trace's
+  first or last sample (a read past either end is dropped, issue
+  #476), so a constant stays constant and a plane wave at its own
+  dip passes through unchanged. The slope grammar is `pwd`'s
+  exactly.
 
 ## Parameters with another name
 
