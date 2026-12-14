@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-13 22:20 MST
+Updated 2026-12-13 23:03 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,22 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-13 23:03 MST (issue #403): a gap, and `win=` in whole
+samples.** A record of zeros followed by plain noise declared an event
+of every station: through a run of zeros both averages decay to
+nothing, so the ratio jumped where the data began again. A run of
+`sta=` or more of exact zeros, as a gap filled with zeros is, is now a
+gap: at the first sample after it both averages start again as at the
+start of a trace, and no trigger begins within `lta=` after it (sect.
+3 items 1 and 2). And whether a trigger exactly `win=` after the first
+joined the coincidence hung on the rounding of their times ($2.3 +
+0.3 < 2.6$ in double): the window is now counted in whole samples
+(sect. 3 item 3). Where neither arises the outputs are as they were to
+the byte: the events, triggers, ratio, picks and `eventsout=` of E1,
+of A2's records at the three ratios and at SNR 5 under twenty seeds,
+and of T3 with both windows, 26 runs, are identical before and after
+the change. T5 and T6 (sect. 6) hold the two rules.
 
 ## 1. Two tools, and where they are
 
@@ -98,17 +114,28 @@ no event.
    $$S_i = S_{i-1} + \frac{e_i - S_{i-1}}{n_s}, \qquad L_i = L_{i-1} + \frac{e_i - L_{i-1}}{n_l},$$
    both starting from the mean square of the first $m = \min(n_l, n_1)$
    samples, $S_{-1} = L_{-1} = \frac{1}{m}\sum_{i<m} e_i$, in
-   double. The ratio is $r_i = S_i / L_i$, and 0 where $L_i = 0$ (a
-   trace of zeros triggers nothing).
+   double, and again after a gap (item 2). The ratio is
+   $r_i = S_i / L_i$, and 0 where $L_i = 0$ (a trace of zeros triggers
+   nothing).
 2. **The triggers.** A trigger begins at the first sample $i \ge n_l$
    where $r_i \ge$ `on=` and ends at the first later sample where
    $r_i <$ `off=`; one still on at the last sample ends there. No
    trigger begins in the first $n_l$ samples, while the long average
-   settles. The times written are $t_i$, snapped to 15 significant
-   digits (`gb_snap`).
+   settles. A gap is a run of $n_s$ samples or more that are exactly
+   zero, as a gap filled with zeros is: at the first sample $g$ after
+   it, both averages start again from the mean square of the
+   $\min(n_l, n_1 - g)$ samples from $g$, a trigger still on ends on
+   the gap's last sample, and no trigger begins before $g + n_l$. A run
+   of fewer zeros changes nothing. The times written are $t_i$,
+   snapped to 15 significant digits (`gb_snap`).
 3. **The coincidences.** The triggers of every trace are sorted by the
    time each began (then by trace). From the first, the stations whose
-   triggers begin within `win=` of it are counted, each station once.
+   triggers begin within `win=` of it are counted, each station once:
+   in whole samples, a trigger $k$ samples after the first is within
+   it when $k \le \lfloor w/d_1 + 10^{-6} \rfloor$, $w$ = `win=`, so
+   that a trigger exactly `win=` after the first is within it whatever
+   the rounding of their times. The end of a window is compared in
+   samples too.
    With `coin=` or more, an event is declared: each such station enters
    it with its first trigger in that span; the window runs from the
    first trigger to the latest end of the triggers in it. The sweep
@@ -183,6 +210,8 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T2 | six stations, onsets over 0.66 s, SNR 20, 8 and 5 ($f$ = 8 Hz, $\tau_d$ = 0.6 s, `sta=0.2 lta=4 win=1`): one event of six, each trigger at or after its onset | within 0.05, 0.1 and 0.4 s |
 | T3 | two events with a second arrival 1.5 s after the first on every station: two events with `win=2`, four with `win=1` (sect. 5); times on an axis from $o_1$ = 90 s | the counts |
 | T4 | `coin=` over the traces, three stations of `coin=4`, a nan, `off=` above `on=` | one line each |
+| T5 | a gap of zeros at the start and inside a record of noise: no event, and the ratio against the plain loop with the restart; onsets 10 s after a gap found; ten zeros, fewer than `sta=`, no gap | no event; $10^{-6}$; within 0.05 s |
+| T6 | two triggers $k$ = 1, 2, 3 samples apart at ten first samples, $d_1$ = 0.1 s: one event with `win=` $k d_1$, none with one sample more | all 60 runs |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |
