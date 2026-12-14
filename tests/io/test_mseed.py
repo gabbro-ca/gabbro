@@ -160,7 +160,7 @@ def rate_pair(rate):
 
 def rec2(x, t=T0, sid='XX.N01.00.HHZ', rate=500, enc=3, e='>', word=None,
          reclen=512, usec=None, tcorr=0, applied=False, prev=0, kind=b'D',
-         b100=None, b1000=True, seq=1):
+         b100=None, b1000=True, seq=1, act=0):
     '''one version 2 record: the fixed header in byte order e, then
     blockettes 100, 1000 and 1001 as asked, then the data in the word
     order blockette 1000 states (word, default e).'''
@@ -185,7 +185,8 @@ def rec2(x, t=T0, sid='XX.N01.00.HHZ', rate=500, enc=3, e='>', word=None,
             + loc.ljust(2).encode() + cha.ljust(3).encode()
             + net.ljust(2).encode() + btime(t, e)
             + struct.pack(e + 'Hhh', len(x), fac, mul)
-            + struct.pack('BBBB', 2 if applied else 0, 0, 0, len(blks))
+            + struct.pack('BBBB', act | (2 if applied else 0), 0, 0,
+                          len(blks))
             + struct.pack(e + 'iHH', tcorr, beg, 48 if blks else 0))
     head = (head + body).ljust(beg, b'\0')
     if enc in (10, 11):
@@ -404,6 +405,82 @@ def joins(tmp):
             mseed.read, f)
 
 
+def review(tmp):
+    '''the review of 2026-12-13: one rate stated two ways is one rate,
+    a positive leap second is a one-second step, a file cut inside a
+    blockette is refused in a sentence.'''
+    x = series(400, 12)
+    ## a v3 period of 0.004 s and a rate of 250 are one rate
+    f = tmp / 'two_ways.mseed'
+    f.write_bytes(rec3(x[:200], rate=-0.004) + rec3(
+        x[200:], t=T0 + datetime.timedelta(seconds=0.8), rate=250.0))
+    got = mseed.read(f)
+    check(len(got) == 1 and np.array_equal(got[0].data, x)
+          and got[0].d == 0.004, f'period and rate: {len(got)} series')
+    ## blockette 100's float32 0.1 beside the factor and multiplier
+    f = tmp / 'b100_nominal.mseed'
+    one = functools.partial(rec2, reclen=1024, rate=0.1)
+    f.write_bytes(one(x[:100], b100=0.1) + one(
+        x[100:200], t=T0 + datetime.timedelta(seconds=1000), seq=2))
+    got = mseed.read(f)
+    check(len(got) == 1 and got[0].d == 10.0,
+          f'blockette 100 and nominal: {[(g.d, g.data.size) for g in got]}')
+    ## a drifting actual rate, 100.00002 then 99.99998, is one series
+    f = tmp / 'b100_drift.mseed'
+    one = functools.partial(rec2, reclen=1024, rate=100)
+    f.write_bytes(one(x[:200], b100=100.00002) + one(
+        x[200:], t=T0 + datetime.timedelta(seconds=2), b100=99.99998,
+        seq=2))
+    got = mseed.read(f)
+    check(len(got) == 1 and got[0].d == 0.01,
+          f'blockette 100 drift: {[(g.d, g.data.size) for g in got]}')
+    ## two rates that differ are told apart in the refusal
+    f = tmp / 'rates2.mseed'
+    f.write_bytes(one(x[:200]) + one(
+        x[200:], t=T0 + datetime.timedelta(seconds=2), rate=250, seq=2))
+    refuses('rate change named', 'from 100 to 250 samples per second',
+            mseed.read, f)
+
+    ## continuous across 2016-12-31 23:59:60: the flagged record is
+    ## followed one second early in POSIX time, and that joins
+    leap = datetime.datetime(2016, 12, 31, 23, 59, 59)
+    after = datetime.datetime(2017, 1, 1, 0, 0, 0)
+    one = functools.partial(rec2, reclen=1024, rate=100)
+    for act, parts in ((0x10, 1), (0, 2)):
+        f = tmp / f'leap{act}.mseed'
+        f.write_bytes(one(x[:200], t=leap, act=act)
+                      + one(x[200:300], t=after, seq=2))
+        got = mseed.read(f)
+        check(len(got) == parts, f'leap {act}: {len(got)} series')
+        if parts == 1:
+            check(np.array_equal(got[0].data, x[:300])
+                  and any('leap second' in n for n in got[0].notes),
+                  f'leap: {got[0].notes}')
+            rc, err = run('from=mseed', 'to=rsf', str(f),
+                          str(tmp / 'leap.rsf'), 'pack=y')
+            check(rc == 0 and 'positive leap second' in err
+                  and 'stray' not in err, f'leap line: rc={rc} {err!r}')
+
+    ## a record cut inside its first blockette
+    r = rec2(x[:20])
+    for cut in (52, 53):
+        f = tmp / 'cut.mseed'
+        f.write_bytes(r[:cut])
+        refuses(f'cut at {cut}', 'is cut short', mseed.read, f)
+        rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'c.rsf'),
+                      'pack=y')
+        check(rc == 1 and 'is cut short' in err
+              and 'Traceback' not in err, f'cut {cut}: rc={rc} {err!r}')
+
+    ## a text channel beside the data points to channel=
+    f = tmp / 'log.mseed'
+    t = bytearray(rec2(x[:20], sid='XX.N01..LOG'))
+    t[52] = 0
+    f.write_bytes(rec2(x[:20]) + bytes(t))
+    refuses('text channel', 'name the channels to convert with channel=',
+            mseed.read, f)
+
+
 def channels(tmp):
     '''three channels of one span go on axis 2 by id; channel= picks;
     a channel of another span is refused by name.'''
@@ -540,6 +617,7 @@ def main():
         integrity(tmp)
         times(tmp)
         joins(tmp)
+        review(tmp)
         channels(tmp)
         version3(tmp)
         refusals(tmp)

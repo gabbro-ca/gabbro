@@ -79,6 +79,8 @@ FRAME   = 64                        # [byte] a steim frame, 16 words
 BLOCK   = 1 << 16                   # steim frames decoded at once
 V3_HEAD = 40                        # [byte] the fixed header of version 3
 YEARS   = (1900, 2100)              # the years that settle a byte order
+RATE    = 1e-6                      # relative: rates this close are one
+LEAP    = 1000000000                # [ns] a leap second
 EPOCH   = datetime.date(1970, 1, 1).toordinal()
 
 
@@ -100,6 +102,7 @@ class Trace:
     version:  int = 2               # the miniSEED version of the records
     encoding: str = ''              # the encodings met, comma separated
     drift:    float = 0.0           # [s] largest record time off the grid
+    after:    np.datetime64 = None  # [ns] where the last record's samples end
     notes:    list = field(default_factory=list)
 
 
@@ -116,6 +119,8 @@ class _Rec:
     beg:   int                      # [byte] its data, from the file start
     size:  int                      # [byte] the data region
     ver:   int                      # 2 or 3
+    leap:  int = 0                  # +1 or -1: a leap second in the record
+    step:  int = 0                  # [ns] the leap step joined before it
 
 
 ## ---- times -----------------------------------------------------------
@@ -136,6 +141,13 @@ def _epoch_ns(year, doy, hh, mm, ss):
 def _num(x):
     '''a rate or a time in the shortest form that names it.'''
     return repr(float(x)).removesuffix('.0')
+
+
+def same_rate(a, b):
+    '''whether two rates are one: within RATE of each other, relative,
+    as one rate stated two ways is (a period and a rate, blockette 100
+    beside the factor and multiplier).'''
+    return abs(a - b) <= RATE * max(abs(a), abs(b))
 
 
 def iso(ns):
@@ -208,6 +220,11 @@ def _scan_v2(buf, p, path):
             fail(f'{path}: the record at byte {p} has a blockette chain '
                  f'that leaves the record (a blockette at byte {off})')
         btype, nxt = struct.unpack_from(e + 'HH', buf, p + off)
+        need = {1000: 8, 1001: 8, 100: 12}.get(btype, 4)
+        if p + off + need > size:
+            fail(f'{path}: the record at byte {p} is cut short: its '
+                 f'blockette {btype} at byte {off} needs {need} bytes, and '
+                 f'the file ends {size - p - off} bytes into it')
         if btype == 1000:
             enc, word, lexp = buf[p + off + 4], buf[p + off + 5], \
                 buf[p + off + 6]
@@ -215,7 +232,7 @@ def _scan_v2(buf, p, path):
             usec = struct.unpack_from('b', buf, p + off + 5)[0]
         elif btype == 100:
             got = struct.unpack_from(e + 'f', buf, p + off + 4)[0]
-            if got > 0:
+            if got > 0 and not same_rate(Fraction(got), rate):
                 rate = Fraction(got)
         seen += 1
         if nxt and nxt <= off:
@@ -238,8 +255,9 @@ def _scan_v2(buf, p, path):
     t0 = _epoch_ns(year, doy, hh, mm, ss) + frac * 100000 + usec * 1000
     if not act & 2:
         t0 += tcorr * 100000        # [ns] the correction not yet applied
+    leap = 1 if act & 0x10 else (-1 if act & 0x20 else 0)
     return _Rec(p, sid, t0, n, rate, enc, word == 1, p + beg, reclen - beg,
-                2), reclen
+                2, leap), reclen
 
 
 def _sid_v3(text):
@@ -487,13 +505,20 @@ def _decode(buf, recs, sid, path):
 
 def _runs(recs):
     '''split a channel's records, sorted by time, where a record does
-    not start within half a sample of where the one before ends.'''
+    not start within half a sample of where the one before ends. a
+    record that states a leap second (activity bit 4, or 5) is followed
+    one second early (or late) in POSIX time: that step joins, and is
+    kept on the record after it.'''
     runs, cur = [], [recs[0]]
     for r in recs[1:]:
         prev = cur[-1]
         dt   = 1e9 / float(prev.rate)
         gap  = (r.t0 - prev.t0) - prev.n * dt   # [ns] integers first
+        r.step = 0
         if abs(gap) <= 0.5 * dt:
+            cur.append(r)
+        elif prev.leap and abs(gap + prev.leap * LEAP) <= 0.5 * dt:
+            r.step = -prev.leap * LEAP
             cur.append(r)
         else:
             runs.append(cur)
@@ -550,15 +575,15 @@ def read(path, select=None):
                 fail(f'{path}: the {sid} record at byte {r.pos} is '
                      f'encoded as {r.enc} ({what}), which is not read; '
                      f'the encodings read are int16, int32, float32, '
-                     f'float64, steim-1 and steim-2')
+                     f'float64, steim-1 and steim-2, so name the channels '
+                     f'to convert with channel= (select= from python)')
             if r.rate <= 0:
                 fail(f'{path}: the {sid} record at byte {r.pos} states '
                      f'{r.n} samples and no sample rate')
         mine.sort(key=lambda r: (r.t0, r.pos))
-        rates = {r.rate for r in mine}
-        if len(rates) > 1:
-            a = mine[0]
-            b = next(r for r in mine if r.rate != a.rate)
+        a = mine[0]
+        b = next((r for r in mine if not same_rate(r.rate, a.rate)), None)
+        if b is not None:
             fail(f'{path}: {sid} changes its sample rate from '
                  f'{_num(a.rate)} to {_num(b.rate)} samples per second at '
                  f'the record at byte {b.pos}; one series has one rate')
@@ -566,12 +591,28 @@ def read(path, select=None):
             x, notes, names = _decode(buf, run, sid, path)
             dt   = 1e9 / float(run[0].rate)
             cum  = np.cumsum([0] + [r.n for r in run[:-1]])
+            jump = np.cumsum([0] + [r.step for r in run[1:]])
             dev  = np.array([r.t0 - run[0].t0 for r in run],
-                            np.float64) - cum * dt
+                            np.float64) - cum * dt - jump
+            for k, r in enumerate(run[1:]):
+                if r.step:
+                    sign = 'positive' if r.step < 0 else 'negative'
+                    notes.append(
+                        f'the {sid} record at byte {run[k].pos} states a '
+                        f'{sign} leap second, and the record after it '
+                        f'joins across the one-second step; on the grid '
+                        f'(POSIX time, no leap seconds) the samples after '
+                        f'it are one second '
+                        f'{"late" if r.step < 0 else "early"}')
+            last = run[-1]
             out.append(Trace(
                 id=sid, start=np.datetime64(run[0].t0, 'ns'),
                 d=float(1 / run[0].rate), data=x, version=run[0].ver,
                 encoding=','.join(dict.fromkeys(names)),
-                drift=float(np.abs(dev).max()) * 1e-9, notes=notes))
+                drift=float(np.abs(dev).max()) * 1e-9,
+                after=np.datetime64(last.t0 + int(round(last.n * 1e9 /
+                                                        float(last.rate))),
+                                    'ns'),
+                notes=notes))
     del buf
     return out
