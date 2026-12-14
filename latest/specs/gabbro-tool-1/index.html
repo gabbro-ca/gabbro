@@ -1803,7 +1803,7 @@
 
 
 <h1 id="the-tool-schema-gabbrotool1">The tool schema: <code>gabbro.tool/1</code><a class="headerlink" href="#the-tool-schema-gabbrotool1" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 21:45 MST</p>
+<p>Updated 2026-12-14 00:22 MST</p>
 <p>The json a tool emits for <code>--describe</code>, and that <code>gb doc</code>, <code>--help</code>,
 the manuals, the python wrappers, and the flow engine's plan-time
 validation all read from the same registry. Normative: a consumer
@@ -1863,7 +1863,19 @@ remove or retype one, without bumping the version.</p>
   open-parameter tool lists the files it binds under names of the
   call's choosing as one entry (<code>name=file.rsf</code> of <code>math</code>).
   <code>scripts/check_docs.py</code> fails a parameter with <code>file = "in"</code> that
-  has no entry.</li>
+  has no entry. <code>hdr=</code>, <code>text=</code> and <code>xtext=</code> of <code>convert</code> carry no
+  <code>file</code> key, since a call that writes SEG-Y reads them and one that
+  reads SEG-Y writes them; each has an entry all the same, whose
+  words say in which calls it is read, and its parameter's words say
+  in which it is written. <em>Changed 2026-12-13 23:31 MST (issue #306,
+  decided on the maintainer's rules 2026-12-13).</em> These three are the
+  parameters one call reads and another writes, and
+  <code>scripts/check_docs.py</code> names the same ones in a short list,
+  <code>READ_AND_WRITTEN</code>; it fails an entry for any other parameter
+  without <code>file = "in"</code>, so a parameter that comes to be read by one
+  call and written by another joins this sentence and that list
+  together. <em>Changed 2026-12-14 00:22 MST (issue #306, decided on the
+  maintainer's rules 2026-12-13).</em></li>
 <li><code>examples[]</code> are executed by <code>scripts/test_examples.py</code>: <code>cmd</code> runs
   under <code>bash -c</code> in an empty directory with the tools on PATH and a
   private <code>GB_DATAPATH</code>, and <code>expect</code> must occur in its stdout, or
@@ -1932,7 +1944,7 @@ author writes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -2080,7 +2080,7 @@
 
 
 <h1 id="where-binaries-go-and-other-details-of-the-setup">Where binaries go, and other details of the setup<a class="headerlink" href="#where-binaries-go-and-other-details-of-the-setup" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 21:34 MST</p>
+<p>Updated 2026-12-13 23:42 MST</p>
 <p>This page holds what <a href="../../getting-started/">getting started</a> leaves
 out: where the tools put the binaries of the files they write and
 what to do when one goes missing, what <code>make install</code> places, tab
@@ -2268,7 +2268,9 @@ and none of them needs a flow file:</p>
   --yes</code> deletes that and nothing else. A binary it cannot delete (in
   a directory we cannot write) is named on stderr and counted in the
   last line, the rest are still deleted, and it exits 1, with <code>--json</code>
-  or without; it exits 0 when every one is deleted.</li>
+  or without; it exits 0 when every one is deleted. One already gone
+  when its turn comes (a second <code>gb orphans</code> or a <code>gb clean</code> since the
+  scan) is counted as deleted.</li>
 <li>After a project is moved (<code>mv proj proj_moved</code>) its headers still
   read their binaries, and <code>gb orphans --remove</code> keeps those only if
   it reads the headers: it reads the ones under the current directory
@@ -2298,7 +2300,8 @@ and none of them needs a flow file:</p>
 <li>in <code>share/bash-completion/completions/gb</code>, the bash completion;</li>
 <li>in <code>include/gb</code> and <code>lib</code>, the libgb headers and archive, for a C
   program of our own;</li>
-<li>in <code>share/doc/gabbro</code>, the licence texts;</li>
+<li>in <code>share/doc/gabbro</code>, the licence texts, with the licence and
+  notice of each vendored or ported work under <code>third_party</code>;</li>
 <li>in <code>share/modulefiles/gabbro/&lt;version&gt;</code>, a modulefile.</li>
 </ul>
 <p>Nothing needs sourcing: <code>PATH</code> is the whole environment, and <code>gb run</code>
@@ -2317,12 +2320,16 @@ as the install) takes out what the install placed and nothing else:
 <code>share/bash-completion/completions/gb</code>, this version's modulefile,
 <code>include/gb</code>, <code>lib/libgb.a</code> and <code>share/doc/gabbro</code>.</p>
 <p>The CMake build installs with <code>cmake --install build --prefix
-$HOME/.local</code>, which places the same files; the cmake install also
+$HOME/.local</code>, which places the same files but the archive
+<code>lib/libgb.a</code>, placed only when the configure is given
+<code>-DGB_INSTALL_STATIC=ON</code> (or <code>-DGB_SHARED=OFF</code>); the cmake install also
 places the shared libgb in <code>lib</code> (<code>libgb.so</code> with its versioned names,
 or <code>libgb.dylib</code> on macOS), which nothing in the install uses: a C program of our own
-linked with <code>-lgb</code> against a cmake install takes it before the
-archive and needs it found when it runs, where against a make install
-it takes the archive. After a cmake install,
+linked with <code>-lgb</code> against a cmake install takes it, before the
+archive where both are there, and needs it found when it runs, where against a make install
+it takes the archive. <code>-DGB_INSTALL_PYTHON=OFF</code> leaves out
+<code>lib/gabbro</code>, for a packager that installs the python package on its
+own; <code>gb</code> then runs a <code>python3</code> that imports that one. After a cmake install,
 <code>xargs rm -f &lt; build/install_manifest.txt</code> takes it out again.</p>
 <h2 id="tab-completion">Tab completion<a class="headerlink" href="#tab-completion" title="Permanent link">&para;</a></h2>
 <p>In bash, from the checkout's root:</p>
@@ -2540,7 +2547,7 @@ one, and a helper should not take the name of an installed module.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

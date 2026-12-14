@@ -2070,7 +2070,7 @@
 
 
 <h1 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 21:45 MST</p>
+<p>Updated 2026-12-14 00:49 MST</p>
 <p>Thank you for considering a contribution. Before you open a PR, please
 read <code>CLEANROOM.md</code>. It is short and it is binding.</p>
 <p>Code is released under the Apache License 2.0 (see <code>LICENSE</code>).
@@ -2219,7 +2219,13 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:</p>
   The command line and the flow engine count only the inputs read by
   position, so the block changes no call. <code>scripts/check_docs.py</code>
   fails a parameter with <code>file = "in"</code> that has no such block
-  (issue #306).</li>
+  (issue #306). A parameter that one call reads and another writes
+  (<code>hdr=</code> of <code>convert</code>) has no file key and a block all the same,
+  whose <code>doc</code> says in which calls the file is read; its <code>[[param]]</code>
+  says in which it is written. A new parameter of that kind must also
+  be added to <code>READ_AND_WRITTEN</code> in <code>scripts/check_docs.py</code>, which
+  fails a block for any parameter without <code>file = "in"</code> that the list
+  does not name.</li>
 <li>one <code>[[param]]</code> per parameter with <code>type</code>, <code>default</code>, and <code>doc</code>. A
   parameter that names a file says so and in which direction:
   <code>file = "in"</code> for a file the tool reads through it (<code>vel=</code> of
@@ -2432,7 +2438,7 @@ the same shape everywhere.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

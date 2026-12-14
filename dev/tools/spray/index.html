@@ -1837,8 +1837,11 @@ gbspray<span class="w"> </span><span class="nv">n</span><span class="o">=</span>
 </code></pre></div>
 <p>Every value is copied n times along the new axis. The axes
 from axis= up move up by one, and epoch<i>, coord<i>, and the
-axis coord_<name>_axis names move with them. Works on
-any element type; the binary is moved by raw bytes, one block
+axis coord_<name>_axis names move with them. Along axis 1
+the rows of a header table move to axis 2, each repeated n
+times, so their names key1=, key2=, ... are dropped, and one
+line on stderr says so (issue #483). Works on any element
+type; the binary is moved by raw bytes, one block
 below the new axis at a time.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
@@ -1930,7 +1933,7 @@ below the new axis at a time.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

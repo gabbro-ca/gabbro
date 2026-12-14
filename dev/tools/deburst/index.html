@@ -1877,8 +1877,11 @@ magnitude of the trace's real-to-complex spectrum, gains each bin,
 and transforms back with the phase untouched; one pass is exact
 there, and niter= is ignored. domain= must be given. Axis 1
 needs at least two samples. Traces stream through a block at
-a time, so the input may be larger than memory. Float data
-only; run dd first for anything else.</p>
+a time, so the input may be larger than memory. Float or double
+data, and the output keeps the input's type: a double input is
+gained and transformed in double, where a float one is narrowed
+to float after each pass, as it always has been. Run dd first
+for anything else.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1893,7 +1896,7 @@ only; run dd first for anything else.</p>
 <tr>
 <td><code>in.rsf</code></td>
 <td>one</td>
-<td>float</td>
+<td>float or double</td>
 <td>the traces along axis 1; stdin when no file is named</td>
 </tr>
 </tbody>
@@ -2020,7 +2023,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

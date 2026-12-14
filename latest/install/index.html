@@ -2044,7 +2044,7 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 21:27 MST</p>
+<p>Updated 2026-12-13 23:34 MST</p>
 <p><code>pip install gabbro</code> alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, <code>gb</code> and a
 <code>gb&lt;name&gt;</code> link for each, build from a source checkout with <code>make</code>
@@ -2103,6 +2103,46 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build
 <p>With no build type given, a Makefile or Ninja build takes
 <code>RelWithDebInfo</code> and says so; that is the optimisation <code>make</code> builds
 with (<code>-O2 -g</code>).</p>
+<p>A packager's CMake build has a few more switches; the defaults suit a
+build from a checkout.</p>
+<table>
+<thead>
+<tr>
+<th>option</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GB_WERROR</code></td>
+<td><code>OFF</code></td>
+<td>a warning stops the build; ci builds with <code>ON</code></td>
+</tr>
+<tr>
+<td><code>GB_INSTALL_STATIC</code></td>
+<td><code>OFF</code></td>
+<td>the install places <code>lib/libgb.a</code> beside the shared libgb</td>
+</tr>
+<tr>
+<td><code>GB_INSTALL_PYTHON</code></td>
+<td><code>ON</code></td>
+<td>the install places the python package in <code>lib/gabbro/python</code>, where <code>gb</code> finds it; <code>OFF</code> when the package is installed apart (pip, conda), which <code>gb</code> then runs</td>
+</tr>
+<tr>
+<td><code>GB_BUILD_CC</code></td>
+<td><code>$CC_FOR_BUILD</code>, else <code>cc</code></td>
+<td>a cross build only: the build machine's compiler for <code>gb_toolhash</code>, which writes the tools' build hashes while the build runs</td>
+</tr>
+</tbody>
+</table>
+<p>Changed 2026-12-13 23:34 MST (issue #472, decided on the maintainer's
+rules 2026-12-13): <code>GB_WERROR</code> is off by default, so a compiler newer
+than ci's that warns somewhere new does not stop a packager's build;
+ci passes <code>-DGB_WERROR=ON</code>, as it passes <code>WERROR=1</code> to <code>make</code>. A cross
+build (<code>CMAKE_CROSSCOMPILING</code>, with no emulator) needs nothing more:
+its table of build hashes is the one a native build of the same
+configuration writes.</p>
 <p>The tools that work in parallel (<code>bandpass</code>, <code>fft1</code>, <code>psd</code> and
 others) use OpenMP when the compiler has it, and one thread when it
 does not. Apple's clang has it only with Homebrew's libomp, which
@@ -2211,7 +2251,7 @@ install, which does not help: the build above is what is missing.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

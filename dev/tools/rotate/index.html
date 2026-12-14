@@ -1835,9 +1835,13 @@
 <div class="language-sh highlight"><pre><span></span><code>gbrotate<span class="w"> </span><span class="nv">rot1</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
 gbrotate<span class="w"> </span><span class="nv">rot2</span><span class="o">=</span>-1<span class="w"> </span>&lt;<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>&gt;<span class="w"> </span>out.rsf
 </code></pre></div>
-<p>What falls off one end comes back on the other. The header
-does not change. Works on any element type; the input is
-held in memory.</p>
+<p>What falls off one end comes back on the other. The axes
+and the other keys do not change; on a header table, the names
+key1=, key2=, ... follow their rows when axis 1 rotates.
+Changed 2026-12-13 23:52 MST (issue #483, decided on the
+maintainer's rules 2026-12-13): the names stayed in place, so
+a later window rows= returned another row. Works on any
+element type; the input is held in memory.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1946,7 +1950,7 @@ held in memory.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

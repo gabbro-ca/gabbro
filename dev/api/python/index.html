@@ -10107,7 +10107,8 @@ only.</p>
 at INFO; the command line prints the first with verbose=y, and the
 second always. The summary counts the events relocated, those of
 hypo= left out, and those relocated onto a face of the grid of the
-fields or onto the ground limit, which are held there and written as
+fields, onto the ground limit or onto the face of a column of ground=
+with no ground (issue #470), which are held there and written as
 relocated, and those relocated that start or end beside a column of
 ground= with no ground, where a time or a difference reads nodes that
 hold no travel time, as hypoloc counts them (issue #229). It counts the
@@ -13647,10 +13648,11 @@ gabbro.tool.raytomo; the command line prints those lines on stderr.</p>
 frequency, with the slowness, the rays per cell, the residuals,
 the weights and the L-curves beside them.</p>
 <p>The frequencies are independent. On more than one cpu (the
-environment's OMP_NUM_THREADS, else the cpus the process may use)
-they are solved in a pool of that many worker processes, forked
-from the caller, one at most per frequency; the result does not
-depend on the count. OMP_NUM_THREADS=1 solves them in the caller.</p>
+environment's GB_CPUS, which gb run sets to the task's cpus, else
+OMP_NUM_THREADS, else the cpus the process may use) they are solved
+in a pool of that many worker processes, forked from the caller,
+one at most per frequency; the result does not depend on the
+count. A count of 1 solves them in the caller.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -15196,8 +15198,9 @@ processes forked from the caller, so no interpreter is started.</p>
         <p>A shear-velocity volume from phase velocities, array dispersion,
 H/V peaks and refractions: every cell at once, the smoothing
 weights picked on a ladder or given.</p>
-<p>On more than one cpu (OMP_NUM_THREADS, else the cpus the process
-may use) the cells are worked in a pool of that many worker
+<p>On more than one cpu (GB_CPUS, which gb run sets to the task's
+cpus, else OMP_NUM_THREADS, else the cpus the process may use)
+the cells are worked in a pool of that many worker
 processes forked from the caller; the result does not depend on
 the count. Every side output is computed the first time it is
 read: sdout and sdkout run the Hutchinson posterior then when
@@ -18236,7 +18239,7 @@ a 2-D cube. returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

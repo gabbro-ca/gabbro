@@ -1899,8 +1899,11 @@ the panel's resolution there and not an error; gapout= is 1 at a
 bridged bin.</p>
 <p>Neither picker claims optimality, and they have not been compared
 with each other (ADR 0055 note 1): read the curve against the panel
-it came from. The whole input is held in memory. Float data
-only; run dd first for anything else.</p>
+it came from. The whole input is held in memory. Float or
+double data: a double panel is held and picked in double, and the
+curve, qout=, refout= and hwout= are written as double, where a
+float one gives float, as it always has; gapout=, a flag, is float
+either way. Run dd first for anything else.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1915,7 +1918,7 @@ only; run dd first for anything else.</p>
 <tr>
 <td><code>in.rsf</code></td>
 <td>one</td>
-<td>float</td>
+<td>float or double</td>
 <td>the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named</td>
 </tr>
 </tbody>
@@ -1971,13 +1974,13 @@ only; run dd first for anything else.</p>
 <td><code>qout=</code></td>
 <td>string, file out</td>
 <td><code>-</code></td>
-<td>where to write the panel value at every pick: float, the curve's axes</td>
+<td>where to write the panel value at every pick: the panel's type, the curve's axes</td>
 </tr>
 <tr>
 <td><code>refout=</code></td>
 <td>string, file out</td>
 <td><code>-</code></td>
-<td>where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: float, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only</td>
+<td>where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: the panel's type, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only</td>
 </tr>
 <tr>
 <td><code>method=</code></td>
@@ -2067,7 +2070,7 @@ only; run dd first for anything else.</p>
 <td><code>gapout=</code></td>
 <td>string, file out</td>
 <td><code>-</code></td>
-<td>method=ridge: where to write 1 at a bridged bin and 0 elsewhere; the curve's layout</td>
+<td>method=ridge: where to write 1 at a bridged bin and 0 elsewhere; float, the curve's layout</td>
 </tr>
 </tbody>
 </table>
@@ -2142,7 +2145,7 @@ gbpickpanel<span class="w"> </span><span class="nv">method</span><span class="o"
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

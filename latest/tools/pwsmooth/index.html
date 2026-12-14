@@ -1847,24 +1847,39 @@
 gbpwsmooth<span class="w"> </span><span class="nv">p</span><span class="o">=</span><span class="m">0</span>.5<span class="w"> </span><span class="nv">rect</span><span class="o">=</span><span class="m">4</span><span class="w"> </span>&lt;<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>&gt;<span class="w"> </span>out.rsf
 </code></pre></div>
 <p>Each sample is replaced by a triangle-weighted average of its
-neighbours along the local plane: the walk follows the slope
-field trace by trace, rect=r reaching r-1 traces to each side,
-reading each visited trace at the walked position with the
-three-point shift pwd uses. Structure is kept and what cuts
-across it blurs. The slope grammar is pwd's: grid slope in time
-samples per trace, one p= or a dip= file of the input's exact
-shape and axes (dip as the tool of that name writes). At the
-panel's sides the window clips and the weights renormalize, so a
-constant stays constant; a plane wave at the given dip passes
-through unchanged wherever the data is linear along the walk.
-Each step from trace j to j+1 adds the slope of trace j at the
-walked position, and the step back subtracts it, the same pairing
-pwd destroys. Axes beyond the second index panels. The whole
-input is held in memory, with the output and any dip= field
+neighbours along the local plane: the walk follows the slope field
+trace by trace, rect=r reaching r-1 traces to each side, reading
+each visited trace at the walked position with a three-point
+Lagrange shift, as pwd does. The two reads agree while |p| is
+below half a sample per trace and differ above it: pwsmooth
+centres its stencil on the sample nearest the walked position, so
+it always interpolates by at most half a sample, where pwd keeps
+its stencil on the output sample and extrapolates past it. Changed
+2026-12-13 23:43 MST (issue #479, decided on the maintainer's
+rules 2026-12-13): this page said the two reads were one.
+Structure is kept and what cuts across it blurs. The slope grammar
+is pwd's: grid slope in time samples per trace, one p= or a dip=
+file of the input's exact shape and axes, n, d and o of every axis
+(dip as the tool of that name writes). At the panel's sides the
+window clips and the weights renormalize, and so at the first and
+last samples: a read the walk takes past either end of a trace is
+dropped and the weights renormalize, one rule at every edge, so a
+constant stays constant and the output is never more than 1.25
+times the largest input sample. Changed 2026-12-13 23:42 MST
+(issue #476, decided on the maintainer's rules 2026-12-13): such a
+read was extrapolated from the end samples. A plane wave at the
+given dip passes through unchanged wherever the data is linear
+along the walk. Each step from trace j to j+1 adds the slope of
+trace j at the walked position, and the step back subtracts it,
+the same pairing pwd destroys. A slope past n1-1 samples per trace
+steps past the whole trace, so p= past that bound is refused, and
+so is a dip= holding such a slope or one that is not finite, named
+by sample and trace. Axes beyond the second index panels. The
+whole input is held in memory, with the output and any dip= field
 beside it. Float or double data; run dd first for anything else.
 The output is double (native_double) when the input or dip= is
-double, a float one promoted, and float when both are float, as
-it always was.</p>
+double, a float one promoted, and float when both are float, as it
+always was.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1911,13 +1926,13 @@ it always was.</p>
 <td><code>p=</code></td>
 <td>float</td>
 <td>none</td>
-<td>one grid slope for the whole panel, in time samples per trace; nan or inf is refused</td>
+<td>one grid slope for the whole panel, in time samples per trace; nan, inf, or a slope past n1-1 is refused</td>
 </tr>
 <tr>
 <td><code>dip=</code></td>
 <td>string, file in</td>
 <td>none</td>
-<td>a dip file: grid slope per sample, the input's exact shape and axes</td>
+<td>a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis)</td>
 </tr>
 </tbody>
 </table>
@@ -1956,7 +1971,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

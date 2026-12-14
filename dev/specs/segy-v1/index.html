@@ -2214,7 +2214,7 @@
 
 
 <h1 id="seg-y-header-convention-specification-in-progress">SEG-Y header convention (specification, in progress)<a class="headerlink" href="#seg-y-header-convention-specification-in-progress" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-05 23:20 MST</p>
+<p>Updated 2026-12-14 00:10 MST</p>
 <p><strong>Status:</strong> draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 <code>gabbro.io.segy</code> / <code>gabbro.io.su</code> / <code>gbconvert</code> work
 (<code>PLAN.md</code> sect. 5.6). Byte layout and value descriptions follow the
@@ -2289,6 +2289,23 @@ so they drop the <code>key&lt;k&gt;</code> names and carry every other key; a
 <code>gbtransp</code> that leaves axis 1 in place and a <code>gbstack</code> along another
 axis keep them. (Added 2026-12-02 15:02 MST, issue #155: both kept
 <code>key1..keyN</code>, which then named rows axis 1 no longer held.)
+The tools that move the rows of axis 1 move their names with them:
+<code>gbreverse</code> flipping axis 1, <code>gbrotate rot1=</code>, <code>gbpad beg1=</code> (a
+padded row is unnamed) and <code>gbinterleave axis=1</code>, where the names
+alternate as the rows do, each row keeping the name its input gave
+it. Rows are picked by name, so a name must not repeat: where
+<code>gbinterleave axis=1</code> would give two rows one name (tables that
+share names), it drops the <code>key&lt;k&gt;</code> names and says so in one line on
+stderr, and a later <code>rows=</code> of that name is refused.
+<code>gbspray axis=1</code> moves the rows to axis 2, each repeated, so it
+drops the <code>key&lt;k&gt;</code> names and says so in one line on stderr; along
+any other axis it keeps them. Changed 2026-12-13 23:54 MST (issue #483,
+decided on the maintainer's rules 2026-12-13): all five kept every
+name where it was, so <code>rows=year</code> after <code>gbreverse which=1</code> returned
+the row that was <code>minute</code>. Changed 2026-12-14 00:10 MST (issue #483,
+decided on the maintainer's rules 2026-12-14): <code>gbinterleave axis=1</code>
+of tables that share names had named two rows alike, and <code>rows=</code>
+took the first.
 Expressions go by the same names:</p>
 <div class="language-sh highlight"><pre><span></span><code>gbheadermath<span class="w"> </span><span class="nv">expr</span><span class="o">=</span><span class="s2">"hour*60+minute"</span><span class="w"> </span>hdr.rsf<span class="w"> </span>mins.rsf
 </code></pre></div>
@@ -3567,7 +3584,7 @@ https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

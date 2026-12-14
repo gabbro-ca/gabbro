@@ -1839,7 +1839,7 @@
 
 
 <h1 id="dip-estimation-and-smoothing-along-the-dip">Dip estimation, and smoothing along the dip<a class="headerlink" href="#dip-estimation-and-smoothing-along-the-dip" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-05 21:57 MST</p>
+<p>Updated 2026-12-13 23:49 MST</p>
 <p>We estimate the slope of dipping events from a noisy panel with
 <code>dip</code>, smooth the panel along that slope with <code>pwsmooth</code>, and compare
 it with <code>smooth</code> across traces, which ignores the slope: along the dip
@@ -1886,7 +1886,7 @@ noisy panel.</p>
 <h2 id="what-checkpy-asserts-and-why">What check.py asserts, and why<a class="headerlink" href="#what-checkpy-asserts-and-why" title="Permanent link">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code>ok   dip estimate: median 0.7277 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
 ok   along the dip, signal kept: 0.9960 of the rms, at least 0.95
-ok   along the dip, error left: 0.386 of the input error, at most 0.5; across traces leaves 0.565
+ok   along the dip, error left: 0.370 of the input error, at most 0.5; across traces leaves 0.565
 ok   across traces, a time filter: largest difference from the predicted filter 3.8e-08 of the peak, at most 1e-05; it keeps 0.6162 of the rms
 </code></pre></div>
 <ul>
@@ -1901,10 +1901,12 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   is close enough to the true one that little is lost.</li>
 <li><strong>Along the dip, the noise goes.</strong> Over the noisy panel the error
   against the noise-free one falls to at most half of what it was,
-  0.386 measured. A triangle of half-width <span class="arithmatex">\(r\)</span> leaves white noise at
+  0.370 measured (0.386 before 2026-12-13, when the reads <code>pwsmooth</code>
+  walked past a trace's first or last sample were extrapolated,
+  issue #476). A triangle of half-width <span class="arithmatex">\(r\)</span> leaves white noise at
   <span class="arithmatex">\(\sqrt{(2r^2 + 1)/(3r^3)} = 0.37\)</span> of its rms for <span class="arithmatex">\(r = 5\)</span>; along the
-  estimated dip we measured 0.37 of the noise left where the window
-  is whole and 0.46 in the four traces at each side, where it clips.</li>
+  estimated dip we measured 0.357 of the noise left where the window
+  is whole and 0.445 in the four traces at each side, where it clips.</li>
 <li><strong>Across traces, the events are filtered in time, exactly as
   predicted.</strong> For events on parallel lines, trace <span class="arithmatex">\(j + l\)</span> is trace
   <span class="arithmatex">\(j\)</span> delayed by <span class="arithmatex">\(l\thinspace p\thinspace\Delta x\)</span>, so a triangle across traces is a
@@ -1938,7 +1940,7 @@ the site was built from.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

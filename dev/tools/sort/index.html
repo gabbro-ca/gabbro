@@ -1837,7 +1837,9 @@ gbsort<span class="w"> </span><span class="nv">order</span><span class="o">=</sp
 </code></pre></div>
 <p>The whole file sorts as one sequence and refills the same
 shape, which is what picking a threshold or a quantile
-wants. Float or double data, and the output keeps the input's
+wants. A NaN goes last in either order, after every number,
+with absolute= or without (issue #482). Float or double data,
+and the output keeps the input's
 type; run dd first for anything else. The whole input is held
 in memory.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
@@ -1906,7 +1908,7 @@ in memory.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

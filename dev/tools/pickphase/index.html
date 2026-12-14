@@ -1875,7 +1875,11 @@ shift hypoloc solves for is the origin time less that start; a
 time measured from a start keeps the small numbers float holds to
 the sample. eventsout= writes, double, n1 = 3 (the event's index in
 stalta's tables, its start on axis 1 of the record, its picks),
-n2 = events written. A trigger table that is not n1 = 4, holds a
+n2 = events written. A record that binds epoch1, the UTC time of the
+zero of its axis 1, gives the picks and eventsout= its value as
+record_epoch1, a key bound to no axis, and the picks' times stay
+relative: a pick's absolute time is that instant plus its event's
+start plus its time. A trigger table that is not n1 = 4, holds a
 value that is nan or inf, an event or station that is not a whole
 number, or a station beyond the traces of the record is refused,
 and so is a run that writes no event. One trace is held at a time.</p>
@@ -1992,7 +1996,7 @@ gbmath<span class="w"> </span><span class="nv">result</span><span class="o">=</s
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

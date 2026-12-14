@@ -1868,7 +1868,10 @@ belong; transp plane=23 puts them last. The input streams a window at a time: a 
 twice, a block of traces each time, once for the stack and once
 for the mask, so only a few traces are in memory; a pipe, which
 cannot be read twice, holds one window whole in memory. Float
-data only; run dd first for anything else.</p>
+or double data, and the output keeps the input's type: a double
+input is masked in double and maskout= written as double, where a
+float one takes its mask narrowed to float, as it always has.
+Run dd first for anything else.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1883,7 +1886,7 @@ data only; run dd first for anything else.</p>
 <tr>
 <td><code>in.rsf</code></td>
 <td>one</td>
-<td>float</td>
+<td>float or double</td>
 <td>the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named</td>
 </tr>
 </tbody>
@@ -1927,7 +1930,7 @@ data only; run dd first for anything else.</p>
 <td><code>maskout=</code></td>
 <td>string, file out</td>
 <td><code>-</code></td>
-<td>where to write the masks: float, n1 = samples, n2 = windows</td>
+<td>where to write the masks: float, or double for a double input, n1 = samples, n2 = windows</td>
 </tr>
 </tbody>
 </table>
@@ -1979,7 +1982,7 @@ gbdisfil<span class="w"> </span>m.rsf
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

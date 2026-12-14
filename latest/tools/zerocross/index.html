@@ -1882,7 +1882,12 @@ group velocity, r over the time of the ratio's envelope peak. t0mute=
 zeroes that many samples at zero lag and ramps the next as many back;
 t0half=y halves the zero-lag sample, which removes a constant offset
 from the one-sided spectrum of a folded trace. One master's
-correlations are held at a time.</p>
+correlations are held at a time. Float or double data: a double
+volume is read as float, as dd type=float would narrow it, and one
+line on stderr says so, since the dots are the program's binary32
+arithmetic (spec D1, D11) and are written as complex float, which RSF
+holds only as a pair of float32; the outputs are then those of dd
+type=float and zerocross, to the byte. Run dd first for anything else.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1897,8 +1902,8 @@ correlations are held at a time.</p>
 <tr>
 <td><code>c.rsf</code></td>
 <td>one</td>
-<td>float</td>
-<td>the correlation volume: lag, receiver, master, blocks; stdin when no file is named</td>
+<td>float or double</td>
+<td>the correlation volume: lag, receiver, master, blocks; stdin when no file is named; a double one is read as float</td>
 </tr>
 <tr>
 <td><code>recs=recs.rsf</code></td>
@@ -2105,7 +2110,7 @@ gbzerocross<span class="w"> </span><span class="nv">recs</span><span class="o">=
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

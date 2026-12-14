@@ -1884,7 +1884,9 @@ per channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis
 UTC time of the first sample. A channel's records are joined only
 where each starts within half a sample of the end of the one
 before: a gap or an overlap is refused in one sentence that names
-it, and so are channels that differ in interval, first sample or
+it, and so are a channel whose record times stray more than one
+sample from the grid of its first sample, naming the first record
+that far off, and channels that differ in interval, first sample or
 length; channel= picks the ones to convert. Integers stay
 integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
@@ -1903,6 +1905,24 @@ integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.</p>
 <td>one</td>
 <td>any</td>
 <td>the file to convert, in the from= format; a named seekable file, never a pipe</td>
+</tr>
+<tr>
+<td><code>hdr=hdr.rsf</code></td>
+<td>one or none</td>
+<td>int</td>
+<td>writing segy or su: the trace header table read, 92 rows on axis 1 and a column per trace, as a read writes it (a zarr store when the cube is one); unset, a minimal one is built. reading segy or su, hdr= names the table written instead</td>
+</tr>
+<tr>
+<td><code>text=text.txt</code></td>
+<td>one or none</td>
+<td>ascii text</td>
+<td>writing segy: the 3,200-byte textual header read, as ascii text; unset, a fresh one is written. reading segy, text= names the dump of the header written instead</td>
+</tr>
+<tr>
+<td><code>xtext=xtext.txt</code></td>
+<td>one or none</td>
+<td>ascii text</td>
+<td>writing segy: the extended textual records read, 40 lines each; unset, none are written. reading segy, xtext= names the dump of the records written instead</td>
 </tr>
 </tbody>
 </table>
@@ -1933,19 +1953,19 @@ integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.</p>
 <td><code>hdr=</code></td>
 <td>string</td>
 <td><code>-</code></td>
-<td>the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it</td>
+<td>the trace header table: written when reading segy or su (or none to drop the headers, stated), read when writing either, as its row among the inputs says</td>
 </tr>
 <tr>
 <td><code>text=</code></td>
 <td>string</td>
 <td><code>-</code></td>
-<td>the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing</td>
+<td>the 3,200-byte textual header as ascii text: written when reading segy (a dump), read when writing it, as its row among the inputs says</td>
 </tr>
 <tr>
 <td><code>xtext=</code></td>
 <td>string</td>
 <td><code>-</code></td>
-<td>the extended textual records, 40 lines each: a dump destination when reading, a source when writing</td>
+<td>the extended textual records, 40 lines each: written when reading segy (a dump), read when writing it, as its row among the inputs says</td>
 </tr>
 <tr>
 <td><code>bin=</code></td>
@@ -2049,7 +2069,7 @@ gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

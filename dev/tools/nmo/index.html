@@ -1865,6 +1865,17 @@ output beside it. Float or double data, the gather and vel=
 alike; run dd first for anything else. The moveout is double
 either way; the output is double when the gather or vel= is, and
 float, as it always was, when both are float.</p>
+<p>A velocity that jumps upward at depth, as interval velocities or
+picks held constant between knots do, makes the moveout map turn
+back past its minimum at each jump, at the far offsets: the
+samples just before the jump read input times that deeper
+samples read again, so the output holds those times twice. They
+are the bands inmo zeroes. One line on stderr counts them, leaving
+out the samples the stretch mute or the end of the trace zeroes,
+and names the offsets where they are and the longest band: its
+length, its zero-offset times and its offset. The output is what
+it was before. Changed 2026-12-13 23:41 MST (issue #440, decided
+on the maintainer's rules 2026-12-13): nothing was said.</p>
 <p>When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool
 says so in one line on stderr and runs on it as it is, o2 and d2
@@ -1962,7 +1973,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f4cc1791ae80</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>80f9f4a3a63f</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
