@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-13 23:28 MST
+Updated 2026-12-14 00:49 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -104,7 +104,8 @@ into its output; such a program is started as a C tool is:
 ```sh
 mkdir -p threads && cd threads
 printf '%s\n' '#!/bin/sh' 'for last; do :; done' \
-    'printf "%s %s %s\n" "$OMP_NUM_THREADS" "$OPENBLAS_NUM_THREADS" "$GB_CPUS" > "$last"' \
+    'printf "%s %s %s\n" "$OMP_NUM_THREADS" "$OPENBLAS_NUM_THREADS" \' \
+    '    "$GB_CPUS" > "$last"' \
     > threads.sh
 chmod +x threads.sh
 ```
