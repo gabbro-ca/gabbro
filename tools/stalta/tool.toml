@@ -34,7 +34,12 @@ one over the lta= length, both starting at the mean square of the
 first lta= of the trace. Their ratio turns a trigger on where it
 reaches on= and off where it falls below off=; no trigger begins
 within the first lta= of a trace, while the long average settles,
-and one still on at the end of the trace ends there. A gap, a run of
+and one still on at the end of the trace ends there. Once the ratio
+of a trigger has fallen below on=, a sample where the short average
+reaches on= times its own value sta= before ends the trigger and
+begins a new one, so a later event inside a long trigger, in the coda
+of a large one, has a trigger of its own; a coda that decays never
+splits. A gap, a run of
 sta= or more of samples that are exactly zero, as a gap filled with
 zeros is, starts both averages again at the first sample after it,
 as at the start of the trace: a trigger still on ends on the gap's
@@ -48,10 +53,10 @@ them begins, and each station enters it with its first trigger in
 win=. A trigger that outlasts the window is cut at its end, so one
 station's long trigger, a noise burst or a coda, does not hide a
 later event at the others. A trigger that begins within the win= of
-an event or before its window ends belongs to no other event, so an
-S wave or a coda that begins within either declares no second one;
-one that begins after both does, until an association step tells
-them apart.
+an event belongs to no other event, so an S wave that begins within
+it declares no second one; one that begins after it does, inside the
+window too, until an association step tells them apart, and the
+window before then ends on the sample before the later event begins.
 The output is the events, double whatever the input, n1 = 3 (the
 start of the window and its end, in the unit of axis 1 on that
 axis, and the stations in it), n2 = events: a record a day long at

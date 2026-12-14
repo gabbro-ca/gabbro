@@ -114,13 +114,18 @@ static double mean_square(const double *x, int i0, int n, int nl)
  * a gap is a run of ns exact zeros or more: at the first sample after
  * it the averages start again as at the first sample of the trace, a
  * trigger still on ends on the gap's last sample, and no trigger
- * begins within nl samples of the start, which is from. */
+ * begins within nl samples of the start, which is from. once the
+ * ratio of a trigger has fallen below on=, a sample where the short
+ * average reaches on= times its own value ns samples before ends the
+ * trigger on the sample before and begins a new one, so a later event
+ * inside a long trigger has its own (sect. 3 item 2). sh holds the
+ * short average of every sample. */
 static int trace_triggers(const double *x, int n, int ns, int nl, double on, double off,
-                          double o1, double d1, int sta, double *r,
+                          double o1, double d1, int sta, double *r, double *sh,
                           trig_t **list, size_t *nlist, size_t *cap)
 {
     double s, l;
-    int    i, live = 0, i_on = 0, from = 0, zeros = 0;
+    int    i, live = 0, i_on = 0, from = 0, zeros = 0, armed = 0;
 
     s = mean_square(x, 0, n, nl);
     l = s;
@@ -137,14 +142,22 @@ static int trace_triggers(const double *x, int n, int ns, int nl, double on, dou
         zeros = x[i] == 0.0 ? zeros + 1 : 0;
         s += (e - s) / (double)ns;
         l += (e - l) / (double)nl;
-        r[i] = l > 0.0 ? s / l : 0.0;
+        r[i]  = l > 0.0 ? s / l : 0.0;
+        sh[i] = s;
         if (i - from < nl) continue;
         if (!live && r[i] >= on) {
-            live = 1;
-            i_on = i;
+            live  = 1;
+            i_on  = i;
+            armed = 0;
         } else if (live && r[i] < off) {
             live = 0;
             if (push_trig(list, nlist, cap, sta, i_on, i, o1, d1) != 0) return -1;
+        } else if (live && !armed) {
+            armed = r[i] < on;
+        } else if (live && i - ns >= i_on && s >= on * sh[i - ns]) {
+            if (push_trig(list, nlist, cap, sta, i_on, i - 1, o1, d1) != 0) return -1;
+            i_on  = i;
+            armed = 0;
         }
     }
     if (live && push_trig(list, nlist, cap, sta, i_on, n - 1, o1, d1) != 0) return -1;
@@ -198,9 +211,9 @@ int gb_tool_stalta(int argc, char **argv)
     gb_args     a;
     gb_error    e;
     gb_file    *in = NULL, *out = NULL, *tf = NULL, *rf = NULL;
-    double     *x = NULL, *r = NULL, *evt = NULL, *trt = NULL;
+    double     *x = NULL, *r = NULL, *sh = NULL, *evt = NULL, *trt = NULL;
     trig_t     *list = NULL;
-    size_t      nlist = 0, cap = 0, i, j, nmem = 0;
+    size_t      nlist = 0, cap = 0, i, j, nmem = 0, pm0 = 0;
     size_t     *mem = NULL;
     int64_t    *offs = NULL;
     int        *mev = NULL;
@@ -209,8 +222,8 @@ int gb_tool_stalta(int argc, char **argv)
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
     gb_axis     ax1;
     double      sta, lta, on, off, win, wq, t0;
-    int64_t     ntr = 1, tr, k64, nwin;
-    int         n1, ns, nl, coin, nd, k, mode, nev = 0, most = 0;
+    int64_t     ntr = 1, tr, k64, nwin, pend = -1;
+    int         n1, ns, nl, coin, nd, k, mode, nev = 0, most = 0, pcnt = 0;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -332,8 +345,9 @@ int gb_tool_stalta(int argc, char **argv)
     }
 
     x = malloc((size_t)n1 * sizeof *x);
-    r = malloc((size_t)n1 * sizeof *r);
-    if (x == NULL || r == NULL) { rc = fail_msg("out of memory"); goto done; }
+    r  = malloc((size_t)n1 * sizeof *r);
+    sh = malloc((size_t)n1 * sizeof *sh);
+    if (x == NULL || r == NULL || sh == NULL) { rc = fail_msg("out of memory"); goto done; }
 
     /* the ratio is a diagnostic: written as the traces are read, and
      * kept when the run then finds no event */
@@ -361,7 +375,7 @@ int gb_tool_stalta(int argc, char **argv)
                 rc = 1;
                 goto done;
             }
-        if (trace_triggers(x, n1, ns, nl, on, off, ax1.o, ax1.d, (int)tr, r, &list, &nlist,
+        if (trace_triggers(x, n1, ns, nl, on, off, ax1.o, ax1.d, (int)tr, r, sh, &list, &nlist,
                            &cap) != 0) {
             rc = fail_msg("out of memory");
             goto done;
@@ -436,12 +450,30 @@ int gb_tool_stalta(int argc, char **argv)
                 t->off  = gb_snap(ax1.o + (double)end * ax1.d);
             }
         }
+        /* an event that begins inside the window of the one before ends
+         * that window on the sample before it, and cuts its triggers
+         * there: the later event is not hidden, and events do not
+         * overlap (sect. 3 item 3) */
+        if (nev > 0 && pend >= first) {
+            pend = first - 1;
+            evt[3 * (size_t)(nev - 1) + 1] = gb_snap(ax1.o + (double)pend * ax1.d);
+            for (q = 0; q < pcnt; q++) {
+                trig_t *t = &list[mem[pm0 + (size_t)q]];
+
+                if (t->ioff > pend) {
+                    t->ioff = pend;
+                    t->off  = gb_snap(ax1.o + (double)pend * ax1.d);
+                }
+            }
+        }
         evt[3 * (size_t)nev]     = list[i].on;
         evt[3 * (size_t)nev + 1] = gb_snap(ax1.o + (double)end * ax1.d);
         evt[3 * (size_t)nev + 2] = (double)cnt;
         nev++;
-        if (end < last) end = last;
-        while (i < nlist && list[i].ion <= end) i++;
+        pend = end;
+        pm0  = m0;
+        pcnt = cnt;
+        while (i < nlist && list[i].ion <= last) i++;
     }
     if (nlist == 0) {
         fprintf(stderr, PROG ": no event: the ratio reached on=%s on no trace\n", num(b1, on));
@@ -486,6 +518,7 @@ int gb_tool_stalta(int argc, char **argv)
 done:
     free(x);
     free(r);
+    free(sh);
     free(evt);
     free(trt);
     free(list);

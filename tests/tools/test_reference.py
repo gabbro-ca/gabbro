@@ -18994,6 +18994,57 @@ def test_stalta(build, work):
     check('stalta T9 coin=1 reads "1 station or more"',
           p.returncode == 0 and '1 event of 1 station or more within win=0.3' in p.stderr, p.stderr)
 
+    ## T10 (ruled 2026-12-14): a later event inside a long trigger. six
+    ## stations record an event at 30 s whose coda keeps every trigger on
+    ## past 34 s under lta=20, and a second event at 34 s, outside win=.
+    ## the second is declared from the triggers that begin inside the
+    ## long ones, where the short average reaches on= times its value
+    ## sta= before, and picked; the first event is the one the record
+    ## without the second gives, its window cut on the sample before the
+    ## second's start; the coda alone splits no trigger
+    rng10 = np.random.default_rng(10)
+    t10   = d1 * np.arange(9000)
+    arr10 = lambda t0, amp, tdec: amp * np.sin(2 * np.pi * 8 * np.clip(t10 - t0, 0, None)) \
+        * np.exp(-np.clip(t10 - t0, 0, None) / tdec) * (t10 >= t0)
+    noise10 = rng10.standard_normal((6, 9000))
+    one10   = np.stack([noise10[s] + arr10(30.0 + 0.1 * s, 40.0, 6.0) for s in range(6)])
+    two10   = np.stack([one10[s] + arr10(34.0 + 0.1 * s, 40.0, 0.6) for s in range(6)])
+    res10 = {}
+    for tag, rec10 in (('one', one10), ('two', two10)):
+        src10 = work / f'pk_t10_{tag}.rsf'
+        write_input(src10, rec10.astype('=f4'), pk_axes(9000, d1, 6))
+        ev10, tr10, pk10 = (work / f'pk_t10_{tag}_{k}.rsf' for k in ('ev', 'trig', 'pk'))
+        p = run(build, 'stalta', 'sta=0.2', 'lta=20', 'coin=4', 'win=2', f'trigout={tr10}', src10, out=ev10)
+        q = run(build, 'pickphase', f'trig={tr10}', src10, out=pk10) if p.returncode == 0 else p
+        res10[tag] = (p.returncode, q.returncode, p.stderr + q.stderr) if p.returncode or q.returncode else \
+            (0, 0, '', read_output(ev10).reshape(-1, 3), read_output(tr10).reshape(-1, 4),
+             read_output(pk10).reshape(-1, 5).astype('=f8'))
+    ok10 = all(len(v) == 6 for v in res10.values())
+    check('stalta T10 both records run, and pickphase on them', ok10, str([v[2] for v in res10.values() if len(v) < 6]))
+    if ok10:
+        e1, t1, k1 = res10['one'][3:]
+        e2, t2, k2 = res10['two'][3:]
+        lag2 = t2[t2[:, 0] == 1, 2] - (34.0 + 0.1 * t2[t2[:, 0] == 1, 1])
+        check('stalta T10 the coda alone keeps every trigger on past 34 s and splits none: one event, one trigger '
+              'a station', e1.shape == (1, 3) and e1[0, 2] == 6 and t1.shape == (6, 4) and bool((t1[:, 3] > 34.5).all()),
+              f'{e1} {t1}')
+        check('stalta T10 the second event inside the long triggers is declared, of six stations, each trigger '
+              '0 to 0.2 s after its onset', e2.shape == (2, 3) and list(e2[:, 2]) == [6.0, 6.0]
+              and len(lag2) == 6 and bool(((lag2 >= 0.0) & (lag2 <= 0.2)).all()), f'{e2} {lag2}')
+        if e2.shape == (2, 3):
+            check('stalta T10 the first event is the one the record without the second gives: its start, '
+                  'stations and triggers, its window ending on the sample before the second\'s start',
+                  e2[0, 0] == e1[0, 0] and e2[0, 2] == e1[0, 2]
+                  and np.array_equal(t2[t2[:, 0] == 0, :3], t1[:, :3])
+                  and abs(e2[0, 1] - (e2[1, 0] - d1)) < 1e-9 and bool((t2[t2[:, 0] == 0, 3] <= e2[0, 1]).all()),
+                  f'{e2} {t2} {t1}')
+            got2 = k2[k2[:, 0] == 1]
+            on2  = 34.0 + 0.1 * got2[:, 1] - e2[1, 0]
+            check('stalta T10 pickphase picks both: the first event\'s picks are the record without the '
+                  'second\'s, and the second\'s six within 4 samples of their onsets',
+                  np.array_equal(k2[k2[:, 0] == 0], k1) and len(got2) == 6
+                  and bool((np.abs(got2[:, 3] - on2) <= 4 * d1 + 1e-6).all()), f'{k2} {k1}')
+
 
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)

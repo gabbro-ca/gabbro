@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-14 00:04 MST
+Updated 2026-12-14 15:32 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,30 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-14 15:32 MST (issue #403, ruled by the maintainer
+2026-12-14): a long trigger hides no later event.** A trigger stayed on
+until its ratio fell below `off=`, so a second event that arrived while
+it was on, in the coda of a large first one under a long `lta=`, began
+no trigger of its own, and the triggers that did begin before the
+event's window ended belonged to no other event: the second was lost.
+Two rules now find it. Inside a trigger whose ratio has fallen below
+`on=`, a sample where the short average reaches `on=` times its own
+value `sta=` before ends the trigger on the sample before and begins a
+new one (sect. 3 item 2): inside a long trigger the long average no
+longer stands for the background, so the onset is measured against the
+trigger's own recent energy, by the factor a trigger needs over the
+background. A coda that decays, or a burst that grows by less than
+`on=` within `sta=`, never splits. And the sweep goes on from the first
+trigger after the first one plus `win=`, whether or not the window
+has ended; an event that begins inside the window of the one before
+ends that window on the sample before it (sect. 3 item 3). The first
+event of each window keeps its start, its stations, its triggers'
+begins and so its picks; only its end, and the ends of its triggers,
+can move. Of the 98 runs of the checks of sect. 6 as they were, the
+outputs of all 98 are identical to the byte, and stderr differs in two
+run times only. T10
+holds the rules; the Kilauea paragraph of sect. 6 is measured again.
 
 **Changed 2026-12-13 23:45 MST (issue #403, decided on the maintainer's
 rules 2026-12-13): an `lta=` that rounds to the record, and "1
@@ -175,13 +199,22 @@ tables without the key.
    where $r_i \ge$ `on=` and ends at the first later sample where
    $r_i <$ `off=`; one still on at the last sample ends there. No
    trigger begins in the first $n_l$ samples, while the long average
-   settles. A gap is a run of $n_s$ samples or more that are exactly
-   zero, as a gap filled with zeros is: at the first sample $g$ after
-   it, both averages start again from the mean square of the
-   $\min(n_l, n_1 - g)$ samples from $g$, a trigger still on ends on
-   the gap's last sample, and no trigger begins before $g + n_l$. A run
-   of fewer zeros changes nothing. The times written are $t_i$,
-   snapped to 15 significant digits (`gb_snap`).
+   settles. Once the ratio of a trigger has fallen below `on=`, a
+   sample $i$ where $S_i \ge$ `on=` $\cdot\, S_{i - n_s}$, with
+   $i - n_s$ at or after the trigger's first sample, ends the trigger
+   on sample $i - 1$ and begins a new one at $i$, which may split
+   again by the same rule: a later event inside a long trigger begins
+   a trigger of its own. The long average lags far behind a long
+   trigger, so the short one is compared with itself $n_s$ samples
+   before, by the factor `on=` that a trigger needs over the
+   background; a coda that decays, or a burst that grows by less than
+   `on=` within `sta=`, never splits. A gap is a run of $n_s$ samples
+   or more that are exactly zero, as a gap filled with zeros is: at
+   the first sample $g$ after it, both averages start again from the
+   mean square of the $\min(n_l, n_1 - g)$ samples from $g$, a trigger
+   still on ends on the gap's last sample, and no trigger begins
+   before $g + n_l$. A run of fewer zeros changes nothing. The times
+   written are $t_i$, snapped to 15 significant digits (`gb_snap`).
 3. **The coincidences.** The triggers of every trace are sorted by the
    time each began (then by trace). From the first, the stations whose
    triggers begin within `win=` of it are counted, each station once:
@@ -197,10 +230,14 @@ tables without the key.
    before the last of them begins. A trigger that outlasts the window
    is cut at its end, so that one long trigger, a noise burst or a coda
    at one station, does not hide a later event at the others. The sweep
-   then goes on from the first trigger that begins after both the end
-   of the window and the first trigger plus `win=`: a trigger that
-   begins before either belongs to no other event. With fewer, the
-   sweep goes on from the next trigger. Events do not overlap.
+   then goes on from the first trigger that begins after the first
+   trigger plus `win=`: a trigger that begins within it belongs to no
+   other event. A later event may begin before the window of the one
+   before has ended; that window then ends on the sample before the
+   later event's first trigger, and its triggers that outlast it are
+   cut there (ruled 2026-12-14: a long trigger must not hide a later
+   event). With fewer, the sweep goes on from the next trigger. Events
+   do not overlap.
 4. **What it holds.** One trace of the record, as double, and its
    ratio; the triggers of every trace until the end.
 
@@ -246,8 +283,9 @@ tables without the key.
   minimum or from the signal to noise ratio around the pick.
 - The association (plan step 5): grouping picks into events across
   arrivals and writing a start `hypo=`. Until it is built, an S wave
-  that arrives after the window of its P has ended, and after the
-  first trigger plus `win=`, declares an event of its own (sect. 6
+  that arrives after the first trigger plus `win=`, either after the
+  trigger of its P has ended or as a rise by `on=` within `sta=`
+  inside it (sect. 3 item 2), declares an event of its own (sect. 6
   T3); a `win=` longer than the S less P time of the array keeps it in
   its event.
 - Allen's (1978) characteristic function with its derivative term,
@@ -273,6 +311,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T7 | the review's case: four stations with events at 20 and 23 s, a fifth with a noise burst from 20.3 s that outlasts the first: two events, of five stations and of four; the first window ends at the fourth latest end of its triggers (each trace alone with `coin=1` gives them uncut), and the burst's trigger is cut there | exact |
 | T8 | a record with `epoch1`: the events and `trigout=` carry it as `record_epoch1`, the rows those of T7; a record without it, no key | exact |
 | T9 | an `lta=` that rounds to the record length; one station that began a trigger, and `coin=1` | one line each |
+| T10 | six stations, an event at 30 s whose coda ($\tau_d$ = 6 s) keeps every trigger on past 34 s under `lta=20`, and a second event at 34 s: two events of six, each trigger of the second 0 to 0.2 s after its onset, and pickphase's picks of it within 4 samples; the first event's start, stations, triggers and picks those of the record without the second, its window ending on the sample before the second's start; the coda alone, one trigger a station | exact; 0.2 s; 4 samples |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |
@@ -356,7 +395,11 @@ paper are the issue's validation, with steps 3 to 5.
 - **D6, a station's first trigger.** Ruled by the maintainer 2026-12-13,
   as built. A station enters an event with its first trigger within
   `win=`, and a later arrival within an event's `win=` or window
-  declares no other event (sect. 3 item 3).
+  declares no other event (sect. 3 item 3). Amended by the
+  maintainer's ruling of 2026-12-14 that a long trigger must not hide
+  a later event: a later arrival within `win=` still declares none,
+  and one after `win=` can, inside the window too (sect. 3 items 2
+  and 3).
 - **D7, the uncertainty.** Ruled by the maintainer 2026-12-13, as built.
   It is one value for every pick, `unc=`, until step 4.
 
