@@ -1699,8 +1699,11 @@ have their line here too.
              match of B(Z) - Z^f B(1/Z) through the fourth power of
              frequency and checked against exact shifts of cubics
              and sinusoids, with their derivatives; the split of a
-             slope into a whole and a fraction (below it for the
-             destructor, nearest for the move); the division by
+             slope into its nearest whole sample and a fraction, for
+             the destructor and the move alike (the destructor's
+             split was below the slope until the review of
+             2026-12-14 moved its seam off the whole slopes); the
+             division by
              N(f) = sqrt(2 sum b_k^2), so white noise passes with one
              power at every slope (the decision); the quadratic end
              rule; the explicit move as a tridiagonal solve with

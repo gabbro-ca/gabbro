@@ -26,11 +26,13 @@
  *     whole f and for a cubic
  *   - a sample index off the trace is read on the quadratic through the
  *     three samples at that end, so a ramp or a quadratic reads exactly
- *   - pwd and dip destroy with the implicit form, both traces filtered,
- *     split at the whole sample below s; pwsmooth moves a trace with the
- *     explicit form, a tridiagonal solve, split at the nearest whole
- *     sample, where the solve is well conditioned. The two splits agree
- *     while the fraction below s is under one half */
+ *   - pwd and dip destroy with the implicit form, both traces filtered;
+ *     pwsmooth moves a trace with the explicit form, a tridiagonal
+ *     solve. All three split a slope at the nearest whole sample, so
+ *     |f| <= 1/2: the ratio's most accurate range, where the solve is
+ *     well conditioned, and one read for the three tools. The form
+ *     changes where a slope crosses a half sample, a seam off p = 0 and
+ *     off every whole slope */
 #ifndef GB_PWD_PLANE_H
 #define GB_PWD_PLANE_H
 
@@ -95,16 +97,19 @@ static inline double pw_norm(double f, double *dn)
 /* the destructor's residual at sample i of the pair whose left trace
  * starts at sample left and right trace at right, of a buffer held as
  * float (xf) or double (xd), for the slope s in samples per trace:
- *     r = [B_f(1/Z) right - B_f(Z) Z^n left] / N(f),  n = floor(s),
- * the sum over k = -1, 0, 1 of b_k (right(i+k) - left(i-n-k)), divided
- * by N(f). split at the whole sample below, the split falls where the
- * ratio is exact, so a slope at a fixed point of dip does not toggle
- * between two splits. dr takes dr/ds when it is not NULL. */
+ *     r = [B_f(1/Z) right - B_f(Z) Z^n left] / N(f),
+ * n the whole sample nearest s and f = s - n, |f| <= 1/2: the sum over
+ * k = -1, 0, 1 of b_k (right(i+k) - left(i-n-k)), divided by N(f). the
+ * residual is continuous in s but where s crosses a half sample, where
+ * n changes: the two forms there agree on a plane wave of that slope
+ * and differ on what the shift does not explain, so off a plane wave
+ * the residual jumps at a half slope (issue #474, the review). dr
+ * takes dr/ds when it is not NULL. */
 static inline double pw_resid(const float *xf, const double *xd,
                               int64_t left, int64_t right, int n1, int i,
                               double s, double *dr)
 {
-    double  fl = floor(s);
+    double  fl = floor(s + 0.5);
     double  f  = s - fl;
     int64_t n  = (int64_t)fl;
     double  b[3], db[3] = {0.0, 0.0, 0.0}, d[3], rho, nn, dn = 0.0;

@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-14 00:19 MST
+Updated 2026-12-14 00:59 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -198,8 +198,9 @@ verified black-box during development.
 - **`pwd` speaks grid slope**: the dip is time samples per trace
   (one `p=` or a `dip=` file of the input's exact shape and axes,
   one spelling per call), the shift the three-point all-pass filter
-  of Fomel (2002) in its implicit form, split at the whole sample
-  below the slope and divided by $N(f) = \sqrt{1 - f^2/12 + f^4/12}$ so
+  of Fomel (2002) in its implicit form, split at the nearest whole
+  sample (since 2026-12-14, after the review of #474: split at the
+  sample below, it changed form at every whole slope) and divided by $N(f) = \sqrt{1 - f^2/12 + f^4/12}$ so
   that white noise passes with one power at every slope, and the
   last trace of a panel is written as zero rather than wrapped or
   dropped.

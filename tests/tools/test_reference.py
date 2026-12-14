@@ -6503,11 +6503,11 @@ def test_trace_axis(build, work):
 ## tools/pwd/plane.h written again in numpy from the same equations
 ## (issue #474): the three-point all-pass shift of Fomel (2002), Z^f
 ## as B_f(Z) / B_f(1/Z) with the weights of pw_coef, and a sample off
-## the trace read on the quadratic through the three at that end. pwd
-## and dip destroy with the implicit form, split at the whole sample
-## below the slope and divided by N(f); pwsmooth moves a trace with
-## the explicit form, split at the nearest whole sample, here one
-## dense solve where the tool runs the Thomas algorithm.
+## the trace read on the quadratic through the three at that end, the
+## slope split at the nearest whole sample by all three tools. pwd
+## and dip destroy with the implicit form, divided by N(f); pwsmooth
+## moves a trace with the explicit form, here one dense solve where
+## the tool runs the Thomas algorithm.
 
 def pw_coef(f):
     return ((1 - f) * (2 - f) / 12, (2 - f) * (2 + f) / 6,
@@ -6542,7 +6542,7 @@ def pw_resid(left, right, s):
     n1   = len(left)
     i    = np.arange(n1)
     s    = np.broadcast_to(np.asarray(s, dtype='=f8'), (n1,))
-    n    = np.floor(s).astype(int)
+    n    = np.floor(s + 0.5).astype(int)
     f    = s - n
     d    = [pw_tap(right, i + k) - pw_tap(left, i - n - k)
             for k in (-1, 0, 1)]
@@ -6736,6 +6736,35 @@ def test_pwd(build, work):
         v = float(np.var(read_output(out).astype('=f8')[:-1, 5:-5]))
         check(f'pwd p={pv} passes unit white noise with power 1 within '
               '0.03', abs(v - 1.0) <= 0.03, f'variance {v}')
+
+    ## issue #474, the review: the residual of white noise is continuous
+    ## in the slope across p = 0 and p = 1 (split at the whole sample
+    ## below, it jumped there by 0.58 of its rms); the read's seam is at
+    ## half slopes, where the slope's nearest whole sample changes, and
+    ## across p = 0.5 the residual jumps by about 0.58 of its rms
+    wd   = np.random.default_rng(4740).standard_normal((20, 400))
+    wdsrc = work / 'pwd_white64.rsf'
+    write_double(wdsrc, wd, [rsf.Axis(400, 1.0, 0.0, None, None),
+                             rsf.Axis(20, 1.0, 0.0, None, None)])
+    for below, at, cont in (('-0.0000001', '0', True),
+                            ('0.9999999', '1', True),
+                            ('0.4999999', '0.5', False)):
+        p1 = run(build, 'pwd', f'p={below}', wdsrc, out=work / 'pwd_lo.rsf')
+        p2 = run(build, 'pwd', f'p={at}', wdsrc, out=work / 'pwd_hi.rsf')
+        if p1.returncode != 0 or p2.returncode != 0:
+            check(f'pwd runs at p={below} and p={at}', False,
+                  p1.stderr + p2.stderr)
+            continue
+        lo   = read_output(work / 'pwd_lo.rsf')[:-1]
+        hi   = read_output(work / 'pwd_hi.rsf')[:-1]
+        jump = float(np.sqrt(np.mean((hi - lo) ** 2) / np.mean(lo ** 2)))
+        if cont:
+            check(f'pwd is continuous in the slope across p={at}',
+                  jump <= 1e-5, f'rms of the change / rms {jump}')
+        else:
+            check(f'pwd jumps across p={at}, the seam, by 0.4 to 0.8 of '
+                  'the rms', 0.4 <= jump <= 0.8,
+                  f'rms of the jump / rms {jump}')
 
     ## float64 in, float64 out (issue #195): a double input, a double
     ## dip= field, or both, and the two mixed cases, which promote to
@@ -7007,21 +7036,40 @@ def test_dip(build, work):
               abs(lo - 0.5) <= 0.02 and abs(hi - 0.5) <= 0.02,
               f'10th and 90th percentiles {lo} {hi}')
 
-    ## a fixed point stays one: past 50 passes nothing moves
+    ## a fixed point stays one: past 50 passes nothing moves. the wave
+    ## of 0.5 lies on the read's seam (issue #474, the review: a slope
+    ## is split at the nearest whole sample, so its form changes at half
+    ## slopes), where each form holds a fixed point of its own and the
+    ## passes alternate between them by 1.6e-5; off the seam, at 0.4,
+    ## nothing moves
     if all(got[n] is not None for n in (50, 51, 100)):
         moved = max(np.max(np.abs(got[51] - got[50])),
                     np.max(np.abs(got[100] - got[50])))
-        check('dip on the plane wave: passes 51 and 100 move nothing',
-              moved <= 1e-6, f'largest move {moved}')
+        check('dip on the plane wave of 0.5, on the seam: passes 51 and '
+              '100 move at most 2e-5', moved <= 2e-5,
+              f'largest move {moved}')
+    off  = np.stack([np.sin(2 * np.pi * (t - 0.4 * j) / 25)
+                     for j in range(n2)]).astype('=f4')
+    osrc = work / 'dip_plane_04.rsf'
+    write_input(osrc, off, [rsf.Axis(n1, 1.0, 0.0, 'Time', 's'),
+                            rsf.Axis(n2, 1.0, 0.0, 'Distance', 'm')])
+    g50, g51, g100 = (est(osrc, 'rect1=10', 'rect2=5', f'niter={n}')
+                      for n in (50, 51, 100))
+    if g50 is not None and g51 is not None and g100 is not None:
+        moved = max(np.max(np.abs(g51 - g50)), np.max(np.abs(g100 - g50)))
+        check('dip on the plane wave of 0.4, off the seam: passes 51 and '
+              '100 move nothing', moved <= 1e-6, f'largest move {moved}')
 
     ## the issue's seeded noise: the spread does not grow from 5 to 50
-    ## passes, past 2 percent, and the median stays within 0.05 of the
-    ## truth; the control shows the passes do move the estimate. the 2
-    ## percent is issue #474's: the read now passes noise with one power
-    ## at every slope, so nothing draws the noisy estimate to one slope
-    ## any more (the earlier read's pull toward 1/sqrt(2) held it there,
-    ## off the truth); 45 more passes widen the spread from 0.1445 to
-    ## 0.1456, and the clean wave above stays within 0.02
+    ## passes, past 5 percent on the seam at 0.5 and past 2 percent off
+    ## it at 0.4, and the median stays within 0.05 of the truth; the
+    ## control shows the passes do move the estimate. the tolerances are
+    ## issue #474's: the read passes noise with one power at every
+    ## slope, so nothing draws the noisy estimate to one slope any more
+    ## (the earlier read's pull toward 1/sqrt(2) held it there, off the
+    ## truth), and on the seam the two forms' estimates alternate at a
+    ## few samples; 45 more passes take the spread from 0.1404 to 0.1454
+    ## at 0.5 and from 0.1381 to 0.1398 at 0.4
     nsrc = work / 'dip_plane_noisy.rsf'
     p    = run(build, 'noise', 'seed=3', 'var=0.04', psrc, out=nsrc)
     check('noise makes the noisy plane wave', p.returncode == 0, p.stderr)
@@ -7031,9 +7079,9 @@ def test_dip(build, work):
         if all(v is not None for v in noisy.values()):
             sp = {n: float(np.subtract(*np.percentile(v, [90, 10])))
                   for n, v in noisy.items()}
-            check('dip on the noisy plane wave: the spread does not grow '
-                  'from 5 to 50 passes, past 2 percent',
-                  sp[50] <= 1.02 * sp[5],
+            check('dip on the noisy plane wave of 0.5: the spread does not '
+                  'grow from 5 to 50 passes, past 5 percent',
+                  sp[50] <= 1.05 * sp[5],
                   f'90th less 10th percentile {sp[5]} at 5, {sp[50]} at 50')
             md = float(np.median(noisy[50]))
             check('dip on the noisy plane wave: the median of 50 passes is '
@@ -7042,6 +7090,42 @@ def test_dip(build, work):
             mv = abs(float(np.median(noisy[5]) - np.median(noisy[1])))
             check('[control] dip on the noisy plane wave: passes 2 to 5 '
                   'move the median', mv > 0.1, f'moved {mv}')
+    onsrc = work / 'dip_plane_04_noisy.rsf'
+    p     = run(build, 'noise', 'seed=3', 'var=0.04', osrc, out=onsrc)
+    if p.returncode == 0:
+        n5, n50 = (est(onsrc, 'rect1=10', 'rect2=5', f'niter={n}')
+                   for n in (5, 50))
+        if n5 is not None and n50 is not None:
+            s5, s50 = (float(np.subtract(*np.percentile(v, [90, 10])))
+                       for v in (n5, n50))
+            check('dip on the noisy plane wave of 0.4: the spread does not '
+                  'grow from 5 to 50 passes, past 2 percent',
+                  s50 <= 1.02 * s5,
+                  f'90th less 10th percentile {s5} at 5, {s50} at 50')
+
+    ## issue #474, the review: split at the whole sample below, the read
+    ## changed form at every whole slope, p = 0 included, and dip
+    ## alternated there between passes (up to 0.026 at flat events);
+    ## split at the nearest whole sample it is continuous across p = 0
+    ## and p = 1, and on #474's wave of 17 dB passes 50 and 51 move
+    ## nothing inside the trace; at 0.5, on the seam, they move by up
+    ## to 0.03 at a few samples
+    for p_true, most in ((0.0, 1e-6), (1.0, 1e-6), (0.5, 0.03)):
+        wv   = np.stack([np.sin(2 * np.pi * (t - p_true * j) / 25)
+                         for j in range(40)]).astype('=f4')
+        csrc = work / f'dip_seam_{p_true}.rsf'
+        nsrc = work / f'dip_seam_{p_true}_noisy.rsf'
+        write_input(csrc, wv, [rsf.Axis(200, 1.0, 0.0, None, None),
+                               rsf.Axis(40, 1.0, 0.0, None, None)])
+        p = run(build, 'noise', 'seed=3', 'var=0.01', csrc, out=nsrc)
+        a50, a51 = (est(nsrc, 'rect1=10', 'rect2=5', f'niter={n}')
+                    if p.returncode == 0 else None for n in (50, 51))
+        if a50 is None or a51 is None:
+            check(f'dip runs on the seam wave of {p_true}', False, p.stderr)
+            continue
+        moved = float(np.max(np.abs(a51 - a50)[1:-1, 10:-10]))
+        check(f'dip at {p_true}: passes 50 and 51 move at most {most:g} '
+              'inside the trace', moved <= most, f'largest move {moved}')
 
     ## issue #474: a plane wave of 25 samples a cycle, clean and with
     ## seeded noise of variance 0.01 (17 dB), rect1=10 rect2=5
@@ -7284,13 +7368,13 @@ def test_pwsmooth(build, work):
               f'max diff {np.max(np.abs(g - ref))}')
 
     ## issue #479 with #474: one read. pwsmooth moves a trace with the
-    ## explicit shift pwd destroys with in its implicit form, so on two
-    ## double traces with rect=2, where pwsmooth's trace 1 is
-    ## (2 d1 + R) / 3 with R its move of trace 0, pwd's residual is
-    ## sum_k b_k (d1 - R)(i+k) / N(f) wherever the two split the slope
-    ## alike (a fraction under one half), to rounding; above it the two
-    ## forms split it differently and each reads a plane wave of 25
-    ## samples a cycle within 1e-4
+    ## explicit shift pwd destroys with in its implicit form, both
+    ## splitting a slope at its nearest whole sample, so on two double
+    ## traces with rect=2, where pwsmooth's trace 1 is (2 d1 + R) / 3
+    ## with R its move of trace 0, pwd's residual is
+    ## sum_k b_k (d1 - R)(i+k) / N(f) at every slope, to rounding, on the
+    ## samples whose walk stays on the trace (6 to 53 at these slopes);
+    ## and each reads a plane wave of 25 samples a cycle within 1e-4
     two  = np.random.default_rng(479).standard_normal((2, 60))
     tsrc = work / 'pws_two.rsf'
     tax  = [rsf.Axis(60, 1.0, 0.0, None, None),
@@ -7308,14 +7392,14 @@ def test_pwsmooth(build, work):
         return (read_output(work / 'pws_two_r.rsf'),
                 read_output(work / 'pws_two_s.rsf'))
 
-    for pv in ('0.3', '-0.7', '1.2'):
+    for pv in ('0.3', '-0.7', '1.2', '0.8', '2.4', '-1.9', '-3.25'):
         rr, ss = both(tsrc, pv)
         if rr is None:
             continue
-        f   = float(pv) - np.floor(float(pv))
+        f   = float(pv) - np.floor(float(pv) + 0.5)
         dd  = two[1] - (3 * ss[1] - 2 * two[1])
         bm, b0, bp = pw_coef(f)
-        k   = np.arange(4, 56)
+        k   = np.arange(6, 54)
         gap = np.max(np.abs(rr[0][k] * pw_norm(f)
                             - (bm * dd[k - 1] + b0 * dd[k] + bp * dd[k + 1])))
         check(f'pwd at p={pv} destroys what pwsmooth reads, one read',
