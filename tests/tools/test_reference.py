@@ -5722,6 +5722,14 @@ def test_inmo(build, work):
         q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
         check(f'nmo then inmo runs with the rising velocity ({name})',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        ## nmo wrote the input times of the corner twice, the samples
+        ## inmo zeroes less those past the end of the trace, and says
+        ## so in one line in the form of its band line (issue #489)
+        want = nmo_corner_line(t, x, vel)
+        check(f'nmo counts the input times of the folded corner it writes '
+              f'twice ({name})',
+              want is not None and p.stderr == want + '\n',
+              f'wanted "{want}": {p.stderr}')
         if p.returncode != 0 or q.returncode != 0:
             continue
         got  = read_output(back)
@@ -5759,6 +5767,8 @@ def test_inmo(build, work):
         q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
         check(f'inmo then nmo runs with the rising velocity ({name})',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        check(f'nmo under str=2 counts no corner, the mute taking it all '
+              f'({name})', q.stderr == '', q.stderr)
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.array([(tm <= 2.0 * t) & (tm <= t[-1] - d1)
@@ -5885,6 +5895,41 @@ def nmo_twice_line(t, x, vel, mute=0.0):
             + f' at offset {round(x[jwide], 9):g}')
 
 
+def nmo_corner_line(t, x, vel, mute=0.0):
+    '''the line nmo prints for the input times of the folded corner of
+    issue #259 it writes twice: the samples before each offset's turn,
+    less those the stretch mute or the end of the trace zeroes, in the
+    wording of inmo's corner line (issue #489); None when there are
+    none.'''
+    n1, d1 = len(t), t[1] - t[0]
+    nc, nturn, ideep, jdeep = 0, 0, 0, 0
+    for j, xj in enumerate(x):
+        tm = np.sqrt(t ** 2 + (xj / vel) ** 2)
+        k  = inmo_turn(tm)
+        c  = (np.arange(n1) < k) & ((tm - t[0]) / d1 <= n1 - 1)
+        if mute:
+            c &= ~(tm > mute * t)
+        if c.any():
+            nc    += int(c.sum())
+            nturn += 1
+            if k > ideep:
+                ideep, jdeep = k, j
+    if not nturn:
+        return None
+    return (f'nmo: wrote twice the input times of {nc} '
+            f'sample{"s" if nc != 1 else ""} before the turn of the moveout '
+            f'map, which folds at {nturn} of {len(x)} offsets, up to '
+            f'zero-offset time {round(t[0] + ideep * d1, 9):g} at offset '
+            f'{round(x[jdeep], 9):g}')
+
+
+def nmo_stderr(t, x, vel, mute=0.0):
+    '''everything nmo prints: the corner line, then the band line.'''
+    return ''.join(ln + '\n' for ln in (nmo_corner_line(t, x, vel, mute),
+                                        nmo_twice_line(t, x, vel, mute))
+                   if ln is not None)
+
+
 def test_inmo_blocks(build, work):
     rng = np.random.default_rng(20261213)
     ## the issue's grid with o2=0, one trace more: an offset o2 + j d2
@@ -5970,9 +6015,13 @@ def test_inmo_blocks(build, work):
         ## nmo wrote the input times of inmo's bands twice, and says so
         ## on one line in inmo's wording, the same count and places
         ## (issue #440); the corner of issue #259 is not counted
+        ## and those of the corner before the turn on a line before it
+        ## (issue #489)
         want = nmo_twice_line(t, x, vel)
         check(f'nmo counts the input times it writes twice with {name}',
-              want is not None and p.stderr == want + '\n' and
+              want is not None and p.stderr == nmo_stderr(t, x, vel) and
+              p.stderr.splitlines()[-1] == want and
+              (nmo_corner_line(t, x, vel) is not None) == want_corner and
               want.split(' of ', 1)[1] == line.split('zeroed ', 1)[1],
               f'wanted "{want}" beside "{line}": {p.stderr}')
         if p.returncode == 0 and q.returncode == 0:
@@ -5999,11 +6048,10 @@ def test_inmo_blocks(build, work):
         q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
         check(f'inmo then nmo runs with {name}',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
-        want = nmo_twice_line(t, x, vel, mute=2.0)
+        want = nmo_stderr(t, x, vel, mute=2.0)
         check(f'nmo under str=2 leaves the muted samples out of its count '
               f'with {name}',
-              q.stderr == ('' if want is None else want + '\n'),
-              f'wanted "{want}": {q.stderr}')
+              q.stderr == want, f'wanted "{want}": {q.stderr}')
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.zeros((n2, n1), dtype=bool)
