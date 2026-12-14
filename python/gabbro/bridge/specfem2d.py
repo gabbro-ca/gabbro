@@ -198,7 +198,7 @@ class Settings:
                                (default the model's last depth)
         factor        (str)  : the source amplitude, a Fortran literal
                                (default 1.d9 for the Ricker, 1.d0
-                               for wav=)
+                               for wav=); one not finite is refused
         courant       (float): the Courant number the step is set by
         resolution    (bool) : refuse past the refusal limits; False
                                reports them as warnings and builds
@@ -289,7 +289,8 @@ def _check_settings(settings):
     has to be finite (deck.json records it). A NaN is refused even
     where it is not read (pml_elems without a C-PML) and in
     seismos_every, where it acted as an infinity, and a NaN in par,
-    which went into Par_file as the text nan.
+    which went into Par_file as the text nan; so is a factor that is
+    not finite, which went into SOURCE the same way (#467).
     '''
     s   = settings
     fin = math.isfinite
@@ -352,6 +353,17 @@ def _check_settings(settings):
         if isnan(v):
             raise Specfem2dError(f'Settings.par[{k!r}] = {v}: a NaN would be written into '
                                  f'Par_file')
+    ## factor is written into SOURCE as given: one that reads as a
+    ## number, a Fortran literal or a float, and is not finite is
+    ## refused (#467); text that reads as no number is written as before
+    if s.factor is not None:
+        try:
+            amp = fortran_float(s.factor) if isinstance(s.factor, str) else float(s.factor)
+        except (TypeError, ValueError):
+            amp = 0.0
+        if not math.isfinite(amp):
+            raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be '
+                                 f'finite (a Fortran literal such as 1.d9, written into SOURCE)')
     if s.rows is not None and not all(whole(_number(r)) for r in s.rows):
         raise Specfem2dError(f'Settings.rows = {list(s.rows)}: every entry must be a '
                              f'whole number of element rows')

@@ -657,6 +657,23 @@ def test_settings(tmp, base):
                               ('t_rows', settings(rows=['10', 'x', '15']), 'Settings.rows = ')):
         refused(lambda sett=sett, out=out: deck_of(d, out=out, sett=sett), out, needle)
         check(not (d / out).exists(), f'{out} wrote a deck')
+    ## a factor that is not finite, a float or a Fortran literal, was
+    ## written into SOURCE as factor = nan: it is refused naming it,
+    ## before any file is written (#467)
+    for i, v in enumerate((nan, inf, -inf, np.float64(nan), 'nan', 'Inf', '-Infinity', '1.d999')):
+        refused(lambda v=v, i=i: deck_of(d, out=f'fac{i}', sett=settings(factor=v)),
+                f'Settings.factor = {v!r}', f'Settings.factor = {v}: ', 'finite')
+        check(not (d / f'fac{i}').exists(), f'Settings.factor = {v!r} wrote a deck')
+    ## the controls: the default's literal builds the deck of test_deck,
+    ## and a finite float and another literal build
+    deck_of(d, out='fac_lit', sett=settings(factor='1.d9'))
+    check(data_files(d / 'fac_lit') == data_files(base / 'deck'),
+          '[control] factor = 1.d9 built another deck than the default')
+    for out, v, text in (('fac_f', 2.5e9, '2500000000.0'), ('fac_d', '2.5D+09', '2.5D+09')):
+        deck_of(d, out=out, sett=settings(factor=v))
+        got = [ln.split('=', 1)[1].split('#', 1)[0].strip()
+               for ln in open(d / out / 'DATA' / 'SOURCE') if ln.split('=', 1)[0].strip() == 'factor']
+        check(got == [text], f'[control] factor = {v!r} written as {got}')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):

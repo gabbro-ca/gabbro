@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-13 23:38 MST
+Updated 2026-12-13 23:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -281,7 +281,9 @@ which sets the box, `pad` is not read and only has to be finite);
 not a whole number, and `pml_elems` negative; `nt` not a whole
 number; `seismos_every` a NaN or not a whole number (an infinite one
 writes once, at the end); a NaN in `pml_elems` even without a C-PML,
-where it is not read, or in a value of `par`; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
+where it is not read, or in a value of `par`; a `factor` that reads
+as a number, a float or a Fortran literal, and is not finite (`nan`,
+`inf`, `1.d999`), since it is written into `SOURCE` as given; a check limit (`ppw_warn`, `ppw_refuse`, `aspect_warn`,
 `aspect_refuse`, `msub_warn`, `msub_refuse`) that is a NaN; and a
 wavelet whose $d_1$ is not finite or not above zero, since it becomes
 `dt`. The six limits are only compared, so any other number works (an
@@ -295,7 +297,7 @@ bridge: the deck is the deck of the number, and `deck.json` records
 the number. Text that spells no number is refused as above, naming
 it, and text that spells a NaN is refused as a NaN. `factor`,
 `title` and the values of `par` are text by design and are written as
-given.
+given, but for a `factor` that is not finite, refused as above.
 
 **Changed 2026-12-13 23:38 MST (issue #465, decided on the
 maintainer's rules 2026-12-13).** `hx`, `dt` and `nt` given as text
@@ -309,6 +311,14 @@ given for `pml_elems` without a C-PML, which built, is refused as the
 NaN it spells. A deck given numbers is unchanged. The SPECFEM3D
 bridge refuses a number given as text where it computes with it (its
 spec, sect. 4).
+
+**Changed 2026-12-13 23:41 MST (issue #467).** `factor` was not
+tested: a NaN, as a float or as the text `nan`, built and wrote
+`factor = nan` into `SOURCE`, a file the solver reads, as a NaN in
+`par` went into `Par_file` before issue #461. A `factor` that is not
+finite is refused as above, naming it, before any file is written.
+A finite one, and text that reads as no number, are written as
+before.
 
 **Changed 2026-12-12 07:41 MST (issue #461, ruled by the maintainer
 2026-12-12).** Three NaNs still built: `pml_elems` without a C-PML,
