@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-12-11 12:53 MST
+Updated 2026-12-13 21:27 MST
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24960365.svg)](https://doi.org/10.5281/zenodo.24960365)
 
@@ -25,8 +25,8 @@ on, and what may change in a minor release until then.
 A C99 compiler and make, nothing else:
 
 ```sh
-# on a Mac the threaded tools run on one thread unless asked:
-# brew install libomp, then make OPENMP=y
+# on a Mac the threaded tools need Homebrew's libomp for more than
+# one thread: brew install libomp first, and make finds it
 make                            # builds build-make/gb and the gb* links
 make test                       # optional: the smoke suite and the C suites,
                                 # no python needed
