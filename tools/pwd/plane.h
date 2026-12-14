@@ -23,7 +23,8 @@
  *         b_-1 = (1-f)(2-f)/12, b_0 = (2-f)(2+f)/6, b_1 = (1+f)(2+f)/12,
  *     the three-point ratio that matches Z^f through the fourth power
  *     of frequency; B_f(1) = 1, the ratio is all-pass, exact at every
- *     whole f and for a cubic
+ *     whole f and through quartics, its phase error beginning with the
+ *     fifth power of frequency
  *   - a sample index off the trace is read on the quadratic through the
  *     three samples at that end, so a ramp or a quadratic reads exactly
  *   - pwd and dip destroy with the implicit form, both traces filtered;
@@ -146,8 +147,9 @@ static inline int pw_taps_on(int n1, int i, double s)
  * n_i the whole sample nearest sig(i) and f_i = sig(i) - n_i, so
  * |f_i| <= 1/2 and every row is diagonally dominant (b_0 >= 5/8, b_-1 +
  * b_1 <= 3/8). The first and last rows, which would reach past y, read
- * x with the three-point Lagrange weights at -f_i instead, exact for a
- * quadratic as the rows between are for a cubic; then the Thomas
+ * x with the three-point Lagrange weights at -f_i instead, exact
+ * through quadratics as the rows between are through quartics; then
+ * the Thomas
  * algorithm. lo, di, up and rh are work of n1 each. */
 static inline void pw_move(const double *x, const double *sig, double *y,
                            int n1, double *lo, double *di, double *up,

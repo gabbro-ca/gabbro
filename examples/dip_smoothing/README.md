@@ -1,6 +1,6 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-12-14 00:17 MST
+Updated 2026-12-14 01:15 MST
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
@@ -60,9 +60,9 @@ clean                 run  this task has not run before
 ## What check.py asserts, and why
 
 ```
-ok   dip estimate: median 0.7369 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
-ok   along the dip, signal kept: 0.9973 of the rms, at least 0.95
-ok   along the dip, error left: 0.383 of the input error, at most 0.5; across traces leaves 0.565
+ok   dip estimate: median 0.7324 samples per trace over 2910 samples, true 0.7500, tolerance 0.05
+ok   along the dip, signal kept: 0.9967 of the rms, at least 0.95
+ok   along the dip, error left: 0.381 of the input error, at most 0.5; across traces leaves 0.565
 ok   across traces, a time filter: largest difference from the predicted filter 3.8e-08 of the peak, at most 1e-05; it keeps 0.6162 of the rms
 ```
 
@@ -87,9 +87,9 @@ ok   across traces, a time filter: largest difference from the predicted filter 
   is close enough to the true one that little is lost.
 - **Along the dip, the noise goes.** Over the noisy panel the error
   against the noise-free one falls to at most half of what it was,
-  0.383 measured. A triangle of half-width $r$ leaves white noise at
+  0.381 measured. A triangle of half-width $r$ leaves white noise at
   $\sqrt{(2r^2 + 1)/(3r^3)} = 0.37$ of its rms for $r = 5$; along the
-  estimated dip we measured 0.371 of the noise left where the window
+  estimated dip we measured 0.369 of the noise left where the window
   is whole and 0.452 in the four traces at each side, where it clips.
   The move along the dip is all-pass, so it keeps the noise's every
   frequency as the triangle's sum of independent samples predicts,
@@ -108,7 +108,12 @@ ok   across traces, a time filter: largest difference from the predicted filter 
 We also ran `check.py` against runs with six other noise seeds (1, 2,
 3, 4, 6, 7), and with each of the seven at the slopes 0.25, 0.5 and 1
 sample per trace (`p` of 0.04, 0.08 and 0.16 s/km): every claim held
-in all 28 runs, the dip medians within 0.039 of the truth. Changing the slope in `CFG` after a run
+in all 28 runs, the dip medians from 0.035 below the truth to 0.018
+above it, below it in 22 of the 28. Changed 2026-12-14 01:15 MST (issue #474,
+decided on the maintainer's rules 2026-12-14): the read splits a
+slope at its nearest whole sample and `dip` leaves out the residuals
+that read past a trace's ends; the numbers on this page are measured
+again. Changing the slope in `CFG` after a run
 fails the dip and the across-trace claims.
 
 ## The figure

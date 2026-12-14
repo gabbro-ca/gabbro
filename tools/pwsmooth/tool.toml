@@ -53,9 +53,16 @@ that of the trace it lands on, the pairing pwd destroys. At the
 panel's sides the window clips and the weights renormalize, and so
 at the first and last samples: a read the walk takes past either
 end of a trace is dropped and the weights renormalize, one rule at
-every edge, so a constant stays constant and the output stays the
-size of the data: on white noise, under 1.25 times its largest
-sample. Changed 2026-12-13 23:42 MST (issue #476, decided on the
+every edge, so a constant stays constant. Each output is a
+weighted average, the weights summing to one, of the input and its
+moves, and a move keeps every frequency's amplitude but not every
+sample's: the weights of one move sum in absolute value to 1 at a
+whole slope and to 1.99 at half a sample, of two moves to 2.50 and
+of four to 3.13, so an output can pass the input's largest sample
+by at most those sums' average under the triangle (1.49 at rect=2
+and p=0.5, where an input of plus and minus ones built against it
+reaches 1.33), and white noise stays under its largest sample.
+Changed 2026-12-13 23:42 MST (issue #476, decided on the
 maintainer's rules 2026-12-13): such a read was extrapolated from
 the end samples. A plane wave at the given dip passes through
 unchanged wherever the data is a quadratic along the walk. A slope
