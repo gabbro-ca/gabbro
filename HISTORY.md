@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1ef27a07` (2026-12-13) specfem2d: a Settings number given as text is read as the number it spells everywhere in the bridge, an entry of rows among them (closes #465)
 - `3884b128` (2026-12-13) specfem2d: tomo_file.xyz's depth range is taken on the mesher's curves, so a tomographic layer whose top or bottom moves between two columns is covered (closes #464)
 - `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
 - `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
