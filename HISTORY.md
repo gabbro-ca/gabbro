@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `977658a1` (2026-12-13) gates: check_defaults reads true and false, holds a number against "none" and fails a default no getter reads; check_docs fails a row for no parameter, for a parameter not read as a file, and a duplicated row (issue #303, issue #306)
 - `168be567` (2026-12-13) flow: gb run takes targets and options intermixed, so gb run a --jobs 1 b runs both targets (issue #246)
 - `3f0329ff` (2026-12-13) flow: gb orphans --remove --yes counts a binary already gone at its unlink as removed, not failed, so it exits 0 (issue #436)
 - `8b11419d` (2026-12-13) PLAN: the amendment of sect. 6.6 for #246 records the ruling that no value is taken on the gb run command line (issue #246)
