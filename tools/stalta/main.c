@@ -31,9 +31,11 @@
 #define PROG "stalta"
 
 typedef struct {
-    int    sta;             /* the trace, the station index */
-    double on;              /* time the ratio reached on=, on axis 1 */
-    double off;             /* time it fell below off= */
+    int     sta;            /* the trace, the station index */
+    int64_t ion;            /* the sample where the ratio reached on= */
+    int64_t ioff;           /* the sample where it fell below off= */
+    double  on;             /* their times on axis 1 */
+    double  off;
 } trig_t;
 
 static int fail_msg(const char *msg)
@@ -73,8 +75,10 @@ static void progress(int mode, int64_t done, int64_t total, double t0)
     fflush(stderr);
 }
 
-/* one more trigger on the growing list; -1 when memory runs out */
-static int push_trig(trig_t **list, size_t *n, size_t *cap, int sta, double on, double off)
+/* one more trigger on the growing list, from samples ion to ioff of
+ * trace sta; -1 when memory runs out */
+static int push_trig(trig_t **list, size_t *n, size_t *cap, int sta, int64_t ion, int64_t ioff,
+                     double o1, double d1)
 {
     if (*n == *cap) {
         size_t  nc  = *cap ? 2 * *cap : 256;
@@ -84,44 +88,66 @@ static int push_trig(trig_t **list, size_t *n, size_t *cap, int sta, double on, 
         *list = grw;
         *cap  = nc;
     }
-    (*list)[*n].sta = sta;
-    (*list)[*n].on  = on;
-    (*list)[*n].off = off;
+    (*list)[*n].sta  = sta;
+    (*list)[*n].ion  = ion;
+    (*list)[*n].ioff = ioff;
+    (*list)[*n].on   = gb_snap(o1 + (double)ion * d1);
+    (*list)[*n].off  = gb_snap(o1 + (double)ioff * d1);
     (*n)++;
     return 0;
 }
 
+/* the mean square of the min(nl, n - i0) samples of x from i0, where
+ * both averages start: at the first sample of a trace and at the first
+ * after a gap (sect. 3 items 1 and 2) */
+static double mean_square(const double *x, int i0, int n, int nl)
+{
+    double ms = 0.0;
+    int    i, m = nl < n - i0 ? nl : n - i0;
+
+    for (i = i0; i < i0 + m; i++) ms += x[i] * x[i];
+    return ms / (double)m;
+}
+
 /* the ratio of the recursive averages of x (n samples) into r, and the
- * triggers of the trace appended to the list (sect. 3 items 1 and 2) */
+ * triggers of the trace appended to the list (sect. 3 items 1 and 2).
+ * a gap is a run of ns exact zeros or more: at the first sample after
+ * it the averages start again as at the first sample of the trace, a
+ * trigger still on ends on the gap's last sample, and no trigger
+ * begins within nl samples of the start, which is from. */
 static int trace_triggers(const double *x, int n, int ns, int nl, double on, double off,
                           double o1, double d1, int sta, double *r,
                           trig_t **list, size_t *nlist, size_t *cap)
 {
-    double s, l, ms = 0.0, t_on = 0.0;
-    int    i, live = 0, nwarm = nl < n ? nl : n;
+    double s, l;
+    int    i, live = 0, i_on = 0, from = 0, zeros = 0;
 
-    for (i = 0; i < nwarm; i++) ms += x[i] * x[i];
-    ms /= (double)nwarm;
-    s = ms;
-    l = ms;
+    s = mean_square(x, 0, n, nl);
+    l = s;
     for (i = 0; i < n; i++) {
         double e = x[i] * x[i];
 
+        if (x[i] != 0.0 && zeros >= ns) {
+            if (live && push_trig(list, nlist, cap, sta, i_on, i - 1, o1, d1) != 0) return -1;
+            live = 0;
+            s    = mean_square(x, i, n, nl);
+            l    = s;
+            from = i;
+        }
+        zeros = x[i] == 0.0 ? zeros + 1 : 0;
         s += (e - s) / (double)ns;
         l += (e - l) / (double)nl;
         r[i] = l > 0.0 ? s / l : 0.0;
-        if (i < nl) continue;
+        if (i - from < nl) continue;
         if (!live && r[i] >= on) {
             live = 1;
-            t_on = gb_snap(o1 + (double)i * d1);
+            i_on = i;
         } else if (live && r[i] < off) {
             live = 0;
-            if (push_trig(list, nlist, cap, sta, t_on, gb_snap(o1 + (double)i * d1)) != 0)
-                return -1;
+            if (push_trig(list, nlist, cap, sta, i_on, i, o1, d1) != 0) return -1;
         }
     }
-    if (live && push_trig(list, nlist, cap, sta, t_on, gb_snap(o1 + (double)(n - 1) * d1)) != 0)
-        return -1;
+    if (live && push_trig(list, nlist, cap, sta, i_on, n - 1, o1, d1) != 0) return -1;
     return 0;
 }
 
@@ -129,8 +155,8 @@ static int by_on(const void *pa, const void *pb)
 {
     const trig_t *p = pa, *q = pb;
 
-    if (p->on < q->on) return -1;
-    if (p->on > q->on) return 1;
+    if (p->ion < q->ion) return -1;
+    if (p->ion > q->ion) return 1;
     return (p->sta > q->sta) - (p->sta < q->sta);
 }
 
@@ -171,8 +197,8 @@ int gb_tool_stalta(int argc, char **argv)
     const char *tpath = NULL, *rpath = NULL;
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
     gb_axis     ax1;
-    double      sta, lta, on, off, win, t0;
-    int64_t     ntr = 1, tr, k64;
+    double      sta, lta, on, off, win, wq, t0;
+    int64_t     ntr = 1, tr, k64, nwin;
     int         n1, ns, nl, coin, nd, k, mode, nev = 0, most = 0;
     int         rc = 0;
 
@@ -344,37 +370,42 @@ int gb_tool_stalta(int argc, char **argv)
         rc = fail_msg("out of memory");
         goto done;
     }
-    i = 0;
+    /* the window in whole samples: a trigger k samples after the first
+     * is within win= when k d1 <= win, a quotient within a millionth of a
+     * sample of a whole number taken as it (sect. 3 item 3) */
+    wq   = win / ax1.d;
+    nwin = wq >= (double)n1 ? (int64_t)n1 : (int64_t)floor(wq + 1e-6);
+    i    = 0;
     while (i < nlist) {
-        double first = list[i].on, last = first + win, end = -HUGE_VAL;
-        int    cnt   = 0;
+        int64_t first = list[i].ion, last = first + nwin, end = -1;
+        int     cnt   = 0;
 
-        for (j = i; j < nlist && list[j].on <= last; j++)
+        for (j = i; j < nlist && list[j].ion <= last; j++)
             if (!seen[list[j].sta]) {
                 seen[list[j].sta] = 1;
                 cnt++;
             }
-        for (j = i; j < nlist && list[j].on <= last; j++) seen[list[j].sta] = 0;
+        for (j = i; j < nlist && list[j].ion <= last; j++) seen[list[j].sta] = 0;
         if (cnt > most) most = cnt;
         if (cnt < coin) {
             i++;
             continue;
         }
-        for (j = i; j < nlist && list[j].on <= last; j++)
+        for (j = i; j < nlist && list[j].ion <= last; j++)
             if (!seen[list[j].sta]) {
                 seen[list[j].sta] = 1;
                 mem[nmem] = j;
                 mev[nmem] = nev;
                 nmem++;
-                if (list[j].off > end) end = list[j].off;
+                if (list[j].ioff > end) end = list[j].ioff;
             }
-        for (j = i; j < nlist && list[j].on <= last; j++) seen[list[j].sta] = 0;
-        evt[3 * (size_t)nev]     = first;
-        evt[3 * (size_t)nev + 1] = end;
+        for (j = i; j < nlist && list[j].ion <= last; j++) seen[list[j].sta] = 0;
+        evt[3 * (size_t)nev]     = list[i].on;
+        evt[3 * (size_t)nev + 1] = gb_snap(ax1.o + (double)end * ax1.d);
         evt[3 * (size_t)nev + 2] = (double)cnt;
         nev++;
         if (end < last) end = last;
-        while (i < nlist && list[i].on <= end) i++;
+        while (i < nlist && list[i].ion <= end) i++;
     }
     if (nlist == 0) {
         fprintf(stderr, PROG ": no event: the ratio reached on=%s on no trace\n", num(b1, on));

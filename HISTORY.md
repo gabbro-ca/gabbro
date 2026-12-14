@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ea4296ee` (2026-12-13) stalta: a run of sta= or more of exact zeros is a gap the averages start again after, and win= is counted in whole samples (issue #403)
 - `89e74c75` (2026-12-13) ddreloc: a share given back is held to maxstep= and turns no step against itself (issue #229)
 - `3badb92b` (2026-12-13) mseed: one rate stated two ways is one rate, a positive leap second joins as a one-second step, and a record cut inside a blockette is refused in one sentence (issue #452)
 - `6f26c983` (2026-12-13) tests: the drift check of test_mseed packs its output, so it passes where GB_DATAPATH is unset, as on ci's runners (#452)

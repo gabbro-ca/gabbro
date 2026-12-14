@@ -26,9 +26,14 @@ one over the lta= length, both starting at the mean square of the
 first lta= of the trace. Their ratio turns a trigger on where it
 reaches on= and off where it falls below off=; no trigger begins
 within the first lta= of a trace, while the long average settles,
-and one still on at the end of the trace ends there. An event is
+and one still on at the end of the trace ends there. A gap, a run of
+sta= or more of samples that are exactly zero, as a gap filled with
+zeros is, starts both averages again at the first sample after it,
+as at the start of the trace: a trigger still on ends on the gap's
+last sample, and no trigger begins within lta= after it. An event is
 declared where the triggers of coin= stations or more begin within
-win= of the first of them: its window runs from that first trigger
+win= of the first of them, counted in whole samples (k samples after
+it are within when k d1 is win= or less): its window runs from that first trigger
 to the latest end of its triggers, and each station enters it with
 its first trigger in win=. A trigger that begins within the win= of
 an event or before its window ends belongs to no other event, so an

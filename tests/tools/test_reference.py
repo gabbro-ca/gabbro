@@ -17818,11 +17818,17 @@ def pk_axes(n1, d1, n2, o1=0.0):
 
 
 def pk_ratio_ref(x, ns, nl):
-    '''the recursive averages of sect. 3 item 1, a plain loop in float64'''
-    x2  = np.asarray(x, '=f8') ** 2
+    '''the recursive averages of sect. 3 items 1 and 2, a plain loop in
+    float64: both start from the mean square of the first nl samples,
+    and again at the first sample after a run of ns exact zeros or more'''
+    x   = np.asarray(x, '=f8')
+    x2  = x ** 2
     s = l = x2[:min(nl, len(x2))].mean()
-    out = np.empty(len(x2))
+    out, zeros = np.empty(len(x2)), 0
     for i, e in enumerate(x2):
+        if x[i] != 0 and zeros >= ns:
+            s = l = x2[i:i + nl].mean()
+        zeros = zeros + 1 if x[i] == 0 else 0
         s += (e - s) / ns
         l += (e - l) / nl
         out[i] = s / l if l > 0 else 0.0
@@ -17933,6 +17939,62 @@ def test_stalta(build, work):
     p = run(build, 'stalta', 'on=2', 'off=3', src, out=work / 'pk_t4.rsf')
     check('stalta T4 off= above on= is refused',
           p.returncode == 1 and p.stderr == 'stalta: off=3 must be positive and at most on=2\n', p.stderr)
+
+    ## T5: a gap, a run of sta= or more of exact zeros, then noise alone:
+    ## the averages start again after it and no trigger begins within
+    ## lta= of it, so noise declares no event; an onset later than lta=
+    ## after the gap is found; a run of zeros shorter than sta= is no gap
+    rng5 = np.random.default_rng(55)
+    for tag, lo, hi in (('at the start', 0, 3000), ('inside the record', 2000, 3000)):
+        rec5 = rng5.standard_normal((6, 8000))
+        rec5[:, lo:hi] = 0.0
+        src5 = work / 'pk_t5.rsf'
+        write_input(src5, rec5.astype('=f4'), pk_axes(8000, d1, 6))
+        ratio = work / 'pk_t5_ratio.rsf'
+        p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', f'ratioout={ratio}', src5,
+                out=work / 'pk_t5_ev.rsf')
+        check(f'stalta T5 noise after a gap {tag} declares no event',
+              p.returncode == 1 and 'stalta: no event' in p.stderr, p.stderr)
+        got = read_output(ratio).astype('=f8')
+        ref = np.stack([pk_ratio_ref(rec5[s].astype('=f4'), 20, 400) for s in range(6)])
+        check(f'stalta T5 the ratio over a gap {tag} starts again after it, as the plain loop',
+              np.allclose(got, ref, rtol=1e-6, atol=1e-6), f'max diff {np.abs(got - ref).max()}')
+    ons5 = 40.0 + 0.1 * np.arange(6)
+    rec5 = pk_record(rng5, ons5, 20.0, 8000, d1)
+    rec5[:, :3000] = 0.0
+    rec5[2, 5000:5010] = 0.0
+    write_input(src5, rec5.astype('=f4'), pk_axes(8000, d1, 6))
+    trig5 = work / 'pk_t5_trig.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', f'trigout={trig5}', f'ratioout={ratio}',
+            src5, out=work / 'pk_t5_ev.rsf')
+    if p.returncode == 0:
+        e5, t5 = read_output(work / 'pk_t5_ev.rsf').reshape(-1, 3), read_output(trig5).reshape(-1, 4)
+    check('stalta T5 onsets 10 s after a gap are one event of six, each trigger within 0.05 s after its onset',
+          p.returncode == 0 and e5.shape == (1, 3) and e5[0, 2] == 6
+          and bool((np.abs(t5[:, 2] - ons5[t5[:, 1].astype(int)] - 0.025) <= 0.025).all()), p.stderr)
+    got = read_output(ratio).astype('=f8')
+    ref = pk_ratio_ref(rec5[2].astype('=f4'), 20, 400)
+    check('stalta T5 ten exact zeros, shorter than sta=, are no gap: the ratio runs through them',
+          np.allclose(got[2], ref, rtol=1e-6, atol=1e-6), f'max diff {np.abs(got[2] - ref).max()}')
+
+    ## T6: a trigger exactly win= after the first is within it, counted in
+    ## whole samples, whatever the rounding of their times; one sample
+    ## more is outside
+    base = np.tile([1.0, -1.0], 50)
+    miss = []
+    for a6 in range(20, 30):
+        for k6 in (1, 2, 3):
+            for extra, want in ((0, 0), (1, 1)):
+                x6 = np.stack([base, base])
+                x6[0, a6], x6[1, a6 + k6 + extra] = 10.0, 10.0
+                src6 = work / 'pk_t6.rsf'
+                write_input(src6, x6.astype('=f4'), pk_axes(100, 0.1, 2))
+                p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=2', f'win={0.1 * k6:.1f}', src6,
+                        out=work / 'pk_t6_ev.rsf')
+                if p.returncode != want:
+                    miss.append((a6, k6, extra, p.returncode))
+    check('stalta T6 two triggers k samples apart are one event for win=k d1 and none one sample further, '
+          'k = 1, 2, 3, from ten first samples', not miss, f'{miss}')
 
 
 def test_pickphase(build, work):
