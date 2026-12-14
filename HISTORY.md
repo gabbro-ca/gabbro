@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `46c50412` (2026-12-13) specfem3d: the deck's templates are patched before any file is written, so a template missing a key is refused with the folder as it was (closes #466)
 - `d98b35b6` (2026-12-13) specfem2d: a Settings.factor that is not finite is refused in one sentence naming it, before any file is written (closes #467)
 - `1ef27a07` (2026-12-13) specfem2d: a Settings number given as text is read as the number it spells everywhere in the bridge, an entry of rows among them (closes #465)
 - `3884b128` (2026-12-13) specfem2d: tomo_file.xyz's depth range is taken on the mesher's curves, so a tomographic layer whose top or bottom moves between two columns is covered (closes #464)
