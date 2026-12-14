@@ -13,8 +13,10 @@
 
 ## E20: do a15 to a18 still pass against deliberately broken variants of
 ## the four fixes they exist to hold? each variant is applied to a copy
-## of the engine's python, run_adversarial.py is run against it, and the
-## copy is discarded; the tree is never edited. exit 1 when any variant
+## of the engine's python, run_adversarial.py is run against it for the
+## one scenario that should catch it (--only; the whole suite five times
+## over made this the slowest closed script, issue #445), and the copy
+## is discarded; the tree is never edited. exit 1 when any variant
 ## passes the scenario that should catch it.
 ROOT=${1:-$(cd "$(dirname "$0")/../../../.." && pwd)}
 W=${GB_REVIEW_WORK:-${TMPDIR:-/tmp}}/gb-review-2026-09-26/variants
@@ -62,7 +64,7 @@ elif which == 'trust_beats_hash':
 else:
     raise SystemExit('unknown variant ' + which)
 PY
-    out=$(cd "$W/$name-tests/.." && PYTHONPATH="$W/$name" python3 -B "$W/$name-tests/flow/run_adversarial.py" --workdir "$W/$name-work" 2>&1)
+    out=$(cd "$W/$name-tests/.." && PYTHONPATH="$W/$name" python3 -B "$W/$name-tests/flow/run_adversarial.py" --only "$scen" --workdir "$W/$name-work" 2>&1)
     verdict=$(echo "$out" | grep -E "^ *(pass|FAIL|CRIT)[A-Z]* +$scen" | head -1)
     echo "variant $name: $scen -> ${verdict:-<no line>}"
     case "$verdict" in

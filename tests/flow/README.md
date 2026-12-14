@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-06 00:26 MST
+Updated 2026-12-13 21:29 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -15,6 +15,7 @@ python3 tests/flow/run_scenarios.py --engine mutant-never    # prove it can fail
 python3 tests/flow/run_scenarios.py --engine bespoke-spike   # the old spike
 python3 tests/flow/run_adversarial.py                        # the hostile cases
 python3 tests/flow/run_adversarial.py --engine mutant-never  # prove those can fail
+python3 tests/flow/run_adversarial.py --only a15b            # one of them, by id
 python3 tests/flow/bench.py                                  # the timing budget
 python3 tests/flow/test_real_tool.py --build build-make      # engine drives real tools
 python3 tests/flow/test_cli.py       --build build-make      # the verbs through gb
