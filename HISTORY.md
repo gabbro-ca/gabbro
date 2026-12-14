@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `88687f9e` (2026-12-13) slant: a double gather or panel is held and its lines summed in double, and written as double
 - `93a5256d` (2026-12-13) smooth: a double input is held and smoothed in double, and written as double
 - `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
 - `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
