@@ -1094,7 +1094,10 @@ static const gb_param params_ddreloc[] = {
       "positive and finite", NULL, NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL, "in" },
+      "surface; must be given; an event relocated that starts or "
+      "ends within a node spacing plus h= of a column with no "
+      "ground is counted in the summary line: the fields hold no "
+      "travel time there", NULL, "in" },
     { "hypo",     "string", NULL,
       "the absolute locations: float or double, n1 at least 4 (x, "
       "y, depth in m, origin shift in s), one column per event, as "
@@ -1212,7 +1215,12 @@ static const char desc_ddreloc[] =
     "held on the ground limit. An event that hypo= gives off the grid, or\n"
     "over a column of ground= with no ground, is left out of the system: it\n"
     "is in no pair and takes no neighbour's place, it is written as given,\n"
-    "not relocated, and the summary line counts it. The equations\n"
+    "not relocated, and the summary line counts it. An event relocated\n"
+    "that starts or ends within a node spacing plus h= of a column with no\n"
+    "ground is counted by the summary line too, as hypoloc counts it: the\n"
+    "fields hold no travel time there, and times are read across such a\n"
+    "column all the same; nothing else of it changes, and the fix of both\n"
+    "tools is #470. The equations\n"
     "are solved dense up to densemax= unknowns\n"
     "(four an event) and by conjugate gradients above that. Output: float,\n"
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"

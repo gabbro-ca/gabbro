@@ -1,6 +1,37 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-13 21:37 MST
+Updated 2026-12-13 22:24 MST
+
+**Changed 2026-12-13 22:24 MST (issue #229, ruled by the maintainer
+2026-12-13): `ddreloc` counts the events it relocates beside a column
+with no ground.** Times are read trilinearly across the nodes of a
+column of `ground=` with no ground, which hold the field's largest
+time (sect. 3 item 6), and differences are taken through them (D12),
+so an event within a node spacing plus `h=` of such a column is
+placed by values that are no travel times. `hypoloc` says so since
+#116, by not marking such an event converged; `ddreloc` said nothing.
+The maintainer's ruling, of the three ways put to him (this flag, the
+mending of both tools, or the box dropped from #229): the flag now,
+and the mending to an issue of its own. The summary line on stderr
+now counts the events relocated whose start, held to the grid, or
+whose solution is beside such a column, by the test of sect. 4 item 5
+that `hypoloc` uses: "2 beside a column with no ground, relocated"
+(sect. 2, sect. 5 item 4). Nothing else changes: no location, no
+column of the table. The fix of both tools, times not read across
+such columns, is #470; that `ddreloc` takes a step over one is #469.
+On L3's cube with no ground at x of 400 m or less, two events 50 m and
+three 200 and 250 m from the last such column, their picks read from
+the fields at the nodes, from the starts of L5: all five are
+relocated, 9.1 to 14.8 m from where they are, and the line counts the
+two whose start and solution lie within 100 m of that column; on the
+same cube all ground the five are found to 0.00 m and the line counts
+none. Every file that the two
+tools write in the location group of the reference suite, in the
+examples of the manual of `ddreloc` and in
+`examples/earthquake_location` is the same to the byte as with the
+tree before this change; the one summary line of those runs that
+gains the count is that of L16 with no ground in one column, three of
+whose events are beside it. L16 (sect. 6) is the test.
 
 **Changed 2026-12-13 21:37 MST, issue #229, ruled by the maintainer on
 2026-12-06: what the faces and the ground limit cut from a step is
@@ -798,6 +829,13 @@ reader finds them from the rows: an x or y equal to the first or the
 last node of `ttp=`, a depth equal to its last node, or a depth that
 is `below=` under the ground surface of its column (#229).
 
+An event relocated whose start, held to the grid, or whose solution is
+beside a column of `ground=` with no ground, where sect. 4 item 5 says
+that is, is counted by the summary line too, "beside a column with no
+ground, relocated": its times and differences read nodes that hold no
+travel time (D12). Nothing else of it changes (#229, ruled 2026-12-13);
+the fix of both tools is #470.
+
 The summary line counts the clusters too, when there is more than one:
 the connected clusters of the events in the system under the rows in
 use at the last iteration, no pair joining two of them (sect. 5 item
@@ -1074,7 +1112,11 @@ them, and is written where `hypo=` gives it.
    (#229). Where no pair is left without an event off the grid or over
    such a column, the run is refused (sect. 2). `ddreloc` does not
    keep an event off a column with no ground (#85, D12): a step that
-   takes an event over one is taken. An event that ends at a depth
+   takes an event over one is taken (#469). An event relocated whose
+   start, held to the grid, or whose solution is beside such a column,
+   as sect. 4 item 5 says, is counted in the summary line, and nothing
+   else of it changes: times are still read across such columns, and
+   the fix of both tools is #470 (sect. 2, #229). An event that ends at a depth
    that is not finite is not written: the run is refused (sect. 2,
    #113).
 5. **A bootstrap replicate.** With `boot=` the counts $m$ are those
@@ -1249,7 +1291,18 @@ this spec, and `tests/tools/parity_location.py` for the source:
   `hypo=`, and with two of those five given below the last node as
   well, the run is refused in one line that counts the five and names
   the kinds, and nothing is written; before #229 the first was refused
-  at the last guard and the second ran, exit 0.
+  at the last guard and the second ran, exit 0. Beside a column with
+  no ground (#229, 2026-12-13 22:24 MST): the run with no ground in
+  the one column under event 0 of `hypo=` counts the other three
+  within 50 m of it, "3 beside a column with no ground, relocated". L3's
+  cube with no ground at x of 400 m or less, stations at x of 650 m or
+  more, two events at x = 450 m and three at 600 and 650 m, their picks
+  read from the fields at the nodes, from the starts of L5: all five
+  relocated, and the line ends "2 beside a column with no ground,
+  relocated", the two whose start or solution lies under x = 500 m,
+  one node spacing plus `h=` from the last such column; before, it
+  said nothing of them. The same events on the cube all ground: no
+  event counted, every one within 0.01 m [control].
 - **L17, fields that hold a nan or an inf** (#118, 2026-11-30): L3's
   fields with a block of nan, then of inf, about event 0 and its
   start, and L3's S fields with the nan: `hypoloc` refuses each in one
@@ -1759,7 +1812,12 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   treated as a face of the grid is since #84, is deferred with #112.
   **Noted 2026-12-03 15:07 MST** (#112): the change of #112 is about
   the faces of the grid alone. This mending is not part of it and is
-  still to be done, in both tools.
+  still to be done, in both tools. **Changed 2026-12-13 22:24 MST**
+  (#229, ruled by the maintainer 2026-12-13): `ddreloc` takes the
+  first step that #116 gave `hypoloc`. Its summary line counts the
+  events relocated whose start or solution is beside such a column,
+  and nothing else of them changes (sect. 2, sect. 5 item 4). The
+  mending in both tools is #470.
 
   **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
   four changes together, an event that has four picks or more, starts
@@ -2107,7 +2165,9 @@ arrivals has followed: sect. 4 item 9 and sect. 5 item 5.)
   the steer takes the flag over the refusal, so that one event does
   not stop a catalogue. The rest of (d) stands: `ddreloc` does not
   keep an event off such a column on the way, and times are
-  interpolated across them. **Changed 2026-12-05 22:54 MST** (#229),
+  interpolated across them (#469 and #470 since 2026-12-13, when the
+  events relocated beside such a column began to be counted, D12).
+  **Changed 2026-12-05 22:54 MST** (#229),
   the pairs: an event left out is in no pair that sect. 5 item 1
   finds, so that it takes no neighbour's place and is not counted. The
   trials of this item on the cube of 31 nodes were made again, with

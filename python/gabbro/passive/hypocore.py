@@ -903,6 +903,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     An event relocated onto a face of the grid, or onto the ground
     limit of its column, is held there: face and limit say which, from
     the solution, to the rounding of a float table.
+    An active event whose start, held to the grid, or whose solution is
+    beside a column with no ground (Model.beside, as locate_abs tests
+    it) is said so by side, and nothing else of it changes (issue #229).
     With mult (the multiplicity of each pick, a bootstrap replicate) a
     row of picks a and b stands for its m_a m_b copies: it weighs
     sqrt(m_a m_b) more and counts m_a m_b times in the median and the
@@ -917,7 +920,8 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
               the ground limit of its column; n_clu, the connected
               clusters of the active events under the rows in use at
               the last iteration, an active event with no row in use
-              a cluster of one
+              a cluster of one; side (n_ev,) whether each active event
+              starts or ends beside a column with no ground
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -949,6 +953,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
     hi0 = ong & (pos[:, 2] > zt0)
     pos[hi0, 2] = zt0[hi0]
+    side = model.beside(pos[:, 0], pos[:, 1])
     hist = []
     rw   = np.ones(len(ka))
     act  = np.ones(n_ev, bool)
@@ -1046,5 +1051,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     face = act & (((np.abs(pos[:, :2] - blo[:2]) <= eps[:2]) | (np.abs(pos[:, :2] - bhi[:2]) <= eps[:2])).any(axis=1)
                   | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
     lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
+    ## an event relocated that starts or ends beside a column with no ground, where a time or a difference reads
+    ## nodes that hold no travel time: said, as hypoloc marks it, and nothing else of it changes (#116, #229)
+    side = act & (side | model.beside(pos[:, 0], pos[:, 1]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'])
+                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'],
+                side=side)
