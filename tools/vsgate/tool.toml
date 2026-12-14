@@ -56,6 +56,30 @@ count  = "one"
 format = "float"
 doc    = "the volume compared: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin"
 
+[[input]]
+name   = "ref=b.rsf"
+count  = "one"
+format = "float"
+doc    = "the volume compared against, the input's axes"
+
+[[input]]
+name   = "top=top.rsf"
+count  = "one"
+format = "float"
+doc    = "the input's layer tops, elevation in metres, the input's axes (jointvs topout=)"
+
+[[input]]
+name   = "reftop=topb.rsf"
+count  = "one or none"
+format = "float"
+doc    = "ref='s layer tops, the input's axes; top= when none is named"
+
+[[input]]
+name   = "sens=sens.rsf"
+count  = "one or none"
+format = "float"
+doc    = "the input's sensitivity, the input's axes (jointvs sensout=)"
+
 [[example]]
 title   = "The volume compared against must be given"
 cmd     = "{gb}spike n1=2 n2=3 n3=1 > v.rsf; {gb}vsgate top=v.rsf v.rsf t.rsf"

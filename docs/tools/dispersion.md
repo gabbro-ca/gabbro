@@ -83,6 +83,7 @@ type, not x='s. Run dd first for anything else.
 | input | count | format | meaning |
 |---|---|---|---|
 | `in.rsf` | one | float or double | the gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `x=offsets.rsf` | one or none | float or double | one offset per trace, in place of o2 and d2 |
 
 ## Parameters
 

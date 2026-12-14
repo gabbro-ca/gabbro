@@ -36,6 +36,10 @@ the elevations; nan where a statistic has too few cells. numpy only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `a.rsf` | one | float | the volume compared: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin |
+| `ref=b.rsf` | one | float | the volume compared against, the input's axes |
+| `top=top.rsf` | one | float | the input's layer tops, elevation in metres, the input's axes (jointvs topout=) |
+| `reftop=topb.rsf` | one or none | float | ref='s layer tops, the input's axes; top= when none is named |
+| `sens=sens.rsf` | one or none | float | the input's sensitivity, the input's axes (jointvs sensout=) |
 
 ## Parameters
 

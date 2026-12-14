@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-13 21:33 MST
+Updated 2026-12-13 21:45 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -168,10 +168,15 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   share), and `doc`. This is the answer to "what does this tool
   expect of its files", stated once and printed everywhere. A
   generator declares one input with `count = "none"`. A file read
-  through a parameter (`vel=` of `nmo`) is declared by its
-  `[[param]]`, below; a block for it here, named `key=file`
-  (`vel=vrms.rsf`), lists it among the inputs of the manual, and
-  until 0.2.0 it may be left out (issue #306).
+  through a parameter (`vel=` of `nmo`) is declared twice: by its
+  `[[param]]`, below, with `file = "in"`, and by a block here named
+  `key=file` (`vel=vrms.rsf`), which lists it among the inputs of
+  the manual, `gb doc` and `--describe`, its count `one` when the
+  parameter must be given and `one or none` when it may be left out.
+  The command line and the flow engine count only the inputs read by
+  position, so the block changes no call. `scripts/check_docs.py`
+  fails a parameter with `file = "in"` that has no such block
+  (issue #306).
 - one `[[param]]` per parameter with `type`, `default`, and `doc`. A
   parameter that names a file says so and in which direction:
   `file = "in"` for a file the tool reads through it (`vel=` of

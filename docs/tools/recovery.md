@@ -41,6 +41,9 @@ cell is 0. stderr counts the ratios left out. numpy only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `rec.rsf` | one | float | the recovered field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin |
+| `ref=true.rsf` | one | float | the reference field, a true or an observed model, on the input's x and y |
+| `rec0=rec0.rsf` | one or none | float | a recovered field whose anomaly is taken from the input's: the inverted null model |
+| `ref0=ref0.rsf` | one or none | float | a reference field whose anomaly is taken from ref='s: the true null model |
 
 ## Parameters
 

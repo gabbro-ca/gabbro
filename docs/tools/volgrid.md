@@ -41,6 +41,8 @@ numpy only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `field.rsf` | one | float | the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin |
+| `top=top.rsf` | one | float | jointvs's layer tops (topout=), elevation in metres, the field's axes |
+| `dem=dem.rsf` | one | float | the ground's elevation in metres on an x, y grid of the field's frame |
 
 ## Parameters
 

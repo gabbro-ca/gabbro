@@ -54,6 +54,24 @@ count  = "one"
 format = "float"
 doc    = "the recovered field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin"
 
+[[input]]
+name   = "ref=true.rsf"
+count  = "one"
+format = "float"
+doc    = "the reference field, a true or an observed model, on the input's x and y"
+
+[[input]]
+name   = "rec0=rec0.rsf"
+count  = "one or none"
+format = "float"
+doc    = "a recovered field whose anomaly is taken from the input's: the inverted null model"
+
+[[input]]
+name   = "ref0=ref0.rsf"
+count  = "one or none"
+format = "float"
+doc    = "a reference field whose anomaly is taken from ref='s: the true null model"
+
 [[example]]
 title   = "A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9"
 cmd     = '''

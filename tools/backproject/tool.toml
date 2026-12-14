@@ -76,6 +76,12 @@ count  = "one"
 format = "float, double or int"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
 
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float, double or int"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers"
+
 [[example]]
 title   = "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there"
 cmd     = '''

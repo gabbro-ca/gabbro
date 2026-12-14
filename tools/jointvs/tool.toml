@@ -119,6 +119,42 @@ count  = "one"
 format = "float"
 doc    = "the data table: n1 = 7 (frequency Hz, value m/s or Hz, relative sigma, type 0 to 4, mode, cell index or -1, depth m), n2 = rows"
 
+[[input]]
+name   = "start=start.rsf"
+count  = "one or none"
+format = "float"
+doc    = "the start column, Vs in m/s per layer, the half space last; or give startrule=powerlaw"
+
+[[input]]
+name   = "cells=cells.rsf"
+count  = "one or none"
+format = "float"
+doc    = "the cells, n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells"
+
+[[input]]
+name   = "init=init.rsf"
+count  = "one or none"
+format = "float"
+doc    = "the model to start from: a rung of ckpt=, or a run's Vs cube with initk="
+
+[[input]]
+name   = "initk=initk.rsf"
+count  = "one or none"
+format = "float"
+doc    = "the Vp/Vs cube of an init= Vs cube, the same axes"
+
+[[input]]
+name   = "funcs=funcs.rsf"
+count  = "one or none"
+format = "float"
+doc    = "linear functionals of ln Vs, n1 = 4 (functional, cell, elevation m, side), n2 = rows"
+
+[[input]]
+name   = "vpfix=vp.rsf"
+count  = "one or none"
+format = "float"
+doc    = "a Vp cube in m/s, the layout of init=, held fixed"
+
 [[example]]
 title   = "Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used"
 cmd     = '''

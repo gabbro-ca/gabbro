@@ -48,6 +48,18 @@ count  = "one"
 format = "float"
 doc    = "the base field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin"
 
+[[input]]
+name   = "coord=coord.rsf"
+count  = "one or none"
+format = "float"
+doc    = "op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test"
+
+[[input]]
+name   = "col=col.rsf"
+count  = "one or none"
+format = "float"
+doc    = "op=column: the column, n1 = the field's slices; needed by op=column"
+
 [[example]]
 title   = "A 15 per cent slow cell at the centre of a uniform 1000 m/s field"
 cmd     = '''

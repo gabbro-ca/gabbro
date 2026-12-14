@@ -53,6 +53,7 @@ correlations are held at a time.
 | input | count | format | meaning |
 |---|---|---|---|
 | `c.rsf` | one | float | the correlation volume: lag, receiver, master, blocks; stdin when no file is named |
+| `recs=recs.rsf` | one | float | station coordinates, n1 = 2 (x, y in metres), n2 = receivers |
 
 ## Parameters
 

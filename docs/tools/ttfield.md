@@ -77,6 +77,7 @@ Float or double data.
 | input | count | format | meaning |
 |---|---|---|---|
 | `vel.rsf` | one | float or double | the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named |
+| `stations=sta.rsf` | one | float or double | the station coordinates, n1 = 3 (x, y, depth in metres, positive down), n2 = stations |
 
 ## Parameters
 

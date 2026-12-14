@@ -75,6 +75,7 @@ output but hitsout= (a count) as double. pairs= does not decide.
 | input | count | format | meaning |
 |---|---|---|---|
 | `curves.rsf` | one | float or double | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
+| `pairs=pairs.rsf` | one | float or double | the pair geometry pickdisp wrote, n1 = 6, n2 = pairs |
 
 ## Parameters
 

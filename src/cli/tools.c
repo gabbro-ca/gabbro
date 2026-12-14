@@ -288,6 +288,8 @@ static const char *const usage_backproject[] = {
 static const gb_input inputs_backproject[] = {
     { "c.rsf", "one", "float, double or int",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float, double or int",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };
 static const gb_example examples_backproject[] = {
     { "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there",
@@ -433,6 +435,8 @@ static const char *const usage_beamsteer[] = {
 static const gb_input inputs_beamsteer[] = {
     { "in.rsf", "one", "float or double",
       "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float or double",
+      "receiver coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };
 static const gb_example examples_beamsteer[] = {
     { "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges",
@@ -1026,6 +1030,32 @@ static const char *const usage_datavec[] = {
 static const gb_input inputs_datavec[] = {
     { "none", "none", "-",
       "the maps and tables are named: eik=, eikscat=, eikhits= and recs= must be given" },
+    { "eik=eik.rsf", "one", "float, double or int",
+      "the eikonal phase velocity in m/s, zero where none: x, y and band on axes 1 to 3" },
+    { "eikscat=scat.rsf", "one", "float, double or int",
+      "the scatter of the phase slowness over the sources, a fraction, on eik='s grid" },
+    { "eikhits=hits.rsf", "one", "float, double or int",
+      "the sources per cell, on eik='s grid" },
+    { "eikgroup=group.rsf", "one or none", "float, double or int",
+      "the eikonal group velocity in m/s, on eik='s grid; needed by group=" },
+    { "tomo=tomo.rsf", "one or none", "float, double or int",
+      "the path-tomography phase velocity in m/s, on eik='s grid; needs tomoerr=" },
+    { "checker=chk.rsf", "one or none", "float, double or int",
+      "the checkerboard recovery of each cell, on eik='s grid; needed by holes=" },
+    { "holes=holes.rsf", "one or none", "float, double or int",
+      "one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone" },
+    { "recs=recs.rsf", "one", "float, double or int",
+      "the stations, n1 = 3 (x, y, elevation in metres, positive up), n2 = stations" },
+    { "hv=hv.rsf", "one or none", "float, double or int",
+      "per station in recs='s order, n1 = 2 (site peak in Hz, 1 inside the reference set)" },
+    { "dem=dem.rsf", "one or none", "float, double or int",
+      "the surface elevation in metres, x on axis 1 and y on axis 2 in the grid's frame" },
+    { "array=array.rsf", "one or none", "float, double or int",
+      "array-scale rows in the table's form, n1 = 7, appended as given" },
+    { "mode1=m1.rsf", "one or none", "float, double or int",
+      "grouped rows, n1 = 8 (f, value, sigma, type, mode, ix, iy, group); needs lines=" },
+    { "lines=lines.rsf", "one or none", "float, double or int",
+      "the cells of each group of mode1=, n1 = 3 (group, ix, iy), n2 = cells" },
 };
 static const gb_example examples_datavec[] = {
     { "One station on a two-cell grid, one band of eikonal phase: one phase row",
@@ -1231,6 +1261,18 @@ static const char *const usage_ddreloc[] = {
 static const gb_input inputs_ddreloc[] = {
     { "picks.rsf", "one", "float or double",
       "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
+    { "ttp=ttp.rsf", "one", "float or double",
+      "the P travel-time fields ttfield wrote" },
+    { "tts=tts.rsf", "one or none", "float or double",
+      "the S travel-time fields, the grid and stations of ttp=; or give vpvs=" },
+    { "ground=vel.rsf", "one", "float or double",
+      "the velocity cube the fields were made from, for its ground surface" },
+    { "hypo=abs.rsf", "one", "float or double",
+      "the absolute locations as hypoloc writes them, n1 at least 4 (x, y, depth in m, origin shift in s)" },
+    { "pairhypo=full.rsf", "one or none", "float or double",
+      "an event table, n1 at least 3 (x, y, depth), that the pairs are found from in place of hypo=" },
+    { "pairs=pairs.rsf", "one or none", "float or double",
+      "the rows as given in place of finding them, n1 = 2 (pick a, pick b, indices into the picks)" },
 };
 static const gb_example examples_ddreloc[] = {
     { "Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre",
@@ -1702,6 +1744,8 @@ static const char *const usage_dispersion[] = {
 static const gb_input inputs_dispersion[] = {
     { "in.rsf", "one", "float or double",
       "the gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+    { "x=offsets.rsf", "one or none", "float or double",
+      "one offset per trace, in place of o2 and d2" },
 };
 static const gb_example examples_dispersion[] = {
     { "Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2",
@@ -2008,6 +2052,10 @@ static const char *const usage_eikonal[] = {
 static const gb_input inputs_eikonal[] = {
     { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float or double",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
+    { "ref=ref.rsf", "one", "float or double",
+      "the reference phase-velocity curve, pickdisp's: n1 = 2 (frequency Hz, velocity m/s), or one axis in Hz" },
 };
 static const gb_example examples_eikonal[] = {
     { "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for",
@@ -2066,6 +2114,10 @@ static const char *const usage_elevslice[] = {
 static const gb_input inputs_elevslice[] = {
     { "v.rsf", "one", "float",
       "the column model: x and y on axes 1 and 2 in metres, layers from the top on axis 3; named, never stdin" },
+    { "th=th.rsf", "one", "float",
+      "layer thicknesses in metres, the input's axes, the last layer a half space" },
+    { "zs=zs.rsf", "one", "float",
+      "each cell's surface elevation in metres, one slice on the input's x and y" },
 };
 static const gb_example examples_elevslice[] = {
     { "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s",
@@ -2606,6 +2658,10 @@ static const char *const usage_ftan[] = {
 static const gb_input inputs_ftan[] = {
     { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float or double",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
+    { "ref=ref.rsf", "one", "float or double",
+      "the reference phase-velocity curve, pickdisp's: n1 = 2 (frequency Hz, velocity m/s), or one axis in Hz" },
 };
 static const gb_example examples_ftan[] = {
     { "A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s",
@@ -2991,6 +3047,14 @@ static const char *const usage_hypoloc[] = {
 static const gb_input inputs_hypoloc[] = {
     { "picks.rsf", "one", "float or double",
       "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type" },
+    { "ttp=ttp.rsf", "one", "float or double",
+      "the P travel-time fields ttfield wrote: depth, x, y and station on axes 1 to 4" },
+    { "tts=tts.rsf", "one or none", "float or double",
+      "the S travel-time fields, the grid and stations of ttp=; or give vpvs=" },
+    { "ground=vel.rsf", "one", "float or double",
+      "the velocity cube the fields were made from, for its ground surface" },
+    { "hypo=start.rsf", "one", "float or double",
+      "the start positions, n1 at least 3 (x, y, depth in metres), one column per event" },
 };
 static const gb_example examples_hypoloc[] = {
     { "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre",
@@ -3474,6 +3538,18 @@ static const char *const usage_jointvs[] = {
 static const gb_input inputs_jointvs[] = {
     { "table.rsf", "one", "float",
       "the data table: n1 = 7 (frequency Hz, value m/s or Hz, relative sigma, type 0 to 4, mode, cell index or -1, depth m), n2 = rows" },
+    { "start=start.rsf", "one or none", "float",
+      "the start column, Vs in m/s per layer, the half space last; or give startrule=powerlaw" },
+    { "cells=cells.rsf", "one or none", "float",
+      "the cells, n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells" },
+    { "init=init.rsf", "one or none", "float",
+      "the model to start from: a rung of ckpt=, or a run's Vs cube with initk=" },
+    { "initk=initk.rsf", "one or none", "float",
+      "the Vp/Vs cube of an init= Vs cube, the same axes" },
+    { "funcs=funcs.rsf", "one or none", "float",
+      "linear functionals of ln Vs, n1 = 4 (functional, cell, elevation m, side), n2 = rows" },
+    { "vpfix=vp.rsf", "one or none", "float",
+      "a Vp cube in m/s, the layout of init=, held fixed" },
 };
 static const gb_example examples_jointvs[] = {
     { "Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used",
@@ -3744,6 +3820,10 @@ static const char *const usage_membrane[] = {
 static const gb_input inputs_membrane[] = {
     { "c.rsf", "one", "float",
       "phase velocity in m/s: x and y on axes 1 and 2 in metres, frequency on axis 3 in Hz; named, never stdin" },
+    { "recs=recs.rsf", "one", "float",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = stations" },
+    { "srcs=srcs.rsf", "one", "float",
+      "the targets, n1 at least 2 (x, y in metres, as noisesrc writes them), n2 = targets" },
 };
 static const gb_example examples_membrane[] = {
     { "A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)",
@@ -4000,6 +4080,8 @@ static const char *const usage_noisecorr[] = {
 static const gb_input inputs_noisecorr[] = {
     { "g.rsf", "one", "complex: what membrane writes",
       "Green's functions: stations on axis 1, targets on axis 2, frequency on axis 3; named, never stdin" },
+    { "srcs=srcs.rsf", "one", "float",
+      "the target table membrane was given, n1 at least 3 (x, y, group), n2 = the input's targets" },
 };
 static const gb_example examples_noisecorr[] = {
     { "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6",
@@ -4129,6 +4211,8 @@ static const char *const usage_offgather[] = {
 static const gb_input inputs_offgather[] = {
     { "c.rsf", "one", "float",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };
 static const gb_example examples_offgather[] = {
     { "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0",
@@ -4295,6 +4379,8 @@ static const char *const usage_pairasym[] = {
 static const gb_input inputs_pairasym[] = {
     { "c.rsf", "one", "float, double or int",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float, double or int",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };
 static const gb_example examples_pairasym[] = {
     { "Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s",
@@ -4532,6 +4618,10 @@ static const char *const usage_pickdisp[] = {
 static const gb_input inputs_pickdisp[] = {
     { "c.rsf", "one", "float",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
+    { "ref=ref.rsf", "one", "float or double",
+      "the reference curve, n1 = 2 (frequency Hz, velocity m/s) as pickpanel refout= writes it, or one axis in Hz" },
 };
 static const gb_example examples_pickdisp[] = {
     { "A pulse one second out at one kilometre: one pair kept, its geometry written",
@@ -4730,6 +4820,14 @@ static const char *const usage_pickheatmap[] = {
 static const gb_input inputs_pickheatmap[] = {
     { "dots.rsf", "one", "complex",
       "the dots: complex (frequency in Hz, phase velocity in m/s), crossings on axis 1, branches on axis 2, pairs on axis 3; stdin when no file is named" },
+    { "pairs=pairs.rsf", "one", "float",
+      "the pair table, n1 = 6 (master, receiver, their x and y in metres) or 3, n2 = the dots' pairs" },
+    { "curves=curves.rsf", "one or none", "complex",
+      "the diagonal-offset curves the reference is seeded from, as zerocross curvesout= writes them; or give ref=" },
+    { "ref=ref.rsf", "one or none", "float",
+      "a reference curve, frequency on axis 1, in m/s or km/s; or give curves=" },
+    { "recs=recs.rsf", "one or none", "float",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = stations; for pairout= when pairs= has n1 = 3" },
 };
 static const gb_example examples_pickheatmap[] = {
     { "The pair table is required",
@@ -5445,6 +5543,8 @@ static const char *const usage_raytomo[] = {
 static const gb_input inputs_raytomo[] = {
     { "curves.rsf", "one", "float or double",
       "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named" },
+    { "pairs=pairs.rsf", "one", "float or double",
+      "the pair geometry pickdisp wrote, n1 = 6, n2 = pairs" },
 };
 static const gb_example examples_raytomo[] = {
     { "One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000",
@@ -5526,6 +5626,12 @@ static const char *const usage_recovery[] = {
 static const gb_input inputs_recovery[] = {
     { "rec.rsf", "one", "float",
       "the recovered field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin" },
+    { "ref=true.rsf", "one", "float",
+      "the reference field, a true or an observed model, on the input's x and y" },
+    { "rec0=rec0.rsf", "one or none", "float",
+      "a recovered field whose anomaly is taken from the input's: the inverted null model" },
+    { "ref0=ref0.rsf", "one or none", "float",
+      "a reference field whose anomaly is taken from ref='s: the true null model" },
 };
 static const gb_example examples_recovery[] = {
     { "A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9",
@@ -5650,6 +5756,14 @@ static const char *const usage_refrhead[] = {
 static const gb_input inputs_refrhead[] = {
     { "gather.rsf", "one", "float or double",
       "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named" },
+    { "fold=fold.rsf", "one or none", "float or double",
+      "pairs per offset bin, n1 = offsets; without it every bin is kept" },
+    { "column=col.rsf", "one or none", "float or double",
+      "the overburden for the depth, n1 = 2 (thickness m, velocity m/s), n2 = layers" },
+    { "split=halves.rsf", "one or none", "float or double",
+      "two gathers of independent halves of the virtual sources on axis 3, the gather's axes below" },
+    { "splitfold=hf.rsf", "one or none", "float or double",
+      "the folds of split=, n1 = offsets, n2 = 2" },
 };
 static const gb_example examples_refrhead[] = {
     { "A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid",
@@ -6249,6 +6363,8 @@ static const char *const usage_srclocate[] = {
 static const gb_input inputs_srclocate[] = {
     { "table.rsf", "one", "float, double or int",
       "the pairasym table, n1 = 9, n2 = pairs; named, never stdin" },
+    { "recs=recs.rsf", "one", "float, double or int",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = stations, those of the table" },
 };
 static const gb_example examples_srclocate[] = {
     { "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0",
@@ -6645,6 +6761,8 @@ static const char *const usage_ttfield[] = {
 static const gb_input inputs_ttfield[] = {
     { "vel.rsf", "one", "float or double",
       "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named" },
+    { "stations=sta.rsf", "one", "float or double",
+      "the station coordinates, n1 = 3 (x, y, depth in metres, positive down), n2 = stations" },
 };
 static const gb_example examples_ttfield[] = {
     { "A station at the surface of 1000 m/s: one second to the node a kilometre below",
@@ -6779,6 +6897,10 @@ static const char *const usage_velbody[] = {
 static const gb_input inputs_velbody[] = {
     { "v.rsf", "one", "float",
       "the base field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin" },
+    { "coord=coord.rsf", "one or none", "float",
+      "op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test" },
+    { "col=col.rsf", "one or none", "float",
+      "op=column: the column, n1 = the field's slices; needed by op=column" },
 };
 static const gb_example examples_velbody[] = {
     { "A 15 per cent slow cell at the centre of a uniform 1000 m/s field",
@@ -6872,6 +6994,10 @@ static const char *const usage_volgrid[] = {
 static const gb_input inputs_volgrid[] = {
     { "field.rsf", "one", "float",
       "the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin" },
+    { "top=top.rsf", "one", "float",
+      "jointvs's layer tops (topout=), elevation in metres, the field's axes" },
+    { "dem=dem.rsf", "one", "float",
+      "the ground's elevation in metres on an x, y grid of the field's frame" },
 };
 static const gb_example examples_volgrid[] = {
     { "The layer tops must be given",
@@ -6931,6 +7057,14 @@ static const char *const usage_vsgate[] = {
 static const gb_input inputs_vsgate[] = {
     { "a.rsf", "one", "float",
       "the volume compared: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin" },
+    { "ref=b.rsf", "one", "float",
+      "the volume compared against, the input's axes" },
+    { "top=top.rsf", "one", "float",
+      "the input's layer tops, elevation in metres, the input's axes (jointvs topout=)" },
+    { "reftop=topb.rsf", "one or none", "float",
+      "ref='s layer tops, the input's axes; top= when none is named" },
+    { "sens=sens.rsf", "one or none", "float",
+      "the input's sensitivity, the input's axes (jointvs sensout=)" },
 };
 static const gb_example examples_vsgate[] = {
     { "The volume compared against must be given",
@@ -7286,6 +7420,8 @@ static const char *const usage_winselect[] = {
 static const gb_input inputs_winselect[] = {
     { "in.rsf", "one", "float or double",
       "the windowed volume, one window per index of axis 3; stdin when no file is named" },
+    { "drop=idx.rsf", "one or none", "int",
+      "window indices, each one of the input's windows, to exclude before the level is set" },
 };
 static const gb_example examples_winselect[] = {
     { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two are kept",
@@ -7437,6 +7573,8 @@ static const char *const usage_zerocross[] = {
 static const gb_input inputs_zerocross[] = {
     { "c.rsf", "one", "float",
       "the correlation volume: lag, receiver, master, blocks; stdin when no file is named" },
+    { "recs=recs.rsf", "one", "float",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };
 static const gb_example examples_zerocross[] = {
     { "The stations are required",

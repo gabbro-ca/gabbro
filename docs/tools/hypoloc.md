@@ -79,6 +79,10 @@ outputs are named files. Float or double data.
 | input | count | format | meaning |
 |---|---|---|---|
 | `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type |
+| `ttp=ttp.rsf` | one | float or double | the P travel-time fields ttfield wrote: depth, x, y and station on axes 1 to 4 |
+| `tts=tts.rsf` | one or none | float or double | the S travel-time fields, the grid and stations of ttp=; or give vpvs= |
+| `ground=vel.rsf` | one | float or double | the velocity cube the fields were made from, for its ground surface |
+| `hypo=start.rsf` | one | float or double | the start positions, n1 at least 3 (x, y, depth in metres), one column per event |
 
 ## Parameters
 

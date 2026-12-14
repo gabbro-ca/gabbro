@@ -45,7 +45,11 @@ a store read, is read, and a name in the module's OUTPUTS is written.
 A parameter with that evidence and without the key of that direction
 fails by name. A key the source gives no evidence for is the author's
 statement and is let through (a picture's out=, a directory); a
-module with no run() gives none for what it reads (convert).
+module with no run() gives none for what it reads (convert). A
+parameter with file = "in" has an [[input]] block named key=file
+as well (nmo's vel=vrms.rsf), by which the manual, gb doc and
+--describe list the file among the inputs; one without fails by
+name.
 
     scripts/check_docs.py [--root DIR]
     scripts/check_docs.py --self-test     the gate fails a tool it should
@@ -198,6 +202,20 @@ def check_files(root, toml_path, t, where):
                             f'write over the file')
 
 
+def check_rows(t, where):
+    '''every parameter with file = "in" has an [[input]] block named
+    key=file; the failures go to fails.'''
+    rows = {str(i.get('name', '')).split('=')[0] for i in t.get('input', [])
+            if '=' in str(i.get('name', ''))}
+    for p in t.get('param', []):
+        name = p.get('name')
+        if p.get('file') == 'in' and name not in rows:
+            fail(where, f'param {name!r} has file = "in" and no [[input]] block '
+                        f'named {name}=file; add one, count "one" or "one or none", '
+                        f'by which the manual, gb doc and --describe list the file '
+                        f'among the inputs')
+
+
 def check_tree(root):
     '''every tool.toml under root against the rules; the failures go to
     fails, and the count of tools checked comes back.'''
@@ -248,6 +266,7 @@ def check_tree(root):
             elif len(doc.split()) < 2:
                 fail(where, f'param {p.get("name")!r} doc is one word: {doc!r}')
         check_files(root, toml_path, t, where)
+        check_rows(t, where)
         prose = [t.get('description', '')] + list(t.get('usage', []))
         prose += [e.get('cmd', '') + ' ' + e.get('title', '') for e in t.get('example', [])]
         prose += [str(p.get('doc', '')) for p in t.get('param', [])]
@@ -327,13 +346,17 @@ def run(data, tab=None, n=1):
 """
 
 
-def files_toml(tab=None, side=None, more=None):
+def files_toml(tab=None, side=None, more=None, rows=True):
     '''the stand-in tool.toml with three string parameters and one
-    int, each file key as given.'''
+    int, each file key as given; with rows, a parameter with
+    file = "in" has its [[input]] block named key=file.'''
     out = TOOL_TOML
     for name, kind in (('tab', tab), ('side', side), ('more', more)):
         key  = f'file = "{kind}"\n' if kind else ''
         out += f'\n[[param]]\nname = "{name}"\ntype = "string"\n{key}doc  = "a file named"\n'
+        if rows and kind == 'in':
+            out += (f'\n[[input]]\nname   = "{name}={name}.rsf"\ncount  = "one or none"\n'
+                    f'format = "any"\ndoc    = "a file named"\n')
     return out + '\n[[param]]\nname = "n"\ntype = "int"\ndoc  = "a count kept"\n'
 
 
@@ -343,7 +366,8 @@ def self_test():
     an example cmd with a line over 80 characters fails, and the same
     command over several lines passes; a parameter the source opens
     as a file fails without the file key of its direction, in a C
-    tool and in a python-backed one, and passes with it.
+    tool and in a python-backed one, and passes with it; one with
+    file = "in" fails without its [[input]] block named key=file.
 
     Returns:
         0 when every case holds, 1 otherwise
@@ -386,6 +410,8 @@ def self_test():
                          ('part',  {'tab': 'in', 'side': 'out'})):
             (tool / 'tool.toml').write_text(files_toml(**kw))
             keyed[lang, what] = run()
+        (tool / 'tool.toml').write_text(files_toml(tab='in', side='out', more='out', rows=False))
+        keyed[lang, 'norow'] = run()
     fails.clear()
     shutil.rmtree(work, ignore_errors=True)
     cases = [('an Algorithm: line without references fails, by name',
@@ -409,7 +435,10 @@ def self_test():
              len(keyed[lang, 'wrong']) == 1 and 'has file = "out"; write file = "in"' in keyed[lang, 'wrong'][0],
              keyed[lang, 'wrong']),
             (f'one parameter of the {lang} tool left without its key fails alone',
-             len(part) == 1 and "param 'more'" in part[0], part)]
+             len(part) == 1 and "param 'more'" in part[0], part),
+            (f'a file = "in" parameter of the {lang} tool without its [[input]] block fails alone, by name',
+             len(keyed[lang, 'norow']) == 1 and "param 'tab' has file = \"in\" and no [[input]] block "
+             'named tab=file' in keyed[lang, 'norow'][0], keyed[lang, 'norow'])]
     for name, ok, why in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
         if not ok:

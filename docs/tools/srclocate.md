@@ -49,6 +49,7 @@ the type.
 | input | count | format | meaning |
 |---|---|---|---|
 | `table.rsf` | one | float, double or int | the pairasym table, n1 = 9, n2 = pairs; named, never stdin |
+| `recs=recs.rsf` | one | float, double or int | station coordinates, n1 = 2 (x, y in metres), n2 = stations, those of the table |
 
 ## Parameters
 
