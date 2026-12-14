@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6facc9c3` (2026-12-14) specfem2d: a Settings.factor given as a flag, python's or numpy's True or False, is refused in one sentence naming it, before any file is written (after issue #467)
 - `e0660bf1` (2026-12-14) specfem3d: a template file of write_deck that cannot be read is refused in one sentence naming it, before any file is written, as the survey mode does (issue #466)
 - `a10d384a` (2026-12-14) specfem2d: a value of Settings.par that reads as a number not finite, the text nan, inf or -inf in any case among them, is refused naming the key, as a float NaN is (issue #461)
 - `502ebd75` (2026-12-14) specfem2d: a Settings flag given as text is read as the flag it spells, true/false, yes/no, on/off or 1/0 in any case, and other text is refused naming it (issue #465)
