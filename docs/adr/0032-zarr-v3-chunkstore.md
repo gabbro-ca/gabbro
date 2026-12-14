@@ -8,7 +8,7 @@ item 5, `docs/specs/chunkstore-v1.md`,
 `docs/design/dependency-policy.md` (Zarr v3),
 `docs/phase-6-review.md` sect. 3.5 and 8
 
-Updated 2026-12-13 22:20 MST
+Updated 2026-12-13 22:24 MST
 
 Backfilled on 2026-09-26 from `PLAN.md` sect. 4.4, the phase 6
 entry of `PLAN.md` sect. 8, and `docs/phase-6-review.md`. `PLAN.md`
@@ -130,7 +130,9 @@ converting one before that work is merged would conflict with it.
 One tool is ruled to stay float32, `fft1` (2026-12-13, below); a
 tool whose conversion finds a reason to (a float32 file format it
 writes, a table it must match) says so on its page, and that page
-closes its part of #195.
+closes its part of #195. The tools still float-only when #195 closed,
+`deburst`, `eventmask`, `pickpanel`, `zerocross` and `fft1`, are left
+to #471.
 
 The first pull request converts tranche 1, `math` (the example the
 issue gives) among it. A converted tool's page says it takes float or
@@ -242,5 +244,5 @@ Corrected on review of the fourth pull request:
   its forward writes complex float, and RSF holds no complex double,
   so a double input is refused. #195 closes with the fourth pull
   request, its own condition met. `deburst`, `eventmask`, `pickpanel`,
-  `zerocross` and `fft1`, the tools still float-only, are left to a
-  follow-up issue.
+  `zerocross` and `fft1`, the tools still float-only, are left to
+  #471.
