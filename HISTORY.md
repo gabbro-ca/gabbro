@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `168be567` (2026-12-13) flow: gb run takes targets and options intermixed, so gb run a --jobs 1 b runs both targets (issue #246)
 - `3f0329ff` (2026-12-13) flow: gb orphans --remove --yes counts a binary already gone at its unlink as removed, not failed, so it exits 0 (issue #436)
 - `8b11419d` (2026-12-13) PLAN: the amendment of sect. 6.6 for #246 records the ruling that no value is taken on the gb run command line (issue #246)
 - `83deb469` (2026-12-13) flow: a python-backed tool's process runs on one OpenMP thread, and the engine exports a task's cpus as GB_CPUS, which raytomo's and jointvs's pools read first (issue #435)
