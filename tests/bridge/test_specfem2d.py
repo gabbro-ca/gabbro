@@ -949,18 +949,46 @@ def test_paths(tmp, base):
     ## a (z, x)-labelled model builds the same deck as the (x, z) one
     zx = tmp / 'zx'
     three_layer(zx, zx=True)
-    deck_of(zx)
+    lz = Log()
+    deck_of(zx, log=lz)
     check(data_files(zx / 'deck') == data_files(base / 'deck'),
           'the (z, x) model built another deck')
+    check(not lz.has('warning, axes'), f'the labelled (z, x) model warned: {lz.lines}')
     ## the control: the same bytes unlabelled are read as (x, z) and do not build that deck
     nl = tmp / 'zx_nolabel'
     three_layer(nl, zx=True, no_labels=True)
+    ln = Log()
     try:
-        deck_of(nl)
+        deck_of(nl, log=ln)
         same = data_files(nl / 'deck') == data_files(base / 'deck')
     except sf.Specfem2dError:
         same = False
     check(not same, '[control] the unlabelled (z, x) bytes built the (x, z) deck')
+    ## and they are warned about, one line per file naming it and the order taken (#375)
+    warn = [s for s in ln.lines if s.startswith('warning, axes: ')]
+    keys = ('vp', 'vs', 'rho', 'eps', 'delta', 'theta')
+    check(len(warn) == len(keys)
+          and all(f'{k} ({nl / (k + ".rsf")}): unlabelled axes and no axes=, taken as n1 = x, '
+                  f'n2 = z' in s and 'label the axes' in s and 'axes=zx' in s
+                  for k, s in zip(keys, warn)),
+          f'the unlabelled (z, x) model\'s warnings: {warn}')
+    ## with axes=zx the same bytes build the (x, z) deck, and there is no warning
+    la = Log()
+    deck_of(nl, out='axes', axes='zx', log=la)
+    check(data_files(nl / 'axes') == data_files(base / 'deck'),
+          'the unlabelled (z, x) model read with axes=zx built another deck')
+    check(not la.has('warning, axes'), f'axes=zx warned: {la.lines}')
+    ## the warning is on stderr when no log is given
+    import contextlib
+    import io
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        try:
+            sf.read_model(nl / 'vp.rsf', nl / 'vs.rsf', nl / 'rho.rsf')
+        except sf.Specfem2dError:
+            pass
+    check(f'[specfem2d] warning, axes: vp ({nl / "vp.rsf"}): ' in err.getvalue(),
+          f'no warning on stderr: {err.getvalue()!r}')
     ## wav= writes the external source, verbatim, factor 1
     wv = tmp / 'wav'
     three_layer(wv)

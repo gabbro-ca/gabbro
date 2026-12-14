@@ -732,14 +732,18 @@ def test_route(tmp, base):
     ## R2: the model stored x, y, z with its origin at (5000, -300): the
     ## same input files (axes from the labels, positions from the origin)
     d  = tmp / 'r2'
-    D  = survey(d, marine(d, order='xyz', origin=(5000.0, -300.0)), hsem=20.0, margin=40.0)
+    l2 = Log()
+    D  = survey(d, marine(d, order='xyz', origin=(5000.0, -300.0)), hsem=20.0, margin=40.0, log=l2)
     check(files_of(d / 'deck') == files_of(base / 'deck') and D['origin'] == [5000.0, -300.0],
           'R2: the model stored x, y, z with an origin built another survey')
-    ## an unlabelled cube is n1 = x; axes='zxy' reads the package's order
+    check(not l2.has('warning, axes'), f'the labelled x, y, z cube warned: {l2.lines}')
+    ## an unlabelled cube is n1 = x; axes='zxy' reads the package's order, with no warning
     d  = tmp / 'r2u'
-    survey(d, marine(d, order='zxy', labels=False), axes='zxy', hsem=20.0, margin=40.0)
+    lu = Log()
+    survey(d, marine(d, order='zxy', labels=False), axes='zxy', hsem=20.0, margin=40.0, log=lu)
     check(files_of(d / 'deck') == files_of(base / 'deck'),
           'an unlabelled (z, x, y) cube read with axes=zxy built another survey')
+    check(not lu.has('warning, axes'), f'axes=zxy warned: {lu.lines}')
     d   = tmp / 'r2n'
     log = Log()
     try:
@@ -748,6 +752,25 @@ def test_route(tmp, base):
     except sf.Specfem3dError:
         same = False
     check(not same, '[control] the unlabelled (z, x, y) bytes read as (x, y, z) built the same survey')
+    ## and they are warned about, one line per cube naming it and the order taken (#375)
+    warn = [s for s in log.lines if s.startswith('warning, axes: ')]
+    keys = ('vp', 'vs', 'rho')
+    check(len(warn) == len(keys)
+          and all(f'{k} ({d / (k + ".rsf")}): unlabelled axes and no axes=, taken as n1 = x, '
+                  f'n2 = y, n3 = z' in s and 'label the axes' in s and 'axes=zxy' in s
+                  for k, s in zip(keys, warn)),
+          f'the unlabelled (z, x, y) cube\'s warnings: {warn}')
+    ## the warning is on stderr when no log is given
+    import contextlib
+    import io
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        try:
+            sv.read_survey_model(d / 'vp.rsf', d / 'vs.rsf', d / 'rho.rsf')
+        except sf.Specfem3dError:
+            pass
+    check(f'[specfem3d] warning, axes: vp ({d / "vp.rsf"}): ' in err.getvalue(),
+          f'no warning on stderr: {err.getvalue()!r}')
     ## R3: without bathy the sea floor is the first vs > 0 sample of each
     ## column, floor='mid' half a sample above it
     d  = tmp / 'r3'

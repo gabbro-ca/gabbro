@@ -525,8 +525,14 @@ def _field(src, what, axes, ref, log):
                              f'pass axes=xz or axes=zx for an unlabelled one')
     else:
         order = pref
-        log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]} '
-            f'(axes={pref})')
+        if axes:
+            log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]} '
+                f'(axes={pref})')
+        else:
+            ## n1 = x by the spec's rule, so a model stored depth fastest is misread (#375)
+            log(f'warning, axes: {what} ({src if not isinstance(src, tuple) else "array"}): '
+                f'unlabelled axes and no axes=, taken as n1 = x, n2 = z; to say otherwise, '
+                f'label the axes x and z, or pass axes=zx for n1 = z')
     if axes and order != axes and (l1 or l2):
         raise Specfem2dError(f'{what}: the file\'s labels say n1 = {order[0]} but '
                              f'axes={axes} was given')
