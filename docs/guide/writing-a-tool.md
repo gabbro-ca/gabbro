@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 21:34 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -349,11 +349,7 @@ git status --short src python completions docs/tools tools
 
 The eight modified files are the lists every tool is in, so a tool of
 our own in the tree is a standing local change to files that each new
-tool upstream rewrites as well. It also fails the project's own check
-of its pages: `make tutorials`, and `make check` with it, run this
-page and tutorial 4 in a copy of the working tree, and with `onset`
-(or `runsum`) already there the copy's `codegen.py` has nothing to
-write and the block that shows `wrote docs/tools/onset.md` fails.
+tool upstream rewrites as well.
 
 So a tool leaves the tree when we are done trying it. We move its
 folder to a directory of our own, where the next section builds it,

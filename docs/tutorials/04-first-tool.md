@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-13 21:34 MST
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -551,12 +551,11 @@ missing, that is the commit series `CONTRIBUTING.md` sect. 3
 describes, and its PR checklist (sign-off, headers, the declaration
 about prior exposure) applies from there.
 
-One thing to know before running the project's checks in this
-checkout: while `runsum` is in the tree, `make tutorials`, and so
-`make check`, fails at this tutorial's own generator block, which
-expects to add the tool and finds it there.
-`docs/guide/writing-a-tool.md` shows how to take a tool out of the
-tree again.
+`make tutorials` passes in this checkout with `runsum` in it: it takes
+the tool out of its copy of the checkout before this page's first
+block, the folder and what `codegen.py` made of it, so the page runs
+as in a clean checkout. `docs/guide/writing-a-tool.md` shows how to
+take a tool out of the tree again.
 
 - `docs/guide/writing-a-tool.md` goes on from here: a tool for our
   own use without the checks a merge asks for, one kept outside the
