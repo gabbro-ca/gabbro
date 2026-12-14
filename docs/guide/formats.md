@@ -1,12 +1,12 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-05 23:34 MST
+Updated 2026-12-13 21:49 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
-ways in: SEG-Y with its trace headers, by hand and inside a flow; SAC
-from python; and, for every other format, a reader of our own and
-`rsf.create`. It needs a built checkout
+ways in: SEG-Y with its trace headers, by hand and inside a flow;
+miniSEED; SAC from python; and, for every other format, a reader of
+our own and `rsf.create`. It needs a built checkout
 ([getting started](../getting-started.md), Build) and a python 3 with
 numpy. The page makes every file it uses, and each is a few
 kilobytes.
@@ -20,20 +20,21 @@ kilobytes.
 | SU | yes | yes | `gbconvert`, and `gabbro.io.su` | the same two pages |
 | zarr, version 3 | yes | yes | `gbconvert`, and `gabbro.io.zarr_store`; both need the `zarr` python package | [the chunked store](../specs/chunkstore-v1.md) |
 | SAC | yes | yes | python only, `gabbro.io.sac`; there is no tool | [SAC, from python](#sac-from-python) below |
-| miniSEED and SEED | no | no | | |
+| miniSEED, versions 2 and 3 | yes | no | `gbconvert`, and `gabbro.io.mseed` | [miniSEED](#miniseed-with-gbconvert) below, and `docs/specs/mseed-v1.md` in the repository |
+| full SEED volumes, with their control headers | no | no | | |
 | HDF5 and netCDF, and what is built on them (ASDF, PH5) | no | no | | |
 | the DAS interrogator formats | no | no | | |
 | SEG-D and SEG-2 | no | no | | |
 | station metadata (StationXML, dataless SEED) | no | no | | |
 
-The first five rows are all there is. The other rows are the formats
+The first six rows are all there is. The other rows are the formats
 most often asked about, and a format this table does not name is not
 read either. For all of them the way in is a reader of our own, shown
 [below](#a-format-gabbro-does-not-read).
 
-The tools themselves read RSF and nothing else. SEG-Y, SU and zarr
-become RSF through `gbconvert`, which has both ends of a conversion
-named (`from=`, `to=`) and never guesses from a file name. `gbin` is
+The tools themselves read RSF and nothing else. SEG-Y, SU, zarr and
+miniSEED become RSF through `gbconvert`, which has both ends of a
+conversion named (`from=`, `to=`) and never guesses from a file name. `gbin` is
 the one other tool that takes a zarr store, to describe it.
 
 To follow along, from the root of a built checkout:
@@ -45,16 +46,16 @@ export PYTHONPATH="$PWD/python"         # import gabbro, no install needed
 mkdir -p ~/gb-guide/formats && cd ~/gb-guide/formats
 ```
 
-`gbconvert` knows four names, and says so when asked for a fifth:
+`gbconvert` writes four formats, and says so when asked for a fifth:
 
 <!-- run: refuses -->
 ```sh
-gbconvert from=mseed to=rsf day.mseed day.rsf
+gbconvert from=rsf to=mseed day.rsf day.mseed
 ```
 
 <!-- expect -->
 ```text
-convert: from=mseed is not one of rsf, segy, su, or zarr
+convert: to=mseed is not one of rsf, segy, su, or zarr
 ```
 
 ## SEG-Y with `gbconvert`
@@ -452,6 +453,113 @@ parameter of a stage names that file, because the first stage is
 handed every input that no parameter names, takes the second one for
 its output, and overwrites it.
 
+## miniSEED with `gbconvert`
+
+A miniSEED file is a sequence of records, each a header and a few
+hundred to a few thousand samples of one channel. `gbconvert
+from=mseed` reads records of version 2 and version 3, with their
+samples as 16- or 32-bit integers, 4- or 8-byte floats, or Steim-1 or
+Steim-2 compressed, in either byte order. We write a small file
+ourselves, two channels of two records each, so that we can see what
+is in one: a 48-byte header, blockette 1000, which states the
+encoding and the record length, and the samples from byte 64.
+
+<!-- run -->
+```python
+import struct
+import numpy as np
+
+
+def record(seq, cha, second, x):
+    '''a 512-byte miniSEED 2 record of int32 samples at 100 sps.'''
+    head  = struct.pack('>6s2s5s2s3s2sHHBBBBHHhhBBBBiHH', b'%06d' % seq,
+                        b'D ', b'N01  ', b'00', cha, b'XX', 2026, 337,
+                        18, 0, second, 0, 0, x.size, 100, 1, 0, 0, 0, 1,
+                        0, 64, 48)
+    b1000 = struct.pack('>HHBBBB', 1000, 0, 3, 1, 9, 0)
+    rec   = head + b1000 + bytes(8) + x.astype('>i4').tobytes()
+    return rec.ljust(512, b'\0')
+
+
+t = np.arange(200) / 100                                # [s] 100 sps
+x = np.round(1000 * np.sin(2 * np.pi * 2 * t)).astype(np.int32)
+with open('day.mseed', 'wb') as f:
+    for k, cha in enumerate((b'HHZ', b'HHN')):
+        f.write(record(2 * k + 1, cha, 0, x[:100]))
+        f.write(record(2 * k + 2, cha, 1, x[100:]))
+with open('gap.mseed', 'wb') as f:
+    f.write(record(1, b'HHZ', 0, x[:100]))
+    f.write(record(2, b'HHZ', 2, x[100:]))
+```
+
+Day 337 of 2026 is 3 December. A read takes no table and no option:
+
+<!-- run -->
+```sh
+gbconvert from=mseed to=rsf day.mseed day.rsf pack=y
+gbin day.rsf
+```
+
+<!-- expect -->
+```text
+day.rsf:
+    in="stdin"
+    esize=4 type=int form=native
+    n1=200         d1=0.01        o1=0          label1="Time" unit1="s"
+    n2=2           d2=1           o2=0          label2="Channel"
+    epoch1="2026-12-03T18:00:00.000000000Z"
+    mseed_ids="XX.N01.00.HHN,XX.N01.00.HHZ"
+	400 elements 1600 bytes
+```
+
+- **Time** is axis 1: `d1` is the sample interval and `o1` is 0,
+  because the time of the first sample is `epoch1`, in UTC, by the
+  convention of [the last section](#a-format-gabbro-does-not-read).
+- **The channels** are axis 2, one trace each, in the order of their
+  ids (`NET.STA.LOC.CHA`), which `mseed_ids` lists. Channels share the
+  axis only when they have one sample interval, one first sample and
+  one length; a file whose channels differ is refused by name, and
+  `channel=` picks the ones to convert, `channel=XX.N01.00.HHZ` or
+  `channel=*.HHZ`.
+- **The samples** keep their type: integers stay integers, so most
+  tools want a `gbdd type=float` first.
+
+The records of a channel are joined only where each starts within
+half a sample of the end of the one before. `gap.mseed` has a second
+of nothing between its two records, and is refused:
+
+<!-- run: refuses -->
+```sh
+gbconvert from=mseed to=rsf gap.mseed gap.rsf
+```
+
+<!-- expect -->
+```text
+convert: gap.mseed: XX.N01.00.HHZ is not one continuous series: a gap of 1 s (100 samples) before the record that starts at 2026-12-03T18:00:02.000000000Z; records are joined only where each starts within half a sample of the end of the one before, and gabbro.io.mseed.read returns the pieces
+```
+
+An overlap is refused the same way. From python, `gabbro.io.mseed`
+returns each continuous piece as its own series, and what to do
+with a gap is then ours to say:
+
+<!-- run -->
+```python
+from gabbro.io import mseed
+
+for tr in mseed.read('gap.mseed'):
+    print(tr.id, tr.start, tr.d, tr.data.size)
+```
+
+<!-- expect -->
+```text
+XX.N01.00.HHZ 2026-12-03T18:00:00.000000000 0.01 100
+XX.N01.00.HHZ 2026-12-03T18:00:02.000000000 0.01 100
+```
+
+Nothing writes miniSEED, and a full SEED volume, with its control
+headers, is refused. The full description, with every refusal, is
+`docs/specs/mseed-v1.md` in the repository.
+
 ## SAC, from python
 
 `gabbro.io.sac` reads and writes the evenly sampled SAC time series,
@@ -519,8 +627,8 @@ the full description is `docs/specs/sac-v1.md` in the repository.
 
 ## A format gabbro does not read
 
-For miniSEED, HDF5, a DAS file or anything else in the lower rows of
-the table, we read the file with a reader of our own choosing and
+For HDF5, a DAS file or anything else in the lower rows of the
+table, we read the file with a reader of our own choosing and
 hand the array to `rsf.create`. Below, a numpy array stands for what
 that reader returned: three stations of 200 samples.
 

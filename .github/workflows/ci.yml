@@ -576,6 +576,11 @@ jobs:
       - name: su round-trips in both byte orders
         run: python3 -B tests/io/test_su.py
 
+      ## the miniseed reader of docs/specs/mseed-v1.md, from files the
+      ## suite writes itself: every encoding, the joins, the refusals.
+      - name: miniseed reads in every encoding, and joins only what is contiguous
+        run: python3 -B tests/io/test_mseed.py
+
       ## the specfem3d and mtuq bridges and the sac format
       ## (docs/specs/specfem3d-bridge-v1.md, sac-v1.md), neither program
       ## installed: closed forms, a stored tiny run, stand-in programs.
@@ -816,6 +821,7 @@ jobs:
           python3 -B tests/io/test_segy.py
           python3 -B tests/io/test_convert.py
           python3 -B tests/io/test_su.py
+          python3 -B tests/io/test_mseed.py
           python3 -B tests/bridge/test_bridge.py
           python3 -B tests/bridge/test_specfem2d.py
           python3 -B tests/io/golden.py --build build-make
