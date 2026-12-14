@@ -16998,6 +16998,34 @@ def test_zerocross(build, work):
               all(ga[k].tobytes() == gf[k].tobytes() for k in ga),
               f'{fmt}')
 
+    ## Z12, issue #489: recs= is read in its own type, as ftan and
+    ## eikonal read it. a double table of the float one's values gives
+    ## every output's bytes, and of one float cannot hold pairout=
+    ## holds the coordinates narrowed to float, as its layout is
+    r64 = read_output(p11['recs']).astype('=f8')
+    d12 = {'vol': p11['vol'], 'recs': work / 'zc_z12_recs64.rsf'}
+    e12 = {'vol': p11['vol'], 'recs': work / 'zc_z12_recs64b.rsf'}
+    rax = list(rsf.RsfFile(p11['recs']).axes)
+    write_double(d12['recs'], r64, rax)
+    r65 = r64 + 1e-4 * np.arange(r64.size).reshape(r64.shape)
+    write_double(e12['recs'], r65, rax)
+    pa, ga = zc_run(build, work, 'z12d', d12, *base, 'kmin=-6', 'kmax=6')
+    pb, gf = zc_run(build, work, 'z12f', p11, *base, 'kmin=-6', 'kmax=6')
+    pc, ge = zc_run(build, work, 'z12e', e12, *base, 'kmin=-6', 'kmax=6')
+    check('zerocross Z12 a double recs= runs, with the float table\'s stderr',
+          ga is not None and gf is not None and ge is not None and pa.stderr == pb.stderr,
+          pa.stderr + pc.stderr)
+    if ga is not None and gf is not None and ge is not None:
+        check('zerocross Z12 a double recs= of float values gives every output\'s bytes',
+              all(ga[k].tobytes() == gf[k].tobytes() for k in ga))
+        check('zerocross Z12 a double recs= float cannot hold: pairout= holds its '
+              'coordinates narrowed to float',
+              not np.array_equal(r65, r65.astype('=f4')) and
+              np.array_equal(ge['pairs'].reshape(-1, 6), np.array(
+                  [[i3, i2, *r65[i3], *r65[i2]]
+                   for i3 in range(4) for i2 in range(i3)]).astype('=f4')),
+              str(ge['pairs'].reshape(-1, 6)[:2]))
+
 
 ## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---
 ## docs/specs/noise-synthetics-v1.md sect. 8: known answers (the free
