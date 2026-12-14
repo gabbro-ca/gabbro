@@ -172,7 +172,10 @@ class Settings:
     '''
     What a deck computes and records, and the limits of its checks.
     write_deck and build refuse a value that cannot work (a NaN, an
-    hx, dt or fpeak not above zero), in one sentence naming it.
+    hx, dt or fpeak not above zero), in one sentence naming it. A
+    number given as text, as a json file or a shell gives it ('20',
+    '2.5', 'inf'), is read as the number it spells, an entry of rows
+    too, and deck.json records the number.
 
     Args:
         nt            (int)  : output samples (t = k dt, k < nt); taken
@@ -239,6 +242,35 @@ def _number(v):
         return float(v)
     except (TypeError, ValueError):
         return float('nan')
+
+
+def _spelled(v):
+    '''v, or the number it spells when it is text, as python reads
+    it: '20' as 20, '2.5' as 2.5, 'inf' as an infinity. text that
+    spells no number is kept, for the checks to refuse.'''
+    if not isinstance(v, str):
+        return v
+    for kind in (int, float):
+        try:
+            return kind(v)
+        except ValueError:
+            pass
+    return v
+
+
+def _read_numbers(settings):
+    '''
+    settings with each number given as text read as the number it
+    spells (_spelled), an entry of rows among them, so that a value
+    from a json file or a shell builds the deck of the number (#465);
+    settings itself when it holds no such text.
+    '''
+    s   = settings
+    new = {f.name: _spelled(getattr(s, f.name)) for f in fields(Settings)
+           if f.type in (int, float) and isinstance(getattr(s, f.name), str)}
+    if s.rows is not None and any(isinstance(r, str) for r in s.rows):
+        new['rows'] = [_spelled(r) for r in s.rows]
+    return replace(s, **new) if new else s
 
 
 def _check_settings(settings):
@@ -837,7 +869,7 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         dict: the report; a refusal raises unless settings.resolution
         is False, which logs it as a warning.
     '''
-    s = settings
+    s = _read_numbers(settings)
     f_hi = SHOULDER * float(fpeak)
     rows, thin, warn, refuse = [], [], [], []
     for k, ly in enumerate(layers):
@@ -1108,7 +1140,7 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     and nothing written; the arguments are build's.
     '''
     files  = {}
-    s      = settings
+    s      = _read_numbers(settings)
     _check_settings(s)
     x, z   = np.asarray(model.x, float), np.asarray(model.z, float)
     vp, vs, rho = model.vp, model.vs, model.rho
@@ -1549,7 +1581,7 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
         list: one deck dict per shot, as deck.json records it.
     '''
     t_start = time.time()
-    s       = Settings(**asdict(settings))
+    s       = _read_numbers(Settings(**asdict(settings)))
     model   = read_model(vp, vs, rho, eps, delta, theta, interfaces, axes, log)
     src     = read_points(sou, 'sou')
     rcv     = read_points(rec, 'rec')

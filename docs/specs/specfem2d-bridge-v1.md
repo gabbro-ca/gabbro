@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-13 23:33 MST
+Updated 2026-12-13 23:38 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -287,6 +287,28 @@ wavelet whose $d_1$ is not finite or not above zero, since it becomes
 `dt`. The six limits are only compared, so any other number works (an
 infinite one never binds); `seismos_every` is clamped to the solver
 steps per output sample, and only a fraction of it is refused.
+
+A number of `Settings` given as text, as a json file or a shell gives
+it (`'20'`, `'2.5'`, `'1e-3'`, `'inf'`), an entry of `rows` among them,
+is read as the number it spells, as python reads it, everywhere in the
+bridge: the deck is the deck of the number, and `deck.json` records
+the number. Text that spells no number is refused as above, naming
+it, and text that spells a NaN is refused as a NaN. `factor`,
+`title` and the values of `par` are text by design and are written as
+given.
+
+**Changed 2026-12-13 23:38 MST (issue #465, decided on the
+maintainer's rules 2026-12-13).** `hx`, `dt` and `nt` given as text
+built, with `deck.json` recording the text, while `ppw_refuse`,
+`msub_warn`, `pad`, `seismos_every`, `courant` and the other limits
+given as text ended in a python `TypeError`, `nt = '900.0'` and a row
+`'15.0'` in a `ValueError`, and `nt` and `dt` as text were refused as
+disagreeing with a wavelet's axis of those numbers. Each now builds
+the deck of its number, every file under `DATA/` the same; `'nan'`
+given for `pml_elems` without a C-PML, which built, is refused as the
+NaN it spells. A deck given numbers is unchanged. The SPECFEM3D
+bridge refuses a number given as text where it computes with it (its
+spec, sect. 4).
 
 **Changed 2026-12-12 07:41 MST (issue #461, ruled by the maintainer
 2026-12-12).** Three NaNs still built: `pml_elems` without a C-PML,

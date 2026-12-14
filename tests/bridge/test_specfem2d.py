@@ -28,7 +28,8 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
   reason: km units, axes contradicting the labels, gridded anisotropy,
   water below solid, a template missing a key; a value that is not
   finite in any input, naming the file and the place; a Settings value
-  that cannot work, naming it; the resolution guard
+  that cannot work, naming it, and a number given as text building
+  the deck of the number; the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
   degenerate element is refused; a layer with relief is judged on its
   tallest elements, and steps on its shortest; the tomography file
@@ -614,6 +615,48 @@ def test_settings(tmp, base):
     check(js is not None and js['settings']['pml_elems'] == 'nan'
           and math.isnan(sf._read_deck(d / 'nan.json')['settings']['pml_elems']),
           f'deck.json records a NaN as {js and js["settings"]["pml_elems"]!r}')
+    ## a number given as text, as a json file or a shell gives it, is
+    ## read as the number it spells, every number of Settings and an
+    ## entry of rows among them (#465): the deck of the number, every
+    ## DATA/ file the same, deck.json recording the number. the first
+    ## five ended in python's TypeError, and nt = '900.0' in a ValueError
+    texts = (('ppw_refuse', '2.5', 2.5), ('msub_warn', '40', 40), ('pad', '400', 400),
+             ('seismos_every', '500', 500), ('courant', '0.5', 0.5), ('hx', '20', 20),
+             ('dt', '0.001', 0.001), ('nt', '900', 900), ('nt', '900.0', 900.0),
+             ('fpeak', '1e1', 10.0), ('pad_sem', '800', 800), ('pml_elems', '10', 10),
+             ('zbot', ' 800 ', 800), ('ppw_warn', '5', 5), ('aspect_warn', '8.0', 8.0),
+             ('aspect_refuse', '40', 40), ('msub_refuse', 'inf', inf),
+             ('rows', ['10', 15, '15.0'], [10, 15, 15.0]))
+    for i, (name, text, num) in enumerate(texts):
+        try:
+            deck_of(d, out=f'txt{i}', sett=settings(**{name: text}))
+        except Exception as exc:
+            check(False, f'Settings.{name} = {text!r}: {type(exc).__name__}: {exc}')
+            continue
+        deck_of(d, out=f'num{i}', sett=settings(**{name: num}))
+        got = json.loads((d / f'txt{i}' / 'deck.json').read_text())['settings'][name]
+        want = json.loads((d / f'num{i}' / 'deck.json').read_text())['settings'][name]
+        check(data_files(d / f'txt{i}') == data_files(d / f'num{i}') and got == want,
+              f'Settings.{name} = {text!r} did not build the deck of {num!r} (deck.json {got!r})')
+    ## nt and dt as text agree with a wavelet's axis of those numbers
+    write(d / 'wav1.rsf', ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK),
+          [rsf.Axis(NT, DTS, 0.0, 't', 's')])
+    for out, nt, dt in (('wav_txt', str(NT), str(DTS)), ('wav_num', NT, DTS)):
+        try:
+            deck_of(d, out=out, sett=settings(nt=nt, dt=dt), wav=d / 'wav1.rsf')
+        except Exception as exc:
+            check(False, f'nt = {nt!r}, dt = {dt!r} with wav=: {type(exc).__name__}: {exc}')
+    check((d / 'wav_txt').exists() and data_files(d / 'wav_txt') == data_files(d / 'wav_num'),
+          'nt and dt as text with wav= did not build the deck of the numbers')
+    ## text that spells no number is refused in one sentence naming it,
+    ## and text that spells a NaN as a NaN is, before any file is written
+    for out, sett, needle in (('t_hx', settings(hx='twenty'), 'Settings.hx = twenty: '),
+                              ('t_ppw', settings(ppw_warn='nan'), 'Settings.ppw_warn = nan: '),
+                              ('t_pml', settings(pad=0.0, pml=False, pml_elems='nan'),
+                               'Settings.pml_elems = nan: '),
+                              ('t_rows', settings(rows=['10', 'x', '15']), 'Settings.rows = ')):
+        refused(lambda sett=sett, out=out: deck_of(d, out=out, sett=sett), out, needle)
+        check(not (d / out).exists(), f'{out} wrote a deck')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
