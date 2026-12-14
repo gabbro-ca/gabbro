@@ -313,8 +313,14 @@ def _cube(src, what, axes, log, bad):
         order = None
     else:
         order = axes or 'xyz'
-        log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]}, '
-            f'n3 = {order[2]} (axes={order})')
+        if axes:
+            log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]}, '
+                f'n3 = {order[2]} (axes={order})')
+        else:
+            ## n1 = x by sect. 11.3, so a cube stored depth fastest is misread (#375)
+            log(f'warning, axes: {what} ({_src(src)}): unlabelled axes and no axes=, taken as '
+                f'n1 = x, n2 = y, n3 = z; to say otherwise, label the axes x, y and z, or pass '
+                f'axes= in the file\'s order (axes=zxy for n1 = z, n2 = x, n3 = y)')
     for i, a in enumerate(ax, start=1):
         if not (math.isfinite(a['o']) and math.isfinite(a['d']) and a['d'] > 0):
             out.append(f'{what}: axis {i} has o = {a["o"]:g}, d = {a["d"]:g}; every axis '

@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-04 17:51 MST
+Updated 2026-12-13 21:32 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -1020,7 +1020,7 @@ four-byte reals and a large origin would spend their precision.
 
 | input | convention |
 |:--|:--|
-| `vp`, `vs`, `rho` | 3-D RSF cubes on one grid ($n$, $o$, $d$ equal), m, m/s and $\text{kg/m}^3$. The axes are found from their labels, `z` or `depth`, `x`, `y`, in any order. An unlabelled cube is taken as $n_1 = x$, $n_2 = y$, $n_3 = z$, and the log says so; `axes='zxy'` (any order of the three letters, axis 1 first) reads an unlabelled cube in another order, and labels that contradict `axes` are refused. At least two samples in $x$ and in $y$; every spacing finite and above zero. |
+| `vp`, `vs`, `rho` | 3-D RSF cubes on one grid ($n$, $o$, $d$ equal), m, m/s and $\text{kg/m}^3$. The axes are found from their labels, `z` or `depth`, `x`, `y`, in any order. An unlabelled cube is taken as $n_1 = x$, $n_2 = y$, $n_3 = z$, with a warning when `axes` is not given, one `warning, axes:` line per cube on stderr (its `log`), naming the file, the order taken and the two ways to say otherwise: label its axes, or pass `axes`; `axes='zxy'` (any order of the three letters, axis 1 first) reads an unlabelled cube in another order, and labels that contradict `axes` are refused. At least two samples in $x$ and in $y$; every spacing finite and above zero. |
 | units | SI. An axis or field unit in km, km/s, g/cc, $\text{g/cm}^3$, ft, ft/s or kft is refused, and so is a model whose largest vp or largest rho is under 100 (km/s or g/cc by the look of it). |
 | marine or land | The model decides. $v_s = 0$ on top of every column is marine, $v_s > 0$ everywhere is land. Water on some columns only (a shoreline), a column of water to the bottom, and water below the sea floor are refused. The water must be constant in vp and rho (relative $10^{-6}$). Without `topo`, the depth axis starts at 0. |
 | `bathy` | Marine, optional: $n_1 = x$, $n_2 = y$ on the model's $x$, $y$ grid, the sea floor's depth [m]. It must lie within one depth step, either side, of the first $v_s > 0$ sample of each column. Without it the sea floor is that sample's depth (`floor='sample'`, the default) or half a step above it (`floor='mid'`): a staircase at the depth step. |
@@ -1038,6 +1038,17 @@ refused. Every value of every input must be finite. Each path may
 also be an `(array, axes)` pair, the array in numpy order and the axes
 `(o, d, n[, label, unit])`, axis 1 first, as the 2-D bridge takes
 them.
+
+Changed 2026-12-13 21:32 MST (issue #375, ruled by the maintainer
+2026-12-13): an unlabelled cube read without `axes` was taken as
+$n_1 = x$, $n_2 = y$, $n_3 = z$ with a note in the log only, so a cube
+stored depth fastest, the order the package takes (sect. 11.9), was
+read with its axes exchanged and passed every later check when its
+exchanged shape was plausible. The rule is kept, and the note is now
+the warning above; with labels, or with `axes` given, there is no
+warning. It is in the log only, not among `deck.json`'s warnings, and
+the files of every survey of `tests/bridge/test_specfem3d_survey.py`
+are the same to the byte.
 
 ### 11.4 The input files
 
@@ -1454,7 +1465,10 @@ version (sect. 3, Templates); the earthquake mode runs on it.
   refused, where the package ignores each.
 - Labels that contradict `axes` are refused, where the package lets
   `axes` win; an unlabelled cube is $n_1 = x$, where the package
-  takes $n_1 = z$ (`axes='zxy'` reads it so).
+  takes $n_1 = z$ (`axes='zxy'` reads it so), and read without `axes`
+  it is warned about, naming the order taken (changed 2026-12-13
+  21:32 MST, issue #375, ruled by the maintainer 2026-12-13; sect.
+  11.3).
 - One `Specfem3dError` with every refusal, where the package stops
   at the first.
 - The records' clock is $k\thinspace\Delta t$ by default; the

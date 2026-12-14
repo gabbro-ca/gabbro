@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-12 07:41 MST
+Updated 2026-12-13 21:32 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -34,7 +34,7 @@ audit's verdict C): the user's own templates are patched instead
 
 | input | convention |
 |:--|:--|
-| `vp`, `vs`, `rho` | 2-D RSF, $n_1 = x$, $n_2 = z$, one field per file, every field on the same grid ($n$, $o$, $d$ equal). Depth is positive down, $o_2 = 0$ at the sea surface, and the model starts there. A file labelled $(z, x)$ is transposed on read; `axes='zx'` says so for an unlabelled file, and labels contradicting `axes` are refused. |
+| `vp`, `vs`, `rho` | 2-D RSF, $n_1 = x$, $n_2 = z$, one field per file, every field on the same grid ($n$, $o$, $d$ equal). Depth is positive down, $o_2 = 0$ at the sea surface, and the model starts there. A file labelled $(z, x)$ is transposed on read; `axes='zx'` says so for an unlabelled file, and labels contradicting `axes` are refused. An unlabelled file read without `axes` is taken as $n_1 = x$, $n_2 = z$ with a warning, one `warning, axes:` line per file on stderr (its `log`), naming the file, the order taken and the two ways to say otherwise: label its axes, or pass `axes`. |
 | units | SI: m, m/s, $\text{kg/m}^3$, s, and degrees for `theta`. An axis or field unit in km, km/s, g/cc, $\text{g/cm}^3$, ft or ms is refused. An unlabelled `vp` is taken as m/s unless its largest value, or the largest `rho`, is under 100. |
 | water | $v_s = 0$ and homogeneous, above a single-valued sea floor: water below solid is refused. |
 | `interfaces` | $n_1 = x$ samples, $n_2$ = horizons top-down, values depth [m]; horizon 1 is the sea floor. These are the mesher's curves. Without them the sea floor is the first $v_s > 0$ sample of each column and the solid is one layer. Written in double: a four-byte horizon moves by about $10^{-6}$ m. |
@@ -42,6 +42,16 @@ audit's verdict C): the user's own templates are patched instead
 | layer kinds | per layer: everything constant is a homogeneous material (isotropic, or anisotropic through the Voigt entries below); `vp`, `vs`, `rho` varying with zero anisotropy is tomographic (every such layer shares the one tomography file the solver allows); anything else is refused. |
 | `sou`, `rec` | $n_1 = 2$ ($x$, depth), $n_2$ = points. More than one source writes one sub-deck per shot, `shot0000/`, `shot0001/`, ... |
 | `wav` | $n_1 = n_t$, $d_1 = \Delta t$, $o_1 = 0$: injected verbatim (`time_function_type` 8, `factor` 1), resampled by FFT interpolation to the solver's step. Without it, `Settings.fpeak`, `nt` and `dt` select the solver's own Ricker (`time_function_type` 1, `factor` $10^9$). |
+
+**Changed 2026-12-13 21:32 MST (issue #375, ruled by the maintainer
+2026-12-13).** An unlabelled file read without `axes` was taken as
+$n_1 = x$, $n_2 = z$ with a note in the log only, so a model stored
+depth fastest ($n_1 = z$, the usual layout on disk) was read with $x$
+and $z$ swapped and passed every later check when its swapped shape
+was plausible. The rule is kept, and the note is now the warning
+above; with labels, or with `axes` given, there is no warning. Nothing
+that builds changes: the files under `DATA/` of every deck of
+`tests/bridge/test_specfem2d.py` are the same to the byte.
 
 Each path may also be an `(array, axes)` pair, the array in numpy
 order and the axes `(o, d, n[, label, unit])`, axis 1 first, as the
