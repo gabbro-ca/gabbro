@@ -31,7 +31,9 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
   that cannot work, naming it; the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
   degenerate element is refused; a layer with relief is judged on its
-  tallest elements, and steps on its shortest.
+  tallest elements, and steps on its shortest; the tomography file
+  covers a tomographic layer whose top or bottom moves between two
+  columns.
 - a (z, x)-labelled model builds the same deck, and the same bytes
   unlabelled do not; wav= writes the external source; two shots write
   two sub-decks.
@@ -840,6 +842,67 @@ def test_curve_thickness(tmp, base):
           '[control] flat horizons at 5 m built other elements than at 20 m')
 
 
+def test_tomo_extent(tmp):
+    ## the depth range of tomo_file.xyz is taken on the mesher's curves,
+    ## as a layer's thickness is (#212, #464): the second horizon sampled
+    ## at 5 m on the 20 m grid moves 280 m at x = 750 m alone, between
+    ## the columns at 740 m and 760 m. up, it is the top of a tomographic
+    ## basement; down, the bottom of a tomographic sediment over a
+    ## homogeneous basement. either way the layer reaches 80 m past the
+    ## margin of rows the columns gave the file
+    cx = np.arange(4 * (NX - 1) + 1) * (DX / 4)
+    at = np.argmin(np.abs(cx - 750.0))
+
+    def model(d, tomo, move):
+        three_layer(d)
+        for nm in ('vp', 'vs'):
+            a, ax, _ = read(d / f'{nm}.rsf')
+            a[tomo] += 0.5 * np.arange(NX)[None, :]
+            write(d / f'{nm}.rsf', a, ax, {'unit': 'm/s'})
+        hm     = np.full(cx.size, MID)
+        hm[at] = MID + move
+        write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), hm]),
+              [rsf.Axis(cx.size, DX / 4, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+              dtype='float64')
+
+    def tomo_file(d, out):
+        deck = deck_of(d, out=out, sett=settings(rows=[10, 15, 15]), aniso=False)[0]
+        rows = (d / out / 'DATA' / 'tomo_file.xyz').read_text().splitlines()
+        return deck, [float(v) for v in rows[0].split()], np.loadtxt(rows[4:])
+
+    rise = tmp / 'tomo_rise'
+    model(rise, np.s_[int(MID / DZ):, :], -280.0)
+    deck, head, nodes = tomo_file(rise, 'deck')
+    reach = deck['ZTOP'] - (MID - 280.0)            # z_sem of the basement's highest point
+    check(head[3] >= reach + sf.TOMO_MARGIN * DZ - 1e-9,
+          f'a basement rising 280 m between two columns: tomo_file.xyz reaches z_sem '
+          f'{head[3]:g} m, the basement {reach:g} m, the margin {sf.TOMO_MARGIN} rows')
+    ## a node above the basement's top at a column takes the column's
+    ## first tomographic sample, as the nodes the columns gave did
+    vp, _, _ = read(rise / 'vp.rsf')
+    i740 = int(740.0 / DX)
+    up   = nodes[(nodes[:, 0] == 740.0) & (nodes[:, 1] > deck['ZTOP'] - MID)]
+    check(up.size and np.all(np.abs(up[:, 2] - vp[int(MID / DZ), i740]) < 1e-3),
+          f'the nodes above the basement at x = 740 m do not hold its first sample '
+          f'{vp[int(MID / DZ), i740]:g}: {np.unique(up[:, 2]) if up.size else "none"}')
+    dip = tmp / 'tomo_dip'
+    model(dip, np.s_[int(WATER / DZ):int(MID / DZ), :], 280.0)
+    deck, head, _ = tomo_file(dip, 'deck')
+    reach = deck['ZTOP'] - (MID + 280.0)            # z_sem of the sediment's lowest point
+    check(head[1] <= reach - sf.TOMO_MARGIN * DZ + 1e-9 or head[1] == 0.0,
+          f'a sediment dipping 280 m between two columns: tomo_file.xyz reaches z_sem '
+          f'{head[1]:g} m, the sediment {reach:g} m')
+    ## the control: the horizon flat at 5 m gives the tomo_file.xyz of
+    ## the horizon at the grid's 20 m
+    model(rise, np.s_[int(MID / DZ):, :], 0.0)
+    tomo_file(rise, 'flat5')
+    write(rise / 'horizons.rsf', np.vstack([np.full(NX, WATER), np.full(NX, MID)]),
+          [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')], dtype='float64')
+    tomo_file(rise, 'flat20')
+    check(data_files(rise / 'flat5')['tomo_file.xyz'] == data_files(rise / 'flat20')['tomo_file.xyz'],
+          '[control] a flat horizon at 5 m wrote another tomo_file.xyz than at 20 m')
+
+
 def tree(deck):
     '''every file under a deck folder, its bytes by path.'''
     return {str(f.relative_to(deck)): f.read_bytes() for f in sorted(Path(deck).rglob('*'))
@@ -1313,6 +1376,7 @@ def main():
             test_relief(tmp)
             test_curve_pinch(tmp)
             test_curve_thickness(tmp, base)
+            test_tomo_extent(tmp)
             test_refused_writes_nothing(tmp)
             test_rebuild_stale(tmp)
             test_paths(tmp, base)

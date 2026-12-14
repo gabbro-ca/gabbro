@@ -1274,7 +1274,10 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
 
     ## ---- the tomography grid: the model grid, extended constant into
     ## the pads and down to the box bottom when the bottom layer is
-    ## tomographic (the C-PML slab samples it)
+    ## tomographic (the C-PML slab samples it). its depth range is the
+    ## tomographic layers' on the mesher's curves, which a horizon
+    ## sampled more finely than the grid takes above or below the
+    ## columns (#464)
     tomo_layers  = [ly['index'] for ly in layers if ly['kind'] == 'tomo']
     tomo_written = False
     if tomo_layers:
@@ -1282,8 +1285,8 @@ def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         kx1 = int(math.ceil((xmax - x[0]) / dxg - 1e-9))
         xt  = x[0] + dxg * np.arange(kx0, kx1 + 1)
         ixt = np.clip(np.rint((np.clip(xt, x[0], x[-1]) - x[0]) / dxg).astype(int), 0, nx - 1)
-        tomo_top = min(cg[k - 1].min() for k in tomo_layers)
-        tomo_bot = ztop if nk in tomo_layers else max(cg[k].max() for k in tomo_layers)
+        tomo_top = min(cpad[k - 1].min() for k in tomo_layers)
+        tomo_bot = ztop if nk in tomo_layers else max(cpad[k].max() for k in tomo_layers)
         kz0 = max(0, int(math.floor((tomo_top - z[0]) / dzg + 1e-9)) - TOMO_MARGIN)
         kz1 = int(math.ceil((min(ztop, tomo_bot + TOMO_MARGIN * dzg) - z[0]) / dzg - 1e-9))
         zt  = z[0] + dzg * np.arange(kz0, kz1 + 1)

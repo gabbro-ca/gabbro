@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-13 21:32 MST
+Updated 2026-12-13 23:33 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -135,7 +135,22 @@ the pads (and down to the box bottom when the bottom layer is
 tomographic), with every node outside the tomographic layers given
 the nearest tomographic sample of its column, so the solver's
 interpolation never mixes water or a homogeneous layer into a
-tomographic element.
+tomographic element. Its depth range is that of the tomographic
+layers on the mesher's curves, at their own samples and in the pads,
+as for the thickness above, with ten rows of the grid more above and
+below.
+
+**Changed 2026-12-13 23:33 MST (issue #464, decided on the
+maintainer's rules 2026-12-13).** The depth range was taken on the
+curves at the grid's columns. A tomographic basement whose top,
+sampled every 5 m on the 20 m grid, rose 280 m between two columns
+reached 80 m above the top of the file's grid, without a word. The
+range is now taken on the mesher's curves, so the file covers every
+element of a tomographic layer; the nodes it adds take the nearest
+tomographic sample of their column, as every node outside the layers
+does. Where the curves are sampled at the grid's columns, as in every
+deck of the suite and the worked example, every file under `DATA/`
+is unchanged.
 
 **The time step.** The Courant rule per layer,
 $\Delta t_C = 0.5\thinspace g\thinspace\min(h_x, h_z^{\rm lo}) / v_{\max}$ with
