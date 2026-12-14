@@ -4252,7 +4252,7 @@ static const char *const usage_offgather[] = {
 static const gb_input inputs_offgather[] = {
     { "c.rsf", "one", "float or double",
       "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
-    { "recs=recs.rsf", "one", "float",
+    { "recs=recs.rsf", "one", "float or double",
       "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
 };
 static const gb_example examples_offgather[] = {

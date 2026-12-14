@@ -71,7 +71,7 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 [[input]]
 name   = "recs=recs.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers"
 
 [[example]]

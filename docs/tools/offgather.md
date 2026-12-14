@@ -46,7 +46,7 @@ first for anything else.
 | input | count | format | meaning |
 |---|---|---|---|
 | `c.rsf` | one | float or double | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
-| `recs=recs.rsf` | one | float | station coordinates, n1 = 2 (x, y in metres), n2 = receivers |
+| `recs=recs.rsf` | one | float or double | station coordinates, n1 = 2 (x, y in metres), n2 = receivers |
 
 ## Parameters
 
