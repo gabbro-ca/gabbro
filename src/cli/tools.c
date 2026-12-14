@@ -2221,7 +2221,8 @@ static const gb_param params_eventmask[] = {
       "box half-width plus one for smoothing the stacked excess; 1 "
       "leaves it unsmoothed", NULL, NULL },
     { "maskout", "string", NULL,
-      "where to write the masks: float, n1 = samples, n2 = windows", NULL, "out" },
+      "where to write the masks: float, or double for a double "
+      "input, n1 = samples, n2 = windows", NULL, "out" },
 };
 static const char desc_eventmask[] =
     "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -2246,13 +2247,16 @@ static const char desc_eventmask[] =
     "twice, a block of traces each time, once for the stack and once\n"
     "for the mask, so only a few traces are in memory; a pipe, which\n"
     "cannot be read twice, holds one window whole in memory. Float\n"
-    "data only; run dd first for anything else.\n";
+    "or double data, and the output keeps the input's type: a double\n"
+    "input is masked in double and maskout= written as double, where a\n"
+    "float one takes its mask narrowed to float, as it always has.\n"
+    "Run dd first for anything else.\n";
 static const char *const usage_eventmask[] = {
     "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
 };
 static const gb_input inputs_eventmask[] = {
-    { "in.rsf", "one", "float",
+    { "in.rsf", "one", "float or double",
       "the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named" },
 };
 static const gb_example examples_eventmask[] = {

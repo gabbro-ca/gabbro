@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-12-06 01:48 MST
+Updated 2026-12-13 23:41 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -179,6 +179,17 @@ every parameter before opening the output, and stamps the output
 per `gabbro.prov/1`. Axis labels and units are copied through
 except where the tool changes an axis (`psd`, sect. 6;
 `winselect`, sect. 4).
+
+*Changed 2026-12-13 23:41 MST (issue #471, decided on the maintainer's rules
+2026-12-13): `eventmask` and `deburst` take float64 (`native_double`)
+as well as float32, as `psd` and `winselect` do since issue #195 (the
+order in `docs/adr/0032-zarr-v3-chunkstore.md`), so the float32 of
+this section and its refusal of non-float input read "float or
+double" for all four. A double input is enveloped, masked or gained
+in double and written as double, and `eventmask`'s `maskout=` follows
+the input's type, since the mask multiplies the samples; a float
+input gives the same bytes as before, its mask, and `deburst`'s trace
+after each pass, narrowed to float as they always were.*
 
 ## 3. `eventmask`, step 1
 

@@ -2829,7 +2829,7 @@ def test_dd_complex(build, work):
         ('scale',      lambda x: ['dscale=2', x],                   both, '',       '', iv),
         ('smooth',     lambda x: ['rect1=3', x],                    both, '',       '', iv),
         ('taper',      lambda x: [x],                               both, '',       '', iv),
-        ('eventmask',  lambda x: [x],                               flt,  '',       '', iv),
+        ('eventmask',  lambda x: [x],                               both, '',       '', iv),
         ('deburst',    lambda x: ['domain=time', x],                both, '',       '', iv),
         ('convolve',   lambda x: [x, fl],                           both, '',       '', iv),
         ('fft1',       lambda x: [x],                               flt,  fft,      fft, iv),
@@ -7331,6 +7331,53 @@ def test_eventmask(build, work):
 
     ## issue #366: segment's window axis is refused, transp plane=23 runs
     qc_window_axis(build, work, 'eventmask', ['len=4'], ['maskout'])
+
+    ## float64 in, float64 out (issue #471): a double volume is
+    ## enveloped, stacked and masked in double and its mask held and
+    ## written as double, so numpy's float64 construction gives the
+    ## output and maskout= to rounding, where a float volume takes its
+    ## mask narrowed to float. read twice from a file, and once whole
+    ## from a pipe
+    a64 = rng.standard_normal((2, n2, n1)) + 1e-9
+    a64[0] += 20.0 * np.exp(-0.5 * ((t - 200) / 4.0) ** 2)
+    src8 = work / 'em_in64.rsf'
+    write_double(src8, a64, [
+        rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(n2, 0.01, 0.0, 'Distance', 'km'),
+        rsf.Axis(2, 1.6, 0.0, 'Window', 's')])
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    for how in ('file', 'pipe'):
+        out8, mout8 = work / f'em_out64_{how}.rsf', work / f'em_mask64_{how}.rsf'
+        args = ['pct=20', 'ramp=10', f'len={L}', f'maskout={mout8}']
+        if how == 'file':
+            p = run(build, 'eventmask', *args, src8, out=out8)
+        else:
+            p = subprocess.run(f'{build / "gb"} window < {src8} | {build / "gb"} eventmask '
+                               f'{" ".join(args)} > {out8}', shell=True,
+                               capture_output=True, text=True, env=env)
+        check(f'eventmask on double, from a {how}, runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        check(f'eventmask on double, from a {how}, writes native_double, maskout= too',
+              out_format(out8) == 'native_double' and out_format(mout8) == 'native_double',
+              f'{out_format(out8)} {out_format(mout8)}')
+        got8, gotm8 = read_output(out8), read_output(mout8)
+        for w in range(2):
+            ref, mask, _ = eventmask_ref(a64[w], 20.0, 10.0, L)
+            check(f'eventmask window {w} of a double volume, from a {how}, equals numpy '
+                  f'float64 to {DTOL:g}, its mask too',
+                  got8.dtype == np.float64 and
+                  np.allclose(got8[w], ref, rtol=DTOL, atol=DTOL * np.abs(ref).max()) and
+                  np.allclose(gotm8[w], mask, rtol=DTOL, atol=DTOL),
+                  f'max diff {np.abs(got8[w] - ref).max()}, mask {np.abs(gotm8[w] - mask).max()}')
+            check(f'eventmask window {w} of a double volume, from a {how}, is its input '
+                  'times maskout=, to the bit',
+                  np.array_equal(got8[w], a64[w] * gotm8[w]))
+    p = run(build, 'eventmask', 'pct=20', 'ramp=10', f'len={L}', f'maskout={mout}', src,
+            out=out)
+    check('eventmask [control] a float input still writes native_float, maskout= too',
+          p.returncode == 0 and out_format(out) == 'native_float'
+          and out_format(mout) == 'native_float', p.stderr)
 
 
 def test_winselect(build, work):

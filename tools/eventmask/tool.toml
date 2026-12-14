@@ -47,7 +47,10 @@ belong; transp plane=23 puts them last. The input streams a window at a time: a 
 twice, a block of traces each time, once for the stack and once
 for the mask, so only a few traces are in memory; a pipe, which
 cannot be read twice, holds one window whole in memory. Float
-data only; run dd first for anything else.
+or double data, and the output keeps the input's type: a double
+input is masked in double and maskout= written as double, where a
+float one takes its mask narrowed to float, as it always has.
+Run dd first for anything else.
 """
 
 references = [
@@ -59,7 +62,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named"
 
 [[example]]
@@ -115,4 +118,4 @@ doc  = "box half-width plus one for smoothing the stacked excess; 1 leaves it un
 name = "maskout"
 type = "string"
 file = "out"
-doc  = "where to write the masks: float, n1 = samples, n2 = windows"
+doc  = "where to write the masks: float, or double for a double input, n1 = samples, n2 = windows"
