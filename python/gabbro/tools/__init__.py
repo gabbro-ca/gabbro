@@ -1809,6 +1809,60 @@ def filter(
     })
 
 
+def firstmotion(
+    *,
+    picks=None,
+    events=None,
+    up=None,
+    before=None,
+    after=None,
+    snr=None,
+    nmin=None,
+    frac=None,
+    polout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''Blast labels for picked events by the first motion of each P pick, up or down. see docs/tools/firstmotion.md.'''
+    return _pack('firstmotion', {
+        'picks': picks,
+        'events': events,
+        'up': up,
+        'before': before,
+        'after': after,
+        'snr': snr,
+        'nmin': nmin,
+        'frac': frac,
+        'polout': polout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'picks': 'string',
+        'events': 'string',
+        'up': 'string',
+        'before': 'float',
+        'after': 'float',
+        'snr': 'float',
+        'nmin': 'int',
+        'frac': 'float',
+        'polout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
 def ftan(
     *,
     recs=None,

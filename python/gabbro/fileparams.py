@@ -89,6 +89,11 @@ FILE_PARAMS = {
     'eventmask': {
         'maskout': 'out',
     },
+    'firstmotion': {
+        'picks':  'in',
+        'events': 'in',
+        'polout': 'out',
+    },
     'ftan': {
         'recs':      'in',
         'ref':       'in',

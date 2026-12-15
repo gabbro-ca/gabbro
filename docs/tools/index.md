@@ -37,6 +37,7 @@
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |
+| [gbfirstmotion](firstmotion.md) | Blast labels for picked events by the first motion of each P pick, up or down. |
 | [gbftan](ftan.md) | Group and phase velocity of every station pair by frequency-time analysis. |
 | [gbgain](gain.md) | Programmed gain along axis 1: t-power, exponential, and amplitude power. |
 | [gbgraph](graph.md) | Draw values against the axis-1 coordinate. |

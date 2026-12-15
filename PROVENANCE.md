@@ -16,6 +16,7 @@ Updated 2026-12-13 21:40 MST
 Updated 2026-12-13 21:49 MST
 Updated 2026-12-14 00:20 MST
 Updated 2026-12-14 15:37 MST
+Updated 2026-12-15 00:15 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -626,6 +627,7 @@ have their line here too.
 - `tools/fft3/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
 - `tools/ftan/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES Mftan_disp.c, a maintainer's program; frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427; the far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`, and its ftan_core.h `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES ftan_core.h, a maintainer's program; frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427.`; its tool.toml cites Dziewonski et al. (1969); Lin et al. (2008); Bensen et al. (2007).
 - `tools/filter/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
+- `tools/firstmotion/`: its header reads `Provenance: original work` and `Algorithm: the first motion of an explosion after Stein and Wysession (2003), An Introduction to Seismology, Earthquakes, and Earth Structure, Blackwell; the SEG sense of an upward motion after Thigpen, Dalby and Landrum (1975), Geophysics 40:694-699, doi:10.1190/1.1440562.`; its tool.toml cites Stein and Wysession (2003); Thigpen et al. (1975).
 - `tools/gain/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/graph/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
