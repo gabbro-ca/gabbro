@@ -5742,6 +5742,14 @@ def test_inmo(build, work):
         q = run(build, 'inmo', f'vel={vfile}', mid, out=back)
         check(f'nmo then inmo runs with the rising velocity ({name})',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        ## nmo wrote the input times of the corner twice, the samples
+        ## inmo zeroes less those past the end of the trace, and says
+        ## so in one line in the form of its band line (issue #489)
+        want = nmo_corner_line(t, x, vel)
+        check(f'nmo counts the input times of the folded corner it writes '
+              f'twice ({name})',
+              want is not None and p.stderr == want + '\n',
+              f'wanted "{want}": {p.stderr}')
         if p.returncode != 0 or q.returncode != 0:
             continue
         got  = read_output(back)
@@ -5779,6 +5787,8 @@ def test_inmo(build, work):
         q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
         check(f'inmo then nmo runs with the rising velocity ({name})',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+        check(f'nmo under str=2 counts no corner, the mute taking it all '
+              f'({name})', q.stderr == '', q.stderr)
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.array([(tm <= 2.0 * t) & (tm <= t[-1] - d1)
@@ -5905,6 +5915,41 @@ def nmo_twice_line(t, x, vel, mute=0.0):
             + f' at offset {round(x[jwide], 9):g}')
 
 
+def nmo_corner_line(t, x, vel, mute=0.0):
+    '''the line nmo prints for the input times of the folded corner of
+    issue #259 it writes twice: the samples before each offset's turn,
+    less those the stretch mute or the end of the trace zeroes, in the
+    wording of inmo's corner line (issue #489); None when there are
+    none.'''
+    n1, d1 = len(t), t[1] - t[0]
+    nc, nturn, ideep, jdeep = 0, 0, 0, 0
+    for j, xj in enumerate(x):
+        tm = np.sqrt(t ** 2 + (xj / vel) ** 2)
+        k  = inmo_turn(tm)
+        c  = (np.arange(n1) < k) & ((tm - t[0]) / d1 <= n1 - 1)
+        if mute:
+            c &= ~(tm > mute * t)
+        if c.any():
+            nc    += int(c.sum())
+            nturn += 1
+            if k > ideep:
+                ideep, jdeep = k, j
+    if not nturn:
+        return None
+    return (f'nmo: wrote twice the input times of {nc} '
+            f'sample{"s" if nc != 1 else ""} before the turn of the moveout '
+            f'map, which folds at {nturn} of {len(x)} offsets, up to '
+            f'zero-offset time {round(t[0] + ideep * d1, 9):g} at offset '
+            f'{round(x[jdeep], 9):g}')
+
+
+def nmo_stderr(t, x, vel, mute=0.0):
+    '''everything nmo prints: the corner line, then the band line.'''
+    return ''.join(ln + '\n' for ln in (nmo_corner_line(t, x, vel, mute),
+                                        nmo_twice_line(t, x, vel, mute))
+                   if ln is not None)
+
+
 def test_inmo_blocks(build, work):
     rng = np.random.default_rng(20261213)
     ## the issue's grid with o2=0, one trace more: an offset o2 + j d2
@@ -5990,9 +6035,13 @@ def test_inmo_blocks(build, work):
         ## nmo wrote the input times of inmo's bands twice, and says so
         ## on one line in inmo's wording, the same count and places
         ## (issue #440); the corner of issue #259 is not counted
+        ## and those of the corner before the turn on a line before it
+        ## (issue #489)
         want = nmo_twice_line(t, x, vel)
         check(f'nmo counts the input times it writes twice with {name}',
-              want is not None and p.stderr == want + '\n' and
+              want is not None and p.stderr == nmo_stderr(t, x, vel) and
+              p.stderr.splitlines()[-1] == want and
+              (nmo_corner_line(t, x, vel) is not None) == want_corner and
               want.split(' of ', 1)[1] == line.split('zeroed ', 1)[1],
               f'wanted "{want}" beside "{line}": {p.stderr}')
         if p.returncode == 0 and q.returncode == 0:
@@ -6019,11 +6068,10 @@ def test_inmo_blocks(build, work):
         q = run(build, 'nmo', f'vel={vfile}', 'str=2', mid, out=back)
         check(f'inmo then nmo runs with {name}',
               p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
-        want = nmo_twice_line(t, x, vel, mute=2.0)
+        want = nmo_stderr(t, x, vel, mute=2.0)
         check(f'nmo under str=2 leaves the muted samples out of its count '
               f'with {name}',
-              q.stderr == ('' if want is None else want + '\n'),
-              f'wanted "{want}": {q.stderr}')
+              q.stderr == want, f'wanted "{want}": {q.stderr}')
         if p.returncode == 0 and q.returncode == 0:
             got  = read_output(back)
             keep = np.zeros((n2, n1), dtype=bool)
@@ -7535,6 +7583,29 @@ def test_pwsmooth(build, work):
         check(f'pwsmooth {" ".join(args)} on noise matches numpy',
               np.allclose(g, ref, rtol=1e-5, atol=1e-5),
               f'max diff {np.max(np.abs(g - ref))}')
+
+    ## issue #489: a constant p= moves every trace by one plan of the
+    ## system, made once for the run and applied to several traces at
+    ## once, where a dip= field solves it a sample at a time; the moves
+    ## are the same arithmetic, so a dip= field of that one slope gives
+    ## the bytes of p=, on float and double input, at whole, half and
+    ## fractional slopes and on more traces than one batch
+    wide = rng.standard_normal((11, 40))
+    wax  = [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(11, 25.0, 0.0, 'Distance', 'm')]
+    for kind, put_in in (('float', write_input), ('double', write_double)):
+        wsrc = work / f'pws_wide_{kind}.rsf'
+        put_in(wsrc, wide.astype('=f4') if kind == 'float' else wide, wax)
+        for pv, rect in ((0.25, 3), (-0.5, 5), (0.5, 4), (1.0, 6), (-2.75, 7)):
+            csrc = work / 'pws_const_dip.rsf'
+            put_in(csrc, np.full((11, 40), pv, '=f4' if kind == 'float' else '=f8'), wax)
+            pa = run(build, 'pwsmooth', f'p={pv}', f'rect={rect}', wsrc, out=work / 'pws_const_p.rsf')
+            pb = run(build, 'pwsmooth', f'dip={csrc}', f'rect={rect}', wsrc, out=work / 'pws_const_f.rsf')
+            check(f'pwsmooth p={pv} rect={rect} gives the bytes of a dip= field of that slope ({kind})',
+                  pa.returncode == 0 and pb.returncode == 0 and
+                  read_output(work / 'pws_const_p.rsf').tobytes()
+                  == read_output(work / 'pws_const_f.rsf').tobytes(),
+                  pa.stderr + pb.stderr)
 
     ## issue #479 with #474: one read. pwsmooth moves a trace with the
     ## explicit shift pwd destroys with in its implicit form, both
@@ -13734,6 +13805,7 @@ def test_ddreloc(build, work):
         if p.returncode != 0:
             continue
         h = read_output(out).reshape(len(evb), 6).astype('=f8')
+        dd_face = re.search(r'; (\d+) held on the face of a column with no ground$', p.stderr.rstrip())
         check(f'ddreloc L16 {tag}events on and near the face of columns with no ground are relocated within 0.01 m of '
               'where they are, and none is counted as beside one',
               bool((h[:, 4] == 1).all() and np.linalg.norm(h[:, :3] - np.array(evb), axis=1).max() < 0.01)
@@ -13747,6 +13819,18 @@ def test_ddreloc(build, work):
                                          and np.linalg.norm(read_output(out).reshape(len(evb), 13)[:, :3].astype('=f8')
                                                             - np.array(evb), axis=1).max() < 0.01)
               and 'beside' not in p.stderr, p.stderr)
+        ## and the events held on the face, x = 450 m, are counted as ddreloc counts them, in its words: one, event
+        ## 2, which its start inside the cell next to the column puts there; event 0 is found 3e-5 m east of it, on
+        ## no face, by both tools (#470, #489)
+        if p.returncode == 0:
+            hb = read_output(out).reshape(len(evb), 13).astype('=f8')
+            nf = 0 if dd_face is None else int(dd_face.group(1))
+            check(f'hypoloc L20 {tag}the summary line counts the events held on the face of a column with no ground, '
+                  'as ddreloc does',
+                  p.stderr.count('\n') == 1 and nf == (1 if gnd == voidx else 0)
+                  and (p.stderr.rstrip().endswith(f'; {nf} held on the face of a column with no ground') if nf
+                       else 'held on the face' not in p.stderr),
+                  f'{hb[:, :3]} {p.stderr}')
 
     ## L24: the faces of the grid (#112, #122). x and y end at 2000 m and
     ## the depth at 1900 m. an event of hypo= off the grid took part with
@@ -17011,6 +17095,34 @@ def test_zerocross(build, work):
               all(ga[k].tobytes() == gf[k].tobytes() for k in ga),
               f'{fmt}')
 
+    ## Z12, issue #489: recs= is read in its own type, as ftan and
+    ## eikonal read it. a double table of the float one's values gives
+    ## every output's bytes, and of one float cannot hold pairout=
+    ## holds the coordinates narrowed to float, as its layout is
+    r64 = read_output(p11['recs']).astype('=f8')
+    d12 = {'vol': p11['vol'], 'recs': work / 'zc_z12_recs64.rsf'}
+    e12 = {'vol': p11['vol'], 'recs': work / 'zc_z12_recs64b.rsf'}
+    rax = list(rsf.RsfFile(p11['recs']).axes)
+    write_double(d12['recs'], r64, rax)
+    r65 = r64 + 1e-4 * np.arange(r64.size).reshape(r64.shape)
+    write_double(e12['recs'], r65, rax)
+    pa, ga = zc_run(build, work, 'z12d', d12, *base, 'kmin=-6', 'kmax=6')
+    pb, gf = zc_run(build, work, 'z12f', p11, *base, 'kmin=-6', 'kmax=6')
+    pc, ge = zc_run(build, work, 'z12e', e12, *base, 'kmin=-6', 'kmax=6')
+    check('zerocross Z12 a double recs= runs, with the float table\'s stderr',
+          ga is not None and gf is not None and ge is not None and pa.stderr == pb.stderr,
+          pa.stderr + pc.stderr)
+    if ga is not None and gf is not None and ge is not None:
+        check('zerocross Z12 a double recs= of float values gives every output\'s bytes',
+              all(ga[k].tobytes() == gf[k].tobytes() for k in ga))
+        check('zerocross Z12 a double recs= float cannot hold: pairout= holds its '
+              'coordinates narrowed to float',
+              not np.array_equal(r65, r65.astype('=f4')) and
+              np.array_equal(ge['pairs'].reshape(-1, 6), np.array(
+                  [[i3, i2, *r65[i3], *r65[i2]]
+                   for i3 in range(4) for i2 in range(i3)]).astype('=f4')),
+              str(ge['pairs'].reshape(-1, 6)[:2]))
+
 
 ## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---
 ## docs/specs/noise-synthetics-v1.md sect. 8: known answers (the free
@@ -18999,6 +19111,20 @@ def test_stalta(build, work):
     p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src9, out=work / 'pk_t9_ev.rsf')
     check('stalta T9 coin=1 reads "1 station or more"',
           p.returncode == 0 and '1 event of 1 station or more within win=0.3' in p.stderr, p.stderr)
+
+    ## T10 (issue #489): one trace and one trigger read "1 trace" and "1
+    ## trigger" in the summary line, its count of the triggers in the
+    ## events too; two traces read "2 traces"
+    src10 = work / 'pk_t10.rsf'
+    write_input(src10, x9[:1].astype('=f4'), pk_axes(100, 0.1, 1))
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src10, out=work / 'pk_t10_ev.rsf')
+    check('stalta T10 one trace and one trigger read in the singular',
+          p.returncode == 0 and re.fullmatch(r'stalta: 1 trace, 1 trigger, 1 event of 1 station or more within '
+                                             r'win=0\.3 \(1 trigger in them\), \d+\.\d s\n', p.stderr) is not None,
+          p.stderr)
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src9, out=work / 'pk_t10_ev.rsf')
+    check('stalta T10 [control] two traces read "2 traces"',
+          p.returncode == 0 and p.stderr.startswith('stalta: 2 traces, '), p.stderr)
 
 
 def test_pickphase(build, work):

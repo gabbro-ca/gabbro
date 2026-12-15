@@ -1,6 +1,14 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-14 00:11 MST
+Updated 2026-12-14 15:29 MST
+
+**Changed 2026-12-14 15:29 MST (issue #489): `hypoloc` counts the
+events held on the face of a column with no ground, as `ddreloc`
+does.** Its summary line now ends "1 held on the face of a column with
+no ground" when a solution lies on neither a face of the grid nor the
+ground limit and on the face of such a column, the test of the note
+below. No location changes. L20 (sect. 6) is the test: beside the
+columns with no ground of L16 both tools count one, event 2.
 
 **Changed 2026-12-14 00:11 MST (issue #470, decided on the maintainer's
 rules 2026-12-13): `ddreloc` counts the events held on the face of a

@@ -50,7 +50,13 @@ out the samples the stretch mute or the end of the trace zeroes,
 and names the offsets where they are and the longest band: its
 length, its zero-offset times and its offset. The output is what
 it was before. Changed 2026-12-13 23:41 MST (issue #440, decided
-on the maintainer's rules 2026-12-13): nothing was said.
+on the maintainer's rules 2026-12-13): nothing was said. A velocity
+that rises from zero time folds the map at the near times of the
+far offsets: the samples before its turn, the corner inmo zeroes,
+read times that samples past it read again, and a line of the same
+form before that one counts them and names the deepest turn.
+Changed 2026-12-14 15:40 MST (issue #489, ruled by the maintainer
+2026-12-14): nothing was said.
 
 When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool

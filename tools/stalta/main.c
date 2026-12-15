@@ -479,9 +479,10 @@ int gb_tool_stalta(int argc, char **argv)
             goto done;
         }
     }
-    fprintf(stderr, PROG ": %lld traces, %zu triggers, %d event%s of %d station%s or more within "
-            "win=%s (%zu triggers in them), %.1f s\n", (long long)ntr, nlist, nev,
-            nev == 1 ? "" : "s", coin, coin == 1 ? "" : "s", num(b1, win), nmem, now_s() - t0);
+    fprintf(stderr, PROG ": %lld trace%s, %zu trigger%s, %d event%s of %d station%s or more within "
+            "win=%s (%zu trigger%s in them), %.1f s\n", (long long)ntr, ntr == 1 ? "" : "s",
+            nlist, nlist == 1 ? "" : "s", nev, nev == 1 ? "" : "s", coin, coin == 1 ? "" : "s",
+            num(b1, win), nmem, nmem == 1 ? "" : "s", now_s() - t0);
 
 done:
     free(x);

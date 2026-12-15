@@ -276,6 +276,14 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
                         res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
                         -res['z_hi'], -res['z_lo']], -1)
         hc.finite_rows(row)
+        ## a solution on the face of a column with no ground, on neither a face of the grid nor the ground limit,
+        ## is held there: counted as ddreloc counts it (#470, #489)
+        blo, bhi, eps = hc.grid_box(model)
+        zl   = hc.ground_limit(model, p[:, 0], p[:, 1], par['below_m'])
+        face = (((np.abs(p[:, :2] - blo[:2]) <= eps[:2]) | (np.abs(p[:, :2] - bhi[:2]) <= eps[:2])).any(axis=1)
+                | (np.abs(p[:, 2] - blo[2]) <= eps[2]))
+        lim  = ~face & np.isfinite(zl) & (p[:, 2] >= zl - eps[2])
+        vfac = ~face & ~lim & model.on_face(p[:, 0], p[:, 1])
     line = cliargs.stamp_call(PROG, call, [picks])
     axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
     keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
@@ -286,6 +294,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
             f'median misfit {np.median(res["misfit_s"]):.4f} s')
     if res['void'].any():
         msg += f'; {int(res["void"].sum())} beside a column with no ground, not marked converged'
+    if vfac.any():
+        msg += f'; {int(vfac.sum())} held on the face of a column with no ground'
     if len(starts) > 1:
         msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
     log.info(msg)

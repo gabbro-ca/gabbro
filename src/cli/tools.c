@@ -3017,7 +3017,9 @@ static const gb_param params_hypoloc[] = {
       "nodes is put on it, a step is cut at it and a difference "
       "that would read it is one-sided; an event that reads its "
       "nodes all the same (no face within two cells, or no "
-      "one-sided difference fits) is not marked converged", NULL, "in" },
+      "one-sided difference fits) is not marked converged; the "
+      "summary line counts the events held on the face, as "
+      "ddreloc's does (issue #489)", NULL, "in" },
     { "hypo",     "string", NULL,
       "the start positions: float or double, a table that does not "
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
@@ -4059,7 +4061,13 @@ static const char desc_nmo[] =
     "and names the offsets where they are and the longest band: its\n"
     "length, its zero-offset times and its offset. The output is what\n"
     "it was before. Changed 2026-12-13 23:41 MST (issue #440, decided\n"
-    "on the maintainer's rules 2026-12-13): nothing was said.\n"
+    "on the maintainer's rules 2026-12-13): nothing was said. A velocity\n"
+    "that rises from zero time folds the map at the near times of the\n"
+    "far offsets: the samples before its turn, the corner inmo zeroes,\n"
+    "read times that samples past it read again, and a line of the same\n"
+    "form before that one counts them and names the deepest turn.\n"
+    "Changed 2026-12-14 15:40 MST (issue #489, ruled by the maintainer\n"
+    "2026-12-14): nothing was said.\n"
     "\n"
     "When axis 2 is still the trace number of a SEG-Y or SU read\n"
     "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"
@@ -7882,8 +7890,8 @@ static const char *const refs_winselect[] = {
 
 static const gb_param params_zerocross[] = {
     { "recs",      "string", NULL,
-      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
-      "receivers; must be given", NULL, "in" },
+      "station coordinates: float or double, n1 = 2 (x, y in "
+      "metres), n2 = receivers; must be given", NULL, "in" },
     { "block",     "string", "ZZ where the list names it, the only block of a volume of one block, else 0",
       "the block, by its name in xcorr_blocks= or by index; a "
       "volume of several blocks, none of them ZZ, needs block= and "
@@ -8000,7 +8008,11 @@ static const char desc_zerocross[] =
     "line on stderr says so, since the dots are the program's binary32\n"
     "arithmetic (spec D1, D11) and are written as complex float, which RSF\n"
     "holds only as a pair of float32; the outputs are then those of dd\n"
-    "type=float and zerocross, to the byte. Run dd first for anything else.\n";
+    "type=float and zerocross, to the byte. recs= is float or double, read\n"
+    "in its own type: the distances are double either way, and pairout=\n"
+    "holds the coordinates as float. Run dd first for anything else.\n"
+    "Changed 2026-12-14 15:23 MST (issue #489): a double recs= was\n"
+    "refused.\n";
 static const char *const usage_zerocross[] = {
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",
@@ -8008,8 +8020,8 @@ static const char *const usage_zerocross[] = {
 static const gb_input inputs_zerocross[] = {
     { "c.rsf", "one", "float or double",
       "the correlation volume: lag, receiver, master, blocks; stdin when no file is named; a double one is read as float" },
-    { "recs=recs.rsf", "one", "float",
-      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers" },
+    { "recs=recs.rsf", "one", "float or double",
+      "station coordinates, n1 = 2 (x, y in metres), n2 = receivers; read in its own type" },
 };
 static const gb_example examples_zerocross[] = {
     { "The stations are required",
