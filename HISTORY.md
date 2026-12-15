@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `dfa2d659` (2026-12-15) pickphase and firstmotion hold a table to its record with one copy of the epoch and station-list comparisons, gb_parse_epoch, gb_same_epoch and gb_ids_differ in gbutil.c, which unit cases in test_cli hold; every output and message is as it was (issue #403)
 - `ffe1db6d` (2026-12-15) docs: the blast labels spec says what firstmotion does where it was silent: the pick's sample and its windows, the events' numbering, record_epoch1 on both tables, the spellings of up=, two more refusals and the line for a short before=; and S1 and D3 carry the noise the placeholder defaults let through (issue #403)
 - `e21ea07d` (2026-12-15) tests: firstmotion's smoke lines explain themselves in doubled-marker comments, and S1 states the share of noise picks with a first motion that it measures, about 7 percent, 23 of 336 an event (issue #403)
 - `f3684eb4` (2026-12-15) docs: the blast labels spec as firstmotion builds it: the chain of sect. 3 gives up=1, which D4 requires, a noise window of zeros or a nan or an inf gives no first motion, and frac and the ratio say what they hold where nothing decided (issue #403)
