@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8c0f822a` (2026-12-15) docs/api/cli.md lists every call of gbcli.h and gbutil.h, as it says it does: 22 were missing, the epoch and id helpers of #403 among them (issue #403)
 - `cdd2b548` (2026-12-15) phase-picking-v1.md lists T11, A7 and A8 in the table of sect. 6, checks the reference suite has held since issues #489 and #403 (issue #403)
 - `a901a62c` (2026-12-15) firstmotion's labels and polout= carry the record's mseed_ids as record_mseed_ids, as they carry record_epoch1, so each station number of polout= names its channel (issue #403)
 - `ebe9b870` (2026-12-15) pickphase's picks and eventsout= carry the record's mseed_ids as record_mseed_ids, as stalta's tables do, so firstmotion holds their station order to its record and no longer says on every chain over such a record that it is not checked (issue #403)
