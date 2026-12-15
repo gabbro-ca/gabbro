@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-15 00:21 MST
+Updated 2026-12-15 00:49 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
@@ -12,6 +12,15 @@ its own, after the events and their picks, checked on the Lalor Lake
 records, and to be built as soon as those records are in hand ("if we
 have Lalor available then lets do it now"). They are. The spec is
 accepted once the Lalor check has set the defaults of sect. 3 (D3).
+
+**Changed 2026-12-15 00:49 MST (issue #403): the spec says what
+`firstmotion` does where it was silent.** The pick's sample and its
+windows (sect. 2), the numbering of the events and `record_epoch1` on
+both tables (sect. 3 Output), the spellings of `up=` it takes, the
+refusal of a table given for the other and of an `events=` start
+outside the record, and the line for a short `before=` (sect. 3
+Refusals); and S1 and D3 carry the noise the placeholders let
+through.
 
 **Changed 2026-12-15 00:21 MST (issue #403): what building it
 showed.** The chain of sect. 3 gave no `up=`, which D4 makes
@@ -54,14 +63,17 @@ vertical geophones over and around the mine (Girard and Shragge,
 2020b).
 
 **The first motion of one pick.** For each P pick (phase 0) at a time
-$t_p$ on a station, the noise is the root mean square $\sigma$ of the
-trace over `before=` seconds ending at $t_p$. The first motion is the
-sign of the first sample after $t_p$, within `after=` seconds, whose
-magnitude is at least `snr=` times $\sigma$, multiplied by `up=` (sect.
-3) so that $+1$ is upward. A pick with no such sample, with a noise
-window shorter than three samples or of zeros alone ($\sigma = 0$, as
-in a gap), or with a nan or an inf among the samples read, has no
-first motion and is not counted.
+$t_p$ on a station, the pick's sample is the one nearest $t_p$, and
+the noise is the root mean square $\sigma$ of the trace over the
+`before=` seconds of samples before it. The first motion is the sign
+of the first sample from the pick's on, its own included (the pick of
+`pickphase` is the onset, the first sample of the arrival), within
+`after=` seconds, whose magnitude is at least `snr=` times $\sigma$,
+multiplied by `up=` (sect. 3) so that $+1$ is upward. A pick with no
+such sample, with a noise window shorter than three samples or of
+zeros alone ($\sigma = 0$, as in a gap), with a nan or an inf among
+the samples read, or outside the record, has no first motion and is
+not counted.
 
 **The label of one event.** Of its picks with a first motion, $n_u$
 are upward and $n_d$ downward, $n = n_u + n_d$. With $n$ below
@@ -129,12 +141,14 @@ this same title:
   with `up=1`; if `polout=` gives its first motions downward at most
   of the stations where they should be upward, the sense is `up=-1`.
 
-**Output.** The labels, double, n1 = 6 (the event, its start on axis
-1, the label: 1 a blast, 0 not a blast, $-1$ unknown, $n_u$, $n_d$,
-$f$, nan where no pick has a first motion), n2 = events,
-`firstmotion_columns=event,start,label,up,down,frac`,
-with `record_epoch1` carried when the inputs bind it, so the absolute
-start of an event is `record_epoch1` plus its start. `polout=`: double,
+**Output.** The labels, double, n1 = 6 (the event, numbered as the
+rows of `events=` and so as the picks number it, its start on axis 1,
+the label: 1 a blast, 0 not a blast, $-1$ unknown, $n_u$, $n_d$, $f$,
+nan where no pick has a first motion), n2 = events,
+`firstmotion_columns=event,start,label,up,down,frac`, with
+`record_epoch1` carried on both tables when an input binds it, so the
+absolute start of an event is `record_epoch1` plus its start.
+`polout=`: double,
 n1 = 4 (the event, the station, the first motion: 1, $-1$ or 0 for
 none, and the magnitude of the sample that decided it over $\sigma$,
 0 for none),
@@ -154,20 +168,32 @@ in the manual says how to tell from StationXML, SAC, the SEG
 standard or an event of known first motion
 ```
 
-(one line on stderr; it is broken here only to fit the page). The
-others: axis 1 not in seconds; a `picks=` or `events=` not of its
-layout, or naming an event or station the record does not hold, the
-row named; `before=` or `after=` not positive and finite, or `after=`
-shorter than one sample; `snr=` not positive and finite; `nmin=` below
-1; `frac=` not in (0.5, 1]; and the key disagreements `pickphase`
-refuses.
+(one line on stderr; it is broken here only to fit the page). Only
+the integers 1 and $-1$ are taken; `+1`, `1.0` and any other spelling
+get the line too. The others: axis 1 not in seconds; a `picks=` or
+`events=` not of its layout, or naming an event or station the record
+does not hold, the row named; a table given for the other, known by
+its columns key (`stalta`'s events are n1 = 3 as well); an `events=`
+start outside the record by more than half a sample; `before=` or
+`after=` not positive and finite, or `after=` shorter than one
+sample; `snr=` not positive and finite; `nmin=` below 1; `frac=` not
+in (0.5, 1]; and the key disagreements `pickphase` refuses. A
+`before=` that spans fewer than three samples is not refused: one line
+on stderr says that no pick has a noise window, and every event is
+unknown.
 
 ## 4. Verification on synthetics
 
 - **S1, an explosion.** An isotropic source under a surface array of
-  the Lalor layout, its P arrivals all upward at an amplitude falling
-  with distance, under white noise of a known level: every event a
-  blast once its upward motions clear `snr=`, and unknown below that.
+  the Lalor count (336 stations on a 16 by 21 grid over 3 km; the
+  array's coordinates are not in the repository), its P arrivals all
+  upward at an amplitude falling with distance, under white noise of
+  a known level: every event a blast once its upward motions clear
+  `snr=`, and unknown below that. It runs at `snr=5`. At the
+  placeholders (`snr=3`, `after=0.05` at 2 ms), white noise alone gives
+  a first motion at about 7 percent of picks, 23 of 336 an event, above
+  `nmin=8`, so an event of noise alone on that many stations comes out
+  not a blast rather than unknown (built 2026-12-15).
 - **S2, a slip.** The far-field P radiation of a double couple (Aki and
   Richards, 2002) at the same stations: mixed first motions, not a
   blast, for every orientation whose nodal planes split the array.
@@ -241,8 +267,9 @@ recommendation, between about 23:05 and 23:40 MST.
   fraction of upward first motions parts from that of the other
   events, `snr=` where wrong first motions on the blasts become rare,
   `nmin=` where the fraction is steady, and `before=` and `after=` from
-  the same runs. The WA DNR events test the values without changing
-  them.
+  the same runs. Together `snr=`, `after=` and `nmin=` must keep the
+  first motions that noise alone gives an event well below `nmin=`
+  (S1). The WA DNR events test the values without changing them.
 - **D4, the sense.** Ruled: no default ("B"), since a wrong sense gives
   a wrong output; a run without `up=` is refused. And the maintainer:
   "we need clear information so when a user gets a refusal they know
