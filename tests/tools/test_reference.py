@@ -14148,7 +14148,6 @@ def test_ddreloc(build, work):
         if p.returncode != 0:
             continue
         h = read_output(out).reshape(len(evb), 6).astype('=f8')
-        dd_face = re.search(r'; (\d+) held on the face of a column with no ground$', p.stderr.rstrip())
         check(f'ddreloc L16 {tag}events on and near the face of columns with no ground are relocated within 0.01 m of '
               'where they are, and none is counted as beside one',
               bool((h[:, 4] == 1).all() and np.linalg.norm(h[:, :3] - np.array(evb), axis=1).max() < 0.01)
@@ -14162,15 +14161,16 @@ def test_ddreloc(build, work):
                                          and np.linalg.norm(read_output(out).reshape(len(evb), 13)[:, :3].astype('=f8')
                                                             - np.array(evb), axis=1).max() < 0.01)
               and 'beside' not in p.stderr, p.stderr)
-        ## and the events held on the face, x = 450 m, are counted as ddreloc counts them, in its words: one, event
-        ## 2, which its start inside the cell next to the column puts there; event 0 is found 3e-5 m east of it, on
-        ## no face, by both tools (#470, #489)
+        ## and the events held on the face, x = 450 m, are counted in ddreloc's words: event 2, which its start
+        ## inside the cell next to the column puts there, and event 0 when it is found on the face itself. event 0
+        ## starts on the face, and whether it ends on it or 3e-5 m east is rounding: on it on linux, east of it on
+        ## macos (#470, #489), so the count is the events written at x = 450 m, event 2 among them
         if p.returncode == 0:
             hb = read_output(out).reshape(len(evb), 13).astype('=f8')
-            nf = 0 if dd_face is None else int(dd_face.group(1))
+            nf = int((hb[:, 0] == 450.0).sum()) if gnd == voidx else 0
             check(f'hypoloc L20 {tag}the summary line counts the events held on the face of a column with no ground, '
-                  'as ddreloc does',
-                  p.stderr.count('\n') == 1 and nf == (1 if gnd == voidx else 0)
+                  'in ddreloc\'s words',
+                  p.stderr.count('\n') == 1 and (nf >= 1 and hb[2, 0] == 450.0 if gnd == voidx else nf == 0)
                   and (p.stderr.rstrip().endswith(f'; {nf} held on the face of a column with no ground') if nf
                        else 'held on the face' not in p.stderr),
                   f'{hb[:, :3]} {p.stderr}')
