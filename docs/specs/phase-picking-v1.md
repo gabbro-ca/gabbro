@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-14 15:41 MST
+Updated 2026-12-14 21:50 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,9 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-14 21:50 MST (issue #74): the Kilauea paragraph
+of sect. 6 names the nodes' FDSN deposits by their DOIs.**
 
 **Changed 2026-12-14 15:41 MST (issue #489): the Kilauea paragraph
 of sect. 6 measured again.** With the rules of 2026-12-14 15:32 MST,
@@ -394,11 +397,14 @@ Seismic Imaging Experiment (catalogue events 1632, 2318, 2328, 2484
 and 2743 of Roecker, Denlinger and O'Connell, 2026, doi
 10.5066/P1WQ3UHP), on the vertical of the nodes at 250 samples a
 second that cover each event's window (40 to 57 nodes an event, 236
-in all), `bandpass flo=4 fhi=20`, `stalta sta=0.1 lta=1 on=3 off=1.5
-coin=10 win=3`, `pickphase before=0.3 after=0.2`: 233 of the 236
-nodes were picked in the first event declared, the picks less the
-catalogue's P a median of $-0.008$ s with a median absolute deviation
-of 0.008 s; 72 percent within 0.05 s, 79 percent within 0.1 s, and 73
+in all; the nodes' records are FDSN networks 6F, doi
+10.7914/gqdb-hs97, and 8M, doi 10.7914/fnv9-9r38, which DataCite
+lists as available from 2028-01-21), `bandpass flo=4 fhi=20`,
+`stalta sta=0.1 lta=1 on=3 off=1.5 coin=10 win=3`, `pickphase
+before=0.3 after=0.2`: 233 of the 236 nodes were picked in the first
+event declared, the picks less the catalogue's P a median of
+$-0.008$ s with a median absolute deviation of 0.008 s; 72 percent
+within 0.05 s, 79 percent within 0.1 s, and 73
 percent within the catalogue's own uncertainty of each pick (a median
 of 0.02 to 0.09 s by event). Measured again 2026-12-14 with the rules
 of that day (sect. 3 items 2 and 3, issue #489): three of the five
