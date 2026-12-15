@@ -19926,8 +19926,8 @@ def test_firstmotion(build, work):
     ## S1, an explosion: five events under the array at scales 80, 24
     ## and 8 (the arrival straight above, in units of the noise) and 1
     ## and 0.5. run at snr=5: at the placeholder snr=3, white noise alone
-    ## clears snr= somewhere in after='s 25 samples at about 6.5 percent
-    ## of the picks, 22 of 336, above nmin=8 (measured below), so an event
+    ## clears snr= somewhere in after='s 25 samples at about 7 percent of
+    ## the picks, 23 of 336, above nmin=8 (measured below), so an event
     ## whose arrivals are all below snr= is labelled from the noise there
     ## and not unknown. an event is a blast where 16 stations or more
     ## (twice nmin=) carry an arrival of 1.5 snr= or more, and unknown

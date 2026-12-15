@@ -3594,11 +3594,11 @@ check "pickphase refuses a run without trig=" "1" \
     "$("$GB"pickphase "$WORK/pk_step.rsf" "$WORK/pk_picks.rsf" > /dev/null 2>&1; echo $?)"
 
 # ---- firstmotion --------------------------------------------------
-# the step's picks at 5 s: before=1 takes the four samples of 1 ahead
-# of each, a noise of rms 1, and after=0.5 the two from it, the first
-# of which is 10, ten times the noise. so each of the four traces moves
-# up with up=1, and the event is a blast at nmin=4 (up 4, frac 1); with
-# up=-1 each moves down, and it is not (down 4, frac 0).
+## the step's picks at 5 s: before=1 takes the four samples of 1 ahead
+## of each, a noise of rms 1, and after=0.5 the two from it, the first
+## of which is 10, ten times the noise. so each of the four traces moves
+## up with up=1, and the event is a blast at nmin=4 (up 4, frac 1); with
+## up=-1 each moves down, and it is not (down 4, frac 0).
 "$GB"pickphase trig="$WORK/pk_trig.rsf" after=0.75 eventsout="$WORK/fm_ev.rsf" "$WORK/pk_step.rsf" "$WORK/fm_picks.rsf" 2>/dev/null
 check "firstmotion labels the step a blast with up=1 at nmin=4: up 4, down 0, frac 1" \
     "   0:             0            5            1            4            0            1" \
