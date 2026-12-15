@@ -14,8 +14,8 @@
 ## byte; the code that derives from it is a port, in the bridge
 ## package (specfem3d_survey.py, with the survey suite and its fixture
 ## maker), of its RSF command, its writer of the solver's input files
-## and its reader of the records onto this project's own RSF I/O, and
-## it carries the "derived from" Provenance form of CLEANROOM.md
+## and its reader of the records onto this project's own RSF I/O, its
+## DAS rows (2026-12-14, issue #247) among them, and it carries the "derived from" Provenance form of CLEANROOM.md
 ## sect. 3 pointing here. no other file of the package is vendored:
 ## its two templates are SPECFEM3D's own files under GPL-3.0-or-later,
 ## which its NOTICE says and its author asked not to carry.
@@ -58,12 +58,17 @@ the resolution, aspect and sub-step limits, the records on its
 clocks) and drops what this project replaces or forbids: its own RSF
 reader and writer (bridge/rsf_io.py, not opened), its command and
 layouts for another wave code (bridge/sem3_bridge.py, not opened; the
-caewave readers, writers and comparison of bridge/sem3_io.py), DAS
-cables, the homogeneous solid of its array route, its build script,
-its run.sh, and its two templates, which are SPECFEM3D's own text:
-the user's own installation's Par_file and Mesh_Par_file are patched
-instead. docs/design/cwp-cteam-audit.md, the sem3d_bridge section,
-records the reading.
+caewave readers, writers and comparison of bridge/sem3_io.py), the
+homogeneous solid of its array route, its build script, its run.sh,
+and its two templates, which are SPECFEM3D's own text: the user's own
+installation's Par_file and Mesh_Par_file are patched instead.
+docs/design/cwp-cteam-audit.md, the sem3d_bridge section, records the
+reading. Its DAS cables were first left out; on 2026-12-14 (issue
+#247) the maintainer ruled them in, marine only, through the RSF
+route: the rows and their pair of strain stations, the face split and
+the reading of the strain (sem3_deck.py's build, sem3_io.py's
+read_run) are ported into the same files
+(docs/specs/specfem3d-bridge-v1.md sect. 11.11).
 """
 
 [[file]]

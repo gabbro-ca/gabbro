@@ -152,6 +152,7 @@ Newest entries appear at the top of each section.
 - `9d81d60c` (2026-12-14) stalta: a later event inside a long trigger begins a trigger of its own and is declared, the window before ending on the sample before it (issue #403)
 - `6decca17` (2026-12-14) docs: the formats guide runs nmo with x= from headermath's offsets, and the m8r differences name x= as offset='s counterpart (closes #285)
 - `c4327e2f` (2026-12-14) nmo, inmo, mutter, velan, slant: x= gives one offset per trace from a file in place of o2 and d2, and a count other than the traces' is refused (part of #285)
+- `f559f147` (2026-12-14) specfem3d: the survey mode records DAS rows on a marine model, each a pair of strain stations under the sea floor, split off an element face, and writes their strain and strain rate per channel (part of #247; land and borehole fibres follow)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
 - `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)
