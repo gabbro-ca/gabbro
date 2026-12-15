@@ -12,6 +12,7 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -556,8 +557,14 @@ int gbcli_device_select(const gb_args *a, gb_device *dev)
 
 /* tolerance for turning a coordinate into an index: a coordinate that
  * misses a sample by less than this fraction of a sampling interval
- * still selects it. */
-#define COORD_EPS 1e-9
+ * still selects it. (c - o) / d carries the rounding of doubles as
+ * large as c and o, about COORD_ULPS epsilons of the larger over |d|
+ * in samples, which passes COORD_EPS once that ratio passes about
+ * 1e6, late in a day of 250 Hz samples (issue #480); the tolerance is
+ * then that rounding, never more than COORD_TOL_MAX of a sample. */
+#define COORD_EPS     1e-9
+#define COORD_ULPS    4.0
+#define COORD_TOL_MAX 1e-2
 
 /* the sample index a coordinate bound names on an axis, rounded up
  * (a lower bound) or down (an upper one), saturated to int so that a
@@ -569,7 +576,7 @@ static int coord_index(const gb_args *a, const char *prog, int ax,
 {
     const char *tok = gbcli_str(a, key, "");
     double      c   = gbcli_float(a, key, 0.0);
-    double      t;
+    double      t, tol;
 
     if (in.d == 0.0) {
         fprintf(stderr, "%s: %s= on axis %d, whose d%d=0 gives no "
@@ -587,7 +594,10 @@ static int coord_index(const gb_args *a, const char *prog, int ax,
                 prog, key, tok, ax);
         return -1;
     }
-    t = up ? ceil(t - COORD_EPS) : floor(t + COORD_EPS);
+    tol = COORD_ULPS * DBL_EPSILON * fmax(fabs(c), fabs(in.o)) / fabs(in.d);
+    if (!(tol <= COORD_TOL_MAX)) tol = COORD_TOL_MAX;
+    if (tol < COORD_EPS)         tol = COORD_EPS;
+    t = up ? ceil(t - tol) : floor(t + tol);
     if (t >= 2147483647.0)       *idx = INT_MAX;
     else if (t <= -2147483648.0) *idx = INT_MIN;
     else                         *idx = (int)t;
@@ -599,6 +609,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
 {
     char fkey[16], nkey[16], jkey[16], minkey[16], maxkey[16];
     int  last = in.n - 1;
+    int  has_f, has_n;
 
     snprintf(fkey,   sizeof fkey,   "f%d",   ax);
     snprintf(nkey,   sizeof nkey,   "n%d",   ax);
@@ -613,11 +624,16 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     }
 
     /* the coordinate bounds turn into indices; which bound sets the
-     * start depends on the sign of d. an explicit f or n wins. an
-     * axis with d = 0 has no coordinates, so a bound on it is refused
-     * rather than ignored. */
-    w->f = 0;
-    if (gbcli_has(a, fkey)) {
+     * start depends on the sign of d. an explicit f or n wins over
+     * min or max whatever that sign (issue #484): f leaves min unread
+     * and n leaves max unread, so on d < 0, where max sets the start
+     * and min the end, either leaves both unread. an axis with d = 0
+     * has no coordinates, so a bound on it is refused rather than
+     * ignored. */
+    has_f = gbcli_has(a, fkey);
+    has_n = gbcli_has(a, nkey);
+    w->f  = 0;
+    if (has_f) {
         w->f = gbcli_int(a, fkey, 0);
         if (w->f < 0) w->f += in.n;
         if (w->f < 0 || w->f >= in.n) {
@@ -628,7 +644,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     } else {
         const char *key = in.d >= 0.0 ? minkey : maxkey;
 
-        if (gbcli_has(a, key)) {
+        if (gbcli_has(a, key) && !(in.d < 0.0 && has_n)) {
             int lo;
 
             if (coord_index(a, prog, ax, key, in, 1, &lo) != 0) return -1;
@@ -641,7 +657,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
         }
     }
 
-    if (gbcli_has(a, nkey)) {
+    if (has_n) {
         w->n = gbcli_int(a, nkey, 0);
         if (w->n < 1) {
             fprintf(stderr, "%s: %s=%d must be positive\n",
@@ -657,7 +673,7 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     } else {
         const char *key = in.d >= 0.0 ? maxkey : minkey;
 
-        if (gbcli_has(a, key)) {
+        if (gbcli_has(a, key) && !(in.d < 0.0 && has_f)) {
             int hi;
 
             if (coord_index(a, prog, ax, key, in, 0, &hi) != 0) return -1;

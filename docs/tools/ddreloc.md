@@ -42,13 +42,24 @@ iterc4= and c4= from there. An event with fewer than mindt= rows of
 weight leaves the system and keeps its absolute position. Steps are
 capped at maxstep= metres, cut at a face of the grid of the fields and
 kept below= metres under the ground, as in hypoloc, so no event in the
-system leaves the grid. An event relocated onto a face of the grid or
-onto the ground limit is held there: it is written as relocated, and
-the summary line on stderr counts the events held on a face and those
-held on the ground limit. An event that hypo= gives off the grid, or
+system leaves the grid. What a face or the ground limit cuts from the
+steps of a cluster is given back, in equal shares, to its events whose
+step was not cut, so the tie of its mean holds on the steps taken and
+an event held does not draw the others back. An event relocated onto
+a face of the grid or onto the ground limit is held there: it is
+written as relocated, and
+the summary line on stderr counts the events held on a face, those
+held on the ground limit and those held on the face of a column with
+no ground. An event that hypo= gives off the grid, or
 over a column of ground= with no ground, is left out of the system: it
 is in no pair and takes no neighbour's place, it is written as given,
-not relocated, and the summary line counts it. The equations
+not relocated, and the summary line counts it. A column with no
+ground is a face, as in hypoloc: an event whose time would read its
+nodes is put on its face, the move given back to its cluster, a step
+is cut at it and the cut given back as at a face of the grid, and a
+difference that would read it is one-sided; an event relocated that
+reads its nodes all the same is counted by the summary line. The
+equations
 are solved dense up to densemax= unknowns
 (four an event) and by conjugate gradients above that. Output: float,
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
@@ -67,6 +78,12 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | input | count | format | meaning |
 |---|---|---|---|
 | `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin |
+| `ttp=ttp.rsf` | one | float or double | the P travel-time fields ttfield wrote |
+| `tts=tts.rsf` | one or none | float or double | the S travel-time fields, the grid and stations of ttp=; or give vpvs= |
+| `ground=vel.rsf` | one | float or double | the velocity cube the fields were made from, for its ground surface |
+| `hypo=abs.rsf` | one | float or double | the absolute locations as hypoloc writes them, n1 at least 4 (x, y, depth in m, origin shift in s) |
+| `pairhypo=full.rsf` | one or none | float or double | an event table, n1 at least 3 (x, y, depth), that the pairs are found from in place of hypo= |
+| `pairs=pairs.rsf` | one or none | float or double | the rows as given in place of finding them, n1 = 2 (pick a, pick b, indices into the picks) |
 
 ## Parameters
 
@@ -75,7 +92,7 @@ ground=, pairhypo= and pairs= are tables and do not decide the type.
 | `ttp=` | string, file in | `-` | the P travel-time fields ttfield wrote; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
 | `tts=` | string, file in | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
-| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
+| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given; a column with no ground is a face, as one of the grid is: an event whose time would read its nodes is put on it, a step is cut at it and a difference that would read it is one-sided; an event relocated that reads its nodes all the same is counted in the summary line |
 | `hypo=` | string, file in | `-` | the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields, or over a column of ground= with no ground, is left out, written as given and counted on stderr |
 | `maxsep=` | float | 2000 | a neighbour farther than this is not paired, m |
 | `maxngh=` | int | 10 | the nearest neighbours paired with each event at most |

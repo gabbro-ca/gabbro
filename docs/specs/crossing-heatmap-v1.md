@@ -1,6 +1,19 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-05 23:26 MST
+Updated 2026-12-14 00:14 MST
+
+**Changed 2026-12-14 00:14 MST (issue #471, decided on the maintainer's rules
+2026-12-13): `zerocross` takes a double volume, read as float.** A
+`native_double` correlation volume was refused ("float data only").
+It is now narrowed to float as it is read, by the cast `dd type=float`
+narrows with, and one line on stderr says so: the arithmetic is the
+program's binary32 (D1, D11) and the dots, the curves and the group
+velocities are written as complex float, a pair of float32, which is
+the only complex RSF holds, so a double computation would be thrown
+away at the write. Every output of a double volume is the bytes of
+`dd type=float` and `zerocross`, from a file or a pipe, any block; a
+float volume gives the same bytes as before. `recs=` is read as
+before. Z11 has the test.
 
 **Changed 2026-12-05 23:26 MST, issue #270, ruled by the maintainer on
 2026-12-05: the only block of a volume is read when `block=` is not

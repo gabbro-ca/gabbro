@@ -44,7 +44,10 @@ and fmax=. x_0 is the receivers' centroid, or ref= names one
 the centroid is asked for); either way it drops out of the
 semblance. p points along
 propagation: a wave that reaches receiver j at t0 + p . (x_j -
-x_0) peaks at p, and its backazimuth is p reversed. Output: px on
+x_0) peaks at p, and its backazimuth is p reversed. The header
+records it as beamsteer_slowness=propagation, so a reader of the
+panel need not assume it; a panel without the key was written
+before the key and has p along propagation all the same. Output: px on
 axis 1, py on axis 2, in s/m, one panel per window on axis 3, or
 stack=y sums the panels into one, the cumulative dip spectrum of
 the hour. The polar picture, apparent velocity 1/|p| and
@@ -70,6 +73,12 @@ name   = "in.rsf"
 count  = "one"
 format = "float or double"
 doc    = "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named"
+
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float or double"
+doc    = "receiver coordinates, n1 = 2 (x, y in metres), n2 = receivers"
 
 [[example]]
 title   = "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges"

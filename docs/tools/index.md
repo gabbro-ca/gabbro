@@ -62,6 +62,7 @@
 | [gbpickdisp](pickdisp.md) | Two-station phase-velocity curves from a correlation volume. |
 | [gbpickheatmap](pickheatmap.md) | A phase-velocity curve per pair from its zero-crossing dots, by a heatmap. |
 | [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum, or a tracked ridge. |
+| [gbpickphase](pickphase.md) | P onsets by the AIC of each trace around its STA/LTA trigger, written as the picks hypoloc reads. |
 | [gbpsd](psd.md) | The one-sided power spectral density of every trace. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |
 | [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |
@@ -83,6 +84,7 @@
 | [gbspray](spray.md) | Replicate data along a new axis. |
 | [gbsrclocate](srclocate.md) | A point source and velocity fitted by grid search to the peak lags of one-sided pairs. |
 | [gbstack](stack.md) | Collapse an axis to one sample. |
+| [gbstalta](stalta.md) | Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations. |
 | [gbstretch](stretch.md) | Resample axis 1 onto a stretched coordinate, t^p or log t, and back. |
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
 | [gbthreshold](threshold.md) | Zero the small values, hard or soft. |

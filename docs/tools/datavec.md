@@ -60,6 +60,19 @@ stations and the rows each rule removed. Runs in the python package
 | input | count | format | meaning |
 |---|---|---|---|
 | `none` | none | - | the maps and tables are named: eik=, eikscat=, eikhits= and recs= must be given |
+| `eik=eik.rsf` | one | float, double or int | the eikonal phase velocity in m/s, zero where none: x, y and band on axes 1 to 3 |
+| `eikscat=scat.rsf` | one | float, double or int | the scatter of the phase slowness over the sources, a fraction, on eik='s grid |
+| `eikhits=hits.rsf` | one | float, double or int | the sources per cell, on eik='s grid |
+| `eikgroup=group.rsf` | one or none | float, double or int | the eikonal group velocity in m/s, on eik='s grid; needed by group= |
+| `tomo=tomo.rsf` | one or none | float, double or int | the path-tomography phase velocity in m/s, on eik='s grid; needs tomoerr= |
+| `checker=chk.rsf` | one or none | float, double or int | the checkerboard recovery of each cell, on eik='s grid; needed by holes= |
+| `holes=holes.rsf` | one or none | float, double or int | one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone |
+| `recs=recs.rsf` | one | float, double or int | the stations, n1 = 3 (x, y, elevation in metres, positive up), n2 = stations |
+| `hv=hv.rsf` | one or none | float, double or int | per station in recs='s order, n1 = 2 (site peak in Hz, 1 inside the reference set) |
+| `dem=dem.rsf` | one or none | float, double or int | the surface elevation in metres, x on axis 1 and y on axis 2 in the grid's frame |
+| `array=array.rsf` | one or none | float, double or int | array-scale rows in the table's form, n1 = 7, appended as given |
+| `mode1=m1.rsf` | one or none | float, double or int | grouped rows, n1 = 8 (f, value, sigma, type, mode, ix, iy, group); needs lines= |
+| `lines=lines.rsf` | one or none | float, double or int | the cells of each group of mode1=, n1 = 3 (group, ix, iy), n2 = cells |
 
 ## Parameters
 

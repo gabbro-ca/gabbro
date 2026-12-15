@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-06 14:58 MST
+Updated 2026-12-14 15:41 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -155,9 +155,19 @@ verified black-box during development.
   the far, shallow one that `nmo str=` usually mutes, so a gather
   that `nmo` corrected with a `vel=` is put back with it from each
   offset's earliest moveout time on. A map that rises everywhere is
-  inverted as before, with nothing on stderr. A map that turns back
-  once more past its minimum is refused, the offset and the time in
-  the message: that branch has no inverse either.
+  inverted as before, with nothing on stderr. A velocity that jumps
+  upward at depth (interval velocities, picks held constant between
+  knots) makes the map turn back past its minimum at each jump, at
+  the far offsets: each band of samples before the jump, whose
+  moveout times deeper samples reach again, is zeroed the same way
+  and counted on a second line on stderr, and the map is inverted
+  between the kept samples on either side, interpolated in moveout
+  time. The samples zeroed are the ones `nmo` wrote twice, so nmo
+  then inmo returns the gather over the whole range of moveout
+  times; an event lying flat in a band does not come out of inmo.
+  *Changed 2026-12-13 21:45 MST (issue #440, ruled by the maintainer
+  2026-12-13): a map that turns back past its minimum was refused,
+  the offset and the time in the message.*
   *Amended 2026-12-06 13:45 MST (issue #259, ruled 2026-12-06 about
   12:45 MST): the fold at the start of the map is zeroed and
   counted. Before, a velocity whose moveout is non-monotone at any
@@ -187,9 +197,17 @@ verified black-box during development.
 
 - **`pwd` speaks grid slope**: the dip is time samples per trace
   (one `p=` or a `dip=` file of the input's exact shape and axes,
-  one spelling per call), the shift a three-point Lagrange
-  interpolator exact through quadratics, and the last trace of a
-  panel is written as zero rather than wrapped or dropped.
+  one spelling per call), the shift the three-point all-pass filter
+  of Fomel (2002) in its implicit form, split at the nearest whole
+  sample (since 2026-12-14, after the review of #474: split at the
+  sample below, it changed form at every whole slope) and divided by $N(f) = \sqrt{1 - f^2/12 + f^4/12}$ so
+  that white noise passes with one power at every slope, and the
+  last trace of a panel is written as zero rather than wrapped or
+  dropped.
+  *Changed 2026-12-14 00:19 MST (issue #474, decided on the maintainer's rules
+  2026-12-13): the shift was a one-sided three-point Lagrange
+  prediction, whose noise power was least at $|p| = 1/\sqrt{2}$ and
+  drew `dip`'s noisy estimates there.*
 
 - **`dip` is one Gauss-Newton loop, stated plainly**: the update
   is smoothed over `rect1=`/`rect2=` boxes with agc's clipped
@@ -215,14 +233,29 @@ verified black-box during development.
   alternating between two fields that differ by up to about a
   sample per trace at a few samples, while `rect1=10 rect2=5`
   settles. Before, the same data spread to the cap.*
+  *Changed 2026-12-14 00:19 MST (issue #474, decided on the maintainer's rules
+  2026-12-13): the residual is `pwd`'s all-pass destructor, so noise
+  draws the estimate to no slope; on the same data the default now
+  alternates by up to about half a sample per trace, and the median
+  of `rect1=10 rect2=5` is 0.4955 against the truth's 0.5 (0.6557
+  with the one-sided read).*
 
-- **`pwsmooth` walks the dip pwd's way**: a step from trace j to
-  j+1 adds trace j's slope at the walked position, the step back
-  subtracts it, the visited traces are read with the same
-  three-point shift, and the triangle renormalizes where the panel
-  edge clips it, so a constant stays constant and a plane wave at
-  its own dip passes through unchanged. The slope grammar is
-  `pwd`'s exactly.
+- **`pwsmooth` moves the traces with pwd's shift**: each neighbour
+  is moved to the output trace one trace a step, each step by the
+  slope of the pair it crosses, with the all-pass shift `pwd`
+  destroys with, in its explicit form (a tridiagonal solve, split
+  at the nearest whole sample). A walk from each sample, a step
+  from trace j to j+1 adding trace j's slope at the walked position
+  and the step back subtracting it, decides which reads count: the
+  triangle renormalizes where the panel edge clips it and where the
+  walk leaves a trace's first or last sample (a read past either
+  end is dropped, issue #476), so a constant stays constant and a
+  plane wave at its own dip passes through unchanged. The slope
+  grammar is `pwd`'s exactly.
+  *Changed 2026-12-14 00:19 MST (issues #474 and #479, decided on the
+  maintainer's rules 2026-12-13): the visited traces were read with
+  a three-point Lagrange shift centred on the nearest sample, which
+  differed from `pwd`'s read above half a sample per trace.*
 
 ## Parameters with another name
 
@@ -238,10 +271,11 @@ on both sides is left out, unless its meaning differs.
 | `bandpass` | `phase=y`, minimum phase | none: the filter is zero phase |
 | `nmo`, `inmo` | `velocity=` a file | `vel=` a file, or `v=` one velocity |
 | `nmo`, `inmo` | `half=y` (the default): axis 2 is half offset | none: axis 2 is the full offset |
-| `nmo`, `inmo` | `offset=` a file of offsets | none: offsets come from axis 2 (issue 285) |
+| `nmo`, `inmo` | `offset=` a file of offsets | `x=` a file of one offset per trace, the name in all five offset tools and `dispersion` (issue 285) |
 | `mutter` | `slope0=` | `slope=`, or `v0=` as a velocity |
 | `mutter` | `tp=`, `slopep=` (the end of the taper) | `tlen=`, the taper's length in time |
-| `mutter` | `half=`, `hyper=`, `offset=` | none |
+| `mutter` | `half=`, `hyper=` | none |
+| `mutter` | `offset=` a file of offsets | `x=`, as in `nmo` (issue 285) |
 | `headermath` | `output=` the expression | `expr=`; `output=` here names the output file, as on every tool |
 | `headermath` | `key=`, `segy=` | none: the output is one value per trace |
 | `math` | `output=` the expression, `type=complex` | `result=` (or `expr=`); real data only |
@@ -475,7 +509,7 @@ fit; what replaces it is a python API, not an SCons dialect
 | a build rule whose command is a pipe of two programs | `f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])` |
 | `scons` | `gb run` (`--jobs N` for `scons -jN`) |
 | a build run inside a batch script, or spread over the nodes of a cluster | `gb run --executor slurm` submits one job per task, each waiting on its producers, and exits; `gb run --executor srun` runs the tasks as steps of the allocation it is started in (`docs/tutorials/03-same-flow-on-slurm.md`, `docs/guide/resources-and-executors.md`) |
-| `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG) |
+| `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG), or `gb run --dry-run`, the same list with the command of each task that would run under its line |
 | guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
 | `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
 | nothing stops two `scons` runs in one directory | a second `gb run` on one flow is refused, naming the one that holds it (`.gabbro/run.lock`) |
@@ -485,10 +519,10 @@ fit; what replaces it is a python API, not an SCons dialect
 | one rule per shot, made in a loop | `f.map(...)`: one task per element, each with its own key and output, and one job array under SLURM (`docs/tutorials/03-same-flow-on-slurm.md`) |
 | a rule whose command is a python function of our own | `f.add(Task(..., tool='py', action=fn))` (`docs/guide/python-cookbook.md`) |
 | a rule with two targets | a task has one output. A second file is written through the parameter that names it (`gbconvert hdr=`, `gbwinselect keepout=`), and a later task that reads it lists it and the first task's output (`docs/guide/formats.md`, "The same read inside a flow") |
-| one target brought up to date and nothing else | no counterpart: `gb run` brings the whole flow up to date, and takes no target. `gb plan` says which tasks that is, and `gb why <target>` what one target waits for |
-| a rebuild forced whatever the signatures say | no flag: a task runs when something it was made from has changed. To make one output again, `gb clean --targets out.rsf` and then `gb run`, which runs that task and what depends on it |
+| one target brought up to date and nothing else | `gb run out.rsf` (or `gb run --targets out.rsf`): the task that makes it and everything upstream of it, and nothing else. `gb run --dry-run out.rsf` says which tasks that is, and `gb why out.rsf` what the target waits for |
+| a rebuild forced whatever the signatures say | `gb run --force out.rsf` runs that task again, as `gb clean --targets out.rsf` and then `gb run out.rsf` would, and what it reads only where that is out of date; `gb run --force` alone runs every task again. The task's result is recorded under the key it had, so where it comes out the same the tasks that read it stay up to date |
 | a parameter given on the command line of the build | no counterpart: the numbers are in the flow file, which the examples keep in one dictionary at its top. Editing one runs again exactly the tasks that use it, and `gb why` names it |
-| the commands printed as they run | `gb run` prints none. Every output's sidecar (`out.rsf.prov.json`) records each stage with every parameter, the header's history lines say the same, and `gb lineage out.rsf` walks back through them |
+| the commands printed as they run | `gb run --verbose` prints each task's command line as the task starts, and `gb run --dry-run` prints them without running; typed by hand, each writes what its task writes. After the run, every output's sidecar (`out.rsf.prov.json`) records each stage with every parameter, the header's history lines say the same, and `gb lineage out.rsf` walks back through them |
 | the message of a command that failed | the run stops with one line that names the task, the stage, and what the tool said; under SLURM each job's output is in `.gabbro/logs/<task>/` |
 | several plots composed into one figure, side by side or one over another | one python function drawing on matplotlib axes (`docs/guide/looking-at-data.md`); there are no movies |
 

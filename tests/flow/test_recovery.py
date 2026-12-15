@@ -190,6 +190,26 @@ if PW is not None:
 '''
 
 
+## a sitecustomize for the python gb starts: with RECOVERY_RACE set,
+## every binary under the mirror is unlinked once gb orphans has read
+## the headers, as a second gb orphans or a gb clean between the scan
+## and the unlink would (issue #436).
+RACE_SITE = '''\
+import os
+from pathlib import Path
+
+if os.environ.get('RECOVERY_RACE'):
+    from gabbro import datapath
+    real = datapath.named_binaries
+    def named_binaries(top='.'):
+        got = real(top)
+        for b in Path(os.environ['GB_DATAPATH']).rglob('*.rsf@'):
+            b.unlink()
+        return got
+    datapath.named_binaries = named_binaries
+'''
+
+
 def passwd(hm):
     '''a pwd.getpwuid that finds no entry when hm is None, else one
     whose home is hm as given, the empty string included.'''
@@ -596,8 +616,9 @@ def main():
           and '2 stale binaries would be removed' in p.stderr, p.stderr)
 
     ## a removal that fails: the directory of the mirror cannot be
-    ## written, so nothing in it can go. a root user's unlink ignores
-    ## the mode, and the check then says it is skipped.
+    ## written, so nothing in it can go, and the exit is 1 (issue
+    ## #436). a root user's unlink ignores the mode, and the check
+    ## then says it is skipped.
     if os.geteuid() == 0:
         print('recovery: skips the failed removal of --remove --json as '
               'root, whose unlink ignores a read-only directory')
@@ -605,7 +626,7 @@ def main():
         mdir.chmod(0o555)
         try:
             p = run('orphans', '--remove', '--yes', '--json', '--read',
-                    str(jproj), cwd=jside)
+                    str(jproj), expect=1, cwd=jside)
         finally:
             mdir.chmod(0o755)
         recs = listed(p)
@@ -616,6 +637,10 @@ def main():
               and set(recs.get(jgone, {})) == keys | {'action', 'reason'}
               and 'cannot remove' in p.stderr and binaries() == held,
               p.stdout + p.stderr)
+        check('the last line, on stderr, counts the removals that failed',
+              p.stderr.rstrip().splitlines()[-1:]
+              == ['removed 0 stale binaries; 2 could not be removed'],
+              p.stderr)
 
     p    = run('orphans', '--remove', '--yes', '--json', '--read',
                str(jproj), cwd=jside)
@@ -642,6 +667,65 @@ def main():
     run('orphans', '--remove', '--yes')
     check('the binaries of the --json checks are cleared away',
           not binaries(), repr(binaries()))
+
+    ## without --json a removal that fails ends in exit 1 as well
+    ## (issue #436): it is named on stderr and counted in the last
+    ## line, and every other stale binary still goes, here one in a
+    ## subdirectory of the mirror, which can be written. once nothing
+    ## fails, the last line and the exit are what they were [control].
+    if os.geteuid() == 0:
+        print('recovery: skips the failed removal of --remove --yes as '
+              'root, whose unlink ignores a read-only directory')
+    else:
+        (work / 'fsub').mkdir()
+        tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'fstuck.rsf')
+        tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'fsub' / 'ffree.rsf')
+        (work / 'fstuck.rsf').unlink()
+        (work / 'fsub' / 'ffree.rsf').unlink()
+        fstuck = mdir / 'fstuck.rsf@'
+        ffree  = mdir / 'fsub' / 'ffree.rsf@'
+        both   = binaries()
+        mdir.chmod(0o555)
+        try:
+            p = run('orphans', '--remove', '--yes', expect=1)
+        finally:
+            mdir.chmod(0o755)
+        check('[control] two stale binaries, one in a directory that '
+              'cannot be written', both == sorted([fstuck, ffree]),
+              repr(both))
+        check('a removal that fails is named on stderr, the other binary '
+              'still goes, and the last line counts both',
+              f'cannot remove {fstuck}' in p.stderr
+              and binaries() == [fstuck]
+              and p.stdout.rstrip().splitlines()[-1:]
+              == ['removed 1 stale binaries; 1 could not be removed'],
+              p.stdout + p.stderr)
+        p = run('orphans', '--remove', '--yes')
+        check('[control] with nothing failing the last line is as it was, '
+              'at exit 0',
+              p.stdout.rstrip().splitlines()[-1:]
+              == ['removed 1 stale binaries'] and not binaries(),
+              p.stdout + p.stderr)
+        (work / 'fsub').rmdir()
+
+    ## a stale binary already gone when its unlink comes (removed by
+    ## another process after the scan) counts as removed, at exit 0
+    ## (issue #436): what was asked is so.
+    site = work / 'race_site'
+    site.mkdir()
+    (site / 'sitecustomize.py').write_text(RACE_SITE)
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'race.rsf')
+    (work / 'race.rsf').unlink()
+    gone = binaries()
+    p = run('orphans', '--remove', '--yes',
+            env=dict(env, PYTHONPATH=str(site), RECOVERY_RACE='1'))
+    check('[control] one stale binary before the race', len(gone) == 1,
+          repr(gone))
+    check('a binary gone before its unlink is counted removed, not failed',
+          'cannot remove' not in p.stderr and not binaries()
+          and p.stdout.rstrip().splitlines()[-1:]
+          == ['removed 1 stale binaries'], p.stdout + p.stderr)
+    shutil.rmtree(site)
 
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong

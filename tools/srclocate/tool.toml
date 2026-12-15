@@ -70,6 +70,12 @@ count  = "one"
 format = "float, double or int"
 doc    = "the pairasym table, n1 = 9, n2 = pairs; named, never stdin"
 
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float, double or int"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = stations, those of the table"
+
 [[example]]
 title   = "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0"
 cmd     = '''

@@ -59,6 +59,35 @@ never enter the key: they change where a task runs, not its bytes.
   bug in the tool**, caught by `test_threads`; a new threaded tool
   joins that test before it merges.
 
+*Changed 2026-12-13 22:11 MST (issue #435, ruled by the maintainer
+2026-12-13): every process a task runs also gets
+`OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`
+set to 1, over whatever the shell had, so numpy's BLAS in a python
+tool runs on one thread at any `cpus`. At another count a BLAS can
+round a dense factorization differently in the last bits
+(`gbrayleigh solver=fe kernelout=` wrote other float64 kernels at 1,
+3 and 14 OpenBLAS threads); held to one, it writes the same bytes at
+any `cpus` with an OpenBLAS built on pthreads, MKL or Accelerate. A
+python tool's cores are those of its own pool, sized from
+`OMP_NUM_THREADS`, where it has one. The exception is an OpenBLAS
+built on OpenMP, which reads
+`OMP_NUM_THREADS` alone and so takes the task's count: there a change
+of `cpus` can move the last bits of a python tool's dense algebra,
+the library's rounding and not a bug in the tool, and it still
+replans nothing.*
+
+*Changed 2026-12-13 23:28 MST (issue #435, decided on the maintainer's
+rules 2026-12-13): the exception above is closed. A python-backed
+tool's process (`graph.PYTHON_SEAM`, started by `proc.seam_start`) gets
+`OMP_NUM_THREADS=1` as well, so an OpenBLAS built on OpenMP runs on
+one thread there too, and every process a task runs gets the task's
+cpus as `GB_CPUS`, a variable of the engine's own. The python tools
+that size a pool of worker processes (`gbraytomo`, `gbjointvs`) read
+`GB_CPUS` first, then `OMP_NUM_THREADS`, so they keep their speed;
+C tools and programs a flow registers keep `OMP_NUM_THREADS` equal to
+the cpus. No library is added for this (threadpoolctl would have held
+the BLAS from inside the process). Neither variable enters the key.*
+
 ## Consequences
 
 - A change of `cpus=` in a flow, or of `--jobs`, never replans.

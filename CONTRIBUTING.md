@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-12-06 23:19 MST
+Updated 2026-12-14 00:49 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -168,10 +168,21 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   share), and `doc`. This is the answer to "what does this tool
   expect of its files", stated once and printed everywhere. A
   generator declares one input with `count = "none"`. A file read
-  through a parameter (`vel=` of `nmo`) is declared by its
-  `[[param]]`, below; a block for it here, named `key=file`
-  (`vel=vrms.rsf`), lists it among the inputs of the manual, and
-  until 0.2.0 it may be left out (issue #306).
+  through a parameter (`vel=` of `nmo`) is declared twice: by its
+  `[[param]]`, below, with `file = "in"`, and by a block here named
+  `key=file` (`vel=vrms.rsf`), which lists it among the inputs of
+  the manual, `gb doc` and `--describe`, its count `one` when the
+  parameter must be given and `one or none` when it may be left out.
+  The command line and the flow engine count only the inputs read by
+  position, so the block changes no call. `scripts/check_docs.py`
+  fails a parameter with `file = "in"` that has no such block
+  (issue #306). A parameter that one call reads and another writes
+  (`hdr=` of `convert`) has no file key and a block all the same,
+  whose `doc` says in which calls the file is read; its `[[param]]`
+  says in which it is written. A new parameter of that kind must also
+  be added to `READ_AND_WRITTEN` in `scripts/check_docs.py`, which
+  fails a block for any parameter without `file = "in"` that the list
+  does not name.
 - one `[[param]]` per parameter with `type`, `default`, and `doc`. A
   parameter that names a file says so and in which direction:
   `file = "in"` for a file the tool reads through it (`vel=` of
@@ -252,6 +263,7 @@ about seven minutes), and the policy scripts ci runs first
 `scripts/check_abi.py`, `scripts/check_history.py`, `scripts/check_build_lists.py`,
 `scripts/codegen.py --check`, `scripts/check_docs.py`,
 `scripts/check_citations.py`, `scripts/check_seam.py`,
+`scripts/check_defaults.py`,
 `scripts/stamp_headers.py --check`, `scripts/check_python_floor.py`,
 and `reuse lint` from a venv). The scripts need python 3.11 or newer,
 as the package does (they read toml with `tomllib`); an older

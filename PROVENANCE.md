@@ -7,9 +7,15 @@ Updated 2026-11-16 21:04 MST
 Updated 2026-11-16 21:06 MST
 Updated 2026-11-16 21:40 MST
 Updated 2026-11-28 17:22 MST
+Updated 2026-12-02 21:44 MST
 Updated 2026-12-03 14:56 MST
 Updated 2026-12-04 21:56 MST
 Updated 2026-12-05 00:32 MST
+Updated 2026-12-06 21:18 MST
+Updated 2026-12-13 21:40 MST
+Updated 2026-12-13 21:49 MST
+Updated 2026-12-14 00:20 MST
+Updated 2026-12-14 15:37 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -597,7 +603,7 @@ have their line here too.
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
-- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023).
+- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023).
 - `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -644,9 +650,10 @@ have their line here too.
 - `tools/pickdisp/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Kastle, Soomro, Weemstra, Boschi and Meier (2016), Geophysical Journal International 207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair image after Girard (2026), unpublished design, and Aki (1957), Bull. Earthq. Res. Inst. 35:415-456; its far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957); Yao et al. (2006); Lin et al. (2008); Boschi et al. (2013); Bensen et al. (2007).
 - `tools/pickheatmap/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient DELIVERABLES/src Mheatmap_dispersion.c, a maintainer's program; the zero-crossing candidates after Ekstrom, Abers and Webb (2009), Geophysical Research Letters 36(18):L18301, doi:10.1029/2009GL039131.`; its tool.toml cites Ekstrom et al. (2009).
 - `tools/pickpanel/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.` and `Algorithm: method=ridge after Girard (2026), Kilauea_ambient REV1/c4_disp/c4_ridge.py, a maintainer's program; the path by dynamic programming after Viterbi (1967), IEEE Transactions on Information Theory 13(2):260-269, doi:10.1109/TIT.1967.1054010; image-analysis picking as in Yao, van der Hilst and de Hoop (2006), Geophysical Journal International 166(2):732-744, doi:10.1111/j.1365-246X.2006.03028.x, and as reviewed by Foti and others (2018), Bulletin of Earthquake Engineering 16:2367-2420, doi:10.1007/s10518-017-0206-7.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024); Viterbi (1967); Yao et al. (2006); Foti et al. (2018).
+- `tools/pickphase/`: its header reads `Provenance: original work`; its tool.toml cites Maeda (1985); Sleeman and van Eck (1999).
 - `tools/psd/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Draganov, Campman, Thorbecke and Verdel (2013), JGR Solid Earth 118:4345-4360.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
 - `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
-- `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
+- `tools/pwd/`: its header reads `Provenance: original work` and `Algorithm: the three-point all-pass shift and the plane-wave destructor of Fomel (2002), Geophysics 67(6):1946-1960, written from the paper's equations.`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
 - `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program; solver=fe, the finite-element pencil after Lysmer (1970), Bulletin of the Seismological Society of America 60(1):89-104, doi:10.1785/BSSA0600010089, and Girard (2026), Kilauea_ambient REV3 r3_frame fe_rayleigh.py, a maintainer's program, its root by Brent's method after Brent (1973), Algorithms for Minimization without Derivatives, Prentice-Hall, ch. 4.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974); Lysmer (1970); Brent (1973).
@@ -665,6 +672,7 @@ have their line here too.
 - `tools/spray/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/srclocate/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient SRCTEST script src_locate.py, a maintainer's program; the source grid search after Shapiro, Ritzwoller and Bensen (2006), Geophysical Research Letters 33:L18310, doi:10.1029/2006GL027010.`; its tool.toml cites Shapiro et al. (2006); Stehly et al. (2006).
 - `tools/stack/`: its header reads `Provenance: original work`; its tool.toml cites Mayne (1962).
+- `tools/stalta/`: its header reads `Provenance: original work`; its tool.toml cites Allen (1978); Withers et al. (1998).
 - `tools/stretch/`: its header reads `Provenance: original work`; its tool.toml cites Stolt (1978); Cohen (1993).
 - `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites Harris (1978).
 - `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).
@@ -1553,6 +1561,53 @@ have their line here too.
 - what:      nothing external beyond the entry above.
 - copied?:   no.
 
+### python/gabbro/bridge/specfem3d_survey.py (the DAS rows), tests/bridge/test_specfem3d_survey.py (test_das, the parity leg's DAS step), tests/bridge/data/make_sf3d_survey.py (run_das), third_party/sem3d_bridge/MANIFEST.toml, docs/specs/specfem3d-bridge-v1.md (sect. 11.11)
+- source:    the same package as the survey mode's entry above,
+             Ahmed M. Ahmed's `sem3d_bridge`, tarball
+             `sem3d_bridge_2026-12-02.tgz` (sha256
+             `79ebd2238aa667ce989b5f729b646c971143a830109c0eddd19ebed0aff0d6c8`,
+             checked again on 2026-12-14), Apache-2.0, Copyright
+             2026 Ahmed Ahmed. Read again in full for this port:
+             `README.md`, `bridge/README.md` (sects. 3, 4 and 6),
+             `bridge/sem3_deck.py` (its header, `_write_par` and
+             `build`), `bridge/sem3_io.py` (its header, `read_station`,
+             `_extrap`, `read_run`, `write_caewave`) and
+             `bridge/selftest.py` (its DAS checks, D3 and D7). Never
+             opened, as before: `bridge/rsf_io.py` and
+             `bridge/sem3_bridge.py`. The package's array route
+             (`sem3_deck.build`, `sem3_io.read_run`) was run as a
+             black box in a scratch folder outside this repository,
+             with `DATAPATH`, `PYTHONPATH`, `RSFROOT`, `RSFSRC`,
+             `SPECFEM_BIN` and `SEM3_TEMPLATES` unset, on the suite's
+             marine model and cable; program output only.
+- consulted: 2026-12-14
+- by:        aaronjgirard, at whose word (issue #247, ruled
+             2026-12-14) the port was made; the derived files name
+             Ahmed M. Ahmed as their writer, as for the first port
+- what:      the DAS rows (x, y, depth below the sea floor, tangent,
+             weight, channel), their pair of strain stations under
+             the solver's sea floor at the node pair's offsets, the
+             split of a row on an element face (2 rows on a face, 4
+             on an edge, das_face of an element either side, the
+             weight shared) and its reason, SAVE_SEISMOGRAMS_STRAIN
+             set with rows, the strain files' names and format, the
+             pair's extrapolation, the tangent with z turned up
+             contracted with the six components, the weighted sum per
+             channel, the strain rate by a centred difference on the
+             velocity's clock, and the self-test's synthetic check of
+             the reading (a field linear in x, y and depth). Changed:
+             the rows enter through the RSF route (an RSF layout of
+             this bridge's own, sect. 11.11), marine only, a land
+             model's rows refused; a row outside the model or whose
+             pair is under the model's bottom refused; a split side
+             outside the mesh not used; both the strain and its rate
+             written, on either clock; every refusal in the one
+             `Specfem3dError`.
+- copied?:   yes, under Apache-2.0, as the entry above: the package's
+             logic and its messages, re-expressed on gabbro's I/O; no
+             SPECFEM3D text. The headers keep the "derived from"
+             Provenance line of the first port.
+
 ### docs/m8r-differences.md ("Parameters with another name"), docs/migrating/from-madagascar.md (the table of names and the jobs with no tool)
 - source:    the `--help` output (the text each program prints when run
              with no arguments on a terminal) of the Madagascar 4.2
@@ -1590,3 +1645,120 @@ have their line here too.
              o1, d1; `sfquantile` pclip), what each one does.
 - copied?:   no. the pages name the parameters and say in our own words
              what each corresponds to here; no help text is quoted.
+
+## 2026-12-02: the SPECFEM2D bridge after the review of m8r_specfem2d pull request 8
+
+### python/gabbro/bridge/specfem2d.py, tests/bridge/test_specfem2d.py, docs/specs/specfem2d-bridge-v1.md, third_party/m8r_specfem2d/MANIFEST.toml
+- source:    Aaron Girard's review of m8r_specfem2d pull request 8
+             (CWP_CTEAM, his email to its author of 2026-12-02: the
+             default rows, the negative pad without a C-PML, the
+             fractional counts, the coordinates not checked for NaN,
+             the misshaped field, the sub-step refusal's layer and the
+             warning's cure), and the fixes its author made to the
+             package for it, CWP_CTEAM pull request 11 (merged into
+             its main on 2026-12-02): `m8r/sem_deck.py` and
+             `Mspecfem2d.py` as its branch held them, read
+             for the behaviour, Apache-2.0, its author's own code, as
+             for the port of 2026-11-16 above. Then Aaron Girard's
+             review of this change, gabbro pull request 209 (his
+             comment of 2026-12-03 11:44 MST): the default rows that
+             refused decks that built before, the negative pad
+             refused beside pad_sem, the flat arrays refused, ten
+             points of text, and a `since` note for
+             `third_party/m8r_specfem2d/MANIFEST.toml`. No SPECFEM2D
+             and no Madagascar file was opened.
+- consulted: 2026-12-02; 2026-12-06 (the review of #209)
+- by:        Ahmed M. Ahmed, through an agentic session at his
+             instruction
+- what:      the default rows from each layer's largest thickness,
+             and the rows from its smallest kept, with a warning,
+             where the former would be refused and the latter would
+             not; pad_sem refused when negative, and pad when pad_sem
+             is not given, with or without a C-PML; nt, rows and
+             pml_elems refused when fractional, and
+             pml_elems written as an integer; the origin and sampling
+             of every axis whose coordinates are used checked finite
+             where it is read, and an (array, axes) pair's shape
+             checked before it is reshaped (a flat array by its size
+             only, as before); the layer that binds DT
+             named by the sub-step refusal; the warning's cure (rows,
+             or hx) taken from the element's coarser side; a layer's
+             thickness checked on the mesher's own curve samples. The
+             tilt's frame said in words (bond_rotate, spec sect. 2);
+             its sign is unchanged.
+- copied?:   yes, under Apache-2.0, as for the port above: each fix's
+             logic in this module's code and style, a few of its lines
+             close to the package's own (the default rows from
+             thick_max; the thickness on the curve samples, a vstack
+             of the sea floor and the curves' differences; the
+             per-layer Courant steps, the layer that binds DT and the
+             dict that carries it to the report) and a few words of
+             its messages ("a negative pad crops the model", "binds").
+             Its LICENSE and NOTICE are already in
+             `third_party/m8r_specfem2d/`. The `since` note of
+             `MANIFEST.toml` is Aaron Girard's text from his review
+             of #209, with the sentence on how this port took the
+             rows rule in its author's own words.
+
+## miniSEED, read only (2026-12-13)
+
+### python/gabbro/io/mseed.py, python/gabbro/io/convert.py (the mseed pair), tools/convert/tool.toml, tests/io/test_mseed.py, docs/specs/mseed-v1.md
+- source:    the FDSN SEED Reference Manual, version 2.4 (chapter 3,
+             the binary types and BTIME; chapter 8, the fixed section
+             of the data header and blockettes 100, 1000 and 1001;
+             appendix B, Steim-1 and Steim-2), the FDSN miniSEED 3
+             specification (the record layout and data encodings
+             pages) and the FDSN Source Identifiers specification,
+             fetched from fdsn.org and docs.fdsn.org; ObsPy 1.4.2
+             (LGPL-3.0) run as a black box on the Mac, to write files
+             in every encoding, byte order and record length and to
+             read real files, never imported by committed code; real
+             files read as data (HV strong-motion day files, a
+             SmartSolo day file), none committed.
+- consulted: 2026-12-13
+- by:        aaronjgirard, through an agentic session
+- what:      the record layouts, the rate rule, the time correction,
+             the Steim frame and difference layouts; from the black
+             box, the field-by-field swap of a little-endian Steim
+             record (spec sect. 2); checked by reading ObsPy's files
+             and the real files to the same samples and times. No
+             ObsPy, libmseed or other reader's source was consulted.
+- copied?:   no; the headers read
+             `Provenance: implements miniSEED 2 and 3 data records, see docs/specs/mseed-v1.md`
+             (the module and the suite) and name the spec beside the
+             SEG-Y one (the converter and the tool).
+
+## 2026-12-14: the all-pass read of the dips family
+
+### tools/pwd/plane.h, tools/pwd/main.c, tools/dip/main.c, tools/pwsmooth/main.c, tests/tools/test_reference.py (pw_coef to pw_move)
+- source:    Fomel, S., 2002, Applications of plane-wave destruction
+             filters: Geophysics, 67, 1946-1960, as the session knew
+             the paper's construction (it was not opened again): a
+             fractional shift Z^f approximated by the all-pass ratio
+             B(Z) / B(1/Z) of a three-point filter, its weights fixed
+             by matching the shift's phase at zero frequency, and the
+             plane-wave destructor in its implicit form, B(1/Z) on
+             one trace less B(Z) on the other; issue #474 and its
+             decision of 2026-12-13
+- consulted: 2026-12-14
+- by:        aaronjgirard, through an agentic session
+- what:      the weights b_-1 = (1-f)(2-f)/12, b_0 = (2-f)(2+f)/6,
+             b_1 = (1+f)(2+f)/12, derived in the session from the
+             match of B(Z) - Z^f B(1/Z) through the fourth power of
+             frequency and checked against exact shifts of cubics
+             and sinusoids, with their derivatives; the split of a
+             slope into its nearest whole sample and a fraction, for
+             the destructor and the move alike (the destructor's
+             split was below the slope until the review of
+             2026-12-14 moved its seam off the whole slopes); the
+             division by
+             N(f) = sqrt(2 sum b_k^2), so white noise passes with one
+             power at every slope (the decision); the quadratic end
+             rule; the explicit move as a tridiagonal solve with
+             three-point Lagrange end rows; dip's Gauss-Newton
+             derivative of the residual
+- copied?:   no code. No implementation of plane-wave destruction
+             was read, Madagascar's or any other (CLEANROOM.md sect.
+             1); the numpy rendition in the tests is a second writing
+             of the same equations, its move one dense solve where
+             the tool runs the Thomas algorithm.

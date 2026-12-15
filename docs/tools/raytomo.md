@@ -65,8 +65,9 @@ residual it left relative to its start, which tol= bounds; stderr
 says how many frequencies stopped at niter= first. Runs in the
 python package (numpy only); the frequencies are independent and
 are inverted by as many worker processes as the task's cpus
-(OMP_NUM_THREADS, else the cpus the process may use), each holding
-the ray operator, with the same bytes at any count. The outputs are
+(GB_CPUS, which gb run sets, else OMP_NUM_THREADS, else the cpus the
+process may use), each holding the ray operator, with the same bytes
+at any count. The outputs are
 named files. Float or double curves; double curves give every
 output but hitsout= (a count) as double. pairs= does not decide.
 
@@ -75,6 +76,7 @@ output but hitsout= (a count) as double. pairs= does not decide.
 | input | count | format | meaning |
 |---|---|---|---|
 | `curves.rsf` | one | float or double | the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named |
+| `pairs=pairs.rsf` | one | float or double | the pair geometry pickdisp wrote, n1 = 6, n2 = pairs |
 
 ## Parameters
 

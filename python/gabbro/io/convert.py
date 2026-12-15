@@ -8,7 +8,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md
+# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md
 '''
 the converter: one tool, the format pair named explicitly.
 
@@ -19,9 +19,10 @@ direction is one function; the pair grammar refuses anything the
 table below does not name, so a format nobody wrote is an error,
 never a guess from a file extension.
 
-The conversion decisions themselves live in docs/specs/segy-v1.md;
-this module only routes bytes between gabbro.io.segy and
-gabbro.io.rsf and derives the axes the spec states.
+The conversion decisions themselves live in docs/specs/segy-v1.md
+and, for miniSEED, docs/specs/mseed-v1.md; this module only routes
+bytes between the format modules and gabbro.io.rsf and derives the
+axes the specs state.
 '''
 import re
 import sys
@@ -30,7 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import cliargs
-from . import rsf, segy, su, zarr_store
+from . import mseed, rsf, segy, su, zarr_store
 
 PROG = 'convert'
 
@@ -62,7 +63,7 @@ def fail(msg):
 
 BOOL_PARAMS  = set()
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
-                'endian', 'd1', 'chunk'}
+                'endian', 'd1', 'chunk', 'channel', 'fill'}
 
 
 def parse_args(argv):
@@ -576,6 +577,138 @@ def rsf_to_su(src, dst, opt):
               f'-> {dst} (su)', file=sys.stderr)
 
 
+## ---- miniseed to rsf -------------------------------------------------
+
+def _break_line(src, sid, pieces, fill):
+    '''the sentence that refuses a channel read as more than one
+    series: the first gap or overlap, and how many more there are.
+    with fill= set only an overlap breaks a series.'''
+    a, b  = pieces[0], pieces[1]
+    jump  = int((b.start - a.after) / np.timedelta64(1, 'ns')) * 1e-9  # [s]
+    what  = 'a gap' if jump > 0 else 'an overlap'
+    hint  = ' or, with fill=, across a gap, never an overlap' \
+        if fill is not None else \
+        ' (fill= writes a value into the samples of a gap)'
+    more  = len(pieces) - 2
+    tail  = '' if more == 0 else \
+        f', and {more} more gap{"s" if more > 1 else ""} or overlap' \
+        f'{"s" if more > 1 else ""} after it'
+    fail(f'{src}: {sid} is not one continuous series: {what} of '
+         f'{rsf._fmt(round(abs(jump), 9))} s '
+         f'({rsf._fmt(round(abs(jump) / a.d, 1))} samples) before the '
+         f'record that starts at {mseed.iso(b.start)}'
+         f'{tail}; records are joined only where each starts within half '
+         f'a sample of the end of the one before{hint}, and '
+         f'gabbro.io.mseed.read returns the pieces')
+
+
+def _stray_line(src, tr):
+    '''the sentence that refuses a channel whose record times stray
+    more than one sample from the grid of its first sample: the first
+    record that far off, and how far, with the digits that show it is
+    past one sample.'''
+    pos, t0, off = tr.stray
+    smp = abs(off) / tr.d
+    nd  = next((k for k in range(1, 10) if round(smp, k) > 1), 9)
+    fail(f'{src}: the record times of {tr.id} stray from the grid of its '
+         f'first sample by more than one sample, first by '
+         f'{rsf._fmt(round(abs(off), 9))} s ({rsf._fmt(round(smp, nd))} '
+         f'samples) at the record at byte {pos} that starts at '
+         f'{mseed.iso(t0)}; written on that grid, which epoch1 and d1 '
+         f'state, its samples would be off their times by more than a '
+         f'sample, so the conversion is refused: cut the file at that '
+         f'record and convert the parts apart (channel= converts this '
+         f'channel apart from the others), or read the series from '
+         f'python with gabbro.io.mseed.read')
+
+
+def _fill(opt):
+    '''the value fill= writes into the samples of a gap, or None.'''
+    raw = opt.get('fill')
+    if raw is None:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        fail(f'fill= takes a number (nan too), the value written into '
+             f'the samples of a gap, not {raw!r}')
+
+
+def mseed_to_rsf(src, dst, opt):
+    fill   = _fill(opt)
+    traces = mseed.read(src, select=opt.get('channel'), fill=fill)
+    if not traces:
+        fail(f'{src}: no record holds a sample')
+    byid = {}
+    for tr in traces:
+        byid.setdefault(tr.id, []).append(tr)
+    for sid, pieces in byid.items():
+        if len(pieces) > 1:
+            _break_line(src, sid, pieces, fill)
+    for tr in traces:
+        if tr.stray is not None:
+            _stray_line(src, tr)
+
+    ## one axis 2 of channels, in id order, when they share the time
+    ## axis; anything else is refused by name (spec, channels)
+    ref = traces[0]
+    for tr in traces[1:]:
+        if not mseed.same_rate(tr.d, ref.d):
+            what = f'a sample interval of {rsf._fmt(tr.d)} s, not ' \
+                   f'{rsf._fmt(ref.d)} s'
+        elif tr.start != ref.start:
+            what = f'a first sample at {mseed.iso(tr.start)}, ' \
+                   f'not {mseed.iso(ref.start)}'
+        elif tr.data.size != ref.data.size:
+            what = f'{tr.data.size} samples, not {ref.data.size}'
+        else:
+            continue
+        fail(f'{src}: {tr.id} has {what} as {ref.id} has; channels share '
+             f'axis 2 only with one interval, one first sample and one '
+             f'length, so name the ones to convert with channel=')
+
+    for tr in traces:
+        for note in tr.notes:
+            print(f'{PROG}: {src}: {note}', file=sys.stderr)
+        if tr.gaps:
+            ngap = len(tr.gaps)
+            nsmp = sum(c for _, c in tr.gaps)
+            print(f'{PROG}: {src}: {ngap} gap{"s" if ngap > 1 else ""} of '
+                  f'{tr.id}, {nsmp} sample{"s" if nsmp > 1 else ""}'
+                  f'{" in all" if ngap > 1 else ""}, filled with '
+                  f'{rsf._fmt(fill)} as fill= asks; '
+                  f'mseed_gaps lists them', file=sys.stderr)
+        if tr.drift > 0.5 * tr.d:
+            print(f'{PROG}: {src}: the record times of {tr.id} stray from '
+                  f'the grid of its first sample by up to '
+                  f'{rsf._fmt(round(tr.drift, 9))} s '
+                  f'({rsf._fmt(round(tr.drift / tr.d, 1))} sample'
+                  f'{"" if round(tr.drift / tr.d, 1) == 1 else "s"}), each '
+                  f'record within half a sample of the one before; the '
+                  f'samples are written on the grid', file=sys.stderr)
+
+    dtype = np.result_type(*[tr.data.dtype for tr in traces])
+    axes  = (rsf.Axis(ref.data.size, ref.d, 0.0, 'Time', 's'),
+             rsf.Axis(len(traces), 1.0, 0.0, 'Channel', None))
+    keys  = {'epoch1': mseed.iso(ref.start),
+             'mseed_ids': ','.join(tr.id for tr in traces)}
+    gaps  = [f'{i}+{c}@{tr.id}' for tr in traces for i, c in tr.gaps]
+    if gaps:
+        keys['mseed_fill'] = fill
+        keys['mseed_gaps'] = ','.join(gaps)
+    line  = stamp(opt, [src])
+    with _cube_sink('rsf', dst, axes, dtype, keys, line, opt) as g:
+        for k, tr in enumerate(traces):
+            g.array[k] = tr.data
+
+    if truthy(opt.get('verbose', 'n'), 'verbose'):
+        print(f'{PROG}: {src}: {len(traces)} channel'
+              f'{"s" if len(traces) > 1 else ""} of {ref.data.size} '
+              f'samples from {keys["epoch1"]}, miniSEED {ref.version} '
+              f'{ref.encoding} -> {dst} ({np.dtype(dtype).name})',
+              file=sys.stderr)
+
+
 ## ---- the pair table --------------------------------------------------
 
 PAIRS = {
@@ -587,8 +720,10 @@ PAIRS = {
     ('zarr', 'rsf'): zarr_to_rsf,
     ('segy', 'zarr'): segy_to_zarr,
     ('zarr', 'segy'): zarr_to_segy,
+    ('mseed', 'rsf'): mseed_to_rsf,
 }
 KNOWN = ('rsf', 'segy', 'su', 'zarr')
+READ  = KNOWN + ('mseed',)          # the formats read; mseed only read
 
 
 def main(argv):
@@ -597,12 +732,14 @@ def main(argv):
         frm = opt.get('from')
         to = opt.get('to')
         if frm is None or to is None:
-            fail('the pair is named explicitly: from= and to=, each '
+            fail('the pair is named explicitly: from= and to=, the '
+                 'input one of ' + ', '.join(READ) + ' and the output '
                  'one of ' + ', '.join(KNOWN))
-        for end, val in (('from', frm), ('to', to)):
-            if val not in KNOWN:
-                fail(f'{end}={val} is not a format this tool knows; '
-                     f'the formats are ' + ', '.join(KNOWN))
+        for end, val, names in (('from', frm, READ), ('to', to, KNOWN)):
+            if val not in names:
+                fail(f'{end}={val} is not a format this tool '
+                     f'{"reads" if end == "from" else "writes"}; '
+                     f'the formats are ' + ', '.join(names))
         fn = PAIRS.get((frm, to))
         if fn is None:
             fail(f'from={frm} to={to} is not a conversion; the pairs '
@@ -633,7 +770,8 @@ def main(argv):
 
         fn(src, dst, opt)
         return 0
-    except (ConvertError, segy.SegyError, rsf.RsfError) as exc:
+    except (ConvertError, segy.SegyError, rsf.RsfError,
+            mseed.MseedError) as exc:
         print(f'{PROG}: {exc}', file=sys.stderr)
         return 1
     except OSError as exc:

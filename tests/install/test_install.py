@@ -23,9 +23,12 @@ modulefile names P/bin, not the prefix cmake was configured with
 (issue 300), the stale link goes, and install_manifest.txt names every
 file and link it placed, so removing those leaves nothing of ours.
 With both, the two trees are compared: they differ by the shared libgb
-and its versioned names alone, which cmake installs beside the archive
-(GB_SHARED) and make does not, and docs/getting-started.md says so
-(issue 299).
+and its versioned names, which cmake installs (GB_SHARED) and make
+does not, and docs/guide/setup-details.md says so (issue 299); and by
+what the cmake build was told to leave out, read from its cache: the
+archive, which cmake installs only with GB_INSTALL_STATIC=ON or
+GB_SHARED=OFF, and the python package with GB_INSTALL_PYTHON=OFF
+(issue #472).
 
 Nothing is installed outside a temporary directory (TMPDIR). stdlib
 only.
@@ -211,26 +214,54 @@ def by_cmake(cbuild, cmake, work):
     return ours
 
 
-## the shared library cmake installs beside the archive and make does
-## not (GB_SHARED in src/libgb/CMakeLists.txt): lib/libgb.so,
-## libgb.so.0, libgb.so.0.1.0, or the same names in .dylib
+## the shared library cmake installs and make does not (GB_SHARED in
+## src/libgb/CMakeLists.txt): lib/libgb.so, libgb.so.0,
+## libgb.so.0.1.0, or the same names in .dylib
 SHARED_RE = r'lib/{lib}(\.so(\.\d+)*|(\.\d+)*\.dylib)'
 ## the sentence of docs/getting-started.md that names the difference
 PAGE_SAYS = 'also places the shared libgb'
 
 
-def compared(made, cmade):
+def cache_on(cbuild, key, default):
     '''
-    The two install trees differ by the shared library alone, and the
-    page names that difference (issue 299).
+    Whether a cmake build's cache turns an option on.
 
     Args:
-        made  (set): what make install placed, relative to its prefix
-        cmade (set): what cmake --install placed, relative to its prefix
+        cbuild  (Path): the cmake build directory
+        key     (str):  the option, e.g. 'GB_INSTALL_STATIC'
+        default (bool): its value when the cache does not name it
+
+    Returns:
+        (bool): the option's value
+    '''
+    for line in (cbuild / 'CMakeCache.txt').read_text().splitlines():
+        if line.startswith(f'{key}:'):
+            return line.partition('=')[2].strip().upper() in ('1', 'ON', 'TRUE', 'YES', 'Y')
+    return default
+
+
+def compared(made, cmade, archive, python):
+    '''
+    The two install trees differ by the shared library and by what the
+    cmake build was told to leave out, and the page names the shared
+    library (issues 299, #472).
+
+    Args:
+        made    (set):  what make install placed, relative to its prefix
+        cmade   (set):  what cmake --install placed, relative to its prefix
+        archive (bool): whether the cmake build installs the archive
+        python  (bool): whether the cmake build installs the python package
     '''
     import re
     lib    = meta('c_library')
     shared = re.compile(SHARED_RE.format(lib=re.escape(lib)) + '$')
+    check('cmake installs the archive exactly when asked', (f'lib/{lib}.a' in cmade) == archive,
+          f'GB_INSTALL_STATIC or no GB_SHARED: {archive}')
+    check('cmake installs the python package exactly when asked',
+          any(x.startswith(f'lib/{NAME}/python/') for x in cmade) == python,
+          f'GB_INSTALL_PYTHON: {python}')
+    made   = {x for x in made if (archive or x != f'lib/{lib}.a')
+              and (python or not x.startswith(f'lib/{NAME}/'))}
     extra  = sorted(cmade - made)
     check('make and cmake install the same tree, but for the shared library',
           not (made - cmade) and all(shared.match(x) for x in extra),
@@ -238,8 +269,8 @@ def compared(made, cmade):
           f'{[x for x in extra if not shared.match(x)][:10]}')
     check('cmake installs the shared library', any(shared.match(x) for x in extra),
           f'cmake alone {extra[:10]}')
-    page = (ROOT / 'docs' / 'getting-started.md').read_text()
-    check('docs/getting-started.md names the shared library the cmake install adds',
+    page = (ROOT / 'docs' / 'guide' / 'setup-details.md').read_text()
+    check('docs/guide/setup-details.md names the shared library the cmake install adds',
           PAGE_SAYS in ' '.join(page.split()), f'no sentence holding {PAGE_SAYS!r}')
 
 
@@ -258,7 +289,10 @@ def main():
         if a.cmake:
             cmade = by_cmake(Path(a.cmake).resolve(), a.cmake_bin, work)
         if made and cmade:
-            compared(made, cmade)
+            cbuild = Path(a.cmake).resolve()
+            compared(made, cmade,
+                     cache_on(cbuild, 'GB_INSTALL_STATIC', False) or not cache_on(cbuild, 'GB_SHARED', True),
+                     cache_on(cbuild, 'GB_INSTALL_PYTHON', True))
     finally:
         if fails:
             print(f'test_install: left in {work}', file=sys.stderr)

@@ -131,6 +131,192 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `88d63d68` (2026-12-14) docs: the picker spec's Kilauea check names the nodes' FDSN deposits, 6F and 8M, by their DOIs, with the date DataCite gives for 8M's release (part of #74)
+- `ac7b4a39` (2026-12-14) tests: hypoloc L20 counts the events it writes on the face as held, since whether event 0 ends on it or 3e-5 m east is rounding, on it on linux (part of #489)
+- `87de1b28` (2026-12-14) Merge sf3d-das-247b into int-2026-12-14b: the SPECFEM3D survey mode records marine DAS rows (part of #247); HISTORY kept newest first
+- `2002a693` (2026-12-14) Merge offsets-x-285 into int-2026-12-14b: x= in nmo, inmo, mutter, velan and slant (closes #285); HISTORY kept newest first
+- `7f2b4c39` (2026-12-14) Merge picker-489 into int-2026-12-14b: a later event inside a long trigger is declared, the record checks, the Kilauea paragraph measured again (issue #403, part of #489); HISTORY kept newest first
+- `6d197f72` (2026-12-14) Merge tools-489 into int-2026-12-14b: zerocross, hypoloc, the singulars, pwsmooth's constant p=, nmo's corner line (part of #489); HISTORY kept newest first
+- `51488845` (2026-12-14) Merge mseed-ruled into int-2026-12-14b: the drift refusal says what to do, and fill= across a gap (issue #452); HISTORY kept newest first
+- `d49ac131` (2026-12-14) Merge docs-489 into int-2026-12-14b: the guides print each passage once (part of #489); HISTORY kept newest first
+- `43a08938` (2026-12-14) Merge flow-gates-489 into int-2026-12-14b: gb repro targets after options, check_hardcoded_name and check_defaults, the pool checks, the tutorial runner's litter list (part of #489); HISTORY kept newest first
+- `93c98e64` (2026-12-14) Merge engine-values-424 into int-2026-12-14b: an action's key holds the values of a class body and of a module taken whole, ENGINE_VERSION 4 (closes #424); HISTORY kept newest first
+- `d6221a49` (2026-12-14) tests: the peak-memory helper starts python with -S (closes #491) (#493)
+- `22b6324a` (2026-12-14) flow: an action's key holds the values of a class body and of a module taken whole as they are, beside their text, so a session that kept an old value records it under a key of its own (closes #424)
+- `b1291b0a` (2026-12-14) run_tutorials: the files Finder and editors leave, .DS_Store among them, never keep a page's tool folder in its copy (part of #489)
+- `ea2e9e81` (2026-12-14) tests: the raytomo and jointvs pool checks set GB_CPUS with OMP_NUM_THREADS, so a GB_CPUS of the caller's shell does not choose their count (part of #489)
+- `28581d85` (2026-12-14) check_defaults: a cast in a getter's default is honoured, a whole type truncating toward zero, so (int)0.5 is read as 0 (part of #489)
+- `f2a216d3` (2026-12-14) check_hardcoded_name: only folders named build* are skipped, so scripts/build_manual.py is read and takes the name from meta/project.toml (part of #489)
+- `b56fdaef` (2026-12-14) gb repro: a target after an option is a target, as gb run takes them (part of #489)
+- `4adaab65` (2026-12-14) docs: the guide to writing a tool quotes pwd's dip= parameter and says what file = "in" does once, and the data model prints its gb orphans --remove passage once (part of #489)
+- `30df4b26` (2026-12-14) tests: the fill check of 50.3 samples packs its output, so it passes where GB_DATAPATH is unset, as on ci's runners (issue #452)
+- `7ff75d92` (2026-12-14) mseed, convert: fill= writes a value into the samples of a gap, so a gappy channel comes out as one regular trace, the gaps listed in mseed_gaps (issue #452)
+- `7893652e` (2026-12-14) mseed, convert: the refusal of a drift past one sample says what to do, cut the file at that record or read the series from python (issue #452)
+- `5b952b94` (2026-12-14) nmo: one line on stderr counts the input times of the folded corner it writes twice when a velocity rises from zero time, in the form of the band line (part of #489)
+- `7f5628b5` (2026-12-14) pwsmooth: a constant p= plans its moves once for the run and applies them to four traces at once, the output the same to the bit (part of #489)
+- `d7398376` (2026-12-14) stalta, convert: one trace, one trigger and a drift of one sample read in the singular (part of #489)
+- `3a358d52` (2026-12-14) hypoloc: the summary line counts the events held on the face of a column with no ground, in ddreloc's words (part of #489)
+- `53275c89` (2026-12-14) zerocross: recs= is read in its own type, float or double, and a double table is no longer refused (part of #489)
+- `31ccf8d3` (2026-12-14) docs: the picker spec's Kilauea paragraph measured again under the rules of 2026-12-14, three of five windows declaring the S wave as a later event, the first events and picks unchanged (part of #489)
+- `930b1d19` (2026-12-14) stalta, pickphase: axis 1 not in seconds is refused, the unit named, and pickphase refuses a trig= whose record_epoch1 or station order disagrees with the record (part of #489)
+- `9d81d60c` (2026-12-14) stalta: a later event inside a long trigger begins a trigger of its own and is declared, the window before ending on the sample before it (issue #403)
+- `6decca17` (2026-12-14) docs: the formats guide runs nmo with x= from headermath's offsets, and the m8r differences name x= as offset='s counterpart (closes #285)
+- `c4327e2f` (2026-12-14) nmo, inmo, mutter, velan, slant: x= gives one offset per trace from a file in place of o2 and d2, and a count other than the traces' is refused (part of #285)
+- `f559f147` (2026-12-14) specfem3d: the survey mode records DAS rows on a marine model, each a pair of strain stations under the sea floor, split off an element face, and writes their strain and strain rate per channel (part of #247; land and borehole fibres follow)
+- `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
+- `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)
+- `3bd484ce` (2026-12-14) check_docs: the named list's comments and hint name the tool schema under docs/specs, not its file, as check_hardcoded_name asks (issue #306)
+- `739e2a77` (2026-12-14) Merge branch 'float64-5' into int-batch2-2026-12-14
+- `39fdb5fa` (2026-12-14) Merge branch 'shape-480-485' into int-batch2-2026-12-14
+- `28e50094` (2026-12-14) Merge branch 'bridges-464-467' into int-batch2-2026-12-14
+- `9103b460` (2026-12-14) Merge branch 'dips-474-479' into int-batch2-2026-12-14
+- `0f840671` (2026-12-14) Merge branch 'picker-mseed-followups' into int-batch2-2026-12-14
+- `4b7c3fb9` (2026-12-14) Merge branch 'location-469-470' into int-batch2-2026-12-14
+- `3b4439a1` (2026-12-14) check_docs: a parameter one call reads and another writes keeps its row, from a named list (issue #306)
+- `79e70c27` (2026-12-14) Merge branch 'docs-rows-nmo-sign' into int-batch2-2026-12-14
+- `014ac40c` (2026-12-14) Merge branch 'flow-followups-1213' into int-batch2-2026-12-14
+- `8064f4d3` (2026-12-14) Merge branch 'packaging-472' into int-batch2-2026-12-14
+- `c0dc3392` (2026-12-14) Merge branch 'l7-parity-468' into int-batch2-2026-12-14
+- `6be2370e` (2026-12-14) zerocross: a double volume is read as float, as dd type=float narrows it, and one line on stderr says so (closes #471)
+- `b026e633` (2026-12-14) interleave: row names that would repeat along axis 1 are dropped with one line, since a row is picked by its name (issue #483)
+- `6facc9c3` (2026-12-14) specfem2d: a Settings.factor given as a flag, python's or numpy's True or False, is refused in one sentence naming it, before any file is written (after issue #467)
+- `e0660bf1` (2026-12-14) specfem3d: a template file of write_deck that cannot be read is refused in one sentence naming it, before any file is written, as the survey mode does (issue #466)
+- `a10d384a` (2026-12-14) specfem2d: a value of Settings.par that reads as a number not finite, the text nan, inf or -inf in any case among them, is refused naming the key, as a float NaN is (issue #461)
+- `502ebd75` (2026-12-14) specfem2d: a Settings flag given as text is read as the flag it spells, true/false, yes/no, on/off or 1/0 in any case, and other text is refused naming it (issue #465)
+- `db36c364` (2026-12-14) specs: the follow-up notes state the suite's drift file as 5.8 samples and name eventsout= among E1's identical outputs (issue #403, issue #452)
+- `04784b8d` (2026-12-14) ddreloc: the summary line counts the events held on the face of a column with no ground, as it counts those held on a face of the grid (issue #470)
+- `a411f845` (2026-12-14) tests: the tutorial runner takes a tool folder out of its copy only when every file in it is one the page writes, and runs tutorial 4 again with runsum committed (issue #313)
+- `95f0f7d6` (2026-12-14) pwd, pwsmooth, examples/dip_smoothing: the pages give the read's true bounds, exact through quartics inside and quadratics at the ends, and the example's numbers measured again (issue #474)
+- `abf61af7` (2026-12-14) dip: a residual whose taps fall off the trace is left out of its boxes, so the ends read the slope as the interior does (issue #474)
+- `b03d5c25` (2026-12-14) pwsmooth: a sample that is not finite stays where it is, read as 0 by the moves and written nan where the walk reads it (issue #474)
+- `8624aee7` (2026-12-14) pwd, dip, pwsmooth: the read splits a slope at its nearest whole sample, so its seam is at half slopes, off p=0 and every whole slope (issue #474)
+- `1f078b72` (2026-12-14) tests: the smoke suite holds pwd's ramp residual to (s - p) / N(f), the all-pass read's (issue #474)
+- `cc8c1a55` (2026-12-14) pwd, dip, pwsmooth: one three-point all-pass read after Fomel (2002), whose noise gain does not depend on the slope (closes #474, closes #479)
+- `91d62748` (2026-12-13) adr 0032: deburst, eventmask and pickpanel take double, and zerocross waits on a ruling (issue #471)
+- `5ddb38e7` (2026-12-13) pickpanel: a double panel is picked in double, and its curve, qout=, refout= and hwout= written as double (issue #471)
+- `62cedc0d` (2026-12-13) eventmask: a double volume is masked in double, and the output and maskout= written as double (issue #471)
+- `d661585b` (2026-12-13) deburst: a double input is gained and transformed in double, and written as double (issue #471)
+- `77c7baf9` (2026-12-13) reverse, rotate, pad, interleave: a header table's row names move with their rows; spray axis=1 drops them with one line (closes #483)
+- `bc258ba5` (2026-12-13) mask: a bound is compared in the input's own type, so a float sample on max=0.1 is inside (closes #485)
+- `398641ed` (2026-12-13) sort: a nan goes last in either order and the numbers keep their order (closes #482)
+- `8dda6526` (2026-12-13) interleave: the axis that grows comes from the inputs' common shape, whatever their order (closes #481)
+- `74036bda` (2026-12-13) window, cut: an explicit f or n wins over min or max whatever the sign of d (closes #484)
+- `cd18d683` (2026-12-13) window, cut: a bound equal to a sample's coordinate keeps that sample at any origin (closes #480)
+- `261df53c` (2026-12-13) specfem2d: a Settings.factor of zero is written as zero, with one warning line that the source then has zero amplitude, not replaced by the default (issue #467)
+- `46c50412` (2026-12-13) specfem3d: the deck's templates are patched before any file is written, so a template missing a key is refused with the folder as it was (closes #466)
+- `d98b35b6` (2026-12-13) specfem2d: a Settings.factor that is not finite is refused in one sentence naming it, before any file is written (closes #467)
+- `1ef27a07` (2026-12-13) specfem2d: a Settings number given as text is read as the number it spells everywhere in the bridge, an entry of rows among them (closes #465)
+- `3884b128` (2026-12-13) specfem2d: tomo_file.xyz's depth range is taken on the mesher's curves, so a tomographic layer whose top or bottom moves between two columns is covered (closes #464)
+- `f1442149` (2026-12-13) stalta: the manual names gbconvert through the cli prefix, as check_docs asks (issue #403)
+- `85ed0249` (2026-12-13) mseed, convert: a channel whose record times stray more than one sample from the grid of its first sample is refused, naming the first record that far off (issue #452)
+- `52a4c20d` (2026-12-13) stalta: an lta= that rounds to the record length is refused in a sentence about lta=, and a count of one reads "1 station" (issue #403)
+- `9546c6b4` (2026-12-13) stalta, pickphase: the tables carry the record's epoch1 as record_epoch1, and the picks' times stay relative (issue #403)
+- `fa52234b` (2026-12-13) stalta: an event ends where fewer than coin= of its stations remain triggered, and a trigger that outlasts it is cut there (issue #403)
+- `b6157d17` (2026-12-13) ddreloc: the cut given back is shared out to every cluster at once, writing the same bytes (issue #229)
+- `9676a14d` (2026-12-13) hypoloc, ddreloc: a column with no ground is a face of the grid, its differences one-sided, a step cut at it and the cut given back, and no step takes an event over one (closes #470, closes #469)
+- `ce214640` (2026-12-13) tests: ftan, eikonal and pickdisp read ZZ, TT and RR under xcorr_transverse=counterclockwise as under clockwise, and a sign turned on any of them fails (issue #69)
+- `50486f41` (2026-12-13) nmo: one line on stderr counts the input times a velocity in blocks makes it write twice, in inmo's wording, and the output is unchanged (issue #440)
+- `7d780566` (2026-12-13) convert: hdr=, text= and xtext= are listed among its inputs, their words saying in which calls each is read (issue #306)
+- `977658a1` (2026-12-13) gates: check_defaults reads true and false, holds a number against "none" and fails a default no getter reads; check_docs fails a row for no parameter, for a parameter not read as a file, and a duplicated row (issue #303, issue #306)
+- `168be567` (2026-12-13) flow: gb run takes targets and options intermixed, so gb run a --jobs 1 b runs both targets (issue #246)
+- `3f0329ff` (2026-12-13) flow: gb orphans --remove --yes counts a binary already gone at its unlink as removed, not failed, so it exits 0 (issue #436)
+- `8b11419d` (2026-12-13) PLAN: the amendment of sect. 6.6 for #246 records the ruling that no value is taken on the gb run command line (issue #246)
+- `83deb469` (2026-12-13) flow: a python-backed tool's process runs on one OpenMP thread, and the engine exports a task's cpus as GB_CPUS, which raytomo's and jointvs's pools read first (issue #435)
+- `41de8557` (2026-12-13) packaging: the conda-forge recipe carries the 0.1.0 sdist's sha256 and both maintainers (closes #472)
+- `58314398` (2026-12-13) build: the GB_INSTALL_PYTHON comment names no project, as gate 9b asks (issue #472)
+- `9f623422` (2026-12-13) tests: tools_smoke's copy of the launcher starts in an installed prefix (issue #472)
+- `aa3e16dd` (2026-12-13) packaging: the third-party licences and notices travel in the sdist, the wheel and both installs (issue #472)
+- `a0db5558` (2026-12-13) build: GB_WERROR is off outside ci, and the cmake install places libgb.a and the python package only when asked (issue #472)
+- `aedc33e9` (2026-12-13) build: a cmake cross build runs a gb_toolhash compiled for the build machine (issue #472)
+- `13d9c986` (2026-12-13) parity_location: L7's drift from the source is the ruled one-sided derivative of #81, and --onesided gives the source that rule (closes #468)
+- `8a3133dd` (2026-12-13) README, docs: the five rules gabbro is built to, as its principles
+- `547accf9` (2026-12-13) examples/dip_smoothing: the page gives the error left along the dip now that pwsmooth drops reads off a trace, 0.370 (issue #476)
+- `122f109d` (2026-12-13) pwsmooth: its page says how its read differs from pwd's at half a sample per trace and above (issue #479)
+- `9f6aab5f` (2026-12-13) pwsmooth: a read the walk takes past the first or last sample is dropped and the weights renormalize (closes #476)
+- `587f5f29` (2026-12-13) dip: box sums add only their own samples, and a residual that reads a sample that is not finite is left out of its boxes (closes #475)
+- `bf4d7938` (2026-12-13) pwd, pwsmooth, dip: a slope past n1-1 samples per trace is refused, and dip's cap never passes it (closes #478)
+- `e203f233` (2026-12-13) pwd, pwsmooth: a dip= is refused unless n, d and o match the input's on every axis (closes #477)
+- `cef0e2d4` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
+- `edeea28e` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
+- `a2faaf3e` (2026-12-13) Merge branch 'mseed-reader-452' into int-sprint-2026-12-13
+- `ea4296ee` (2026-12-13) stalta: a run of sta= or more of exact zeros is a gap the averages start again after, and win= is counted in whole samples (issue #403)
+- `89e74c75` (2026-12-13) ddreloc: a share given back is held to maxstep= and turns no step against itself (issue #229)
+- `3badb92b` (2026-12-13) mseed: one rate stated two ways is one rate, a positive leap second joins as a one-second step, and a record cut inside a blockette is refused in one sentence (issue #452)
+- `6f26c983` (2026-12-13) tests: the drift check of test_mseed packs its output, so it passes where GB_DATAPATH is unset, as on ci's runners (#452)
+- `bd53e5f5` (2026-12-13) offgather: the recs= row of its inputs says float or double, as the tool reads it now (#306 and #195 together)
+- `f9977c88` (2026-12-13) pickphase: trig= is listed among its inputs, the row check_docs asks of a file read through a parameter (#306 and #403 together)
+- `6c6d3e09` (2026-12-13) Merge branch 'ddreloc-faces-229' into int-sprint-2026-12-13
+- `508fc7f6` (2026-12-13) Merge branch 'float64-4' into int-sprint-2026-12-13
+- `c5217936` (2026-12-13) Merge branch 'gb-run-options-246' into int-sprint-2026-12-13
+- `842a2c8a` (2026-12-13) Merge branch 'picker-403' into int-sprint-2026-12-13
+- `a8376a81` (2026-12-13) Merge branch 'mseed-reader-452' into int-sprint-2026-12-13
+- `b3075d95` (2026-12-13) Merge branch 'input-blocks-306' into int-sprint-2026-12-13
+- `a713625d` (2026-12-13) Merge branch 'inmo-blocks-440' into int-sprint-2026-12-13
+- `7d1668b8` (2026-12-13) Merge branch 'direction-keys-69' into int-sprint-2026-12-13
+- `adf2a590` (2026-12-13) Merge branch 'specfem-unlabelled-375' into int-sprint-2026-12-13
+- `4c3611f9` (2026-12-13) Merge branch 'blas-threads-435' into int-sprint-2026-12-13
+- `e4e161de` (2026-12-13) Merge branch 'default-check-303' into int-sprint-2026-12-13
+- `db132d90` (2026-12-13) Merge branch 'macos-libomp-171' into int-sprint-2026-12-13
+- `4d5c81f6` (2026-12-13) Merge branch 'tutorial4-rerun-313' into int-sprint-2026-12-13
+- `60efd4a8` (2026-12-13) Merge branch 'ci-flakes-445-446' into int-sprint-2026-12-13
+- `5896e127` (2026-12-13) Merge branch 'orphans-exit-436' into int-sprint-2026-12-13
+- `132ce7b1` (2026-12-13) ddreloc: the summary line counts the events relocated beside a column with no ground (closes #229)
+- `42db3970` (2026-12-13) ddreloc: what a face or the ground limit cuts from a step is given back to that event's own cluster (part of #229)
+- `4831e36a` (2026-12-13) adr 0032: the five float-only tools are left to #471 (issue #195)
+- `86b32656` (2026-12-13) fft1: its page says why a double input stays refused, and ADR 0032 leaves the five float-only tools to a follow-up issue (closes #195)
+- `e8f9f8cf` (2026-12-13) tests: rayleigh's run() on a double model gives the double curves its command line writes (issue #195)
+- `9def0424` (2026-12-13) adr 0032: what the fourth pull request converts, rayleigh recorded in tranche 2, and what is left of #195
+- `546ce9a3` (2026-12-13) convolve: a double data or filter makes the run double, and the output double
+- `696ba5e3` (2026-12-13) offgather: a double volume is gathered, filled, normalized and stacked in double, and written as double
+- `18032ccd` (2026-12-13) rayleigh: a double model gives double curves
+- `ce96f905` (2026-12-13) taper: a double input is tapered in double, and written as double
+- `92469b6f` (2026-12-13) scale: a double input is scaled or normalized in double, and written as double
+- `88687f9e` (2026-12-13) slant: a double gather or panel is held and its lines summed in double, and written as double
+- `93a5256d` (2026-12-13) smooth: a double input is held and smoothed in double, and written as double
+- `5059e353` (2026-12-13) flow: gb run refuses a value on its command line and says where one is read (#246)
+- `b2cdcb61` (2026-12-13) flow: gb run takes targets, --force, --dry-run and --verbose (closes #246)
+- `bde5bd1f` (2026-12-13) phase-picking spec: D1 to D7 ruled by the maintainer as built, and the spec accepted (issue #403)
+- `c106fecc` (2026-12-13) phase-picking spec: the chain's stalta line broken under 80 columns (issue #403)
+- `6e28403c` (2026-12-13) stalta, pickphase: events by a recursive STA/LTA and P picks by the AIC, written as the picks hypoloc reads (issue #403)
+- `e469519e` (2026-12-13) convert: the manual's first paragraph wrapped again after the miniSEED pair (#452)
+- `06550048` (2026-12-13) io, convert: miniSEED records of versions 2 and 3 are read, and gbconvert from=mseed writes them as RSF with epoch1, a gap or an overlap refused by name (closes #452)
+- `61906e74` (2026-12-13) tools: every file a tool reads through a parameter is listed among its inputs, and check_docs fails one that is not (closes #306)
+- `00f66109` (2026-12-13) inmo: a map that turns back past its minimum is inverted around each band, the band zeroed and counted on a second line (closes #440)
+- `0ff29029` (2026-12-13) surface-wave D6: beamsteer writes beamsteer_slowness=propagation, and ftan, eikonal and pickdisp read xcorr_transverse= on a block of one T index (closes #69)
+- `b9824f03` (2026-12-13) specfem2d, specfem3d: a model with unlabelled axes read without axes= is warned about on stderr, naming the order taken (closes #375)
+- `5b6b7eb9` (2026-12-13) flow: numpy's BLAS runs on one thread in every task, OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and VECLIB_MAXIMUM_THREADS set to 1 over the shell's, so a python tool's bytes do not depend on its cpus (the maintainer's ruling on #435, 2026-12-13)
+- `c0f0098a` (2026-12-13) flow: the engine sets OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and VECLIB_MAXIMUM_THREADS to a task's cpus beside OMP_NUM_THREADS, over the shell's, so numpy's BLAS in a python tool is held to them (closes #435)
+- `e6465048` (2026-12-13) check_defaults, check_seam: a tool.toml default is held to the literal the tool computes with (closes #303)
+- `5c130bb7` (2026-12-13) build: a Mac with Homebrew's libomp builds with OpenMP by default, with or without brew on PATH (closes #171)
+- `1865a036` (2026-12-13) tests: tutorial 4 passes in a checkout where it was followed, its tool taken out of the runner's copy first (closes #313)
+- `3f45720e` (2026-12-13) tests: the two overlap checks of test_resources that were still timed wait for their overlap and then hold (closes #445)
+- `58fb5274` (2026-12-13) tests: e20 runs only the scenario that should catch each broken variant, so a slow coverage build no longer times it out (part of #445)
+- `a26b79a2` (2026-12-13) orphans: --remove --yes exits 1 when a removal failed, with and without --json, and its last line counts the failures (closes #436)
+- `172118dc` (2026-12-13) Merge remote-tracking branch 'origin/main' into history-455
+- `49765f53` (2026-12-12) Merge remote-tracking branch 'origin/main' into specfem2d-nan-unread
+- `57ffda49` (2026-12-12) specfem2d: a NaN is refused even where it is not read (closes #461)
+- `fed8e2c4` (2026-12-12) tests, examples: the smooth watchdog's report kept off the smoke suite's stderr; the quarry blast README under 80 columns (#455)
+- `d3dc0768` (2026-12-11) specfem2d: a rebuild removes the DATA/ files of the bridge's own set that the new deck does not write (closes #459)
+- `56722998` (2026-12-11) specfem2d: an infinite check limit is recorded in deck.json as the text "inf", and deck.json is written with allow_nan=False (closes #458)
+- `096c98b7` (2026-12-11) specfem2d: a fractional seismos_every is refused in one sentence naming it, before any file is written (closes #457)
+- `4b173500` (2026-12-11) specfem2d: a whole seismos_every given as a float is written into NTSTEP_BETWEEN_OUTPUT_SEISMOS as an integer (closes #214)
+- `d7a51c23` (2026-12-11) specfem2d: a check limit given as NaN is refused in one sentence naming it, before any file is written (closes #213)
+- `de9f96c6` (2026-12-11) specfem2d: a layer's thickness, and so its element heights, are measured on the mesher's curves, not at the grid's columns (closes #212)
+- `5499ba1d` (2026-12-11) specfem2d: every check before any file is written, so a refused deck writes nothing and a refused rebuild leaves the deck there as it was (closes #211)
+- `371fef0a` (2026-12-11) specfem2d: the warning of the kept rows says the guard would refuse the others, which holds also under resolution=False (the maintainer's review of #209, 2026-12-11)
+- `49950382` (2026-12-11) Merge main into ahmed/specfem2d-pr8-review-fixes: main of 0.1.0 and after under #209
+- `e09c35fd` (2026-12-11) README.md, getting-started: twelve example flows, with quarry_blast (#341)
+- `0726f47b` (2026-12-11) Merge ai-statement (#453) into docs-trim-main: the statement on AI code assistance; HISTORY kept newest first
+- `58b0a0be` (2026-12-11) Merge main into docs-trim-main: the quarry blast example of #341; HISTORY kept newest first
+- `b7c0ea55` (2026-12-11) tests: the scale call and the shared libgb sentence are held to docs/guide/setup-details.md, where the trim moved them; two shell lines wrapped at 80 columns (the maintainer, 2026-12-11)
+- `e06fbea1` (2026-12-11) docs: the user pages trimmed, as proposed in #331, rebuilt on main (the maintainer, 2026-12-11)
+- `a0952666` (2026-12-11) Merge main into ai-statement: the quarry blast example of #341; HISTORY kept newest first
+- `cf86bfc0` (2026-12-11) README.md: the one statement on AI code assistance, its own section after Citing (item 58, the maintainer, 2026-12-11)
+- `3b261563` (2026-12-11) Merge main into example-quarry-blast: the DOI of #451; HISTORY kept newest first
+- `8c3e75a9` (2026-12-11) headers: ferayleigh.py and parity_start_column.py as main has them, which the merge of main had left at the branch's older months
+- `df957bfa` (2026-12-11) Merge main into example-quarry-blast: main's 0.1.0 under the quarry blast example; HISTORY kept newest first
+- `5753dfd5` (2026-12-03) examples: a quarry blast on the WA DNR nodal array, a real record
+- `cbd02ecc` (2026-12-11) README.md, CITATION.cff: the Zenodo DOI, concept 10.5281/zenodo.24960365 and 0.1.0's 10.5281/zenodo.24960366 (#61, the maintainer, 2026-12-11)
 - `79afab02` (2026-12-07) mkdocs.yml: the logo at the left of the manual's banner goes to gabbro.ca, the front door (the maintainer, 2026-12-07)
 - `1de47355` (2026-12-07) docs/index.md: the section "Why it is not Madagascar" removed (the maintainer, 2026-12-07)
 - `9c304bd6` (2026-12-07) main_ruleset: a pull request into main needs one approval by a code owner, and CODEOWNERS names the two owners of the organization (the maintainer, 2026-12-07)

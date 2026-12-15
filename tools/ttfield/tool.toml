@@ -102,6 +102,12 @@ count  = "one"
 format = "float or double"
 doc    = "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named"
 
+[[input]]
+name   = "stations=sta.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the station coordinates, n1 = 3 (x, y, depth in metres, positive down), n2 = stations"
+
 [[example]]
 title   = "A station at the surface of 1000 m/s: one second to the node a kilometre below"
 cmd     = '''

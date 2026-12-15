@@ -425,14 +425,17 @@ def solve_frequency(jf, sh=None):
 
 
 def task_cpus():
-    '''the cpus the task was given: OMP_NUM_THREADS, which the engine
-    sets from its Resources (ADR 0018), else those the process may use.'''
-    try:
-        n = int(os.environ.get('OMP_NUM_THREADS', ''))
-        if n >= 1:
-            return n
-    except ValueError:
-        pass
+    '''the cpus the task was given: GB_CPUS, which the engine sets from
+    its Resources (ADR 0018) while it holds OMP_NUM_THREADS to 1 for
+    the BLAS (issue #435), else OMP_NUM_THREADS, else those the process
+    may use.'''
+    for var in ('GB_CPUS', 'OMP_NUM_THREADS'):
+        try:
+            n = int(os.environ.get(var, ''))
+            if n >= 1:
+                return n
+        except ValueError:
+            pass
     if hasattr(os, 'sched_getaffinity'):
         return max(1, len(os.sched_getaffinity(0)))
     return max(1, os.cpu_count() or 1)
@@ -467,10 +470,11 @@ def run(cur, *, pairs=None, nx=None, ny=None, dx=None, dy=None, ox=None, oy=None
     the weights and the L-curves beside them.
 
     The frequencies are independent. On more than one cpu (the
-    environment's OMP_NUM_THREADS, else the cpus the process may use)
-    they are solved in a pool of that many worker processes, forked
-    from the caller, one at most per frequency; the result does not
-    depend on the count. OMP_NUM_THREADS=1 solves them in the caller.
+    environment's GB_CPUS, which gb run sets to the task's cpus, else
+    OMP_NUM_THREADS, else the cpus the process may use) they are solved
+    in a pool of that many worker processes, forked from the caller,
+    one at most per frequency; the result does not depend on the
+    count. A count of 1 solves them in the caller.
 
     Args:
         cur     (str or Store): the phase-velocity curves from pickdisp: frequency on axis 1 [Hz], pairs on axis 2

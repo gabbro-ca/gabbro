@@ -54,6 +54,7 @@ exclude_docs: |
   specs/chain-tools-v1.md
   specs/source-location-v1.md
   specs/earthquake-location-v1.md
+  specs/phase-picking-v1.md
   specs/ftan-eikonal-v1.md
   specs/crossing-heatmap-v1.md
   specs/panel-ridge-v1.md
@@ -63,6 +64,7 @@ exclude_docs: |
   specs/specfem3d-bridge-v1.md
   specs/sac-v1.md
   specs/specfem2d-bridge-v1.md
+  specs/mseed-v1.md
   theme/overrides/
 
 hooks:
@@ -166,6 +168,7 @@ nav:
     - guide/resources-and-executors.md
     - guide/provenance.md
     - guide/writing-a-tool.md
+    - guide/setup-details.md
   - Tools: tools/index.md
   - Examples: examples/index.md
   - API:

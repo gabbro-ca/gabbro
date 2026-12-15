@@ -6,7 +6,7 @@
 Mute above or below a linear time-offset line.
 
 ```sh
-gbmutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf
+gbmutter t0=... slope=... [tlen=0] [inner=n] [x=offsets.rsf] in.rsf out.rsf
 gbmutter t0=0.1 v0=1500 < gather.rsf > muted.rsf
 ```
 
@@ -28,13 +28,26 @@ When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool
 says so in one line on stderr and runs on it as it is, o2 and d2
 taken for the offsets; put o2= d2= label2=Offset unit2= sets the
-offsets first.
+offsets first, or x= gives them, and then nothing is said.
+
+Offsets that are not a regular spread come from x=, a float or
+double file of one offset per trace, n2 of them in trace order,
+as headermath expr=offset writes them from a header table: they
+replace o2 + j d2, the offset the tool otherwise gives trace j,
+for every gather of the input, and o2 and d2 are then not read.
+The output header is the input's, as without x=; x0= is still an
+offset, the centre of the line. A file that holds other than n2
+offsets is refused, naming both counts, and so is one that holds
+a nan or inf; without x= the tool runs as it did. Changed
+2026-12-14 15:41 MST (issue #285, ruled by the maintainer
+2026-12-06): no file of offsets was taken.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
 | `in.rsf` | one | float or double | a gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `x=offsets.rsf` | one or none | float or double | one offset per trace, n2 of them, in place of o2 and d2 |
 
 ## Parameters
 
@@ -46,6 +59,7 @@ offsets first.
 | `x0=` | float | 0 | the offset the line is centred on, in axis-2 units; the line uses &#124;x - x0&#124; |
 | `tlen=` | float | 0 | linear taper length past the line, in axis-1 units; 0 cuts sharp |
 | `inner=` | bool | false | zero after the line instead of before it |
+| `x=` | string, file in | `-` | a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused |
 
 ## Examples
 

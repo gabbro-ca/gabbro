@@ -6,7 +6,7 @@
 Inverse normal moveout: put the hyperbolas back.
 
 ```sh
-gbinmo v=... flat.rsf out.rsf
+gbinmo v=... [x=offsets.rsf] flat.rsf out.rsf
 gbinmo vel=vrms.rsf < flat.rsf > gather.rsf
 ```
 
@@ -32,11 +32,24 @@ counts the samples zeroed and the offsets that fold, and names
 the zero-offset time the fold reaches at its deepest and the
 offset where it does. An offset whose map never rises again is
 zero throughout and counted whole. A map that rises everywhere
-is inverted as it always was, and nothing is printed. A map that
-turns back once more past its minimum, as a velocity that jumps
-upward at depth can make it at a far offset, has no inverse on
-that branch either and is refused, the offset and the time in
-the message.
+is inverted as it always was, and nothing is printed.
+
+A velocity that jumps upward at depth, as interval velocities or
+picks held constant between knots do, makes the map turn back
+past its minimum at each jump, at the far offsets: the samples
+just before the jump have moveout times that deeper samples
+reach again. Each such band is zeroed in the same way,
+and the map is inverted between the samples kept on either side
+of it, interpolated in moveout time, so no output time reads a
+sample of a band and an event lying flat in one does not come
+out. The samples zeroed are the ones nmo wrote twice, so nmo
+then inmo with such a velocity returns the gather over the whole
+range of moveout times. A second line on stderr counts the
+samples of the bands and the offsets where the map turns back,
+and names the longest band: its length, its zero-offset times
+and its offset. Changed 2026-12-13 21:45 MST (issue #440, ruled
+by the maintainer 2026-12-13): such a map was refused before,
+the offset and the time in the message.
 
 nmo then inmo is close, not bit-exact: both directions
 interpolate. The time axis must start at or after zero. The
@@ -50,7 +63,18 @@ When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool
 says so in one line on stderr and runs on it as it is, o2 and d2
 taken for the offsets; put o2= d2= label2=Offset unit2= sets the
-offsets first.
+offsets first, or x= gives them, and then nothing is said.
+
+Offsets that are not a regular spread come from x=, a float or
+double file of one offset per trace, n2 of them in trace order,
+as headermath expr=offset writes them from a header table: they
+replace o2 + j d2, the offset the tool otherwise gives trace j,
+for every gather of the input, and o2 and d2 are then not read.
+The output header is the input's, as without x=. A file that
+holds other than n2 offsets is refused, naming both counts, and
+so is one that holds a nan or inf; without x= the tool runs as
+it did. Changed 2026-12-14 15:41 MST (issue #285, ruled by the
+maintainer 2026-12-06): no file of offsets was taken.
 
 ## Inputs
 
@@ -58,6 +82,7 @@ offsets first.
 |---|---|---|---|
 | `flat.rsf` | one | float or double | a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named |
 | `vel=vrms.rsf` | one or none | float or double | rms velocity, one trace on the input's exact time axis; or give one v= |
+| `x=offsets.rsf` | one or none | float or double | one offset per trace, n2 of them, in place of o2 and d2 |
 
 ## Parameters
 
@@ -65,6 +90,7 @@ offsets first.
 |---|---|---|---|
 | `v=` | float | none | one rms velocity for the whole gather, in offset units per time unit |
 | `vel=` | string, file in | none | a velocity file: one trace of rms velocity on the input's exact time axis |
+| `x=` | string, file in | `-` | a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused |
 
 ## Examples
 

@@ -77,6 +77,8 @@ double in, double out.
 | input | count | format | meaning |
 |---|---|---|---|
 | `c.rsf` | one | float or double | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `recs=recs.rsf` | one | float or double | station coordinates, n1 = 2 (x, y in metres), n2 = receivers |
+| `ref=ref.rsf` | one | float or double | the reference phase-velocity curve, pickdisp's: n1 = 2 (frequency Hz, velocity m/s), or one axis in Hz |
 
 ## Parameters
 
@@ -84,7 +86,7 @@ double in, double out.
 |---|---|---|---|
 | `recs=` | string, file in | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a double one makes the outputs double, as a double volume does |
 | `ref=` | string, file in | `-` | the reference phase-velocity curve, pickdisp's: float or double, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency, as pickpanel refout= writes it; or one axis with unit1=Hz, a velocity per frequency bin (bin k at o1 + k d1), the curve pickpanel writes, where a bin of zero is outside the curve and is left out and counted on stderr; a point or bin whose frequency or velocity is not finite is left out and counted on stderr too; one axis with another unit or none is refused, since it cannot be told from pairs written in a row; a double one making the outputs double; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
-| `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused |
+| `block=` | string | `-` | the block measured, by name from xcorr_blocks= or by index; when it is not given, ZZ where the list names it, the only block of a volume of one block (xcorr names the block of one component self), or block 0 where the volume has no list; a volume of several blocks, none of them ZZ, needs block= and is refused with the values to give; a volume whose xcorr_blocks= holds another count of names than it has blocks, as a window of axis 4 leaves, is refused; a block of one T index (RT, TR, ZT, TZ, TP, PT) turns sign with T and is read with T clockwise from R, as xcorr records it in xcorr_transverse=: a volume that says counterclockwise has the block negated as it is read, and one with another value or without the key is read as clockwise; each but clockwise says so in one line on stderr (surface-wave D6) |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
 | `nf=` | int | 30 | centre frequencies, evenly spaced from fmin= to fmax= |

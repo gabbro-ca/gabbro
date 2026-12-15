@@ -47,8 +47,9 @@ from .graph import ActionError, Flow, FlowError, in_environment, normpath
 from .lock import LockHeld, RunLock
 ## the dispatcher is the engine's (issue #241) and is named here too,
 ## so `from gabbro.flow.cli import DispatchExecutor` keeps working
-from .proc import (DRIVER_CPUS, DispatchExecutor, ProcError, local_budget,
-                   node_cpus, output_files, remove_output_path, resolve)
+from .proc import (DRIVER_CPUS, DispatchExecutor, ProcError, command,
+                   local_budget, node_cpus, output_files,
+                   remove_output_path, resolve)
 
 ## what a task key is allowed to notice by default: nothing. a flow
 ## file can append to f.allowlist inside build(). PLAN sect. 6.4.
@@ -240,16 +241,26 @@ def cmd_plan(flow, args):
         n = sum(1 for _, need, _ in plan if need)
         print(f'{n} of {len(plan)} task(s) would run')
         return 0
+    n = _listing(plan)
+    print(f'{n} of {len(plan)} task(s) would run')
+    return 0
+
+
+def _listing(plan, flow=None):
+    '''the lines of gb plan, one per task, and with a flow the command
+    of each task that would run under its line (gb run --dry-run,
+    issue #246); the count of those that would run.'''
     w = max((len(t.name) for t, _, _ in plan), default=0)
     n = 0
     for t, need, reason in plan:
         if need:
             n += 1
             print(f'run   {t.name:{w}}  {reason}')
+            if flow is not None:
+                print(f'{"":{w + 8}}{command(flow, t)}')
         else:
             print(f'ok    {t.name}')
-    print(f'{n} of {len(plan)} task(s) would run')
-    return 0
+    return n
 
 
 def cmd_why(flow, args):
@@ -275,7 +286,83 @@ def _locked(flow, verb, fn, args):
 
 
 def cmd_run(flow, args):
+    '''gb run: every task, or the targets named and what they read,
+    brought up to date; with --force the targets named, or every
+    task, run again where they are up to date; with --dry-run gb
+    plan's listing with each command, and nothing run (issue #246).
+    the targets are named as gb repro names them.'''
+    wants = list(args.names) + list(args.targets or [])
+    ## a value is never given on the command line (ruled 2026-12-13,
+    ## issue #246): a word holding = that names nothing is one
+    for want in wants:
+        if ('=' in want and want not in flow.by_name
+                and normpath(want) not in flow.by_out):
+            print(f'error: {want} names no task or output, and gb run '
+                  f'takes no value on its command line: read it in flow.py '
+                  f'from a JSON file or an environment variable, as '
+                  f'docs/guide/rebuild-model.md shows under "A value from '
+                  f'a file or the environment"', file=sys.stderr)
+            return 2
+    try:
+        named = repro._chosen(flow, wants)
+    except repro.Refusal as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    if wants:
+        flow.only = repro._upstream(flow, named)
+    if args.force:
+        flow.forced = set(named)
+    if args.dry_run:
+        ## as gb plan, which writes nothing and takes no lock
+        flow.check_inputs()
+        plan = flow.plan(verify=args.verify)
+        flow.check_lost(plan)
+        try:
+            n = _listing(plan, flow)
+        except ProcError as exc:
+            ## a tool with no binary: the sentence the run would stop with
+            print(f'error: {exc}', file=sys.stderr)
+            return 1
+        print(f'{n} of {len(plan)} task(s) would run{_rest(flow)}')
+        return 0
     return _locked(flow, 'run', _run, args)
+
+
+def _rest(flow):
+    '''the end of a run's last line under targets: the tasks they do
+    not need, which the run did not look at.'''
+    if flow.only is None:
+        return ''
+    return f', {len(flow.tasks) - len(flow.only)} not needed by the targets'
+
+
+def _looked_at(flow):
+    '''the count of the tasks a run looked at: every task, or the
+    targets and what they read.'''
+    return len(flow.tasks if flow.only is None else flow.only)
+
+
+class _Saying:
+    '''gb run --verbose (issue #246): the executor of the run, with
+    each task's command printed on stdout as the task starts, a whole
+    line at a time, since the tasks of a pool start side by side. the
+    budgets the engine reads of an executor are the wrapped one's.'''
+
+    def __init__(self, flow, inner):
+        self.flow  = flow
+        self.inner = inner
+        self.width = max((len(t.name) for t in flow._toposort()), default=0)
+        self.lock  = threading.Lock()
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def run(self, task, **kw):
+        line = f'run   {task.name:{self.width}}  {command(self.flow, task)}\n'
+        with self.lock:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+        return self.inner.run(task, **kw)
 
 
 def _run(flow, args):
@@ -293,14 +380,15 @@ def _run(flow, args):
         print(f'local pool: {jobs} cpus ({node_cpus()} usable here, '
               f'less {DRIVER_CPUS} for the driver); --jobs N overrides',
               flush=True)
+    ex = DispatchExecutor(flow, jobs=jobs, gpus=args.gpus)
     try:
         done = flow.run(verify=args.verify,
-                        executor=DispatchExecutor(flow, jobs=jobs,
-                                                  gpus=args.gpus))
+                        executor=_Saying(flow, ex) if args.verbose else ex)
     except (FlowError, ProcError, ActionError) as exc:
         _say_failed(flow, exc)
         return 1
-    print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
+    print(f'{done} task(s) ran, {_looked_at(flow) - done} up to date'
+          f'{_rest(flow)}')
     return 0
 
 
@@ -327,7 +415,9 @@ def _run_srun(flow, args):
     from .slurm import SlurmError, SrunExecutor
     try:
         ex   = SrunExecutor(flow, args.file, jobs=args.jobs)
-        done = flow.run(verify=args.verify, executor=ex, jobs=ex.jobs)
+        done = flow.run(verify=args.verify,
+                        executor=_Saying(flow, ex) if args.verbose else ex,
+                        jobs=ex.jobs)
     except SlurmError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
@@ -336,7 +426,7 @@ def _run_srun(flow, args):
         return 1
     print(f'{done} task(s) ran as srun steps of job '
           f'{os.environ.get("SLURM_JOB_ID")}, '
-          f'{len(flow.tasks) - done} up to date')
+          f'{_looked_at(flow) - done} up to date{_rest(flow)}')
     return 0
 
 
@@ -349,6 +439,11 @@ def _run_slurm(flow, args):
     if args.gpus is not None:
         print('error: --gpus belongs to the local pool; the cluster '
               'allocates cards from Resources.gpus', file=sys.stderr)
+        return 2
+    if args.verbose:
+        print('error: --verbose prints each command as its task starts, '
+              'and under sbatch the tasks start in their jobs; gb run '
+              '--dry-run prints the commands', file=sys.stderr)
         return 2
     from .slurm import SlurmArrayExecutor, SlurmError
     ## a job that completed while its output is not visible here yet
@@ -373,7 +468,9 @@ def _run_slurm(flow, args):
               + ' '.join(f'{t}={j}' for t, j in sorted(ex.live.items())))
     if not ids:
         print('nothing new to submit' if ex.live
-              else 'nothing to submit; everything is up to date')
+              else 'nothing to submit; everything is up to date'
+              if flow.only is None
+              else 'nothing to submit; the targets are up to date')
         return 0
     print(f'submitted {len(ids)} job(s): '
           + ' '.join(f'{t}={j}' for t, j in ids.items()))
@@ -772,6 +869,11 @@ def cmd_orphans(args):
     written when the removal is done. --json alone is the listing it
     was, with no action.
 
+    a removal under --yes that fails (issue #436) is said on stderr
+    and counted in the last line, and the other binaries still go;
+    the exit is then 1, with --json or without, and 0 when every one
+    went.
+
     --headers DIR asks the reverse question (issue #305): the split
     headers under DIR whose binary is missing, as a scratch purge
     leaves them. it needs no GB_DATAPATH, ignores packed files, and
@@ -871,6 +973,10 @@ def cmd_orphans(args):
     for b, n in doomed:
         try:
             b.unlink()
+        except FileNotFoundError:
+            ## gone since the scan (a second gb orphans, a gb clean):
+            ## what was asked is so, and it counts as removed
+            pass
         except OSError as exc:
             print(f'cannot remove {b}: {exc}', file=sys.stderr)
             done[b] = 'failed'
@@ -879,10 +985,11 @@ def cmd_orphans(args):
         gone += 1
         done[b] = 'removed'
         line(f'{"removed":10s} {datapath.human(n):>8s}  {b}')
-    note(f'removed {gone} stale binaries')
+    note(f'removed {gone} stale binaries'
+         + (f'; {len(why)} could not be removed' if why else ''))
     if args.json:
         print(json.dumps(_records(rows, done, why), indent=1))
-    return 0
+    return 1 if why else 0
 
 
 def _mute(*args):
@@ -1022,7 +1129,8 @@ def _main(argv):
     p.add_argument('target', help='a task name or an output path')
     p.set_defaults(fn=cmd_why)
 
-    p = sub.add_parser('run', help='bring every target up to date')
+    p = sub.add_parser('run', help='bring every target, or the ones '
+                                   'named, up to date')
     common(p)
     p.add_argument('--jobs', type=int, default=None, metavar='N',
                    help='a budget of N cpus; a task takes its '
@@ -1043,6 +1151,26 @@ def _main(argv):
     p.add_argument('--throttle', type=int, default=None, metavar='K',
                    help='slurm only: at most K array elements '
                         'running at once (--array=0-N%%K)')
+    p.add_argument('names', nargs='*', metavar='T',
+                   help='task names or output paths, brought up to date '
+                        'with everything upstream of them and nothing '
+                        'else, before, between or after the options '
+                        '(default: every task)')
+    p.add_argument('--targets', nargs='+', metavar='T',
+                   help='the same as naming them after the verb, as gb '
+                        'clean and gb cancel take them')
+    p.add_argument('--force', action='store_true',
+                   help='run the targets named, or every task, again '
+                        'where they are up to date, as gb clean --targets '
+                        'and then gb run would; what they read runs only '
+                        'if it is out of date')
+    p.add_argument('--dry-run', action='store_true',
+                   help='run nothing: say what would run and why, as gb '
+                        'plan does, with the command of each task under '
+                        'its line')
+    p.add_argument('--verbose', action='store_true',
+                   help='print the command of each task as it starts '
+                        '(local and srun)')
     p.set_defaults(fn=cmd_run)
 
     p = sub.add_parser('status', help='what the queue and the cache say '
@@ -1107,7 +1235,8 @@ def _main(argv):
                         'names is kept')
     p.add_argument('--yes', action='store_true',
                    help='with --remove: delete what it lists, and only '
-                        'that')
+                        'that; exits 1 if one of them could not be '
+                        'removed, 0 otherwise')
     p.add_argument('--read', action='append', default=[], metavar='DIR',
                    help='with --remove: read the headers under DIR as '
                         'well, such as a moved project the current '
@@ -1143,10 +1272,21 @@ def _main(argv):
                    help='one record per target on stdout')
     p.add_argument('targets', nargs='*', metavar='T',
                    help='task names or output paths, rerun with '
-                        'everything upstream of them (default: every task)')
+                        'everything upstream of them, before, between or '
+                        'after the options (default: every task)')
     p.set_defaults(fn=cmd_repro)
 
     args, extra = ap.parse_known_args(argv)
+    ## the targets of gb run and gb repro may stand between their
+    ## options (gb run a --jobs 1 b): argparse ends the list at the
+    ## first option and leaves the words after it over, which are
+    ## targets when no option is among them (decided 2026-12-13, issue
+    ## #246; gb repro from issue #489)
+    dest = {'run': 'names', 'repro': 'targets'}.get(args.verb)
+    if (dest and extra
+            and not any(e.startswith('-') for e in extra)):
+        setattr(args, dest, getattr(args, dest) + extra)
+        extra = []
     if extra:
         _unknown(ap, sub.choices[args.verb], extra)
     if args.verb == 'repro':

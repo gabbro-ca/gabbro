@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-03 22:42 MST
+Updated 2026-12-13 23:34 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -8,14 +8,15 @@ and writers and the plots, not the tools. The tools, `gb` and a
 and install with `make install`, and a flow, which runs them, finds
 them on `PATH`. The two are installed apart, so take both from one
 release: a flow says so on stderr when the tools' version is not the
-package's. A conda-forge package follows the first PyPI release.
+package's.
 
 ## What it needs
 
 | for | needs |
 |---|---|
 | the tools and `gb` | a C99 compiler and `make` |
-| flows and the Python package | Python 3.11 or newer, and NumPy |
+| the flow verbs (`gb plan`, `gb run`, ...) | any `python3` |
+| the Python package | Python 3.11 or newer, and NumPy |
 | figures | matplotlib (the `plot` extra) |
 | the chunked store | zarr 3 (the `zarr` extra) |
 
@@ -47,31 +48,50 @@ With no build type given, a Makefile or Ninja build takes
 `RelWithDebInfo` and says so; that is the optimisation `make` builds
 with (`-O2 -g`).
 
+A packager's CMake build has a few more switches; the defaults suit a
+build from a checkout.
+
+| option | default | what it does |
+|---|---|---|
+| `GB_WERROR` | `OFF` | a warning stops the build; ci builds with `ON` |
+| `GB_INSTALL_STATIC` | `OFF` | the install places `lib/libgb.a` beside the shared libgb |
+| `GB_INSTALL_PYTHON` | `ON` | the install places the python package in `lib/gabbro/python`, where `gb` finds it; `OFF` when the package is installed apart (pip, conda), which `gb` then runs |
+| `GB_BUILD_CC` | `$CC_FOR_BUILD`, else `cc` | a cross build only: the build machine's compiler for `gb_toolhash`, which writes the tools' build hashes while the build runs |
+
+Changed 2026-12-13 23:34 MST (issue #472, decided on the maintainer's
+rules 2026-12-13): `GB_WERROR` is off by default, so a compiler newer
+than ci's that warns somewhere new does not stop a packager's build;
+ci passes `-DGB_WERROR=ON`, as it passes `WERROR=1` to `make`. A cross
+build (`CMAKE_CROSSCOMPILING`, with no emulator) needs nothing more:
+its table of build hashes is the one a native build of the same
+configuration writes.
+
 The tools that work in parallel (`bandpass`, `fft1`, `psd` and
 others) use OpenMP when the compiler has it, and one thread when it
-does not. Apple's clang does not, so a Mac builds on one thread unless
-it is asked for more, with Homebrew's libomp:
+does not. Apple's clang has it only with Homebrew's libomp, which
+`make` and CMake then find on their own:
 
 ```sh
 brew install libomp               # a Mac only
-make clean && make OPENMP=y       # OPENMP=y on every later make too
-# the same, with CMake
-cmake -S . -B build -DOpenMP_ROOT="$(brew --prefix libomp)"
+make clean && make                # clean first if this tree was built before
 ```
 
-Each build says in one line which it is, `openmp: on` or `openmp: off`,
-and on a Mac that has libomp how to ask for it. The bytes written are
-the same at any thread count, and `OMP_NUM_THREADS` sets the count.
-`make OPENMP=n` builds without it anywhere. It is not the default on a
-Mac: with 14 threads on a busy machine, the reference suite's check of
-`bandpass`'s peak memory failed in 2 runs of 20.
+Each build says in one line which it is, `openmp: on` or `openmp: off`.
+On a Mac the build looks for libomp where `brew --prefix libomp` says,
+then in `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`;
+`make LIBOMP=<dir>` or `cmake -DOpenMP_ROOT=<dir>` names another place.
+The bytes written are the same at any thread count, and
+`OMP_NUM_THREADS` sets the count. `make OPENMP=n` builds without
+OpenMP anywhere, as does `-DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=ON` for
+CMake. A build tree is one or the other, so `make clean` comes before
+a change; and a `gb` built with libomp needs it to run: after
+`brew uninstall libomp`, build again from clean.
 
 ## The Python package
 
 Python 3.11 or newer, in a virtual environment of its own. This is
-the block [Getting started](getting-started.md) maintains; `.[plot]`
-is enough to run and draw, `.[test,zarr,plot]` is what `make check`
-needs:
+the block of [Getting started](getting-started.md#build); `.[plot]`
+is enough to run and draw:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
@@ -113,7 +133,7 @@ the sums of all three.
 
 ## Where the binaries go
 
-Set this once, to a directory of your own on scratch that holds
+Set this once, to a directory of our own on scratch that holds
 nothing else:
 
 ```sh
@@ -122,8 +142,8 @@ export GB_DATAPATH=/scratch/$USER/gabbro
 ```
 
 The tools make the directory the first time they write to it.
-[Getting started](getting-started.md) says why, and what to do when
-a binary goes missing.
+[Where binaries go](guide/setup-details.md#where-binaries-go) says
+which files use it, and what to do when a binary goes missing.
 
 ## Install it for every shell
 
@@ -133,11 +153,12 @@ make install PREFIX=$HOME/.local
 
 This places `gb` and its links in `$PREFIX/bin`, with the Python
 package where `gb` finds it on its own, the bash completion, and the
-C headers and library for a program of your own. `PATH` is then the
+C headers and library for a program of our own. `PATH` is then the
 whole environment. An install over an older one takes away the links
 of tools removed since, and `make uninstall PREFIX=$HOME/.local`
-takes out what the install placed and nothing else
-([getting started](getting-started.md) lists it).
+takes out what the install placed and nothing else;
+[the setup in detail](guide/setup-details.md#installing-for-every-shell)
+lists the rest, the modulefile among it.
 
 ## The passive-seismic tools
 

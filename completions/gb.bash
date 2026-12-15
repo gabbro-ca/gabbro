@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -27,7 +27,7 @@ _gb_params() {
     beamsteer) echo "recs= pmax= np= fmin= fmax= ref= stack=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
-    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= chunk=" ;;
+    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= chunk= channel= fill=" ;;
     convolve) echo "" ;;
     correlate) echo "maxlag=" ;;
     cp) echo "" ;;
@@ -57,14 +57,14 @@ _gb_params() {
     histogram) echo "n1= min= max=" ;;
     hypoloc) echo "ttp= tts= vpvs= ground= hypo= zstarts= catalog= tol= maxiter= steptol= rwfrom= biweight= madfloor= below= maxstep= h= air= residout= boot=" ;;
     in) echo "json=" ;;
-    inmo) echo "v= vel=" ;;
+    inmo) echo "v= vel= x=" ;;
     interleave) echo "axis=" ;;
     jointvs) echo "start= cells= th= thdeep= ndeep= hang= zbottom= zsurf= kappa0= alphak= alphaknop= alphav= startrule= arraypall= ksmooth= rnb= lapnorm= betas= betalat= betaver= ladder= disctol= flat= warm= desc= budget= companion= compdiv= fewin= fegrow= felo= fehi= ne= refrpm= misssig= maskfail= halffloor= mindisp= fdvs= fdk= vmin= vmax= kmin= kmax= stepcap= nhalf= nlm= niter= tolstep= tolcost= tolrms= finaljac= cgtol= cgmaxit= pcfloor= nprobe= hutmaxit= seed= sensanom= garda= gardb= dc= quiet= kappaout= sdout= sdkout= sdbjout= sensout= senskout= topout= predout= compout= ladderout= ckpt= polish= init= initk= funcs= funcout= vpfix= kfloor=" ;;
     mask) echo "min= max=" ;;
     math) echo "result= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
     membrane) echo "recs= srcs= ppw= hmax= margin= xc= yc= half= pmlwl= pmlmin= rpml= leaf= chunk= nproc=" ;;
-    mutter) echo "t0= slope= v0= x0= tlen= inner=" ;;
-    nmo) echo "v= vel= str=" ;;
+    mutter) echo "t0= slope= v0= x0= tlen= inner= x=" ;;
+    nmo) echo "v= vel= str= x=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
     noisecorr) echo "srcs= seed= pow1= pow2= f1= f2= nstack= seedph= ntaper= maxlag= dt= chunk=" ;;
     noisesrc) echo "x0= y0= r1= r2= nsrc= seeds= seedpos= xloc= yloc=" ;;
@@ -74,6 +74,7 @@ _gb_params() {
     pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= minlam= minlam2= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= kernel= tier= xstep= nstep= maxiter= minpicks= block= qout= qfloor= repick= tierout= pairout= zcout=" ;;
     pickheatmap) echo "pairs= curves= ref= recs= fmin= fmax= nf= cmin= cmax= nc= fwidth= cheight= vmin= vmax= priorup= priordn= hwup= hwdn= slopetol= refwt= reflo= refhi= p95wt= niter= pick= ireal= seed= spacing= kernel= pairout= qout= refout=" ;;
     pickpanel) echo "f0= corr= qmin= nfac= vmin= vmax= qout= refout= method= lam= dlmax= ngap= gpen= bias= bfac= bmin= cfac= prom= edge= hwmax= ridge= hwout= gapout=" ;;
+    pickphase) echo "trig= method= before= after= unc= eventsout=" ;;
     psd) echo "taper=" ;;
     put) echo "" ;;
     pwd) echo "p= dip=" ;;
@@ -88,19 +89,20 @@ _gb_params() {
     rotate) echo "rot1= rot2= rot3= rot4= rot5= rot6= rot7= rot8= rot9=" ;;
     scale) echo "dscale= rscale= axis=" ;;
     segment) echo "len= hop=" ;;
-    slant) echo "p0= dp= np= inv= x0= dx= nx=" ;;
+    slant) echo "p0= dp= np= inv= x0= dx= nx= x=" ;;
     smooth) echo "rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9= repeat= mem=" ;;
     sort) echo "order= absolute=" ;;
     spike) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9= nsp= mag= k1= k2= k3= k4= k5= k6= k7= k8= k9=" ;;
     spray) echo "axis= n= d= o= label= unit=" ;;
     srclocate) echo "recs= dx= dy= margin= vmin= vmax= nv= amin= smin= nsub= seed= sign= refx= refy= vout= bestout=" ;;
     stack) echo "axis= op= count=" ;;
+    stalta) echo "sta= lta= on= off= coin= win= trigout= ratioout=" ;;
     stretch) echo "rule= power= n1= inv=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;
     transp) echo "plane= mem=" ;;
     ttfield) echo "stations= air= r0= fine= boxh= boxup= boxdown= r0f= frac= order= step= mem=" ;;
-    velan) echo "v0= dv= nv= rect=" ;;
+    velan) echo "v0= dv= nv= rect= x=" ;;
     velbody) echo "op= x0= y0= rad= r1= r2= fac= amin= amax= coord= col=" ;;
     volgrid) echo "top= dem= x0= y0= dx= nx= ny= ztop= zbot= dz= rbf= sig= maskr= demsig= rawrbf= hang= log= fillout= surfout=" ;;
     vsgate) echo "ref= top= reftop= sens= floor= at= tol=" ;;
@@ -117,7 +119,7 @@ _gb_choices() {
     add:mode) echo "mode=add mode=mul mode=div" ;;
     attr:want) echo "want=rms want=mean want=norm want=variance want=stddev want=min want=max want=nonzero want=total" ;;
     backproject:sign) echo "sign=1 sign=-1 sign=both" ;;
-    convert:from) echo "from=rsf from=segy from=su from=zarr" ;;
+    convert:from) echo "from=rsf from=segy from=su from=zarr from=mseed" ;;
     convert:to) echo "to=rsf to=segy to=su to=zarr" ;;
     convert:endian) echo "endian=big endian=little" ;;
     dd:type) echo "type=float type=complex type=int type=uchar type=double type=short" ;;
@@ -143,6 +145,7 @@ _gb_choices() {
     pickheatmap:spacing) echo "spacing=program spacing=zeros" ;;
     pickheatmap:kernel) echo "kernel=j0 kernel=dj1 kernel=j1" ;;
     pickpanel:method) echo "method=guided method=ridge" ;;
+    pickphase:method) echo "method=aic" ;;
     psd:taper) echo "taper=hann taper=none" ;;
     rayleigh:kind) echo "kind=phase kind=group kind=ellipticity kind=hvpeak" ;;
     rayleigh:solver) echo "solver=kernel solver=fe" ;;
@@ -244,6 +247,7 @@ complete -o nospace -o filenames -F _gb_complete gbpairasym
 complete -o nospace -o filenames -F _gb_complete gbpickdisp
 complete -o nospace -o filenames -F _gb_complete gbpickheatmap
 complete -o nospace -o filenames -F _gb_complete gbpickpanel
+complete -o nospace -o filenames -F _gb_complete gbpickphase
 complete -o nospace -o filenames -F _gb_complete gbpsd
 complete -o nospace -o filenames -F _gb_complete gbput
 complete -o nospace -o filenames -F _gb_complete gbpwd
@@ -265,6 +269,7 @@ complete -o nospace -o filenames -F _gb_complete gbspike
 complete -o nospace -o filenames -F _gb_complete gbspray
 complete -o nospace -o filenames -F _gb_complete gbsrclocate
 complete -o nospace -o filenames -F _gb_complete gbstack
+complete -o nospace -o filenames -F _gb_complete gbstalta
 complete -o nospace -o filenames -F _gb_complete gbstretch
 complete -o nospace -o filenames -F _gb_complete gbtaper
 complete -o nospace -o filenames -F _gb_complete gbthreshold

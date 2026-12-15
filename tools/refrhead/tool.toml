@@ -97,6 +97,30 @@ count  = "one"
 format = "float or double"
 doc    = "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named"
 
+[[input]]
+name   = "fold=fold.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "pairs per offset bin, n1 = offsets; without it every bin is kept"
+
+[[input]]
+name   = "column=col.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the overburden for the depth, n1 = 2 (thickness m, velocity m/s), n2 = layers"
+
+[[input]]
+name   = "split=halves.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "two gathers of independent halves of the virtual sources on axis 3, the gather's axes below"
+
+[[input]]
+name   = "splitfold=hf.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the folds of split=, n1 = offsets, n2 = 2"
+
 [[example]]
 title   = "A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid"
 cmd     = '''

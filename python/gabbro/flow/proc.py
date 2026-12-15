@@ -59,6 +59,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -116,6 +117,18 @@ COPY_BUF    = 1 << 20   # [bytes] the copy loop's read buffer
 DRIVER_CPUS = 2         # cores the local budget leaves the driver
 CGROUP_ROOT = '/sys/fs/cgroup'
 PROC_CGROUP = '/proc/self/cgroup'
+
+## the variables a BLAS reads its thread count from ahead of
+## OMP_NUM_THREADS (OpenBLAS's, MKL's) or in its place (Accelerate's,
+## which numpy's wheels for an Apple-silicon Mac are built on). every
+## task gets 1 in each, so the bytes of a python tool's dense algebra
+## do not depend on its cpus (issue #435, ruled 2026-12-13). an
+## OpenBLAS built on OpenMP reads OMP_NUM_THREADS alone, so a
+## python-backed tool's process gets PY_THREADS over the task's count
+## as well, and sizes its own pool from GB_CPUS (decided 2026-12-13).
+BLAS_VARS  = ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+              'VECLIB_MAXIMUM_THREADS')
+PY_THREADS = {'OMP_NUM_THREADS': '1'}
 
 
 class ProcError(RuntimeError):
@@ -488,6 +501,31 @@ def shown(argv):
     return ' '.join('<boot>' if a == PY_BOOT else str(a) for a in argv)
 
 
+def command(flow, task):
+    '''
+    The command a task runs, as a shell takes it (issue #246).
+
+    Args:
+        flow (Flow): the flow the task is in
+        task (Task): one of its tasks
+
+    Returns:
+        str: for a tool's task, its command line: each tool by its
+        binary, a python-backed one by the shim the engine starts it
+        without, the stages of a pipeline joined by | and the last
+        one's stdout sent to the output by >, every word quoted where
+        a shell would split it, so that typed in the flow's directory
+        it writes what the task writes; for a python action, which
+        runs inside gb run, its name.
+    '''
+    if task.action is not None and not task.pipeline:
+        name = keys._name(task.action)
+        if name.startswith('gb_flowfile.'):
+            name = name[len('gb_flowfile.'):]
+        return f'python action {name}'
+    return ProcExecutor(flow).command(task)
+
+
 def resolve(tool):
     '''find_tool plus describe: the resolver the cli hands the engine
     so a pipeline may name any built tool without registration.'''
@@ -540,19 +578,25 @@ class ProcExecutor:
         self.env  = {**os.environ, **(env or {})}
 
     def _env_for(self, task, gpus=None, cpus=None):
-        '''the task environment: OMP_NUM_THREADS is the task's
-        Resources.cpus, so a task's cpus declaration is what its
-        tools use whatever the shell had, and the pool's gpu lease
-        is CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share
-        a card by accident. neither enters the task key: they move
-        work, they cannot change bytes (the same exclusion as
-        GB_DATAPATH; ADR 0018). a task that takes all of the budget
-        (cpus=0) is told the budget at admission; run without a
-        pool (an sbatch job on an exclusive node) it takes the node.'''
+        '''the task environment: OMP_NUM_THREADS and GB_CPUS are the
+        task's Resources.cpus, so a task's cpus declaration is what
+        its tools use whatever the shell had (a python-backed tool
+        takes OMP_NUM_THREADS=1 over it in _head, and its pool reads
+        GB_CPUS); each of BLAS_VARS is 1, so numpy's BLAS in a python
+        tool runs on one thread at any cpus; and the pool's gpu lease
+        is CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share a
+        card by accident. none enters the task key (the same
+        exclusion as GB_DATAPATH; ADR 0018): they move work, and the
+        threaded tools write the same bytes at any count. a task that
+        takes all of the budget (cpus=0) is told the budget at
+        admission; run without a pool (an sbatch job on an exclusive
+        node) it takes the node.'''
         res = self.flow.resources_of(task)
         if cpus is None:
             cpus = node_cpus() if res.takes_all else res.cpus
-        env = {**self.env, 'OMP_NUM_THREADS': str(max(1, int(cpus)))}
+        cpus = str(max(1, int(cpus)))
+        env  = {**self.env, **dict.fromkeys(BLAS_VARS, '1'),
+                'OMP_NUM_THREADS': cpus, 'GB_CPUS': cpus}
         if gpus:
             env['CUDA_VISIBLE_DEVICES'] = ','.join(gpus)
         return env
@@ -575,10 +619,13 @@ class ProcExecutor:
     def _head(self, task, tool, info, params):
         '''what starts a tool, and what its environment gains: the
         binary and nothing, or for a python-backed tool its module
-        and what the shim would have set (seam_start). the shim also
-        refused a name the registry does not hold before it started
-        python; with no shim in the way the engine refuses it here,
-        for a tool that declares its parameters.'''
+        and what the shim would have set (seam_start), with
+        PY_THREADS over the task's count: its BLAS on one thread
+        whatever library numpy is built on, its pool sized from
+        GB_CPUS (issue #435). the shim also refused a name the
+        registry does not hold before it started python; with no
+        shim in the way the engine refuses it here, for a tool that
+        declares its parameters.'''
         seam = seam_start(tool, info, self.env)
         if seam is None:
             return [info.binary], {}
@@ -590,7 +637,8 @@ class ProcExecutor:
                     self._discard(task.output)
                     raise ProcError(f'task {task.name}: {tool} has no '
                                     f'option named {k!r}')
-        return seam
+        head, add = seam
+        return head, {**add, **PY_THREADS}
 
     def argv(self, task):
         return self._start(task)[0]
@@ -614,8 +662,19 @@ class ProcExecutor:
                          f'the default executor (f.run() with no executor) '
                          f'or with gabbro.flow.DispatchExecutor')
 
-    def _start(self, task):
-        '''(argv, env additions) of a plain task.'''
+    def command(self, task):
+        '''the command line of a tool's task as a shell takes it
+        (proc.command says the form).'''
+        if not task.pipeline:
+            return shlex.join(map(str, self._start(task, shim=True)[0]))
+        argvs, _ = self._stages(task, shim=True)
+        return (' | '.join(shlex.join(map(str, a)) for a in argvs)
+                + ' > ' + shlex.quote(str(task.output)))
+
+    def _start(self, task, shim=False):
+        '''(argv, env additions) of a plain task; with shim, the tool
+        started by its binary, whatever runs behind it, and nothing
+        added (command).'''
         info = self.flow.tools.get(task.tool)
         if info is None or info.binary is None:
             if task.action is not None:
@@ -623,7 +682,8 @@ class ProcExecutor:
             raise self._unregistered(task, task.tool)
         ## the same rendering the key saw: text, bools as y/n.
         rendered = keys.cli_params(task.params)
-        head, add = self._head(task, task.tool, info, rendered)
+        head, add = (([info.binary], {}) if shim
+                     else self._head(task, task.tool, info, rendered))
         ## a tool whose positionals are all inputs would read the
         ## output as one more (issue #416): it is named output= instead
         out = ([f'output={task.output}'] if info.named_output
@@ -707,6 +767,31 @@ class ProcExecutor:
         return not any(isinstance(v, str) and os.path.normpath(v) == out
                        for _, ps in task.pipeline for v in ps.values())
 
+    def _stages(self, task, shim=False):
+        '''the argv and the environment additions of each stage of a
+        pipeline task (_run_pipe says what each one gets); with shim,
+        each tool started by its binary and nothing added (command).'''
+        argvs = []
+        adds  = []
+        for i, (tool, params) in enumerate(task.pipeline):
+            info = self.flow.tools.get(tool)
+            if info is None or info.binary is None:
+                raise self._unregistered(task, tool)
+            head, add = (([info.binary], {}) if shim
+                         else self._head(task, tool, info, params))
+            adds.append(add)
+            argv = (head +
+                    [f'{k}={v}' for k, v in sorted(params.items())])
+            if i == 0:
+                named = {}
+                for _, ps in task.pipeline:
+                    named.update(ps)
+                argv += self.positionals(task.inputs, named)
+            if i == len(task.pipeline) - 1:
+                argv += self._pack_arg(task, info)
+            argvs.append(argv)
+        return argvs, adds
+
     @staticmethod
     def _abort(procs, errfs):
         '''kill what is running, reap it, drop the stderr spools.'''
@@ -729,25 +814,7 @@ class ProcExecutor:
         redirect. any stage failing discards
         the output, because a partial file with a healthy header would
         be recorded as this key's result.'''
-        argvs = []
-        adds  = []
-        for i, (tool, params) in enumerate(task.pipeline):
-            info = self.flow.tools.get(tool)
-            if info is None or info.binary is None:
-                raise self._unregistered(task, tool)
-            head, add = self._head(task, tool, info, params)
-            adds.append(add)
-            argv = (head +
-                    [f'{k}={v}' for k, v in sorted(params.items())])
-            if i == 0:
-                named = {}
-                for _, ps in task.pipeline:
-                    named.update(ps)
-                argv += self.positionals(task.inputs, named)
-            if i == len(task.pipeline) - 1:
-                argv += self._pack_arg(task, info)
-            argvs.append(argv)
-
+        argvs, adds = self._stages(task)
         stream = self.streams(task)
         procs  = []
         errfs  = []

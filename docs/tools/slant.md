@@ -6,7 +6,7 @@
 Slant stack to the tau-p domain, and its adjoint back.
 
 ```sh
-gbslant p0=... dp=... np=... gather.rsf taup.rsf
+gbslant p0=... dp=... np=... [x=offsets.rsf] gather.rsf taup.rsf
 gbslant inv=y < taup.rsf > gather.rsf
 ```
 
@@ -29,19 +29,44 @@ approximate inverse is wanted). The forward records the offset
 axis it replaced as slant_ keys and inv=y restores it as typed,
 or takes x0=/dx=/nx= when the keys are absent; a contradiction is
 refused. The whole input is held in memory, and the output
-beside it. Float data only; run dd first for anything else.
+beside it. Float or double data, and the output keeps the
+input's type: a double input is held and its lines summed in
+double, the forward and inv=y alike, where a float one sums them
+into float traces, as it always has. Run dd first for anything
+else.
 
 When axis 2 of the forward's input is still the trace number of a
 SEG-Y or SU read (label2="Trace" and no unit2, as convert leaves
 it), the tool says so in one line on stderr and runs on it as it
 is, o2 and d2 taken for the offsets; put o2= d2= label2=Offset
-unit2= sets the offsets first.
+unit2= sets the offsets first, or x= gives them, and then nothing
+is said.
+
+Offsets that are not a regular spread come from x=, a float or
+double file of one offset per trace, as headermath expr=offset
+writes them from a header table. In the forward it holds n2 of
+them in trace order and replaces o2 + j d2, the offset the
+forward otherwise gives input trace j, for every gather of the
+input; the slope unit is then unit1 over unit1 of x=, the slant_
+keys still record axis 2 as typed, and slant_x= the file named.
+Under inv=y it replaces x0 + j dx, the offset of output trace j,
+and holds as many offsets as the restored axis has traces
+(slant_n2 or nx=); that axis is still laid out by the slant_
+keys or x0=, dx= and nx=, as without x=, so a forward and an
+adjoint given the same x= pass the dot-product test. An adjoint
+run without x= on a panel whose forward took one says so in one
+line on stderr. A file that holds other than that count of
+offsets is refused, naming both counts, and so is one that holds
+a nan or inf; without x= the tool runs as it did. Changed
+2026-12-14 15:41 MST (issue #285, ruled by the maintainer
+2026-12-06): no file of offsets was taken.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `gather.rsf` | one | float | time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named |
+| `gather.rsf` | one | float or double | time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named |
+| `x=offsets.rsf` | one or none | float or double | one offset per trace, in place of o2 and d2 (forward) or x0 and dx (inv=y) |
 
 ## Parameters
 
@@ -54,6 +79,7 @@ unit2= sets the offsets first.
 | `x0=` | float | the recorded slant_o2 | inv=y: offset origin to restore, in offset units, when the header does not say |
 | `dx=` | float | the recorded slant_d2 | inv=y: offset interval to restore, in offset units, when the header does not say |
 | `nx=` | int | the recorded slant_n2 | inv=y: offset count to restore when the header does not say |
+| `x=` | string, file in | `-` | a float or double file of one offset per trace: the forward's input traces in place of o2 + j d2, or under inv=y the output traces in place of x0 + j dx; a count other than the traces' is refused |
 
 ## Examples
 

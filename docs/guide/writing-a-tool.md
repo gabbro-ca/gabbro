@@ -1,6 +1,6 @@
 # Writing a tool of our own
 
-Updated 2026-12-06 14:21 MST
+Updated 2026-12-13 21:41 MST
 
 [Tutorial 4](../tutorials/04-first-tool.md) adds a tool the way a
 contribution is added, with every gate the project runs. This page
@@ -221,8 +221,10 @@ Three things here are not in `runsum`:
   `gbcli_float(&a, "frac", 0.5)` returns the value given, or its last
   argument when `frac=` is absent. That argument is the default the
   tool computes with; the `default` in `tool.toml` is the one the
-  manual prints. The two are written separately, so we keep them
-  equal. A value that is not a number never reaches this line:
+  manual prints. The two are written separately, and
+  `make checkdefaults` holds the `default` to the argument: it fails
+  when they differ. A value that is not a number never reaches this
+  line:
   `gbcli_parse` has refused it already.
 - **The axis is read whole.** `gb_axis_get(in, 1)` gives the count,
   the sampling, the origin, the label and the unit, so the pick is the
@@ -309,7 +311,7 @@ onset: float data only; complex data is not taken, and gbdd type=float would kee
 
 What we did not do, and a tool for our own use does not need: the
 header stamp (`scripts/stamp_headers.py`), `codegen.py --check`, the
-documentation gate, `make test`, a reference test, the smoke lines.
+documentation check, `make test`, a reference test, the smoke lines.
 All of them are what a merge asks for, listed further down. One of
 them is worth keeping because it is one line, the run of the examples
 the manual prints:
@@ -349,11 +351,7 @@ git status --short src python completions docs/tools tools
 
 The eight modified files are the lists every tool is in, so a tool of
 our own in the tree is a standing local change to files that each new
-tool upstream rewrites as well. It also fails the project's own check
-of its pages: `make tutorials`, and `make check` with it, run this
-page and tutorial 4 in a copy of the working tree, and with `onset`
-(or `runsum`) already there the copy's `codegen.py` has nothing to
-write and the block that shows `wrote docs/tools/onset.md` fails.
+tool upstream rewrites as well.
 
 So a tool leaves the tree when we are done trying it. We move its
 folder to a directory of our own, where the next section builds it,
@@ -604,6 +602,7 @@ it applied. Its `tool.toml` declares the parameter, and says with
 name = "maskout"
 type = "string"
 file = "out"
+file = "out"
 doc  = "where to write the masks: float, n1 = samples, n2 = windows"
 ```
 
@@ -799,7 +798,7 @@ This is the size of the step, one line each:
   numpy"). The suite runs whole: `--build` is its only option.
 - **The smoke lines.** A few lines that can be checked by hand, in
   `src/cli/tests/tools_smoke.sh` (sect. 3).
-- **The documentation gate.** `scripts/check_docs.py` (sect. 3).
+- **The documentation check.** `scripts/check_docs.py` (sect. 3).
 - **The gates, run before pushing.** `make test WERROR=1`,
   `make check`, the policy scripts and `reuse lint` (sect. 4).
   `make check` also runs `make checkcite` and `make checkseam`, which

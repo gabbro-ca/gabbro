@@ -11,8 +11,10 @@ gbpad n1out=512 < in.rsf > out.rsf
 ```
 
 Padding never removes anything: an n#out smaller than what
-the axis holds is refused, before the output exists. The input
-streams one row of axis 1 at a time.
+the axis holds is refused, before the output exists. On a
+header table, the names key1=, key2=, ... follow their rows
+when beg1 moves them, and a padded row is unnamed (issue
+#483). The input streams one row of axis 1 at a time.
 
 ## Inputs
 

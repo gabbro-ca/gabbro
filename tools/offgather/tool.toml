@@ -49,8 +49,13 @@ receivers, n2 = bins); stackout= the gather summed over the
 receivers with a nonzero fold in each bin and divided by their
 count, so a trace the gap fill made is not in it (lag, bins,
 blocks). The input is read one master slice at a
-time; the whole output gather is held in memory. Float data
-only; run dd first for anything else.
+time; the whole output gather is held in memory. Float or double
+data, and the gathers and stackout= keep the volume's type: a
+double volume is gathered, filled, normalized and stacked in
+double, where a float one in float, as it always has been. recs=
+is a table of coordinates, float or double, so its type does not
+set the output's; foldout=, a count, is float either way. Run dd
+first for anything else.
 """
 
 references = [
@@ -60,8 +65,14 @@ references = [
 [[input]]
 name   = "c.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
+
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float or double"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers"
 
 [[example]]
 title   = "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0"
@@ -82,7 +93,7 @@ refuses = true
 name = "recs"
 type = "string"
 file = "in"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
 name = "doff"

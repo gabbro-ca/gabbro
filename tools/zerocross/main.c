@@ -42,12 +42,14 @@
 
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
 #define PROG  "zerocross"
 #define ZC_PI 3.14159265358979323846
 #define ZC_MAXZ 256
+#define ZC_STAGE 4096   /* doubles of a double volume narrowed at a time */
 
 /* the side outputs */
 enum { O_CURVES, O_MASK, O_PAIR, O_GVEL, NSIDE };
@@ -395,9 +397,31 @@ static int read_all(gb_file *f, float *buf, size_t n, gb_error *e)
     return 0;
 }
 
-/* past nslab slabs of n floats: a seek where the input can, reads where
+/* n samples of the volume as floats, a short read refused. a double
+ * volume's are narrowed by a cast as they are read, as dd type=float
+ * narrows them, since the arithmetic is the program's binary32 */
+static int read_vol(gb_file *f, int dbl, float *buf, size_t n, gb_error *e)
+{
+    double tmp[ZC_STAGE];
+    size_t done = 0;
+
+    if (!dbl) return read_all(f, buf, n, e);
+    while (done < n) {
+        size_t  want = n - done < ZC_STAGE ? n - done : ZC_STAGE;
+        ssize_t got  = gb_read_doubles(f, tmp, want, e);
+        size_t  k;
+
+        if (got < 0) return -1;
+        if ((size_t)got < want) return gb_error_set(e, GB_E_IO, "the input ended early");
+        for (k = 0; k < want; k++) buf[done + k] = (float)tmp[k];
+        done += want;
+    }
+    return 0;
+}
+
+/* past nslab slabs of n samples: a seek where the input can, reads where
  * it cannot (a pipe) */
-static int skip_slabs(gb_file *f, int nslab, float *buf, size_t n, gb_error *e)
+static int skip_slabs(gb_file *f, int dbl, int nslab, float *buf, size_t n, gb_error *e)
 {
     gb_error es;
     int      q;
@@ -406,7 +430,7 @@ static int skip_slabs(gb_file *f, int nslab, float *buf, size_t n, gb_error *e)
     gb_error_clear(&es);
     if (gb_seek(f, (int64_t)nslab * (int64_t)n, GB_SEEK_CUR, &es) == 0) return 0;
     for (q = 0; q < nslab; q++)
-        if (read_all(f, buf, n, e) != 0) return -1;
+        if (read_vol(f, dbl, buf, n, e) != 0) return -1;
     return 0;
 }
 
@@ -531,14 +555,15 @@ int gb_tool_zerocross(int argc, char **argv)
     gb_file     *in = NULL, *rf = NULL, *out = NULL, *side_f[NSIDE];
     const char  *names = NULL, *blk, *opath[NSIDE], *kname = NULL, *fname;
     char         bname[32];
-    float       *xy = NULL, *slab = NULL, *kz = NULL, *rr = NULL, *o_mask = NULL, *o_pair = NULL;
+    double      *xy = NULL;     /* recs=, held in double whatever its type */
+    float       *slab = NULL, *kz = NULL, *rr = NULL, *o_mask = NULL, *o_pair = NULL;
     gb_complex  *o_dots = NULL, *o_curv = NULL, *o_gv = NULL;
     int         *pm = NULL, *pr = NULL, *mstart = NULL;
     zc_work    **wk = NULL;
     gb_axis      ax1, axs[3];
     double       fmin, fmax, dmin, dmax, smin, vmin, v0min, slopemax, t0;
     int          nd, nt, nrec, nblk = 1, ib, kern, fold, t0mute, t0half, nfft, nz, nb;
-    int          kmin, kmax, noff, npair = 0, m, q, nthr = 1, mode, it0, ntc, hn, nfs;
+    int          kmin, kmax, noff, npair = 0, m, q, nthr = 1, mode, it0, ntc, hn, nfs, dbl;
     long long    ncross = 0, nlow = 0, nkept = 0;
     size_t       slabn;
     int          rc = 0;
@@ -610,11 +635,12 @@ int gb_tool_zerocross(int argc, char **argv)
     /* ---- the volume: lag, receiver, master, blocks ---- */
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
-    if (gb_format_get(in) != GB_NATIVE_FLOAT && gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = gb_refuse_type("zerocross", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("zerocross", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    /* a double volume is read as float, and said once the work starts */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     nd = gb_ndim(in);
     if (nd < 3) { rc = fail_msg("the volume needs lag, receiver, and master axes"); goto done; }
     ax1  = gb_axis_get(in, 1);
@@ -703,7 +729,16 @@ int gb_tool_zerocross(int argc, char **argv)
     xy = malloc(2 * (size_t)nrec * sizeof *xy);
     mstart = malloc(((size_t)nrec + 1) * sizeof *mstart);
     if (xy == NULL || mstart == NULL) { rc = fail_msg("out of memory"); goto done; }
-    if (read_all(rf, xy, 2 * (size_t)nrec, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    /* recs= is read in its own type, float or double, as ftan and
+     * eikonal read it; the distances are double either way, and a
+     * float table's are those it always gave */
+    {
+        ssize_t got = gb_read_reals(rf, xy, 2 * (size_t)nrec, &e);
+
+        if (got >= 0 && got < 2 * (ssize_t)nrec)
+            gb_error_set(&e, GB_E_IO, "the input ended early");
+        if (got < 2 * (ssize_t)nrec) { rc = gbcli_fail(PROG, &e); goto done; }
+    }
     for (m = 0; m < nrec; m++) {
         if (!isfinite(xy[2 * m]) || !isfinite(xy[2 * m + 1])) {
             fprintf(stderr, PROG ": station %d of recs= is not finite\n", m);
@@ -721,8 +756,8 @@ int gb_tool_zerocross(int argc, char **argv)
             for (i3 = 0; i3 < nrec; i3++) {
                 mstart[i3] = npair;
                 for (i2 = 0; i2 < i3; i2++) {
-                    double d = hypot((double)xy[2 * i2] - (double)xy[2 * i3],
-                                     (double)xy[2 * i2 + 1] - (double)xy[2 * i3 + 1]);
+                    double d = hypot(xy[2 * i2] - xy[2 * i3],
+                                     xy[2 * i2 + 1] - xy[2 * i3 + 1]);
 
                     if (d < dmin || d > dmax) continue;
                     if (!(d > 0.0)) { if (pass == 0) nsame++; continue; }
@@ -830,13 +865,18 @@ int gb_tool_zerocross(int argc, char **argv)
             }
         }
     }
+    if (dbl)
+        fprintf(stderr, PROG ": %s is double and is read as float, as " GB_CLI_PREFIX "dd "
+                "type=float would narrow it: the dots are the program's binary32 arithmetic, "
+                "written as complex float (docs/specs/crossing-heatmap-v1.md D1, D11)\n",
+                gbcli_input(&a, 0) ? gbcli_input(&a, 0) : "stdin");
     if (a.verbose)
         fprintf(stderr, PROG ": %d pairs of %d stations, block %s, kernel=%s, fold=%s, "
                 "%g to %g Hz, nfft %d, first zeros %.4f %.4f, %d thread(s)\n", npair, nrec, blk,
                 kname, fname, fmin, fmax, nfft, (double)kz[0], (double)kz[nb > 1 ? 1 : 0], nthr);
 
     /* ---- the masters, one slab at a time ---- */
-    if (skip_slabs(in, ib * nrec, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (skip_slabs(in, dbl, ib * nrec, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
     mode = a.verbose ? 1 : (isatty(2) ? 2 : 0);
     t0   = now_s();
     {
@@ -849,7 +889,7 @@ int gb_tool_zerocross(int argc, char **argv)
         for (m = 0; m < nrec; m++) {
             int p0 = mstart[m], np = mstart[m + 1] - mstart[m], j;
 
-            if (read_all(in, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+            if (read_vol(in, dbl, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
             if (np == 0) { if (m % 50 == 0 || m == nrec - 1) progress(mode, m + 1, nrec, t0); continue; }
 #ifdef _OPENMP
 #pragma omp parallel for schedule(dynamic, 4) reduction(+:ncross, nlow, nkept)
@@ -968,10 +1008,10 @@ int gb_tool_zerocross(int argc, char **argv)
 
                     op[0] = (float)pm[p];
                     op[1] = (float)pr[p];
-                    op[2] = xy[2 * pm[p]];
-                    op[3] = xy[2 * pm[p] + 1];
-                    op[4] = xy[2 * pr[p]];
-                    op[5] = xy[2 * pr[p] + 1];
+                    op[2] = (float)xy[2 * pm[p]];
+                    op[3] = (float)xy[2 * pm[p] + 1];
+                    op[4] = (float)xy[2 * pr[p]];
+                    op[5] = (float)xy[2 * pr[p] + 1];
                 }
             }
             /* this master's pairs, in order */

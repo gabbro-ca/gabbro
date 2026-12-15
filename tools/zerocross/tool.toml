@@ -61,7 +61,16 @@ group velocity, r over the time of the ratio's envelope peak. t0mute=
 zeroes that many samples at zero lag and ramps the next as many back;
 t0half=y halves the zero-lag sample, which removes a constant offset
 from the one-sided spectrum of a folded trace. One master's
-correlations are held at a time.
+correlations are held at a time. Float or double data: a double
+volume is read as float, as dd type=float would narrow it, and one
+line on stderr says so, since the dots are the program's binary32
+arithmetic (spec D1, D11) and are written as complex float, which RSF
+holds only as a pair of float32; the outputs are then those of dd
+type=float and zerocross, to the byte. recs= is float or double, read
+in its own type: the distances are double either way, and pairout=
+holds the coordinates as float. Run dd first for anything else.
+Changed 2026-12-14 15:23 MST (issue #489): a double recs= was
+refused.
 """
 
 references = [
@@ -72,8 +81,14 @@ references = [
 [[input]]
 name   = "c.rsf"
 count  = "one"
-format = "float"
-doc    = "the correlation volume: lag, receiver, master, blocks; stdin when no file is named"
+format = "float or double"
+doc    = "the correlation volume: lag, receiver, master, blocks; stdin when no file is named; a double one is read as float"
+
+[[input]]
+name   = "recs=recs.rsf"
+count  = "one"
+format = "float or double"
+doc    = "station coordinates, n1 = 2 (x, y in metres), n2 = receivers; read in its own type"
 
 [[example]]
 title   = "The stations are required"
@@ -106,7 +121,7 @@ refuses = true
 name = "recs"
 type = "string"
 file = "in"
-doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given"
 
 [[param]]
 name = "block"

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -19,9 +19,13 @@ usage = [
 ]
 
 description = """
-What falls off one end comes back on the other. The header
-does not change. Works on any element type; the input is
-held in memory.
+What falls off one end comes back on the other. The axes
+and the other keys do not change; on a header table, the names
+key1=, key2=, ... follow their rows when axis 1 rotates.
+Changed 2026-12-13 23:52 MST (issue #483, decided on the
+maintainer's rules 2026-12-13): the names stayed in place, so
+a later window rows= returned another row. Works on any
+element type; the input is held in memory.
 """
 
 [[input]]

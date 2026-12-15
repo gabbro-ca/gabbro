@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -21,16 +21,17 @@ usage = [
 description = """
 One or the other: a constant and a normalization together
 are refused, and so are dscale= and rscale= together, which
-name one parameter. An all-zero block stays zero. Float data
-only; run dd first for anything else. A constant streams
-block by block; a normalization holds a few blocks at a time,
-never the whole input.
+name one parameter. An all-zero block stays zero. Float or
+double data; run dd first for anything else. The output keeps
+the input's type, and a double input is scaled or normalized in
+double. A constant streams block by block; a normalization holds
+a few blocks at a time, never the whole input.
 """
 
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the data; stdin when no file is named. run dd first for anything else"
 
 [[example]]

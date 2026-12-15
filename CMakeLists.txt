@@ -55,9 +55,14 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS        OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(GB_BUILD_TESTS "build the c test suite"          ON)
-option(GB_WERROR      "treat warnings as errors"        ON)
-option(GB_SANITIZE    "build with asan and ubsan"       OFF)
+## -Werror only when asked for: a compiler newer than the ones ci holds
+## the code to may warn where they do not, and a packager's build
+## (conda-forge's, a distribution's) should not stop on that. ci builds
+## with -DGB_WERROR=ON on every leg (issue #472).
+option(GB_BUILD_TESTS    "build the c test suite"                    ON)
+option(GB_WERROR         "treat warnings as errors (ci turns it on)" OFF)
+option(GB_SANITIZE       "build with asan and ubsan"                 OFF)
+option(GB_INSTALL_PYTHON "install the python package for gb to find" ON)
 
 add_library(gb_flags INTERFACE)
 target_compile_options(gb_flags INTERFACE
@@ -76,36 +81,48 @@ target_compile_definitions(gb_flags INTERFACE _FILE_OFFSET_BITS=64)
 ## traces in parallel, the same bytes at any thread count); the same
 ## code builds single-threaded without it.
 ##
-## apple's clang carries no openmp runtime, and a mac configures
-## without one, as before. homebrew's libomp (brew install libomp)
-## serves when asked: -DOpenMP_ROOT=<where `brew --prefix libomp`
-## says> is the hint FindOpenMP needs to see it. it is not the default
-## on a mac for the reason the Makefile gives (issue #171).
+## apple's clang carries no openmp runtime; homebrew's libomp serves
+## when it is installed (brew install libomp), and OpenMP_ROOT is the
+## hint FindOpenMP needs to see it. the configure looks where the
+## Makefile does: where `brew --prefix libomp` says when brew is on
+## PATH, then in /opt/homebrew/opt/libomp and /usr/local/opt/libomp,
+## and takes the first that holds omp.h, since brew names the place
+## whether or not anything is there. a root the caller names
+## (-DOpenMP_ROOT=<dir>, or in the environment) is left alone, and
 ## -DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=ON turns openmp off anywhere.
-## the configure says in one line whether openmp is on, and on a mac
-## that has libomp how to ask for it; brew names the place whether or
-## not anything is there, so omp.h is looked for.
+## the configure says in one line whether openmp is on.
+if(CMAKE_C_COMPILER_ID STREQUAL "AppleClang" AND NOT CMAKE_DISABLE_FIND_PACKAGE_OpenMP
+   AND NOT DEFINED OpenMP_ROOT AND NOT DEFINED ENV{OpenMP_ROOT})
+    set(GB_LIBOMP_LOOK "")
+    find_program(GB_BREW brew)
+    if(GB_BREW)
+        execute_process(COMMAND ${GB_BREW} --prefix libomp
+                        OUTPUT_VARIABLE GB_LIBOMP_BREW
+                        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        list(APPEND GB_LIBOMP_LOOK "${GB_LIBOMP_BREW}")
+    endif()
+    list(APPEND GB_LIBOMP_LOOK /opt/homebrew/opt/libomp /usr/local/opt/libomp)
+    foreach(GB_LIBOMP IN LISTS GB_LIBOMP_LOOK)
+        if(GB_LIBOMP AND EXISTS "${GB_LIBOMP}/include/omp.h")
+            set(OpenMP_ROOT "${GB_LIBOMP}")
+            break()
+        endif()
+    endforeach()
+endif()
 find_package(OpenMP COMPONENTS C)
 if(OpenMP_C_FOUND)
     target_link_libraries(gb_flags INTERFACE OpenMP::OpenMP_C)
-    message(STATUS "openmp: on (${OpenMP_C_FLAGS})")
+    if(CMAKE_C_COMPILER_ID STREQUAL "AppleClang" AND DEFINED OpenMP_ROOT)
+        message(STATUS "openmp: on (${OpenMP_C_FLAGS}, libomp at ${OpenMP_ROOT})")
+    else()
+        message(STATUS "openmp: on (${OpenMP_C_FLAGS})")
+    endif()
 elseif(CMAKE_DISABLE_FIND_PACKAGE_OpenMP)
     message(STATUS "openmp: off (CMAKE_DISABLE_FIND_PACKAGE_OpenMP)")
+elseif(CMAKE_C_COMPILER_ID STREQUAL "AppleClang")
+    message(STATUS "openmp: off, the tools run on one thread (no libomp was found: brew install libomp, then configure again)")
 else()
-    set(GB_OMP_HOW "")
-    if(CMAKE_C_COMPILER_ID STREQUAL "AppleClang")
-        set(GB_OMP_HOW " (after brew install libomp, -DOpenMP_ROOT=<its prefix> builds with it)")
-        find_program(GB_BREW brew)
-        if(GB_BREW)
-            execute_process(COMMAND ${GB_BREW} --prefix libomp
-                            OUTPUT_VARIABLE GB_LIBOMP
-                            OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-            if(GB_LIBOMP AND EXISTS "${GB_LIBOMP}/include/omp.h")
-                set(GB_OMP_HOW " (libomp is at ${GB_LIBOMP}: -DOpenMP_ROOT=${GB_LIBOMP} builds with it)")
-            endif()
-        endif()
-    endif()
-    message(STATUS "openmp: off, the tools run on one thread${GB_OMP_HOW}")
+    message(STATUS "openmp: off, the tools run on one thread")
 endif()
 if(APPLE)
     target_compile_definitions(gb_flags INTERFACE _DARWIN_C_SOURCE)
@@ -133,9 +150,14 @@ add_subdirectory(benchmarks)
 ## probes for it, the completion file, and a modulefile that adds bin
 ## to PATH and nothing else. mirrors the Makefile's install target,
 ## which places no shared libgb: this one installs it too while
-## GB_SHARED is on, the default (issue 299).
-install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
-        PATTERN __pycache__ EXCLUDE)
+## GB_SHARED is on, the default (issue 299). GB_INSTALL_PYTHON=OFF
+## leaves the python package out, for a packager that ships it as a
+## package of its own (pip, conda): gb then runs a python3 that
+## imports that one (issue #472).
+if(GB_INSTALL_PYTHON)
+    install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
+            PATTERN __pycache__ EXCLUDE)
+endif()
 install(FILES completions/${GB_CLI_PREFIX}.bash
         DESTINATION share/bash-completion/completions
         RENAME ${GB_CLI_PREFIX})
@@ -157,8 +179,9 @@ install(FILES ${CMAKE_BINARY_DIR}/modulefile
 ## the licence texts travel with the binaries: NOTICE says pocketfft's
 ## BSD text must be reproduced in a binary redistribution, so every
 ## install lays down LICENSE, NOTICE and each vendored tree's licence
-## under share/doc/<name>/. the Makefile's install target does the
-## same; a change here belongs there too.
+## and notice under share/doc/<name>/ (the two specfem ports carry a
+## NOTICE, issue #472). the Makefile's install target does the same; a
+## change here belongs there too.
 install(FILES LICENSE NOTICE DESTINATION share/doc/${GB_NAME})
 install(DIRECTORY third_party/ DESTINATION share/doc/${GB_NAME}/third_party
-        FILES_MATCHING PATTERN "LICENSE*")
+        FILES_MATCHING PATTERN "LICENSE*" PATTERN "NOTICE*")

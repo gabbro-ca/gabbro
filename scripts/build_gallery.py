@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -34,7 +35,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_examples import flow_env, made_by_a_run, CLI_PREFIX  # noqa: E402
+from test_examples import flow_env, made_by_a_run, missing_env, CLI_PREFIX  # noqa: E402
 
 repo_root = Path(__file__).resolve().parent.parent
 
@@ -89,7 +90,14 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     examples = sorted(p.parent for p in (repo_root / args.examples).glob('*/flow.py'))
     failed, figs, t0 = [], 0, time.monotonic()
+    skipped = []
     for src in examples:
+        unset = missing_env(src)
+        if unset:
+            print(f'SKIP {src.name:18s} ({" and ".join(unset)} not set; it '
+                  f'reads a record that is not in the repository)')
+            skipped.append(src.name)
+            continue
         kept, why = run_one(src, build, out, args.timeout)
         figs += kept
         state = 'ok  ' if why is None else 'FAIL'
@@ -97,8 +105,11 @@ def main():
         if why:
             print('     ' + why.replace('\n', '\n     '))
             failed.append(src.name)
-    print(f'{len(examples) - len(failed)} of {len(examples)} examples ran and '
-          f'passed their checks; {figs} figure(s) in '
+    ran = len(examples) - len(skipped)
+    print(f'{ran - len(failed)} of {ran} examples ran and '
+          f'passed their checks'
+          + (f', {len(skipped)} skipped' if skipped else '')
+          + f'; {figs} figure(s) in '
           f'{out.relative_to(repo_root)} ({time.monotonic() - t0:.1f} s)')
     return 1 if failed else 0
 

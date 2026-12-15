@@ -24,6 +24,7 @@
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbreal.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
@@ -32,7 +33,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define CHUNK 65536     /* floats a block of traces fills, at least one trace */
+#define CHUNK 65536     /* samples a block of traces fills, at least one trace */
 
 static int fail_msg(const char *msg)
 {
@@ -85,14 +86,16 @@ static double percentile(const double *sorted, int n, double q)
 }
 
 /* the envelope of one trace, as the envelope tool computes it: the
- * analytic signal through the trace's own circular transform. */
-static int envelope_of(cfft_plan plan, const float *trace, int n,
-                       double *cx, double *env)
+ * analytic signal through the trace's own circular transform. the
+ * trace is float (trace) or double (dtr), the other NULL; a float
+ * widens exactly. */
+static int envelope_of(cfft_plan plan, const float *trace,
+                       const double *dtr, int n, double *cx, double *env)
 {
     int i, k;
 
     for (i = 0; i < n; i++) {
-        cx[2 * i]     = trace[i];
+        cx[2 * i]     = dtr != NULL ? dtr[i] : (double)trace[i];
         cx[2 * i + 1] = 0.0;
     }
     if (cfft_forward(plan, cx, 1.0) != 0) return -1;
@@ -131,10 +134,12 @@ static void box_smooth(double *v, int n, int r, double *pfx)
 
 /* one window's mask from the sum of its n2 envelopes, in stk: the
  * positive part of the excess of their mean over its own rms, tapered
- * at the ends, box-smoothed, and cut at the two percentiles. */
+ * at the ends, box-smoothed, and cut at the two percentiles. it is
+ * stored as float (mask), as the float path has always stored it, or
+ * as double (dmask), the other NULL. */
 static void mask_of(double *stk, int n1, int n2, int len, int rect,
                     double pct, double ramp, double *srt, double *pfx,
-                    float *mask)
+                    float *mask, double *dmask)
 {
     double ss = 0.0;
     double plo, phi;
@@ -178,7 +183,8 @@ static void mask_of(double *stk, int n1, int n2, int len, int rect,
         if (stk[i] <= plo)      m = 1.0;
         else if (stk[i] >= phi) m = 0.0;
         else m = 0.5 * (1.0 + cos(M_PI * (stk[i] - plo) / (phi - plo)));
-        mask[i] = (float)m;
+        if (dmask != NULL) dmask[i] = m;
+        else               mask[i]  = (float)m;
     }
 }
 
@@ -191,6 +197,8 @@ int gb_tool_eventmask(int argc, char **argv)
     gb_file    *mout  = NULL;
     float      *data  = NULL;
     float      *mask  = NULL;
+    double     *ddat  = NULL;       /* a double input's traces */
+    double     *dmask = NULL;       /* and its mask */
     double     *cx    = NULL;
     double     *env   = NULL;
     double     *stk   = NULL;
@@ -199,7 +207,7 @@ int gb_tool_eventmask(int argc, char **argv)
     cfft_plan   plan  = NULL;
     const char *mpath;
     double      pct, ramp;
-    int         len, rect, nd, n1, n2, nblk, twice, i, j;
+    int         len, rect, nd, n1, n2, nblk, twice, dbl, i, j;
     int64_t     total, nwin, w;
     ssize_t     got;
     int         rc = 0;
@@ -266,12 +274,13 @@ int gb_tool_eventmask(int argc, char **argv)
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("eventmask", &e); goto done; }
 
-    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
-        gb_format_get(in) != GB_XDR_FLOAT &&
-        gb_format_get(in) != GB_ASCII_FLOAT) {
-        rc = gb_refuse_type("eventmask", in, NULL, "float data only");
+    if (gb_real_kind(in) == GB_REAL_NONE) {
+        rc = gb_refuse_type("eventmask", in, NULL, GB_REAL_TAKES);
         goto done;
     }
+    /* a double input is masked in double, its mask held as double; a
+     * float one takes its mask narrowed to float, as it always did */
+    dbl = gb_real_kind(in) == GB_REAL_DOUBLE;
     if (window_on_axis2(in, gbcli_input(&a, 0))) {
         rc = 1;
         goto done;
@@ -298,7 +307,8 @@ int gb_tool_eventmask(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0 ||
+        (uint64_t)total > SIZE_MAX / (dbl ? sizeof(double) : sizeof(float))) {
         rc = fail_msg("the input holds nothing to mask");
         goto done;
     }
@@ -314,15 +324,21 @@ int gb_tool_eventmask(int argc, char **argv)
         if (nblk > n2) nblk = n2;
         if (nblk < 1)  nblk = 1;
     }
-    data = malloc((size_t)nblk * (size_t)n1 * sizeof *data);
-    mask = malloc((size_t)n1 * sizeof *mask);
+    if (dbl) {
+        ddat  = malloc((size_t)nblk * (size_t)n1 * sizeof *ddat);
+        dmask = malloc((size_t)n1 * sizeof *dmask);
+    } else {
+        data = malloc((size_t)nblk * (size_t)n1 * sizeof *data);
+        mask = malloc((size_t)n1 * sizeof *mask);
+    }
     cx   = malloc((size_t)n1 * 2 * sizeof *cx);
     env  = malloc((size_t)n1 * sizeof *env);
     stk  = malloc((size_t)n1 * sizeof *stk);
     srt  = malloc((size_t)n1 * sizeof *srt);
     pfx  = malloc(((size_t)n1 + 1) * sizeof *pfx);
     plan = make_cfft_plan((size_t)n1);
-    if (data == NULL || mask == NULL || cx == NULL || env == NULL ||
+    if ((dbl ? (ddat == NULL || dmask == NULL)
+             : (data == NULL || mask == NULL)) || cx == NULL || env == NULL ||
         stk == NULL || srt == NULL || pfx == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
@@ -349,6 +365,7 @@ int gb_tool_eventmask(int argc, char **argv)
         mout = gb_open_write(mpath, &e);
         if (mout == NULL) { rc = gbcli_fail("eventmask", &e); goto done; }
         if (gbcli_stamp(mout, gb_tool_find("eventmask"), &a, 1, &e) != 0 ||
+            (dbl && gb_format_set(mout, GB_NATIVE_DOUBLE, &e) != 0) ||
             gb_axis_set(mout, 1, ax1, &e) != 0 ||
             gb_axis_set(mout, 2, axw, &e) != 0) {
             rc = gbcli_fail("eventmask", &e);
@@ -363,22 +380,25 @@ int gb_tool_eventmask(int argc, char **argv)
             const int nb = n2 - j < nblk ? n2 - j : nblk;
             int       b;
 
-            got = gb_read_floats(in, data, (size_t)nb * (size_t)n1, &e);
+            got = dbl ? gb_read_reals(in, ddat, (size_t)nb * (size_t)n1, &e)
+                      : gb_read_floats(in, data, (size_t)nb * (size_t)n1, &e);
             if (got < 0) { rc = gbcli_fail("eventmask", &e); goto done; }
             if (got < (ssize_t)nb * n1) {
                 rc = fail_msg("the input ended early");
                 goto done;
             }
             for (b = 0; b < nb; b++) {
-                if (envelope_of(plan, data + (size_t)b * (size_t)n1, n1,
-                                cx, env) != 0) {
+                const size_t off = (size_t)b * (size_t)n1;
+
+                if (envelope_of(plan, dbl ? NULL : data + off,
+                                dbl ? ddat + off : NULL, n1, cx, env) != 0) {
                     rc = fail_msg("the transform failed (out of memory)");
                     goto done;
                 }
                 for (i = 0; i < n1; i++) stk[i] += env[i];
             }
         }
-        mask_of(stk, n1, n2, len, rect, pct, ramp, srt, pfx, mask);
+        mask_of(stk, n1, n2, len, rect, pct, ramp, srt, pfx, mask, dmask);
 
         /* the same mask multiplies every trace of the window */
         if (twice &&
@@ -391,7 +411,8 @@ int gb_tool_eventmask(int argc, char **argv)
             int       b;
 
             if (twice) {
-                got = gb_read_floats(in, data, (size_t)nb * (size_t)n1, &e);
+                got = dbl ? gb_read_reals(in, ddat, (size_t)nb * (size_t)n1, &e)
+                          : gb_read_floats(in, data, (size_t)nb * (size_t)n1, &e);
                 if (got < 0) { rc = gbcli_fail("eventmask", &e); goto done; }
                 if (got < (ssize_t)nb * n1) {
                     rc = fail_msg("the input ended early");
@@ -399,17 +420,27 @@ int gb_tool_eventmask(int argc, char **argv)
                 }
             }
             for (b = 0; b < nb; b++) {
-                float *trace = data + (size_t)b * (size_t)n1;
+                if (dbl) {
+                    double *dtr = ddat + (size_t)b * (size_t)n1;
 
-                for (i = 0; i < n1; i++)
-                    trace[i] = (float)((double)trace[i] * mask[i]);
+                    for (i = 0; i < n1; i++) dtr[i] = dtr[i] * dmask[i];
+                } else {
+                    float *trace = data + (size_t)b * (size_t)n1;
+
+                    for (i = 0; i < n1; i++)
+                        trace[i] = (float)((double)trace[i] * mask[i]);
+                }
             }
-            if (gb_write_floats(out, data, (size_t)nb * (size_t)n1, &e) < 0) {
+            if ((dbl ? gb_write_reals(out, ddat, (size_t)nb * (size_t)n1, &e)
+                     : gb_write_floats(out, data, (size_t)nb * (size_t)n1,
+                                       &e)) < 0) {
                 rc = gbcli_fail("eventmask", &e);
                 goto done;
             }
         }
-        if (mout != NULL && gb_write_floats(mout, mask, (size_t)n1, &e) < 0) {
+        if (mout != NULL &&
+            (dbl ? gb_write_reals(mout, dmask, (size_t)n1, &e)
+                 : gb_write_floats(mout, mask, (size_t)n1, &e)) < 0) {
             rc = gbcli_fail("eventmask", &e);
             goto done;
         }
@@ -418,6 +449,8 @@ int gb_tool_eventmask(int argc, char **argv)
 done:
     free(data);
     free(mask);
+    free(ddat);
+    free(dmask);
     free(cx);
     free(env);
     free(stk);

@@ -63,6 +63,12 @@ count  = "one"
 format = "complex: what membrane writes"
 doc    = "Green's functions: stations on axis 1, targets on axis 2, frequency on axis 3; named, never stdin"
 
+[[input]]
+name   = "srcs=srcs.rsf"
+count  = "one"
+format = "float"
+doc    = "the target table membrane was given, n1 at least 3 (x, y, group), n2 = the input's targets"
+
 [[example]]
 title   = "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6"
 cmd     = '''

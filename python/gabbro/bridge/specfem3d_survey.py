@@ -26,7 +26,9 @@ water, hydrophones, stations on the sea floor) or a land model (an
 isotropic elastic solid under a flat or topographic free surface: a
 force or an explosion, geophones). Depth is positive down, 0 at the
 sea surface or the datum; the earthquake mode's frame (elevation up)
-is not this one.
+is not this one. A marine survey may also carry DAS rows (sect.
+11.11): each row a pair of strain stations under the sea floor, read
+back as the axial strain and strain rate of its channel.
 
 Its names are reached from gabbro.bridge.specfem3d:
 
@@ -40,6 +42,9 @@ Its names are reached from gabbro.bridge.specfem3d:
     sf.run_mesher('survey', inst)
     sf.run_solver('survey', inst)
     sf.import_survey('survey', p='p.rsf', vz='vz.rsf')
+
+    ## a cable on the sea floor: das='das.rsf' to write_survey, then
+    sf.import_survey('survey', strain='e.rsf', strainrate='edot.rsf')
 
 Every input is read and checked before anything is written: every
 value finite, SI units, the axes by their labels, the model marine or
@@ -68,6 +73,9 @@ COURANT      = 0.4                        # of the smallest GLL spacing over the
 PPW_RULE     = 5.0                        # GLL points per wavelength the default element takes
 CPML_MIN     = 3                          # C-PML elements that absorb
 NODE_OFFSETS = (0.3, 0.6)                 # [m] a sea-floor pair either side of the face
+DAS_FACE     = 0.01                       # [x hsem] a DAS row split this far off a face
+DAS_COLS     = ('x', 'y', 'depth below the sea floor', 'tx', 'ty', 'tz', 'weight', 'channel')
+SIJ          = ('XX', 'YY', 'ZZ', 'XY', 'XZ', 'YZ')
 WATER_RTOL   = 1e-6                       # relative tolerance of a constant water column
 SPEC         = 'docs/specs/specfem3d-bridge-v1.md'
 BAD_UNITS    = ('km', 'km/s', 'g/cc', 'g/cm3', 'g/cm^3', 'ft', 'ft/s', 'kft')
@@ -125,6 +133,10 @@ class SurveySettings:
         floor         (str)  : marine without bathy: 'sample' (default) or 'mid'
         zref          (str)  : land with topo: 'surface' (default) or 'datum'
         node_offsets  (tuple): [m] a sea-floor station's pair offsets
+        das_face      (float): marine with das: a DAS row on an element
+                               face is split this fraction of hsem off it
+                               either side (default 0.01; 0 does not
+                               split)
         network       (str)  : the network code STATIONS carries
         courant       (float): the Courant number the step is set by
         resolution    (bool) : refuse past the refusal limits; False
@@ -150,6 +162,7 @@ class SurveySettings:
     floor:         str   = None
     zref:          str   = None
     node_offsets:  tuple = NODE_OFFSETS
+    das_face:      float = None
     network:       str   = 'GB'
     courant:       float = COURANT
     resolution:    bool  = True
@@ -212,6 +225,9 @@ def _check_settings(s, bad):
     if len(a) != 2 or not all(fin(v) for v in a) or not 0 < a[0] < a[1]:
         bad.append(f'SurveySettings.node_offsets = {s.node_offsets!r}: two finite '
                    f'offsets [m], 0 < a1 < a2')
+    if s.das_face is not None and not (fin(_number(s.das_face)) and 0 <= _number(s.das_face) < 0.5):
+        bad.append(f'SurveySettings.das_face = {s.das_face!r}: the split of a DAS row off an '
+                   f'element face, a fraction of hsem, must be finite, from 0 to under 0.5')
     if s.fdir is not None:
         f = [_number(v) for v in s.fdir] if isinstance(s.fdir, (tuple, list)) else []
         if len(f) != 3 or not all(fin(v) for v in f) or not any(f):
@@ -313,8 +329,14 @@ def _cube(src, what, axes, log, bad):
         order = None
     else:
         order = axes or 'xyz'
-        log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]}, '
-            f'n3 = {order[2]} (axes={order})')
+        if axes:
+            log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]}, '
+                f'n3 = {order[2]} (axes={order})')
+        else:
+            ## n1 = x by sect. 11.3, so a cube stored depth fastest is misread (#375)
+            log(f'warning, axes: {what} ({_src(src)}): unlabelled axes and no axes=, taken as '
+                f'n1 = x, n2 = y, n3 = z; to say otherwise, label the axes x, y and z, or pass '
+                f'axes= in the file\'s order (axes=zxy for n1 = z, n2 = x, n3 = y)')
     for i, a in enumerate(ax, start=1):
         if not (math.isfinite(a['o']) and math.isfinite(a['d']) and a['d'] > 0):
             out.append(f'{what}: axis {i} has o = {a["o"]:g}, d = {a["d"]:g}; every axis '
@@ -580,6 +602,46 @@ def _points(src, what, ncomp, bad):
     return arr
 
 
+def _das(src, bad):
+    '''
+    The DAS rows ([n, 8]: x, y, depth below the sea floor, tx, ty, tz,
+    weight, channel; sect. 11.11), or None.
+    '''
+    try:
+        arr, ax, hdr = _rsf(src, 'das')
+    except Specfem3dError as exc:
+        bad.append(str(exc))
+        return None
+    if ax[0]['n'] != 8:
+        bad.append(f'das ({_src(src)}): n1 = {ax[0]["n"]}; n1 = 8 is needed (x, y, depth '
+                   f'below the sea floor, tx, ty, tz, weight, channel)')
+        return None
+    out = _units(ax[:1], hdr, 'das', 0)
+    if out:
+        bad.extend(out)
+        return None
+    arr = arr.reshape(-1, 8).astype(np.float64)
+    msg = _not_finite(arr, 'das', src, 'values',
+                      lambda i: f'is the {DAS_COLS[i[1]]} of row {i[0]} (from 0)')
+    if msg:
+        bad.append(msg)
+        return None
+    ch = arr[:, 7]
+    nw = (ch < 0) | (ch != np.round(ch))
+    if nw.any():
+        i = int(np.argmax(nw))
+        bad.append(f'das ({_src(src)}): {int(nw.sum())} row(s) have a channel that is not a '
+                   f'whole number from 0, the first row {i} (from 0), channel {ch[i]:g}')
+    up = arr[:, 2] < 0
+    if up.any():
+        i = int(np.argmax(up))
+        bad.append(f'das ({_src(src)}): {int(up.sum())} row(s) are above the sea floor, the '
+                   f'first row {i} (from 0), at depth {arr[i, 2]:g} m below it')
+    if nw.any() or up.any():
+        return None
+    return arr
+
+
 def _wavelet(src, bad):
     '''(samples, nt, dt) of wav, n1 = nt, d1 = dt, o1 = 0, or None.'''
     try:
@@ -653,6 +715,52 @@ class SolverSurface:
 
     def depth(self, x, y):
         return _bil(self.c, (self.x0, self.y0), (self.h, self.h), x, y)
+
+
+def split_das_rows(rows, h, lo, hi, face=DAS_FACE):
+    '''
+    The DAS rows with every row on an element face split to either
+    side of it (sect. 11.11): 2 rows on a face, 4 on an edge, face h
+    off it, the weight shared. A side outside the mesh is not used,
+    and a row on the mesh's own face moves inside it whole.
+
+    Args:
+        rows  (array): [n, 8] the rows, x and y in the solver's frame
+        h     (float): [m] the element edge; faces at lo + k h
+        lo    (tuple): [m] the mesh's near corner (xmin, ymin)
+        hi    (tuple): [m] the mesh's far corner (xmax, ymax)
+        face  (float): the split, a fraction of h (0 does not split)
+
+    Returns:
+        tuple: (rows [m, 8], the index of each one's row in rows [m],
+        the number of rows split).
+    '''
+    rows = np.asarray(rows, np.float64).reshape(-1, 8)
+    if not face:
+        return rows.copy(), np.arange(len(rows)), 0
+    e    = face * h
+    out  = []
+    par  = []
+    nsplit = 0
+    for j, r in enumerate(rows):
+        offs = []
+        for v, v0, v1 in ((r[0], lo[0], hi[0]), (r[1], lo[1], hi[1])):
+            q = (v - v0) / h
+            if abs(q - round(q)) < 1e-4:
+                offs.append([o for o in (-e, e) if v0 <= v + o <= v1])
+            else:
+                offs.append([0.0])
+        nsplit += len(offs[0]) * len(offs[1]) > 1
+        k = len(offs[0]) * len(offs[1])
+        for ox in offs[0]:
+            for oy in offs[1]:
+                rr     = r.copy()
+                rr[0] += ox
+                rr[1] += oy
+                rr[6]  = r[6] / k
+                out.append(rr)
+                par.append(j)
+    return np.asarray(out, np.float64).reshape(-1, 8), np.asarray(par, int), nsplit
 
 
 def _span(L, h, margin, npr, what, bad):
@@ -738,7 +846,7 @@ def _cover(o, d, n, lo, hi):
     return o + d * np.arange(k0, k1 + 1), np.clip(np.arange(k0, k1 + 1), 0, n - 1)
 
 
-def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stderr):
+def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, das=None, log=_stderr):
     '''
     Every check of a survey before it is written (sect. 11.5):
     refusals raised together, warnings returned.
@@ -752,6 +860,7 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
         settings (SurveySettings): the survey's settings
         rec      (array)         : [m] [n, 3] the receivers, or None
         nodes    (array)         : [m] [n, 2] the sea-floor stations, or None
+        das      (array)         : [n, 8] the DAS rows (sect. 11.11), or None
         log      (fn)            : where notes go
 
     Returns:
@@ -777,6 +886,12 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
                        'everywhere): floor is a marine model\'s sea floor')
         if s.zref is not None and M.topo is None:
             bad.append('SurveySettings.zref is for a land model with topo')
+        if das is not None:
+            bad.append('das rows are marine only for now (a cable on the sea floor): a land '
+                       'model takes no das')
+        if s.das_face is not None:
+            bad.append('SurveySettings.das_face splits marine DAS rows; this model has no '
+                       'water (land)')
         if s.fdir is not None and s.source == 'explosion':
             bad.append("SurveySettings.fdir with source = 'explosion': fdir is the direction "
                        "of a force, and an explosion has none")
@@ -785,11 +900,13 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
         bad.append(f'sou holds {len(sou)} sources; one per survey')
     rec   = None if rec is None else np.asarray(rec, float).reshape(-1, 3)
     nodes = None if nodes is None else np.asarray(nodes, float).reshape(-1, 2)
+    das   = None if das is None or not marine else np.asarray(das, float).reshape(-1, 8)
     nrec  = 0 if rec is None else len(rec)
     nnod  = 0 if nodes is None else len(nodes)
-    if marine and nrec + nnod == 0:
-        bad.append('no receivers: rec (hydrophones, n1 = 3) and/or nodes (sea-floor '
-                   'stations, n1 = 2)')
+    ndas  = 0 if das is None else len(das)
+    if marine and nrec + nnod + ndas == 0:
+        bad.append('no receivers: rec (hydrophones, n1 = 3), nodes (sea-floor stations, '
+                   'n1 = 2) and/or das (DAS rows, n1 = 8)')
     if not marine and nrec == 0:
         bad.append('no receivers: rec (geophones, n1 = 3)')
     wav = np.asarray(wav, float).ravel()
@@ -858,6 +975,7 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
     ## the points against the model's extent, in the caller's frame
     pts = [('the source', sou[0])] + [(f'receiver {i}', p) for i, p in enumerate(rec if rec is not None else [])]
     pts += [(f'sea-floor station {i}', p) for i, p in enumerate(nodes if nodes is not None else [])]
+    pts += [(f'DAS row {i}', p) for i, p in enumerate(das if das is not None else [])]
     out = set()
     for k, (what, p) in enumerate(pts):
         if not (ox <= p[0] <= ox + Lx and oy <= p[1] <= oy + Ly):
@@ -964,7 +1082,7 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
         for r in refuse:
             log(f'warning, resolution (not refused, resolution=False): {r}')
     a1, a2 = (float(v) for v in s.node_offsets)
-    if nnod and a2 >= min(ly['h_lo'] for ly in layers):
+    if (nnod or ndas) and a2 >= min(ly['h_lo'] for ly in layers):
         bad.append(f'the sea-floor pair offset {a2:g} m is not inside one element row (the '
                    f'thinnest is {min(ly["h_lo"] for ly in layers):g} m)')
     ## the points: the solver's x, y are the model's less its origin
@@ -972,6 +1090,7 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
         return v - o
 
     table = []
+    das_rows, nsplit = np.zeros((0, 8)), 0
     xs, ys, zs = sh(sou[0, 0], ox), sh(sou[0, 1], oy), float(sou[0, 2])
     kind = s.source or 'force'
     fdir = None
@@ -997,6 +1116,49 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
                 table.append({'name': '%s%05d' % (tag, i), 'kind': 'node_' + tag, 'index': i,
                               'x': x_, 'y': y_, 'depth': b + off, 'placed': True,
                               'given': (x, y), 'floor': b})
+        ## a DAS row: a pair of strain stations a1 and a2 under the row's
+        ## own depth below the solver's sea floor, the row split off an
+        ## element face first (sect. 11.11)
+        if ndas:
+            face = DAS_FACE if s.das_face is None else float(s.das_face)
+            dr   = das.copy()
+            dr[:, 0] -= ox
+            dr[:, 1] -= oy
+            ok   = [k for k in range(ndas) if (len(pts) - ndas + k) not in out]
+            das_rows, par, nsplit = split_das_rows(dr[ok], hsem, (xmin, ymin), (xmax, ymax),
+                                                   face)
+            if nsplit:
+                notes.append(f'{nsplit} DAS row(s) on an element face, each split into rows '
+                             f'{face * hsem:.3g} m off it on either side (das_face)')
+            deep = set()
+            for i, r in enumerate(das_rows):
+                b = floor_at(r[0], r[1])
+                if b + r[2] + a2 > zbot:
+                    if ok[par[i]] not in deep:
+                        bad.append(f'DAS row {ok[par[i]]} at depth {r[2]:g} m below the sea '
+                                   f'floor reaches z = {b + r[2] + a2:g} m with its pair, '
+                                   f'below the model\'s bottom ({zbot:g} m)')
+                    deep.add(ok[par[i]])
+                    continue
+                g = (r[0] + ox, r[1] + oy)
+                for tag, off in (('DA', a1), ('DB', a2)):
+                    table.append({'name': '%s%05d' % (tag, i), 'kind': 'das_' + tag, 'index': i,
+                                  'x': float(r[0]), 'y': float(r[1]), 'depth': b + r[2] + off,
+                                  'placed': True, 'given': g, 'floor': b})
+            nch  = int(das[:, 7].max()) + 1
+            gaps = sorted(set(range(nch)) - set(int(c) for c in das[:, 7]))
+            if gaps:
+                notes.append(f'DAS channel(s) {", ".join(str(c) for c in gaps[:8])}'
+                             f'{" ..." if len(gaps) > 8 else ""} have no row: their records are '
+                             f'zero')
+            tn   = np.sqrt((das[:, 3:6] ** 2).sum(1))
+            unit = np.abs(tn - 1.0) > 1e-6
+            if unit.any():
+                i = int(np.argmax(unit))
+                notes.append(f'{int(unit.sum())} DAS row(s) have a tangent that is not of unit '
+                             f'length, the first row {i} (from 0, length {tn[i]:.6g}): the '
+                             f'tangent is used as given, so the row reads that multiple of the '
+                             f'axial strain')
     else:
         def zs_at(x, y):
             return float(zsurf.depth(x, y)) if zsurf is not None else 0.0
@@ -1070,7 +1232,8 @@ def check_survey(model, sou, wav, dt, settings, rec=None, nodes=None, log=_stder
         log(f'note: {note}')
     plan.update(nex=nex, ney=ney, nw=nw, ns=ns, layers=layers, m=m, DT=DT,
                 NSTEP=(nt + 1) * m, sample=m // 2, dt_courant=dt_c, src=src, stations=table,
-                clean_until=clean, node_offsets=[a1, a2], zl=zl, zb=zb,
+                das_rows=das_rows, das_split=nsplit, clean_until=clean, node_offsets=[a1, a2],
+                zl=zl, zb=zb,
                 resolution={'layers': rows, 'm': int(m), 'warnings': warn, 'refusals': refuse,
                             'enforced': bool(s.resolution),
                             'thresholds': {'ppw_warn': s.ppw_warn, 'ppw_refuse': s.ppw_refuse,
@@ -1146,7 +1309,8 @@ def _texts(plan, model, s, ptext, mtext):
             'NTSTEP_BETWEEN_OUTPUT_SAMPLE': str(plan['sample']),
             'SAVE_SEISMOGRAMS_DISPLACEMENT': F, 'SAVE_SEISMOGRAMS_VELOCITY': T,
             'SAVE_SEISMOGRAMS_ACCELERATION': F, 'SAVE_SEISMOGRAMS_PRESSURE': T if marine else F,
-            'SAVE_SEISMOGRAMS_STRAIN': F, 'USE_BINARY_FOR_SEISMOGRAMS': T, 'SU_FORMAT': F,
+            'SAVE_SEISMOGRAMS_STRAIN': T if len(plan['das_rows']) else F,
+            'USE_BINARY_FOR_SEISMOGRAMS': T, 'SU_FORMAT': F,
             'ASDF_FORMAT': F, 'HDF5_FORMAT': F, 'WRITE_SEISMOGRAMS_BY_MAIN': F,
             'SAVE_ALL_SEISMOS_IN_ONE_FILE': F, 'USE_TRICK_FOR_BETTER_PRESSURE': F,
             'COUPLE_WITH_INJECTION_TECHNIQUE': F, 'GPU_MODE': T if plan['gpu'] else F}
@@ -1305,7 +1469,8 @@ def _json(v):
 
 
 def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_template,
-                 rec=None, nodes=None, bathy=None, topo=None, axes=None, log=_stderr):
+                 rec=None, nodes=None, bathy=None, topo=None, axes=None, das=None,
+                 log=_stderr):
     '''
     Check and write the input files of one survey (sect. 11.4): DATA/,
     the mesher's files, the tomography file, OUTPUT_FILES/DATABASES_MPI
@@ -1326,6 +1491,8 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
         bathy             (str)           : marine, the sea floor's depth
         topo              (str)           : land, the ground's elevation
         axes              (str)           : the order of an unlabelled cube
+        das               (str)           : marine, RSF, n1 = 8, the DAS rows
+                                            (sect. 11.11)
         log               (fn)            : where notes go
 
     Returns:
@@ -1347,6 +1514,8 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
     for name, src, nc in (('sou', sou, 3), ('rec', rec, 3), ('nodes', nodes, 2)):
         if src is not None:
             pts[name] = _points(src, name, nc, bad)
+    if das is not None:
+        pts['das'] = _das(das, bad)
     if sou is None:
         bad.append('sou is needed: one source, n1 = 3 (x, y, z)')
     wv = None
@@ -1364,7 +1533,7 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
         raise _refused(bad)
     w, nt, dt = wv
     plan  = check_survey(model, pts['sou'], w, dt, s, rec=pts.get('rec'),
-                         nodes=pts.get('nodes'), log=log)
+                         nodes=pts.get('nodes'), das=pts.get('das'), log=log)
     texts = _texts(plan, model, s, txt['par_template'], txt['mesh_par_template'])
     root  = Path(root)
     for sub in ('DATA/tomo_files', 'DATA/meshfem3D_files', 'OUTPUT_FILES/DATABASES_MPI'):
@@ -1378,7 +1547,7 @@ def write_survey(root, vp, vs, rho, sou, wav, settings, par_template, mesh_par_t
     deck['inputs'] = {name: _src(v) for name, v in
                       (('vp', vp), ('vs', vs), ('rho', rho), ('sou', sou), ('wav', wav),
                        ('rec', rec), ('nodes', nodes), ('bathy', bathy), ('topo', topo),
-                       ('par_template', par_template),
+                       ('das', das), ('par_template', par_template),
                        ('mesh_par_template', mesh_par_template)) if v is not None}
     deck.update({'settings': asdict(s), 'written': time.strftime('%Y-%m-%d %H:%M %Z'),
                  'gabbro': __version__, 'seconds': round(time.time() - t_start, 1)})
@@ -1439,6 +1608,18 @@ def _record(plan, model, s, tomo):
         deck['seafloor'] = plan['seafloor']
     if 'topo' in plan:
         deck['topo'] = plan['topo']
+    rows = plan['das_rows']
+    if len(rows):
+        deck['counts'].update(das_rows=len(rows), das_rows_split=int(plan['das_split']),
+                              das_channels=int(rows[:, 7].max()) + 1)
+        deck['das'] = {'rows': rows.tolist(),
+                       'columns': 'x, y (the solver\'s frame), depth below the sea floor, tx, '
+                                  'ty, tz (z down), weight, channel',
+                       'strain': 'the tangent, z turned up, contracted with the six strain '
+                                 'components of its pair extrapolated onto the row, the '
+                                 'weighted rows summed per channel',
+                       'strainrate': 'a centred difference of the strain over the two solver '
+                                     'samples either side, dt apart'}
     return deck
 
 
@@ -1457,7 +1638,8 @@ def _deck_of(root):
     ## the parts that hold numbers, a float that is not finite as its
     ## text (_json_number); the input paths and the warnings are text
     for part in ('origin', 'box', 'mesh', 'solid', 'source', 'time', 'node_offsets', 'resolution',
-                 'clean_until', 'counts', 'stations', 'absorb', 'water', 'seafloor', 'topo', 'seconds'):
+                 'clean_until', 'counts', 'stations', 'absorb', 'water', 'seafloor', 'topo', 'das',
+                 'seconds'):
         if part in deck:
             deck[part] = _json_number(deck[part])
     if isinstance(deck.get('settings'), dict):
@@ -1497,7 +1679,9 @@ def survey_records(root, clock='dt'):
 
     Returns:
         dict: 'p' [nrec, nt], 'nodep' [nnode, nt], 'vx', 'vy', 'vz'
-        [n, nt] (vz positive down), 't_p', 't_v' [s], and 'deck'.
+        [n, nt] (vz positive down), 'strain' and 'strainrate' [nchan,
+        nt] (DAS, on the velocity's clock), 't_p', 't_v' [s], and
+        'deck'.
     '''
     if clock not in ('dt', 'staggered'):
         raise Specfem3dError(f'clock={clock!r}: dt (every record at k dt) or staggered '
@@ -1520,6 +1704,8 @@ def survey_records(root, clock='dt'):
     def rd(t, what):
         if what == 'p':
             return _trace(root, t['name'], '??P', 'semp', ns)
+        if what[0] == 's':
+            return _trace(root, t['name'], 'S' + what[1:], 'semd', ns)
         return _trace(root, t['name'], '??' + what[1].upper(), 'semv', ns)
 
     def ext(fa, fb):
@@ -1538,11 +1724,30 @@ def survey_records(root, clock='dt'):
     if by.get('geo'):
         for c, sgn in (('vx', 1.0), ('vy', 1.0), ('vz', -1.0)):
             out[c] = np.stack([sgn * rd(t, c)[kv] for t in by['geo']])
+    if by.get('das_DA'):
+        ## the tangent, z turned up to the solver's frame, contracted with
+        ## the strain of the row's pair extrapolated onto the row
+        rows = np.asarray(deck['das']['rows'], np.float64).reshape(-1, 8)
+        e    = np.zeros((int(rows[:, 7].max()) + 1, ns))
+        for i, r in enumerate(rows):
+            t  = (r[3], r[4], -r[5])
+            E  = {ij: ext(rd(by['das_DA'][i], 's' + ij), rd(by['das_DB'][i], 's' + ij))
+                  for ij in SIJ}
+            ax = (t[0] ** 2 * E['XX'] + t[1] ** 2 * E['YY'] + t[2] ** 2 * E['ZZ']
+                  + 2.0 * (t[0] * t[1] * E['XY'] + t[0] * t[2] * E['XZ'] + t[1] * t[2] * E['YZ']))
+            e[int(r[7])] += r[6] * ax
+        ## the rate by a centred difference over the samples either side,
+        ## dt / 2 each from it; the first and last samples are 0
+        rate = np.zeros_like(e)
+        rate[:, 1:-1] = (e[:, 2:] - e[:, :-2]) / dt
+        out['strain']     = e[:, kv]
+        out['strainrate'] = rate[:, kv]
     return out
 
 
 def import_survey(root, p=None, nodep=None, vx=None, vy=None, vz=None, reccoord=None,
-                  nodecoord=None, clock='dt', pack=True, log=_stderr):
+                  nodecoord=None, strain=None, strainrate=None, clock='dt', pack=True,
+                  log=_stderr):
     '''
     The records of a survey's run as RSF gathers (sect. 11.7): each n1
     t [s], n2 receiver, n3 shot (1); vz positive down.
@@ -1555,6 +1760,8 @@ def import_survey(root, p=None, nodep=None, vx=None, vy=None, vz=None, reccoord=
                           geophones' (land) velocity
         reccoord  (str) : the receivers, n1 = 3 (x, y, z), model frame
         nodecoord (str) : the sea-floor stations, n1 = 3
+        strain    (str) : DAS, the axial strain per channel (marine)
+        strainrate (str): DAS, its rate [1/s] per channel (marine)
         clock     (str) : 'dt' or 'staggered'
         pack      (bool): one self-contained file per output
         log       (fn)  : where notes go
@@ -1564,10 +1771,10 @@ def import_survey(root, p=None, nodep=None, vx=None, vy=None, vz=None, reccoord=
     '''
     from ..io import rsf
     asked = {k: v for k, v in (('p', p), ('nodep', nodep), ('vx', vx), ('vy', vy),
-                               ('vz', vz)) if v}
+                               ('vz', vz), ('strain', strain), ('strainrate', strainrate)) if v}
     if not asked and not reccoord and not nodecoord:
-        raise Specfem3dError('nothing to write: give p=, nodep=, vx=, vy=, vz=, reccoord= '
-                             'or nodecoord=')
+        raise Specfem3dError('nothing to write: give p=, nodep=, vx=, vy=, vz=, strain=, '
+                             'strainrate=, reccoord= or nodecoord=')
     deck  = _deck_of(root)
     kind  = deck['kind']
     kinds = {t['kind'] for t in deck['stations']}
@@ -1579,7 +1786,14 @@ def import_survey(root, p=None, nodep=None, vx=None, vy=None, vz=None, reccoord=
                            f'are its geophones')
         if nodecoord:
             bad.append('nodecoord= asked, but a land survey has no sea-floor stations')
+        for k in ('strain', 'strainrate'):
+            if k in asked:
+                bad.append(f'{k}= asked, but a land survey has no DAS rows (they are marine '
+                           f'only for now)')
     else:
+        for k in ('strain', 'strainrate'):
+            if k in asked and 'das_DA' not in kinds:
+                bad.append(f'{k}= asked, but the survey has no DAS rows (das)')
         if 'p' in asked and 'hyd' not in kinds:
             bad.append('p= asked, but the survey has no hydrophones (rec)')
         if 'hyd' not in kinds and reccoord:
@@ -1603,9 +1817,15 @@ def import_survey(root, p=None, nodep=None, vx=None, vy=None, vz=None, reccoord=
         keys = dict(base, comp=comp)
         if comp == 'vz':
             keys['vz'] = 'positive down (the solver\'s sign flipped)'
+        if comp in ('strain', 'strainrate'):
+            keys['das'] = ('the axial strain' + (' rate [1/s]' if comp == 'strainrate' else '')
+                           + ' along each row\'s tangent, the weighted rows summed per channel')
         arr  = R[comp]
         t0   = (R['t_p'] if comp in ('p', 'nodep') else R['t_v'])[0]
-        who  = 'node' if (comp == 'nodep' or (kind == 'marine' and comp != 'p')) else 'receiver'
+        if comp in ('strain', 'strainrate'):
+            who = 'channel'
+        else:
+            who = 'node' if (comp == 'nodep' or (kind == 'marine' and comp != 'p')) else 'receiver'
         axes = [rsf.Axis(arr.shape[1], dt, float(t0), 't', 's'),
                 rsf.Axis(arr.shape[0], 1.0, 0.0, who), rsf.Axis(1, 1.0, 0.0, 'shot')]
         with rsf.create(name, axes=axes, keys=keys, pack=pack) as wr:

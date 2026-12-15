@@ -31,6 +31,8 @@ float; a named file. numpy only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `v.rsf` | one | float | the column model: x and y on axes 1 and 2 in metres, layers from the top on axis 3; named, never stdin |
+| `th=th.rsf` | one | float | layer thicknesses in metres, the input's axes, the last layer a half space |
+| `zs=zs.rsf` | one | float | each cell's surface elevation in metres, one slice on the input's x and y |
 
 ## Parameters
 

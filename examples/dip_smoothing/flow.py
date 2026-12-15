@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -40,9 +40,9 @@ CFG = {
     'freq'  : 25.0,                   # [Hz] Ricker peak frequency
     'var'   : 0.04,                   # noise variance
     'seed'  : 5,                      # noise seed
-    'rect1' : 10,                     # dip update smoothing along time
-    'rect2' : 5,                      # dip update smoothing across traces
-    'niter' : 5,                      # dip Gauss-Newton passes
+    'rect1' : 20,                     # dip update smoothing along time
+    'rect2' : 10,                     # dip update smoothing across traces
+    'niter' : 20,                     # dip Gauss-Newton passes
     'rect'  : 5,                      # [traces] smoothers' half-width plus one
     'size'  : [11.0, 4.5],            # [in] figure width and height
     'dpi'   : 100,                    # [dots/in] figure resolution

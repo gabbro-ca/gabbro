@@ -95,9 +95,11 @@ on:
 ## whose cores are taken those threads spin: the reference suite's
 ## rayleigh test, many small dense solves, went from 10 s to no end in
 ## 20 minutes under load, and legs ran into their 90-minute limit
-## (issue #434). one thread is also faster on a quiet runner. not
-## OMP_NUM_THREADS: the engine sets that from a task's Resources.cpus
-## and the suites cover it.
+## (issue #434). one thread is also faster on a quiet runner. the
+## engine holds every task it starts to one BLAS thread itself (issue
+## #435); this holds the rest, the suites' own python and the tools
+## they run by hand. not OMP_NUM_THREADS: the engine sets that from a
+## task's Resources.cpus and the suites cover it.
 env:
   OPENBLAS_NUM_THREADS: "1"
 
@@ -315,6 +317,17 @@ jobs:
           python3 scripts/check_seam.py --self-test
           python3 scripts/check_seam.py
 
+      ## a parameter's default is written twice, in tool.toml for the
+      ## manual and as the last argument of its getter for the tool, and
+      ## the two are one value wherever both are literals (issue #303);
+      ## check 3 of check_seam above holds a python-backed tool's run()
+      ## keywords the same way. the self-test plants each kind of
+      ## difference in a small tree and expects each caught.
+      - name: the default the manual prints is the default the tool computes with
+        run: |
+          python3 scripts/check_defaults.py --self-test
+          python3 scripts/check_defaults.py
+
       ## every source file carries the uniform header of
       ## scripts/gbheader.py, its months true to git history. the
       ## self-test stamps a throwaway repository first: its author from
@@ -501,8 +514,11 @@ jobs:
         shell: bash -e {0}
         run: sh scripts/ci_slurm.sh alloc --import numpy bash cmake make cc git python3 nm ldd
 
+      ## -Werror is off in a cmake build unless asked for, so a
+      ## packager's newer compiler does not stop on a new warning; ci
+      ## asks for it, and holds the code to every leg's warnings (#472).
       - name: configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DGB_WERROR=ON
 
       - name: build
         run: cmake --build build
@@ -575,6 +591,11 @@ jobs:
 
       - name: su round-trips in both byte orders
         run: python3 -B tests/io/test_su.py
+
+      ## the miniseed reader of docs/specs/mseed-v1.md, from files the
+      ## suite writes itself: every encoding, the joins, the refusals.
+      - name: miniseed reads in every encoding, and joins only what is contiguous
+        run: python3 -B tests/io/test_mseed.py
 
       ## the specfem3d and mtuq bridges and the sac format
       ## (docs/specs/specfem3d-bridge-v1.md, sac-v1.md), neither program
@@ -816,6 +837,7 @@ jobs:
           python3 -B tests/io/test_segy.py
           python3 -B tests/io/test_convert.py
           python3 -B tests/io/test_su.py
+          python3 -B tests/io/test_mseed.py
           python3 -B tests/bridge/test_bridge.py
           python3 -B tests/bridge/test_specfem2d.py
           python3 -B tests/io/golden.py --build build-make
@@ -1097,7 +1119,7 @@ jobs:
           persist-credentials: false
 
       - name: configure
-        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON
+        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON -DGB_WERROR=ON
 
       - name: build
         run: cmake --build build-asan

@@ -33,20 +33,26 @@ receivers, n2 = bins); stackout= the gather summed over the
 receivers with a nonzero fold in each bin and divided by their
 count, so a trace the gap fill made is not in it (lag, bins,
 blocks). The input is read one master slice at a
-time; the whole output gather is held in memory. Float data
-only; run dd first for anything else.
+time; the whole output gather is held in memory. Float or double
+data, and the gathers and stackout= keep the volume's type: a
+double volume is gathered, filled, normalized and stacked in
+double, where a float one in float, as it always has been. recs=
+is a table of coordinates, float or double, so its type does not
+set the output's; foldout=, a count, is float either way. Run dd
+first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `c.rsf` | one | float | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `c.rsf` | one | float or double | the time-domain correlation volume from xcorr domain=time; stdin when no file is named |
+| `recs=recs.rsf` | one | float or double | station coordinates, n1 = 2 (x, y in metres), n2 = receivers |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `recs=` | string, file in | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
+| `recs=` | string, file in | `-` | station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given |
 | `doff=` | float | the 10th percentile of the distances | the offset bin width, metres |
 | `maxoff=` | float | the largest distance | the largest offset kept, metres |
 | `maxgap=` | int | 0 | the longest run of empty bins interpolated across, between filled ones; 0 fills none |

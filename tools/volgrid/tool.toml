@@ -64,6 +64,18 @@ count  = "one"
 format = "float"
 doc    = "the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin"
 
+[[input]]
+name   = "top=top.rsf"
+count  = "one"
+format = "float"
+doc    = "jointvs's layer tops (topout=), elevation in metres, the field's axes"
+
+[[input]]
+name   = "dem=dem.rsf"
+count  = "one"
+format = "float"
+doc    = "the ground's elevation in metres on an x, y grid of the field's frame"
+
 [[example]]
 title   = "The layer tops must be given"
 cmd     = '''

@@ -129,6 +129,48 @@ def read_block(vol, block, fail):
     return data, float(ax[0].o), float(ax[0].d)
 
 
+def transverse_sign(vol, name, log):
+    '''
+    The sign the block named name takes from the transverse's handedness
+    (docs/specs/surface-wave-v1.md D6, issue #69): a block of one T index
+    (RT, TR, ZT, TZ, TP, PT) turns sign with T. xcorr takes T clockwise
+    from R and says so in xcorr_transverse=; a volume that says
+    counterclockwise is read negated, that convention's conversion, and
+    one with another value or none is read as clockwise; each but
+    clockwise says so in one line.
+
+    Args:
+        vol  (Store):  the volume
+        name (str):    the block's name in xcorr_blocks=, None when it has no list
+        log  (Logger): the tool's notes
+
+    Returns:
+        int: 1, or -1 where the block is read negated
+    '''
+    if name is None or len(name) != 2 or (name[0] == 'T') == (name[1] == 'T'):
+        return 1
+    val = vol.header.get('xcorr_transverse')
+    val = None if val is None else str(val).strip('"')
+    src = vol_name(vol)
+    if val == 'clockwise':
+        return 1
+    if val == 'counterclockwise':
+        log.info(f'{src} takes T counterclockwise from R (xcorr_transverse=counterclockwise), '
+                 f'so block {name}, whose sign turns with T, is read negated, as T clockwise '
+                 f'from R gives it')
+        return -1
+    if val is not None:
+        log.info(f'{src} says xcorr_transverse={val}, neither clockwise nor counterclockwise, '
+                 f'so block {name}, whose sign turns with T, is read with T clockwise from R, '
+                 f'as xcorr writes it')
+    else:
+        log.info(f'{src} has no xcorr_transverse=, so block {name}, whose sign turns with T, '
+                 f'is read with T clockwise from R, as xcorr writes it; a volume xcorr rotated '
+                 f'before 2026-11-17 has T counterclockwise, which '
+                 f'xcorr_transverse=counterclockwise in its header says')
+    return 1
+
+
 def vol_name(vol):
     '''the volume as a refusal names it: its path, or stdin.'''
     if isinstance(vol, Piped):

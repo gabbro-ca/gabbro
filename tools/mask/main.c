@@ -10,6 +10,8 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <float.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -74,6 +76,14 @@ int gb_tool_mask(int argc, char **argv)
         gb_refuse_type("mask", in, NULL, GB_REAL_TAKES);
         rc = 1;
         goto done;
+    }
+    /* a bound is compared in the input's own type (issue #485): on
+     * float data it is rounded to float first, so max=0.1 keeps a
+     * sample written as 0.1. a bound past the largest float is left
+     * as given, so a finite bound stays finite. */
+    if (gb_real_kind(in) == GB_REAL_FLOAT) {
+        if (fabs(lo) <= FLT_MAX) lo = (double)(float)lo;
+        if (fabs(hi) <= FLT_MAX) hi = (double)(float)hi;
     }
 
     out = gbcli_open_output(&a, 1, &e);

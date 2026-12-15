@@ -8,7 +8,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md
+# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md
 
 name    = "convert"
 summary = "Convert between storage formats, the pair named explicitly."
@@ -16,21 +16,22 @@ summary = "Convert between storage formats, the pair named explicitly."
 usage = [
     "{gb}convert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf",
     "{gb}convert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf",
+    "{gb}convert from=mseed to=rsf day.mseed day.rsf",
 ]
 
 description = """
 One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
-join rsf with segy, with su, and with zarr, and segy with zarr;
-both ends are named seekable files (a zarr store is a
-directory), never pipes. The conversion rules, the byte-identical
-round trips they guarantee, and every refusal are stated in the
-SEG-Y header convention and ChunkStore specs, which this tool
-implements; SU is the same trace layout with no reel header,
-native endian, floats only, and a zarr store carries one cube
-with its axes, keys, and history, chunked (chunk=, RSF axis
-order) and compressed.
+join rsf with segy, with su, and with zarr, and segy with zarr,
+and miniSEED is read into rsf; both ends are named seekable
+files (a zarr store is a directory), never pipes. The conversion
+rules, the byte-identical round trips they guarantee, and every
+refusal are stated in the SEG-Y header convention and ChunkStore
+specs, which this tool implements; SU is the same trace layout
+with no reel header, native endian, floats only, and a zarr
+store carries one cube with its axes, keys, and history, chunked
+(chunk=, RSF axis order) and compressed.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
@@ -50,6 +51,24 @@ implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where
 samples are converted.
+
+Reading miniSEED (versions 2 and 3; int16, int32, float32,
+float64, Steim-1 and Steim-2, either byte order) writes one trace
+per channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis
+2, time on axis 1: d1 the sample interval, o1 0, and epoch1 the
+UTC time of the first sample. A channel's records are joined only
+where each starts within half a sample of the end of the one
+before: a gap or an overlap is refused in one sentence that names
+it, and so are a channel whose record times stray more than one
+sample from the grid of its first sample, naming the first record
+that far off, and channels that differ in interval, first sample or
+length; channel= picks the ones to convert. fill= joins across a
+gap instead, its samples set to the value fill= names, so the
+channel comes out as one regular trace; the mseed_gaps key lists
+each gap filled (first sample+count@channel) and mseed_fill the
+value, and an overlap is still refused. Integers stay integers
+when the value is a whole number they hold. The rules are in the
+miniSEED spec, docs/specs/mseed-v1.md.
 """
 
 references = [
@@ -58,6 +77,8 @@ references = [
     "Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y revision 2.0 Data Exchange format: SEG Technical Standards Committee.",
     "Stockwell, J. W., Jr., 1999, The CWP/SU: Seismic Un*x package: Computers & Geosciences, 25, 415-419, doi:10.1016/S0098-3004(98)00145-9.",
     "Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.",
+    "FDSN, 2012, SEED Reference Manual, version 2.4: International Federation of Digital Seismograph Networks, https://www.fdsn.org/pdf/SEEDManual_V2.4.pdf.",
+    "FDSN, 2023, miniSEED 3 specification, rev. 2023-01-18: International Federation of Digital Seismograph Networks, https://docs.fdsn.org/projects/miniseed3/.",
 ]
 
 [[input]]
@@ -65,6 +86,24 @@ name   = "line.sgy"
 count  = "one"
 format = "any"
 doc    = "the file to convert, in the from= format; a named seekable file, never a pipe"
+
+[[input]]
+name   = "hdr=hdr.rsf"
+count  = "one or none"
+format = "int"
+doc    = "writing segy or su: the trace header table read, 92 rows on axis 1 and a column per trace, as a read writes it (a zarr store when the cube is one); unset, a minimal one is built. reading segy or su, hdr= names the table written instead"
+
+[[input]]
+name   = "text=text.txt"
+count  = "one or none"
+format = "ascii text"
+doc    = "writing segy: the 3,200-byte textual header read, as ascii text; unset, a fresh one is written. reading segy, text= names the dump of the header written instead"
+
+[[input]]
+name   = "xtext=xtext.txt"
+count  = "one or none"
+format = "ascii text"
+doc    = "writing segy: the extended textual records read, 40 lines each; unset, none are written. reading segy, xtext= names the dump of the records written instead"
 
 [[example]]
 title   = "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact"
@@ -108,8 +147,8 @@ refuses = true
 [[param]]
 name = "from"
 type = "enum"
-choices = ["rsf", "segy", "su", "zarr"]
-doc  = "the input format: rsf, segy, su, or zarr"
+choices = ["rsf", "segy", "su", "zarr", "mseed"]
+doc  = "the input format: rsf, segy, su, zarr, or mseed (miniSEED, read only, into rsf)"
 
 [[param]]
 name = "to"
@@ -120,17 +159,17 @@ doc  = "the output format: rsf, segy, su, or zarr"
 [[param]]
 name = "hdr"
 type = "string"
-doc  = "the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it"
+doc  = "the trace header table: written when reading segy or su (or none to drop the headers, stated), read when writing either, as its row among the inputs says"
 
 [[param]]
 name = "text"
 type = "string"
-doc  = "the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing"
+doc  = "the 3,200-byte textual header as ascii text: written when reading segy (a dump), read when writing it, as its row among the inputs says"
 
 [[param]]
 name = "xtext"
 type = "string"
-doc  = "the extended textual records, 40 lines each: a dump destination when reading, a source when writing"
+doc  = "the extended textual records, 40 lines each: written when reading segy (a dump), read when writing it, as its row among the inputs says"
 
 [[param]]
 name = "bin"
@@ -158,3 +197,13 @@ doc  = "reading segy: the sample interval in seconds, for a file that states non
 name = "chunk"
 type = "string"
 doc  = "writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick"
+
+[[param]]
+name = "channel"
+type = "string"
+doc  = "reading mseed: the channels to convert, a comma list of NET.STA.LOC.CHA ids, each may hold * and ?; unset, every channel the file holds"
+
+[[param]]
+name = "fill"
+type = "float"
+doc  = "reading mseed: the value written into the samples of a gap (nan too), so a channel with gaps comes out as one regular trace, each gap listed in the mseed_gaps key; unset, a gap is refused. an overlap is refused either way"

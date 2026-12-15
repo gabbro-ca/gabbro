@@ -1,6 +1,29 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-06 23:19 MST
+Updated 2026-12-13 23:41 MST
+
+**Changed 2026-12-13 23:41 MST (issue #471, decided on the maintainer's rules
+2026-12-13): `pickpanel` takes double.** Its panel may be float or
+double (sect. 3). A double panel is held and picked in double: the
+guided maximum compares double values, the ridge reads them as they
+are, and the curve, `qout=`, `refout=` and `hwout=` are written as
+double, so two velocities whose values differ only past float32's
+precision are told apart. `gapout=`, a flag, is float either way. A
+float panel is held as float and gives the same bytes as before;
+`docs/specs/panel-ridge-v1.md` D6 has the note for the ridge.
+
+**Change of 2026-12-13 21:35 MST, issue #69, ruled by the maintainer on
+2026-12-03: the slowness's direction is in the header.** `beamsteer`
+said only in its description that $\vec p$ points along propagation
+(D4), so a reader of the panel had to assume it. It now writes
+`beamsteer_slowness=propagation` into the header of every panel
+(sect. 4), one header key more and nothing else changed in it. The
+correlator's companion, the handedness of T, is `xcorr_transverse=`,
+which `xcorr` has written under `rotate=y` since 2026-11-17, and
+`ftan`, `eikonal` and `pickdisp` now read it for a block of one T
+index. D6 has the keys, the tools that carry them and the rule for a
+file without the key; S3, `docs/specs/ftan-eikonal-v1.md` and
+`docs/specs/two-station-v1.md` D5 have the tests.
 
 **Change of 2026-12-06 01:36 MST, issue #70, ruled by the maintainer on
 2026-12-03: `nfac=`, a floor in units of the panel's noise floor.**
@@ -312,9 +335,10 @@ panels are summed in double, a float input's in float (added
 polar picture, apparent velocity $1/|\vec p|$ and backazimuth
 (the direction the wave comes from, $\vec p$ reversed), is the
 plot's, not this tool's; the pinned convention is that $\vec p$
-points along propagation (sect. 9, D4). The window's own circular
-transform is used; the flow tapers first when wrap matters, as the
-QC chain's tools already say.
+points along propagation (sect. 9, D4), and the header says so as
+`beamsteer_slowness=propagation` (added 2026-12-13 21:35 MST, issue
+#69, D6). The window's own circular transform is used; the flow
+tapers first when wrap matters, as the QC chain's tools already say.
 
 ## 5. Verification, the plan this spec is
 
@@ -379,7 +403,8 @@ examples, in ci with the first commit:
   nearest $\vec p$ with semblance one to `rtol=1e-6`; a second
   window with the wave reversed peaks at $-\vec p$; `stack=y`
   equals the sum; `ref=` changes nothing in the panel (a common
-  delay drops out of the semblance).
+  delay drops out of the semblance); the header carries
+  `beamsteer_slowness=propagation` (added 2026-12-13 21:35 MST, issue #69).
 - **S4, the figures**: the thesis's Figure 3.7 beamsteering panels
   and a dispersion panel of Girard and others (2023) reproduced on
   the maintainer's open data, black-box in scratch, committed
@@ -629,6 +654,50 @@ maintainers are the authors of the usage papers.
   2026-12-06 23:19 MST: the ruling named the releases 1.0.0 and 1.1;
   by the ruling of 2026-12-06 they are 0.1.0 and 0.2.0,
   `docs/versioning.md` sect. 8.)
+
+  **Changed 2026-12-13 21:35 MST (issue #69, ruled by the maintainer
+  2026-12-03): the keys, as built.** The three things the ruling left
+  to the change, and the readers:
+
+  - *The keys.* `beamsteer_slowness=propagation`: the slowness grid's
+    $\vec p$ points the way the wave travels, so its backazimuth is
+    $\vec p$ reversed (D4). `xcorr_transverse=clockwise`: R points
+    from master to receiver and T is R turned $90°$ clockwise seen from
+    above, $\hat T = \hat R \times \hat Z$ with $\hat Z$ up
+    (gabbro-passive `docs/specs/xcorr-v1.md` sect. 3). Each is
+    `<tool>_<quantity>=<convention>`, as `xcorr_norm=whiten` is, a
+    quoted string that names the convention rather than a flag.
+  - *The tools that carry them.* `beamsteer` writes its key on every
+    panel. `xcorr` has written its key under `rotate=y` since
+    2026-11-17, when T was turned clockwise, so the correlator needed
+    no change. `arraybeam`, gabbro-passive's beam from the
+    cross-spectral matrix, takes the same convention by ADR 0068 and
+    does not yet write a key.
+  - *The readers.* No tool reads a `beamsteer` panel; the polar
+    picture is the plot's. Of the correlation volume's readers, the
+    ones whose output turns with T are those that read a phase on a
+    block of one T index (RT, TR, ZT, TZ, TP, PT), which changes sign
+    with T: `ftan` and `eikonal` on any of the six
+    (`docs/specs/ftan-eikonal-v1.md`), and `pickdisp` on TP and PT, the
+    other four being refused there (`docs/specs/two-station-v1.md`
+    D5). TT carries T twice and does not change with it; ZZ, RR, ZR
+    and RZ carry no T; `zerocross` matches every crossing to every
+    zero, so no sign enters it; `backproject` and `pairasym` read
+    envelopes, which no sign moves.
+  - *A file without the key.* It was written before the key, or by a
+    program that does not know it, and is read as today's convention,
+    with one line on stderr that names the file and says what it was
+    taken for. For a volume that is T clockwise, and the line of
+    `ftan`, `eikonal` and `pickdisp` adds that a volume `xcorr` rotated
+    before 2026-11-17 has T counterclockwise, which
+    `xcorr_transverse=counterclockwise` put in its header then says.
+    For a panel it is $\vec p$ along propagation, the only convention
+    `beamsteer` has had, the rule a reader of panels is to follow. A
+    volume that says counterclockwise has its block negated as it is
+    read, the exact conversion, in one line; a value that names
+    neither is read as clockwise, the value named in one line. Nothing
+    is refused, and a file whose key names today's convention reads as
+    it did, with nothing said.
 
 - **D7, `qmin=` is a fraction of the panel maximum, not a
   coherence. Raised 2026-09-25; ruled 2026-12-03: `qmin=` stays, and

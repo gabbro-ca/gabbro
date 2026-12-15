@@ -52,8 +52,10 @@ import sys
 ## result in existence stops matching. 2: the output path joined the
 ## key (2026-09-26), so a record made under 1 misses cleanly. 3: a
 ## tool of the core is keyed by its build hash, what it is built from,
-## not by the digest of the whole gb binary (#240, ADR 0076).
-ENGINE_VERSION = '3'
+## not by the digest of the whole gb binary (#240, ADR 0076). 4: an
+## action's identity folds the values of a class body and of a module
+## taken whole as they are, beside their text (#424).
+ENGINE_VERSION = '4'
 '''the version of what a task key means, part of every key: a record
 made under another version misses cleanly.'''
 

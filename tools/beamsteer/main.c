@@ -385,8 +385,11 @@ int gb_tool_beamsteer(int argc, char **argv)
 
         pax.n = np; pax.d = gb_snap(dp); pax.o = -pmax;
         pax.label = "Slowness"; pax.unit = "s/m";
+        /* which way p points goes with the panel, so that a reader
+         * does not assume it (surface-wave D6, issue #69) */
         if (gb_axis_set(out, 1, pax, &e) != 0 ||
-            gb_axis_set(out, 2, pax, &e) != 0) {
+            gb_axis_set(out, 2, pax, &e) != 0 ||
+            gb_put_string(out, "beamsteer_slowness", "propagation", &e) != 0) {
             rc = gbcli_fail("beamsteer", &e);
             goto done;
         }

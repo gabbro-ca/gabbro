@@ -28,29 +28,30 @@ depth in metres, the cube's frame), the start of each. A start off
 the grid of ttp= in x or y, or below its last node (in hypo= or in
 zstarts=), is refused in one line that names the event and the axis,
 and so is a start over a column of ground= with no ground; a start
-above the ground is put on the ground limit. Every event is located at
+next to one is put on its face, and one above the ground on the
+ground limit. Every event is located at
 once by weighted Gauss-Newton: the unknowns are
 the position and an origin-time shift, the times and their gradients
 are read from the fields trilinearly, the gradient by central
 differences of h= metres (one-sided, from the event's point and the
 point h= from it, where the other point would be above the ground
-surface or off the grid of the fields), and each pick weighs one over
+surface, off the grid or reading a column with no ground), and each
+pick weighs one over
 its uncertainty. From
 iteration rwfrom= on, the weights are Tukey's biweight of each pick's
 weighted residual about its event's median, with a cutoff of biweight=
 times the event's normalised median absolute deviation, floored at
 madfloor=. A step longer than maxstep= metres is shortened to it, a
-step is cut at a face of the grid of the fields, a step that would end
-over a column with no ground is halved up to five times and then not
-taken, a step that would raise
+step is cut at a face of the grid of the fields and at the face of a
+column with no ground, a step that would raise
 the weighted misfit is halved up to five times, and no event rises
 above the ground less below= metres, or the fields' last node if
 higher. An event has converged when its
 full step is shorter than steptol= metres after the reweighting has
 begun; the run stops at maxiter= iterations. An event whose picks put
 it past a face of the grid is written on the face, not converged: its
-full step stays long. So is an event that columns with no ground hold
-back, where it stands. With zstarts=, a comma list of depths in
+full step stays long. So is an event held on the face of a column
+with no ground. With zstarts=, a comma list of depths in
 metres, the whole location is run from each of those depths at the
 table's x and y, and from the table's own depths unless catalog=n;
 each event keeps the start whose solution converged with the lowest
@@ -79,6 +80,10 @@ outputs are named files. Float or double data.
 | input | count | format | meaning |
 |---|---|---|---|
 | `picks.rsf` | one | float or double | the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin; double picks, ttp= or tts= give both outputs as double (native_double), computed in double; ground= and hypo= do not decide the type |
+| `ttp=ttp.rsf` | one | float or double | the P travel-time fields ttfield wrote: depth, x, y and station on axes 1 to 4 |
+| `tts=tts.rsf` | one or none | float or double | the S travel-time fields, the grid and stations of ttp=; or give vpvs= |
+| `ground=vel.rsf` | one | float or double | the velocity cube the fields were made from, for its ground surface |
+| `hypo=start.rsf` | one | float or double | the start positions, n1 at least 3 (x, y, depth in metres), one column per event |
 
 ## Parameters
 
@@ -87,7 +92,7 @@ outputs are named files. Float or double data.
 | `ttp=` | string, file in | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
 | `tts=` | string, file in | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
 | `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
-| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
+| `ground=` | string, file in | `-` | the velocity cube the fields were made from, for its ground surface; must be given; a column with no ground is a face, as one of the grid is: a start whose time would read its nodes is put on it, a step is cut at it and a difference that would read it is one-sided; an event that reads its nodes all the same (no face within two cells, or no one-sided difference fits) is not marked converged; the summary line counts the events held on the face, as ddreloc's does (issue #489) |
 | `hypo=` | string, file in | `-` | the start positions: float or double, a table that does not decide the type, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
 | `zstarts=` | string | none | a comma list of start depths in metres, none below the last depth node of ttp=; each event keeps the converged start of lowest median absolute residual |
 | `catalog=` | bool | true | with zstarts=, also start from hypo='s own depths, the last start |

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -41,7 +41,8 @@ comment on the line before a fenced block, which renders as nothing:
                             exist, and the website shows it here
     <!-- session: KIND -->  before the first block: tree-copy starts
                             the tutorial in a throwaway copy of the
-                            checkout, which it may change; slurm puts
+                            checkout, which it may change, without the
+                            tools its file blocks add; slurm puts
                             a stubbed scheduler first on PATH, or the
                             real one with --real-slurm
 
@@ -60,10 +61,27 @@ The stubbed scheduler runs each job to completion inside sbatch, so
 nothing is ever left in the queue: a block that shows a job in flight
 is shown from a real cluster and holds only its expect lines here.
 
+A tree-copy page starts as in a clean checkout: the folders its file
+blocks write under tools/ are taken out of the copy, committed or not,
+and codegen.py then takes out what it made of them, so a checkout
+where tutorial 4 was followed runs it as one where it was not (issue
+#313). A page that leaves such a tool in its copy, as tutorial 4
+leaves runsum, then runs once more from there, by the copy's own
+runner on the copy's build, with the tool committed there as the
+reader commits it, and must pass again. *Changed 2026-12-13 23:59 MST (issue #313,
+decided on the maintainer's rules 2026-12-13): a folder is taken out
+only when every file in it is one the page's file blocks write; one
+that holds another file, an upstream tool a page edits say, is kept,
+and the run says so in one line. No git is read for this.* *Changed
+2026-12-14 15:25 MST (issue #489, ruled by the maintainer): the files
+Finder and editors leave, LITTER below (.DS_Store among them), never
+keep one.*
+
     tests/docs/run_tutorials.py --build build-make
     tests/docs/run_tutorials.py --build build-make --real-slurm
     tests/docs/run_tutorials.py --transcript DIR    each output as json
     tests/docs/run_tutorials.py --figures DIR       keep the figures
+    tests/docs/run_tutorials.py --once PAGE         no second run
 
 With --figures, the pictures a page marks are copied to
 DIR/<section>/<page>/, where scripts/site_hooks.py publishes them
@@ -72,6 +90,7 @@ figure. A figure is never kept in the repository: the site draws it
 from the commit it is built from, as it does the examples'.
 '''
 import argparse
+import fnmatch
 import getpass
 import json
 import os
@@ -94,6 +113,12 @@ SHELLS   = {'sh', 'bash', 'shell'}
 PYTHONS  = {'python', 'py', 'python3'}
 KINDS    = {'run', 'file', 'expect', 'output', 'session', 'figure'}
 SESSIONS = {'tree-copy', 'slurm'}
+
+## the files Finder and editors leave beside a reader's own, which
+## never keep a page's tool folder in its copy (ruled 2026-12-14, issue
+## #489): Finder's .DS_Store and the ._ files it writes on a volume
+## that is not apple's, an editor's backup (name~) and vim's swap file
+LITTER = ('.DS_Store', '._*', '*~', '.*.swp')
 
 DIRECTIVE = re.compile(r'^<!--\s*([a-z-]+)(?::\s*(.*?))?\s*-->\s*$')
 FENCE     = re.compile(r'^(`{3,})\s*([A-Za-z0-9_+-]*)\s*$')
@@ -390,6 +415,143 @@ def tree_copy(dest, build):
     return dest
 
 
+def tools_added(steps):
+    '''the tool folders, tools/<name>, that a page's file blocks write.'''
+    out = set()
+    for kind, arg, _, _, _ in steps:
+        parts = Path(arg).parts
+        if kind == 'file' and len(parts) > 2 and parts[0] == 'tools':
+            out.add('/'.join(parts[:2]))
+    return sorted(out)
+
+
+def litter(name):
+    '''whether a file's name is one of LITTER's.'''
+    return any(fnmatch.fnmatchcase(name, pat) for pat in LITTER)
+
+
+def own_folders(tree, steps):
+    '''the tool folders a page's file blocks write, in two lists: those
+    that hold no file but the page's own, or are gone with their manual
+    page left, which a clean checkout lacks; and those that hold
+    another file, an upstream tool the page edits say, each with the
+    first such file (issue #313). only the files decide, not git, and
+    a file of LITTER is not one (issue #489).'''
+    mine  = {Path(arg) for kind, arg, _, _, _ in steps if kind == 'file'}
+    taken = []
+    kept  = []
+    for t in tools_added(steps):
+        d     = tree / t
+        other = sorted(str(f.relative_to(tree)) for f in
+                       (d.rglob('*') if d.is_dir() else ())
+                       if not f.is_dir() and f.relative_to(tree) not in mine
+                       and not litter(f.name))
+        if other:
+            kept.append((t, other[0]))
+        elif d.exists() or (tree / 'docs' / 'tools' / f'{d.name}.md').exists():
+            taken.append(t)
+    return taken, kept
+
+
+def take_out(tree, steps, env):
+    '''the tools a page adds leave its copy of the tree before its first
+    block, committed or not: each folder that holds only the page's
+    files (own_folders), then what codegen made of it, the lists
+    rewritten and the tool's page removed by codegen itself. the page
+    then runs as in a clean checkout (issue #313). returns the folders
+    taken out, those kept with the file that keeps each, and codegen's
+    exit and output.'''
+    here, kept = own_folders(tree, steps)
+    if not here:
+        return here, kept, 0, ''
+    for t in here:
+        shutil.rmtree(tree / t, ignore_errors=True)
+    p = subprocess.run([sys.executable, '-B', 'scripts/codegen.py'],
+                       cwd=tree, env=env, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True)
+    return here, kept, p.returncode, p.stdout
+
+
+def take_out_checks(home):
+    '''own_folders and take_out on a tree of stand-ins: a folder of the
+    page's files alone is taken out, one that also holds a file the
+    page does not write is kept with that file named and left whole,
+    and a folder gone with its manual page left is taken out.'''
+    tree = home / '.take-out'
+    for f in ('tools/runsum/tool.toml', 'tools/runsum/main.c',
+              'tools/runsum/.DS_Store', 'tools/runsum/sub/main.c~',
+              'tools/smooth/tool.toml', 'tools/smooth/main.c',
+              'tools/smooth/.DS_Store', 'docs/tools/gone.md'):
+        (tree / f).parent.mkdir(parents=True, exist_ok=True)
+        (tree / f).write_text('')
+    steps = [('file', f, '', '', 0) for f in
+             ('tools/runsum/tool.toml', 'tools/runsum/main.c',
+              'tools/smooth/main.c', 'tools/gone/main.c',
+              'tools/never/main.c')]
+    taken, kept = own_folders(tree, steps)
+    check('take-out: a folder of the page\'s files alone is taken out, '
+          'committed or not, and one gone with its page left',
+          taken == ['tools/gone', 'tools/runsum'], repr(taken))
+    check('take-out: a folder that holds a file the page does not write is '
+          'kept, the file named',
+          kept == [('tools/smooth', 'tools/smooth/tool.toml')], repr(kept))
+    here, kept, rc, _ = take_out(tree, [s for s in steps if 'smooth' in s[1]], {})
+    check('take-out: the kept folder is left whole and codegen is not run',
+          here == [] and rc == 0 and len(kept) == 1
+          and sorted(f.name for f in (tree / 'tools' / 'smooth').iterdir())
+          == ['.DS_Store', 'main.c', 'tool.toml'], f'{here} {kept} {rc}')
+    check('take-out: the files Finder and editors leave, the litter list, '
+          'keep no folder and are never the file named (issue #489)',
+          'tools/runsum' in taken
+          and not any(litter(Path(f).name) for _, f in kept), repr(kept))
+    shutil.rmtree(tree, ignore_errors=True)
+
+
+def commit_left(tree, home):
+    '''what a tree-copy page left in its copy committed there, every
+    change git does not ignore, as the reader of tutorial 4 commits the
+    tool and what codegen made of it ("What we committed"), so the run
+    again starts where #313's reader does. git reads the run's own
+    HOME, so no identity, signing or hook of the machine's reaches it.
+    True when committed.'''
+    if not (tree / '.git').exists() or shutil.which('git') is None:
+        return False
+    env = {**os.environ, 'HOME': str(home), 'GIT_CONFIG_NOSYSTEM': '1',
+           'GIT_CONFIG_GLOBAL': os.devnull}
+    git = ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
+           '-c', 'user.name=A Contributor', '-c', 'user.email=contributor@example.invalid']
+    add = subprocess.run(git + ['add', '-A'],
+                         cwd=tree, env=env, capture_output=True, text=True)
+    p   = subprocess.run(git + ['commit', '-q', '--no-verify', '-m', 'the tool of the page'],
+                         cwd=tree, env=env, capture_output=True, text=True)
+    return add.returncode == 0 and p.returncode == 0
+
+
+def run_again(path, home):
+    '''a tree-copy page that leaves a tool it adds in its copy, as
+    tutorial 4 leaves runsum, runs once more from there, the tool
+    committed first (commit_left): the checkout a reader has after the
+    page, its own runner on its own build. it must pass there as it
+    does in a clean checkout (issue #313).'''
+    tree = home / f'.tree-{path.stem}'
+    left = [t for t in tools_added(parse(path)) if (tree / t).exists()]
+    if not left:
+        return
+    how  = 'committed' if commit_left(tree, home) else 'left uncommitted'
+    p = subprocess.run([sys.executable, '-B', 'tests/docs/run_tutorials.py',
+                        '--build', 'build-make', '--once', path.name],
+                       cwd=tree, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True)
+    have = f'{", ".join(left)} {how}'
+    check(f'{path.name}: runs again in the tree it left, {have} in it',
+          p.returncode == 0,
+          f'exit {p.returncode}\n--- output ---\n{p.stdout[-4000:]}')
+    m = re.search(rf'^{re.escape(path.name)}: (\d+ blocks run, \d+ failed)$',
+                  p.stdout, re.M)
+    print(f'{path.name}: run again in the tree it left, {have} in it: '
+          + (m.group(1) if m else f'exit {p.returncode}'))
+
+
 class Terminal:
     '''the shell a reader keeps open: its directory and environment
     carry from one block to the next.'''
@@ -453,6 +615,18 @@ def run_tutorial(path, home, base_env, args):
     cwd = ROOT
     if 'tree-copy' in kinds:
         cwd = tree_copy(home / f'.tree-{path.stem}', args.build)
+        gone, kept, rc, out = take_out(cwd, steps, env)
+        for t, f in kept:
+            print(f'{name}: {t} is kept in the copy of the tree: it holds '
+                  f'{f}, which the page does not write')
+        if gone:
+            print(f'{name}: {", ".join(gone)} taken out of the copy of the '
+                  f'tree first, as a clean checkout has none')
+            check(f'{name}: codegen.py runs in the copy without '
+                  f'{", ".join(gone)}', rc == 0,
+                  f'exit {rc}\n--- output ---\n{out[-4000:]}')
+            if rc != 0:
+                return []
     if 'slurm' in kinds and not args.real_slurm:
         stubs = stub_scheduler(home / f'.stub-scheduler-{path.stem}')
         env['PATH'] = f'{stubs}{os.pathsep}{env["PATH"]}'
@@ -492,7 +666,7 @@ def run_tutorial(path, home, base_env, args):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
         elif kind == 'expect' and arg:
-            check(f'{where}: output holds {arg!r}',
+            check(f'{where}: the output must hold {arg!r}',
                   last is not None and arg in last,
                   f'--- output ---\n{(last or "")[-4000:]}')
         elif kind == 'expect':
@@ -519,6 +693,10 @@ def main():
     ap.add_argument('--figures', default=None, metavar='DIR',
                     help='copy the figures the pages mark to '
                          'DIR/<section>/<page>/ for the website')
+    ap.add_argument('--once', action='store_true',
+                    help='run each page once: a tree-copy page that leaves '
+                         'a tool it adds in its copy is not run again '
+                         'from there')
     ap.add_argument('tutorials', nargs='*',
                     help='file names under docs/tutorials, docs/guide, '
                          'or docs/migrating (default: every tutorial in '
@@ -568,6 +746,7 @@ def main():
     env.pop('LC_ALL', None)
     env['LC_COLLATE'] = 'C'
 
+    take_out_checks(home)
     for path in paths:
         before = len(fails)
         try:
@@ -581,6 +760,8 @@ def main():
             (out / f'{path.stem}.json').write_text(json.dumps(trans, indent=1))
         print(f'{path.name}: {len(trans)} blocks run, '
               f'{len(fails) - before} failed')
+        if len(fails) == before and not args.once:
+            run_again(path, home)
 
     print(f'tutorials: {checks} checks, {len(fails)} failed'
           + (f'; left in {home}' if fails else ''))

@@ -21,6 +21,7 @@
 #include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
+#include "plane.h"
 
 static int fail_msg(const char *msg)
 {
@@ -47,6 +48,66 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* refuse a slope that steps past the whole trace, |p| > n1-1: no
+ * read of the neighbour stays on it, and the weights grow as its
+ * square until the output overflows (issue #478). */
+static int need_readable(const char *key, double v, int n1)
+{
+    char b[GB_NUM_MAX];
+
+    if (fabs(v) <= (double)(n1 - 1)) return 0;
+    fprintf(stderr, "pwd: %s=%s steps past the whole trace; |%s| must "
+            "be at most n1-1 = %d samples per trace\n", key, num(b, v),
+            key, n1 - 1);
+    return 1;
+}
+
+/* the same bound on every sample of a dip= field, and a slope that
+ * is not finite: the first offender is named by sample and trace. */
+static int need_readable_field(const float *f, const double *d,
+                               int64_t total, int n1)
+{
+    char    b[GB_NUM_MAX];
+    int64_t k;
+
+    for (k = 0; k < total; k++) {
+        double v = d != NULL ? d[k] : (double)f[k];
+
+        if (fabs(v) <= (double)(n1 - 1)) continue;
+        if (isfinite(v))
+            fprintf(stderr, "pwd: dip= holds %s at sample %lld of trace "
+                    "%lld, past the whole trace; |p| must be at most "
+                    "n1-1 = %d samples per trace\n", num(b, v),
+                    (long long)(k % n1), (long long)(k / n1), n1 - 1);
+        else
+            fprintf(stderr, "pwd: dip= holds %s at sample %lld of trace "
+                    "%lld; a slope must be finite\n", num(b, v),
+                    (long long)(k % n1), (long long)(k / n1));
+        return 1;
+    }
+    return 0;
+}
+
+/* whether two files have the same axes, n, d and o alike on every
+ * one: an axis past a file's last is read as n=1 d=1 o=0, so a
+ * trailing axis of one sample written out matches its absence. */
+static int same_axes(const gb_file *a, const gb_file *b)
+{
+    int na = gb_ndim(a);
+    int nb = gb_ndim(b);
+    int i;
+
+    for (i = 1; i <= (na > nb ? na : nb); i++) {
+        gb_axis x = gb_axis_get(a, i);
+        gb_axis y = gb_axis_get(b, i);
+
+        if (i > na) { x.n = 1; x.d = 1.0; x.o = 0.0; }
+        if (i > nb) { y.n = 1; y.d = 1.0; y.o = 0.0; }
+        if (x.n != y.n || x.d != y.d || x.o != y.o) return 0;
+    }
+    return 1;
+}
+
 /* sample k of a buffer held as float (f) or as double (d), the other
  * NULL: a float widens exactly. */
 static double val(const float *f, const double *d, int64_t k)
@@ -54,22 +115,11 @@ static double val(const float *f, const double *d, int64_t k)
     return d != NULL ? d[k] : (double)f[k];
 }
 
-/* three-point lagrange weights for reading a trace at node offset u
- * from a stencil centred on c: value ~ w0 d[c-1] + w1 d[c] + w2 d[c+1].
- * exact through quadratics in t, edges included. */
-static void lagrange3(double u, double w[3])
-{
-    w[0] = 0.5 * u * (u - 1.0);
-    w[1] = (1.0 - u) * (1.0 + u);
-    w[2] = 0.5 * u * (u + 1.0);
-}
-
-/* predict trace right (x+1) from trace left (x), at sample left of
- * the data, shifted along the slope field s (samples per trace), and
- * write right - prediction: pred[i] reads left at i - s, the stencil
- * clamped inside the axis. data, slopes and output are each float
- * (xf, sf, of) or double (xd, sd, od), the other NULL; no slope field
- * at all is sconst. a float output is narrowed once, at the store. */
+/* the residual of trace left+1 against trace left, at every sample,
+ * by the destructor of plane.h (issue #474), along the slope field s
+ * (samples per trace): data, slopes and output are each float (xf, sf,
+ * of) or double (xd, sd, od), the other NULL; no slope field at all is
+ * sconst. a float output is narrowed once, at the store. */
 static void destruct(const float *xf, const double *xd, const float *sf,
                      const double *sd, double sconst, float *of,
                      double *od, int64_t left, int n1)
@@ -80,16 +130,8 @@ static void destruct(const float *xf, const double *xd, const float *sf,
     for (i = 0; i < n1; i++) {
         double s = (sf != NULL || sd != NULL) ? val(sf, sd, left + i)
                                               : sconst;
-        double w[3], r;
-        int    c = i;
+        double r = pw_resid(xf, xd, left, right, n1, i, s, NULL);
 
-        if (c < 1)      c = 1;
-        if (c > n1 - 2) c = n1 - 2;
-        lagrange3((double)i - s - (double)c, w);
-        r = val(xf, xd, right + i)
-          - (w[0] * val(xf, xd, left + c - 1)
-           + w[1] * val(xf, xd, left + c)
-           + w[2] * val(xf, xd, left + c + 1));
         if (od != NULL) od[left + i] = r;
         else            of[left + i] = (float)r;
     }
@@ -180,6 +222,10 @@ int gb_tool_pwd(int argc, char **argv)
                       "between");
         goto done;
     }
+    if (have_p && need_readable("p", pconst, n1)) {
+        rc = 1;
+        goto done;
+    }
 
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
@@ -217,13 +263,7 @@ int gb_tool_pwd(int argc, char **argv)
     }
 
     if (have_dip) {
-        gb_axis dax1, dax2;
-
-        dax1 = gb_axis_get(df, 1);
-        dax2 = gb_axis_get(df, 2);
-        if (gb_size(df) != total || dax1.n != n1 || dax2.n != n2 ||
-            dax1.d != ax1.d || dax1.o != ax1.o ||
-            dax2.d != ax2.d || dax2.o != ax2.o) {
+        if (gb_size(df) != total || !same_axes(in, df)) {
             rc = fail_msg("dip= must have the input's exact shape "
                           "and axes");
             goto done;
@@ -239,6 +279,10 @@ int gb_tool_pwd(int argc, char **argv)
         if (got < (ssize_t)total) {
             rc = got < 0 ? gbcli_fail("pwd", &e)
                          : fail_msg("the dip file ended early");
+            goto done;
+        }
+        if (need_readable_field(dip, ddip, total, n1)) {
+            rc = 1;
             goto done;
         }
     }

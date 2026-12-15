@@ -11,24 +11,61 @@ gbpwsmooth p=0.5 rect=4 < in.rsf > out.rsf
 ```
 
 Each sample is replaced by a triangle-weighted average of its
-neighbours along the local plane: the walk follows the slope
-field trace by trace, rect=r reaching r-1 traces to each side,
-reading each visited trace at the walked position with the
-three-point shift pwd uses. Structure is kept and what cuts
-across it blurs. The slope grammar is pwd's: grid slope in time
-samples per trace, one p= or a dip= file of the input's exact
-shape and axes (dip as the tool of that name writes). At the
-panel's sides the window clips and the weights renormalize, so a
-constant stays constant; a plane wave at the given dip passes
-through unchanged wherever the data is linear along the walk.
-Each step from trace j to j+1 adds the slope of trace j at the
-walked position, and the step back subtracts it, the same pairing
-pwd destroys. Axes beyond the second index panels. The whole
-input is held in memory, with the output and any dip= field
-beside it. Float or double data; run dd first for anything else.
-The output is double (native_double) when the input or dip= is
-double, a float one promoted, and float when both are float, as
-it always was.
+neighbours along the local plane, rect=r reaching r-1 traces to
+each side: each neighbour is moved to the output trace one trace a
+step, each step by the slope of the pair of traces it crosses,
+with the all-pass shift pwd and dip destroy with (Fomel 2002),
+here in its explicit form, a tridiagonal solve a step. pwsmooth
+and pwd split a slope alike, at the nearest whole sample, where
+the solve is well conditioned, so a trace is moved by the very
+shift pwd destroys with, at every slope (Changed 2026-12-14 00:59
+MST (issue #474, decided on the maintainer's rules 2026-12-14):
+pwd split at the whole sample below). The solve's first and last
+rows, which would reach past the trace, read it with the
+three-point Lagrange weights instead. Changed 2026-12-14 00:19 MST
+(issues #474 and #479, decided on the maintainer's rules
+2026-12-13): each visited trace was read at the walked position
+with a three-point Lagrange shift centred on the nearest sample,
+which differed from pwd's read above half a sample per trace;
+pwsmooth writes other numbers since. Structure is kept and what
+cuts across it blurs. An input sample that is not finite stays
+where it is: the moves read it as 0, and it and every output whose
+walk reads it, the three samples about the walked position, are
+written nan, said on one stderr line. Changed 2026-12-14 01:03 MST
+(issue #474, decided on the maintainer's rules 2026-12-14): the
+solve carried such a sample into every sample of the trace it
+moved, whole traces of nan from one sample. The slope grammar is
+pwd's: grid slope in time samples per trace, one p= or a dip= file
+of the input's exact shape and axes, n, d and o of every axis (dip
+as the tool of that name writes). A walk from each sample decides
+which neighbours are read: a step right adds the slope of the
+trace it leaves, at the walked position, and a step left subtracts
+that of the trace it lands on, the pairing pwd destroys. At the
+panel's sides the window clips and the weights renormalize, and so
+at the first and last samples: a read the walk takes past either
+end of a trace is dropped and the weights renormalize, one rule at
+every edge, so a constant stays constant. Each output is a
+weighted average, the weights summing to one, of the input and its
+moves, and a move keeps every frequency's amplitude but not every
+sample's: the weights of one move sum in absolute value to 1 at a
+whole slope and to 1.99 at half a sample, of two moves to 2.50 and
+of four to 3.13, so an output can pass the input's largest sample
+by at most those sums' average under the triangle (1.49 at rect=2
+and p=0.5, where an input of plus and minus ones built against it
+reaches 1.33), and white noise stays under its largest sample.
+Changed 2026-12-13 23:42 MST (issue #476, decided on the
+maintainer's rules 2026-12-13): such a read was extrapolated from
+the end samples. A plane wave at the given dip passes through
+unchanged wherever the data is a quadratic along the walk. A slope
+past n1-1 samples per trace steps past the whole trace, so p= past
+that bound is refused, and so is a dip= holding such a slope or
+one that is not finite, named by sample and trace. Axes beyond the
+second index panels. The whole input is held in memory, with the
+output and any dip= field beside it, and four panels of double
+work. Float or double data; run dd first for anything else. The
+output is double (native_double) when the input or dip= is double,
+a float one promoted, and float when both are float, as it always
+was.
 
 ## Inputs
 
@@ -42,8 +79,8 @@ it always was.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `rect=` | int | 3 | triangle half-width plus one across traces; 1 changes nothing and is refused |
-| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan or inf is refused |
-| `dip=` | string, file in | none | a dip file: grid slope per sample, the input's exact shape and axes |
+| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan, inf, or a slope past n1-1 is refused |
+| `dip=` | string, file in | none | a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis) |
 
 ## Examples
 

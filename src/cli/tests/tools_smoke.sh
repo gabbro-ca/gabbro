@@ -854,6 +854,43 @@ check "window min1 far below the axis keeps it whole" "3" \
     "$("$GB"window min1=-1e308 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
 check "window still honours a coordinate window" "2" \
     "$("$GB"window min1=-0.5 max1=0 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+# a bound equal to a sample's coordinate keeps that sample at any
+# origin (issue #480): the last 80 ms of a 250 Hz day, where samples 5
+# and 10 lie on 86388.02 and 86388.04 and a tolerance of 1e-9 of a
+# sample was smaller than the rounding of a double near 86388.
+"$GB"spike n1=20 d1=0.004 o1=86388 > "$WORK/late.rsf"
+check "window keeps both samples on bounds late in a day" "n1=6 o1=86388.02" \
+    "$("$GB"window min1=86388.02 max1=86388.04 < "$WORK/late.rsf" | "$GB"in | sed -n 4p | grep -o 'n1=[0-9]*\|o1=[0-9.]*' | tr '\n' ' ' | sed 's/ $//')"
+check "window keeps the sample on max1 late in a day" "n1=11" \
+    "$("$GB"window max1=86388.04 < "$WORK/late.rsf" | "$GB"in | grep -o 'n1=[0-9]*')"
+check "window keeps the sample on min1 late in a day" "n1=15 o1=86388.02" \
+    "$("$GB"window min1=86388.02 < "$WORK/late.rsf" | "$GB"in | sed -n 4p | grep -o 'n1=[0-9]*\|o1=[0-9.]*' | tr '\n' ' ' | sed 's/ $//')"
+check "cut zeroes both samples on bounds late in a day" "3.7416575" \
+    "$("$GB"cut min1=86388.02 max1=86388.04 < "$WORK/late.rsf" | "$GB"attr want=norm)"
+# an explicit f or n wins over min or max whatever the sign of d
+# (issue #484): on d < 0, as reverse writes it, min1 cut the end after
+# an explicit f1 and max1 moved the start under an explicit n1.
+"$GB"spike n1=10 d1=0.1 | "$GB"math expr=x1 > "$WORK/pos.rsf"
+"$GB"reverse which=1 < "$WORK/pos.rsf" > "$WORK/neg.rsf"
+winvals() {
+    "$GB"window "$@" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+check "[control] window f1 wins over min1 on d > 0" "0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9" \
+    "$(winvals f1=2 min1=0.55 < "$WORK/pos.rsf")"
+check "[control] window n1 wins over max1 on d > 0" "0 0.1 0.2" \
+    "$(winvals n1=3 max1=0.45 < "$WORK/pos.rsf")"
+check "window f1 wins over min1 on d < 0" "0.9 0.8 0.7 0.6 0.5 0.4 0.3 0.2 0.1 0" \
+    "$(winvals f1=0 min1=0.55 < "$WORK/neg.rsf")"
+check "window n1 wins over max1 on d < 0" "0.9 0.8 0.7" \
+    "$(winvals n1=3 max1=0.45 < "$WORK/neg.rsf")"
+check "window f1 leaves max1 unread on d < 0" "0.7 0.6 0.5 0.4 0.3 0.2 0.1 0" \
+    "$(winvals f1=2 max1=0.45 < "$WORK/neg.rsf")"
+check "window n1 leaves min1 unread on d < 0" "0.9 0.8 0.7" \
+    "$(winvals n1=3 min1=0.55 < "$WORK/neg.rsf")"
+check "[control] window min1 and max1 alone on d < 0" "0.6 0.5 0.4 0.3" \
+    "$(winvals min1=0.25 max1=0.65 < "$WORK/neg.rsf")"
+check "cut f1 wins over min1 on d < 0" "0" \
+    "$("$GB"cut f1=0 min1=0.55 < "$WORK/neg.rsf" | "$GB"attr want=norm)"
 # dd's narrowing saturates: past int it is the limit, nan is 0, and a
 # uchar clamps the same way.
 check "dd type=int saturates a value past int" \
@@ -1176,14 +1213,22 @@ check "smooth rejects rect below one" "1" \
 # in the period 2n, not one axis length per step, and a constant is
 # still exactly constant under it. a watchdog stands in for
 # timeout(1), which macOS lacks; a run it has to kill exits 143.
-"$GB"spike n1=5 | "$GB"smooth rect1=1000000 > "$WORK/sm_wide.rsf" 2>/dev/null &
-sm_pid=$!
-( sleep 10; kill "$sm_pid" 2>/dev/null ) &
-sm_dog=$!
-wait "$sm_pid"
-sm_rc=$?
-kill "$sm_dog" 2>/dev/null
-wait "$sm_dog" 2>/dev/null
+# the shell reports the killed watchdog ("Terminated: 15") when it
+# reaps it, which can fall outside a single command's redirection;
+# the whole dance runs in a subshell whose stderr is /dev/null
+sm_rc=$(
+    (
+        "$GB"spike n1=5 | "$GB"smooth rect1=1000000 > "$WORK/sm_wide.rsf" &
+        sm_pid=$!
+        ( sleep 10; kill "$sm_pid" ) > /dev/null &
+        sm_dog=$!
+        wait "$sm_pid"
+        rc=$?
+        kill "$sm_dog"
+        wait "$sm_dog"
+        echo "$rc"
+    ) 2>/dev/null
+)
 check "smooth returns at once on a rect far wider than the axis" "0 1" \
     "$sm_rc $("$GB"attr want=max < "$WORK/sm_wide.rsf" 2>/dev/null)"
 
@@ -1488,6 +1533,29 @@ check "sort absolute=n keeps the signs" \
     "$("$GB"sort order=asc absolute=n < "$WORK/sn.rsf" | "$GB"disfil | sed -n 1p)"
 check "sort rejects an unknown order" "1" \
     "$("$GB"sort order=q < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# a nan goes last in either order and the numbers keep their order
+# (issue #482): a comparison with a nan is false both ways, and qsort
+# left [1 nan 8] as it was under order=desc. float [-3 nan 8 nan 1],
+# then double [1 nan 8], written by hand.
+printf '\000\000\100\300\000\000\300\177\000\000\000\101\000\000\300\177\000\000\200\077' \
+    > "$WORK/snan.rsf@"
+printf 'n1=5\nesize=4\ndata_format="native_float"\nin="snan.rsf@"\n' > "$WORK/snan.rsf"
+printf '\000\000\000\000\000\000\360\077\000\000\000\000\000\000\370\177\000\000\000\000\000\000\040\100' \
+    > "$WORK/snand.rsf@"
+printf 'n1=3\nesize=8\ndata_format="native_double"\nin="snand.rsf@"\n' > "$WORK/snand.rsf"
+sortvals() {
+    "$GB"sort "$@" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+check "sort puts a nan last, descending" "8 3 1 nan nan" \
+    "$(sortvals < "$WORK/snan.rsf")"
+check "sort puts a nan last, ascending" "1 3 8 nan nan" \
+    "$(sortvals order=asc < "$WORK/snan.rsf")"
+check "sort puts a nan last, descending with signs" "8 1 -3 nan nan" \
+    "$(sortvals absolute=n < "$WORK/snan.rsf")"
+check "sort puts a nan last, ascending with signs" "-3 1 8 nan nan" \
+    "$(sortvals order=asc absolute=n < "$WORK/snan.rsf")"
+check "sort puts a nan last in double data" "8 1 nan" \
+    "$(sortvals < "$WORK/snand.rsf")"
 
 # ---- cut -----------------------------------------------------------
 check "cut zeroes by index" \
@@ -1517,6 +1585,21 @@ check "mask with min alone is a threshold" \
     "$("$GB"mask min=4 < "$WORK/a.rsf" | "$GB"disfil)"
 check "mask requires a bound" "1" \
     "$("$GB"mask < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# a bound is compared in the input's own type (issue #485): the float
+# sample spike writes for 0.1 is inside min=0.1 and max=0.1 both; the
+# same sample widened to double is 0.10000000149..., past max=0.1.
+"$GB"spike n1=3 k1=2 mag=0.1 > "$WORK/m01.rsf"
+maskvals() {
+    "$GB"mask "$@" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+check "mask keeps a float sample on max=0.1" "1 1 1" \
+    "$(maskvals max=0.1 < "$WORK/m01.rsf")"
+check "mask keeps a float sample on min=0.1" "0 1 0" \
+    "$(maskvals min=0.1 < "$WORK/m01.rsf")"
+check "mask keeps a float sample on min=0.1 max=0.1" "0 1 0" \
+    "$(maskvals min=0.1 max=0.1 < "$WORK/m01.rsf")"
+check "[control] mask compares double data in double" "1 0 1" \
+    "$("$GB"dd type=double < "$WORK/m01.rsf" | "$GB"mask max=0.1 | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//')"
 
 # ---- interleave ----------------------------------------------------
 # distinct inputs, so the plane order is what is checked.
@@ -1537,6 +1620,87 @@ check "interleave wants at least two inputs" "1" \
 check "interleave refuses a shape mismatch" "1" \
     "$("$GB"interleave axis=2 "$WORK/a.rsf" "$WORK/c4.rsf" \
        >/dev/null 2>&1; echo $?)"
+# the output axis comes from the inputs' common shape, so the order of
+# the inputs does not change it (issue #481): a first input whose
+# header stops before axis= gave n2=0 and no samples at exit 0.
+"$GB"spike n1=3 > "$WORK/il_1d.rsf"
+"$GB"spike n1=3 n2=2 mag=2 | "$GB"stack axis=2 > "$WORK/il_n21.rsf"
+for il_first in il_1d il_n21; do
+    il_second=il_n21
+    [ "$il_first" = il_n21 ] && il_second=il_1d
+    check "interleave axis=2 $il_first $il_second takes the axis from the common shape" \
+        "n2=2 6" \
+        "$("$GB"interleave axis=2 "$WORK/$il_first.rsf" "$WORK/$il_second.rsf" > "$WORK/il_c.rsf" \
+           && echo "$(grep -a -o '^n2=[0-9]*' "$WORK/il_c.rsf" | tail -1) $("$GB"attr want=total < "$WORK/il_c.rsf")")"
+done
+check "interleave axis=3 past the first input's axes keeps every plane" \
+    "   0:             1            1            1            2            2" \
+    "$("$GB"put n3=1 < "$WORK/il_n21.rsf" > "$WORK/il_n311.rsf" \
+       && "$GB"interleave axis=3 "$WORK/il_1d.rsf" "$WORK/il_n311.rsf" | "$GB"disfil | sed -n 1p)"
+
+# ---- row names of a header table under reverse, rotate, pad, interleave, spray
+# the names key1..keyN follow their rows (issue #483): every tool kept
+# them where they were, so rows=year then returned another row's
+# values. four rows year, day, hour, minute holding 1 2 3 4 over two
+# traces, and a keyword= that is no row name and rides along.
+"$GB"spike n1=4 n2=2 d1=1 | "$GB"math expr="x1+1" \
+    | "$GB"put key1=year key2=day key3=hour key4=minute keyword=kept > "$WORK/tbl.rsf"
+rowsof() {
+    "$GB"window rows="$1" < "$2" | "$GB"disfil | sed 's/^ *[0-9]*: *//' | tr -s ' \n' ' ' | sed 's/^ //; s/ $//'
+}
+namesof() {
+    grep -a -o -E '^key[0-9a-z]*="[a-z]*"' "$1" | tr '\n' ' ' | sed 's/ $//'
+}
+"$GB"reverse which=1 < "$WORK/tbl.rsf" > "$WORK/tbl_rev.rsf"
+check "reverse which=1 moves the row names with their rows" \
+    'keyword="kept" key1="minute" key2="hour" key3="day" key4="year" | 1 1' \
+    "$(namesof "$WORK/tbl_rev.rsf") | $(rowsof year "$WORK/tbl_rev.rsf")"
+check "reverse which=1 opt=n moves them too" "1 1" \
+    "$("$GB"reverse which=1 opt=n < "$WORK/tbl.rsf" > "$WORK/tbl_rvn.rsf" && rowsof year "$WORK/tbl_rvn.rsf")"
+check "[control] reverse which=2 leaves the row names" \
+    'key1="year" key2="day" key3="hour" key4="minute" keyword="kept"' \
+    "$("$GB"reverse which=2 < "$WORK/tbl.rsf" > "$WORK/tbl_rv2.rsf" && namesof "$WORK/tbl_rv2.rsf")"
+"$GB"rotate rot1=1 < "$WORK/tbl.rsf" > "$WORK/tbl_rot.rsf"
+check "rotate rot1=1 moves the row names with their rows" \
+    'keyword="kept" key1="minute" key2="year" key3="day" key4="hour" | 1 1' \
+    "$(namesof "$WORK/tbl_rot.rsf") | $(rowsof year "$WORK/tbl_rot.rsf")"
+check "rotate rot1=-1 moves them the other way" "4 4" \
+    "$("$GB"rotate rot1=-1 < "$WORK/tbl.rsf" > "$WORK/tbl_rtm.rsf" && rowsof minute "$WORK/tbl_rtm.rsf")"
+"$GB"pad beg1=1 end1=1 < "$WORK/tbl.rsf" > "$WORK/tbl_pad.rsf"
+check "pad beg1=1 moves the row names and leaves a padded row unnamed" \
+    'keyword="kept" key2="year" key3="day" key4="hour" key5="minute" | 1 1' \
+    "$(namesof "$WORK/tbl_pad.rsf") | $(rowsof year "$WORK/tbl_pad.rsf")"
+check "[control] pad end1=1 leaves the row names" \
+    'key1="year" key2="day" key3="hour" key4="minute" keyword="kept"' \
+    "$("$GB"pad end1=1 < "$WORK/tbl.rsf" > "$WORK/tbl_pe.rsf" && namesof "$WORK/tbl_pe.rsf")"
+# interleave alternates the names while they stay unique; where two
+# rows would share one, as with tables that share names, a name picks
+# no row, so the names are dropped and one line on stderr says so.
+"$GB"spike n1=4 n2=2 d1=1 | "$GB"math expr="10*(x1+1)" \
+    | "$GB"put key1=lat key2=lon key3=elev key4=depth > "$WORK/tbl2.rsf"
+"$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl2.rsf" > "$WORK/tbl_il.rsf"
+check "interleave axis=1 alternates distinct row names as the rows" \
+    'keyword="kept" key1="year" key2="lat" key3="day" key4="lon" key5="hour" key6="elev" key7="minute" key8="depth" | 20 20 | 2 2' \
+    "$(namesof "$WORK/tbl_il.rsf") | $(rowsof lon "$WORK/tbl_il.rsf") | $(rowsof day "$WORK/tbl_il.rsf")"
+"$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl.rsf" > "$WORK/tbl_ils.rsf" 2> "$WORK/tbl_ils.err"
+check "interleave axis=1 drops row names that would repeat, said once" \
+    'keyword="kept" | 1 | 1' \
+    "$(namesof "$WORK/tbl_ils.rsf") | $(wc -l < "$WORK/tbl_ils.err" | tr -d ' ') | $(grep -c '^interleave: axis=1 would give two rows the name "day", so the row names' "$WORK/tbl_ils.err")"
+check "interleave axis=1 of shared names leaves no row to pick by name" "1" \
+    "$("$GB"window rows=day < "$WORK/tbl_ils.rsf" 2>&1 >/dev/null | grep -c 'no key1=..key8= holds it')"
+"$GB"spike n1=4 n2=2 > "$WORK/tbl_bare.rsf"
+check "interleave axis=1 leaves the rows of an unnamed input unnamed" \
+    'keyword="kept" key1="year" key3="day" key5="hour" key7="minute"' \
+    "$("$GB"interleave axis=1 "$WORK/tbl.rsf" "$WORK/tbl_bare.rsf" > "$WORK/tbl_ilb.rsf" && namesof "$WORK/tbl_ilb.rsf")"
+"$GB"spray axis=1 n=2 < "$WORK/tbl.rsf" > "$WORK/tbl_spr.rsf" 2> "$WORK/tbl_spr.err"
+check "spray axis=1 drops the row names, said once" \
+    'keyword="kept" | 1 | 1' \
+    "$(namesof "$WORK/tbl_spr.rsf") | $(wc -l < "$WORK/tbl_spr.err" | tr -d ' ') | $(grep -c '^spray: axis=1 moves the rows of the header table to axis 2' "$WORK/tbl_spr.err")"
+check "spray axis=1 leaves no name to pick a row by" "1" \
+    "$("$GB"window rows=year < "$WORK/tbl_spr.rsf" 2>&1 >/dev/null | grep -c 'no key1=..key2= holds it')"
+check "[control] spray axis=2 keeps the row names" \
+    'key1="year" key2="day" key3="hour" key4="minute" keyword="kept" | 1 1 1 1' \
+    "$("$GB"spray axis=2 n=2 < "$WORK/tbl.rsf" > "$WORK/tbl_sp2.rsf" && echo "$(namesof "$WORK/tbl_sp2.rsf") | $(rowsof year "$WORK/tbl_sp2.rsf")")"
 
 # ---- noise ---------------------------------------------------------
 # randomness is checked statistically in the reference tests; here
@@ -1991,13 +2155,22 @@ fi
 # then answers every call this way; the message names both (issue
 # #308).
 ln -s "$BUILD/$PREFIX" "$WORK/${PREFIX}gonetool"
-cp "$BUILD/$PREFIX" "$WORK/${PREFIX}mine"
+# the copy goes in a bin folder of its own, beside a lib that is the
+# launcher's ../lib when it has one: an installed launcher may find a
+# shared runtime (libomp) through a relative rpath, ../lib, as every
+# conda build links it, which a copy anywhere else cannot follow
+# (issue #472).
+mkdir -p "$WORK/mine/bin"
+if [ -d "$BUILD/../lib" ]; then
+    ln -s "$(cd "$BUILD/../lib" && pwd)" "$WORK/mine/lib"
+fi
+cp "$BUILD/$PREFIX" "$WORK/mine/bin/${PREFIX}mine"
 check "a stale link says what it may be, and exits 1" \
     "1 $PREFIX: no tool named 'gonetool': ${PREFIX}gonetool is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
     "$("$WORK/${PREFIX}gonetool" n1=3 > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
 check "a launcher named with the prefix is told so, whatever it is asked" \
     "1 $PREFIX: no tool named 'mine': ${PREFIX}mine is a stale link, or a tool tree's launcher, whose name must not begin with $PREFIX. try \`$PREFIX list\`." \
-    "$("$WORK/${PREFIX}mine" list > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
+    "$("$WORK/mine/bin/${PREFIX}mine" list > /dev/null 2> "$WORK/stale.err"; echo $?) $(cat "$WORK/stale.err")"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 # the registry's own count, from the tool list codegen writes beside
@@ -2740,12 +2913,20 @@ check "inmo inverts the map from its turn on" \
 check "inmo says nothing of a map that rises everywhere" "" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo v=1 2>&1 > /dev/null)"
 # a velocity that jumps from 10 to 30 at t0=5 makes the x=40 map
-# turn back there, past its minimum: that branch has no inverse.
+# turn back there, past its minimum: the moveout time of t0=4 (5.66)
+# is reached again from t0=5 (5.17), so that sample is zeroed and
+# counted, and the map is inverted on either side of it (issue 440).
 "$GB"math n1=8 d1=1 o1=0 result='10+20*floor(x1/5)' > "$WORK/inm_vj.rsf"
 "$GB"spike n1=8 n2=2 d1=1 o1=0 d2=40 o2=0 > "$WORK/inm_far.rsf"
-refuses "inmo refuses a map that turns back past its minimum" \
-    "inmo: the velocity makes the moveout non-monotone past its minimum at offset 40: it turns back at zero-offset time 5; that cannot be inverted" \
-    "$WORK/inm_far.rsf" inmo vel="$WORK/inm_vj.rsf"
+check "inmo zeroes and counts the band before the map turns back past its minimum" \
+    "0 inmo: zeroed 1 sample before the moveout map turns back past its minimum, which it does at 1 of 2 offsets, at most 1 in a row, at zero-offset time 4 at offset 40" \
+    "$("$GB"inmo vel="$WORK/inm_vj.rsf" "$WORK/inm_far.rsf" 2> "$WORK/inm_band.err" > /dev/null; echo "$? $(cat "$WORK/inm_band.err")")"
+check "inmo inverts the map on either side of the band" \
+    "   5:             1            1            1" \
+    "$("$GB"inmo vel="$WORK/inm_vj.rsf" "$WORK/inm_far.rsf" 2> /dev/null | "$GB"window f2=1 | "$GB"disfil | sed -n 2p)"
+check "inmo zeroes an event lying flat in the band" \
+    "   5:             0            0            0" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=40 o2=0 k1=5 | "$GB"inmo vel="$WORK/inm_vj.rsf" 2> /dev/null | "$GB"window f2=1 | "$GB"disfil | sed -n 2p)"
 refuses "inmo refuses a nan time origin in the header" "inmo: o1=nan is not finite" \
     "$WORK/mo_onan.rsf" inmo v=1
 
@@ -2821,12 +3002,15 @@ check "math refuses result= with expr=" "1" \
 
 # ---- pwd -----------------------------------------------------------
 # the dipping ramp t - 0.5 x: destroyed exactly at its own slope,
-# and a wrong slope s leaves the constant residual s - 0.5.
+# and a wrong slope s leaves the constant residual (s - 0.5) / N(f),
+# f the fraction of s: the destructor divides by
+# N(f) = sqrt(1 - f^2/12 + f^4/12) so white noise passes it with one
+# power at every slope (issue #474), and -0.3 / N(0.2) = -0.30048114.
 check "pwd destroys a ramp at its own dip" \
     "   0:             0            0            0            0            0" \
     "$("$GB"math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"pwd p=0.5 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
-check "pwd at a wrong slope leaves s minus the true dip" \
-    "   0:          -0.3         -0.3         -0.3         -0.3         -0.3" \
+check "pwd at a wrong slope leaves (s minus the true dip) / N(f)" \
+    "   0:   -0.30048114  -0.30048114  -0.30048114  -0.30048114  -0.30048114" \
     "$("$GB"math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"pwd p=0.2 | "$GB"disfil | sed -n 1p)"
 check "pwd refuses a destructor with no slope" "1" \
     "$("$GB"spike n1=6 n2=3 | "$GB"pwd > /dev/null 2>&1; echo $?)"
@@ -3387,6 +3571,27 @@ else
     printf 'tools_smoke: skipping 2 refrhead checks (python3 with numpy not found)\n' >&3
     skips=$((skips + 2))
 fi
+
+# ---- stalta and pickphase -----------------------------------------
+# four traces that step from 1 to 10 at 5 s, sampled every 0.25 s: with
+# sta=0.5 and lta=2.5 (2 and 10 samples) the step's first sample has
+# S = 1 + 99/2 and L = 1 + 99/10, a ratio of 50.5/10.9 = 4.633 over
+# on=4, so every trace triggers at 5 s; the ratio falls below off=1.5
+# ten samples on, at 7.5 s. the AIC of the window 4 samples before to
+# 3 after splits it at the step, where both parts have no variance.
+"$GB"math n1=40 d1=0.25 n2=4 result="1+9*floor(x1/5)" > "$WORK/pk_step.rsf"
+check "stalta finds the step on four traces, one event from 5 to 7.5 s" \
+    "   0:             5          7.5            4" \
+    "$("$GB"stalta sta=0.5 lta=2.5 coin=4 win=0 trigout="$WORK/pk_trig.rsf" "$WORK/pk_step.rsf" "$WORK/pk_ev.rsf" 2>/dev/null && "$GB"disfil < "$WORK/pk_ev.rsf")"
+check "stalta's ratio at the step is 50.5/10.9" "   0:     4.6330276" \
+    "$("$GB"stalta sta=0.5 lta=2.5 coin=4 win=0 ratioout="$WORK/pk_ratio.rsf" "$WORK/pk_step.rsf" "$WORK/pk_ev.rsf" 2>/dev/null && "$GB"window n1=1 f1=20 n2=1 < "$WORK/pk_ratio.rsf" | "$GB"disfil)"
+check "stalta refuses off= above on=" "1" \
+    "$("$GB"stalta on=2 off=3 "$WORK/pk_step.rsf" "$WORK/pk_ev.rsf" > /dev/null 2>&1; echo $?)"
+check "pickphase picks the step at the event's start on every trace" \
+    "   0:             0            0            0            0" \
+    "$("$GB"pickphase trig="$WORK/pk_trig.rsf" after=0.75 "$WORK/pk_step.rsf" "$WORK/pk_picks.rsf" 2>/dev/null && "$GB"window n1=1 f1=3 < "$WORK/pk_picks.rsf" | "$GB"disfil)"
+check "pickphase refuses a run without trig=" "1" \
+    "$("$GB"pickphase "$WORK/pk_step.rsf" "$WORK/pk_picks.rsf" > /dev/null 2>&1; echo $?)"
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \

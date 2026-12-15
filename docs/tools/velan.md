@@ -6,7 +6,7 @@
 Semblance velocity analysis of a CMP gather.
 
 ```sh
-gbvelan v0=... dv=... nv=... gather.rsf panel.rsf
+gbvelan v0=... dv=... nv=... [x=offsets.rsf] gather.rsf panel.rsf
 gbvelan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf
 ```
 
@@ -33,13 +33,26 @@ When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool
 says so in one line on stderr and runs on it as it is, o2 and d2
 taken for the offsets; put o2= d2= label2=Offset unit2= sets the
-offsets first.
+offsets first, or x= gives them, and then nothing is said.
+
+Offsets that are not a regular spread come from x=, a float or
+double file of one offset per trace, n2 of them in trace order,
+as headermath expr=offset writes them from a header table: they
+replace o2 + j d2, the offset the tool otherwise gives trace j,
+for every gather of the input, and o2 and d2 are then not read.
+The panel's velocity unit is then unit1 of x= over unit1, in
+place of unit2 over unit1. A file that holds other than n2
+offsets is refused, naming both counts, and so is one that holds
+a nan or inf; without x= the tool runs as it did. Changed
+2026-12-14 15:41 MST (issue #285, ruled by the maintainer
+2026-12-06): no file of offsets was taken.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
 | `gather.rsf` | one | float or double | a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named |
+| `x=offsets.rsf` | one or none | float or double | one offset per trace, n2 of them, in place of o2 and d2 |
 
 ## Parameters
 
@@ -49,6 +62,7 @@ offsets first.
 | `dv=` | float | none | trial velocity step, in offset units per time unit; must be given and positive |
 | `nv=` | int | none | how many trial velocities; must be given and positive |
 | `rect=` | int | 5 | semblance window half-width plus one on the time axis |
+| `x=` | string, file in | `-` | a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused |
 
 ## Examples
 

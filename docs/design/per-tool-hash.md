@@ -1,6 +1,6 @@
 # A tool's identity from what it is built from (issue #240)
 
-Updated 2026-12-05 21:35 MST
+Updated 2026-12-13 23:34 MST
 
 **Status:** design, written before the code as the maintainer's
 ruling of 2026-12-04 14:16 MST on #240 asks; ADR 0076, accepted
@@ -78,6 +78,14 @@ tree, `src/toolhash/toolhash.c`, compiled first with the same
 compiler. It needs no python, so the transportable build (a compiler
 and make, nothing else) keeps that property, and the cmake build runs
 the same program, so the two routes cannot drift.
+
+A cmake cross build (`CMAKE_CROSSCOMPILING`, with no emulator) cannot
+run the copy it compiles for the target, so it compiles one for the
+build machine with `GB_BUILD_CC` (`CC_FOR_BUILD` of the environment,
+else `cc`) and runs that (issue #472, 2026-12-13 23:34 MST). The
+program reads files and writes text, so the table is the one the
+target's own copy writes: an arm64 copy and an x86_64 copy run under
+Rosetta write the same bytes from the same tree and configuration.
 
 - `toolhash` is given the tree's root, the shared folders and files,
   the tool names, and a configuration file the build writes (the

@@ -732,14 +732,18 @@ def test_route(tmp, base):
     ## R2: the model stored x, y, z with its origin at (5000, -300): the
     ## same input files (axes from the labels, positions from the origin)
     d  = tmp / 'r2'
-    D  = survey(d, marine(d, order='xyz', origin=(5000.0, -300.0)), hsem=20.0, margin=40.0)
+    l2 = Log()
+    D  = survey(d, marine(d, order='xyz', origin=(5000.0, -300.0)), hsem=20.0, margin=40.0, log=l2)
     check(files_of(d / 'deck') == files_of(base / 'deck') and D['origin'] == [5000.0, -300.0],
           'R2: the model stored x, y, z with an origin built another survey')
-    ## an unlabelled cube is n1 = x; axes='zxy' reads the package's order
+    check(not l2.has('warning, axes'), f'the labelled x, y, z cube warned: {l2.lines}')
+    ## an unlabelled cube is n1 = x; axes='zxy' reads the package's order, with no warning
     d  = tmp / 'r2u'
-    survey(d, marine(d, order='zxy', labels=False), axes='zxy', hsem=20.0, margin=40.0)
+    lu = Log()
+    survey(d, marine(d, order='zxy', labels=False), axes='zxy', hsem=20.0, margin=40.0, log=lu)
     check(files_of(d / 'deck') == files_of(base / 'deck'),
           'an unlabelled (z, x, y) cube read with axes=zxy built another survey')
+    check(not lu.has('warning, axes'), f'axes=zxy warned: {lu.lines}')
     d   = tmp / 'r2n'
     log = Log()
     try:
@@ -748,6 +752,25 @@ def test_route(tmp, base):
     except sf.Specfem3dError:
         same = False
     check(not same, '[control] the unlabelled (z, x, y) bytes read as (x, y, z) built the same survey')
+    ## and they are warned about, one line per cube naming it and the order taken (#375)
+    warn = [s for s in log.lines if s.startswith('warning, axes: ')]
+    keys = ('vp', 'vs', 'rho')
+    check(len(warn) == len(keys)
+          and all(f'{k} ({d / (k + ".rsf")}): unlabelled axes and no axes=, taken as n1 = x, '
+                  f'n2 = y, n3 = z' in s and 'label the axes' in s and 'axes=zxy' in s
+                  for k, s in zip(keys, warn)),
+          f'the unlabelled (z, x, y) cube\'s warnings: {warn}')
+    ## the warning is on stderr when no log is given
+    import contextlib
+    import io
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        try:
+            sv.read_survey_model(d / 'vp.rsf', d / 'vs.rsf', d / 'rho.rsf')
+        except sf.Specfem3dError:
+            pass
+    check(f'[specfem3d] warning, axes: vp ({d / "vp.rsf"}): ' in err.getvalue(),
+          f'no warning on stderr: {err.getvalue()!r}')
     ## R3: without bathy the sea floor is the first vs > 0 sample of each
     ## column, floor='mid' half a sample above it
     d  = tmp / 'r3'
@@ -990,6 +1013,187 @@ def test_import(tmp, base):
     check(rel(R['vz'], want) < 1e-5, 'the geophones\' vz on the dt clock, flipped')
 
 
+## ---------------------------------------------------------------- DAS rows (sect. 11.11)
+
+## the self-test's cable: rows 0 and 2 lie on an element face in x at
+## hsem = 20 m, margin = 40 m (x = 100 and 140 m), row 1 inside
+DAS = np.array([(100.0, 90.0, 0.0, 0.8, 0.0, 0.6, 0.5, 0), (130.0, 90.0, 0.0, 0.8, 0.0, 0.6, 0.5, 0),
+                (140.0, 110.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1)])
+
+
+def das_file(path, rows):
+    rows = np.asarray(rows, float).reshape(-1, 8)
+    write(path, rows, [rsf.Axis(8, 1.0, 0.0, 'x,y,depth,tx,ty,tz,weight,channel'),
+                       rsf.Axis(len(rows), 1.0, 0.0, 'row')], dtype='float64')
+    return path
+
+
+def dsig(t, w):
+    return np.sin(w * t) + w * t * np.cos(w * t)
+
+
+def strain_files(D, deck_dir, grad=(0.5, -0.25, 0.125), net='GB'):
+    '''ASCII strain seismograms (time, value), as the solver writes them
+    whatever USE_BINARY_FOR_SEISMOGRAMS says: component j of a field
+    linear in (x, y, depth), (3 + lin) (j + 1) sig(t, 23).'''
+    T  = D['time']
+    ts = np.arange(T['n_samples']) * T['sample_dt']
+    out = Path(deck_dir, 'OUTPUT_FILES')
+    for s in D['stations']:
+        if not s['kind'].startswith('das_'):
+            continue
+        lin = grad[0] * s['x'] + grad[1] * s['y'] + grad[2] * s['depth']
+        for j, ij in enumerate(sv.SIJ):
+            np.savetxt(out / f'{net}.{s["name"]}.S{ij}.semd',
+                       np.column_stack([ts, (3.0 + lin) * (j + 1) * sig(ts, 23.0)]))
+
+
+def das_expected(D, fl, tv, flip=True, grad=(0.5, -0.25, 0.125)):
+    '''the closed form of each channel's strain and rate at times tv,
+    from the rows deck.json records and the solver's sea floor.'''
+    rows = np.asarray(D['das']['rows'])
+    nch  = int(rows[:, 7].max()) + 1
+    e, r = np.zeros((nch, len(tv))), np.zeros((nch, len(tv)))
+    for x, y, dep, tx, ty, tz, w, ch in rows:
+        t = np.array([tx, ty, -tz if flip else tz])
+        a = 3.0 + grad[0] * x + grad[1] * y + grad[2] * (float(fl.depth(x, y)) + dep)
+        c = (t[0] ** 2 * 1 + t[1] ** 2 * 2 + t[2] ** 2 * 3
+             + 2 * (t[0] * t[1] * 4 + t[0] * t[2] * 5 + t[1] * t[2] * 6))
+        e[int(ch)] += w * a * c * sig(tv, 23.0)
+        r[int(ch)] += w * a * c * dsig(tv, 23.0)
+    return e, r
+
+
+def test_das(tmp, base):
+    d  = tmp / 'das'
+    fs = dict(marine(d), das=das_file(d / 'das.rsf', DAS))
+    log = Log()
+    D  = survey(d, fs, hsem=20.0, margin=40.0, log=log)
+    A  = d / 'deck'
+    rows = np.asarray(D['das']['rows'])
+    ## the face split: rows 0 and 2 in two each, 0.2 m off the face, row 1 alone
+    check(len(rows) == 5 and D['counts']['das_rows'] == 5 and D['counts']['das_rows_split'] == 2
+          and np.allclose(sorted(rows[rows[:, 7] == 1, 0]), [139.8, 140.2])
+          and np.allclose(sorted(rows[np.isclose(rows[:, 1], 90.0), 0]), [99.8, 100.2, 130.0])
+          and np.allclose(rows[np.isclose(rows[:, 0], 130.0), 6], 0.5)
+          and np.allclose(rows[np.isclose(rows[:, 0], 99.8), 6], 0.25)
+          and abs(rows[rows[:, 7] == 1, 6].sum() - 1.0) < 1e-12
+          and log.has('2 DAS row(s) on an element face'),
+          'D7: a DAS row on an element face split in 2, 0.2 m off it on either side, the weight '
+          'shared; a row inside an element left alone; noted')
+    ## the stations: DA and DB a1 and a2 under the row on the solver's sea floor
+    st = [ln.split() for ln in open(A / 'DATA' / 'STATIONS')]
+    nd = {s[0]: (float(s[3]), float(s[2]), -float(s[5])) for s in st}
+    fl = solver_floor(A, D)
+    a1, a2 = D['node_offsets']
+    e  = max(max(abs(nd['DA%05d' % i][2] - (float(fl.depth(r[0], r[1])) + r[2] + a1)),
+                 abs(nd['DB%05d' % i][2] - (float(fl.depth(r[0], r[1])) + r[2] + a2)),
+                 abs(nd['DA%05d' % i][0] - r[0]), abs(nd['DB%05d' % i][1] - r[1]))
+             for i, r in enumerate(rows))
+    check(sum(1 for s in st if s[0][:2] in ('DA', 'DB')) == 2 * len(rows) and e < 1e-8,
+          f'A2-DAS: each row a pair of strain stations {a1} and {a2} m under it on the solver\'s '
+          f'sea floor, read back from seafloor.dat: {e:.1e} m')
+    p  = par(A / 'DATA' / 'Par_file')
+    pb = par(base / 'deck' / 'DATA' / 'Par_file')
+    check(p['SAVE_SEISMOGRAMS_STRAIN'] == '.true.' and pb['SAVE_SEISMOGRAMS_STRAIN'] == '.false.'
+          and p['SAVE_SEISMOGRAMS_VELOCITY'] == '.true.' and p['SAVE_SEISMOGRAMS_PRESSURE'] == '.true.',
+          'A4-DAS: SAVE_SEISMOGRAMS_STRAIN set with DAS rows, and not without them [control]')
+    same = {k: v for k, v in files_of(A).items() if k not in ('STATIONS', 'Par_file')}
+    check(same == {k: v for k, v in files_of(base / 'deck').items() if k not in ('STATIONS', 'Par_file')},
+          'the DAS rows change STATIONS and Par_file only')
+    ## das_face = 0 leaves the rows on the faces; a row on an edge is split in 4
+    d0 = tmp / 'das0'
+    D0 = survey(d0, dict(marine(d0), das=das_file(d0 / 'das.rsf', DAS)), hsem=20.0, margin=40.0,
+                das_face=0.0)
+    check(len(D0['das']['rows']) == 3 and D0['counts']['das_rows_split'] == 0,
+          'D7-c [control]: das_face = 0 leaves the rows on the faces')
+    r4, par4, n4 = sv.split_das_rows([(100.0, 100.0, 0.0, 1, 0, 0, 1.0, 0)], 20.0, (-40.0, -40.0),
+                                     (280.0, 240.0))
+    check(n4 == 1 and len(r4) == 4 and np.allclose(sorted(set(r4[:, 0])), [99.8, 100.2])
+          and np.allclose(sorted(set(r4[:, 1])), [99.8, 100.2]) and np.allclose(r4[:, 6], 0.25)
+          and list(par4) == [0, 0, 0, 0], 'D7: a row on an element edge split in 4, a quarter of '
+                                          'the weight each')
+    r1, _, n1 = sv.split_das_rows([(0.0, 95.0, 0.0, 1, 0, 0, 1.0, 0)], 20.0, (0.0, 0.0), (240.0, 200.0))
+    check(n1 == 0 and len(r1) == 1 and np.allclose(r1[0, :2], [0.2, 95.0]) and r1[0, 6] == 1.0,
+          'D7: a row on the mesh\'s own face moves inside it whole')
+    ## the reading and the contraction, against the closed form, both clocks
+    shutil.rmtree(A / 'OUTPUT_FILES')
+    (A / 'OUTPUT_FILES').mkdir()
+    synthetic(D, A)
+    strain_files(D, A)
+    for clock, kv in (('staggered', 1.0), ('dt', 0.0)):
+        R  = sf.survey_records(A, clock)
+        tv = (np.arange(NTS) + kv) * DTS
+        ee, er = das_expected(D, fl, tv)
+        rel = lambda a, b: float(np.abs(a - b).max() / np.abs(b).max())    # noqa: E731
+        check(R['strain'].shape == (2, NTS) and rel(R['strain'], ee) < 1e-6,
+              f'D3 ({clock}): the strain, the tangent (z turned up) contracted with the pairs\' '
+              f'strain extrapolated onto the row, the weighted rows summed per channel: '
+              f'{rel(R["strain"], ee):.1e}')
+        check(rel(R['strainrate'], er) < 2e-4,
+              f'D3 ({clock}): the strain rate by a centred time difference: '
+              f'{rel(R["strainrate"], er):.1e}')
+        bad_e, bad_r = das_expected(D, fl, tv, flip=False)
+        check(rel(R['strain'], bad_e) > 0.1 and rel(R['strainrate'], bad_r) > 0.1,
+              f'D3-c ({clock}) [control]: the tangent\'s z left down against the solver\'s z-up '
+              f'strain misses')
+        late = das_expected(D, fl, tv + DTS)[0]
+        check(rel(R['strain'], late) > 1e-2, f'D3-c ({clock}) [control]: the strain a step late misses')
+    ## the gathers
+    keys = sf.import_survey(A, strain=tmp / 'e.rsf', strainrate=tmp / 'edot.rsf', clock='staggered',
+                            log=quiet)
+    R    = sf.survey_records(A, 'staggered')
+    ea, eax, eh = read(tmp / 'e.rsf')
+    ra, rax, rh = read(tmp / 'edot.rsf')
+    check([a.n for a in eax] == [NTS, 2, 1] and eax[1].label == 'channel' and abs(eax[0].o - DTS) < 1e-12
+          and np.allclose(ea[0], R['strain'], rtol=1e-6, atol=0)
+          and np.allclose(ra[0], R['strainrate'], rtol=1e-6, atol=0) and eh['comp'] == 'strain'
+          and 'rate' in rh['das'] and keys['comp'] == 'strainrate',
+          'the DAS gathers: n1 t on the velocity\'s clock, n2 channel, n3 shot; strain and rate')
+    refused(lambda: sf.import_survey(base / 'deck', strain=tmp / 'x.rsf', log=quiet),
+            'strain= on a survey without DAS rows', 'has no DAS rows')
+    ## a survey of DAS rows alone has receivers
+    dd = tmp / 'das_only'
+    Dd = survey(dd, dict(marine(dd, hyd=None, nodes=None), das=das_file(dd / 'das.rsf', DAS[1:2])),
+                hsem=20.0, margin=40.0)
+    check(Dd['counts']['das_rows'] == 1 and Dd['counts']['stations'] == 2,
+          'a survey of DAS rows alone is written')
+    ## refusals, each a one-thing-wrong copy, and land
+    cases = (('a DAS row above the sea floor', [(100.0, 90.0, -5.0, 1, 0, 0, 1.0, 0)], {},
+              'above the sea floor'),
+             ('a DAS channel that is not whole', [(100.0, 90.0, 0.0, 1, 0, 0, 1.0, 1.5)], {},
+              'not a whole number'),
+             ('a DAS row outside the model', [(300.0, 90.0, 0.0, 1, 0, 0, 1.0, 0)], {},
+              'DAS row 0 at (300, 90) m is outside the model'),
+             ('a DAS row whose pair is under the model', [(130.0, 90.0, 199.8, 1, 0, 0, 1.0, 0)], {},
+              'below the model\'s bottom'),
+             ('a NaN DAS weight', [(130.0, 90.0, 0.0, 1, 0, 0, float('nan'), 0)], {},
+              'the first, nan, is the weight of row 0'),
+             ('das_face of 0.6', DAS, {'das_face': 0.6}, 'SurveySettings.das_face = 0.6'))
+    for i, (what, rows_, kw, needle) in enumerate(cases):
+        dc = tmp / f'das_c{i}'
+        refused(lambda dc=dc, rows_=rows_, kw=kw: survey(dc, dict(marine(dc), das=das_file(dc / 'das.rsf', rows_)),
+                                                          **dict({'hsem': 20.0, 'margin': 40.0}, **kw)),
+                f'{what} refused', needle)
+        check(not (dc / 'deck').exists(), f'{what}: a file was written')
+    dc = tmp / 'das_n1'
+    dc.mkdir(parents=True)
+    write(dc / 'das.rsf', np.zeros((2, 7)), [rsf.Axis(7, 1.0, 0.0), rsf.Axis(2, 1.0, 0.0)], dtype='float64')
+    refused(lambda: survey(dc, dict(marine(dc), das=dc / 'das.rsf'), hsem=20.0, margin=40.0),
+            'DAS rows of n1 = 7 refused', 'n1 = 8 is needed')
+    gl = tmp / 'das_land'
+    refused(lambda: survey(gl, dict(land(gl), das=das_file(gl / 'das.rsf', DAS)), hsem=20.0),
+            'DAS rows on a land model refused in one sentence', 'das rows are marine only for now')
+    refused(lambda: survey(gl, land(gl), hsem=20.0, das_face=0.02),
+            'das_face on a land model refused', 'SurveySettings.das_face splits marine DAS rows')
+    log = Log()
+    dn = tmp / 'das_note'
+    survey(dn, dict(marine(dn), das=das_file(dn / 'das.rsf', [(130.0, 90.0, 0.0, 2.0, 0, 0, 1.0, 2)])),
+           hsem=20.0, margin=40.0, log=log)
+    check(log.has('DAS channel(s) 0, 1 have no row') and log.has('not of unit length'),
+          'a channel with no row, and a tangent not of unit length, are noted, not refused')
+
+
 ## ---------------------------------------------------------------- install and run
 
 FAKE_SOLVER = '''#!{py}
@@ -1158,6 +1362,30 @@ def test_parity(tmp):
         make.keep(deck, w / 'kept', make.CASES[name]['settings'].get('cpml', 0))
         eq, _, _ = compare_case(name, w / 'kept', tmp / 'parity_g', 'parity')
         check(eq, f'parity {name}: the package and the bridge disagree')
+    ## DAS rows: the package's array route on the suite's marine model
+    ## and cable, its STATIONS and its reading of the same records
+    d  = tmp / 'parity_das'
+    D  = survey(d, dict(marine(d), das=das_file(d / 'das.rsf', DAS)), hsem=20.0, margin=40.0,
+                network='CW')
+    A  = d / 'deck'
+    synthetic(D, A, net='CW')
+    strain_files(D, A, net='CW')
+    x, y = grid_xy()
+    args = {'nc': list(NC), 'h': [HH, HH], 'water': {'rho': WATER[0], 'vp': WATER[1]},
+            'solid': {'vp': SOLID[0], 'vs': SOLID[1], 'rho': SOLID[2]}, 'zbot': (NZ - 1) * DZ,
+            'source': {'x': SRC[0], 'y': SRC[1], 'depth': SRC[2]}, 'dt': DTS, 'f0': F0,
+            'hsem': 20.0, 'margin': 40.0}
+    arrs = {'B': bathy(x[None, :], y[:, None]), 'wav': ricker(), 'hyd': HYD, 'nodes': NODES,
+            'das': DAS}
+    pk, rate = make.run_das(pkg, d / 'pkg_run', args, arrs, recs=A / 'OUTPUT_FILES')
+    das_lines = lambda f: [ln for ln in open(f) if ln[:2] in ('DA', 'DB')]    # noqa: E731
+    pd = json.loads((pk / 'deck.json').read_text())
+    check(das_lines(A / 'DATA' / 'STATIONS') == das_lines(pk / 'DATA' / 'STATIONS')
+          and np.array_equal(np.asarray(D['das']['rows']), np.asarray(pd['das_rows'])),
+          'parity DAS: the DA and DB stations and the split rows are the package\'s to the byte')
+    R = sf.survey_records(A, 'staggered')
+    check(np.abs(R['strainrate'] - rate.T).max() <= 1e-12 * np.abs(rate).max(),
+          'parity DAS: the strain rate on the staggered clock is the package\'s')
     print('test_specfem3d_survey: the parity leg ran')
 
 
@@ -1218,6 +1446,7 @@ def main():
             test_topo(tmp)
             test_cpml(tmp)
             test_import(tmp, base)
+            test_das(tmp, base)
             test_install_and_run(tmp, base)
             test_stored(tmp)
             test_parity(tmp)

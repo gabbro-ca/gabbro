@@ -8,20 +8,21 @@ Convert between storage formats, the pair named explicitly.
 ```sh
 gbconvert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf
 gbconvert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf
+gbconvert from=mseed to=rsf day.mseed day.rsf
 ```
 
 One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
-join rsf with segy, with su, and with zarr, and segy with zarr;
-both ends are named seekable files (a zarr store is a
-directory), never pipes. The conversion rules, the byte-identical
-round trips they guarantee, and every refusal are stated in the
-SEG-Y header convention and ChunkStore specs, which this tool
-implements; SU is the same trace layout with no reel header,
-native endian, floats only, and a zarr store carries one cube
-with its axes, keys, and history, chunked (chunk=, RSF axis
-order) and compressed.
+join rsf with segy, with su, and with zarr, and segy with zarr,
+and miniSEED is read into rsf; both ends are named seekable
+files (a zarr store is a directory), never pipes. The conversion
+rules, the byte-identical round trips they guarantee, and every
+refusal are stated in the SEG-Y header convention and ChunkStore
+specs, which this tool implements; SU is the same trace layout
+with no reel header, native endian, floats only, and a zarr
+store carries one cube with its axes, keys, and history, chunked
+(chunk=, RSF axis order) and compressed.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
@@ -42,26 +43,49 @@ a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where
 samples are converted.
 
+Reading miniSEED (versions 2 and 3; int16, int32, float32,
+float64, Steim-1 and Steim-2, either byte order) writes one trace
+per channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis
+2, time on axis 1: d1 the sample interval, o1 0, and epoch1 the
+UTC time of the first sample. A channel's records are joined only
+where each starts within half a sample of the end of the one
+before: a gap or an overlap is refused in one sentence that names
+it, and so are a channel whose record times stray more than one
+sample from the grid of its first sample, naming the first record
+that far off, and channels that differ in interval, first sample or
+length; channel= picks the ones to convert. fill= joins across a
+gap instead, its samples set to the value fill= names, so the
+channel comes out as one regular trace; the mseed_gaps key lists
+each gap filled (first sample+count@channel) and mseed_fill the
+value, and an overlap is still refused. Integers stay integers
+when the value is a whole number they hold. The rules are in the
+miniSEED spec, docs/specs/mseed-v1.md.
+
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
 | `line.sgy` | one | any | the file to convert, in the from= format; a named seekable file, never a pipe |
+| `hdr=hdr.rsf` | one or none | int | writing segy or su: the trace header table read, 92 rows on axis 1 and a column per trace, as a read writes it (a zarr store when the cube is one); unset, a minimal one is built. reading segy or su, hdr= names the table written instead |
+| `text=text.txt` | one or none | ascii text | writing segy: the 3,200-byte textual header read, as ascii text; unset, a fresh one is written. reading segy, text= names the dump of the header written instead |
+| `xtext=xtext.txt` | one or none | ascii text | writing segy: the extended textual records read, 40 lines each; unset, none are written. reading segy, xtext= names the dump of the records written instead |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `from=` | enum | `-` | the input format: rsf, segy, su, or zarr |
+| `from=` | enum | `-` | the input format: rsf, segy, su, zarr, or mseed (miniSEED, read only, into rsf) |
 | `to=` | enum | `-` | the output format: rsf, segy, su, or zarr |
-| `hdr=` | string | `-` | the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it |
-| `text=` | string | `-` | the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing |
-| `xtext=` | string | `-` | the extended textual records, 40 lines each: a dump destination when reading, a source when writing |
+| `hdr=` | string | `-` | the trace header table: written when reading segy or su (or none to drop the headers, stated), read when writing either, as its row among the inputs says |
+| `text=` | string | `-` | the 3,200-byte textual header as ascii text: written when reading segy (a dump), read when writing it, as its row among the inputs says |
+| `xtext=` | string | `-` | the extended textual records, 40 lines each: written when reading segy (a dump), read when writing it, as its row among the inputs says |
 | `bin=` | string, file out | `-` | reading only: dump the binary reel header, by name, to this file |
 | `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key a SEG-Y read left on the cube, else 5 (IEEE, exact) for float and 2 for int; 1 (IBM) rounds a float32 no IBM word holds |
 | `endian=` | enum | `-` | reading segy: force big or little; unset, the rev 2 constant then the format code settle it |
 | `d1=` | float | `-` | reading segy: the sample interval in seconds, for a file that states none |
 | `chunk=` | string | `-` | writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick |
+| `channel=` | string | `-` | reading mseed: the channels to convert, a comma list of NET.STA.LOC.CHA ids, each may hold * and ?; unset, every channel the file holds |
+| `fill=` | float | `-` | reading mseed: the value written into the samples of a gap (nan too), so a channel with gaps comes out as one regular trace, each gap listed in the mseed_gaps key; unset, a gap is refused. an overlap is refused either way |
 
 ## Examples
 
@@ -137,5 +161,7 @@ convert: reading SEG-Y drops nothing quietly: name a header table destination wi
 - Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y revision 2.0 Data Exchange format: SEG Technical Standards Committee.
 - Stockwell, J. W., Jr., 1999, The CWP/SU: Seismic Un*x package: Computers & Geosciences, 25, 415-419, doi:10.1016/S0098-3004(98)00145-9.
 - Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.
+- FDSN, 2012, SEED Reference Manual, version 2.4: International Federation of Digital Seismograph Networks, https://www.fdsn.org/pdf/SEEDManual_V2.4.pdf.
+- FDSN, 2023, miniSEED 3 specification, rev. 2023-01-18: International Federation of Digital Seismograph Networks, https://docs.fdsn.org/projects/miniseed3/.
 
 Every tool also takes the universal options (`gbconvert --help` lists them); `gbconvert --describe` emits this whole reference as json, `gb doc convert` prints it.

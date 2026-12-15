@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-06 00:28 MST
+Updated 2026-12-13 21:39 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
@@ -121,7 +121,9 @@ Input: n1 = 3 (thickness m, Vp m/s, Vs m/s; Gardner density) or 4
 axis numbers columns. `kind=phase|group|ellipticity|hvpeak`, `mode=`,
 `fmin=`, `fmax=`, `nf=` (evenly spaced), `ne=` (hvpeak's grid). Output:
 frequency on axis 1 (one sample under hvpeak), the input's columns
-above. Refused: a layer with Vp at or below $2/\sqrt3$ Vs, density or
+above. The model is float or double, read in double either way, and
+the output is double for a double model, float32 otherwise (added
+2026-12-13, issue #195). Refused: a layer with Vp at or below $2/\sqrt3$ Vs, density or
 Vs not positive, a finite layer without thickness (the column named).
 
 **An independent solver and the kernels** (added 2026-11-30, for the

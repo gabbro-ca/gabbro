@@ -47,9 +47,11 @@ pipeline node cannot span nodes; spread work across jobs by making
 tasks, not stages.
 
 Inside a job or a step the task runs through ProcExecutor, which
-exports OMP_NUM_THREADS from the task's Resources.cpus (ADR 0018),
-the same number --cpus-per-task and -c asked slurm for, so a tool
-uses the cores its task was given and no more. A task that takes
+exports OMP_NUM_THREADS and GB_CPUS from the task's Resources.cpus
+(ADR 0018), the same number --cpus-per-task and -c asked slurm for,
+so a tool uses the cores its task was given and no more, and holds
+numpy's BLAS to one thread (proc.BLAS_VARS and proc.PY_THREADS,
+issue #435). A task that takes
 all of the budget (cpus=0, ADR 0020) is an exclusive node under
 sbatch and a step of the whole budget under srun. A packed pipeline
 output is hashed as the job or step writes it (ADR 0019): the worker
@@ -80,7 +82,7 @@ import threading
 import time
 from pathlib import Path
 
-from .graph import UNSURE_REASON, ActionError
+from .graph import ActionError, unsure_reason
 from .proc import ProcError, ProcExecutor
 
 ## the worker and the step are this interpreter run on -m, which puts
@@ -899,8 +901,8 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
         doubt = flow._unsure.get(task.name)
         if doubt:
             flow._leave_unrecorded(task)
-            print(f'task {task.name}: '
-                  + UNSURE_REASON % ', '.join(doubt), file=sys.stderr)
+            print(f'task {task.name}: ' + unsure_reason(doubt),
+                  file=sys.stderr)
             return
         ## the digest taken as the output was written (ADR 0019),
         ## else a read of the file; the driver re-verifies either

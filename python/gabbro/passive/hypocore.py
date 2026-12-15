@@ -32,7 +32,8 @@ import numpy as np
 
 from ..io import rsf
 
-MAD_K = 1.4826
+MAD_K    = 1.4826
+VOID_TOL = 1e-9         # [cell] a weight, or a distance to a line of nodes, below this is the rounding
 
 
 def fail(msg):
@@ -97,13 +98,16 @@ class Field:
                     out = out + wz * wy * wx * D[ista, iy + dy_, ix + dx_, iz + dz_]
         return out
 
-    def time_grad(self, ista, x, y, z, h, zt=None):
+    def time_grad(self, ista, x, y, z, h, zt=None, sides=None):
         '''
         times and their gradient [s/m] by central differences of step h on
         the interpolant; given the ground top zt, the vertical one is the
         backward difference from the point where its upper point would be
         above zt, and a difference with a point off the grid is taken
-        from the point itself and the point h from it on the grid
+        from the point itself and the point h from it on the grid; given
+        sides (Model.sides), a horizontal difference one of whose points
+        reads a column with no ground is taken from the point itself and
+        the other point (issue #470)
         '''
         t  = self.time(ista, x, y, z)
         gx = (self.time(ista, x + h, y, z) - self.time(ista, x - h, y, z)) / (2 * h)
@@ -118,6 +122,14 @@ class Field:
                 for s, e in ((-1.0, q[a] + h > hi[a]), (1.0, q[a] - h < lo[a])):
                     if a == 2:
                         e = e & ~up
+                    if e.any():
+                        d    = [c[e] for c in q]
+                        d[a] = d[a] + s * h
+                        g[e] = s * (self.time(ista[e], *d) - t[e]) / h
+        if sides is not None:
+            q = [x, y, z]
+            for a, g, (fw, bw, _) in ((0, gx, sides[0]), (1, gy, sides[1])):
+                for s, e in ((1.0, fw), (-1.0, bw)):
                     if e.any():
                         d    = [c[e] for c in q]
                         d[a] = d[a] + s * h
@@ -154,7 +166,11 @@ class Model:
     it, takes the vertical derivative from points in the ground where the
     central difference would reach above the ground top, and any
     derivative from points on the grid where it would reach past a face
-    (sect. 4 item 1).
+    (sect. 4 item 1). In both tools a column with no ground is a face:
+    a horizontal difference one of whose points would read a node of
+    one is one-sided (sides), a step is cut where its time would first
+    read one (void_cut), and a position that reads one is put on the
+    face (to_face), issue #470.
     '''
 
     def __init__(self, fp, fs=None, ratio=None, top=None, h=50.0):
@@ -163,13 +179,15 @@ class Model:
 
     def time_grad(self, ista, iph, x, y, z):
         zt = self.z_top(x, y) if self.onesided else None
+        sd = self.sides(x, y)
         ## an inf in a field gives nan here, which finite_times refuses in a line of its own: numpy's warning is not wanted
         with np.errstate(invalid='ignore'):
-            t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
+            t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt, sd)
             s = iph == 1
             if self.fs is not None and s.any():
                 zs = zt[s] if self.onesided else None
-                ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
+                ss = None if sd is None else [tuple(m[s] for m in k) for k in sd]
+                ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs, ss)
                 t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
             elif self.ratio is not None and s.any():
                 t[s] *= self.ratio
@@ -187,25 +205,237 @@ class Model:
 
     def beside(self, x, y):
         '''
-        whether positions are within one cell plus h of a column with no
-        ground: the point itself, or a point h from it along x or y that
-        is on the grid, lies in a cell of the fields with a corner over
-        such a column, so that a time or a difference reads its nodes,
-        which hold no travel time (sect. 4 item 5)
+        whether positions read a node of a column with no ground, which
+        holds no travel time, where the rule of the faces cannot keep
+        them from it (sect. 4 item 5, issue #470): the time at the
+        position itself, or a difference along x or y neither of whose
+        points h from it reads no such node (and is on the grid, where
+        the faces of the grid take one-sided differences too)
         '''
-        out = np.zeros(len(x), bool)
-        if np.isfinite(self.top[4]).all():
-            return out
-        f      = self.fp
-        lo, hi = f.box()
-        for sx, sy in ((0.0, 0.0), (self.h, 0.0), (-self.h, 0.0), (0.0, self.h), (0.0, -self.h)):
-            px, py = x + sx, y + sy
-            on     = (px >= lo[0]) & (px <= hi[0]) & (py >= lo[1]) & (py <= hi[1])
-            ix, iy = f.index(px, py, np.full(len(x), f.z0))[:2]
-            for cx in (0, 1):
-                for cy in (0, 1):
-                    out |= on & ~np.isfinite(self.z_top(f.x0 + (ix + cx) * f.dx, f.y0 + (iy + cy) * f.dy))
+        out = self.reads_void(x, y)
+        sd  = self.sides(x, y)
+        if sd is not None:
+            out |= sd[0][2] | sd[1][2]
         return out
+
+    def on_face(self, x, y):
+        '''
+        whether positions are on the face of a column with no ground, to
+        the rounding of a float table (issue #470): the time at the
+        position reads no node of one, and a point that rounding from it
+        along x or y, at least twice VOID_TOL of a cell, does
+        '''
+        if self.void_nodes() is None:
+            return np.zeros(len(x), bool)
+        f  = self.fp
+        ex = np.maximum(np.spacing(np.abs(x).astype('=f4')).astype(float), 2 * VOID_TOL * f.dx)
+        ey = np.maximum(np.spacing(np.abs(y).astype('=f4')).astype(float), 2 * VOID_TOL * f.dy)
+        near = (self.reads_void(x + ex, y) | self.reads_void(x - ex, y)
+                | self.reads_void(x, y + ey) | self.reads_void(x, y - ey))
+        return ~self.reads_void(x, y) & near
+
+    def void_nodes(self):
+        '''
+        whether each node of the fields in x and y is over a column with
+        no ground, the nearest column of ground=, (ny, nx) bool; None
+        where none is
+        '''
+        if not hasattr(self, '_void'):
+            f  = self.fp
+            gx = np.tile(f.x0 + np.arange(f.nx) * f.dx, f.ny)
+            gy = np.repeat(f.y0 + np.arange(f.ny) * f.dy, f.nx)
+            vn = ~np.isfinite(self.z_top(gx, gy)).reshape(f.ny, f.nx)
+            self._void = vn if vn.any() else None
+            ## the count of such nodes in each box of nodes from the first, for the test of a step
+            self._vsum = np.pad(vn.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        return self._void
+
+    def reads_void(self, x, y):
+        '''
+        whether the time at positions reads a node over a column with no
+        ground: a corner of its cell that the interpolant weighs by more
+        than the rounding (VOID_TOL)
+        '''
+        vn = self.void_nodes()
+        if vn is None:
+            return np.zeros(np.shape(x), bool)
+        f = self.fp
+        ix, iy, _, ax, ay, _ = f.index(x, y, np.full(np.shape(x), f.z0))
+        x0, x1 = 1.0 - ax > VOID_TOL, ax > VOID_TOL
+        y0, y1 = 1.0 - ay > VOID_TOL, ay > VOID_TOL
+        return ((vn[iy, ix] & x0 & y0) | (vn[iy, ix + 1] & x1 & y0)
+                | (vn[iy + 1, ix] & x0 & y1) | (vn[iy + 1, ix + 1] & x1 & y1))
+
+    def sides(self, x, y):
+        '''
+        The horizontal differences that a column with no ground makes
+        one-sided (issue #470), as a face of the grid does in hypoloc:
+        along x and along y, where one point h= from the position reads
+        a node of such a column and the other does not (nor is off the
+        grid, where the faces of the grid take one-sided differences
+        too, onesided), the difference is taken from the position and
+        that other point.
+
+        Returns:
+            list: along x and along y, (forward, backward, neither), each (n,) bool, neither where a point
+                  reads such a node and no one-sided difference fits; None where every column has ground
+        '''
+        if self.void_nodes() is None:
+            return None
+        lo, hi = self.fp.box()
+        q, out = (x, y), []
+        for a in (0, 1):
+            pp, pm = [x, y], [x, y]
+            pp[a]  = q[a] + self.h
+            pm[a]  = q[a] - self.h
+            vp, vm = self.reads_void(*pp), self.reads_void(*pm)
+            up, um = ~vp, ~vm
+            if self.onesided:
+                up &= ~(pp[a] > hi[a])
+                um &= ~(pm[a] < lo[a])
+            fw, bw = vm & up, vp & um
+            out.append((fw, bw, (vp | vm) & ~fw & ~bw))
+        return out
+
+    def void_cut(self, pos, dm):
+        '''
+        The share of each step that keeps its event clear of the columns
+        with no ground (issues #469, #470), as edge_cut keeps it on the
+        grid: the step shortened along its direction to where its time
+        would first read a node of such a column, the face of the
+        column. An event on that face loses the part of its step across
+        it, in dm, and keeps the rest. An event not clear of them
+        already, one that to_face found no face for, is kept off the
+        columns themselves: its step is cut where it would first be over
+        one (#85).
+
+        Args:
+            pos (array): (n_ev, 3) positions [m], on the grid
+            dm  (array): (n_ev, 3 or 4) steps, the first three [m]; changed in place
+
+        Returns:
+            array: (n_ev,) the share of each step to take, 0 to 1
+        '''
+        fr = np.ones(len(pos))
+        if self.void_nodes() is None:
+            return fr
+        k = np.flatnonzero(self._near(pos, dm) & (dm[:, :2] != 0).any(axis=1))
+        if len(k) == 0:
+            return fr
+        p, clear = pos[k, :2], ~self.reads_void(pos[k, 0], pos[k, 1])
+        t  = self._first(p, dm[k, :2], clear)
+        on = t < 1e-6
+        if on.any():
+            j, d = k[on], dm[k[on], :2]
+            ## the part of the step across the face is taken off, and the rest kept: an axis alone across it, or
+            ## the shorter part where only the two together are
+            bx = self._first(p[on], d * [1.0, 0.0], clear[on]) < 1e-6
+            by = self._first(p[on], d * [0.0, 1.0], clear[on]) < 1e-6
+            sx = np.abs(d[:, 0]) <= np.abs(d[:, 1])
+            dm[j[bx | (~bx & ~by & sx)], 0] = 0.0
+            dm[j[by | (~bx & ~by & ~sx)], 1] = 0.0
+            tn = self._first(p[on], dm[j, :2], clear[on])
+            ## a step still across a face at once keeps no horizontal part
+            st = tn < 1e-6
+            dm[j[st], :2] = 0.0
+            tn[st] = 1.0
+            t[on] = tn
+        fr[k] = t
+        return fr
+
+    def _near(self, pos, dm):
+        '''whether the box of nodes about each step, one node wider on each side, holds one over a column with no ground'''
+        f    = self.fp
+        o, s = np.array([f.x0, f.y0]), np.array([f.dx, f.dy])
+        n    = np.array([f.nx, f.ny])
+        u0   = (pos[:, :2] - o) / s
+        u1   = u0 + dm[:, :2] / s
+        a    = np.clip(np.floor(np.minimum(u0, u1)).astype(int) - 1, 0, n - 1)
+        b    = np.clip(np.ceil(np.maximum(u0, u1)).astype(int) + 1, 0, n - 1)
+        S    = self._vsum
+        return (S[b[:, 1] + 1, b[:, 0] + 1] - S[a[:, 1], b[:, 0] + 1] - S[b[:, 1] + 1, a[:, 0]] + S[a[:, 1], a[:, 0]]) > 0
+
+    def _first(self, p, d, clear):
+        '''
+        the share of each step d from p, (n, 2) [m], before its first
+        part whose time reads a node of a column with no ground (an
+        event clear) or that is over such a column (not clear); 1 where
+        none is. The step is split where it crosses a line of nodes or
+        of half nodes, so that each part reads one set of nodes and lies
+        over one column; a line within the rounding of the start is the
+        start's own
+        '''
+        f    = self.fp
+        o, s = np.array([f.x0, f.y0]), np.array([f.dx, f.dy])
+        u, v = (p - o) / s, d / s
+        ts   = [np.zeros((len(p), 1))]
+        for a in (0, 1):
+            w, e, du = 2 * u[:, a], 2 * (u[:, a] + v[:, a]), v[:, a]
+            lo = np.where(du > 0, np.floor(w + VOID_TOL) + 1, np.floor(e) + 1)
+            hi = np.where(du > 0, np.ceil(e) - 1, np.ceil(w - VOID_TOL) - 1)
+            nl = np.where(du != 0, np.maximum(hi - lo + 1, 0), 0).astype(int)
+            m  = int(nl.max()) if len(nl) else 0
+            if m == 0:
+                continue
+            L  = np.where(du[:, None] > 0, lo[:, None] + np.arange(m), hi[:, None] - np.arange(m))
+            ok = np.arange(m) < nl[:, None]
+            ts.append(np.where(ok, (L / 2 - u[:, a, None]) / np.where(du[:, None] != 0, du[:, None], 1.0), 1.0))
+        T   = np.concatenate([np.sort(np.concatenate(ts, axis=1), axis=1), np.ones((len(p), 1))], axis=1)
+        mid = 0.5 * (T[:, :-1] + T[:, 1:])
+        px  = p[:, 0, None] + mid * d[:, 0, None]
+        py  = p[:, 1, None] + mid * d[:, 1, None]
+        bad = np.where(clear[:, None], self.reads_void(px, py), ~np.isfinite(self.z_top(px, py)))
+        bad &= T[:, 1:] > T[:, :-1]
+        first = np.argmax(bad, axis=1)
+        return np.where(bad.any(axis=1), T[np.arange(len(p)), first], 1.0)
+
+    def to_face(self, pos, sel=None):
+        '''
+        Put positions whose time reads a node of a column with no ground
+        on the face of such columns (issue #470), as a position past a
+        face of the grid is put on it: the nearest point, in x and y, of
+        a cell of the fields within two cells whose four corners hold
+        ground. A position with no such cell near stays where it is.
+
+        Args:
+            pos (array): (n_ev, 3) positions [m], on the grid; changed in place
+            sel (array): optional (n_ev,) bool, the positions to look at
+
+        Returns:
+            array: (n_ev,) bool, the positions moved
+        '''
+        mv = np.zeros(len(pos), bool)
+        vn = self.void_nodes()
+        if vn is None:
+            return mv
+        k = self.reads_void(pos[:, 0], pos[:, 1])
+        k = np.flatnonzero(k if sel is None else k & sel)
+        if len(k) == 0:
+            return mv
+        f    = self.fp
+        o, s = np.array([f.x0, f.y0]), np.array([f.dx, f.dy])
+        cmax = np.array([f.nx - 2, f.ny - 2])
+        good = ~(vn[:-1, :-1] | vn[:-1, 1:] | vn[1:, :-1] | vn[1:, 1:])
+        u    = (pos[k, :2] - o) / s
+        c0   = np.clip(np.floor(u).astype(int), 0, cmax)
+        best = np.full(len(k), np.inf)
+        bu   = u.copy()
+        for cy in range(-2, 3):
+            for cx in range(-2, 3):
+                c  = c0 + [cx, cy]
+                ok = (c >= 0).all(axis=1) & (c <= cmax).all(axis=1)
+                c  = np.clip(c, 0, cmax)
+                ok &= good[c[:, 1], c[:, 0]]
+                w  = np.clip(u, c, c + 1)
+                dd = (((w - u) * s) ** 2).sum(axis=1)
+                b  = ok & (dd < best)
+                best[b] = dd[b]
+                bu[b]   = w[b]
+        hit = np.isfinite(best)
+        new = np.where(bu == u, pos[k, :2], o + bu * s)
+        pos[k[hit], :2] = new[hit]
+        mv[k[hit]] = True
+        return mv
 
 
 def open_model(opt, getf, air):
@@ -461,7 +691,10 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
     grows, and the ground rule. No event leaves the grid of the fields
     or the columns that hold ground: the ground limit is never under
     the last node of the fields, and a below_m that would put it there
-    in every column is refused.
+    in every column is refused. A column with no ground is a face
+    (issue #470): a start whose time reads its nodes is put on it, a
+    step is cut at it, and a difference that would read it is
+    one-sided (Model.sides).
 
     Args:
         model (Model): travel times
@@ -491,6 +724,11 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
     pos[hi0, 2] = zt0[hi0]
     blo, bhi = model.fp.box()
     np.clip(pos, blo, bhi, out=pos)
+    ## a start whose time reads a node of a column with no ground is put on the face of the column, and on the ground
+    ## limit there if it is above it (issue #470)
+    mv = model.to_face(pos)
+    if mv.any():
+        pos[mv, 2] = np.minimum(pos[mv, 2], ground_limit(model, pos[mv, 0], pos[mv, 1], par['below_m']))
     void = model.beside(pos[:, 0], pos[:, 1])
     rw   = np.ones(len(iev))
     n_it = np.zeros(n_ev, int)
@@ -527,14 +765,8 @@ def locate_abs(model, picks, x0, par, n_ev, mult=None):
         dm[~active] = 0.0
         ## the step is shortened along its direction where it would leave the grid of the fields
         dm *= edge_cut(blo, bhi, pos, dm)[:, None]
-        ## a step that would end over a column with no ground is halved (at most 5 times), then not taken
-        off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
-        for _ in range(5):
-            if not off.any():
-                break
-            dm[off] *= 0.5
-            off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
-        dm[off] = 0.0
+        ## and where its time would read a node of a column with no ground, at the face of the column (issue #470)
+        dm *= model.void_cut(pos, dm)[:, None]
         ## the step is shortened along its direction where it would cross the ground limit
         zl = ground_limit(model, pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1], par['below_m'])
         up = (pos[:, 2] + dm[:, 2] > zl) & (dm[:, 2] > 0)
@@ -849,6 +1081,69 @@ def _solve_cg(gc, gv, d, na, wc, lam, cl, nc, tol=1e-12, maxit=20000):
     return x
 
 
+def give_back(dx, dtau, full, tfull, act, lab, cap):
+    '''
+    What the faces and the ground limit cut from the steps of a cluster,
+    given back to it (issue #229): the sum of the parts cut from its
+    events' steps, the origin shift with them, is added in equal shares
+    to the steps of its events whose step was not cut, so that the tie
+    holds on the steps taken. A cluster whose every step was cut gets
+    nothing back. A share turns no step against itself: where it would,
+    the share of that event is shortened until its step stops along its
+    own direction. The step and its share are then held to cap,
+    shortened along themselves, the origin shift with them. What either
+    takes from a share is not given back.
+
+    Args:
+        dx    (array): (n_ev, 3) the steps taken [m]; changed in place
+        dtau  (array): (n_ev,) the origin-shift steps taken [s]; changed in place
+        full  (array): (n_ev, 3) the steps before the two rules cut them [m]
+        tfull (array): (n_ev,) the origin-shift steps before the two rules cut them [s]
+        act   (array): (n_ev,) bool, the events in the system
+        lab   (array): (n_ev,) int, the cluster of each event in the system
+        cap   (float): the longest step, maxstep= [m]
+    '''
+    cut = act & ((dx != full).any(axis=1) | (dtau != tfull))
+    if not cut.any():
+        return
+    ## every cluster at once (the decision on #229's speed, 2026-12-13): the cut events by cluster, in their order
+    nl = int(lab.max()) + 1
+    k  = np.flatnonzero(cut)
+    k  = k[np.argsort(lab[k], kind='stable')]
+    lk = lab[k]
+    cs = np.flatnonzero(np.r_[True, lk[1:] != lk[:-1]])
+    c  = lk[cs]
+    nk = np.diff(np.r_[cs, len(k)])
+    ng = np.bincount(lab[act & ~cut], minlength=nl)[c]
+    ## the sums of the clusters with as many cut events summed together, as numpy sums one cluster's
+    s, st = np.zeros((len(c), 3)), np.zeros(len(c))
+    for m in np.unique(nk):
+        j     = np.flatnonzero(nk == m)
+        ev    = k[cs[j, None] + np.arange(m)]
+        s[j]  = (full[ev] - dx[ev]).sum(1)
+        st[j] = (tfull[ev] - dtau[ev]).sum(1)
+    on = ng > 0
+    sh, sht, has = np.zeros((nl, 3)), np.zeros(nl), np.zeros(nl, bool)
+    sh[c[on]]  = s[on] / ng[on, None]
+    sht[c[on]] = st[on] / ng[on]
+    has[c[on]] = True
+    g = np.flatnonzero(act & ~cut & has[np.maximum(lab, 0)])
+    if len(g) == 0:
+        return
+    ## the share of an event whose step it opposes is no longer than stops that step along its own direction
+    sg  = sh[lab[g]]
+    d   = dx[g]
+    dot = np.matmul(d[:, None, :], sg[:, :, None])[:, 0, 0]
+    al  = np.where(dot < 0, np.minimum(1.0, (d * d).sum(1) / np.where(dot < 0, -dot, 1.0)), 1.0)
+    dx[g]   += al[:, None] * sg
+    dtau[g] += al * sht[lab[g]]
+    ## the step and its share no longer than maxstep=
+    n   = np.linalg.norm(dx[g], axis=1)
+    f   = np.where(n > cap, cap / np.maximum(n, 1e-300), 1.0)
+    dx[g]   *= f[:, None]
+    dtau[g] *= f
+
+
 def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mult=None):
     '''
     Double-difference relocation: damped least squares on catalogue
@@ -857,7 +1152,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     reweighting schedule, and the step cap, the rule of the faces and
     the ground rule of the absolute locations: a step is cut at a face
     of the grid of the fields, and no event in the system leaves the
-    grid.
+    grid. What the faces and the ground limit cut from the steps of a
+    cluster is given back, in equal shares, to its events whose step
+    was not cut, so that the tie holds on the steps taken (issue
+    #229); after the step, as before, an event past a face is put on
+    it and one above the ground limit on the limit.
     The four rows are written once for each connected cluster of the
     active events, the clusters found in each iteration from the rows
     in use in it and counted for the last: where no row joins two
@@ -866,6 +1165,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     event (issue #429). An active event with no row in use, each of
     its rows of weight being with an event that is not active, is a
     cluster of one: its tie holds it and it does not move.
+    A column with no ground is a face here too (issues #469, #470): an
+    event whose time reads its nodes is put on it, the move given back
+    to its cluster in the first iteration as a cut is, a step is cut at
+    it and the cut given back, and a difference that would read it is
+    one-sided.
     An event given off the grid, or over a column with no ground, is
     out of the system from the start, its rows without weight: it is
     not active and is not moved. A below_m under the last node of the
@@ -873,6 +1177,9 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     An event relocated onto a face of the grid, or onto the ground
     limit of its column, is held there: face and limit say which, from
     the solution, to the rounding of a float table.
+    An active event whose start, held to the grid, or whose solution is
+    beside a column with no ground (Model.beside, as locate_abs tests
+    it) is said so by side, and nothing else of it changes (issue #229).
     With mult (the multiplicity of each pick, a bootstrap replicate) a
     row of picks a and b stands for its m_a m_b copies: it weighs
     sqrt(m_a m_b) more and counts m_a m_b times in the median and the
@@ -884,10 +1191,13 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
               grid, or on it over a column with no ground; face and
               limit (n_ev,) whether each active event ends on a face
               of the grid (x, y or the last depth node), or else on
-              the ground limit of its column; n_clu, the connected
+              the ground limit of its column; vface (n_ev,) whether
+              each active event on neither ends on the face of a
+              column with no ground (Model.on_face); n_clu, the connected
               clusters of the active events under the rows in use at
               the last iteration, an active event with no row in use
-              a cluster of one
+              a cluster of one; side (n_ev,) whether each active event
+              starts or ends beside a column with no ground
     '''
     below_fits(model, par_loc['below_m'])
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
@@ -919,6 +1229,13 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     zt0 = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
     hi0 = ong & (pos[:, 2] > zt0)
     pos[hi0, 2] = zt0[hi0]
+    ## an event whose time reads a node of a column with no ground is put on the face of the column, and on the ground
+    ## limit there if it is above it; the move is given back to its cluster in the first iteration, as a cut is (#470)
+    p1 = pos.copy()
+    mv = model.to_face(pos, ong)
+    if mv.any():
+        pos[mv, 2] = np.minimum(pos[mv, 2], ground_limit(model, pos[mv, 0], pos[mv, 1], par_loc['below_m']))
+    side = model.beside(pos[:, 0], pos[:, 1])
     hist = []
     rw   = np.ones(len(ka))
     act  = np.ones(n_ev, bool)
@@ -976,10 +1293,15 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         cap  = np.where(step > par_loc['max_step_m'], par_loc['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dx   *= cap[:, None]
         dtau *= cap
+        full, tfull = dx.copy(), dtau.copy()
         ## the step is shortened along its direction where it would leave the grid of the fields
         fe    = edge_cut(blo, bhi, np.clip(pos, blo, bhi), dx)
         dx   *= fe[:, None]
         dtau *= fe
+        ## and where its time would read a node of a column with no ground, at the face of the column (#469, #470)
+        fv    = model.void_cut(np.clip(pos, blo, bhi), dx)
+        dx   *= fv[:, None]
+        dtau *= fv
         ## the step is shortened along its direction where it would cross the ground limit
         zl = ground_limit(model, pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1], par_loc['below_m'])
         hi = (pos[:, 2] + dx[:, 2] > zl) & (dx[:, 2] > 0)
@@ -989,9 +1311,17 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
         fr[on] = 1.0
         dx   *= fr[:, None]
         dtau *= fr
+        ## what the two rules cut is given back to the cut event's own cluster (#229)
+        lab = np.full(n_ev, -1)
+        lab[act] = cl
+        if it == 1 and mv.any():
+            full[mv] -= pos[mv] - p1[mv]
+        give_back(dx, dtau, full, tfull, act, lab, par_loc['max_step_m'])
         pos += dx
         tau += dtau
         pos[ong] = np.clip(pos[ong], blo, bhi)
+        ## an event that a share took past the face of a column with no ground is put on it, as at a face of the grid
+        model.to_face(pos, act)
         zt  = ground_limit(model, pos[:, 0], pos[:, 1], par_loc['below_m'])
         hi2 = ong & (pos[:, 2] > zt)
         pos[hi2, 2] = zt[hi2]
@@ -1011,5 +1341,11 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None, mul
     face = act & (((np.abs(pos[:, :2] - blo[:2]) <= eps[:2]) | (np.abs(pos[:, :2] - bhi[:2]) <= eps[:2])).any(axis=1)
                   | (np.abs(pos[:, 2] - blo[2]) <= eps[2]))
     lim  = act & ~face & np.isfinite(zl) & (pos[:, 2] >= zl - eps[2])
+    ## or else on the face of a column with no ground, which is said as a face of the grid is (#470)
+    vfac = act & ~face & ~lim & model.on_face(pos[:, 0], pos[:, 1])
+    ## an event relocated that starts or ends beside a column with no ground, where a time or a difference reads
+    ## nodes that hold no travel time: said, as hypoloc marks it, and nothing else of it changes (#116, #229)
+    side = act & (side | model.beside(pos[:, 0], pos[:, 1]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
-                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'])
+                history=hist, resid=r, w=w, off=off, void=void, face=face, limit=lim, n_clu=hist[-1]['n_clu'],
+                side=side, vface=vfac)

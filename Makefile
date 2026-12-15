@@ -52,8 +52,9 @@
 ##     make clean
 ##
 ## -Werror is off here on purpose: this path exists to work on an
-## unknown compiler. the cmake build turns it on by default, and ci
-## treats warnings as errors there. pass WERROR=1 to match.
+## unknown compiler. the cmake build leaves it off too (GB_WERROR), and
+## ci turns it on in both (WERROR=1, -DGB_WERROR=ON). pass WERROR=1 to
+## match.
 
 CC           ?= cc
 PYTHON       ?= python3
@@ -110,24 +111,23 @@ endif
 ## openmp when the compiler has it (gcc; clang with libomp): the
 ## streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
 ## run their traces in parallel, the same bytes at any thread count.
-## without it the same code runs on one thread, which is how apple's
-## clang builds. OPENMP=n turns it off.
+## without it the same code runs on one thread. OPENMP=n turns it off.
 ##
 ## apple's clang refuses -fopenmp, and compiles the same pragmas under
 ## -Xpreprocessor -fopenmp against homebrew's libomp (brew install
-## libomp). a mac builds that way when asked, OPENMP=y, and on one
-## thread otherwise, as before: with openmp on, 14 threads and the
-## machine busy, the reference suite's check of bandpass's peak memory
-## failed in 2 runs of 20 (issue #171), so it is not the default there.
-## LIBOMP is where libomp is, `brew --prefix libomp` when brew is on
-## PATH (LIBOMP=<dir> names another). under OPENMP=y it counts only
-## when a program compiles and links against it, since brew names the
-## place whether or not anything is installed there, and its headers
+## libomp). so on a mac, when the plain flag fails, the probe looks for
+## libomp where `brew --prefix libomp` says when brew is on PATH, then
+## in /opt/homebrew/opt/libomp and /usr/local/opt/libomp, brew or not
+## (LIBOMP=<dir> names the one place to look, LIBOMP= none), and takes
+## the first a program compiles and links against, since brew names
+## the place whether or not anything is installed there. its headers
 ## are read as system headers: omp.h does not pass -Wpedantic in c99.
-## the build says in one line, once, whether openmp is on, and on a
-## mac that has libomp how to ask for it. a build tree is one or the
-## other: make clean before changing, and say OPENMP=y on every make
-## of a tree built with it.
+## a mac without libomp builds on one thread, as before.
+##
+## the build says in one line, once, whether openmp is on. a build tree
+## is one or the other, and a change of flags compiles nothing again:
+## make clean before changing (after brew install libomp too). a tree
+## built with libomp needs it at run time.
 OMP_CFLAGS := -fopenmp
 OMP_LDLIBS := -fopenmp
 OMP_SAYS   := off (OPENMP=$(OPENMP))
@@ -139,23 +139,30 @@ ifneq ($(OMP_HAVE),y)
 OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp)
 ifeq ($(shell uname -s),Darwin)
 ifeq ($(origin LIBOMP),undefined)
-LIBOMP := $(shell command -v brew >/dev/null 2>&1 && brew --prefix libomp 2>/dev/null)
+OMP_BREW := $(shell command -v brew >/dev/null 2>&1 && brew --prefix libomp 2>/dev/null)
+OMP_LOOK := $(OMP_BREW) $(filter-out $(OMP_BREW),/opt/homebrew/opt/libomp /usr/local/opt/libomp)
+else
+OMP_LOOK := $(LIBOMP)
 endif
-OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp; after brew install libomp, make OPENMP=y builds with it)
-ifneq ($(wildcard $(LIBOMP)/include/omp.h),)
-OMP_SAYS := off, the tools run on one thread (libomp is at $(LIBOMP): make clean, then make OPENMP=y builds with it)
-ifeq ($(OMP_ASKED),y)
-OMP_HAVE := $(shell d=$$(mktemp -d 2>/dev/null) && { \
+OMP_DIR  := $(shell for d in $(OMP_LOOK); do \
+    [ -f "$$d/include/omp.h" ] || continue; \
+    t=$$(mktemp -d 2>/dev/null) || break; \
     printf '\043include <omp.h>\nint main(void) { return omp_get_max_threads() > 0 ? 0 : 1; }\n' \
-    | $(CC) -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include -x c - \
-          -L$(LIBOMP)/lib -lomp -o "$$d/a.out" 2>/dev/null && echo y; \
-    rm -rf "$$d"; })
-ifeq ($(OMP_HAVE),y)
-OMP_CFLAGS := -Xpreprocessor -fopenmp -isystem $(LIBOMP)/include
-OMP_LDLIBS := -L$(LIBOMP)/lib -lomp
-OMP_SAYS   := on (libomp at $(LIBOMP))
+    | $(CC) -Xpreprocessor -fopenmp -isystem "$$d/include" -x c - \
+          -L"$$d/lib" -lomp -o "$$t/a.out" 2>/dev/null; \
+    rc=$$?; rm -rf "$$t"; \
+    if [ $$rc -eq 0 ]; then echo "$$d"; break; fi; \
+done)
+OMP_SEEN := $(firstword $(wildcard $(OMP_LOOK:%=%/include/omp.h)))
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp and found no libomp: brew install libomp, then make clean and make)
+ifneq ($(OMP_SEEN),)
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp and does not link the libomp at $(OMP_SEEN:%/include/omp.h=%))
 endif
-endif
+ifneq ($(OMP_DIR),)
+OMP_HAVE   := y
+OMP_CFLAGS := -Xpreprocessor -fopenmp -isystem $(OMP_DIR)/include
+OMP_LDLIBS := -L$(OMP_DIR)/lib -lomp
+OMP_SAYS   := on (libomp at $(OMP_DIR))
 endif
 endif
 endif
@@ -293,7 +300,7 @@ PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
     case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
 done
 
-.PHONY: FORCE all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean checkwidth checkpython
+.PHONY: FORCE all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam checkdefaults manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean checkwidth checkpython
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -395,7 +402,8 @@ sweeptmp:
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials \
-       exampleflows checkcite checkseam checkinstall checkwidth checkpython linkrepro
+       exampleflows checkcite checkseam checkdefaults checkinstall checkwidth checkpython \
+       linkrepro
 	@echo "check: every suite passed"
 
 asan:
@@ -462,11 +470,13 @@ properties:
 
 ## the segy and su conversion rules of docs/specs/segy-v1.md and the
 ## chunkstore of docs/specs/chunkstore-v1.md, both directions, from
-## hand-built fixtures, and the converter on top of them. needs
-## numpy; the zarr suite skips out loud when zarr is not installed.
+## hand-built fixtures, the miniseed reader of docs/specs/mseed-v1.md,
+## and the converter on top of them. needs numpy; the zarr suite
+## skips out loud when zarr is not installed.
 segy:
 	@$(PYTHON) -B tests/io/test_segy.py
 	@$(PYTHON) -B tests/io/test_su.py
+	@$(PYTHON) -B tests/io/test_mseed.py
 	@$(PYTHON) -B tests/io/test_convert.py
 	@$(PYTHON) -B tests/io/test_zarr.py
 
@@ -572,6 +582,15 @@ checkcite:
 checkseam:
 	@$(PYTHON) -B scripts/check_seam.py --self-test
 	@$(PYTHON) -B scripts/check_seam.py
+
+## a parameter's default is written twice, in tool.toml for the manual
+## and as the last argument of its getter for the tool, and the two are
+## one value wherever both are literals (issue #303); checkseam holds a
+## python-backed tool's run() keywords the same way. the self-test
+## proves each kind of difference is caught. stdlib only.
+checkdefaults:
+	@$(PYTHON) -B scripts/check_defaults.py --self-test
+	@$(PYTHON) -B scripts/check_defaults.py
 
 ## no line of a shell block on the reader's pages is wider than the 80
 ## characters a code box of the site shows (issue #273); the self-test
@@ -735,10 +754,11 @@ corpus: $(CORPUS_BIN)
 	@GB_DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
 
 ## the tree cmake --install lays down, but for the shared libgb that
-## cmake builds and installs beside the archive (GB_SHARED) and this
-## build does not (issue 299; tests/install/test_install.py compares
-## the two): a downstream C consumer needs the headers and the archive,
-## and NOTICE says pocketfft's BSD text must travel with any binary
+## cmake builds and installs (GB_SHARED) and this build does not, and
+## the archive, which cmake installs only with GB_INSTALL_STATIC=ON
+## (issues 299 and #472; tests/install/test_install.py compares the
+## two): a downstream C consumer needs the headers and a library, and
+## NOTICE says pocketfft's BSD text must travel with any binary
 ## redistribution, so both installs place them. a change here belongs
 ## in CMakeLists.txt too.
 install: tools
@@ -755,7 +775,7 @@ install: tools
 	install -m 644 LICENSE NOTICE $(DOCDIR)/
 	@for d in third_party/*/; do \
 	    n=$$(basename $$d); mkdir -p $(DOCDIR)/third_party/$$n; \
-	    for f in $$d/LICENSE*; do [ -f "$$f" ] && install -m 644 "$$f" $(DOCDIR)/third_party/$$n/; done; \
+	    for f in $$d/LICENSE* $$d/NOTICE*; do [ ! -f "$$f" ] || install -m 644 "$$f" $(DOCDIR)/third_party/$$n/; done; \
 	done
 	@sed -e 's|@PREFIX@|$(PREFIX)|g' -e 's|@VERSION@|$(VERSION)|g' \
 	     -e 's|@NAME@|$(PROJ_NAME)|g' meta/modulefile.in > $(MODDIR)/$(VERSION)
@@ -778,7 +798,7 @@ uninstall:
 	rm -f $(DOCDIR)/LICENSE $(DOCDIR)/NOTICE
 	@for d in third_party/*/; do \
 	    n=$$(basename $$d); \
-	    for f in $$d/LICENSE*; do [ -f "$$f" ] && rm -f $(DOCDIR)/third_party/$$n/$$(basename $$f); done; \
+	    for f in $$d/LICENSE* $$d/NOTICE*; do [ -f "$$f" ] && rm -f $(DOCDIR)/third_party/$$n/$$(basename $$f); done; \
 	    rmdir $(DOCDIR)/third_party/$$n 2>/dev/null; \
 	done; \
 	for d in $(DOCDIR)/third_party $(DOCDIR) $(INCDIR) $(MODDIR) $(PYDIR) $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME); do \

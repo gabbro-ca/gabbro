@@ -1,8 +1,8 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-04 17:51 MST
+Updated 2026-12-14 15:35 MST
 
-**Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST.** Written in an agentic session on the
+**Status: accepted 2026-11-17, every default and flagged item as proposed; amended 2026-12-02 09:49 MST with sect. 11, the survey mode (issue #194), its conventions ruled by the maintainer 2026-12-02 09:40 MST; amended 2026-12-14 15:35 MST with sect. 11.11, DAS rows on the survey mode, marine only (issue #247), ruled by the maintainer 2026-12-14.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
 SPECFEM and bring the results in. Just have the python call it"), so
 that the moment tensors of the Kilauea onset paper are computed
@@ -92,7 +92,31 @@ a template of another version fails loudly. The material and region
 rows that follow `NMATERIALS` and `NREGIONS` are replaced in place
 (`replace_block`): one tomography material, one region over the
 whole block. Every key the bridge sets is in `par_file()` and
-`mesh_par()`; `Settings.par` adds or overrides any other.
+`mesh_par()`; `Settings.par` adds or overrides any other. The
+templates are read and patched after the checks of sect. 4 and before
+any file is written, as in the survey mode (sect. 11.4): a template
+that cannot be read (a file not there, say) is refused in one
+sentence naming it (`par_template (path): cannot be read (...)`), a
+template missing a key is refused naming the key, each with nothing
+written, and a folder that already held a deck keeps every byte.
+
+**Changed 2026-12-13 23:44 MST (issue #466).** The templates were
+patched as their files were written, after `tomography_model.xyz`
+and the interface files (and, for `Par_file`, after
+`Mesh_Par_file`): a `Mesh_Par_file` without `NEX_XI` or a `Par_file`
+without `NSTEP` was refused with those files written, a folder that
+looked half built, and over a deck of another model it replaced that
+deck's `tomography_model.xyz` under its `deck.json`. Each is now
+refused with the folder as it was. A deck that builds writes the
+same files as before, byte for byte.
+
+**Changed 2026-12-14 00:05 MST (after issue #466, decided on the
+maintainer's rules 2026-12-13).** A template file that could not be
+read ended in python's `FileNotFoundError` (or another error of the
+reading), where the survey mode refuses it in one sentence. It is now
+refused the survey mode's way, naming the template and its path,
+both in one sentence when both cannot be read, before any file is
+written. A deck whose templates read writes the same files as before.
 
 **Numbers.** A number keeps the decimals its file has always carried
 when they hold it, so a deck those decimals held is the same to the
@@ -991,9 +1015,11 @@ from `gabbro.bridge.specfem3d`:
 
 Not ported: the package's own RSF reader and writer (`gabbro.io.rsf`
 replaces it), its command for another wave code's input files and
-that code's record layouts and comparison, DAS cables, the
-homogeneous solid of its array route, its build script, and its
-`run.sh` (`run_mesher` and `run_solver` run the programs). Its two
+that code's record layouts and comparison, the homogeneous solid of
+its array route, its build script, and its `run.sh` (`run_mesher` and
+`run_solver` run the programs). Its DAS cables, first left out, are
+ported since 2026-12-14 (issue #247), marine only, and enter through
+the RSF route (sect. 11.11). Its two
 templates are SPECFEM3D's own files under GPL-3.0-or-later and are not
 carried: the caller's are patched, as in sect. 3.
 
@@ -1020,7 +1046,7 @@ four-byte reals and a large origin would spend their precision.
 
 | input | convention |
 |:--|:--|
-| `vp`, `vs`, `rho` | 3-D RSF cubes on one grid ($n$, $o$, $d$ equal), m, m/s and $\text{kg/m}^3$. The axes are found from their labels, `z` or `depth`, `x`, `y`, in any order. An unlabelled cube is taken as $n_1 = x$, $n_2 = y$, $n_3 = z$, and the log says so; `axes='zxy'` (any order of the three letters, axis 1 first) reads an unlabelled cube in another order, and labels that contradict `axes` are refused. At least two samples in $x$ and in $y$; every spacing finite and above zero. |
+| `vp`, `vs`, `rho` | 3-D RSF cubes on one grid ($n$, $o$, $d$ equal), m, m/s and $\text{kg/m}^3$. The axes are found from their labels, `z` or `depth`, `x`, `y`, in any order. An unlabelled cube is taken as $n_1 = x$, $n_2 = y$, $n_3 = z$, with a warning when `axes` is not given, one `warning, axes:` line per cube on stderr (its `log`), naming the file, the order taken and the two ways to say otherwise: label its axes, or pass `axes`; `axes='zxy'` (any order of the three letters, axis 1 first) reads an unlabelled cube in another order, and labels that contradict `axes` are refused. At least two samples in $x$ and in $y$; every spacing finite and above zero. |
 | units | SI. An axis or field unit in km, km/s, g/cc, $\text{g/cm}^3$, ft, ft/s or kft is refused, and so is a model whose largest vp or largest rho is under 100 (km/s or g/cc by the look of it). |
 | marine or land | The model decides. $v_s = 0$ on top of every column is marine, $v_s > 0$ everywhere is land. Water on some columns only (a shoreline), a column of water to the bottom, and water below the sea floor are refused. The water must be constant in vp and rho (relative $10^{-6}$). Without `topo`, the depth axis starts at 0. |
 | `bathy` | Marine, optional: $n_1 = x$, $n_2 = y$ on the model's $x$, $y$ grid, the sea floor's depth [m]. It must lie within one depth step, either side, of the first $v_s > 0$ sample of each column. Without it the sea floor is that sample's depth (`floor='sample'`, the default) or half a step above it (`floor='mid'`): a staircase at the depth step. |
@@ -1029,6 +1055,7 @@ four-byte reals and a large origin would spend their precision.
 | `wav` | $n_1 = n_t$, $d_1 = \Delta t$, $o_1 = 0$, $n_t \ge 2$. Marine: the volume rate $q(t)$ $[\text{m}^3/\text{s}]$. Land: the force [N] or the explosion's moment [N m]. $\Delta t$ and $n_t$ of the records are these. |
 | `rec` | $n_1 = 3$, $n_2$ = receivers. Marine: hydrophones in the water. Land: geophones at or below the ground. |
 | `nodes` | Marine only: $n_1 = 2$ ($x$, $y$), $n_2$ = stations on the sea floor. |
+| `das` | Marine only: $n_1 = 8$, $n_2$ = DAS rows, each ($x$, $y$, depth below the sea floor, $t_x$, $t_y$, $t_z$, weight, channel), sect. 11.11. A land model with `das` is refused. |
 
 With `topo`, the $z$ of `sou` and `rec` is the depth below the ground
 above the point (`SurveySettings.zref='surface'`, the default: $z = 0$
@@ -1038,6 +1065,17 @@ refused. Every value of every input must be finite. Each path may
 also be an `(array, axes)` pair, the array in numpy order and the axes
 `(o, d, n[, label, unit])`, axis 1 first, as the 2-D bridge takes
 them.
+
+Changed 2026-12-13 21:32 MST (issue #375, ruled by the maintainer
+2026-12-13): an unlabelled cube read without `axes` was taken as
+$n_1 = x$, $n_2 = y$, $n_3 = z$ with a note in the log only, so a cube
+stored depth fastest, the order the package takes (sect. 11.9), was
+read with its axes exchanged and passed every later check when its
+exchanged shape was plausible. The rule is kept, and the note is now
+the warning above; with labels, or with `axes` given, there is no
+warning. It is in the log only, not among `deck.json`'s warnings, and
+the files of every survey of `tests/bridge/test_specfem3d_survey.py`
+are the same to the byte.
 
 ### 11.4 The input files
 
@@ -1131,7 +1169,9 @@ and `NT00000` (its solid pair, as far below), and `G000000`, ...
 exactly on the fluid-solid face would be located in whichever element
 the solver finds first, so a sea-floor quantity is read from a pair
 and extrapolated onto the face (sect. 11.7);
-`SurveySettings.node_offsets` sets the pair.
+`SurveySettings.node_offsets` sets the pair. A DAS row is a pair
+`DA00000` and `DB00000` of strain stations, the same offsets under the
+row's own depth below the solver's sea floor (sect. 11.11).
 
 **The templates.** As in sect. 3, the caller's `Par_file` and
 `Mesh_Par_file` are patched key by key and a key not found exactly
@@ -1147,7 +1187,8 @@ once is refused, naming it. `Par_file`: `SIMULATION_TYPE`,
 `USE_RICKER_TIME_FUNCTION`, `USE_EXTERNAL_SOURCE_FILE`,
 `PRINT_SOURCE_TIME_FUNCTION`, `NTSTEP_BETWEEN_OUTPUT_SEISMOS`,
 `NTSTEP_BETWEEN_OUTPUT_SAMPLE`, the five `SAVE_SEISMOGRAMS_*` keys
-(velocity, and pressure on a marine model), `USE_BINARY_FOR_SEISMOGRAMS`,
+(velocity, pressure on a marine model, and strain with DAS rows),
+`USE_BINARY_FOR_SEISMOGRAMS`,
 `SU_FORMAT`, `ASDF_FORMAT`, `HDF5_FORMAT`, `WRITE_SEISMOGRAMS_BY_MAIN`,
 `SAVE_ALL_SEISMOS_IN_ONE_FILE`, `USE_TRICK_FOR_BETTER_PRESSURE`,
 `COUPLE_WITH_INJECTION_TECHNIQUE` and `GPU_MODE`, and with a C-PML
@@ -1317,6 +1358,7 @@ RSF gather per quantity asked for:
 | `nodep` | the sea-floor stations' pressure [Pa], from the water pair | marine |
 | `vx`, `vy`, `vz` | the sea-floor stations' velocity [m/s], from the solid pair (marine), or the geophones' (land) | both |
 | `reccoord`, `nodecoord` | $n_1 = 3$ ($x$, $y$, $z$), the receivers or the sea-floor stations in the gathers' order | both, marine |
+| `strain`, `strainrate` | the DAS channels' axial strain and its rate [1/s], $n_2$ `channel` (sect. 11.11) | marine |
 
 Each gather is $n_1$ `t` [s], $n_2$ receiver, $n_3$ shot (1), as the
 2-D bridge's `trs` layout. A quantity the run cannot give (`p` on a
@@ -1368,8 +1410,8 @@ together and no file written, each check limit given as NaN, `None`
 or text among them, beside a hydrophone outside the model and beside
 the refusal of another limit's check, every reason named; the
 installation and a run through
-stand-in programs; the import from synthetic seismograms of a field
-linear in $x$, $y$ and depth, both clocks, the pairs extrapolated
+stand-in programs; the DAS rows, as sect. 11.11 lists them; the
+import from synthetic seismograms of a field linear in $x$, $y$ and depth, both clocks, the pairs extrapolated
 exactly, `vz` flipped, each with its control; and the input files of
 five stored surveys compared file by file with those the package
 wrote for the same inputs (below).
@@ -1454,7 +1496,10 @@ version (sect. 3, Templates); the earthquake mode runs on it.
   refused, where the package ignores each.
 - Labels that contradict `axes` are refused, where the package lets
   `axes` win; an unlabelled cube is $n_1 = x$, where the package
-  takes $n_1 = z$ (`axes='zxy'` reads it so).
+  takes $n_1 = z$ (`axes='zxy'` reads it so), and read without `axes`
+  it is warned about, naming the order taken (changed 2026-12-13
+  21:32 MST, issue #375, ruled by the maintainer 2026-12-13; sect.
+  11.3).
 - One `Specfem3dError` with every refusal, where the package stops
   at the first.
 - The records' clock is $k\thinspace\Delta t$ by default; the
@@ -1462,6 +1507,12 @@ version (sect. 3, Templates); the earthquake mode runs on it.
 - The constant $g = (1 - \sqrt{3/7})/2$ is computed
   (0.17267316464601146), where the package writes it to 16 digits
   (0.1726731646460114); no survey of the suite changes its $m$.
+- DAS rows (sect. 11.11) enter through the RSF route, which the
+  package's does not take: only its array route does. A row outside
+  the model's $x$, $y$ extent, and a row whose pair reaches below the
+  model's bottom, are refused; a side of a face split that would lie
+  outside the mesh is not used, where the package lets a split row
+  lie up to $0.01 h$ outside its box.
 
 ### 11.10 Choices made in the port, for the maintainer's review
 
@@ -1491,6 +1542,143 @@ float32 gathers, float64 coordinates and the axis label `node`;
 folder), but one: `fdir` given with an explosion, which the package
 accepts and does not use, is refused (sect. 11.5), as `floor` with
 `bathy` is.
+
+### 11.11 DAS rows (amendment)
+
+Added 2026-12-14 15:35 MST (issue #247). The maintainer ruled on
+2026-12-14, taking the issue's suggested ruling, marine first: the
+package's DAS rows are ported onto the survey mode, they enter through
+the RSF route, the face split is kept, and both the strain and the
+strain rate are written. The source is the package's array route,
+`sem3_deck.build` and `sem3_io.read_run`, and its `bridge/README.md`
+sects. 3 and 4; its RSF route takes no DAS, so the RSF layout below
+is this bridge's own.
+
+**Marine only, for now.** A row is a point of a cable on or under the
+sea floor. A land fibre at the surface or a buried one (a borehole),
+placed by its depth below the ground or by $z$, is gabbro's own work
+on top of the port and comes in a later pull request; until then a
+land model with `das` is refused in one sentence, and so is
+`SurveySettings.das_face`.
+
+**The layout.** `das=` is one RSF file, $n_1 = 8$, $n_2$ = rows, one
+row per line of quadrature along the cable:
+
+| $n_1$ | column | convention |
+|:--|:--|:--|
+| 1, 2 | $x$, $y$ [m] | the model's frame, as `rec` and `nodes`, inside the model's $x$, $y$ extent |
+| 3 | depth [m] | below the solver's sea floor at ($x$, $y$), 0 or more: 0 is a cable on the sea floor |
+| 4, 5, 6 | $t_x$, $t_y$, $t_z$ | the fibre's tangent, $z$ down as the survey's depth; used as given, a unit vector in practice |
+| 7 | weight | the row's share of its channel (a quadrature weight), any finite number |
+| 8 | channel | a whole number from 0; the rows of one channel are its gauge |
+
+The axis's own labels, origin and spacing are not read; a unit on
+axis 1 that is not SI is refused. Every value must be finite. A row
+above the sea floor (a negative depth), a channel that is not a whole
+number from 0, a row outside the model's $x$, $y$ extent, and a row
+whose pair reaches below the model's bottom are refused, each naming
+the row. The channels are 0 to the largest given; one with no row is
+noted (its records are zero), and so is a tangent whose length is not
+1 within $10^{-6}$ (the row then reads that multiple of the axial
+strain).
+
+**The stations.** Each row is a pair of strain stations, `DA00000`
+and `DB00000`, ..., at the depths $b + d + a_1$ and $b + d + a_2$,
+with $b$ the solver's sea floor at the row (sect. 11.4), $d$ the
+row's depth below it and $a_1$, $a_2$ the pair offsets
+(`SurveySettings.node_offsets`, 0.3 and 0.6 m), the same rule as the
+sea-floor stations' solid pair; the pair must lie inside one element
+row. With any row given, `SAVE_SEISMOGRAMS_STRAIN` is `.true.`;
+without one it stays `.false.` and a survey's files are the same to
+the byte.
+
+**The face split.** A row whose $x$ or $y$ lies on an element face,
+$(x - x_{\min}) / h$ within $10^{-4}$ of a whole number, is split into
+rows $f h$ off the face on either side: 2 rows on a face, 4 on an edge
+(both coordinates), the weight shared equally, with $f$
+`SurveySettings.das_face` (default 0.01; 0 does not split; finite,
+from 0 to under 0.5). A side that would lie outside the mesh is not
+used, so a row on the mesh's own outer face moves $f h$ inside it,
+whole. The split is noted, with the number of rows split, and
+`deck.json` records the rows after it. The reason is the package's
+(its README, sect. 4): a strain station on an element face reads one
+element's one-sided strain, and the two stations of a pair can fall
+in two elements, so the pair's extrapolation carries the jump between
+them (one row on a 10 m corner read 166 per cent off, a channel 42
+per cent). The split averages the noise and does not remove it: on
+the package's 10 m mesh a channel within half a metre of an element
+edge still read 9.6 per cent off after it, about 4 per cent below
+25 Hz. Compare DAS in the source's band, or choose `hsem` so that the
+cable stays clear of the faces. Horizontal faces between element
+rows are not split, as in the package.
+
+**The strain.** The run writes the six strain components of each
+station, `<net>.<station>.S<ij>.semd` with $ij$ in `XX`, `YY`, `ZZ`,
+`XY`, `XZ`, `YZ`, in the solver's frame ($z$ up), two ASCII columns
+(time, value) whatever `USE_BINARY_FOR_SEISMOGRAMS` says, by the
+package's reading of the solver at the pin; four-byte samples are
+read too, as in sect. 11.7. Each component is extrapolated from the
+pair onto the row,
+$\varepsilon_{ij} = (a_2 \varepsilon_{ij}^{(1)} - a_1 \varepsilon_{ij}^{(2)}) / (a_2 - a_1)$,
+and contracted with the tangent turned into the solver's frame,
+$\mathbf{t} = (t_x, t_y, -t_z)$:
+
+$$\varepsilon_\parallel = \mathbf{t}^{T} \boldsymbol{\varepsilon}\, \mathbf{t}
+= t_x^2 \varepsilon_{XX} + t_y^2 \varepsilon_{YY} + t_z^2 \varepsilon_{ZZ}
++ 2 \left(t_x t_y \varepsilon_{XY} + t_x t_z \varepsilon_{XZ} + t_y t_z \varepsilon_{YZ}\right).$$
+
+A channel is the weighted sum of its rows,
+$e_c = \sum_{r \in c} w_r\, \varepsilon_{\parallel, r}$, and its rate a
+centred difference over the solver's samples either side,
+$\dot e_c(k) = (e_c(k + 1) - e_c(k - 1)) / \Delta t$, the samples
+$\Delta t / 2$ apart; the first and the last solver sample read 0.
+Both are on the velocity's clock of sect. 11.7: `clock='dt'`, solver
+sample $2k$ at $k\,\Delta t$, and `clock='staggered'`, sample $2k + 2$
+at $(k + 1)\,\Delta t$, the package's clock for DAS.
+
+**The import.** `import_survey(root, strain=, strainrate=)` writes
+each as a gather, $n_1$ `t` [s], $n_2$ `channel` (every channel from
+0), $n_3$ shot (1), its header `das` naming the quantity; asked on a
+survey without DAS rows, or on land, it is refused in a sentence.
+`survey_records` returns them as `strain` and `strainrate`
+$[n_{\rm chan}, n_t]$. `deck.json` records `das` (the rows after the
+split, $x$ and $y$ in the solver's frame, and what each column is)
+and the counts `das_rows`, `das_rows_split` and `das_channels`.
+
+**Tests**, in `tests/bridge/test_specfem3d_survey.py`, no solver: the
+stations of the suite's marine survey with the self-test's cable (the
+pairs under the solver's sea floor read back from `seafloor.dat`),
+`SAVE_SEISMOGRAMS_STRAIN` set with rows and not without them, the
+other files unchanged; the face split in 2 and in 4, the weights
+shared, a row inside an element left alone, a row on the mesh's own
+face moved inside, `das_face = 0` the control; the reading and the
+contraction on synthetic ASCII strain records linear in $x$, $y$ and
+depth, on both clocks, against the closed form (the strain to
+$10^{-6}$, the rate to $2 \times 10^{-4}$ for the centred
+difference), the tangent's $z$ left down and a sample late each the
+control; the two gathers; a survey of DAS rows alone; and every
+refusal above, with no file written. With `GB_SEM3D_PARITY` the
+parity leg also runs the package's array route on the same model and
+cable as a separate process: its `DA` and `DB` lines of `STATIONS`
+and its split rows are the bridge's to the byte, and its reading of
+the same records gives the same strain rate.
+
+**Run here**, 2026-12-14 (macOS arm64, Python 3.12, no solver): 308
+checks, 0 failed, and 380, 0 failed, with `GB_SEM3D_PARITY` naming the
+package's folder. Six mutations of the module (the tangent's $z$ not
+turned up, the weight not shared in the split, the rate over
+$\Delta t / 2$, the strain key left off, the pair's offsets swapped,
+the strain read a sample late) each fail the suite.
+
+**What only a real run can check.** These need the solver (a devel
+`7e77ed7` build, as the real-run leg of sect. 11.8) and are not yet
+run: that the solver writes the strain files under these names and
+in this format; that its strain components are the tensor's (not
+engineering shear) in its $z$-up frame, so the contraction's factor 2
+and the sign of $t_z$ hold; that a strain sample $k$ is at the time
+of a velocity sample $k$; that every `DA` and `DB` station is located
+in the solid, in the element the split chose; and the accuracy of a
+channel near an element face.
 
 ## References
 

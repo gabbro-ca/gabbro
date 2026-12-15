@@ -84,6 +84,12 @@ data only.
 | input | count | format | meaning |
 |---|---|---|---|
 | `table.rsf` | one | float | the data table: n1 = 7 (frequency Hz, value m/s or Hz, relative sigma, type 0 to 4, mode, cell index or -1, depth m), n2 = rows |
+| `start=start.rsf` | one or none | float | the start column, Vs in m/s per layer, the half space last; or give startrule=powerlaw |
+| `cells=cells.rsf` | one or none | float | the cells, n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells |
+| `init=init.rsf` | one or none | float | the model to start from: a rung of ckpt=, or a run's Vs cube with initk= |
+| `initk=initk.rsf` | one or none | float | the Vp/Vs cube of an init= Vs cube, the same axes |
+| `funcs=funcs.rsf` | one or none | float | linear functionals of ln Vs, n1 = 4 (functional, cell, elevation m, side), n2 = rows |
+| `vpfix=vp.rsf` | one or none | float | a Vp cube in m/s, the layout of init=, held fixed |
 
 ## Parameters
 

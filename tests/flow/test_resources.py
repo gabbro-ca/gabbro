@@ -65,11 +65,15 @@ class gauge:
     def __repr__(self):
         return 'gauge'
 
-    def action(self, dur=0.25, expect=None):
+    def action(self, dur=0.25, expect=None, hold=False):
         '''an action that holds until `expect` actions run at once
         (the overlap the test asserts, synchronised rather than
         timed), or for `dur` seconds when the test asserts that no
-        overlap happens, which only a hold can show.'''
+        overlap happens, which only a hold can show. a test that
+        asserts both, an overlap of `expect` and none beyond it,
+        gives hold=True: the actions wait for the overlap and then
+        hold, so a late start cannot hide the overlap and a task
+        admitted beyond it is still seen (issue #445).'''
         def act(inputs, output, params):
             with self.cond:
                 self.cur  = self.cur + 1
@@ -78,7 +82,7 @@ class gauge:
                 if expect is not None:
                     self.cond.wait_for(lambda: self.peak >= expect,
                                        timeout=10.0)
-            if expect is None:
+            if expect is None or hold:
                 time.sleep(dur)
             with self.cond:
                 self.cur = self.cur - 1
@@ -86,7 +90,7 @@ class gauge:
         return act
 
 
-def pool_flow(work, n, res, g, flow_res=None, expect=None):
+def pool_flow(work, n, res, g, flow_res=None, expect=None, hold=False):
     '''n independent gauged tasks, each asking for `res`.'''
     flow = Flow(workdir=work / '.gabbro')
     if flow_res is not None:
@@ -94,7 +98,8 @@ def pool_flow(work, n, res, g, flow_res=None, expect=None):
     for i in range(n):
         flow.add(Task(name=f't{i}', tool='gauge', inputs=[],
                       output=str(work / f't{i}.rsf'),
-                      action=g.action(expect=expect), resources=res))
+                      action=g.action(expect=expect, hold=hold),
+                      resources=res))
     return flow
 
 
@@ -285,20 +290,22 @@ def body(work):
             self.alone = at_start == 1 and at_end == 1
             Path(output).write_text('x')
 
+    ## the ordinary tasks wait until three run at once and then hold,
+    ## so a late start cannot hide their overlap (issue #445).
     g    = gauge()
     w    = watch(g)
     flow = Flow(workdir=work / 'all' / '.gabbro')
     for i in range(3):
         flow.add(Task(name=f'o{i}', tool='gauge', inputs=[],
                       output=str(work / 'all' / f'o{i}.rsf'),
-                      action=g.action()))
+                      action=g.action(expect=3, hold=True)))
     flow.add(Task(name='wide', tool='gauge', inputs=[],
                   output=str(work / 'all' / 'wide.rsf'),
                   action=w.action, resources=Resources(cpus=0)))
     for i in range(3, 6):
         flow.add(Task(name=f'o{i}', tool='gauge', inputs=[],
                       output=str(work / 'all' / f'o{i}.rsf'),
-                      action=g.action()))
+                      action=g.action(expect=3, hold=True)))
     done = flow.run(jobs=3)
     check('an all-budget task runs among ordinary ones',
           done == 7, f'done {done}')
@@ -346,8 +353,12 @@ def body(work):
 
     ## a second budget beside cpus: four gpus=1 tasks against two
     ## cards run two at a time, though the cpu budget would admit all.
+    ## the first two wait for each other and every task then holds,
+    ## so a late start cannot hide the pair and a third task beside
+    ## it is still seen (issue #445).
     g = gauge()
-    flow = pool_flow(work / 'g', 4, Resources(gpus=1), g)
+    flow = pool_flow(work / 'g', 4, Resources(gpus=1), g, expect=2,
+                     hold=True)
     done = flow.run(jobs=4, gpus=2)
     check('gpus=1 tasks pair up on two cards',
           done == 4 and g.peak == 2, f'done {done} peak {g.peak}')
@@ -439,13 +450,18 @@ def body(work):
           done == 2 and ex.seen == [None, None], repr(ex.seen))
 
     ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES and the
-    ## task's cpus as OMP_NUM_THREADS, whatever the shell had; no
-    ## lease leaves the lease variable as the shell had it. neither
-    ## is in the default key allowlist (ADR 0018).
+    ## task's cpus as OMP_NUM_THREADS and GB_CPUS, whatever the shell
+    ## had, and the variable each BLAS reads ahead of it or in its
+    ## place is 1 at any cpus (issue #435); no lease leaves the lease
+    ## variable as the shell had it. none is in the default key
+    ## allowlist (ADR 0018).
     from gabbro.flow.cli import DEFAULT_ALLOWLIST
     from gabbro.flow import keys
+    blas  = ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+             'VECLIB_MAXIMUM_THREADS')
+    shell = dict.fromkeys(('OMP_NUM_THREADS', 'GB_CPUS') + blas, '64')
     eflow = Flow(workdir=work / '.gabbro-env')
-    pe    = ProcExecutor(eflow, env={'OMP_NUM_THREADS': '64'})
+    pe    = ProcExecutor(eflow, env=shell)
     t4    = Task(name='t4', tool='x', inputs=[], output='o.rsf',
                  resources=Resources(cpus=4))
     t1    = Task(name='t1', tool='x', inputs=[], output='o.rsf')
@@ -454,20 +470,31 @@ def body(work):
           env.get('CUDA_VISIBLE_DEVICES') == '1,3')
     check('the task cpus export OMP_NUM_THREADS over the shell value',
           env.get('OMP_NUM_THREADS') == '4')
+    check('the task cpus export GB_CPUS over the shell value',
+          env.get('GB_CPUS') == '4', env.get('GB_CPUS'))
+    check('each BLAS variable is one thread over the shell value',
+          all(env.get(v) == '1' for v in blas),
+          {v: env.get(v) for v in blas})
     env = pe._env_for(t1, None)
     check('no lease leaves the lease variable as the shell had it',
           env.get('CUDA_VISIBLE_DEVICES') == pe.env.get('CUDA_VISIBLE_DEVICES'))
     check('the flow default cpus export one thread',
-          env.get('OMP_NUM_THREADS') == '1')
+          env.get('OMP_NUM_THREADS') == '1' and env.get('GB_CPUS') == '1')
+    check('the flow default cpus hold each BLAS to one thread too',
+          all(env.get(v) == '1' for v in blas),
+          {v: env.get(v) for v in blas})
     check('the thread count is not in the default key allowlist',
-          'OMP_NUM_THREADS' not in DEFAULT_ALLOWLIST and
-          keys.env_subset(DEFAULT_ALLOWLIST, {'OMP_NUM_THREADS': '8'}) == {})
+          not set(shell) & set(DEFAULT_ALLOWLIST) and
+          keys.env_subset(DEFAULT_ALLOWLIST, dict.fromkeys(shell, '8')) == {})
 
-    ## and a real subprocess sees it: a script standing in for a tool
-    ## writes its thread count into the output.
+    ## and a real subprocess sees it over a shell that set all four: a
+    ## script standing in for a tool writes its thread counts into the
+    ## output.
     script = work / 'thr.sh'
     script.write_text('#!/bin/sh\nfor last; do :; done\n'
-                      'printf "%s" "$OMP_NUM_THREADS" > "$last"\n')
+                      'printf "%s %s %s %s %s" "$OMP_NUM_THREADS" '
+                      '"$OPENBLAS_NUM_THREADS" "$MKL_NUM_THREADS" '
+                      '"$VECLIB_MAXIMUM_THREADS" "$GB_CPUS" > "$last"\n')
     script.chmod(0o755)
     sflow = Flow(workdir=work / '.gabbro-thr')
     sflow.tool(ToolInfo(name='thr', tool_id='thr@0', binary=str(script)))
@@ -476,10 +503,37 @@ def body(work):
                    resources=Resources(cpus=3)))
     sflow.add(Task(name='b', tool='thr', inputs=[],
                    output=str(work / 'thr_b.txt')))
-    done = sflow.run(executor=ProcExecutor(sflow))
+    done = sflow.run(executor=ProcExecutor(sflow, env=shell))
     check('a tool subprocess runs with its task cpus as threads',
-          done == 2 and (work / 'thr_a.txt').read_text() == '3'
-          and (work / 'thr_b.txt').read_text() == '1')
+          done == 2 and (work / 'thr_a.txt').read_text() == '3 1 1 1 3'
+          and (work / 'thr_b.txt').read_text() == '1 1 1 1 1',
+          [(work / f'thr_{n}.txt').read_text() for n in 'ab'
+           if (work / f'thr_{n}.txt').exists()])
+
+    ## a python-backed tool (graph.PYTHON_SEAM) is started as its
+    ## module, here a stand-in for raytomo's in a package GB_PYTHONPATH
+    ## names: its process holds OMP_NUM_THREADS to 1, which an
+    ## OpenBLAS built on OpenMP reads alone, and reads its pool's
+    ## count from GB_CPUS (issue #435, decided 2026-12-13).
+    pkg = work / 'seam_pkg'
+    (pkg / 'gabbro' / 'passive').mkdir(parents=True)
+    (pkg / 'gabbro' / '__init__.py').write_text('')
+    (pkg / 'gabbro' / 'passive' / '__init__.py').write_text('')
+    (pkg / 'gabbro' / 'passive' / 'raytomo.py').write_text(
+        'import os, sys\n'
+        'open(sys.argv[-1], "w").write(" ".join(os.environ.get(v, "-") for v in\n'
+        '    ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "GB_CPUS")))\n')
+    pflow = Flow(workdir=work / '.gabbro-seam')
+    pflow.tool(ToolInfo(name='raytomo', tool_id='raytomo@0', binary=str(script)))
+    for n, c in (('c', 3), ('d', 1)):
+        pflow.add(Task(name=n, tool='raytomo', inputs=[],
+                       output=str(work / f'thr_{n}.txt'),
+                       resources=Resources(cpus=c)))
+    done = pflow.run(executor=ProcExecutor(pflow, env={**shell, 'GB_PYTHONPATH': str(pkg)}))
+    got  = [(work / f'thr_{n}.txt').read_text() for n in 'cd'
+            if (work / f'thr_{n}.txt').exists()]
+    check('a python-backed tool runs on one OpenMP thread and reads its cpus from GB_CPUS',
+          done == 2 and got == ['1 1 3', '1 1 1'], f'{done} {got}')
 
     ## detection: a preset CUDA_VISIBLE_DEVICES is the outer lease
     ## and wins over any probe.

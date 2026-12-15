@@ -8,7 +8,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: derived from m8r_specfem2d (Ahmed M. Ahmed, CWP_CTEAM 826b28a), Apache-2.0, see third_party/m8r_specfem2d/MANIFEST.toml
+# Provenance: derived from m8r_specfem2d (Ahmed M. Ahmed, CWP_CTEAM 826b28a and its pull requests 8 and 11), Apache-2.0, see third_party/m8r_specfem2d/MANIFEST.toml
 # Algorithm:  after Ahmed (2026), m8r_specfem2d (sem_deck.py, sem_io.py,
 #             its model readers, mfd_inputs.py), the author's own program;
 #             the GLL spacing after Komatitsch and Tromp (1999),
@@ -58,6 +58,7 @@ sub-steps per output sample. A check past its warning limit warns;
 past its refusal limit the deck is refused, naming the layer, unless
 Settings.resolution is False, which reports the same and builds.
 '''
+import io
 import json
 import math
 import os
@@ -67,7 +68,7 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -90,6 +91,11 @@ LENGTH_OK     = ('m', 'meter', 'meters', 'metre', 'metres', '')
 BAD_UNITS     = ('km', 'km/s', 'g/cc', 'g/cm3', 'g/cm^3', 'ft', 'kft', 'ms')
 Z_LABELS      = ('z', 'depth', 'z (m)', 'depth (m)')
 X_LABELS      = ('x', 'distance', 'offset', 'x (m)', 'distance (m)')
+NONFIN        = ('nan', 'inf', '-inf')             # deck.json's text of a float not finite
+FLAG_TEXT     = {'true': True, 'yes': True, 'on': True, '1': True, 'false': False,
+                 'no': False, 'off': False, '0': False}  # a flag given as text, any case
+DATA_FILES    = ('Par_file', 'SOURCE', 'STATIONS', 'interfaces.dat', 'tomo_file.xyz',
+                 'stf.txt')                        # every DATA/ file a deck can write
 
 
 class Specfem2dError(ValueError):
@@ -168,7 +174,12 @@ class Settings:
     '''
     What a deck computes and records, and the limits of its checks.
     write_deck and build refuse a value that cannot work (a NaN, an
-    hx, dt or fpeak not above zero), in one sentence naming it.
+    hx, dt or fpeak not above zero), in one sentence naming it. A
+    number given as text, as a json file or a shell gives it ('20',
+    '2.5', 'inf'), is read as the number it spells, an entry of rows
+    too, and a flag (pml, resolution) given as text as the flag it
+    spells (true or false, yes or no, on or off, 1 or 0, any case;
+    other text is refused); deck.json records the number or the flag.
 
     Args:
         nt            (int)  : output samples (t = k dt, k < nt); taken
@@ -179,7 +190,8 @@ class Settings:
                                wav= the spectral peak when not given
         hx            (float): [m] element width, dividing the model
         rows          (list) : element rows per layer, water first;
-                               None for roughly square elements
+                               None for about one per hx of each
+                               layer's largest thickness (build)
         pad           (float): [m] the absorbing pad; the solver's
                                pad is 2 ceil(pad / hx) elements
         pad_sem       (float): [m] the solver's pad, overriding that
@@ -190,7 +202,9 @@ class Settings:
                                (default the model's last depth)
         factor        (str)  : the source amplitude, a Fortran literal
                                (default 1.d9 for the Ricker, 1.d0
-                               for wav=)
+                               for wav=); one not finite, or a flag,
+                               is refused, and zero is zero, with a
+                               warning
         courant       (float): the Courant number the step is set by
         resolution    (bool) : refuse past the refusal limits; False
                                reports them as warnings and builds
@@ -236,46 +250,156 @@ def _number(v):
         return float('nan')
 
 
+def _spelled(v):
+    '''v, or the number it spells when it is text, as python reads
+    it: '20' as 20, '2.5' as 2.5, 'inf' as an infinity. text that
+    spells no number is kept, for the checks to refuse.'''
+    if not isinstance(v, str):
+        return v
+    for kind in (int, float):
+        try:
+            return kind(v)
+        except ValueError:
+            pass
+    return v
+
+
+def _amplitude(v):
+    '''a value as the solver reads it, a Fortran literal (1.d9) or a
+    number, as a float; None when it reads as neither.'''
+    try:
+        return fortran_float(v) if isinstance(v, str) else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _read_text(settings):
+    '''
+    settings with each number given as text read as the number it
+    spells (_spelled), an entry of rows among them, so that a value
+    from a json file or a shell builds the deck of the number (#465),
+    and each flag given as text that spells one (FLAG_TEXT) as that
+    flag; settings itself when it holds no such text.
+    '''
+    s   = settings
+    new = {f.name: _spelled(getattr(s, f.name)) for f in fields(Settings)
+           if f.type in (int, float) and isinstance(getattr(s, f.name), str)}
+    new.update({f.name: FLAG_TEXT[getattr(s, f.name).strip().lower()] for f in fields(Settings)
+                if f.type is bool and isinstance(getattr(s, f.name), str)
+                and getattr(s, f.name).strip().lower() in FLAG_TEXT})
+    if s.rows is not None and any(isinstance(r, str) for r in s.rows):
+        new['rows'] = [_spelled(r) for r in s.rows]
+    return replace(s, **new) if new else s
+
+
 def _check_settings(settings):
     '''
     Refuse a Settings value that cannot work, in one sentence naming
     it. Each is tested for what it must be, since a NaN fails no
     comparison. A value left at None, and pml_elems without a C-PML,
-    are not read and not tested; nor are the limits, which are only
-    compared, or seismos_every, which is clamped. A negative pad is
-    refused under a C-PML, which it never fits; without one it builds
-    a box inside the model, as it did, and only has to be finite.
+    are not read and not tested. The six limits are only compared, so
+    they need only be numbers: a NaN limit, which no comparison passes,
+    would switch its check off without a word (#213). nt, pml_elems,
+    the rows and seismos_every (which is clamped) are counts, so a
+    fraction is refused rather than cut (#457). A
+    negative pad is refused with or without a C-PML: without one it
+    used to build a box inside the model, a crop nobody asked for.
+    Beside pad_sem, which sets the box, pad is not read, so it only
+    has to be finite (deck.json records it). A NaN is refused even
+    where it is not read (pml_elems without a C-PML) and in
+    seismos_every, where it acted as an infinity, and a value of par
+    that is not finite, a float or text (nan, inf, -inf), which went
+    into Par_file as that text; so is a factor that is not finite,
+    which went into SOURCE the same way (#467).
     '''
     s   = settings
     fin = math.isfinite
 
+    def whole(v):
+        return fin(v) and v == math.floor(v)
+
     def two(v):
-        return fin(v) and v >= 2
+        return whole(v) and v >= 2
 
     def pos(v):
         return fin(v) and v > 0
 
     def nonneg(v):
         return fin(v) and v >= 0
-    pad, padded = (nonneg, 'finite and not negative') if s.pml else (fin, 'finite')
-    rules = (('nt',        two, 'the number of output samples must be finite and at least 2'),
-             ('dt',        pos, 'the output sample interval [s] must be finite and above zero'),
-             ('fpeak',     pos, 'the peak frequency [Hz] must be finite and above zero'),
-             ('hx',        pos, 'the element width [m] must be finite and above zero'),
-             ('courant',   pos, 'the Courant number must be finite and above zero'),
-             ('pad',       pad, f'the absorbing pad [m] must be {padded}'),
-             ('pad_sem',   pad, f'the solver\'s pad [m] must be {padded}'),
-             ('zbot',      fin, 'the depth of the flat bottom [m] must be finite'),
-             ('pml_elems', fin, 'the C-PML thickness in elements must be finite'))
+
+    def count(v):
+        return whole(v) and v >= 0
+
+    def num(v):
+        return not math.isnan(v)
+
+    def steps(v):
+        return not math.isnan(v) and (not fin(v) or v == math.floor(v))
+
+    def isnan(v):
+        return isinstance(v, (float, np.floating)) and math.isnan(v)
+    ## a flag given as text that spells none, which python's truth read
+    ## as True, is refused before the checks that read it (after #465)
+    for f in fields(Settings):
+        v = getattr(s, f.name)
+        if f.type is bool and isinstance(v, str) and v.strip().lower() not in FLAG_TEXT:
+            raise Specfem2dError(f'Settings.{f.name} = {v!r}: a flag must be True or False, or '
+                                 f'text that spells one (true or false, yes or no, on or off, '
+                                 f'1 or 0, in any case)')
+    crop = '(a negative pad crops the model)'
+    if s.pad_sem is None:
+        pad, padded = nonneg, f'the absorbing pad [m] must be finite and not negative {crop}'
+    else:
+        pad, padded = fin,    'the absorbing pad [m] must be finite (pad_sem sets the box)'
+    rules = (('nt',        two,    'the number of output samples must be a whole number, at '
+                                   'least 2'),
+             ('dt',        pos,    'the output sample interval [s] must be finite and above zero'),
+             ('fpeak',     pos,    'the peak frequency [Hz] must be finite and above zero'),
+             ('hx',        pos,    'the element width [m] must be finite and above zero'),
+             ('courant',   pos,    'the Courant number must be finite and above zero'),
+             ('pad',       pad,    padded),
+             ('pad_sem',   nonneg, f'the solver\'s pad [m] must be finite and not negative {crop}'),
+             ('zbot',      fin,    'the depth of the flat bottom [m] must be finite'),
+             ('pml_elems', count,  'the C-PML thickness in elements must be a whole number, '
+                                   'not negative'))
+    ## a count the clamp would cut: a fraction is refused (#457)
+    rules += (('seismos_every', steps, 'the solver steps between seismogram writes must be a '
+                                       'whole number or inf'),)
+    limit = 'a check limit must be a number (a NaN switches its check off)'
+    rules += tuple((name, num, limit) for name in ('ppw_warn', 'ppw_refuse', 'aspect_warn',
+                                                   'aspect_refuse', 'msub_warn', 'msub_refuse'))
     unread = {'pad_sem': s.pad_sem is None, 'zbot': s.zbot is None,
               'pml_elems': s.pml_elems is None or not s.pml}
     for name, ok, must in rules:
         v = getattr(s, name)
+        if unread.get(name) and isnan(v):
+            raise Specfem2dError(f'Settings.{name} = {v}: a NaN is refused even where the '
+                                 f'value is not read')
         if not unread.get(name) and not ok(_number(v)):
             raise Specfem2dError(f'Settings.{name} = {v}: {must}')
-    if s.rows is not None and not all(fin(_number(r)) for r in s.rows):
+    ## a value of par is written into Par_file as given: one that reads
+    ## as a number not finite, a float or text (nan, inf, -inf in any
+    ## case, a Fortran literal past a double), is refused (#461)
+    for k, v in s.par.items():
+        x = _amplitude(v)
+        if x is not None and not math.isfinite(x):
+            what = 'a NaN' if math.isnan(x) else 'an infinity'
+            raise Specfem2dError(f'Settings.par[{k!r}] = {v}: {what} would be written into '
+                                 f'Par_file')
+    ## factor is written into SOURCE as given: one that reads as a
+    ## number, a Fortran literal or a float, and is not finite is
+    ## refused (#467); text that reads as no number is written as before.
+    ## a flag, python's or numpy's, went in as the text True or False
+    if isinstance(s.factor, (bool, np.bool_)):
+        raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be a '
+                             f'number or a Fortran literal such as 1.d9, not a flag')
+    amp = None if s.factor is None else _amplitude(s.factor)
+    if amp is not None and not math.isfinite(amp):
+        raise Specfem2dError(f'Settings.factor = {s.factor}: the source amplitude must be '
+                             f'finite (a Fortran literal such as 1.d9, written into SOURCE)')
+    if s.rows is not None and not all(whole(_number(r)) for r in s.rows):
         raise Specfem2dError(f'Settings.rows = {list(s.rows)}: every entry must be a '
-                             f'finite number of element rows')
+                             f'whole number of element rows')
 
 
 ## ---------------------------------------------------------------- stiffness
@@ -305,7 +429,11 @@ def voigt_vti_thomsen(rho, vp0, vs0, eps, delta):
 def bond_rotate(c6, tilt):
     '''
     A (c11, c13, c15, c33, c35, c55) tensor rotated about the
-    out-of-plane axis: a positive tilt is a bed deepening with x.
+    out-of-plane axis. In SPECFEM2D's frame, z up, where this bridge
+    writes it, a positive tilt is a bed deepening with x. For a c6
+    with c15 = c35 = 0, as voigt_vti_thomsen gives, a code whose z
+    points down holds the same medium as bond_rotate(c6, -tilt):
+    c15 and c35 change sign and the other four do not.
 
     Args:
         c6   (tuple): the six entries
@@ -359,7 +487,22 @@ def _rsf(src, what):
             a = tuple(a) + (None,) * (5 - len(a))
             ax.append({'o': float(a[0]), 'd': float(a[1]), 'n': int(a[2]),
                        'label': _unq(a[3]), 'unit': _unq(a[4])})
-        arr = np.asarray(arr, dtype=np.float64)
+        arr  = np.asarray(arr, dtype=np.float64)
+        want = tuple(a['n'] for a in reversed(ax))
+        big  = [n for n in arr.shape if n != 1]
+        ns   = [a['n'] for a in ax]
+        ## a flat array, one axis longer than 1, is read in order, n1
+        ## fastest, when its size is the axes'; an array of two or more
+        ## such axes must have their shape. a transposed array whose n1
+        ## equals its n2 has that shape, and nothing here can tell
+        if len(big) <= 1 and arr.size != math.prod(want):
+            raise Specfem2dError(f'{what} (array): {arr.size} values, but its axes '
+                                 f'(n = {ns}) need {math.prod(want)}: the array and its '
+                                 f'axes disagree')
+        if len(big) > 1 and big != [n for n in want if n != 1]:
+            raise Specfem2dError(f'{what} (array): shape {arr.shape}, but its axes '
+                                 f'(n = {ns}) need {want} in numpy order, the last '
+                                 f'index n1: the array and its axes disagree')
         return arr.reshape([a['n'] for a in reversed(ax)]), ax, {}
     from ..header import RsfError
     from ..io import rsf
@@ -373,6 +516,21 @@ def _rsf(src, what):
         arr = np.array(f.array, dtype=np.float64)
         hdr = {k: _unq(v) for k, v in f.header.items()}
     return arr, ax, hdr
+
+
+def _finite_axes(ax, what, src):
+    '''
+    Refuse axes whose origin or sampling is not finite, in one
+    sentence naming the input and the axis. Called on the axes whose
+    coordinates are used (a model's x and depth, the curves' x, the
+    wavelet's time): a NaN fails no comparison, so no later check
+    would stop it.
+    '''
+    for i, a in enumerate(ax):
+        if not (math.isfinite(a['o']) and math.isfinite(a['d'])):
+            raise Specfem2dError(f'{what} ({"array" if isinstance(src, tuple) else src}): '
+                                 f'axis {i + 1} has o = {a["o"]:g} and d = {a["d"]:g}: '
+                                 f'the origin and the sampling of every axis must be finite')
 
 
 def _check_units(ax, hdr, name, kind):
@@ -430,6 +588,7 @@ def _field(src, what, axes, ref, log):
                              f'a 2-D model is needed, got axes '
                              f'{[a["n"] for a in ax]}')
     arr = arr.reshape(ax[1]['n'], ax[0]['n'])
+    _finite_axes(ax[:2], what, src)
     _check_units(ax, hdr, what, 'model')
     l1, l2 = ax[0]['label'].lower(), ax[1]['label'].lower()
     pref   = axes or 'xz'
@@ -443,8 +602,14 @@ def _field(src, what, axes, ref, log):
                              f'pass axes=xz or axes=zx for an unlabelled one')
     else:
         order = pref
-        log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]} '
-            f'(axes={pref})')
+        if axes:
+            log(f'{what}: unlabelled axes, taken as n1 = {order[0]}, n2 = {order[1]} '
+                f'(axes={pref})')
+        else:
+            ## n1 = x by the spec's rule, so a model stored depth fastest is misread (#375)
+            log(f'warning, axes: {what} ({src if not isinstance(src, tuple) else "array"}): '
+                f'unlabelled axes and no axes=, taken as n1 = x, n2 = z; to say otherwise, '
+                f'label the axes x and z, or pass axes=zx for n1 = z')
     if axes and order != axes and (l1 or l2):
         raise Specfem2dError(f'{what}: the file\'s labels say n1 = {order[0]} but '
                              f'axes={axes} was given')
@@ -551,6 +716,7 @@ def read_model(vp, vs, rho, eps=None, delta=None, theta=None, interfaces=None,
     else:
         arr, ax, hdr = _rsf(interfaces, 'interfaces')
         _check_units(ax, hdr, 'interfaces', 'curve')
+        _finite_axes(ax[:1], 'interfaces', interfaces)
         curves = arr.reshape(-1, ax[0]['n'])
         cx     = _coords(ax[0])
         _finite(curves, 'interfaces', interfaces, 'depths',
@@ -598,6 +764,7 @@ def read_wavelet(src):
         raise Specfem2dError(f'wav ({"array" if isinstance(src, tuple) else src}): d1 = '
                              f'{ax[0]["d"]:g}; the wavelet\'s sample interval [s] must be '
                              f'finite and above zero')
+    _finite_axes(ax[:1], 'wav', src)
     arr = arr.reshape(-1)
     _finite(arr, 'wav', src, 'samples',
             lambda i: f'is at sample {i[0]} (from 0): t = {ax[0]["d"] * i[0]:g} s')
@@ -620,6 +787,8 @@ def analyse_layers(x, z, vp, vs, rho, eps, delta, theta, curves):
         x, z            (array): grid axes (z depth)
         vp ... theta    (array): fields [z, x]
         curves          (array): interface depths at every column [k, x]
+                                 (build measures thick_min and thick_max
+                                 again on the mesher's curves)
 
     Returns:
         tuple: (list of K + 1 dicts, 0 the water; the layer index [z, x]).
@@ -711,7 +880,8 @@ def _aspect(hx, h):
     return max(hx, h) / min(hx, h) if min(hx, h) > 0 else float('inf')
 
 
-def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=None):
+def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=None,
+                      dt_bind=None):
     '''
     Resolution and cost, per layer: the Courant rule guards stability,
     this guards the rest. The mesher spreads a layer's rows over its
@@ -735,12 +905,16 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         settings (Settings): the limits, and resolution
         hz_max   (dict)    : [m] largest element height per layer; None
                              for layers of one thickness (hz)
+        dt_bind  (dict)    : the layer (or 'slab') whose Courant step
+                             is the smallest, its length min(hx, hz)
+                             and its vmax: the sub-step refusal names
+                             it (build passes it)
 
     Returns:
         dict: the report; a refusal raises unless settings.resolution
         is False, which logs it as a warning.
     '''
-    s = settings
+    s = _read_text(settings)
     f_hi = SHOULDER * float(fpeak)
     rows, thin, warn, refuse = [], [], [], []
     for k, ly in enumerate(layers):
@@ -762,8 +936,8 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         ## dimension: say so, since hx alone does not show it
         tall  = h_hi > max(hx, h_lo)
         where = ', its tallest, where the layer is thickest' if tall else ''
-        size  = f', element {h_eff:g} m{where}'               if tall else ''
-        cure  = 'give the layer more rows, '                  if tall else ''
+        size  = f', element {h_eff:g} m{where}'              if tall else ''
+        cure  = 'give the layer more rows'                   if h_hi > hx else 'refine hx'
         if ppw < s.ppw_refuse:
             refuse.append(f'{tag}: {ppw:.2f} GLL points per minimum wavelength (vmin '
                           f'{vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz, '
@@ -771,7 +945,7 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         elif ppw < s.ppw_warn:
             warn.append(f'{tag}: only {ppw:.2f} GLL points per minimum wavelength '
                         f'(vmin {vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz{size}): '
-                        f'dispersion at the Ricker\'s shoulder; {cure}refine hx or lower fpeak')
+                        f'dispersion at the Ricker\'s shoulder; {cure} or lower fpeak')
         if aspect > s.aspect_refuse:
             why = ('the layer is far thinner than an element and collapses the time step'
                    if h_asp < hx else 'its elements are far taller than they are wide')
@@ -783,9 +957,16 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
     worst    = max(rows, key=lambda r: r['aspect']) if rows else None
     thinnest = rows[thin.index(max(thin))] if rows else None
     if m > s.msub_refuse:
-        why = ('' if thinnest is None else
-               f'; layer {thinnest["layer"]} ({thinnest["kind"]}), {thinnest["hz"]:g} m '
-               f'elements, binds it')
+        if dt_bind is not None:
+            kb  = dt_bind['layer']
+            who = ('the bottom C-PML slab' if kb == 'slab'
+                   else f'layer {kb} ({layers[kb].get("kind")})')
+            why = (f'; {who} binds the step (Courant length {dt_bind["h"]:g} m, '
+                   f'min(hx, its shortest element), vmax {dt_bind["vmax"]:g} m/s)')
+        else:
+            why = ('' if thinnest is None else
+                   f'; layer {thinnest["layer"]} ({thinnest["kind"]}), {thinnest["hz"]:g} m '
+                   f'elements, binds it')
         refuse.append(f'dt / DT_courant = {m} solver steps per output sample (above '
                       f'{s.msub_refuse}){why}')
     elif m > s.msub_warn:
@@ -809,6 +990,64 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=No
         for r in refuse:
             log(f'warning, resolution (not refused, resolution=False): {r}')
     return rep
+
+
+def _rows_by_hx(layers, key, bottom, hx):
+    '''
+    About one element row per hx of each layer's thickness.
+
+    Args:
+        layers (list) : analyse_layers' list
+        key    (str)  : 'thick_max' or 'thick_min'
+        bottom (float): [m] the bottom layer's thickness, down to zbot
+        hx     (float): [m] element width
+
+    Returns:
+        list: the rows, water first, each at least 1
+    '''
+    return [max(1, int(round((ly[key] if ly[key] is not None else bottom) / hx)))
+            for ly in layers]
+
+
+def _time_step(layers, rows, slab_rows, zslab, hx, zbot, cpad, courant, dt):
+    '''
+    The element heights a choice of rows gives and the time step they
+    set. The mesher spreads a layer's rows over its thickness at every
+    x: its smallest element height (hz) sets the step, its largest
+    (hz_max) the resolution; the bottom layer ends at the flat zbot.
+    cpad holds the mesher's curves [k, sample], the bottom layer's top
+    last.
+
+    Returns:
+        tuple: hz, hz_max and vmax (dicts per layer, and 'slab'), the
+               layer (or 'slab') whose Courant step binds DT, that
+               step, and m, the solver steps per output sample
+    '''
+    hz, hz_max = {}, {}
+    for k, ly in enumerate(layers):
+        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cpad[-1].max()))
+        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cpad[-1].min()))
+        hz[k]     = th / rows[k]
+        hz_max[k] = tx / rows[k]
+    vmax = {k: layers[k]['vmax'] for k in range(len(layers))}
+    if slab_rows:
+        hz['slab']   = zslab / slab_rows
+        vmax['slab'] = layers[-1]['vmax']
+    dt_k = {k: courant * GLL_GAP * min(hx, hz[k]) / vmax[k] for k in hz}
+    k_dt = min(dt_k, key=dt_k.get)                  # the layer (or the slab) that binds DT
+    m    = int(math.ceil(dt / dt_k[k_dt] - 1e-9))
+    return hz, hz_max, vmax, k_dt, dt_k[k_dt], m
+
+
+def _refusals(layers, rows, slab_rows, hx, zbot, cpad, fpeak, dt, settings):
+    '''the refusals resolution_report would make for a choice of rows,
+    with nothing logged and nothing raised.'''
+    hz, hz_max, vmax, kb, _, m = _time_step(layers, rows, slab_rows, slab_rows * hx, hx,
+                                            zbot, cpad, settings.courant, dt)
+    rep = resolution_report(layers, hz, hx, fpeak, m, replace(settings, resolution=False),
+                            log=lambda msg: None, hz_max=hz_max,
+                            dt_bind={'layer': kb, 'h': min(hx, hz[kb]), 'vmax': vmax[kb]})
+    return rep['refusals']
 
 
 ## ---------------------------------------------------------------- deck files
@@ -883,9 +1122,13 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     source time function's first sample: USER_T0 = 1.5 / fpeak.
 
     The mesher spreads a layer's rows over its thickness at every x,
-    so its elements are thick_min / rows to thick_max / rows tall:
+    measured on its curves (not at the grid's columns), so its elements
+    are thick_min / rows to thick_max / rows tall:
     the Courant rule takes the smallest height (hz), the resolution
-    check the largest (resolution_report).
+    check the largest (resolution_report). Rows not given are about
+    one per hx of each layer's largest thickness; where those would
+    be refused and one per hx of its smallest thickness would not,
+    the latter are used, with a warning.
 
     Args:
         sem_dir     (str)     : the deck folder
@@ -899,10 +1142,50 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
                                 solver's own Ricker
         log         (fn)      : where notes go
 
+    Every check is made before any file is written: a refused deck
+    writes nothing, and a folder that held a deck keeps it. A deck
+    that builds into such a folder removes the files of DATA_FILES it
+    does not write, and no other file.
+
     Returns:
         dict: the deck, as deck.json records it.
     '''
-    s      = settings
+    deck, files = _compose(sem_dir, model, src_xz, rec_xz, settings, par_text,
+                           source_text, wavelet=wavelet, log=log)
+    _write_files(sem_dir, files)
+    return deck
+
+
+def _write_files(sem_dir, files):
+    '''
+    write a composed deck's DATA/ files, by name, and make its
+    OUTPUT_FILES/. Into a folder that holds a deck (DATA/Par_file),
+    the files of DATA_FILES this deck does not write (tomo_file.xyz of
+    a tomographic deck, stf.txt of a wavelet) are removed, so DATA/
+    matches deck.json; no other file is touched (#459).
+    '''
+    extra = sorted(set(files) - set(DATA_FILES))
+    if extra:
+        raise Specfem2dError(f'internal: DATA_FILES does not name {extra}')
+    d     = Path(sem_dir, 'DATA')
+    stale = [d / n for n in DATA_FILES if n not in files] if (d / 'Par_file').is_file() else []
+    d.mkdir(parents=True, exist_ok=True)
+    Path(sem_dir, 'OUTPUT_FILES').mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (d / name).write_text(text)
+    for f in stale:
+        if f.is_file():
+            f.unlink()
+
+
+def _compose(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
+             wavelet=None, log=_stderr):
+    '''
+    build's deck and its DATA/ files (name: text), every check made
+    and nothing written; the arguments are build's.
+    '''
+    files  = {}
+    s      = _read_text(settings)
     _check_settings(s)
     x, z   = np.asarray(model.x, float), np.asarray(model.z, float)
     vp, vs, rho = model.vp, model.vs, model.rho
@@ -970,41 +1253,24 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     if s.pml:
         if pml_elems is None:
             pml_elems = n_pad // 2
+        pml_elems = int(pml_elems)                  # a whole number (checked), written as one
         if pml_elems > n_pad:
             raise Specfem2dError(f'a C-PML of {pml_elems} elements does not fit the '
                                  f'{n_pad}-element pad')
         if pml_elems < 1:
-            raise Specfem2dError(f'pml needs a pad: pad={s.pad:g} m gives {pml_elems} '
+            given = f'pad={s.pad:g}' if s.pad_sem is None else f'pad_sem={s.pad_sem:g}'
+            raise Specfem2dError(f'pml needs a pad: {given} m gives {pml_elems} '
                                  f'C-PML elements')
     else:
         pml_elems = 0
     n_taper = n_pad - pml_elems
-    rows    = s.rows
-    if rows is None:
-        rows = []
-        for ly in layers:
-            th = ly['thick_min'] if ly['thick_min'] is not None else (zbot - cg[-1].max())
-            rows.append(max(1, int(round(th / hx))))
-    rows = [int(r) for r in rows]
-    if len(rows) != nk + 1:
-        raise Specfem2dError(f'rows has {len(rows)} entries; the model has {nk + 1} '
-                             f'layers (water and {nk})')
-    if min(rows) < 1:
-        raise Specfem2dError(f'every layer needs at least one element row: rows={rows}')
+    ## ---- the mesher's curves: the interfaces at their own x sampling,
+    ## held constant into the pads
     slab_rows = pml_elems
     zslab     = slab_rows * hx
     ztop      = zbot + zslab
-    nx_el     = int(round((l1 - l0) / hx)) + 2 * n_pad
     xmin      = l0 - pad_sem
     xmax      = l1 + pad_sem
-    all_rows  = rows + [slab_rows]
-    nz_el     = sum(all_rows)
-    if s.pml and layers[-1]['kind'] not in ('iso', 'tomo'):
-        raise Specfem2dError(f'with pml the bottom layer feeds the C-PML slab and must '
-                             f'be isotropic (it is {layers[-1]["kind"]})')
-
-    ## ---- interfaces (the solver's z up) at the curves' own x sampling,
-    ## held constant into the pads
     dcx = float(curves_x[1] - curves_x[0]) if curves_x.size > 1 else (xmax - xmin)
     k0  = int(math.ceil((xmin - curves_x[0]) / dcx - 1e-9))
     k1  = int(math.floor((xmax - curves_x[0]) / dcx + 1e-9))
@@ -1015,28 +1281,80 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         xi = np.append(xi, xmax)
     xic   = np.clip(xi, curves_x[0], curves_x[-1])
     cpad  = np.array([np.interp(xic, curves_x, c) for c in curves])
+    if (ztop - cpad[-1]).min() <= zslab:
+        raise Specfem2dError('the deepest interface reaches the C-PML slab')
+    ## the mesher's curves are linear between their own samples, which
+    ## need not fall on the grid's columns: a layer of no thickness at
+    ## one of them has elements of no height there too
+    thick = np.vstack([cpad[:1], np.diff(cpad, axis=0)])
+    for k in range(nk):
+        gone = np.flatnonzero(thick[k] <= 0)
+        if gone.size:
+            raise Specfem2dError(f'layer {k} ({layers[k]["kind"]}) has no thickness at '
+                                 f'{gone.size} of {xi.size} samples of the mesher\'s '
+                                 f'curves, the first at x = {xi[gone[0]]:g} m: its top '
+                                 f'and its bottom meet there, and a layer that pinches out '
+                                 f'cannot hold its element rows')
+    ## a layer's thickness, and so its element heights, are those of the
+    ## mesher's curves: a horizon sampled more finely than the grid is
+    ## thinner or thicker between the columns than at them (#212)
+    for k in range(nk):
+        layers[k]['thick_min'] = float(thick[k].min())
+        layers[k]['thick_max'] = float(thick[k].max())
+
+    rows = s.rows
+    if rows is None:
+        ## about one row per hx where each layer is thickest: the guard
+        ## judges a layer on its tallest elements (#140), so rows taken
+        ## where it is thinnest refused most models with relief. where
+        ## those would be refused (elements far flatter than wide, or
+        ## too many solver steps per sample) and the thinnest point's
+        ## would not, the thinnest point's are kept: that deck built
+        ## before, and it still builds, with a warning
+        rows = _rows_by_hx(layers, 'thick_max', zbot - float(cpad[-1].min()), hx)
+        thin = _rows_by_hx(layers, 'thick_min', zbot - float(cpad[-1].max()), hx)
+        if thin != rows:
+            new = _refusals(layers, rows, pml_elems, hx, zbot, cpad, fpeak, dt, s)
+            if new and not _refusals(layers, thin, pml_elems, hx, zbot, cpad, fpeak, dt, s):
+                log(f'warning, rows: rows={rows}, one per hx of each layer\'s largest '
+                    f'thickness, would be refused by the guard ({new[0]}); the deck is built '
+                    f'with rows={thin}, one per hx of its smallest thickness, which are '
+                    f'not. Settings.rows chooses them by hand')
+                rows = thin
+    rows = [int(r) for r in rows]
+    if len(rows) != nk + 1:
+        raise Specfem2dError(f'rows has {len(rows)} entries; the model has {nk + 1} '
+                             f'layers (water and {nk})')
+    if min(rows) < 1:
+        raise Specfem2dError(f'every layer needs at least one element row: rows={rows}')
+    nx_el     = int(round((l1 - l0) / hx)) + 2 * n_pad
+    all_rows  = rows + [slab_rows]
+    nz_el     = sum(all_rows)
+    if s.pml and layers[-1]['kind'] not in ('iso', 'tomo'):
+        raise Specfem2dError(f'with pml the bottom layer feeds the C-PML slab and must '
+                             f'be isotropic (it is {layers[-1]["kind"]})')
+
+    ## ---- interfaces.dat (the solver's z up)
     clist = [[(xmin, 0.0), (xmax, 0.0)], [(xmin, zslab), (xmax, zslab)]]
     for k in range(nk - 1, -1, -1):
         clist.append(list(zip(xi, ztop - cpad[k])))
     clist.append([(xmin, ztop), (xmax, ztop)])
     if slab_rows == 0:
         clist = clist[1:]                           # no slab: the bottom curve is the box's
-    if (ztop - cpad[-1]).min() <= zslab:
-        raise Specfem2dError('the deepest interface reaches the C-PML slab')
     rows_up = list(reversed(all_rows)) if slab_rows else list(reversed(rows))
     lines   = [' %d\n' % len(clist)]
     for c in clist:
         lines.append(' %d\n' % len(c))
         lines += [' %.6f %.6f\n' % (xx, zz) for xx, zz in c]
     lines += [' %d\n' % n for n in rows_up]
-    d = Path(sem_dir, 'DATA')
-    d.mkdir(parents=True, exist_ok=True)
-    Path(sem_dir, 'OUTPUT_FILES').mkdir(parents=True, exist_ok=True)
-    (d / 'interfaces.dat').write_text(''.join(lines))
+    files['interfaces.dat'] = ''.join(lines)
 
     ## ---- the tomography grid: the model grid, extended constant into
     ## the pads and down to the box bottom when the bottom layer is
-    ## tomographic (the C-PML slab samples it)
+    ## tomographic (the C-PML slab samples it). its depth range is the
+    ## tomographic layers' on the mesher's curves, which a horizon
+    ## sampled more finely than the grid takes above or below the
+    ## columns (#464)
     tomo_layers  = [ly['index'] for ly in layers if ly['kind'] == 'tomo']
     tomo_written = False
     if tomo_layers:
@@ -1044,8 +1362,8 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         kx1 = int(math.ceil((xmax - x[0]) / dxg - 1e-9))
         xt  = x[0] + dxg * np.arange(kx0, kx1 + 1)
         ixt = np.clip(np.rint((np.clip(xt, x[0], x[-1]) - x[0]) / dxg).astype(int), 0, nx - 1)
-        tomo_top = min(cg[k - 1].min() for k in tomo_layers)
-        tomo_bot = ztop if nk in tomo_layers else max(cg[k].max() for k in tomo_layers)
+        tomo_top = min(cpad[k - 1].min() for k in tomo_layers)
+        tomo_bot = ztop if nk in tomo_layers else max(cpad[k].max() for k in tomo_layers)
         kz0 = max(0, int(math.floor((tomo_top - z[0]) / dzg + 1e-9)) - TOMO_MARGIN)
         kz1 = int(math.ceil((min(ztop, tomo_bot + TOMO_MARGIN * dzg) - z[0]) / dzg - 1e-9))
         zt  = z[0] + dzg * np.arange(kz0, kz1 + 1)
@@ -1076,7 +1394,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             fill.append(g[np.ix_(izt, ixt)][::-1])  # rows from the deepest (z_sem lowest)
         zt_sem = (ztop - zt)[::-1]
         t_vp, t_vs, t_rh = fill
-        with open(d / 'tomo_file.xyz', 'w') as fp:
+        with io.StringIO() as fp:
             fp.write('%.6f %.6f %.6f %.6f\n' % (xt[0], zt_sem[0], xt[-1], zt_sem[-1]))
             fp.write('%.6f %.6f\n' % (dxg, dzg))
             fp.write('%d %d\n' % (len(xt), len(zt_sem)))
@@ -1087,6 +1405,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             np.savetxt(fp, np.column_stack([gx.ravel(), gz.ravel(), t_vp.ravel(),
                                             t_vs.ravel(), t_rh.ravel()]),
                        fmt='%.3f %.3f %.4f %.4f %.4f')
+            files['tomo_file.xyz'] = fp.getvalue()
         tomo_written = True
         if (xt[0] > xmin + 1e-9 or xt[-1] < xmax - 1e-9 or zt[0] > tomo_top - 1e-9
                 or zt[-1] < min(ztop, tomo_bot) - 1e-9):
@@ -1175,24 +1494,16 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     ## the mesher spreads a layer's rows over its thickness at every x:
     ## its smallest element height (hz) sets the step, its largest
     ## (hz_max) the resolution. the bottom layer ends at the flat zbot
-    hz, hz_max = {}, {}
-    for k, ly in enumerate(layers):
-        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
-        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cg[-1].min()))
-        hz[k]     = th / rows[k]
-        hz_max[k] = tx / rows[k]
-    if slab_rows:
-        hz['slab'] = zslab / slab_rows
-    vmax = {k: layers[k]['vmax'] for k in range(len(layers))}
-    if slab_rows:
-        vmax['slab'] = layers[-1]['vmax']
-    dt_sugg = min(s.courant * GLL_GAP * min(hx, hz[k]) / vmax[k] for k in hz)
-    m       = int(math.ceil(dt / dt_sugg - 1e-9))
+    hz, hz_max, vmax, k_dt, dt_sugg, m = _time_step(layers, rows, slab_rows, zslab, hx, zbot,
+                                                    cpad, s.courant, dt)
     big_dt  = dt / m
     nstep   = nt * m
-    res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log, hz_max=hz_max)
+    res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log, hz_max=hz_max,
+                                dt_bind={'layer': k_dt, 'h': min(hx, hz[k_dt]),
+                                         'vmax': vmax[k_dt]})
     t0      = 1.5 / fpeak
-    seis    = max(m, (min(nstep, s.seismos_every) // m) * m)
+    ## a count of solver steps, written as an integer however it is given (#214)
+    seis    = int(max(m, (min(nstep, s.seismos_every) // m) * m))
 
     ## ---- stations (x unchanged; depth to z_sem)
     rec_xz = np.asarray(rec_xz, float).reshape(-1, 2)
@@ -1202,13 +1513,19 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
                              f'depth 0 to {zbot:g})')
     st = ['S%04d AA %.6f %.6f 0.0 0.0\n' % (i + 1, xx, ztop - zz)
           for i, (xx, zz) in enumerate(rec_xz)]
-    (d / 'STATIONS').write_text(''.join(st))
+    files['STATIONS'] = ''.join(st)
 
     ## ---- SOURCE (the template patched) and an external wavelet
     xs, zs = float(src_xz[0]), float(src_xz[1])
     if not (xmin <= xs <= xmax and 0 <= zs <= zbot):
         raise Specfem2dError(f'the source ({xs:g}, {zs:g}) lies outside the box')
-    factor = s.factor or (FACTOR_RICKER if wavelet is None else FACTOR_WAV)
+    ## a factor of zero is zero, not the default, and says so (#467);
+    ## None or blank text is not given
+    given  = s.factor is not None and not (isinstance(s.factor, str) and not s.factor.strip())
+    factor = s.factor if given else (FACTOR_RICKER if wavelet is None else FACTOR_WAV)
+    if given and _amplitude(factor) == 0:
+        log(f'warning, factor: Settings.factor = {factor}: the source then has zero amplitude, '
+            f'and every seismogram is zero')
     spatch = {'xs': '%.6f' % xs, 'zs': '%.6f' % (ztop - zs), 'f0': '%.6f' % fpeak,
               'factor': str(factor), 'source_type': '1'}
     if wavelet is None:
@@ -1218,12 +1535,11 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         if wavelet.size != nt:
             raise Specfem2dError(f'the wavelet has {wavelet.size} samples, nt = {nt}')
         stf = resample_wavelet(wavelet, m)          # values at (it - 1) DT
-        with open(d / 'stf.txt', 'w') as fp:
-            for it in range(nstep):
-                fp.write('%.9e %.12e\n' % (it * big_dt - t0, stf[it]))
+        files['stf.txt'] = ''.join('%.9e %.12e\n' % (it * big_dt - t0, stf[it])
+                                   for it in range(nstep))
         spatch['time_function_type']  = '8'
         spatch['name_of_source_file'] = './DATA/stf.txt'
-    (d / 'SOURCE').write_text(patch_keys(source_text, spatch, 'SOURCE'))
+    files['SOURCE'] = patch_keys(source_text, spatch, 'SOURCE')
 
     ## ---- Par_file (the template patched)
     ppatch = {'title': s.title, 'SIMULATION_TYPE': '1', 'NPROC': '1', 'P_SV': '.true.',
@@ -1246,7 +1562,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     ptxt = patch_keys(par_text, ppatch, 'Par_file')
     ptxt = replace_block(ptxt, 'nbmodels', mats, 'Par_file')
     ptxt = replace_block(ptxt, 'nbregions', reg_lines, 'Par_file')
-    (d / 'Par_file').write_text(ptxt)
+    files['Par_file'] = ptxt
 
     kinds = {ly['index']: ly['kind'] for ly in layers}
     deck  = {
@@ -1287,7 +1603,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         + ('%.1f:1' % res['aspect_max'] if res['aspect_max'] is not None else 'n/a')
         + f', {res["m"]} solver steps per sample (warn {s.ppw_warn:.1f}, refuse '
           f'{s.ppw_refuse:.1f})')
-    return deck
+    return deck, files
 
 
 def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_template,
@@ -1316,7 +1632,7 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
         list: one deck dict per shot, as deck.json records it.
     '''
     t_start = time.time()
-    s       = Settings(**asdict(settings))
+    s       = _read_text(Settings(**asdict(settings)))
     model   = read_model(vp, vs, rho, eps, delta, theta, interfaces, axes, log)
     src     = read_points(sou, 'sou')
     rcv     = read_points(rec, 'rec')
@@ -1341,12 +1657,19 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
     nshot  = src.shape[0]
     decks  = []
     from .. import __version__
+    ## every shot composed (and checked) before any file is written
+    shots = []
     for k in range(nshot):
         sd   = root if nshot == 1 else root / ('shot%04d' % k)
         sk   = Settings(**asdict(s))
         if nshot > 1:
             sk.title = f'{s.title} shot {k}'
-        deck = build(sd, model, src[k], rcv, sk, ptext, stext, wavelet=w, log=log)
+        shots.append((sd, sk) + _compose(sd, model, src[k], rcv, sk, ptext, stext,
+                                         wavelet=w, log=log))
+    ## every deck.json composed before any file is written: a float
+    ## that is not finite stops it there (#458)
+    texts = []
+    for k, (sd, sk, deck, files) in enumerate(shots):
         deck['inputs'] = {name: (str(v) if not isinstance(v, tuple) else 'array')
                           for name, v in (('vp', vp), ('vs', vs), ('rho', rho), ('eps', eps),
                                           ('delta', delta), ('theta', theta),
@@ -1358,7 +1681,10 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
         deck.update({'shot': k, 'nshot': nshot, 'settings': asdict(sk),
                      'written': time.strftime('%Y-%m-%d %H:%M %Z'), 'gabbro': __version__,
                      'seconds': round(time.time() - t_start, 1)})
-        (sd / 'deck.json').write_text(json.dumps(deck, indent=1, default=_json) + '\n')
+        texts.append(_json_dumps(deck))
+    for (sd, sk, deck, files), text in zip(shots, texts):
+        _write_files(sd, files)
+        (sd / 'deck.json').write_text(text)
         decks.append(deck)
     return decks
 
@@ -1369,6 +1695,68 @@ def _json(v):
     if isinstance(v, np.ndarray):
         return v.tolist()
     return str(v)
+
+
+def _json_text(v):
+    '''
+    v as deck.json records it, RFC 8259 json: a float that is not
+    finite as the text that names it (NONFIN: an infinite limit, say),
+    through dicts, lists and
+    tuples; every other value as it is (#458).
+    '''
+    if isinstance(v, dict):
+        return {k: _json_text(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_text(x) for x in v]
+    if isinstance(v, (float, np.floating)) and not math.isfinite(v):
+        return NONFIN[0] if math.isnan(v) else NONFIN[1 if v > 0 else 2]
+    return v
+
+
+def _json_dumps(deck):
+    '''the text of deck.json: deck as _json_text records it, a value
+    json does not take through _json and then _json_text, so that no
+    float that is not finite is written as a bare NaN or Infinity.'''
+    return json.dumps(_json_text(deck), indent=1, allow_nan=False,
+                      default=lambda o: _json_text(_json(o))) + '\n'
+
+
+def _json_number(v):
+    '''v of deck.json where a number is expected, read back: the text
+    of a float that is not finite (NONFIN) as that float, through dicts
+    and lists.'''
+    if isinstance(v, dict):
+        return {k: _json_number(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_json_number(x) for x in v]
+    return float(v) if isinstance(v, str) and v in NONFIN else v
+
+
+def _read_deck(path):
+    '''
+    A deck.json read back, its numbers as numbers: the text "inf",
+    "-inf" or "nan" (NONFIN) of any number of the settings (text and
+    dicts left as they are) and of the resolution report (its
+    sentences left as they are), as that float (#458).
+
+    Args:
+        path (str): the deck.json
+
+    Returns:
+        dict: the deck.
+    '''
+    deck = json.loads(Path(path).read_text())
+    text = {f.name for f in fields(Settings) if f.type in (str, dict)}
+    if isinstance(deck.get('settings'), dict):
+        deck['settings'] = {k: v if k in text else _json_number(v)
+                            for k, v in deck['settings'].items()}
+    if isinstance(deck.get('resolution'), dict):
+        deck['resolution'] = {k: v if k in ('warnings', 'refusals') else _json_number(v)
+                              for k, v in deck['resolution'].items()}
+    for k in ('t0', 'ZTOP'):
+        if k in deck:
+            deck[k] = _json_number(deck[k])
+    return deck
 
 
 ## ---------------------------------------------------------------- runs
@@ -1473,7 +1861,7 @@ def deck_info(sem_dir, ztop=None, t0=None):
     sem_dir = Path(sem_dir)
     par  = read_par(sem_dir / 'DATA' / 'Par_file')
     dj   = sem_dir / 'deck.json'
-    deck = json.loads(dj.read_text()) if dj.exists() else None
+    deck = _read_deck(dj) if dj.exists() else None
     try:
         big_dt = fortran_float(par['DT'])
         nstep  = int(par['NSTEP'])

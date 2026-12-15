@@ -14,32 +14,59 @@ The slope that pwd would need to destroy the data, estimated per
 sample: starting from p0=, each Gauss-Newton pass linearizes the
 destruction residual in the slope, averages the update over a
 rect1= by rect2= box (clipped at the edges, agc's convention; a
-box wider than its axis is refused, as agc refuses it),
-steps by at most one sample per trace, clips to |p| <= pmax=,
-and then averages the slope field itself over a triangle of the
-same half-widths, weights rect-|lag|, renormalized where the
-panel edge clips it; niter= sets the passes. The estimate is a
-smooth field and stays bounded: on clean data the loop settles
-within a few passes and more passes leave it where it is. On
-noisy data a larger box settles too, while a small one can end
-by alternating between two nearby fields: on a noisy plane wave
-rect1=10 rect2=5 settles, and the default rect1=5 rect2=1
-alternates by up to about a sample per trace at a few samples.
-With rect1=1 rect2=1 nothing is averaged. The output
-is the input's shape, in grid slope, time samples per trace,
-which is what pwd and pwsmooth read; on a clean constant-dip
-ramp one pass gives the exact answer. The last trace of a panel
-has no residual of its own and carries its neighbour's slope.
-The start must lie within about a sample per trace of the truth
-for the linearization to pull the right way, as with any local
-method; p0= is where to say what you know. A start outside
-|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.
-Axes beyond the
-second index panels. The whole input is held in memory, and the
-slope field beside it. Float or double data, and the output keeps
-the input's type: a double input is computed and its slopes are
-carried in double between passes, where a float one stores them
-as float, as it always has. Run dd first for anything else.
+box wider than its axis is refused, as agc refuses it), steps by
+at most one sample per trace, clips to |p| <= pmax=, and then
+averages the slope field itself over a triangle of the same
+half-widths, weights rect-|lag|, renormalized where the panel edge
+clips it; niter= sets the passes. The estimate is a smooth field
+and stays bounded: on clean data the loop settles within a few
+passes and more passes leave it where it is. On noisy data a
+larger box settles too, while a small one can end by alternating
+between two nearby fields: on a noisy plane wave rect1=10 rect2=5
+settles, and the default rect1=5 rect2=1 alternates by up to about
+half a sample per trace at a few samples. The residual is pwd's,
+the all-pass destructor of Fomel (2002) divided so that white
+noise passes it with one power at every slope, so noise widens the
+estimate but draws it to no slope, and at a whole slope, flat
+events included, the passes settle; at a half slope, where the
+read changes form, they can alternate by a few hundredths at a few
+samples. Changed 2026-12-14 00:59 MST (issue #474, decided on the
+maintainer's rules 2026-12-14): the change of form was at every
+whole slope. On a plane wave of 17 dB the median is within 0.05 of
+the truth from 0.25 to 1 sample per trace. Changed 2026-12-14
+00:19 MST (issue #474, decided on the maintainer's rules
+2026-12-13): the residual was a one-sided three-point Lagrange
+prediction's, which drew noisy estimates toward 1/sqrt(2) samples
+per trace (0.3875 for a true 0.25, 0.8399 for 1); dip writes other
+numbers since. With rect1=1 rect2=1 nothing is averaged. Each box
+sums its own samples and no others, so a large amplitude elsewhere
+takes nothing from a small box, and a residual that reads an input
+sample that is not finite is left out of the boxes that hold it
+(they step on their other samples, and one stderr line counts such
+samples and names the first). So is a residual whose taps fall off
+the trace, within |n|+1 samples of its first or last sample (n the
+slope's nearest whole sample): those taps are read on the end
+quadratics, whose noise grows with the slope and drew the estimate
+there. A box that then holds no residual, as at the ends when
+rect1 is under floor(pmax+1/2)+2, steps on the ends' own. Changed
+2026-12-14 01:10 MST (issue #474, decided on the maintainer's
+rules 2026-12-14): at the first samples a true 0.75 at 17 dB read
+0.20 low, and now reads within 0.02. The output is the input's
+shape, in grid slope, time samples per trace, which is what pwd
+and pwsmooth read; on a clean constant-dip ramp one pass gives the
+exact answer. The last trace of a panel has no residual of its own
+and carries its neighbour's slope. The start must lie within about
+a sample per trace of the truth for the linearization to pull the
+right way, as with any local method; p0= is where to say what you
+know. A start outside |p| <= pmax, or a p0= or pmax= that is nan
+or inf, is refused, and so is a p0= past n1-1 samples per trace,
+which steps past the whole trace; the estimate is never clipped
+beyond n1-1, whatever pmax= says. Axes beyond the second index
+panels. The whole input is held in memory, and the slope field
+beside it. Float or double data, and the output keeps the input's
+type: a double input is computed and its slopes are carried in
+double between passes, where a float one stores them as float, as
+it always has. Run dd first for anything else.
 
 ## Inputs
 
@@ -54,8 +81,8 @@ as float, as it always has. Run dd first for anything else.
 | `rect1=` | int | 5 | smoothing half-width plus one on the time axis, of the update's box and the slope's triangle |
 | `rect2=` | int | 1 | smoothing half-width plus one across traces, of the update's box and the slope's triangle |
 | `niter=` | int | 5 | Gauss-Newton passes |
-| `p0=` | float | 0 | starting slope, in time samples per trace |
-| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace; must be positive |
+| `p0=` | float | 0 | starting slope, in time samples per trace; past n1-1 it is refused |
+| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax, in time samples per trace, and never past n1-1; must be positive |
 
 ## Examples
 

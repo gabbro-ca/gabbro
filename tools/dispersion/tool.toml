@@ -110,6 +110,12 @@ count  = "one"
 format = "float or double"
 doc    = "the gather, time on axis 1 and offset on axis 2; stdin when no file is named"
 
+[[input]]
+name   = "x=offsets.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "one offset per trace, in place of o2 and d2"
+
 [[example]]
 title   = "Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2"
 cmd     = '''

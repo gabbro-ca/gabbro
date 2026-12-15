@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-06 00:26 MST
+Updated 2026-12-14 15:29 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -15,6 +15,7 @@ python3 tests/flow/run_scenarios.py --engine mutant-never    # prove it can fail
 python3 tests/flow/run_scenarios.py --engine bespoke-spike   # the old spike
 python3 tests/flow/run_adversarial.py                        # the hostile cases
 python3 tests/flow/run_adversarial.py --engine mutant-never  # prove those can fail
+python3 tests/flow/run_adversarial.py --only a15b            # one of them, by id
 python3 tests/flow/bench.py                                  # the timing budget
 python3 tests/flow/test_real_tool.py --build build-make      # engine drives real tools
 python3 tests/flow/test_cli.py       --build build-make      # the verbs through gb
@@ -273,6 +274,19 @@ an unlucky filesystem or a hostile user would:
   bytecode cache, run by `runpy`, compiled with a `__future__`
   feature of its caller's; run until python has specialized it) is
   recorded by its run.
+- **a45 to a48** a statement python ran once as its module loaded
+  (issue #424, recorded in ADR 0008): a session that keeps what it
+  loaded, then the same flow loaded as `gb` loads it. **a45** a class
+  attribute the action reads, edited; **a46** a module-level value
+  read through `getattr`, in a module the walk takes whole, edited.
+  In both the session keys the value it holds beside the new text,
+  so its record is its own and `gb` rebuilds and leaves the new
+  value's output. **a47** a class attribute the key cannot fold (a
+  lock): not refused, the task runs at every plan with no record and
+  no sidecar, and the plan names the value. **a48** the other side:
+  what python and the standard library leave in a class's namespace
+  and a module's (abc, enum, dataclass, NamedTuple, protocol,
+  property, slots) is keyed alike in every process, and recorded.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which

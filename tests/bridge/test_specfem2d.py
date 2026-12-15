@@ -28,10 +28,14 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
   reason: km units, axes contradicting the labels, gridded anisotropy,
   water below solid, a template missing a key; a value that is not
   finite in any input, naming the file and the place; a Settings value
-  that cannot work, naming it; the resolution guard
+  that cannot work, naming it, a number given as text building the
+  deck of the number and a flag given as text the deck of the flag;
+  the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
   degenerate element is refused; a layer with relief is judged on its
-  tallest elements, and steps on its shortest.
+  tallest elements, and steps on its shortest; the tomography file
+  covers a tomographic layer whose top or bottom moves between two
+  columns.
 - a (z, x)-labelled model builds the same deck, and the same bytes
   unlabelled do not; wav= writes the external source; two shots write
   two sub-decks.
@@ -406,6 +410,82 @@ def test_not_finite(tmp, base):
           '[control] a finite sample set through poke built another deck')
 
 
+def test_axes(tmp):
+    ## an axis whose origin or sampling is not finite is refused where
+    ## it is read, naming the input and the axis: the grid and the
+    ## curves' x are built from them (a NaN o1 in the interfaces
+    ## ended in a ValueError; one in vp's axes was refused as water with
+    ## vs not 0). Aaron Girard's review of pull request 8 of m8r_specfem2d
+    d = tmp / 'axes'
+    three_layer(d)
+    nan = float('nan')
+    for name, which, field in (('horizons', 0, 'o'), ('vp', 0, 'o'), ('vp', 1, 'd'), ('rec', 1, 'o')):
+        ctl = name == 'rec'                     # an index axis nothing reads: it builds
+        w = tmp / f'axes_{name}{which}{field}'
+        shutil.copytree(d, w)
+        a, ax, hdr = read(d / f'{name}.rsf')
+        ax = list(ax)
+        b  = ax[which]
+        ax[which] = rsf.Axis(b.n, nan if field == 'd' else b.d, nan if field == 'o' else b.o,
+                             b.label, b.unit)
+        write(w / f'{name}.rsf', a, ax, {'unit': hdr['unit']} if 'unit' in hdr else None,
+              dtype='float64')
+        if ctl:
+            check(deck_of(w)[0]['nx_el'] == 155, '[control] a NaN origin on the receiver index axis, '
+                  'which nothing reads, builds')
+            continue
+        refused(lambda w=w: deck_of(w), f'{name} axis {which + 1} {field} = nan',
+                f'axis {which + 1} has', 'must be finite')
+    ## an (array, axes) pair: 70 columns of values for an axis of 76
+    vp = np.full((NZ, NX), 1500.0)
+    vs, _, _ = read(d / 'vs.rsf')
+    rh, _, _ = read(d / 'rho.rsf')
+    gx = (0.0, DX, NX, 'x', 'm')
+    gz = (0.0, DZ, NZ, 'z', 'm')
+    refused(lambda: sf.read_model((vp[:, :70], (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)),
+                                  log=quiet),
+            'a misshaped (array, axes) pair', 'vp (array): shape (41, 70)', 'disagree')
+    ## the control: well-shaped pairs are read, with and without a
+    ## trailing n3 = 1 axis on the array and its axes
+    good = sf.read_model((vp, (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)), log=quiet)
+    g3   = (0.0, 1.0, 1)
+    thin = sf.read_model((vp[None], (gx, gz, g3)), (vs, (gx, gz, g3)), (rh, (gx, gz)), log=quiet)
+    check(good.vp.shape == (NZ, NX) and np.array_equal(thin.vp, good.vp)
+          and np.array_equal(thin.vs, vs), '[control] well-shaped (array, axes) pairs are read')
+    ## the same values transposed: the sizes agree, the shapes do not, and
+    ## reshaping them would scramble the model without a word
+    refused(lambda: sf.read_model((vp.T, (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)), log=quiet),
+            'a transposed (array, axes) pair', 'vp (array): shape (76, 41)', 'need (41, 76)')
+    ## a flat array of the axes' size is read in order, n1 fastest, as
+    ## it always was: a flat vp, flat receivers and two flat horizons
+    ## each build the deck of the 2-D pairs, byte for byte, and a flat
+    ## vp a value short is refused (Aaron Girard's review of gabbro
+    ## pull request 209). a transposed array whose n1 equals its n2
+    ## has the right shape, and no check can see it
+    ins = {}
+    for nm in ('vp', 'vs', 'rho', 'sou', 'rec', 'horizons'):
+        a, ax, _ = read(d / f'{nm}.rsf')
+        ins[nm]  = (np.asarray(a, float), tuple((b.o, b.d, b.n, b.label, b.unit) for b in ax))
+
+    def pairs(out, flat=None):
+        p = {k: (v[0].reshape(-1), v[1]) if k == flat else v for k, v in ins.items()}
+        sf.write_deck(tmp / out, p['vp'], p['vs'], p['rho'], p['sou'], p['rec'], settings(),
+                      PAR, SRC, interfaces=p['horizons'], log=quiet)
+        return data_files(tmp / out)
+    two = pairs('pairs_2d')
+    for nm in ('vp', 'rec', 'horizons'):
+        check(pairs(f'pairs_flat_{nm}', nm) == two, f'a flat {nm} of its axes\' size built another deck')
+    refused(lambda: sf.read_model((vp.reshape(-1)[:-1], (gx, gz)), (vs, (gx, gz)), (rh, (gx, gz)),
+                                  log=quiet),
+            'a flat vp a value short', f'vp (array): {NZ * NX - 1} values', f'need {NZ * NX}')
+    ## the wavelet's time axis: a NaN o1 passed its check that o1 is 0
+    write(d / 'wavn.rsf', ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK),
+          [rsf.Axis(NT, DTS, nan, 't', 's')])
+    refused(lambda: deck_of(d, out='wavn', sett=settings(nt=None, dt=None, fpeak=None),
+                            wav=d / 'wavn.rsf'),
+            'a wavelet with o1 = nan', 'wav (', 'axis 1 has o = nan')
+
+
 def test_settings(tmp, base):
     ## a Settings value that cannot work is refused in one sentence that
     ## names it, not by python's ZeroDivisionError or ValueError, and a
@@ -415,8 +495,12 @@ def test_settings(tmp, base):
     three_layer(d)
     cases = (('hx', (0.0, -20.0, nan, inf)), ('pad', (-400.0, nan, inf)),
              ('pad_sem', (-800.0, nan)), ('dt', (0.0, nan, inf)), ('fpeak', (0.0, nan, inf)),
-             ('nt', (1, nan, inf)), ('courant', (0.0, -0.5, nan, inf)), ('zbot', (nan, inf)),
-             ('pml_elems', (nan,)), ('rows', ([10, nan, 15],)))
+             ('nt', (1, nan, inf, 500.5)), ('courant', (0.0, -0.5, nan, inf)), ('zbot', (nan, inf)),
+             ('pml_elems', (nan, 10.5, -1)), ('rows', ([10, nan, 15], [10, 15.5, 15])),
+             ## a NaN limit switched its check off without a word, and
+             ## deck.json recorded it as NaN, which is not json (#213)
+             ('ppw_warn', (nan,)), ('ppw_refuse', (nan,)), ('aspect_warn', (nan,)),
+             ('aspect_refuse', (nan,)), ('msub_warn', (nan,)), ('msub_refuse', (nan,)))
     for name, vals in cases:
         for v in vals:
             refused(lambda name=name, v=v: deck_of(d, sett=settings(**{name: v})),
@@ -431,21 +515,231 @@ def test_settings(tmp, base):
             'a wavelet with d1 = 0', f'wav ({d}/wav0.rsf): d1 = 0')
     refused(lambda: deck_of(d, sett=settings(pad=nan, pml=False)), 'pad = nan under Stacey',
             'Settings.pad = nan: ')
+    ## a negative pad without a C-PML built a box inside the model, a
+    ## crop nobody asked for (Aaron Girard's review of pull request 8 of
+    ## m8r_specfem2d)
+    refused(lambda: deck_of(d, sett=settings(pad=-20.0, pml=False)), 'pad = -20 under Stacey',
+            'Settings.pad = -20.0: ', 'crops the model')
+    refused(lambda: deck_of(d, sett=settings(pad=0.0, pad_sem=-200.0, pml=False)),
+            'pad_sem = -200 under Stacey', 'Settings.pad_sem = -200.0: ')
+    ## beside pad_sem, which sets the box, pad is not read: a negative
+    ## pad there builds the deck of the pad that gives the same box,
+    ## under Stacey and under a C-PML, and it only has to be finite
+    ## (Aaron Girard's review of gabbro pull request 209)
+    deck_of(d, out='sem_st', sett=settings(pad=-20.0, pad_sem=800.0, pml=False))
+    deck_of(d, out='pad_st', sett=settings(pml=False))
+    deck_of(d, out='sem_pml', sett=settings(pad=-20.0, pad_sem=800.0))
+    check(data_files(d / 'sem_st') == data_files(d / 'pad_st')
+          and data_files(d / 'sem_pml') == data_files(base / 'deck'),
+          'a negative pad beside pad_sem = 800 built another box')
+    refused(lambda: deck_of(d, sett=settings(pad=nan, pad_sem=800.0)), 'pad = nan beside pad_sem',
+            'Settings.pad = nan: ', 'must be finite')
     ## the controls: values that work are not refused. no pad at all
-    ## under Stacey, with a pml_elems it does not read, builds; a
-    ## negative pad there built a box inside the model before this
-    ## check and still does (only a C-PML refuses it); nt as a float,
-    ## zbot at the model's last depth and limits that never bind build
-    ## the deck of test_deck
-    deck_of(d, out='stacey', sett=settings(pad=0.0, pml=False, pml_elems=nan))
+    ## under Stacey, with a pml_elems it does not read, builds; nt and
+    ## rows as whole floats, zbot at the model's last depth and limits
+    ## that never bind build the deck of test_deck
+    deck_of(d, out='stacey', sett=settings(pad=0.0, pml=False, pml_elems=10))
     check((d / 'stacey' / 'DATA' / 'Par_file').exists(), '[control] no pad under Stacey')
-    deck = deck_of(d, out='inside', sett=settings(pad=-20.0, pml=False))[0]
-    check((deck['xmin'], deck['xmax'], deck['nx_el']) == (40.0, 1460.0, 71),
-          f'[control] a negative pad under Stacey: box {deck["xmin"]} to {deck["xmax"]}')
-    deck_of(d, out='same', sett=settings(nt=float(NT), zbot=(NZ - 1) * DZ, ppw_refuse=0.0,
-                                         aspect_refuse=inf, msub_refuse=inf))
+    ## a NaN is refused even where it is not read: pml_elems without a
+    ## C-PML (it was recorded in deck.json as "nan"), seismos_every
+    ## (where it acted as an infinity) and par (written into Par_file
+    ## as nan), each before any file is written
+    for out, sett, name in (('nan_pml', settings(pad=0.0, pml=False, pml_elems=nan),
+                             'Settings.pml_elems = nan: '),
+                            ('nan_seis', settings(seismos_every=nan), 'Settings.seismos_every = nan: '),
+                            ('nan_par', settings(par={'f0_attenuation': nan}),
+                             "Settings.par['f0_attenuation'] = nan: ")):
+        refused(lambda sett=sett, out=out: deck_of(d, out=out, sett=sett), f'{out}', name)
+        check(not (d / out).exists(), f'{out} wrote a deck')
+    ## a value of par given as text that spells a number not finite (nan,
+    ## inf, -inf in any case, a Fortran literal past a double) went into
+    ## Par_file as that text, and so did a float infinity: each is refused
+    ## as a float NaN is, naming the key (after #461)
+    info = 'NTSTEP_BETWEEN_OUTPUT_INFO'
+    for i, v in enumerate(('nan', 'NaN', ' NAN ', 'inf', '-inf', 'Infinity', '1.d999', inf, -inf)):
+        refused(lambda v=v, i=i: deck_of(d, out=f'parx{i}', sett=settings(par={info: v})),
+                f'Settings.par value {v!r}', f"Settings.par['{info}'] = {v}: ",
+                'would be written into Par_file')
+        check(not (d / f'parx{i}').exists(), f'Settings.par value {v!r} wrote a deck')
+    ## the controls: a finite number as text and text that reads as no
+    ## number are written as given
+    deck_of(d, out='par_ok', sett=settings(par={info: '500', 'output_color_image': '.true.'}))
+    got = sf.read_par(d / 'par_ok' / 'DATA' / 'Par_file')
+    check(got[info] == '500' and got['output_color_image'] == '.true.',
+          f'[control] par written as {got[info]}, {got["output_color_image"]}')
+    ## the control: an infinite seismos_every builds, one write at the end
+    deck_of(d, out='seis_inf', sett=settings(seismos_every=inf))
+    ## a whole float pml_elems builds and is written as an integer (it
+    ## was written as 10.0 into a key the solver reads as an integer)
+    deck_of(d, out='pml10', sett=settings(pml_elems=10.0))
+    nel = [ln.split('=', 1)[1].split('#', 1)[0].strip()
+           for ln in open(d / 'pml10' / 'DATA' / 'Par_file')
+           if ln.split('=', 1)[0].strip() == 'NELEM_PML_THICKNESS']
+    check(nel == ['10'], f'pml_elems = 10.0 written as {nel}')
+    ## a whole seismos_every given as a float is written as an integer
+    ## (it was written as 500.0 into NTSTEP_BETWEEN_OUTPUT_SEISMOS, #214),
+    ## with the control that the integer gives the same
+    for v in (500.0, np.float64(500.0), 500):
+        deck_of(d, out='seis', sett=settings(seismos_every=v))
+        got = sf.read_par(d / 'seis' / 'DATA' / 'Par_file')['NTSTEP_BETWEEN_OUTPUT_SEISMOS']
+        check(got == '500', f'seismos_every = {v!r} written as {got}')
+    ## a fraction was cut by the clamp without a word (500.5 wrote 500):
+    ## it is refused naming it, before any file is written (#457)
+    for v in (500.5, np.float64(500.5)):
+        refused(lambda v=v: deck_of(d, out='seis_frac', sett=settings(seismos_every=v)),
+                f'seismos_every = {v!r}', f'Settings.seismos_every = {v}: ', 'whole number')
+        check(not (d / 'seis_frac').exists(), f'seismos_every = {v!r} wrote a deck')
+    rows = [float(r) for r in json.loads((base / 'deck' / 'deck.json').read_text())['rows']]
+    deck_of(d, out='same', sett=settings(nt=float(NT), rows=rows, zbot=(NZ - 1) * DZ,
+                                         ppw_refuse=0.0, aspect_refuse=inf, msub_refuse=inf))
     check(data_files(d / 'same') == data_files(base / 'deck'),
           '[control] settings that work built another deck')
+    ## an infinite limit builds, and deck.json recorded it as Infinity,
+    ## which is not json: it records the text "inf" or "-inf", read back
+    ## as the float, and a NaN can never be written (#458)
+    def strict(path):
+        def no(word):
+            raise ValueError(word)
+        try:
+            return json.loads(Path(path).read_text(), parse_constant=no)
+        except ValueError:
+            return None
+    deck_of(d, out='neg', sett=settings(ppw_refuse=-inf))
+    for out, keys in (('same', {'aspect_refuse': 'inf', 'msub_refuse': 'inf'}),
+                      ('neg', {'ppw_refuse': '-inf'})):
+        js = strict(d / out / 'deck.json')
+        check(js is not None, f'{out}: deck.json is not RFC 8259 json')
+        if js is None:
+            continue
+        thr  = {'aspect_refuse': 'aspect_refuse', 'msub_refuse': 'm_refuse',
+                'ppw_refuse': 'ppw_refuse'}
+        back = sf._read_deck(d / out / 'deck.json')
+        for k, text in keys.items():
+            check(js['settings'][k] == text and js['resolution']['thresholds'][thr[k]] == text,
+                  f'{out}: deck.json records {k} as {js["settings"][k]!r}, not {text!r}')
+            check(back['settings'][k] == float(text)
+                  and back['resolution']['thresholds'][thr[k]] == float(text),
+                  f'{out}: {k} reads back as {back["settings"][k]!r}')
+        check(back['settings']['title'] == js['settings']['title']
+              and sf.deck_info(d / out)['ZTOP'] == js['ZTOP'],
+              f'{out}: deck.json read back as {back["settings"]}')
+    check(data_files(d / 'neg') == data_files(base / 'deck'),
+          '[control] ppw_refuse = -inf built another deck')
+    ## a NaN, which no Settings value can now be, is still recorded as
+    ## the text "nan" and read back as the float
+    (d / 'nan.json').write_text(sf._json_dumps({'settings': {'pml_elems': float('nan')}}))
+    js = strict(d / 'nan.json')
+    check(js is not None and js['settings']['pml_elems'] == 'nan'
+          and math.isnan(sf._read_deck(d / 'nan.json')['settings']['pml_elems']),
+          f'deck.json records a NaN as {js and js["settings"]["pml_elems"]!r}')
+    ## a number given as text, as a json file or a shell gives it, is
+    ## read as the number it spells, every number of Settings and an
+    ## entry of rows among them (#465): the deck of the number, every
+    ## DATA/ file the same, deck.json recording the number. the first
+    ## five ended in python's TypeError, and nt = '900.0' in a ValueError
+    texts = (('ppw_refuse', '2.5', 2.5), ('msub_warn', '40', 40), ('pad', '400', 400),
+             ('seismos_every', '500', 500), ('courant', '0.5', 0.5), ('hx', '20', 20),
+             ('dt', '0.001', 0.001), ('nt', '900', 900), ('nt', '900.0', 900.0),
+             ('fpeak', '1e1', 10.0), ('pad_sem', '800', 800), ('pml_elems', '10', 10),
+             ('zbot', ' 800 ', 800), ('ppw_warn', '5', 5), ('aspect_warn', '8.0', 8.0),
+             ('aspect_refuse', '40', 40), ('msub_refuse', 'inf', inf),
+             ('rows', ['10', 15, '15.0'], [10, 15, 15.0]))
+    for i, (name, text, num) in enumerate(texts):
+        try:
+            deck_of(d, out=f'txt{i}', sett=settings(**{name: text}))
+        except Exception as exc:
+            check(False, f'Settings.{name} = {text!r}: {type(exc).__name__}: {exc}')
+            continue
+        deck_of(d, out=f'num{i}', sett=settings(**{name: num}))
+        got = json.loads((d / f'txt{i}' / 'deck.json').read_text())['settings'][name]
+        want = json.loads((d / f'num{i}' / 'deck.json').read_text())['settings'][name]
+        check(data_files(d / f'txt{i}') == data_files(d / f'num{i}') and got == want,
+              f'Settings.{name} = {text!r} did not build the deck of {num!r} (deck.json {got!r})')
+    ## nt and dt as text agree with a wavelet's axis of those numbers
+    write(d / 'wav1.rsf', ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK),
+          [rsf.Axis(NT, DTS, 0.0, 't', 's')])
+    for out, nt, dt in (('wav_txt', str(NT), str(DTS)), ('wav_num', NT, DTS)):
+        try:
+            deck_of(d, out=out, sett=settings(nt=nt, dt=dt), wav=d / 'wav1.rsf')
+        except Exception as exc:
+            check(False, f'nt = {nt!r}, dt = {dt!r} with wav=: {type(exc).__name__}: {exc}')
+    check((d / 'wav_txt').exists() and data_files(d / 'wav_txt') == data_files(d / 'wav_num'),
+          'nt and dt as text with wav= did not build the deck of the numbers')
+    ## text that spells no number is refused in one sentence naming it,
+    ## and text that spells a NaN as a NaN is, before any file is written
+    for out, sett, needle in (('t_hx', settings(hx='twenty'), 'Settings.hx = twenty: '),
+                              ('t_ppw', settings(ppw_warn='nan'), 'Settings.ppw_warn = nan: '),
+                              ('t_pml', settings(pad=0.0, pml=False, pml_elems='nan'),
+                               'Settings.pml_elems = nan: '),
+                              ('t_rows', settings(rows=['10', 'x', '15']), 'Settings.rows = ')):
+        refused(lambda sett=sett, out=out: deck_of(d, out=out, sett=sett), out, needle)
+        check(not (d / out).exists(), f'{out} wrote a deck')
+    ## a flag given as text is read as the flag it spells, in any case;
+    ## python's truth read any text but the empty as True, so pml =
+    ## 'false' built a C-PML deck and deck.json recorded the text. other
+    ## text is refused naming it, before any file is written (after #465)
+    ref = {}
+    for name in ('pml', 'resolution'):
+        for flag in (True, False):
+            ref[name, flag] = f'flag_{name}_{flag}'
+            deck_of(d, out=ref[name, flag], sett=settings(**{name: flag}))
+    flags = (('pml', 'false', False), ('pml', 'False', False), ('pml', ' NO ', False),
+             ('pml', 'off', False), ('pml', '0', False), ('pml', 'true', True),
+             ('pml', 'Yes', True), ('pml', 'ON', True), ('pml', '1', True),
+             ('resolution', 'false', False), ('resolution', 'TRUE', True))
+    for i, (name, text, flag) in enumerate(flags):
+        deck_of(d, out=f'flag{i}', sett=settings(**{name: text}))
+        got = json.loads((d / f'flag{i}' / 'deck.json').read_text())['settings'][name]
+        check(data_files(d / f'flag{i}') == data_files(d / ref[name, flag]) and got is flag,
+              f'Settings.{name} = {text!r} did not build the deck of {flag} (deck.json {got!r})')
+    for i, (name, text) in enumerate((('pml', 'maybe'), ('pml', ''), ('resolution', 'nope'))):
+        refused(lambda name=name, text=text, i=i: deck_of(d, out=f'flagx{i}',
+                                                          sett=settings(**{name: text})),
+                f'Settings.{name} = {text!r}', f'Settings.{name} = {text!r}: ', 'a flag')
+        check(not (d / f'flagx{i}').exists(), f'Settings.{name} = {text!r} wrote a deck')
+    ## a factor that is not finite, a float or a Fortran literal, was
+    ## written into SOURCE as factor = nan: it is refused naming it,
+    ## before any file is written (#467)
+    for i, v in enumerate((nan, inf, -inf, np.float64(nan), 'nan', 'Inf', '-Infinity', '1.d999')):
+        refused(lambda v=v, i=i: deck_of(d, out=f'fac{i}', sett=settings(factor=v)),
+                f'Settings.factor = {v!r}', f'Settings.factor = {v}: ', 'finite')
+        check(not (d / f'fac{i}').exists(), f'Settings.factor = {v!r} wrote a deck')
+    ## the controls: the default's literal builds the deck of test_deck,
+    ## and a finite float and another literal build
+    deck_of(d, out='fac_lit', sett=settings(factor='1.d9'))
+    check(data_files(d / 'fac_lit') == data_files(base / 'deck'),
+          '[control] factor = 1.d9 built another deck than the default')
+    for out, v, text in (('fac_f', 2.5e9, '2500000000.0'), ('fac_d', '2.5D+09', '2.5D+09')):
+        deck_of(d, out=out, sett=settings(factor=v))
+        got = [ln.split('=', 1)[1].split('#', 1)[0].strip()
+               for ln in open(d / out / 'DATA' / 'SOURCE') if ln.split('=', 1)[0].strip() == 'factor']
+        check(got == [text], f'[control] factor = {v!r} written as {got}')
+    ## a factor of zero was taken as not given and replaced by the
+    ## default without a word: it is written as zero, with one warning
+    ## line, as a number or a literal; None or blank text is not given
+    ## and builds the default's deck without the warning (after #467)
+    for i, (v, text) in enumerate(((0, '0'), (0.0, '0.0'), (np.float64(-0.0), '-0.0'),
+                                   ('0.d0', '0.d0'), (None, '1.d9'), ('', '1.d9'))):
+        log = Log()
+        deck_of(d, out=f'fac0_{i}', sett=settings(factor=v), log=log)
+        got  = [ln.split('=', 1)[1].split('#', 1)[0].strip()
+                for ln in open(d / f'fac0_{i}' / 'DATA' / 'SOURCE')
+                if ln.split('=', 1)[0].strip() == 'factor']
+        warn = [ln for ln in log.lines if 'zero amplitude' in ln]
+        zero = text != '1.d9'
+        check(got == [text] and len(warn) == int(zero)
+              and all(ln.startswith('warning, factor: Settings.factor = ') for ln in warn),
+              f'factor = {v!r} written as {got}, warned {warn}')
+        if not zero:
+            check(data_files(d / f'fac0_{i}') == data_files(base / 'deck'),
+                  f'[control] factor = {v!r} built another deck than the default')
+    ## a flag given as factor, python's or numpy's, was written into
+    ## SOURCE as the text True or False: it is refused naming it, before
+    ## any file is written (after #467)
+    for i, v in enumerate((True, False, np.True_, np.False_)):
+        refused(lambda v=v, i=i: deck_of(d, out=f'facb{i}', sett=settings(factor=v)),
+                f'Settings.factor = {v!r}', f'Settings.factor = {v}: ', 'not a flag')
+        check(not (d / f'facb{i}').exists(), f'Settings.factor = {v!r} wrote a deck')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
@@ -485,6 +779,28 @@ def test_resolution(tmp):
     log = Log()
     deck_of(r, sett=sf.Settings(**kw, resolution=False), aniso=False, log=log)
     check(log.has('not refused'), 'the override did not say so')
+    ## a flat layer whose element is taller than wide is short of rows,
+    ## not of hx: three rows of 100 m in 300 m of water at hx 20
+    w   = tmp / 'r_rows'
+    log = Log()
+    deck_of(w, sett=sf.Settings(**dict(soft(w, 900.0, 10.0, 20.0), rows=[3, 2], ppw_refuse=0.0,
+                                       aspect_refuse=1e9)), aniso=False, log=log)
+    check(log.has('layer 0 (water): only 2.40 GLL points') and log.has('give the layer more rows or lower fpeak')
+          and not log.has('layer 0 (water): only 2.40 GLL points per minimum wavelength (vmin 1500 m/s, '
+                          'lambda_min 60 m at 25 Hz): dispersion at the Ricker\'s shoulder; refine hx'),
+          f'the cure for rows that are short: {log.lines}')
+    ## the control: elements as tall as wide, short of hx, say refine hx
+    w   = tmp / 'r_hx'
+    log = Log()
+    deck_of(w, sett=sf.Settings(**dict(soft(w, 600.0, 12.0, 20.0))), aniso=False, log=log)
+    check(log.has('refine hx or lower fpeak'), f'[control] the cure for hx: {log.lines}')
+    ## the sub-step refusal names the layer whose Courant step binds DT:
+    ## the solid (vp 1800 m/s) on the same 20 m elements as the water
+    s = tmp / 'r_msub'
+    refuses(lambda: deck_of(s, sett=sf.Settings(**dict(soft(s, 900.0, 10.0, 20.0), msub_refuse=1)),
+                            aniso=False),
+            'the sub-step refusal', 'layer 1 (iso) binds the step (Courant length 20 m, '
+            'min(hx, its shortest element), vmax 1800 m/s)')
     ## a degenerate element: a 0.1 m water layer on 5 m elements
     t  = tmp / 'r_thin'
     kw = soft(t, 900.0, 10.0, 5.0, water=0.1, dz=0.25, nz=401, nx=201, dx=5.0)
@@ -544,6 +860,40 @@ def test_relief(tmp):
     want = sf.COURANT * sf.GLL_GAP * 5.0 / 1500.0
     check(abs(deck['dt_suggested'] - want) < 1e-15,
           f'the Courant step {deck["dt_suggested"]} is not the 5 m elements\' {want}')
+    ## rows left out are about one per hx where each layer is thickest:
+    ## 30 rows of water, 20 m elements at the deep end and 2 m at the
+    ## shallow one. taken where it is thinnest they were 3 rows, and
+    ## that deck was refused as above (Aaron Girard's review of pull
+    ## request 8 of m8r_specfem2d)
+    log  = Log()
+    deck = deck_of(r, out='deck_auto', sett=sf.Settings(**kw), aniso=False, log=log)[0]
+    wat  = deck['resolution']['layers'][0]
+    check(deck['rows'][0] == 30 and abs(wat['hz_max'] - 20.0) < 1e-9 and abs(wat['hz'] - 2.0) < 1e-9
+          and abs(wat['ppw'] - 12.0) < 1e-9 and not log.has('warning, rows'),
+          f'the default rows under relief: {deck["rows"]}, {wat}')
+    ## where those rows would be refused and the thinnest point's would
+    ## not, the thinnest point's are kept, with a warning, and the deck
+    ## is the one they build by hand: 5 m to 300 m of water at 1 Hz and
+    ## dt 0.002 s, whose 15 rows are 0.33 m (60:1) at the shallow end,
+    ## and the slope above at 2 Hz and dt 0.025 s, whose 30 rows take
+    ## 218 solver steps per sample (Aaron Girard's review of gabbro pull
+    ## request 209)
+    for nm, top, bot, fp, dts, want, why in (
+            ('a', 5.0, 300.0, 1.0, 0.002, [1, 35], 'aspect ratio 60:1'),
+            ('b', 60.0, 600.0, 2.0, 0.025, [3, 20], '218 solver steps')):
+        k    = tmp / f'relief_keep_{nm}'
+        kk   = dict(sloping(k, top=top, bot=bot), fpeak=fp, dt=dts)
+        log  = Log()
+        deck = deck_of(k, sett=sf.Settings(**kk), aniso=False, log=log)[0]
+        deck_of(k, out='by_hand', sett=sf.Settings(**kk, rows=want), aniso=False)
+        check(deck['rows'] == want and log.has('warning, rows: rows=') and log.has(why)
+              and data_files(k / 'deck') == data_files(k / 'by_hand'),
+              f'rows kept where the new ones are refused ({nm}): {deck["rows"]}, {log.lines}')
+    ## the control: refused under both rules, the deck is refused with
+    ## the new rows, whose 2 m elements bind the step
+    refuses(lambda: deck_of(r, out='deck_both', sett=sf.Settings(**kw, msub_refuse=1),
+                            aniso=False),
+            'refused under both rules', 'Courant length 2 m')
     ## the control: the same rows over a flat sea floor at 60 m are 20 m
     ## elements at 12 points, one height, and build
     c    = tmp / 'relief_flat'
@@ -555,22 +905,279 @@ def test_relief(tmp):
           f'[control] a flat sea floor under the same rows: {wat}')
 
 
+def test_curve_pinch(tmp):
+    ## the mesher's curves are sampled at 10 m on a 20 m grid: the
+    ## second horizon meets the sea floor at x = 610 m alone, between
+    ## two columns, where the grid's own check sees 10 m of layer. the
+    ## two solid layers are one material, so the grid agrees with any
+    ## second horizon and only the thickness can refuse
+    d = tmp / 'pinch'
+    three_layer(d)
+    zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
+    for i, (nm, u) in enumerate((('vp', 'm/s'), ('vs', 'm/s'), ('rho', 'kg/m3'))):
+        write(d / f'{nm}.rsf', np.where(zz >= WATER, LAYERS[2][i], LAYERS[0][i]),
+              [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(NZ, DZ, 0.0, 'z', 'm')], {'unit': u})
+    cx  = np.arange(2 * NX - 1) * (DX / 2)
+    mid = np.maximum(WATER, MID - (MID - WATER) * np.clip(1.0 - np.abs(cx - 610.0) / 300.0, 0.0, 1.0))
+    write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), mid]),
+          [rsf.Axis(cx.size, DX / 2, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+          dtype='float64')
+    refused(lambda: deck_of(d, sett=settings(rows=[10, 15, 15], resolution=False), aniso=False),
+            'a pinch-out between columns', 'layer 1', "samples of the mesher's curves",
+            'x = 610 m')
+
+
+def test_curve_thickness(tmp, base):
+    ## a layer's thickness is measured on the mesher's curves, not at the
+    ## grid's columns (#212): the second horizon sampled at 5 m on the
+    ## 20 m grid rises 200 m at x = 750 m alone, between the columns at
+    ## 740 m and 760 m, so the sediment is 100 m to 300 m thick there and
+    ## the basement 300 m to 500 m, where the columns saw 300 m of each
+    d  = tmp / 'thick'
+    three_layer(d)
+    cx = np.arange(4 * (NX - 1) + 1) * (DX / 4)
+    hm = np.full(cx.size, MID)
+    hm[np.argmin(np.abs(cx - 750.0))] = MID - 200.0
+    write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), hm]),
+          [rsf.Axis(cx.size, DX / 4, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+          dtype='float64')
+    zbot = (NZ - 1) * DZ
+    for rows in (None, [10, 15, 15]):
+        deck = deck_of(d, out=f'deck_{rows is None}', sett=settings(rows=rows))[0]
+        lays = deck['model']['layers']
+        rep  = {r['layer']: r for r in deck['resolution']['layers']}
+        want = {0: (WATER, WATER), 1: (100.0, MID - WATER), 2: (zbot - MID, zbot - MID + 200.0)}
+        for k, (lo, hi) in want.items():
+            n   = deck['rows'][k]
+            cfl = lays[k]['vmax'] * deck['DT'] / (sf.GLL_GAP * min(deck['hx'], lo / n))
+            check(abs(rep[k]['hz'] - lo / n) < 1e-9 and abs(rep[k]['hz_max'] - hi / n) < 1e-9
+                  and cfl <= sf.COURANT * (1 + 1e-9)
+                  and (k == 2 or (lays[k]['thick_min'], lays[k]['thick_max']) == (lo, hi)),
+                  f'layer {k} on the mesher\'s curves, rows {deck["rows"]}: hz {rep[k]["hz"]} to '
+                  f'{rep[k]["hz_max"]} for {lo / n} to {hi / n}, Courant number {cfl:.3f}')
+    ## the control: the same horizons flat at 5 m give the heights of
+    ## the deck of test_deck, its horizons at the grid's 20 m
+    hm[:] = MID
+    write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), hm]),
+          [rsf.Axis(cx.size, DX / 4, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+          dtype='float64')
+    flat = deck_of(d, out='flat')[0]
+    grid = json.loads((base / 'deck' / 'deck.json').read_text())
+    check(flat['resolution']['layers'] == grid['resolution']['layers']
+          and flat['rows'] == grid['rows'] and flat['DT'] == grid['DT'],
+          '[control] flat horizons at 5 m built other elements than at 20 m')
+
+
+def test_tomo_extent(tmp):
+    ## the depth range of tomo_file.xyz is taken on the mesher's curves,
+    ## as a layer's thickness is (#212, #464): the second horizon sampled
+    ## at 5 m on the 20 m grid moves 280 m at x = 750 m alone, between
+    ## the columns at 740 m and 760 m. up, it is the top of a tomographic
+    ## basement; down, the bottom of a tomographic sediment over a
+    ## homogeneous basement. either way the layer reaches 80 m past the
+    ## margin of rows the columns gave the file
+    cx = np.arange(4 * (NX - 1) + 1) * (DX / 4)
+    at = np.argmin(np.abs(cx - 750.0))
+
+    def model(d, tomo, move):
+        three_layer(d)
+        for nm in ('vp', 'vs'):
+            a, ax, _ = read(d / f'{nm}.rsf')
+            a[tomo] += 0.5 * np.arange(NX)[None, :]
+            write(d / f'{nm}.rsf', a, ax, {'unit': 'm/s'})
+        hm     = np.full(cx.size, MID)
+        hm[at] = MID + move
+        write(d / 'horizons.rsf', np.vstack([np.full(cx.size, WATER), hm]),
+              [rsf.Axis(cx.size, DX / 4, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')],
+              dtype='float64')
+
+    def tomo_file(d, out):
+        deck = deck_of(d, out=out, sett=settings(rows=[10, 15, 15]), aniso=False)[0]
+        rows = (d / out / 'DATA' / 'tomo_file.xyz').read_text().splitlines()
+        return deck, [float(v) for v in rows[0].split()], np.loadtxt(rows[4:])
+
+    rise = tmp / 'tomo_rise'
+    model(rise, np.s_[int(MID / DZ):, :], -280.0)
+    deck, head, nodes = tomo_file(rise, 'deck')
+    reach = deck['ZTOP'] - (MID - 280.0)            # z_sem of the basement's highest point
+    check(head[3] >= reach + sf.TOMO_MARGIN * DZ - 1e-9,
+          f'a basement rising 280 m between two columns: tomo_file.xyz reaches z_sem '
+          f'{head[3]:g} m, the basement {reach:g} m, the margin {sf.TOMO_MARGIN} rows')
+    ## a node above the basement's top at a column takes the column's
+    ## first tomographic sample, as the nodes the columns gave did
+    vp, _, _ = read(rise / 'vp.rsf')
+    i740 = int(740.0 / DX)
+    up   = nodes[(nodes[:, 0] == 740.0) & (nodes[:, 1] > deck['ZTOP'] - MID)]
+    check(up.size and np.all(np.abs(up[:, 2] - vp[int(MID / DZ), i740]) < 1e-3),
+          f'the nodes above the basement at x = 740 m do not hold its first sample '
+          f'{vp[int(MID / DZ), i740]:g}: {np.unique(up[:, 2]) if up.size else "none"}')
+    dip = tmp / 'tomo_dip'
+    model(dip, np.s_[int(WATER / DZ):int(MID / DZ), :], 280.0)
+    deck, head, _ = tomo_file(dip, 'deck')
+    reach = deck['ZTOP'] - (MID + 280.0)            # z_sem of the sediment's lowest point
+    check(head[1] <= reach - sf.TOMO_MARGIN * DZ + 1e-9 or head[1] == 0.0,
+          f'a sediment dipping 280 m between two columns: tomo_file.xyz reaches z_sem '
+          f'{head[1]:g} m, the sediment {reach:g} m')
+    ## the control: the horizon flat at 5 m gives the tomo_file.xyz of
+    ## the horizon at the grid's 20 m
+    model(rise, np.s_[int(MID / DZ):, :], 0.0)
+    tomo_file(rise, 'flat5')
+    write(rise / 'horizons.rsf', np.vstack([np.full(NX, WATER), np.full(NX, MID)]),
+          [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')], dtype='float64')
+    tomo_file(rise, 'flat20')
+    check(data_files(rise / 'flat5')['tomo_file.xyz'] == data_files(rise / 'flat20')['tomo_file.xyz'],
+          '[control] a flat horizon at 5 m wrote another tomo_file.xyz than at 20 m')
+
+
+def tree(deck):
+    '''every file under a deck folder, its bytes by path.'''
+    return {str(f.relative_to(deck)): f.read_bytes() for f in sorted(Path(deck).rglob('*'))
+            if f.is_file()}
+
+
+def test_refused_writes_nothing(tmp):
+    ## a refused deck writes nothing, and a folder that held a deck holds
+    ## it still, its files and its deck.json in agreement: interfaces.dat,
+    ## tomo_file.xyz and STATIONS were written before the resolution, the
+    ## receiver and the source checks (#211). the basement is a gradient,
+    ## a tomographic layer, so tomo_file.xyz is written
+    d  = tmp / 'nothing'
+    three_layer(d)
+    zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
+    vp = np.where(zz >= MID, 2400.0 + 0.5 * (zz - MID),
+                  np.where(zz >= WATER, LAYERS[1][0], LAYERS[0][0]))
+    write(d / 'vp.rsf', vp, [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(NZ, DZ, 0.0, 'z', 'm')],
+          {'unit': 'm/s'})
+    deck_of(d, out='kept')
+    was = tree(d / 'kept')
+    check('DATA/tomo_file.xyz' in was and 'DATA/STATIONS' in was,
+          f'[control] the tomographic deck\'s files: {sorted(was)}')
+    rec = REC.copy()
+    rec[0] = (5000.0, 10.0)
+    for out, what, sett, sou, rc, needle in (
+            ('res', 'its resolution', settings(fpeak=40.0), [[300.0, 10.0]], REC,
+             'under-resolved'),
+            ('rec', 'a receiver', settings(), [[300.0, 10.0]], rec, 'a receiver lies outside'),
+            ('sou', 'the source', settings(), [[5000.0, 10.0]], REC, 'the source (5000, 10)'),
+            ('shots', 'its second shot\'s source', settings(), [[300.0, 10.0], [5000.0, 10.0]],
+             REC, 'the source (5000, 10)')):
+        points(d / 'sou.rsf', sou, 'source')
+        points(d / 'rec.rsf', rc, 'receiver')
+        refuses(lambda out=out, sett=sett: deck_of(d, out=out, sett=sett),
+                f'a deck refused for {what}', needle)
+        check(not (d / out).exists(), f'a deck refused for {what} wrote {sorted(tree(d / out))}')
+        ## the folder that holds a deck, rebuilt with the receivers 50 m
+        ## deeper and refused, holds it still
+        points(d / 'rec.rsf', rc + np.array([0.0, 50.0]), 'receiver')
+        refuses(lambda sett=sett: deck_of(d, out='kept', sett=sett),
+                f'a rebuild refused for {what}', needle)
+        now = tree(d / 'kept')
+        check(now == was, f'a rebuild refused for {what} changed '
+              f'{sorted(k for k in set(now) | set(was) if now.get(k) != was.get(k))}')
+
+
+
+def test_rebuild_stale(tmp):
+    ## a rebuild into a folder that holds a deck left the earlier deck's
+    ## tomo_file.xyz or stf.txt in DATA/ under a deck.json that records
+    ## none: the files of the bridge's own set the new deck does not
+    ## write are removed, every other file is kept, and a refused
+    ## rebuild still removes nothing (#459)
+    d  = tmp / 'stale'
+    three_layer(d)
+    deck_of(d, out='fresh')
+    fresh = data_files(d / 'fresh')
+    zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
+    vp = np.where(zz >= MID, 2400.0 + 0.5 * (zz - MID),
+                  np.where(zz >= WATER, LAYERS[1][0], LAYERS[0][0]))
+    ax = [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(NZ, DZ, 0.0, 'z', 'm')]
+    t  = DTS * np.arange(NT)
+    write(d / 'wav.rsf', ricker(t, FPEAK, 1.5 / FPEAK), [rsf.Axis(NT, DTS, 0.0, 't', 's')])
+    for name, first in (('tomo_file.xyz', 'a tomographic deck'), ('stf.txt', 'a wavelet\'s deck')):
+        out = 'tomo' if name == 'tomo_file.xyz' else 'wav'
+        three_layer(d)
+        if out == 'tomo':
+            write(d / 'vp.rsf', vp, ax, {'unit': 'm/s'})
+            deck_of(d, out=out)
+        else:
+            deck_of(d, out=out, sett=settings(nt=None, dt=None), wav=d / 'wav.rsf')
+        (d / out / 'DATA' / 'notes.txt').write_text('kept\n')
+        (d / out / 'notes.txt').write_text('kept\n')
+        check(name in data_files(d / out), f'[control] {first} writes {name}')
+        ## refused (a receiver outside the box), it removes nothing
+        three_layer(d)
+        was = tree(d / out)
+        points(d / 'rec.rsf', [[5000.0, 10.0]], 'receiver')
+        refuses(lambda out=out: deck_of(d, out=out), f'{first} rebuilt and refused',
+                'a receiver lies outside')
+        check(tree(d / out) == was, f'{first} rebuilt and refused changed its folder')
+        ## rebuilt as the homogeneous deck with the solver's Ricker
+        three_layer(d)
+        deck_of(d, out=out)
+        now = data_files(d / out)
+        kept = now.pop('notes.txt', None)
+        check(now == fresh, f'{first} rebuilt holds {sorted(now)}, not {sorted(fresh)}')
+        check(kept == b'kept\n' and (d / out / 'notes.txt').read_text() == 'kept\n',
+              f'{first} rebuilt removed a file not its own')
+        dj = json.loads((d / out / 'deck.json').read_text())
+        check(dj['tomo_file'] is False and dj['source']['stf'] == 'ricker',
+              f'{first} rebuilt records {dj["tomo_file"]}, {dj["source"]["stf"]}')
+    ## a folder that holds no deck keeps a file of those names
+    (d / 'own' / 'DATA').mkdir(parents=True)
+    (d / 'own' / 'DATA' / 'stf.txt').write_text('mine\n')
+    deck_of(d, out='own')
+    check((d / 'own' / 'DATA' / 'stf.txt').read_text() == 'mine\n',
+          '[control] a folder with no deck lost its own stf.txt')
+    ## every name a deck of this suite writes is in the bridge's set
+    names = {f.name for f in tmp.rglob('DATA/*') if f.is_file()} - {'notes.txt'}
+    check(names <= set(getattr(sf, 'DATA_FILES', ())),
+          f'DATA/ files {sorted(names)} not all in the bridge\'s set')
+
+
 def test_paths(tmp, base):
     ## a (z, x)-labelled model builds the same deck as the (x, z) one
     zx = tmp / 'zx'
     three_layer(zx, zx=True)
-    deck_of(zx)
+    lz = Log()
+    deck_of(zx, log=lz)
     check(data_files(zx / 'deck') == data_files(base / 'deck'),
           'the (z, x) model built another deck')
+    check(not lz.has('warning, axes'), f'the labelled (z, x) model warned: {lz.lines}')
     ## the control: the same bytes unlabelled are read as (x, z) and do not build that deck
     nl = tmp / 'zx_nolabel'
     three_layer(nl, zx=True, no_labels=True)
+    ln = Log()
     try:
-        deck_of(nl)
+        deck_of(nl, log=ln)
         same = data_files(nl / 'deck') == data_files(base / 'deck')
     except sf.Specfem2dError:
         same = False
     check(not same, '[control] the unlabelled (z, x) bytes built the (x, z) deck')
+    ## and they are warned about, one line per file naming it and the order taken (#375)
+    warn = [s for s in ln.lines if s.startswith('warning, axes: ')]
+    keys = ('vp', 'vs', 'rho', 'eps', 'delta', 'theta')
+    check(len(warn) == len(keys)
+          and all(f'{k} ({nl / (k + ".rsf")}): unlabelled axes and no axes=, taken as n1 = x, '
+                  f'n2 = z' in s and 'label the axes' in s and 'axes=zx' in s
+                  for k, s in zip(keys, warn)),
+          f'the unlabelled (z, x) model\'s warnings: {warn}')
+    ## with axes=zx the same bytes build the (x, z) deck, and there is no warning
+    la = Log()
+    deck_of(nl, out='axes', axes='zx', log=la)
+    check(data_files(nl / 'axes') == data_files(base / 'deck'),
+          'the unlabelled (z, x) model read with axes=zx built another deck')
+    check(not la.has('warning, axes'), f'axes=zx warned: {la.lines}')
+    ## the warning is on stderr when no log is given
+    import contextlib
+    import io
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        try:
+            sf.read_model(nl / 'vp.rsf', nl / 'vs.rsf', nl / 'rho.rsf')
+        except sf.Specfem2dError:
+            pass
+    check(f'[specfem2d] warning, axes: vp ({nl / "vp.rsf"}): ' in err.getvalue(),
+          f'no warning on stderr: {err.getvalue()!r}')
     ## wav= writes the external source, verbatim, factor 1
     wv = tmp / 'wav'
     three_layer(wv)
@@ -790,20 +1397,25 @@ def test_example(tmp):
     and the time axis its spec records.'''
     sys.path.insert(0, str(HERE))
     import example_specfem2d as ex
-    deck = ex.main(tmp / 'example', PAR, SRC, run=False, log=quiet)
+    log   = Log()
+    deck  = ex.main(tmp / 'example', PAR, SRC, run=False, log=log)
     kinds = {int(k): v for k, v in deck['materials']['kinds'].items()}
-    check((deck['nx_el'], deck['nz_el'], deck['NSTEP'], deck['sample']) == (200, 67, 4000, 2),
+    check((deck['nx_el'], deck['nz_el'], deck['NSTEP'], deck['sample']) == (200, 75, 4000, 2)
+          and deck['rows'] == [17, 20, 18],
           f'the example deck {deck["nx_el"]} x {deck["nz_el"]}, NSTEP {deck["NSTEP"]}')
     check(kinds == {0: 'water', 1: 'aniso', 2: 'iso'} and deck['taper_bands'] == 8
           and deck['pml_elems'] == 20, f'the example\'s layers {kinds}')
-    ## the sediment's 16 rows span 310 m to 390 m of it: its tallest
-    ## elements, 24.375 m under the sea floor's crest, hold 4.92 points
-    ## of its 30 m wavelength, where its shortest alone gave 6 (#140)
+    ## the rows left out are sized where each layer is thickest: the
+    ## sediment's 20 rows span 310 m to 390 m of it, 15.5 m to 19.5 m
+    ## elements, so hx (20 m) is the coarser side and it holds 6 points
+    ## of its 30 m wavelength, with no warning. with rows taken where it
+    ## is thinnest (16) its tallest elements, 24.375 m, held 4.92 (#140)
     res = deck['resolution']
     sed = res['layers'][1]
-    check(abs(res['ppw_min'] - (sf.NGLL - 1) * 30.0 / 24.375) < 1e-9 and res['ppw_min_layer'] == 1
-          and abs(sed['hz'] - 19.375) < 1e-9 and abs(sed.get('hz_max', 0.0) - 24.375) < 1e-9,
-          f'the example\'s resolution {res["ppw_min"]}, layer {res["ppw_min_layer"]}')
+    check(abs(res['ppw_min'] - (sf.NGLL - 1) * 30.0 / 20.0) < 1e-9 and res['ppw_min_layer'] == 1
+          and abs(sed['hz'] - 15.5) < 1e-9 and abs(sed.get('hz_max', 0.0) - 19.5) < 1e-9
+          and not log.has('warning, resolution'),
+          f'the example\'s resolution {res["ppw_min"]}, layer {res["ppw_min_layer"]}: {log.lines}')
 
 
 ## ---------------------------------------------------------------- the real solver
@@ -885,8 +1497,14 @@ def main():
             test_refusals(tmp)
             test_not_finite(tmp, base)
             test_settings(tmp, base)
+            test_axes(tmp)
             test_resolution(tmp)
             test_relief(tmp)
+            test_curve_pinch(tmp)
+            test_curve_thickness(tmp, base)
+            test_tomo_extent(tmp)
+            test_refused_writes_nothing(tmp)
+            test_rebuild_stale(tmp)
             test_paths(tmp, base)
             test_install_and_run(tmp, base)
             test_import(tmp, base)

@@ -21,6 +21,7 @@
 #include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
+#include "../pwd/plane.h"
 
 static int fail_msg(const char *msg)
 {
@@ -62,36 +63,55 @@ static void put(float *f, double *d, int64_t k, double v)
     else           f[k] = (float)v;
 }
 
-/* one line of clipped box sums via a prefix sum, as agc does. */
+/* one line of clipped box sums, each from sums within blocks of the
+ * box's width 2r-1: the suffix of the block holding the box's first
+ * sample plus the prefix of the next block, or one of the two where
+ * the box is clipped at the line's end. every sum adds the samples of
+ * its own box and no others, so a large sample elsewhere cancels
+ * nothing of a small box, as a prefix-sum difference did (issue
+ * #475). pre and suf hold n each. */
 static void box_line(double *v, int64_t base, int64_t stride, int n,
-                     int r, double *pfx)
+                     int r, double *pre, double *suf)
 {
-    int i;
+    int64_t w = 2 * (int64_t)r - 1;
+    int64_t b, k;
 
-    pfx[0] = 0.0;
-    for (i = 0; i < n; i++)
-        pfx[i + 1] = pfx[i] + v[base + (int64_t)i * stride];
-    for (i = 0; i < n; i++) {
-        int64_t lo = (int64_t)i - r + 1;
-        int64_t hi = (int64_t)i + r - 1;
+    for (b = 0; b < n; b += w) {
+        int64_t e = b + w < n ? b + w : n;
+        double  s = 0.0;
 
-        if (lo < 0)     lo = 0;
-        if (hi > n - 1) hi = n - 1;
-        v[base + (int64_t)i * stride] = pfx[hi + 1] - pfx[lo];
+        for (k = b; k < e; k++) {
+            s += v[base + k * stride];
+            pre[k] = s;
+        }
+        s = 0.0;
+        for (k = e - 1; k >= b; k--) {
+            s += v[base + k * stride];
+            suf[k] = s;
+        }
+    }
+    for (k = 0; k < n; k++) {
+        int64_t lo = k - r + 1 > 0 ? k - r + 1 : 0;
+        int64_t hi = k + r - 1 < n - 1 ? k + r - 1 : n - 1;
+
+        if (lo / w != hi / w) v[base + k * stride] = suf[lo] + pre[hi];
+        else if (lo % w == 0) v[base + k * stride] = pre[hi];
+        else                  v[base + k * stride] = suf[lo];
     }
 }
 
 /* box-smooth an n1 x w panel in place over rect1 x rect2. */
-static void box2(double *v, int n1, int w, int r1, int r2, double *pfx)
+static void box2(double *v, int n1, int w, int r1, int r2, double *pre,
+                 double *suf)
 {
     int64_t line;
 
     if (r1 > 1)
         for (line = 0; line < w; line++)
-            box_line(v, line * n1, 1, n1, r1, pfx);
+            box_line(v, line * n1, 1, n1, r1, pre, suf);
     if (r2 > 1)
         for (line = 0; line < n1; line++)
-            box_line(v, line, n1, w, r2, pfx);
+            box_line(v, line, n1, w, r2, pre, suf);
 }
 
 /* one line of clipped triangle sums, weights r-|k| over lags
@@ -155,11 +175,13 @@ int gb_tool_dip(int argc, char **argv)
     double   *dsfl = NULL;      /* and its slope field, kept double */
     double   *num  = NULL;
     double   *den  = NULL;
+    double   *nfb  = NULL;      /* the residuals off the trace's ends, */
+    double   *dfb  = NULL;      /* for a box that holds no other      */
     double   *pfx  = NULL;
     double   *cum  = NULL;
     gb_axis   ax1, ax2;
     double    p0, pmax;
-    int       rect1, rect2, niter, n1, n2, w, i, j, it, dbl;
+    int       rect1, rect2, niter, n1, n2, w, i, j, it, dbl, fb;
     int64_t   total, nrest, rest;
     ssize_t   got;
     int       rc = 0;
@@ -243,6 +265,19 @@ int gb_tool_dip(int argc, char **argv)
                       "between");
         goto done;
     }
+    /* a slope past n1-1 samples per trace steps past the whole trace
+     * and reads nothing of it (issue #478): p0= there is refused, and
+     * the estimate is never clipped beyond it, whatever pmax= says. */
+    if (!(fabs(p0) <= (double)(n1 - 1))) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "dip: p0=%s steps past the whole trace; |p0| must "
+                "be at most n1-1 = %d samples per trace\n",
+                numstr(b1, p0), n1 - 1);
+        rc = 1;
+        goto done;
+    }
+    if (pmax > (double)(n1 - 1)) pmax = (double)(n1 - 1);
     if ((int64_t)2 * rect1 - 1 > n1 || (int64_t)2 * rect2 - 1 > n2) {
         fprintf(stderr, "dip: rect1=%d rect2=%d puts a %lld by %lld box "
                 "on a panel of %d by %d\n", rect1, rect2,
@@ -267,6 +302,18 @@ int gb_tool_dip(int argc, char **argv)
     }
     num   = malloc((size_t)n1 * (size_t)w * sizeof *num);
     den   = malloc((size_t)n1 * (size_t)w * sizeof *den);
+    /* a box of rect1 >= floor(pmax + 1/2) + 2 always holds a residual
+     * whose taps are on the trace; a smaller one at a trace's end may
+     * hold none, and steps on the ones off it instead */
+    fb    = (double)rect1 < floor(pmax + 0.5) + 2.0;
+    if (fb) {
+        nfb = malloc((size_t)n1 * (size_t)w * sizeof *nfb);
+        dfb = malloc((size_t)n1 * (size_t)w * sizeof *dfb);
+        if (nfb == NULL || dfb == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+    }
     pfx   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * sizeof *pfx);
     cum   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * 2 * sizeof *cum);
     if ((dbl ? ddat == NULL || dsfl == NULL : data == NULL || sfld == NULL) ||
@@ -282,6 +329,23 @@ int gb_tool_dip(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    {
+        int64_t k, bad = 0, first = -1;
+
+        for (k = 0; k < total; k++)
+            if (!isfinite(val(data, ddat, k)) && bad++ == 0) first = k;
+        if (bad == 1)
+            fprintf(stderr, "dip: 1 input sample is not finite, at sample "
+                    "%lld of trace %lld; the residuals that read it are "
+                    "left out of the update\n", (long long)(first % n1),
+                    (long long)(first / n1));
+        else if (bad > 1)
+            fprintf(stderr, "dip: %lld input samples are not finite, the "
+                    "first at sample %lld of trace %lld; the residuals "
+                    "that read them are left out of the update\n",
+                    (long long)bad, (long long)(first % n1),
+                    (long long)(first / n1));
+    }
 
     for (rest = 0; rest < nrest; rest++) {
         /* the panel and its slopes, float or double as the input */
@@ -295,46 +359,59 @@ int gb_tool_dip(int argc, char **argv)
                 put(sf, sd, j * n1 + i, p0);
 
         for (it = 0; it < niter; it++) {
-            /* the residual and its slope derivative per sample: the
-             * update is the smoothed gauss-newton step. */
+            /* the residual and its slope derivative per sample, by the
+             * destructor of ../pwd/plane.h (issue #474): the update is
+             * the smoothed gauss-newton step. */
             for (j = 0; j < w; j++) {
                 int64_t left  = (int64_t)j * n1;
                 int64_t right = left + n1;
 
                 for (i = 0; i < n1; i++) {
-                    double s = val(sf, sd, j * n1 + i);
-                    int    c = i;
-                    double u, r, g;
-                    double w0, w1, w2, g0, g1, g2;
+                    int64_t k  = (int64_t)j * n1 + i;
+                    double  sv = val(sf, sd, k);
+                    double  g;
+                    double  r  = pw_resid(pf, pd, left, right, n1, i, sv,
+                                          &g);
+                    double  nm = -r * g;
+                    double  dn = g * g;
+                    int     ok = isfinite(nm) && isfinite(dn);
+                    int     on = pw_taps_on(n1, i, sv);
 
-                    if (c < 1)      c = 1;
-                    if (c > n1 - 2) c = n1 - 2;
-                    u  = (double)i - s - (double)c;
-                    w0 = 0.5 * u * (u - 1.0);
-                    w1 = (1.0 - u) * (1.0 + u);
-                    w2 = 0.5 * u * (u + 1.0);
-                    /* d/ds of the weights: du/ds = -1. */
-                    g0 = -(u - 0.5);
-                    g1 = 2.0 * u;
-                    g2 = -(u + 0.5);
-                    r = val(pf, pd, right + i)
-                      - (w0 * val(pf, pd, left + c - 1)
-                       + w1 * val(pf, pd, left + c)
-                       + w2 * val(pf, pd, left + c + 1));
-                    g = -(g0 * val(pf, pd, left + c - 1)
-                        + g1 * val(pf, pd, left + c)
-                        + g2 * val(pf, pd, left + c + 1));
-                    num[j * n1 + i] = -r * g;
-                    den[j * n1 + i] = g * g;
+                    /* a residual that reads a sample that is not
+                     * finite is left out of the boxes that hold it
+                     * (issue #475): they step on their other samples,
+                     * and no other box sees it. so is one whose taps
+                     * fall off the trace, whose noise grows with the
+                     * slope on the end quadratics and drew the
+                     * estimate at the first and last samples (issue
+                     * #474, the review), unless its box holds no
+                     * other: then the box steps on those. */
+                    num[k] = ok && on ? nm : 0.0;
+                    den[k] = ok && on ? dn : 0.0;
+                    if (fb) {
+                        nfb[k] = ok && !on ? nm : 0.0;
+                        dfb[k] = ok && !on ? dn : 0.0;
+                    }
                 }
             }
-            box2(num, n1, w, rect1, rect2, pfx);
-            box2(den, n1, w, rect1, rect2, pfx);
+            box2(num, n1, w, rect1, rect2, pfx, cum);
+            box2(den, n1, w, rect1, rect2, pfx, cum);
+            if (fb) {
+                box2(nfb, n1, w, rect1, rect2, pfx, cum);
+                box2(dfb, n1, w, rect1, rect2, pfx, cum);
+            }
             for (j = 0; j < w; j++) {
                 for (i = 0; i < n1; i++) {
                     double d  = den[j * n1 + i];
-                    double ds = d > 0.0 ? num[j * n1 + i] / d : 0.0;
-                    double s;
+                    double nm = num[j * n1 + i];
+                    double ds, s;
+
+                    if (fb && !(d > 0.0)) {
+                        d  = dfb[j * n1 + i];
+                        nm = nfb[j * n1 + i];
+                    }
+                    ds = d > 0.0 && isfinite(d) && isfinite(nm) ? nm / d
+                                                                : 0.0;
 
                     if (ds >  1.0) ds =  1.0;
                     if (ds < -1.0) ds = -1.0;
@@ -381,6 +458,8 @@ done:
     free(dsfl);
     free(num);
     free(den);
+    free(nfb);
+    free(dfb);
     free(pfx);
     free(cum);
     gb_close(in, &e);

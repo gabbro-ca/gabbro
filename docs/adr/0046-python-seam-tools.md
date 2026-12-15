@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-03 21:27 MST
+Updated 2026-12-13 21:41 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -176,3 +176,5 @@ modules are left to convert.
 **Rule 4 reads imported names, 2026-12-03 21:24 MST (issue #197):** the rule judges `get_context`, `set_start_method`, `Pool`, `Process` and `ProcessPoolExecutor` under whatever name a module imports them as (`from multiprocessing import Pool as Workers`), and the `Pool` of `multiprocessing.pool` as the module's, unless it is given `context=` a fork context. Before, it judged a call only by its literal name, so an aliased import passed it. Two reviews of the branch found the gap; no module of the package imports one under another name.
 
 **Rule 4 reads the other forms the reviews found, 2026-12-03 21:27 MST (issue #197):** a `Manager` counts as a `Pool` does and a subclass of `Process` as a `Process`; a `SyncManager` or `BaseManager` needs `ctx=` a fork context, and a `ProcessPoolExecutor`'s context counts given by position as by `mp_context=`; a context bound by an annotated assignment or to an attribute (`self.ctx`) counts as one bound to a name, and a name bound to a fork context in one place and to another context in another is the other; `set_start_method` passes only with the literal `'fork'`. The thread pools of `multiprocessing.dummy` no longer count. The rule reads syntax, not scope, so a context made in another module, through `getattr` or through a context class, is still not placed. No module of the package uses any of these forms.
+
+**Rule 1 holds the defaults, 2026-12-13 21:41 MST (issue #303):** "with the page's defaults" is held as the names are. Check 3 of `scripts/check_seam.py` compares the default of each `run()` keyword with its page's wherever both are literals, by the comparison of `scripts/check_defaults.py`, the gate that holds the C tools' getters to their pages the same way, and fails on a pair that differs. A default in words or none on the page, `None` in `run()` (which `run()` settles itself) or an expression is skipped and kept equal by hand, and the gate says how many it skipped. On the tree of this addendum 241 pairs agreed, none differed, and 111 were skipped.

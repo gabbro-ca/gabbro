@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -28,7 +28,10 @@ of every tapered axis alone (both at once taper nothing and are
 refused). A length may reach the axis length, and the two ends
 then overlap by multiplying; a longer one is refused before
 anything is written. The whole input is held in memory. Float
-data only; run dd first for anything else.
+or double data, and the output keeps the input's type: a double
+input is tapered in double, where a float one is narrowed to
+float after each axis, as it always has been. Run dd first for
+anything else.
 """
 
 references = [
@@ -38,7 +41,7 @@ references = [
 [[input]]
 name   = "in.rsf"
 count  = "one"
-format = "float"
+format = "float or double"
 doc    = "the data; stdin when no file is named. run dd first for anything else"
 
 [[example]]

@@ -42,9 +42,11 @@ forward sum. The names are numpy's, and a round trip is an
 identity under each.
 
 Float input only for the forward transform, complex only for the
-inverse; run dd first for anything else. The transform is done in
-double precision, one block of traces at a time, so memory is a
-few traces, not the file.
+inverse; run dd first for anything else. A double input stays
+refused, since the forward writes complex float and RSF holds no
+complex double. The transform is done in double precision, one
+block of traces at a time, so memory is a few traces, not the
+file.
 
 ## Inputs
 

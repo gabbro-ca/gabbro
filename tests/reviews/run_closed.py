@@ -79,11 +79,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 
-## one script. e20 runs the whole adversarial suite five times and
-## takes 70 s on a quiet machine; under the coverage build on a loaded
-## runner it met a limit of 600 s twice (2026-12-06), which failed the
-## coverage run for no fault of the tree. a script that hangs is still
-## stopped, later.
+## one script. under the coverage build on a loaded runner e20 met a
+## limit of 600 s twice (2026-12-06), which failed the coverage run for
+## no fault of the tree, when it ran the whole adversarial suite for
+## each of its five variants to read one scenario; it runs only that
+## scenario now, in seconds (issue #445). a script that hangs is still
+## stopped.
 TIMEOUT = 1800          # [s] one script
 
 ## each closed script with the argument form its README gives it:

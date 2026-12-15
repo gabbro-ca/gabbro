@@ -35,8 +35,13 @@ readme          = "README.md"
 requires-python = ">=3.11"
 license         = "Apache-2.0"
 ## the MIT notice travels with the seislib translation the wheel
-## carries (python/gabbro/passive/seislib_pick.py; NOTICE names it).
-license-files   = ["LICENSE", "NOTICE", "third_party/seislib/LICENSE.txt"]
+## carries (python/gabbro/passive/seislib_pick.py; NOTICE names it),
+## and the Apache-2.0 licence and notice with each of the two works the
+## specfem bridges port (python/gabbro/bridge/specfem2d.py and
+## specfem3d_survey.py; NOTICE names them, issue #472).
+license-files   = ["LICENSE", "NOTICE", "third_party/seislib/LICENSE.txt",
+                   "third_party/m8r_specfem2d/LICENSE", "third_party/m8r_specfem2d/NOTICE",
+                   "third_party/sem3d_bridge/LICENSE", "third_party/sem3d_bridge/NOTICE"]
 keywords        = ["seismic", "geophysics", "rsf", "reproducibility"]
 ## the stage pypi shows: a public release before 1.0.0, tested and in
 ## use, whose public surface may still change in a minor release
