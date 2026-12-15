@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6ea270c4` (2026-12-14) docs: the blast labels spec takes the maintainer's six rulings: firstmotion a tool of its own, the first motions of P alone, the defaults set by the Lalor check, up= required with a refusal that says where to look, the hour reported only, and the Lalor labels proposed by a session and reviewed by the maintainer (issue #403)
 - `4f227f54` (2026-12-14) docs: the blast labels spec: no blasting records exist, so the Lalor check's blasts are picked by hand on evidence other than the first motions, and the records' providers at the Geological Survey of Canada are thanked (issue #403)
 - `75fbe4ef` (2026-12-14) docs: the blast labels spec, proposed: the first motion of each P pick, up or down, labels a picked event a blast, not a blast or unknown, to be checked on the Lalor Lake records (issue #403)
 - `ac7b4a39` (2026-12-14) tests: hypoloc L20 counts the events it writes on the face as held, since whether event 0 ends on it or 3e-5 m east is rounding, on it on linux (part of #489)
