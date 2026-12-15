@@ -1,15 +1,27 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-14 23:40 MST
+Updated 2026-12-15 00:21 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
-7). Nothing is built yet. The maintainer ruled on 2026-12-14 (issue
+7). Built 2026-12-15 as `firstmotion`, with S1 to S6 of sect. 4 in the
+reference suite; the Lalor check of sect. 5 is still to run. The
+maintainer ruled on 2026-12-14 (issue
 #403) that the picker does not label a blast as one: that is a step of
 its own, after the events and their picks, checked on the Lalor Lake
 records, and to be built as soon as those records are in hand ("if we
 have Lalor available then lets do it now"). They are. The spec is
 accepted once the Lalor check has set the defaults of sect. 3 (D3).
+
+**Changed 2026-12-15 00:21 MST (issue #403): what building it
+showed.** The chain of sect. 3 gave no `up=`, which D4 makes
+required, so it was refused; it now gives `up=1`. A noise window of
+zeros alone, as a gap is, gives $\sigma = 0$, under which every sample
+clears `snr=` times $\sigma$ and the ratio of `polout=` has no value;
+such a pick, and one with a nan or an inf among the samples read, now
+has no first motion (sect. 2). And the outputs say what they hold
+where nothing decided: $f$ is nan for an event with no first motion,
+and the ratio of `polout=` is 0 for a pick without one (sect. 3).
 
 ## 1. What a label is
 
@@ -46,9 +58,10 @@ $t_p$ on a station, the noise is the root mean square $\sigma$ of the
 trace over `before=` seconds ending at $t_p$. The first motion is the
 sign of the first sample after $t_p$, within `after=` seconds, whose
 magnitude is at least `snr=` times $\sigma$, multiplied by `up=` (sect.
-3) so that $+1$ is upward. A pick with no such sample, or with a noise
-window shorter than three samples, has no first motion and is not
-counted.
+3) so that $+1$ is upward. A pick with no such sample, with a noise
+window shorter than three samples or of zeros alone ($\sigma = 0$, as
+in a gap), or with a nan or an inf among the samples read, has no
+first motion and is not counted.
 
 **The label of one event.** Of its picks with a first motion, $n_u$
 are upward and $n_d$ downward, $n = n_u + n_d$. With $n$ below
@@ -78,7 +91,7 @@ One tool, `firstmotion` (D1):
 ```
 gbstalta ... trigout=trig.rsf band.rsf events.rsf
 gbpickphase trig=trig.rsf eventsout=ev.rsf band.rsf picks.rsf
-gbfirstmotion picks=picks.rsf events=ev.rsf polout=pol.rsf \
+gbfirstmotion up=1 picks=picks.rsf events=ev.rsf polout=pol.rsf \
     band.rsf labels.rsf
 ```
 
@@ -118,11 +131,13 @@ this same title:
 
 **Output.** The labels, double, n1 = 6 (the event, its start on axis
 1, the label: 1 a blast, 0 not a blast, $-1$ unknown, $n_u$, $n_d$,
-$f$), n2 = events, `firstmotion_columns=event,start,label,up,down,frac`,
+$f$, nan where no pick has a first motion), n2 = events,
+`firstmotion_columns=event,start,label,up,down,frac`,
 with `record_epoch1` carried when the inputs bind it, so the absolute
 start of an event is `record_epoch1` plus its start. `polout=`: double,
 n1 = 4 (the event, the station, the first motion: 1, $-1$ or 0 for
-none, and the magnitude of the sample that decided it over $\sigma$),
+none, and the magnitude of the sample that decided it over $\sigma$,
+0 for none),
 n2 = P picks, `firstmotion_polcolumns=event,station,motion,ratio`. A
 station whose first motion is downward on every blast is a reversed
 channel or a wrong `up=`, and `polout=` is where it shows.
