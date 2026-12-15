@@ -1,6 +1,6 @@
 # miniSEED data records, read only: spec, v1
 
-Updated 2026-12-14 00:04 MST
+Updated 2026-12-14 15:26 MST
 
 **Status: proposed 2026-12-13 (issue #452, route (a) as the maintainer
 ruled it on 2026-12-13), not yet accepted.** Written from the published
@@ -18,6 +18,25 @@ real files (Steim-1 and Steim-2 strong-motion day files of the HV
 network, a SmartSolo float32 day file) to the same samples as
 `gabbro.io.mseed`. ObsPy is not a dependency and makes no committed
 fixture: `tests/io/test_mseed.py` writes its own files from this page.
+
+**Changed 2026-12-14 15:26 MST (issue #452, ruled by the maintainer
+2026-12-14): `fill=`.** Until now a gap in a channel was refused by
+`gbconvert` in one sentence naming its size and time, and `read`
+returned the pieces apart. `gbconvert from=mseed fill=V` (and
+`read(path, fill=V)`) joins across a gap instead, its samples set to
+V, and lists the gaps in the header (sect. 3, sect. 4). Without
+`fill=` nothing is joined or written that was not before; the gap's
+refusal names `fill=` in a parenthesis. An overlap is refused either
+way.
+
+**Changed 2026-12-14 15:23 MST (issue #452, ruled by the maintainer
+2026-12-14): the refusal of a drift past one sample says what to do.**
+The sentence, which names the channel, the first record more than one
+sample off and its drift in samples, now ends by saying to cut the
+file at that record and convert the parts apart (`channel=` converts
+the channel apart from the others), or to read the series from python
+with `gabbro.io.mseed.read`. What is written and what is refused do
+not change: a drift up to one sample is written with the line.
 
 **Changed 2026-12-13 23:52 MST (issue #452, decided on the
 maintainer's rules 2026-12-13): a drift past one sample is refused.**
@@ -131,6 +150,16 @@ half a sample of where the one before ends: start plus count times
 interval. A record that starts later begins a new series after a gap,
 one that starts earlier a new series after an overlap; nothing is
 joined across either, and no sample is dropped, filled or moved.
+With `fill` (`read(path, fill=V)`, `gbconvert ... fill=V`) a gap is
+joined instead: the samples from the end of the record before to the
+start of the record after, rounded to the nearest whole number of
+samples (at least one, since a gap is more than half a sample), are
+set to V, and `Trace.gaps` lists each as (first sample, count). The
+records after a gap stay on the grid of the first sample, so its
+rounding counts toward the drift below. An overlap is never filled.
+Integers stay integers when V is a whole number their type holds,
+float32 stays float32 when it holds V, and otherwise the samples
+become float64 (`nan` among them).
 `read` returns every series, by channel and then by time, each with
 its first sample time, interval, samples and notes. A channel whose
 rate changes from one record to the next, by more than the tolerance
@@ -170,17 +199,26 @@ when there is none).
   (Steim too), `native_float` or `native_double`; channels or records
   of more than one type become the type numpy promotes them to, which
   holds each exactly (int32 with float32 is float64).
+- **The gaps filled**, with `fill=` and only when one was: `mseed_fill`
+  the value and `mseed_gaps` a comma list with an entry
+  `first+count@NET.STA.LOC.CHA` for each gap filled, `first` the
+  index on axis 1 of its first filled sample, from 0, and `count` the
+  samples filled; `200+50@XX.N01.00.HHZ` is samples 200 to 249 of
+  that channel. A line on stderr counts the gaps and samples filled
+  for each channel.
 
 It refuses, each in one sentence that names what it found:
 
 - a channel read as more than one series: the first gap or overlap,
   its size in seconds and samples from the end of the last record
   before it, its time, and how many more there are; the pieces are for
-  `gabbro.io.mseed.read`, from python;
+  `gabbro.io.mseed.read`, from python, and `fill=` joins across a gap
+  (with `fill=` only an overlap is refused here);
 - a channel whose record times stray more than one sample from the
   grid of its first sample (sect. 3): the first record that far off,
   by byte offset and start time, and its offset in seconds and
-  samples;
+  samples, and to cut the file at that record or read the series from
+  python;
 - channels that differ in interval, first sample time or sample
   count, naming the first that differs; `channel=` picks the channels
   to convert, a comma list of ids that may hold `*` and `?`;
@@ -210,14 +248,18 @@ in time order, a rate change refused, a drift of 0.8 and of exactly
 one sample written with the line, and one of 5.8 samples refused,
 naming the seventh record, the first more than one sample off (1.2
 samples)); three channels on axis 2 with `epoch1` and `mseed_ids`,
-`channel=`, and a span refused; version 3 in every encoding, with a
-period, an empty location and a file of both versions joined; each
-refusal of sect. 4; and the cases of the review of 2026-12-13: one
-rate stated two ways (a period and a rate, blockette 100 beside the
-factor and multiplier, a wandering actual rate), two rates told apart,
-a positive leap second joined with its note and its flag cleared
-refused, a record cut inside its first blockette, and a text channel
-beside the data.
+`channel=`, and a span refused; `fill=` across one gap (int32 kept,
+`mseed_gaps` and `mseed_fill`) and across two (`nan`, so float64, and
+from `read` with -1, int32 kept), a gap of 50.3 samples filled with
+50, an overlap still refused with `fill=`, a `fill=` that is no number
+refused, and a filled channel beside a whole one; version 3 in every
+encoding, with a period, an empty location and a file of both versions
+joined; each refusal of sect. 4; and the cases of the review of
+2026-12-13: one rate stated two ways (a period and a rate, blockette
+100 beside the factor and multiplier, a wandering actual rate), two
+rates told apart, a positive leap second joined with its note and its
+flag cleared refused, a record cut inside its first blockette, and a
+text channel beside the data.
 
 A day of 500 samples per second (43.2 million samples) of Steim-2 in
 512-byte records reads in about 1.5 s on the Mac, and `gbconvert`

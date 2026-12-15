@@ -535,12 +535,37 @@ gbconvert from=mseed to=rsf gap.mseed gap.rsf
 
 <!-- expect -->
 ```text
-convert: gap.mseed: XX.N01.00.HHZ is not one continuous series: a gap of 1 s (100 samples) before the record that starts at 2026-12-03T18:00:02.000000000Z; records are joined only where each starts within half a sample of the end of the one before, and gabbro.io.mseed.read returns the pieces
+convert: gap.mseed: XX.N01.00.HHZ is not one continuous series: a gap of 1 s (100 samples) before the record that starts at 2026-12-03T18:00:02.000000000Z; records are joined only where each starts within half a sample of the end of the one before (fill= writes a value into the samples of a gap), and gabbro.io.mseed.read returns the pieces
+```
+
+`fill=` joins across a gap instead: the samples of the gap, counted
+from the end of the record before to the nearest sample, take the
+value it names, so the channel comes out as one regular trace. The
+header lists the gaps in `mseed_gaps`, each as its first sample on
+axis 1, the count, and the channel (`100+100@XX.N01.00.HHZ` is
+samples 100 to 199), and `mseed_fill` gives the value, so the filled
+samples can be told apart. A value integers do not hold, such as
+`nan`, makes the samples float64. An overlap is refused with or
+without `fill=`.
+
+<!-- run -->
+```sh
+gbconvert from=mseed to=rsf gap.mseed filled.rsf fill=0 pack=y
+gbin filled.rsf
+```
+
+<!-- expect -->
+```text
+convert: gap.mseed: 1 gap of XX.N01.00.HHZ, 100 samples, filled with 0 as fill= asks; mseed_gaps lists them
+    n1=300         d1=0.01        o1=0          label1="Time" unit1="s"
+    mseed_fill=0
+    mseed_gaps="100+100@XX.N01.00.HHZ"
 ```
 
 An overlap is refused the same way. From python, `gabbro.io.mseed`
 returns each continuous piece as its own series, and what to do
-with a gap is then ours to say:
+with a gap is then ours to say (`mseed.read('gap.mseed', fill=0)`
+joins it as `fill=` does, with the gaps in `tr.gaps`):
 
 <!-- run -->
 ```python

@@ -398,7 +398,10 @@ def joins(tmp):
           'at byte 3072 that starts at 2026-12-03T18:00:00.122400000Z; '
           'written on that grid, which epoch1 and d1 state, its samples '
           'would be off their times by more than a sample, so the '
-          'conversion is refused\n' and not (tmp / 'drift.rsf').exists(),
+          'conversion is refused: cut the file at that record and convert '
+          'the parts apart (channel= converts this channel apart from the '
+          'others), or read the series from python with '
+          'gabbro.io.mseed.read\n' and not (tmp / 'drift.rsf').exists(),
           f'drift refusal: rc={rc} {err!r}')
     for nrec, line in ((5, 'by up to 0.0016 s (0.8 samples)'),
                        (6, 'by up to 0.002 s')):
@@ -552,6 +555,110 @@ def channels(tmp):
           f'span refusal: {err!r}')
 
 
+def fills(tmp):
+    '''fill= writes its value into the samples of a gap, so a channel
+    with one gap or with two comes out as one trace, the gaps listed in
+    mseed_gaps; an overlap is still refused, and without fill= a gap is
+    refused as before.'''
+    x   = series(600, 8)
+    sec = datetime.timedelta(seconds=1)
+    ## 200 samples (0.4 s) a record at 500 per second: the second record
+    ## 0.1 s late (50 samples), the third 0.05 s after that (25 samples)
+    a = rec2(x[:200], enc=11)
+    b = rec2(x[200:400], t=T0 + 0.5 * sec, enc=11, prev=int(x[199]),
+             seq=2)
+    c = rec2(x[400:], t=T0 + 0.95 * sec, enc=11, prev=int(x[399]), seq=3)
+
+    f = tmp / 'fill1.mseed'
+    f.write_bytes(a + b)
+    got = mseed.read(f, fill=0.0)
+    check(len(got) == 1 and got[0].gaps == [(200, 50)]
+          and got[0].data.dtype == np.int32 and got[0].stray is None,
+          f'fill one: {[(g.gaps, g.data.dtype) for g in got]}')
+    check(len(mseed.read(f)) == 2, 'fill one: unset still splits')
+    out = tmp / 'fill1.rsf'
+    rc, err = run('from=mseed', 'to=rsf', str(f), str(out), 'fill=0',
+                  'pack=y')
+    check(rc == 0 and err == f'convert: {f}: 1 gap of XX.N01.00.HHZ, 50 '
+          'samples, filled with 0 as fill= asks; mseed_gaps lists them\n',
+          f'fill one: rc={rc} {err!r}')
+    g = rsf.open(out)
+    y = np.asarray(g)[0]
+    check(g.rsf_shape[:2] == (450, 1) and g.data_format == 'native_int'
+          and np.array_equal(y[:200], x[:200]) and not y[200:250].any()
+          and np.array_equal(y[250:], x[200:400]),
+          f'fill one: {g.rsf_shape} {g.data_format}')
+    check(g.header.get('mseed_gaps') == '200+50@XX.N01.00.HHZ'
+          and str(g.header.get('mseed_fill')) in ('0', '0.0')
+          and g.header.get('epoch1') == '2026-12-03T18:00:00.000000000Z',
+          f'fill one: keys {g.header.get("mseed_gaps")} '
+          f'{g.header.get("mseed_fill")}')
+
+    ## two gaps and a value integers do not hold: float64, nan between
+    f = tmp / 'fill2.mseed'
+    f.write_bytes(a + c + b)
+    out = tmp / 'fill2.rsf'
+    rc, err = run('from=mseed', 'to=rsf', str(f), str(out), 'fill=nan',
+                  'pack=y')
+    check(rc == 0 and '2 gaps of XX.N01.00.HHZ, 75 samples in all, '
+          'filled with nan' in err, f'fill two: rc={rc} {err!r}')
+    g = rsf.open(out)
+    y = np.asarray(g)[0]
+    hole = np.zeros(675, bool)
+    hole[200:250] = hole[450:475] = True
+    check(g.rsf_shape[:2] == (675, 1) and g.data_format == 'native_double'
+          and np.array_equal(np.isnan(y), hole)
+          and np.array_equal(y[~hole], x.astype(np.float64)),
+          f'fill two: {g.rsf_shape} {g.data_format}')
+    check(g.header.get('mseed_gaps') ==
+          '200+50@XX.N01.00.HHZ,450+25@XX.N01.00.HHZ',
+          f'fill two: mseed_gaps {g.header.get("mseed_gaps")}')
+    got = mseed.read(f, fill=-1.0)
+    check(len(got) == 1 and got[0].gaps == [(200, 50), (450, 25)]
+          and got[0].data.dtype == np.int32
+          and (got[0].data[hole] == -1).all(),
+          f'fill two, read: {[(g.gaps, g.data.dtype) for g in got]}')
+
+    ## a gap of 50.3 samples fills 50, the record after it 0.3 sample
+    ## late on the grid, within half a sample: no line
+    f = tmp / 'fill3.mseed'
+    f.write_bytes(a + rec2(x[200:400], t=T0 + 0.5006 * sec, enc=11,
+                           prev=int(x[199]), seq=2))
+    rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'fill3.rsf'),
+                  'fill=0')
+    check(rc == 0 and '50 samples, filled' in err and 'stray' not in err
+          and rsf.open(tmp / 'fill3.rsf').rsf_shape[0] == 450,
+          f'fill of 50.3 samples: rc={rc} {err!r}')
+
+    ## an overlap is never filled; a fill= that is no number is refused
+    f = tmp / 'fill4.mseed'
+    f.write_bytes(a + rec2(x[200:400], t=T0 + 0.3 * sec, enc=11,
+                           prev=int(x[199]), seq=2) + c)
+    rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'fill4.rsf'),
+                  'fill=0')
+    check(rc == 1 and 'is not one continuous series: an overlap of 0.1 s '
+          '(50 samples)' in err and 'with fill=, across a gap, never an '
+          'overlap' in err and not (tmp / 'fill4.rsf').exists(),
+          f'fill overlap: rc={rc} {err!r}')
+    rc, err = run('from=mseed', 'to=rsf', str(tmp / 'fill1.mseed'),
+                  str(tmp / 'fill5.rsf'), 'fill=zero')
+    check(rc == 1 and err == "convert: fill= takes a number (nan too), "
+          "the value written into the samples of a gap, not 'zero'\n",
+          f'fill=zero: rc={rc} {err!r}')
+
+    ## a filled channel beside a whole one: one length, axis 2 as ever
+    f = tmp / 'fill6.mseed'
+    f.write_bytes(a + b + split(x[:450] + 1, 150, enc=11,
+                                sid='XX.N01.00.HHN'))
+    rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'fill6.rsf'),
+                  'fill=0', 'pack=y')
+    g = rsf.open(tmp / 'fill6.rsf') if rc == 0 else None
+    check(rc == 0 and g.rsf_shape[:2] == (450, 2)
+          and g.header.get('mseed_gaps') == '200+50@XX.N01.00.HHZ'
+          and np.array_equal(np.asarray(g)[0], x[:450] + 1),
+          f'fill beside a whole channel: rc={rc} {err!r}')
+
+
 def version3(tmp):
     '''version 3: the encodings, the source identifier, a period, and
     nanosecond times; a file of both versions joins.'''
@@ -642,6 +749,7 @@ def main():
         joins(tmp)
         review(tmp)
         channels(tmp)
+        fills(tmp)
         version3(tmp)
         refusals(tmp)
     print(f'mseed: {CHECKS} checks, {FAILED} failed')
