@@ -680,7 +680,6 @@ doc    = "grid slope in samples per trace, the input's exact shape and axes; or 
 name = "dip"
 type = "string"
 file = "in"
-file = "in"
 default = "none"
 doc  = "a dip file: grid slope per sample, the input's exact shape and axes"
 ```
@@ -693,13 +692,6 @@ against the first input before reading it:
         df = gb_open_read(gbcli_str(&a, "dip", NULL), &e);
         if (df == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
 ```
-
-With `file = "in"` no call can name the dip file as its output and
-empty it while `pwd` reads it: the command line refuses the call as
-it does one whose output is its positional input. A python-backed
-tool gets the same from the table `scripts/codegen.py` writes for it
-(`python/gabbro/fileparams.py`), once its `main` hands
-`cliargs.parse_args` its name with `tool=`.
 
 With `file = "in"` no call can name the dip file as its output and
 empty it while `pwd` reads it: the command line refuses the call as
