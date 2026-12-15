@@ -1,14 +1,15 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-14 22:55 MST
+Updated 2026-12-14 23:40 MST
 
-Status: proposed 2026-12-14 22:12 MST, nothing built. The maintainer
-ruled on 2026-12-14 (issue #403) that the picker does not label a
-blast as one: that is a step of its own, after the events and their
-picks, checked on the Lalor Lake records, and to be built as soon as
-those records are in hand ("if we have Lalor available then lets do it
-now"). They are. Every choice this spec makes is listed in sect. 7 for
-the maintainer's ruling.
+Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
+maintainer the same evening, between about 23:05 and 23:40 MST (sect.
+7). Nothing is built yet. The maintainer ruled on 2026-12-14 (issue
+#403) that the picker does not label a blast as one: that is a step of
+its own, after the events and their picks, checked on the Lalor Lake
+records, and to be built as soon as those records are in hand ("if we
+have Lalor available then lets do it now"). They are. The spec is
+accepted once the Lalor check has set the defaults of sect. 3 (D3).
 
 ## 1. What a label is
 
@@ -72,7 +73,7 @@ rest out (sect. 6).
 
 ## 3. Interface
 
-One tool, named in sect. 7 D1 (here `firstmotion`):
+One tool, `firstmotion` (D1):
 
 ```
 gbstalta ... trigout=trig.rsf band.rsf events.rsf
@@ -91,12 +92,29 @@ and `record_mseed_ids` are held to the record as `pickphase` holds
 `trig=`.
 
 **Parameters.** `before=` (0.5 s), `after=` (0.05 s), `snr=` (3),
-`nmin=` (8), `frac=` (0.9), `up=` (1). The defaults are placeholders
-until the Lalor check of sect. 5 sets them (sect. 7 D3). `up=1` reads
-a positive sample as upward motion, the seismological habit; `up=-1`
-is for records kept under the SEG standard, under which an upward
-motion of a geophone is written as a negative number (Thigpen et al.,
-1975). One line on stderr says which sense was assumed.
+`nmin=` (8), `frac=` (0.9): placeholders until the Lalor check of
+sect. 5 sets them (D3). `up=` has no default and must be given (D4):
+`up=1` reads a positive sample as upward ground motion, `up=-1` as
+downward.
+
+**Which sign is up.** Recording systems differ in the sign they give
+an upward motion, and a wrong `up=` turns every blast into one that is
+not, with $f$ near 0, so the tool asks rather than assumes. There are
+three ways to tell, and the manual of `firstmotion` carries them under
+this same title:
+
+- The record's metadata. For FDSN data, the dip of the vertical
+  channel in its StationXML: $-90$ degrees means a positive sample is
+  upward (`up=1`), $+90$ downward (`up=-1`). For SAC, the header's
+  `cmpinc`: 0 means upward (`up=1`), 180 downward (`up=-1`).
+- The recording system's convention. Exploration recorders follow the
+  SEG standard, under which an upward motion of a geophone is written
+  as a negative number (Thigpen et al., 1975), so `up=-1`, unless a
+  conversion or a processing step has changed the sign since.
+- An event whose first motion is known: a blast, a shot of an active
+  survey, or a teleseism from an earthquake of known mechanism. Run
+  with `up=1`; if `polout=` gives its first motions downward at most
+  of the stations where they should be upward, the sense is `up=-1`.
 
 **Output.** The labels, double, n1 = 6 (the event, its start on axis
 1, the label: 1 a blast, 0 not a blast, $-1$ unknown, $n_u$, $n_d$,
@@ -109,12 +127,25 @@ n2 = P picks, `firstmotion_polcolumns=event,station,motion,ratio`. A
 station whose first motion is downward on every blast is a reversed
 channel or a wrong `up=`, and `polout=` is where it shows.
 
-**Refusals**, in one line each: axis 1 not in seconds; a `picks=` or
-`events=` not of its layout, or naming an event or station the record
-does not hold, the row named; `before=` or `after=` not positive and
-finite, or `after=` shorter than one sample; `snr=` not positive and
-finite; `nmin=` below 1; `frac=` not in (0.5, 1]; `up=` other than 1
-or $-1$; and the key disagreements `pickphase` refuses.
+**Refusals**, in one line each. Each says what was wrong and, where
+the user is to choose a value, what each choice means and where the
+manual says how to choose (D4). A run with no `up=`, or with one other
+than 1 or $-1$, is refused with this line, word for word:
+
+```
+firstmotion: up= must be given: up=1 when a positive sample is
+upward ground motion, up=-1 when it is downward; "Which sign is up"
+in the manual says how to tell from StationXML, SAC, the SEG
+standard or an event of known first motion
+```
+
+(one line on stderr; it is broken here only to fit the page). The
+others: axis 1 not in seconds; a `picks=` or `events=` not of its
+layout, or naming an event or station the record does not hold, the
+row named; `before=` or `after=` not positive and finite, or `after=`
+shorter than one sample; `snr=` not positive and finite; `nmin=` below
+1; `frac=` not in (0.5, 1]; and the key disagreements `pickphase`
+refuses.
 
 ## 4. Verification on synthetics
 
@@ -130,6 +161,8 @@ or $-1$; and the key disagreements `pickphase` refuses.
   at the default `frac=`, and that station downward in `polout=`.
 - **S5, the sense.** S1 with every trace negated and `up=-1`: the same
   labels as S1.
+- **S6, the refusal.** A run without `up=` is refused with the line of
+  sect. 3, word for word, and so is one with `up=2`.
 
 ## 5. Verification on records
 
@@ -142,9 +175,12 @@ or $-1$; and the key disagreements `pickphase` refuses.
   the check does not test the tool against itself: the hour (the mine
   fired at least twice a day; Girard and Shragge, 2020b), the place at
   the mine's workings, and the likeness of one blast's record to
-  another's. First the sense of every recorder, from a hand-picked
-  blast beyond doubt, so that `up=` and any reversed channel are
-  known. Then the measures that count: the share of the blasts
+  another's. A session proposes the labels from that evidence, and the
+  maintainer reviews a sample of each kind and every event where the
+  three disagree, before they count (D6). First the sense of every
+  recorder, from a hand-picked blast beyond doubt, so that `up=` and
+  any reversed channel are known. Then the measures that count:
+  the share of the blasts
   labelled blasts, the share of the events that are not blasts
   labelled blasts, and the share left unknown. The defaults of sect. 3
   are set from this check.
@@ -172,31 +208,45 @@ written into this section when it is run.
 - Focal mechanisms beyond the count of up and down: `polout=` holds
   what a mechanism needs, for a later tool.
 
-## 7. Decisions for the maintainer
+## 7. Decisions, ruled by the maintainer 2026-12-14
 
-- **D1, the tool.** A tool of its own, named for what it measures
-  (`firstmotion`), as #403's ruling makes the blast a step of its own;
-  or an output of `pickphase` (`labelout=`). Recommended: its own
-  tool, since the first motions serve focal mechanisms too.
-- **D2, the evidence of v1.** The first motions of P alone.
-  Recommended, by the rules: one measure that a reader can check
-  station by station, no new dependency, and a label that says why.
-- **D3, the defaults.** `before=`, `after=`, `snr=`, `nmin=` and
-  `frac=` above are placeholders, set from the Lalor check before this
-  spec is accepted.
-- **D4, the sense.** `up=1` by default with a line on stderr, as
-  above; or no default, so that every run says its sense. Recommended:
-  the default with the line, since a wrong sense shows at once as
-  every blast labelled not a blast with $f$ near 0.
-- **D5, the hour.** Written as the start only, not used for the label.
+Put to the maintainer one at a time, each with its options and a
+recommendation, between about 23:05 and 23:40 MST.
+
+- **D1, the tool.** Ruled: a tool of its own, named `firstmotion`
+  (the maintainer's words, "A" and "firstmotion"), rather than an
+  output of `pickphase`, since #403's ruling makes the blast a step of
+  its own and the first motions serve focal mechanisms too.
+- **D2, the evidence of v1.** Ruled: the first motions of P alone
+  ("A"): one measure a reader can check station by station, no new
+  dependency, and a label that says why. A spectral measure comes in a
+  later version only if the Lalor check leaves many events unknown.
+- **D3, the defaults.** Ruled: placeholders until the Lalor check sets
+  them, before this spec is accepted ("A"). `frac=` where the blasts'
+  fraction of upward first motions parts from that of the other
+  events, `snr=` where wrong first motions on the blasts become rare,
+  `nmin=` where the fraction is steady, and `before=` and `after=` from
+  the same runs. The WA DNR events test the values without changing
+  them.
+- **D4, the sense.** Ruled: no default ("B"), since a wrong sense gives
+  a wrong output; a run without `up=` is refused. And the maintainer:
+  "we need clear information so when a user gets a refusal they know
+  where to look and what to learn and how". Hence the refusal line of
+  sect. 3, word for word, the section "Which sign is up" it points to,
+  and check S6.
+- **D5, the hour.** Ruled: written as the start only, never used for
+  the label ("A").
 - **D6, the Lalor check's ground truth, and the records' use.** There
-  are no blasting records, so the check rests on hand picks made on
-  evidence other than the first motions, as sect. 5 says. The records
-  were provided by Saeid Cheraghi and Gilles Bellefleur of the
-  Geological Survey of Canada, and any use of them here thanks them.
-  Whether cuts of them may go in the repository as test files: which
-  we haven't clarified yet; the maintainer is asking, and until then
-  the synthetics of sect. 4 are the tests.
+  are no blasting records (the maintainer). Ruled ("A"): a session
+  proposes the labels from evidence other than the first motions (the
+  hour, the place at the mine's workings, the likeness of records), and
+  the maintainer reviews a sample of each kind and every event where
+  the three disagree, before they count. The records were provided by
+  Saeid Cheraghi and Gilles Bellefleur of the Geological Survey of
+  Canada, and any use of them here thanks them. Whether cuts of them
+  may go in the repository as test files: which we haven't clarified
+  yet; the maintainer is asking, and until then the synthetics of sect.
+  4 are the tests.
 
 ## 8. Papers
 
