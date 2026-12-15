@@ -6,7 +6,7 @@
 **Supersedes:** ADR 0004 (flow engine architecture)
 **Related:** `docs/design/flow-engine-tradeoff.md`, `PLAN.md` sect. 6
 
-Updated 2026-12-06 00:26 MST
+Updated 2026-12-14 15:31 MST
 
 ## Context
 
@@ -471,3 +471,72 @@ the case.
 The fix is on branch `flow-action-identity`, and the ruling on
 whether to keep the bespoke core is the maintainer's to make again.
 Issue #333 joined this entry, first written for #338, 2026-12-06 00:26 MST.
+
+## Reopened 2026-12-14 15:31 MST: a class body and a module taken whole (issue #424)
+
+Under the rule above, the case the last entry recorded as "Seen and
+not fixed here", filed as issue #424, reopens this ADR: a session
+that drives a flow through `gabbro.flow`, edits a class attribute of
+the action's class or a module-level value of a module the walk takes
+whole (one the action reads through `getattr`), and does not load the
+file again, ran the old value, and its output was recorded under the
+new text's key, which `gb` computes too, so `gb plan` and `gb run`
+called it up to date (the issue's script is `action_class_body.sh`).
+Python runs a class body and a module's top level once, when the
+module loads, and keeps no code object of them, so the comparison of
+the last entry had nothing to hold their text against. Key policy
+again, in what identifies the code a task runs, and no DAG or
+scheduling defect.
+
+**Ruled 2026-12-14, Aaron Girard (issue #424), course 1, "key what
+runs", for 0.2.0.**
+
+The fix (`_values_of` and `_fold_values` in
+`python/gabbro/flow/graph.py`): beside the text of each class the
+walk follows, and of each module it takes whole, it folds the values
+that text left, as they are in the process taking the key, by
+`keys.canonical`, as it always folded a module constant an action
+names. For a class these are its attributes that are not code; for a
+module, its values that are neither code nor modules. Left out: a
+dunder name (python's own, `__module__`, `__doc__`, `__file__`,
+`__builtins__`, or a protocol hook), abc's registry `_abc_impl`, and
+a descriptor (a property, a slot), which is code of its class. A
+session that holds an old value then takes a key of its own, the new
+text with the old value, which `gb` never computes, so the session's
+record is true of what ran and `gb` rebuilds. This moves the key of
+every task whose action reaches a class or a module taken whole, so
+`ENGINE_VERSION` goes from 3 to 4, and every record made before
+misses once.
+
+A value the encoder cannot fold (a lock, a random generator whose
+repr carries its address) is not refused there: the code does not
+name it, so a refusal would stop flows that ran before, and nothing
+can tell a session's old value from the text's. The engine is unsure,
+so the task runs at every run and is not recorded, as code that is
+not its text is (#338), and the plan names the value: `the action
+reaches a value that cannot be folded into its key: <file>
+(<class or module>.<name>, a <type>)`. A value named by the code is
+refused at plan time as before.
+
+The adversarial scenarios: **a45**, a class attribute edited in a
+session that keeps the instance it loaded; **a46**, a module-level
+value read through `getattr`, edited in a session that keeps the
+module; in both the session's key must first be the one another
+process takes for the same text, then, after the edit, its own, and
+the flow loaded as `gb` loads it must rebuild and leave the new
+value's output; **a47**, a class attribute the key cannot fold: the
+task runs at every plan, with no record and no sidecar, and the plan
+names the value; and **a48**, the other side: what python and the
+standard library leave in a class's namespace and a module's (abc,
+enum, dataclass, NamedTuple, protocol, property, slots) is keyed
+alike in every process, and the task is recorded. a45, a46 and a47
+are CRITICAL against the engine as it stood, a48 passes it, and all
+four fail against `mutant-never`. The issue's script exits 0.
+
+What it costs: one encoding of each such value per key a plan takes,
+memoized per action as before. And a value that differs from process
+to process (a time read at import, say) moves the key at every run,
+so its task reruns, which is the safe side.
+
+The fix is on branch `engine-values-424`, and the ruling on whether to
+keep the bespoke core is the maintainer's to make again.

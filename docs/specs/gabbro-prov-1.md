@@ -1,6 +1,6 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
-Updated 2026-12-04 17:46 MST
+Updated 2026-12-14 15:29 MST
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
@@ -118,3 +118,10 @@ phase 4 fields are not compared.
   prefix, as `py-` and `+py-` were added; a tool that reports no
   `build_hash` keeps the binary's digest. `engine_version` moved to
   `3`, so a record made under `2` misses cleanly.
+- The code identity of a task backed by a python callable (`tool_hash`
+  `py-...`) folds, since 2026-12-14, the values of a class body
+  outside its methods and of a module taken whole as they are in the
+  process taking the key, beside their text (issue #424), so a
+  session that holds a value older than its file keys what it ran.
+  The key keeps its type and its meaning; `engine_version` moved to
+  `4`, so a record made under `3` misses cleanly.

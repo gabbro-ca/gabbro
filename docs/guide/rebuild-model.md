@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-13 23:43 MST
+Updated 2026-12-14 15:29 MST
 
 This page explains when the flow engine runs a task, what it compares
 to decide, and what `gb why` says for each reason, with real output
@@ -68,7 +68,9 @@ $$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{par
   is keyed and recorded by a digest of its value.
 - **Engine version**: a number raised only when the meaning of the
   key changes; every record made under another version misses, and
-  `gb why` says `engine_version changed`.
+  `gb why` says `engine_version changed`. It is 4 since 2026-12-14,
+  when the values of a class body and of a module taken whole joined
+  an action's identity (issue #424).
 - **Output**: the path the task writes, so two tasks with the same
   computation and different outputs are two keys and two records.
 
@@ -644,6 +646,90 @@ every run: pytest rewrites the `assert` statements of a test module,
 so an action with an `assert` in it is better kept in a module beside
 the test.
 
+A class body outside its methods (a class attribute) and the top
+level of a module taken whole (one an action reads through `getattr`)
+leave no code to hold against their text: python ran them once, when
+the module loaded. Their values are keyed instead, as they are in the
+process taking the key, beside the text, as a module constant the
+action names always was (issue #424). A session that edits such a
+statement and does not load the file again keeps the old value, and
+its key then holds the new text with the old value, which `gb`, whose
+process reads both new, never takes: the session's record is true of
+what ran, and `gb` rebuilds. Here a class attribute is edited and the
+session keeps the instance it loaded:
+
+<!-- file: cls.py -->
+```python
+class Writer:
+    TAG = 'first'
+
+    def __call__(self, inputs, output, params):
+        open(output, 'w').write(self.TAG)
+
+
+action = Writer()
+```
+
+<!-- file: values.py -->
+```python
+from gabbro.flow import Task
+from cls import action
+
+
+def build(f):
+    f.add(Task(name='t', tool='py', inputs=[], output='v.txt', action=action))
+```
+
+<!-- run -->
+```python
+from pathlib import Path
+from gabbro.flow import Flow, Task
+import cls
+
+
+def session():
+    f = Flow(workdir='.values')
+    f.add(Task(name='t', tool='py', inputs=[], output='v.txt',
+               action=cls.action))
+    return f
+
+
+print(session().run(), open('v.txt').read())
+text = Path('cls.py').read_text()
+Path('cls.py').write_text(text.replace("'first'", "'second'"))
+f = session()
+print(f.why('t').splitlines()[1].strip())
+print(f.run(), open('v.txt').read(), sorted(f.stale()))
+```
+
+<!-- expect -->
+```text
+1 first
+the action's code changed: cls.py (Writer)
+1 first []
+```
+
+<!-- run -->
+```sh
+gb plan -f values.py --workdir .values
+```
+
+<!-- expect -->
+```text
+run   t  the action's code changed: cls.py (Writer)
+1 of 1 task(s) would run
+```
+
+A value the key cannot fold (a lock, a random generator whose repr
+carries its address) is not refused there, since the code does not
+name it: the engine cannot tell a session's old value from the
+text's, so it is unsure, and the task runs at every run with nothing
+recorded for it. The plan names the value: `the action reaches a
+value that cannot be folded into its key: steps.py (Writer.lock, a
+_thread.lock)`. A dunder name (`__doc__`, `__slots__`), what abc
+keeps in a class, a property and any other descriptor are left out:
+python makes them, or they are code of their class.
+
 An action is held to what a tool is held to. One that raises stops
 the run with one line naming the task and the exception, and the
 engine removes what it left at `output`. One that returns without
@@ -899,6 +985,12 @@ not. Each of these is a way to get a stale result without knowing it:
   and does not load the file again records the old value's output
   under the new text's key (issue #338). `gb plan` and `gb run` start
   a process each and are not affected.
+  *Fixed 2026-12-14 15:29 MST (issue #424, course 1, ruled by the
+  maintainer 2026-12-14): the values of a class body and of a module
+  taken whole are keyed as they are, beside their text, so such a
+  session takes a key of its own and `gb` rebuilds (Tasks backed by
+  python callables, above). `ENGINE_VERSION` went from 3 to 4, so
+  every record made before misses once.*
 - **The libraries a tool loads when it runs.** A tool's build hash
   covers what it is compiled from, not the C library, the maths
   library or the OpenMP runtime the system gives it at run time.

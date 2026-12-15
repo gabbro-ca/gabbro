@@ -82,7 +82,7 @@ import threading
 import time
 from pathlib import Path
 
-from .graph import UNSURE_REASON, ActionError
+from .graph import ActionError, unsure_reason
 from .proc import ProcError, ProcExecutor
 
 ## the worker and the step are this interpreter run on -m, which puts
@@ -901,8 +901,8 @@ def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
         doubt = flow._unsure.get(task.name)
         if doubt:
             flow._leave_unrecorded(task)
-            print(f'task {task.name}: '
-                  + UNSURE_REASON % ', '.join(doubt), file=sys.stderr)
+            print(f'task {task.name}: ' + unsure_reason(doubt),
+                  file=sys.stderr)
             return
         ## the digest taken as the output was written (ADR 0019),
         ## else a read of the file; the driver re-verifies either
