@@ -625,7 +625,7 @@ def fills(tmp):
     f.write_bytes(a + rec2(x[200:400], t=T0 + 0.5006 * sec, enc=11,
                            prev=int(x[199]), seq=2))
     rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'fill3.rsf'),
-                  'fill=0')
+                  'fill=0', 'pack=y')
     check(rc == 0 and '50 samples, filled' in err and 'stray' not in err
           and rsf.open(tmp / 'fill3.rsf').rsf_shape[0] == 450,
           f'fill of 50.3 samples: rc={rc} {err!r}')
