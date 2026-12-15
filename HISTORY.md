@@ -141,6 +141,11 @@ Newest entries appear at the top of each section.
 - `4adaab65` (2026-12-14) docs: the guide to writing a tool quotes pwd's dip= parameter and says what file = "in" does once, and the data model prints its gb orphans --remove passage once (part of #489)
 - `7ff75d92` (2026-12-14) mseed, convert: fill= writes a value into the samples of a gap, so a gappy channel comes out as one regular trace, the gaps listed in mseed_gaps (issue #452)
 - `7893652e` (2026-12-14) mseed, convert: the refusal of a drift past one sample says what to do, cut the file at that record or read the series from python (issue #452)
+- `5b952b94` (2026-12-14) nmo: one line on stderr counts the input times of the folded corner it writes twice when a velocity rises from zero time, in the form of the band line (part of #489)
+- `7f5628b5` (2026-12-14) pwsmooth: a constant p= plans its moves once for the run and applies them to four traces at once, the output the same to the bit (part of #489)
+- `d7398376` (2026-12-14) stalta, convert: one trace, one trigger and a drift of one sample read in the singular (part of #489)
+- `3a358d52` (2026-12-14) hypoloc: the summary line counts the events held on the face of a column with no ground, in ddreloc's words (part of #489)
+- `53275c89` (2026-12-14) zerocross: recs= is read in its own type, float or double, and a double table is no longer refused (part of #489)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
 - `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)

@@ -178,6 +178,125 @@ static double slope_at(const float *sf, const double *sd, double pconst,
          + f         * val(sf, sd, at + k + 1);
 }
 
+/* the move of pw_move for one slope s at every sample, as a constant
+ * p= gives: the rows of the tridiagonal system and their elimination
+ * depend on the slope alone, so they are computed once (pw_plan) and
+ * each trace then pays only its right-hand side and the two sweeps
+ * (pw_apply). the operations are pw_move's, in its order, so the
+ * moved trace is the same to the bit (issue #489). cf takes 3 n1 + 5:
+ * the lower row, the eliminated upper row and the pivots of the
+ * forward sweep, then the whole and the fractional part of s and the
+ * weights b_k of its fraction. */
+static void pw_plan(double s, int n1, double *cf)
+{
+    double *lo  = cf;
+    double *up  = cf + n1;
+    double *piv = cf + 2 * n1;
+    double  nf  = floor(s + 0.5);
+    double  f   = s - nf;
+    double  b[3];
+    int     i;
+
+    pw_coef(f, b, NULL);
+    for (i = 0; i < n1; i++) {
+        int edge = i == 0 || i == n1 - 1;
+
+        lo[i]  = edge ? 0.0 : b[0];
+        piv[i] = edge ? 1.0 : b[1];
+        up[i]  = edge ? 0.0 : b[2];
+    }
+    up[0] /= piv[0];
+    for (i = 1; i < n1; i++) {
+        double p = piv[i] - lo[i] * up[i - 1];
+
+        up[i] /= p;
+        piv[i] = p;
+    }
+    cf[3 * n1]     = nf;
+    cf[3 * n1 + 1] = f;
+    cf[3 * n1 + 2] = b[0];
+    cf[3 * n1 + 3] = b[1];
+    cf[3 * n1 + 4] = b[2];
+}
+
+/* pw_tap of a double trace x, in its arithmetic: gcc reads the float
+ * branch of pw_tap(NULL, x, ...) inlined as an access through NULL */
+static double tap_d(const double *x, int n1, int64_t m)
+{
+    double u, a, b, c;
+
+    if (m >= 0 && m < n1) return x[m];
+    if (m < 0) {
+        u = (double)m;
+        a = x[0];
+        b = x[1];
+        c = x[2];
+    } else {
+        u = (double)((int64_t)n1 - 1 - m);
+        a = x[n1 - 1];
+        b = x[n1 - 2];
+        c = x[n1 - 3];
+    }
+    return 0.5 * (u - 1.0) * (u - 2.0) * a - u * (u - 2.0) * b
+         + 0.5 * u * (u - 1.0) * c;
+}
+
+/* pw_apply on nx (1 to PW_BATCH) traces at once, x[k] moved into
+ * y[k], each with pw_move's operations in its order: the sweeps of a
+ * trace are a chain of dependent divisions, and the chains of several
+ * traces run side by side. rh is work of nx n1. */
+#define PW_BATCH 4
+
+static void pw_apply(const double *cf, const double *const *x,
+                     double *const *y, int nx, int n1, double *rh)
+{
+    const double *lo  = cf;
+    const double *up  = cf + n1;
+    const double *piv = cf + 2 * n1;
+    double        nf  = cf[3 * n1];
+    double        f   = cf[3 * n1 + 1];
+    double        b[3], pr[PW_BATCH];
+    int           i, k;
+
+    b[0] = cf[3 * n1 + 2];
+    b[1] = cf[3 * n1 + 3];
+    b[2] = cf[3 * n1 + 4];
+    for (k = 0; k < nx; k++) {
+        double *r = rh + (size_t)k * (size_t)n1;
+
+        for (i = 0; i < n1; i++) {
+            int64_t c  = (int64_t)i - (int64_t)nf;
+            double  xm = tap_d(x[k], n1, c - 1);
+            double  x0 = tap_d(x[k], n1, c);
+            double  xp = tap_d(x[k], n1, c + 1);
+
+            if (i == 0 || i == n1 - 1) {
+                r[i] = 0.5 * f * (f + 1.0) * xm + (1.0 - f) * (1.0 + f) * x0
+                     + 0.5 * f * (f - 1.0) * xp;
+                continue;
+            }
+            r[i] = b[0] * xp + b[1] * x0 + b[2] * xm;
+        }
+        r[0] /= piv[0];
+    }
+    /* the last value of each chain is carried in pr, not read back */
+    for (k = 0; k < nx; k++) pr[k] = rh[(size_t)k * (size_t)n1];
+    for (i = 1; i < n1; i++)
+        for (k = 0; k < PW_BATCH; k++) {
+            double *r = rh + (size_t)k * (size_t)n1;
+
+            if (k >= nx) break;
+            pr[k] = r[i] = (r[i] - lo[i] * pr[k]) / piv[i];
+        }
+    for (k = 0; k < nx; k++) pr[k] = y[k][n1 - 1] = pr[k];
+    for (i = n1 - 2; i >= 0; i--)
+        for (k = 0; k < PW_BATCH; k++) {
+            if (k >= nx) break;
+            pr[k] = y[k][i] = rh[(size_t)k * (size_t)n1 + (size_t)i]
+                            - up[i] * pr[k];
+        }
+}
+
 int gb_tool_pwsmooth(int argc, char **argv)
 {
     gb_args   a;
@@ -196,9 +315,11 @@ int gb_tool_pwsmooth(int argc, char **argv)
     double   *wsum = NULL;
     double   *mv   = NULL;      /* and the traces moved so far      */
     double   *wk   = NULL;      /* per trace: slopes and the solve  */
+    double   *cf   = NULL;      /* a constant p='s two moves, planned */
+    double   *tb   = NULL;      /* and a batch of its moved traces    */
     gb_axis   ax1, ax2;
     double    pconst;
-    int       have_p, have_dip, rect, n1, n2, i, m, side, dbl;
+    int       have_p, have_dip, rect, n1, n2, i, m, side, dbl, nb;
     int64_t   total, nrest, rest, np, k, nbad = 0, first = -1;
     ssize_t   got;
     int       rc = 0;
@@ -312,11 +433,21 @@ int gb_tool_pwsmooth(int argc, char **argv)
     wsum  = malloc((size_t)np * sizeof *wsum);
     mv    = malloc((size_t)np * sizeof *mv);
     wk    = malloc((size_t)n1 * 5 * sizeof *wk);
+    if (have_p) {
+        cf = malloc(((size_t)n1 * 3 + 5) * 2 * sizeof *cf);
+        tb = malloc((size_t)n1 * 2 * PW_BATCH * sizeof *tb);
+    }
     if ((dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) ||
         q == NULL || acc == NULL || wsum == NULL || mv == NULL ||
-        wk == NULL) {
+        wk == NULL || (have_p && (cf == NULL || tb == NULL))) {
         rc = fail_msg("out of memory");
         goto done;
+    }
+    /* a constant p= moves every trace by one slope a side, -p walking
+     * right and p left: its rows are planned once for the run */
+    if (have_p) {
+        pw_plan(-pconst, n1, cf);
+        pw_plan(pconst, n1, cf + (size_t)n1 * 3 + 5);
     }
 
     if (have_dip) {
@@ -404,34 +535,63 @@ int gb_tool_pwsmooth(int argc, char **argv)
                           / ((double)rect * (double)rect);
                 int    t;
 
-                for (t = 0; t < n2 - m; t++) {
-                    int     j    = side == 0 ? t : n2 - 1 - t;
-                    int     from = side == 0 ? j + 1 : j - 1;
-                    int     pair = side == 0 ? j : j - 1;
-                    int64_t at   = (int64_t)j * n1;
-                    int64_t walk = side == 0 ? (int64_t)(j + m - 1) * n1
-                                             : (int64_t)(j - m) * n1;
+                /* a constant p= moves PW_BATCH traces at once into tb,
+                 * each from a trace the batch has not yet written, and
+                 * a dip= one at a time in place */
+                for (t = 0; t < n2 - m; t += nb) {
+                    const double *xs[PW_BATCH];
+                    double       *ys[PW_BATCH];
+                    int64_t       ats[PW_BATCH];
+                    int           u;
 
-                    for (i = 0; i < n1; i++) {
-                        double sp = slope_of(sf, sd, pconst,
-                                             (int64_t)pair * n1 + i);
-                        double st = slope_at(sf, sd, pconst, n1, walk,
-                                             q[at + i]);
+                    nb = cf != NULL && n2 - m - t > PW_BATCH ? PW_BATCH
+                       : cf != NULL ? n2 - m - t : 1;
+                    for (u = 0; u < nb; u++) {
+                        int     j    = side == 0 ? t + u : n2 - 1 - t - u;
+                        int     from = side == 0 ? j + 1 : j - 1;
+                        int     pair = side == 0 ? j : j - 1;
+                        int64_t at   = (int64_t)j * n1;
+                        int64_t walk = side == 0 ? (int64_t)(j + m - 1) * n1
+                                                 : (int64_t)(j - m) * n1;
 
-                        q[at + i] += side == 0 ? st : -st;
-                        sig[i]     = side == 0 ? -sp : sp;
+                        for (i = 0; i < n1; i++) {
+                            double sp = slope_of(sf, sd, pconst,
+                                                 (int64_t)pair * n1 + i);
+                            double st = slope_at(sf, sd, pconst, n1, walk,
+                                                 q[at + i]);
+
+                            q[at + i] += side == 0 ? st : -st;
+                            sig[i]     = side == 0 ? -sp : sp;
+                        }
+                        ats[u] = at;
+                        xs[u]  = mv + (int64_t)from * n1;
+                        ys[u]  = tb + (size_t)u * (size_t)n1;
                     }
-                    pw_move(mv + (int64_t)from * n1, sig, mv + at, n1,
-                            wk + n1, wk + 2 * n1, wk + 3 * n1, wk + 4 * n1);
-                    for (i = 0; i < n1; i++) {
-                        if (!on_trace(q[at + i], n1)) continue;
-                        if (nbad > 0 &&
-                            reads_bad(pf, pd, (int64_t)(side == 0 ? j + m
-                                                        : j - m) * n1,
-                                      n1, q[at + i]))
-                            acc[at + i] = NAN;
-                        acc[at + i]  += wm * mv[at + i];
-                        wsum[at + i] += wm;
+                    if (cf != NULL) {
+                        pw_apply(cf + (size_t)side * ((size_t)n1 * 3 + 5),
+                                 xs, ys, nb, n1, tb + (size_t)PW_BATCH * (size_t)n1);
+                        for (u = 0; u < nb; u++)
+                            memcpy(mv + ats[u], ys[u], (size_t)n1 * sizeof *mv);
+                    } else {
+                        /* trace from is j + 1 (j - 1), next to at */
+                        pw_move(mv + ats[0] + (side == 0 ? n1 : -n1), sig,
+                                mv + ats[0], n1, wk + n1, wk + 2 * n1,
+                                wk + 3 * n1, wk + 4 * n1);
+                    }
+                    for (u = 0; u < nb; u++) {
+                        int     j  = side == 0 ? t + u : n2 - 1 - t - u;
+                        int64_t at = ats[u];
+
+                        for (i = 0; i < n1; i++) {
+                            if (!on_trace(q[at + i], n1)) continue;
+                            if (nbad > 0 &&
+                                reads_bad(pf, pd, (int64_t)(side == 0 ? j + m
+                                                            : j - m) * n1,
+                                          n1, q[at + i]))
+                                acc[at + i] = NAN;
+                            acc[at + i]  += wm * mv[at + i];
+                            wsum[at + i] += wm;
+                        }
                     }
                 }
             }
@@ -475,6 +635,8 @@ done:
     free(wsum);
     free(mv);
     free(wk);
+    free(cf);
+    free(tb);
     gb_close(in, &e);
     gb_close(df, &e);
     if (rc != 0) gb_discard(out);

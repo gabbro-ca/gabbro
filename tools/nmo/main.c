@@ -85,6 +85,10 @@ int gb_tool_nmo(int argc, char **argv)
     int       jwide = 0;        /* its offset */
     int       iwide = 0;        /* and its first sample */
     int64_t   nband = 0;        /* samples of the bands written */
+    int       nturn = 0;        /* offsets with a corner written */
+    int       jdeep = 0;        /* the offset of the deepest turn */
+    int       ideep = 0;        /* and its sample */
+    int64_t   ncorn = 0;        /* samples of the corners written */
     int64_t   total, nrest, rest;
     int       dbl_in, dbl;
     ssize_t   got;
@@ -314,12 +318,18 @@ int gb_tool_nmo(int argc, char **argv)
      * bands inmo zeroes (issue 440), found as it finds them past the
      * turn, and counted here, once for the run, leaving out the
      * samples the mute or the end of the trace zeroes; the output is
-     * as computed above. */
+     * as computed above. so is the folded corner of issue 259 before
+     * the turn, which a velocity rising from zero time makes: its
+     * samples read input times that the samples past the turn read
+     * again, since the map rises from its minimum past the end of the
+     * trace (t >= t0); counted on a line of its own, as inmo counts
+     * the corner it zeroes. */
     for (j = 0; j < n2; j++) {
         double x    = ax2.o + (double)j * ax2.d;
         double low;
         int    turn = 0;
         int    nb   = 0;
+        int    nc   = 0;
         int    run  = 0;
 
         for (i = 0; i < n1; i++) {
@@ -328,6 +338,22 @@ int gb_tool_nmo(int argc, char **argv)
 
             tmap[i] = sqrt(t0 * t0 + xv * xv);
             if (!(tmap[i] > tmap[turn])) turn = i;
+        }
+        for (i = 0; i < turn; i++) {
+            double t0 = ax1.o + (double)i * ax1.d;
+
+            if ((str != 0.0 && tmap[i] > str * t0) ||
+                (tmap[i] - ax1.o) / ax1.d > (double)(n1 - 1))
+                continue;
+            nc++;
+        }
+        if (nc > 0) {
+            nturn++;
+            ncorn += nrest * (int64_t)nc;
+            if (turn > ideep) {
+                ideep = turn;
+                jdeep = j;
+            }
         }
         kept[n1 - 1] = 1;
         low = tmap[n1 - 1];
@@ -355,6 +381,17 @@ int gb_tool_nmo(int argc, char **argv)
             nback++;
             nband += nrest * (int64_t)nb;
         }
+    }
+    if (nturn > 0) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "nmo: wrote twice the input times of %lld %s "
+                "before the turn of the moveout map, which folds at %d of "
+                "%d offsets, up to zero-offset time %s at offset %s\n",
+                (long long)ncorn, ncorn == 1 ? "sample" : "samples",
+                nturn, n2,
+                num(b1, gb_snap_sum(ax1.o, (double)ideep * ax1.d)),
+                num(b2, gb_snap_sum(ax2.o, (double)jdeep * ax2.d)));
     }
     if (nback > 0) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];

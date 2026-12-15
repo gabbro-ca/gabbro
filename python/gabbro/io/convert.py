@@ -682,7 +682,8 @@ def mseed_to_rsf(src, dst, opt):
             print(f'{PROG}: {src}: the record times of {tr.id} stray from '
                   f'the grid of its first sample by up to '
                   f'{rsf._fmt(round(tr.drift, 9))} s '
-                  f'({rsf._fmt(round(tr.drift / tr.d, 1))} samples), each '
+                  f'({rsf._fmt(round(tr.drift / tr.d, 1))} sample'
+                  f'{"" if round(tr.drift / tr.d, 1) == 1 else "s"}), each '
                   f'record within half a sample of the one before; the '
                   f'samples are written on the grid', file=sys.stderr)
 
