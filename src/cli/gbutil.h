@@ -101,6 +101,25 @@ void gbcli_warn_trace_axis(const gb_file *f, const char *prog);
 int gbcli_read_offsets(const char *prog, const char *path, int n,
                        double *x, char *unit, size_t nunit);
 
+/* an epoch<i> value, YYYY-MM-DDTHH:MM:SS[.fffffffff]Z (rsf-v1.md), as
+ * the whole seconds from 1970 in *sec and the nanoseconds past them in
+ * *nsec, so a time before 1970 has a negative *sec: 0, or -1 when v is
+ * not of that form, a fraction of more than nine digits among them. */
+int gb_parse_epoch(const char *v, long long *sec, long *nsec);
+
+/* 1 when two epoch<i> values name one instant, so .12 and .120 are
+ * one, else 0; where either is not of the form, 1 when the two texts
+ * are the same. for the tools that hold a table to its record by its
+ * record_epoch1 (docs/specs/phase-picking-v1.md sect. 2). */
+int gb_same_epoch(const char *a, const char *b);
+
+/* the first index at which two comma lists of ids differ, a record's
+ * mseed_ids and a table's record_mseed_ids, with the id of each there
+ * in ia and ib, of len bytes each, an empty one past the end of its
+ * list; -1 when they agree. a null list holds no id. */
+int gb_ids_differ(const char *a, const char *b, char *ia, char *ib,
+                  size_t len);
+
 /* float to int, the same on every architecture: the fraction is
  * dropped toward zero, a value past the type's range saturates at its
  * limit, and NaN is 0. a plain cast leaves the last two undefined,
