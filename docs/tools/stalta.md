@@ -13,7 +13,8 @@ gbstalta sta=0.2 lta=5 coin=6 win=3 trigout=trig.rsf < band.rsf > events.rsf
 The first step of the classic picker
 (docs/specs/phase-picking-v1.md): it finds the events that
 pickphase then picks. The input is a continuous record, float or
-double, time on axis 1 and one trace per station on axis 2, in the
+double, time in seconds on axis 1 (a unit1 other than s is refused,
+named) and one trace per station on axis 2, in the
 order of the stations of ttfield's stations= table, so that a
 trace's index is the station index of the picks hypoloc reads; an
 axis beyond 2 with more than one index is refused. Run bandpass
@@ -26,7 +27,12 @@ one over the lta= length, both starting at the mean square of the
 first lta= of the trace. Their ratio turns a trigger on where it
 reaches on= and off where it falls below off=; no trigger begins
 within the first lta= of a trace, while the long average settles,
-and one still on at the end of the trace ends there. A gap, a run of
+and one still on at the end of the trace ends there. Once the ratio
+of a trigger has fallen below on=, a sample where the short average
+reaches on= times its own value sta= before ends the trigger and
+begins a new one, so a later event inside a long trigger, in the coda
+of a large one, has a trigger of its own; a coda that decays never
+splits. A gap, a run of
 sta= or more of samples that are exactly zero, as a gap filled with
 zeros is, starts both averages again at the first sample after it,
 as at the start of the trace: a trigger still on ends on the gap's
@@ -40,10 +46,10 @@ them begins, and each station enters it with its first trigger in
 win=. A trigger that outlasts the window is cut at its end, so one
 station's long trigger, a noise burst or a coda, does not hide a
 later event at the others. A trigger that begins within the win= of
-an event or before its window ends belongs to no other event, so an
-S wave or a coda that begins within either declares no second one;
-one that begins after both does, until an association step tells
-them apart.
+an event belongs to no other event, so an S wave that begins within
+it declares no second one; one that begins after it does, inside the
+window too, until an association step tells them apart, and the
+window before then ends on the sample before the later event begins.
 The output is the events, double whatever the input, n1 = 3 (the
 start of the window and its end, in the unit of axis 1 on that
 axis, and the stations in it), n2 = events: a record a day long at
@@ -54,7 +60,9 @@ trigger began and the time it ended or its window did, on axis 1),
 n2 = triggers, by event and then by time. A record that binds epoch1,
 the UTC time of the zero of its axis 1 (gbconvert from=mseed writes
 it), gives both tables its value as record_epoch1, a key bound to no
-axis: a time of the tables is that instant plus the time. ratioout=
+axis: a time of the tables is that instant plus the time. Its
+mseed_ids, the channels of axis 2 in order, go to both tables as
+record_mseed_ids, which pickphase holds the record it picks to. ratioout=
 writes the ratio itself, the input's shape and type, and is written
 in full before a refusal, so it outlives a run that finds no event.
 A record with no event is refused, in one line that says how many stations began a

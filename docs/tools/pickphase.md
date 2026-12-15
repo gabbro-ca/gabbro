@@ -14,8 +14,14 @@ The second step of the classic picker
 (docs/specs/phase-picking-v1.md): the P onset of each trigger of
 stalta's trigout= table, picked on the record the trigger was found
 on, or on another band of it. The input is that record, float or
-double, time on axis 1 and one trace per station on axis 2, nothing
-beyond. For each trigger, method=aic takes the samples from before=
+double, time in seconds on axis 1 (a unit1 other than s is refused,
+named) and one trace per station on axis 2, nothing beyond. Where
+both say, trig= is held to the record: a record_epoch1 that names
+another instant than the record's epoch1, or a record_mseed_ids
+(stalta copies the record's mseed_ids) in another order than the
+record's mseed_ids, is refused, the values named, since a trigger
+table of another record or station order gives wrong picks; where
+only one says, a line on stderr says it is not checked. For each trigger, method=aic takes the samples from before=
 ahead of the time the trigger began to after= past it, clipped at
 the ends of the trace, and splits them at every sample k into the k
 before it and the rest: the Akaike information criterion of the
