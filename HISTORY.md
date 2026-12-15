@@ -132,6 +132,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `d6221a49` (2026-12-14) tests: the peak-memory helper starts python with -S (closes #491) (#493)
+- `22b6324a` (2026-12-14) flow: an action's key holds the values of a class body and of a module taken whole as they are, beside their text, so a session that kept an old value records it under a key of its own (closes #424)
+- `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
 - `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)
 - `3bd484ce` (2026-12-14) check_docs: the named list's comments and hint name the tool schema under docs/specs, not its file, as check_hardcoded_name asks (issue #306)

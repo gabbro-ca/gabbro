@@ -218,6 +218,26 @@ UNSURE_REASON = ("the action's code is not the text of its file: %s; the "
                  "file again (under python -B if a bytecode cache holds "
                  "its old code)")
 
+## what the plan says of a task whose action reaches a value of a
+## class body, or of a module taken whole, that cannot be folded into
+## its key (issue #424); %s names the values
+UNKEYED_REASON = ("the action reaches a value that cannot be folded into "
+                  "its key: %s; the task runs and nothing is recorded for "
+                  "it, so give the value a repr without an address, make it "
+                  "a dataclass, or keep its state in plain attributes")
+
+
+def unsure_reason(doubt):
+    '''what the plan says of a task the engine is unsure of. doubt is
+    (kind, name) pairs: 'code' for code that is not the text of its
+    file (UNSURE_REASON), 'value' for a value the key cannot fold
+    (UNKEYED_REASON).'''
+    code  = [n for k, n in doubt if k == 'code']
+    value = [n for k, n in doubt if k == 'value']
+    out   = ([UNSURE_REASON % ', '.join(code)] if code else []) \
+        + ([UNKEYED_REASON % ', '.join(value)] if value else [])
+    return '; '.join(out)
+
 ## what the plan says of a task that is up to date and that gb run
 ## --force runs again (issue #246)
 FORCED_REASON = 'it is up to date, and --force runs it again'
@@ -542,10 +562,11 @@ class _Ledger:
     folds (_Texts).'''
 
     def __init__(self):
-        self.h     = digester()
-        self.cur   = 'the action'
-        self.per   = {}
-        self.texts = _Texts()
+        self.h       = digester()
+        self.cur     = 'the action'
+        self.per     = {}
+        self.texts   = _Texts()
+        self.unkeyed = set()    # values of a text the key cannot fold
 
     def update(self, data):
         self.h.update(data)
@@ -619,6 +640,53 @@ def _fold(name, val, h, code, root=None, home=None):
         raise FlowError(f'the action reaches {exc}; a task cannot be keyed '
                         f'on it') from None
     h.update(f'{name}={json.dumps(c, sort_keys=True)}\0'.encode())
+
+
+## what python writes into a class's namespace as it makes the class,
+## not a statement of its body: abc keeps its registry there
+_MADE = frozenset(('_abc_impl',))
+
+
+def _values_of(space):
+    '''the values a class body or a module's top level left in its
+    namespace (issue #424), (name, value) in name order: not code,
+    which the walk follows and holds against its text, not a module,
+    and not a descriptor (a property, a slot), whose behaviour is
+    code of its class. a dunder name is python's own (__module__,
+    __doc__, __file__, __builtins__) or a protocol hook, and is left
+    out with what python makes (_MADE).'''
+    for name, v in sorted(space.items()):
+        if (name.startswith('__') and name.endswith('__')) or name in _MADE:
+            continue
+        if isinstance(v, (staticmethod, classmethod)) or _is_code(v) \
+                or inspect.ismodule(v):
+            continue
+        if hasattr(type(v), '__get__') and not callable(v):
+            continue
+        yield name, v
+
+
+def _fold_values(where, label, space, h, code, root, home):
+    '''fold the values of a class body or of a module taken whole as
+    they are in this process, beside the text the walk hashed (issue
+    #424, course 1): a session that edited the text and holds the old
+    value takes a key of its own, which gb, reading the new value,
+    never computes. a value the key cannot fold is not refused, since
+    the code never names it: it joins the ledger's unkeyed, and its
+    task runs without a record, as code that is not its text does
+    (issue #338).'''
+    place = None if root is None else (lambda p: _place(p, root, home))
+    for name, v in _values_of(space):
+        try:
+            c = keys.canonical(v, code=code, label=f'{label}.{name}',
+                               place=place)
+        except keys.Unfoldable:
+            h.unkeyed.add(('value', f'{where} ({label}.{name}, a '
+                                    f'{keys._name(v)})'))
+            h.update(f'{label}.{name} unfoldable\0'.encode())
+            continue
+        h.update(f'{label}.{name}={json.dumps(c, sort_keys=True)}\0'
+                 .encode())
 
 
 ## names that read an attribute the code does not spell (review
@@ -701,11 +769,12 @@ def _import_target(full, anchor):
             sys.path.remove(anchor)
 
 
-def _fold_whole(mod, mfile, h, root, out):
+def _fold_whole(mod, mfile, h, root, out, code):
     '''a module of the flow's code reached by a function that reads
     attributes it does not spell: its source text, named as
-    _source_name names a file, and every function and class defined
-    in it, to follow.'''
+    _source_name names a file, every function and class defined in
+    it, to follow, and its module-level values as they are
+    (_fold_values).'''
     try:
         src = h.texts.source(mod, inspect.getsourcefile(mod))
     except (OSError, TypeError):
@@ -717,6 +786,8 @@ def _fold_whole(mod, mfile, h, root, out):
     for _attr, v in sorted(vars(mod).items()):
         if _is_code(v) and getattr(v, '__module__', None) == mod.__name__:
             out.append(v)
+    _fold_values(name, mod.__name__, vars(mod), h, code, root,
+                 _home(mod.__name__, mfile))
 
 
 def _walk_module(label, mod, names, ctx, seen):
@@ -757,7 +828,7 @@ def _walk_module(label, mod, names, ctx, seen):
             _fold(f'{label}.{attr}', v, h, code, root,
                   _home(mod.__name__, mfile))
     if whole and inside and mfile:
-        _fold_whole(mod, mfile, h, root, out)
+        _fold_whole(mod, mfile, h, root, out, code)
 
 
 def _walk_imports(fn, names, ctx, seen):
@@ -1016,7 +1087,9 @@ class Flow:
         self._action_ids    = {}
         self._doubt         = set()
         ## task name to the code its last key found that is not the
-        ## text of its file (issue #338): such a task runs, and
+        ## text of its file (issue #338), and the values of a class
+        ## body or a module taken whole it could not fold (issue
+        ## #424), as (kind, name) pairs: such a task runs, and
         ## nothing is recorded for it
         self._unsure        = {}
         ## an action identity's digests per function and class, what
@@ -1615,10 +1688,13 @@ class Flow:
         attribute it reads; every value it names, folded by
         keys.canonical (a container by its members, an ndarray by its
         bytes, a set sorted, a dataclass by its fields, an instance
-        by its state), with code found inside a value followed too. a
-        callable instance is its state and its class; a bound method
-        keeps its instance; a decorator's wrapper is hashed by its
-        own text before the wrapped function is followed. editing the
+        by its state), with code found inside a value followed too;
+        beside the text of a class and of a module taken whole, the
+        values that text left, as they are (_fold_values, issue
+        #424). a callable instance is its state and its class; a
+        bound method keeps its instance; a decorator's wrapper is
+        hashed by its own text before the wrapped function is
+        followed. editing the
         function, a helper it calls, or a constant it reads rebuilds
         its output; editing an unrelated task in the same file does
         not.
@@ -1715,7 +1791,8 @@ class Flow:
                 _fold('self', keys._state(obj) or {}, h, code, root)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
-        stale = frozenset(h.texts.stale)
+        stale = frozenset(('code', n) for n in h.texts.stale) \
+            | frozenset(h.unkeyed)
         self._action_srcs[ident] = h.sources()
         if memo_key is not None:
             self._action_ids[memo_key] = (ident, frozenset(skipped), stale)
@@ -1760,12 +1837,14 @@ class Flow:
                                     obj.__globals__.get('__file__')))
             stack.extend(_reached(obj, h, root, code, skipped))
         else:
-            for name, member in sorted(vars(obj).items()):
+            for _attr, member in sorted(vars(obj).items()):
                 if isinstance(member, (staticmethod, classmethod)):
                     member = member.__func__
                 if inspect.isfunction(member):
                     stack.append(member)
             stack.extend(b for b in obj.__bases__ if b is not object)
+            _fold_values(name, obj.__qualname__, vars(obj), h, code, root,
+                         _home(obj.__module__, f))
 
     def _key(self, parts):
         return keys.key_of_parts(parts)
@@ -1881,7 +1960,7 @@ class Flow:
         ## from: the engine is unsure, so the task runs (issue #338)
         doubt = self._unsure.get(task.name)
         if doubt:
-            return UNSURE_REASON % ', '.join(doubt), parts
+            return unsure_reason(doubt), parts
 
         ## a file the task writes through a parameter that a reader
         ## needs is its product too (side_outputs): gone, it is made
