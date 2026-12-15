@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a901a62c` (2026-12-15) firstmotion's labels and polout= carry the record's mseed_ids as record_mseed_ids, as they carry record_epoch1, so each station number of polout= names its channel (issue #403)
 - `ebe9b870` (2026-12-15) pickphase's picks and eventsout= carry the record's mseed_ids as record_mseed_ids, as stalta's tables do, so firstmotion holds their station order to its record and no longer says on every chain over such a record that it is not checked (issue #403)
 - `dfa2d659` (2026-12-15) pickphase and firstmotion hold a table to its record with one copy of the epoch and station-list comparisons, gb_parse_epoch, gb_same_epoch and gb_ids_differ in gbutil.c, which unit cases in test_cli hold; every output and message is as it was (issue #403)
 - `ffe1db6d` (2026-12-15) docs: the blast labels spec says what firstmotion does where it was silent: the pick's sample and its windows, the events' numbering, record_epoch1 on both tables, the spellings of up=, two more refusals and the line for a short before=; and S1 and D3 carry the noise the placeholder defaults let through (issue #403)
