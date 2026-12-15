@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-14 22:12 MST
+Updated 2026-12-14 22:55 MST
 
 Status: proposed 2026-12-14 22:12 MST, nothing built. The maintainer
 ruled on 2026-12-14 (issue #403) that the picker does not label a
@@ -135,15 +135,19 @@ or $-1$; and the key disagreements `pickphase` refuses.
 
 - **Lalor Lake.** The hourly records of 1 to 10 March 2013 (n1 =
   1,800,000 samples at 2 ms, n2 = 336 or 335 stations), run through
-  `bandpass`, `stalta`, `pickphase` and this tool. First the sense of
-  every recorder from a blast that is certain, so that `up=` and any
-  reversed channel are known. Then the measures that count: the share
-  of the blasts labelled blasts, the share of the events that are not
-  blasts labelled blasts, and the share left unknown. The blasts are
-  those of the mine's blasting records where they can be had, and
-  otherwise those picked by hand from the record; the events that are
-  not blasts are picked by hand, and each pick names how it was made.
-  The defaults of sect. 3 are set from this check.
+  `bandpass`, `stalta`, `pickphase` and this tool. There are no
+  blasting records (the maintainer, 2026-12-14), so the blasts and the
+  events that are not blasts are picked by hand, each pick naming how
+  it was made, and on evidence other than the first motions, so that
+  the check does not test the tool against itself: the hour (the mine
+  fired at least twice a day; Girard and Shragge, 2020b), the place at
+  the mine's workings, and the likeness of one blast's record to
+  another's. First the sense of every recorder, from a hand-picked
+  blast beyond doubt, so that `up=` and any reversed channel are
+  known. Then the measures that count: the share of the blasts
+  labelled blasts, the share of the events that are not blasts
+  labelled blasts, and the share left unknown. The defaults of sect. 3
+  are set from this check.
 - **WA DNR.** The nine events of the SRL data paper's table on the
   150-node array, seven earthquakes and two quarry blasts: every
   earthquake not a blast and both blasts blasts, on the vertical
@@ -185,10 +189,14 @@ written into this section when it is run.
   the default with the line, since a wrong sense shows at once as
   every blast labelled not a blast with $f$ near 0.
 - **D5, the hour.** Written as the start only, not used for the label.
-- **D6, the Lalor check's ground truth.** The mine's blasting records,
-  if they can be had; otherwise hand picks. Whether cuts of the GSC
-  records may go in the repository as test files: which we haven't
-  clarified yet; until then the synthetics of sect. 4 are the tests.
+- **D6, the Lalor check's ground truth, and the records' use.** There
+  are no blasting records, so the check rests on hand picks made on
+  evidence other than the first motions, as sect. 5 says. The records
+  were provided by Saeid Cheraghi and Gilles Bellefleur of the
+  Geological Survey of Canada, and any use of them here thanks them.
+  Whether cuts of them may go in the repository as test files: which
+  we haven't clarified yet; the maintainer is asking, and until then
+  the synthetics of sect. 4 are the tests.
 
 ## 8. Papers
 
