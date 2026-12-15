@@ -2024,7 +2024,7 @@
 
 
 <h1 id="where-the-tools-differ-from-their-madagascar-counterparts">Where the tools differ from their Madagascar counterparts<a class="headerlink" href="#where-the-tools-differ-from-their-madagascar-counterparts" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-14 00:59 MST</p>
+<p>Updated 2026-12-14 15:41 MST</p>
 <p>For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
 each, and the ruling on it, is ADR 0025
@@ -2330,7 +2330,7 @@ on both sides is left out, unless its meaning differs.</p>
 <tr>
 <td><code>nmo</code>, <code>inmo</code></td>
 <td><code>offset=</code> a file of offsets</td>
-<td>none: offsets come from axis 2 (issue 285)</td>
+<td><code>x=</code> a file of one offset per trace, the name in all five offset tools and <code>dispersion</code> (issue 285)</td>
 </tr>
 <tr>
 <td><code>mutter</code></td>
@@ -2344,8 +2344,13 @@ on both sides is left out, unless its meaning differs.</p>
 </tr>
 <tr>
 <td><code>mutter</code></td>
-<td><code>half=</code>, <code>hyper=</code>, <code>offset=</code></td>
+<td><code>half=</code>, <code>hyper=</code></td>
 <td>none</td>
+</tr>
+<tr>
+<td><code>mutter</code></td>
+<td><code>offset=</code> a file of offsets</td>
+<td><code>x=</code>, as in <code>nmo</code> (issue 285)</td>
 </tr>
 <tr>
 <td><code>headermath</code></td>
@@ -2783,7 +2788,7 @@ example.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1986,7 +1986,7 @@ outputs are named files. Float or double data.</p>
 <td><code>ground=</code></td>
 <td>string, file in</td>
 <td><code>-</code></td>
-<td>the velocity cube the fields were made from, for its ground surface; must be given; a column with no ground is a face, as one of the grid is: a start whose time would read its nodes is put on it, a step is cut at it and a difference that would read it is one-sided; an event that reads its nodes all the same (no face within two cells, or no one-sided difference fits) is not marked converged</td>
+<td>the velocity cube the fields were made from, for its ground surface; must be given; a column with no ground is a face, as one of the grid is: a start whose time would read its nodes is put on it, a step is cut at it and a difference that would read it is one-sided; an event that reads its nodes all the same (no face within two cells, or no one-sided difference fits) is not marked converged; the summary line counts the events held on the face, as ddreloc's does (issue #489)</td>
 </tr>
 <tr>
 <td><code>hypo=</code></td>
@@ -2127,7 +2127,7 @@ gbhypoloc<span class="w"> </span><span class="nv">hypo</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

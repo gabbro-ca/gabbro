@@ -1980,7 +1980,7 @@
 
 
 <h1 id="the-provenance-sidecar-schema-gabbroprov1">The provenance sidecar schema: <code>gabbro.prov/1</code><a class="headerlink" href="#the-provenance-sidecar-schema-gabbroprov1" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-04 17:46 MST</p>
+<p>Updated 2026-12-14 15:29 MST</p>
 <p>Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (<code>gabbro.flow.graph</code>) is
 the writer, <code>gb status</code> amends (phase 4, below), and the schema is
@@ -2178,6 +2178,13 @@ phase 4 fields are not compared.</p>
   prefix, as <code>py-</code> and <code>+py-</code> were added; a tool that reports no
   <code>build_hash</code> keeps the binary's digest. <code>engine_version</code> moved to
   <code>3</code>, so a record made under <code>2</code> misses cleanly.</li>
+<li>The code identity of a task backed by a python callable (<code>tool_hash</code>
+  <code>py-...</code>) folds, since 2026-12-14, the values of a class body
+  outside its methods and of a module taken whole as they are in the
+  process taking the key, beside their text (issue #424), so a
+  session that holds a value older than its file keys what it ran.
+  The key keeps its type and its meaning; <code>engine_version</code> moved to
+  <code>4</code>, so a record made under <code>3</code> misses cleanly.</li>
 </ul>
 
 
@@ -2192,7 +2199,7 @@ phase 4 fields are not compared.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

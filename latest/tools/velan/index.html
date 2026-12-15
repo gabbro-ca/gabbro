@@ -1843,7 +1843,7 @@
 
 <h1 id="gbvelan">gbvelan<a class="headerlink" href="#gbvelan" title="Permanent link">&para;</a></h1>
 <p>Semblance velocity analysis of a CMP gather.</p>
-<div class="language-sh highlight"><pre><span></span><code>gbvelan<span class="w"> </span><span class="nv">v0</span><span class="o">=</span>...<span class="w"> </span><span class="nv">dv</span><span class="o">=</span>...<span class="w"> </span><span class="nv">nv</span><span class="o">=</span>...<span class="w"> </span>gather.rsf<span class="w"> </span>panel.rsf
+<div class="language-sh highlight"><pre><span></span><code>gbvelan<span class="w"> </span><span class="nv">v0</span><span class="o">=</span>...<span class="w"> </span><span class="nv">dv</span><span class="o">=</span>...<span class="w"> </span><span class="nv">nv</span><span class="o">=</span>...<span class="w"> </span><span class="o">[</span><span class="nv">x</span><span class="o">=</span>offsets.rsf<span class="o">]</span><span class="w"> </span>gather.rsf<span class="w"> </span>panel.rsf
 gbvelan<span class="w"> </span><span class="nv">v0</span><span class="o">=</span><span class="m">1400</span><span class="w"> </span><span class="nv">dv</span><span class="o">=</span><span class="m">25</span><span class="w"> </span><span class="nv">nv</span><span class="o">=</span><span class="m">60</span><span class="w"> </span><span class="nv">rect</span><span class="o">=</span><span class="m">5</span><span class="w"> </span>&lt;<span class="w"> </span>gather.rsf<span class="w"> </span>&gt;<span class="w"> </span>panel.rsf
 </code></pre></div>
 <p>For each trial velocity the gather is moveout-corrected as nmo
@@ -1868,7 +1868,18 @@ trace and lose accuracy there.</p>
 (label2="Trace" and no unit2, as convert leaves it), the tool
 says so in one line on stderr and runs on it as it is, o2 and d2
 taken for the offsets; put o2= d2= label2=Offset unit2= sets the
-offsets first.</p>
+offsets first, or x= gives them, and then nothing is said.</p>
+<p>Offsets that are not a regular spread come from x=, a float or
+double file of one offset per trace, n2 of them in trace order,
+as headermath expr=offset writes them from a header table: they
+replace o2 + j d2, the offset the tool otherwise gives trace j,
+for every gather of the input, and o2 and d2 are then not read.
+The panel's velocity unit is then unit1 of x= over unit1, in
+place of unit2 over unit1. A file that holds other than n2
+offsets is refused, naming both counts, and so is one that holds
+a nan or inf; without x= the tool runs as it did. Changed
+2026-12-14 15:41 MST (issue #285, ruled by the maintainer
+2026-12-06): no file of offsets was taken.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1885,6 +1896,12 @@ offsets first.</p>
 <td>one</td>
 <td>float or double</td>
 <td>a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named</td>
+</tr>
+<tr>
+<td><code>x=offsets.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>one offset per trace, n2 of them, in place of o2 and d2</td>
 </tr>
 </tbody>
 </table>
@@ -1922,6 +1939,12 @@ offsets first.</p>
 <td>int</td>
 <td>5</td>
 <td>semblance window half-width plus one on the time axis</td>
+</tr>
+<tr>
+<td><code>x=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused</td>
 </tr>
 </tbody>
 </table>
@@ -1961,7 +1984,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

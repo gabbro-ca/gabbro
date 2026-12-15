@@ -1958,7 +1958,7 @@
 
 
 <h1 id="the-rebuild-model-and-gb-why">The rebuild model and <code>gb why</code><a class="headerlink" href="#the-rebuild-model-and-gb-why" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 23:43 MST</p>
+<p>Updated 2026-12-14 15:29 MST</p>
 <p>This page explains when the flow engine runs a task, what it compares
 to decide, and what <code>gb why</code> says for each reason, with real output
 for each case. It ends with what the engine does not track, which
@@ -2019,7 +2019,9 @@ with the same status.</p>
   is keyed and recorded by a digest of its value.</li>
 <li><strong>Engine version</strong>: a number raised only when the meaning of the
   key changes; every record made under another version misses, and
-  <code>gb why</code> says <code>engine_version changed</code>.</li>
+  <code>gb why</code> says <code>engine_version changed</code>. It is 4 since 2026-12-14,
+  when the values of a class body and of a module taken whole joined
+  an action's identity (issue #424).</li>
 <li><strong>Output</strong>: the path the task writes, so two tasks with the same
   computation and different outputs are two keys and two records.</li>
 </ul>
@@ -2491,6 +2493,76 @@ was imported is not the text of its file either, and its task runs at
 every run: pytest rewrites the <code>assert</code> statements of a test module,
 so an action with an <code>assert</code> in it is better kept in a module beside
 the test.</p>
+<p>A class body outside its methods (a class attribute) and the top
+level of a module taken whole (one an action reads through <code>getattr</code>)
+leave no code to hold against their text: python ran them once, when
+the module loaded. Their values are keyed instead, as they are in the
+process taking the key, beside the text, as a module constant the
+action names always was (issue #424). A session that edits such a
+statement and does not load the file again keeps the old value, and
+its key then holds the new text with the old value, which <code>gb</code>, whose
+process reads both new, never takes: the session's record is true of
+what ran, and <code>gb</code> rebuilds. Here a class attribute is edited and the
+session keeps the instance it loaded:</p>
+<!-- file: cls.py -->
+<div class="language-python highlight"><span class="filename">cls.py</span><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Writer</span><span class="p">:</span>
+    <span class="n">TAG</span> <span class="o">=</span> <span class="s1">'first'</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>
+        <span class="nb">open</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">TAG</span><span class="p">)</span>
+
+
+<span class="n">action</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">()</span>
+</code></pre></div>
+<!-- file: values.py -->
+<div class="language-python highlight"><span class="filename">values.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Task</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">cls</span><span class="w"> </span><span class="kn">import</span> <span class="n">action</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'py'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'v.txt'</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="n">action</span><span class="p">))</span>
+</code></pre></div>
+<!-- run -->
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.flow</span><span class="w"> </span><span class="kn">import</span> <span class="n">Flow</span><span class="p">,</span> <span class="n">Task</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">cls</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">session</span><span class="p">():</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">Flow</span><span class="p">(</span><span class="n">workdir</span><span class="o">=</span><span class="s1">'.values'</span><span class="p">)</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'t'</span><span class="p">,</span> <span class="n">tool</span><span class="o">=</span><span class="s1">'py'</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[],</span> <span class="n">output</span><span class="o">=</span><span class="s1">'v.txt'</span><span class="p">,</span>
+               <span class="n">action</span><span class="o">=</span><span class="bp">cls</span><span class="o">.</span><span class="n">action</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">f</span>
+
+
+<span class="nb">print</span><span class="p">(</span><span class="n">session</span><span class="p">()</span><span class="o">.</span><span class="n">run</span><span class="p">(),</span> <span class="nb">open</span><span class="p">(</span><span class="s1">'v.txt'</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
+<span class="n">text</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'cls.py'</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
+<span class="n">Path</span><span class="p">(</span><span class="s1">'cls.py'</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"'first'"</span><span class="p">,</span> <span class="s2">"'second'"</span><span class="p">))</span>
+<span class="n">f</span> <span class="o">=</span> <span class="n">session</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">why</span><span class="p">(</span><span class="s1">'t'</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">run</span><span class="p">(),</span> <span class="nb">open</span><span class="p">(</span><span class="s1">'v.txt'</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">(),</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">stale</span><span class="p">()))</span>
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>1 first
+the action's code changed: cls.py (Writer)
+1 first []
+</code></pre></div>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan<span class="w"> </span>-f<span class="w"> </span>values.py<span class="w"> </span>--workdir<span class="w"> </span>.values
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>run   t  the action's code changed: cls.py (Writer)
+1 of 1 task(s) would run
+</code></pre></div>
+<p>A value the key cannot fold (a lock, a random generator whose repr
+carries its address) is not refused there, since the code does not
+name it: the engine cannot tell a session's old value from the
+text's, so it is unsure, and the task runs at every run with nothing
+recorded for it. The plan names the value: <code>the action reaches a
+value that cannot be folded into its key: steps.py (Writer.lock, a
+_thread.lock)</code>. A dunder name (<code>__doc__</code>, <code>__slots__</code>), what abc
+keeps in a class, a property and any other descriptor are left out:
+python makes them, or they are code of their class.</p>
 <p>An action is held to what a tool is held to. One that raises stops
 the run with one line naming the task and the exception, and the
 engine removes what it left at <code>output</code>. One that returns without
@@ -2731,6 +2803,12 @@ not. Each of these is a way to get a stale result without knowing it:
   and does not load the file again records the old value's output
   under the new text's key (issue #338). `gb plan` and `gb run` start
   a process each and are not affected.
+  *Fixed 2026-12-14 15:29 MST (issue #424, course 1, ruled by the
+  maintainer 2026-12-14): the values of a class body and of a module
+  taken whole are keyed as they are, beside their text, so such a
+  session takes a key of its own and `gb` rebuilds (Tasks backed by
+  python callables, above). `ENGINE_VERSION` went from 3 to 4, so
+  every record made before misses once.*
 - **The libraries a tool loads when it runs.** A tool's build hash
   covers what it is compiled from, not the C library, the maths
   library or the OpenMP runtime the system gives it at run time.
@@ -2776,7 +2854,7 @@ stale result.
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

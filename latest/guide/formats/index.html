@@ -839,10 +839,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#offsets-come-from-axis-2-not-from-a-header" class="md-nav__link">
+  <a href="#offsets-come-from-axis-2-or-from-a-file-not-from-a-header" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Offsets come from axis 2, not from a header
+        Offsets come from axis 2 or from a file, not from a header
       
     </span>
   </a>
@@ -2102,10 +2102,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#offsets-come-from-axis-2-not-from-a-header" class="md-nav__link">
+  <a href="#offsets-come-from-axis-2-or-from-a-file-not-from-a-header" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Offsets come from axis 2, not from a header
+        Offsets come from axis 2 or from a file, not from a header
       
     </span>
   </a>
@@ -2202,7 +2202,7 @@
 
 
 <h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 21:49 MST</p>
+<p>Updated 2026-12-14 15:41 MST</p>
 <p>This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
 ways in: SEG-Y with its trace headers, by hand and inside a flow;
@@ -2495,10 +2495,11 @@ has an example of each.</p>
 <h2 id="after-a-seg-y-read-what-is-not-there-yet">After a SEG-Y read: what is not there yet<a class="headerlink" href="#after-a-seg-y-read-what-is-not-there-yet" title="Permanent link">&para;</a></h2>
 <p>Two things a reader coming from Madagascar will look for after this
 read are not there.</p>
-<h3 id="offsets-come-from-axis-2-not-from-a-header">Offsets come from axis 2, not from a header<a class="headerlink" href="#offsets-come-from-axis-2-not-from-a-header" title="Permanent link">&para;</a></h3>
+<h3 id="offsets-come-from-axis-2-or-from-a-file-not-from-a-header">Offsets come from axis 2 or from a file, not from a header<a class="headerlink" href="#offsets-come-from-axis-2-or-from-a-file-not-from-a-header" title="Permanent link">&para;</a></h3>
 <p><code>gbmutter</code>, <code>gbnmo</code>, <code>gbinmo</code>, <code>gbvelan</code> and <code>gbslant</code> take the offset
-of a trace from axis 2 of the data, <code>o2</code> and <code>d2</code>. None of them takes
-a header table or a file of offsets. After a SEG-Y read axis 2 is the
+of a trace from axis 2 of the data, <code>o2</code> and <code>d2</code>, or from <code>x=</code>, a file
+of one offset per trace. None of them reads the header table itself.
+After a SEG-Y read axis 2 is the
 trace number, as <code>gbin</code> showed above (<code>d2=1 o2=0 label2="Trace"</code>),
 and the tools run on it as it is: the first <code>gbnmo</code> below takes the
 six traces to be at offsets 0, 1, and so on to 5. Each of the five
@@ -2529,10 +2530,22 @@ gbnmo<span class="w"> </span><span class="nv">v</span><span class="o">=</span><s
 <p>The first number is the wrong answer, and the line before it is what
 says so. The second <code>gbnmo</code> has nothing to say: <code>gbput</code> gave the axis
 its offsets and, with <code>label2=</code> and <code>unit2=</code>, their name. This
-route covers a regular spread, one origin and one step. For irregular
-offsets these five tools have no way in today; only <code>gbdispersion</code>
-takes one offset per trace from a file (<code>x=</code>), and the output of
-<code>gbheadermath</code> is such a file.</p>
+route covers a regular spread, one origin and one step.</p>
+<p>The other route takes the offsets from the table as they are, regular
+or not. <code>gbheadermath</code> writes one value per trace, and that file is
+what <code>x=</code> takes, in all five tools and in <code>gbdispersion</code>: one offset
+per trace, float or double, in place of <code>o2</code> and <code>d2</code>. A file whose
+count is not <code>n2</code> is refused, naming both counts, and with <code>x=</code> the
+line about the trace number is not said:</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbheadermath<span class="w"> </span><span class="nv">expr</span><span class="o">=</span><span class="s2">"offset/1000"</span><span class="w"> </span>hdr.rsf<span class="w"> </span>&gt;<span class="w"> </span>off.rsf<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
+gbnmo<span class="w"> </span><span class="nv">v</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">x</span><span class="o">=</span>off.rsf<span class="w"> </span>&lt;<span class="w"> </span>line.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbstack<span class="w"> </span><span class="nv">axis</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbattr<span class="w"> </span><span class="nv">want</span><span class="o">=</span>max
+</code></pre></div>
+<!-- output -->
+<div class="language-text highlight"><pre><span></span><code>0.9546316
+</code></pre></div>
+<!-- expect: 0.95 -->
+
 <h3 id="sorting-and-windowing-traces-by-a-header">Sorting and windowing traces by a header<a class="headerlink" href="#sorting-and-windowing-traces-by-a-header" title="Permanent link">&para;</a></h3>
 <p>There is no tool that sorts traces by a header value, keeps the
 traces whose header is in a range, or bins them by one. <code>gbsort</code> sorts
@@ -2715,11 +2728,31 @@ of nothing between its two records, and is refused:</p>
 <div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>gap.mseed<span class="w"> </span>gap.rsf
 </code></pre></div>
 <!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>convert: gap.mseed: XX.N01.00.HHZ is not one continuous series: a gap of 1 s (100 samples) before the record that starts at 2026-12-03T18:00:02.000000000Z; records are joined only where each starts within half a sample of the end of the one before, and gabbro.io.mseed.read returns the pieces
+<div class="language-text highlight"><pre><span></span><code>convert: gap.mseed: XX.N01.00.HHZ is not one continuous series: a gap of 1 s (100 samples) before the record that starts at 2026-12-03T18:00:02.000000000Z; records are joined only where each starts within half a sample of the end of the one before (fill= writes a value into the samples of a gap), and gabbro.io.mseed.read returns the pieces
+</code></pre></div>
+<p><code>fill=</code> joins across a gap instead: the samples of the gap, counted
+from the end of the record before to the nearest sample, take the
+value it names, so the channel comes out as one regular trace. The
+header lists the gaps in <code>mseed_gaps</code>, each as its first sample on
+axis 1, the count, and the channel (<code>100+100@XX.N01.00.HHZ</code> is
+samples 100 to 199), and <code>mseed_fill</code> gives the value, so the filled
+samples can be told apart. A value integers do not hold, such as
+<code>nan</code>, makes the samples float64. An overlap is refused with or
+without <code>fill=</code>.</p>
+<!-- run -->
+<div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>gap.mseed<span class="w"> </span>filled.rsf<span class="w"> </span><span class="nv">fill</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
+gbin<span class="w"> </span>filled.rsf
+</code></pre></div>
+<!-- expect -->
+<div class="language-text highlight"><pre><span></span><code>convert: gap.mseed: 1 gap of XX.N01.00.HHZ, 100 samples, filled with 0 as fill= asks; mseed_gaps lists them
+    n1=300         d1=0.01        o1=0          label1="Time" unit1="s"
+    mseed_fill=0
+    mseed_gaps="100+100@XX.N01.00.HHZ"
 </code></pre></div>
 <p>An overlap is refused the same way. From python, <code>gabbro.io.mseed</code>
 returns each continuous piece as its own series, and what to do
-with a gap is then ours to say:</p>
+with a gap is then ours to say (<code>mseed.read('gap.mseed', fill=0)</code>
+joins it as <code>fill=</code> does, with the gaps in <code>tr.gaps</code>):</p>
 <!-- run -->
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">gabbro.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">mseed</span>
 
@@ -2901,7 +2934,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

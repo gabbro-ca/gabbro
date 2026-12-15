@@ -2200,75 +2200,6 @@ moved header) then go to stderr, so stdout is the list alone:</p>
 <div class="language-text highlight"><pre><span></span><code>kept      shot.rsf@
 would go  split.rsf@
 </code></pre></div>
-<p>Before <code>gb orphans --remove</code> lists anything it reads every header
-under the current directory for its <code>in=</code> and keeps a binary one of
-them names, because a header that was moved still reads its binary.
-It reads no other directory. After a project is moved, every binary
-of it reads as an orphan, and from a directory that does not hold the
-moved project they are all listed to go. The listing names the
-directory it read and says what that leaves out:</p>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>proj<span class="w"> </span>other
-gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>proj/shot.rsf
-mv<span class="w"> </span>proj<span class="w"> </span>proj_moved
-<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>other<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gb<span class="w"> </span>orphans<span class="w"> </span>--remove<span class="o">)</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span>-e<span class="w"> </span><span class="s1">'/^read /,$p'</span><span class="w"> </span><span class="p">|</span>
-<span class="w">    </span>sed<span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$dp</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$GB_DATAPATH</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$here</span><span class="s2">|\$PWD|g"</span>
-</code></pre></div>
-<!-- output -->
-<div class="language-text highlight"><pre><span></span><code>read 0 header(s) under $PWD/other for their in=
-would go        32B  $GB_DATAPATH$PWD/split.rsf@
-would go        32B  $GB_DATAPATH$PWD/proj/shot.rsf@
-a header moved outside the directory read ($PWD/other) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
-2 stale binaries would be removed (64B); gb orphans --remove --yes removes them
-</code></pre></div>
-<!-- expect: still needs its binary -->
-
-<p><code>split.rsf@</code> is an orphan in fact, since we removed its header, but
-<code>proj_moved/shot.rsf</code> still reads <code>proj/shot.rsf@</code>, and <code>gb orphans
---remove --yes</code> run from <code>other</code> would delete both. <code>--read DIR</code> has
-the headers under <code>DIR</code> read as well, and is given once for each
-directory, so naming the moved project keeps its binary:</p>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>other<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gb<span class="w"> </span>orphans<span class="w"> </span>--remove<span class="w"> </span>--read<span class="w"> </span>../proj_moved<span class="o">)</span><span class="w"> </span><span class="p">|</span>
-<span class="w">    </span>sed<span class="w"> </span>-n<span class="w"> </span>-e<span class="w"> </span><span class="s1">'/^read /,$p'</span><span class="w"> </span><span class="p">|</span>
-<span class="w">    </span>sed<span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$dp</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$GB_DATAPATH</span><span class="s2">|\$GB_DATAPATH|g"</span><span class="w"> </span>-e<span class="w"> </span><span class="s2">"s|</span><span class="nv">$here</span><span class="s2">|\$PWD|g"</span>
-</code></pre></div>
-<!-- output -->
-<div class="language-text highlight"><pre><span></span><code>read 0 header(s) under $PWD/other for their in=
-read 1 header(s) under $PWD/proj_moved for their in=
-kept            32B  $GB_DATAPATH$PWD/proj/shot.rsf@
-                     named by:         $PWD/proj_moved/shot.rsf
-would go        32B  $GB_DATAPATH$PWD/split.rsf@
-a header moved outside the directories read ($PWD/other, $PWD/proj_moved) still needs its binary, which is then listed here; --read DIR reads the headers under DIR as well
-1 stale binaries would be removed (32B); gb orphans --remove --yes removes them
-</code></pre></div>
-<!-- expect: named by: -->
-
-<p>So after a project is moved, run <code>gb orphans --remove</code> from a
-directory that holds it, or name it with <code>--read</code>, and add <code>--yes</code>
-only once the listing names every place a header may have gone.</p>
-<p>A script reads the listing with <code>--json</code>: one record for each binary
-of the mirror on stdout, with its <code>binary</code>, <code>header</code>, <code>status</code> and
-<code>bytes</code>. With <code>--remove</code>, <code>--json</code> does what <code>--remove</code> does and each
-record says it in one more key, <code>action</code>: <code>would go</code> in the dry run
-and <code>removed</code> under <code>--yes</code> for a stale binary no header read names,
-<code>kept</code> for every other binary, and <code>failed</code>, with a <code>reason</code> beside
-it, for one that could not be removed. The lines that are not about
-one binary (the totals, the directories read, the sentence about a
-moved header) then go to stderr, so stdout is the list alone:</p>
-<!-- run -->
-<div class="language-sh highlight"><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>other<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gb<span class="w"> </span>orphans<span class="w"> </span>--remove<span class="w"> </span>--json<span class="w"> </span>--read<span class="w"> </span>../proj_moved<span class="w"> </span><span class="m">2</span>&gt;<span class="w"> </span>/dev/null<span class="o">)</span><span class="w"> </span><span class="p">|</span>
-<span class="w">    </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
-<span class="s2">import json, sys</span>
-<span class="s2">for r in json.load(sys.stdin):</span>
-<span class="s2">    print(r['action'].ljust(9), r['binary'].rsplit('/', 1)[1])"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort
-</code></pre></div>
-<!-- expect -->
-<div class="language-text highlight"><pre><span></span><code>kept      shot.rsf@
-would go  split.rsf@
-</code></pre></div>
 <p>Which layout a writer picks is one rule shared by every tool, by
 <code>rsf.create</code> in python, and by the flow engine: a pipe always packs;
 <code>pack=y</code> packs; otherwise a named output splits under <code>GB_DATAPATH</code>,
@@ -2403,7 +2334,7 @@ written, and a warning names it when its value is not the axis's.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1843,7 +1843,7 @@
 
 <h1 id="gbnmo">gbnmo<a class="headerlink" href="#gbnmo" title="Permanent link">&para;</a></h1>
 <p>Normal moveout correction of a CMP gather.</p>
-<div class="language-sh highlight"><pre><span></span><code>gbnmo<span class="w"> </span><span class="nv">v</span><span class="o">=</span>...<span class="w"> </span><span class="o">[</span><span class="nv">str</span><span class="o">=</span>...<span class="o">]</span><span class="w"> </span>gather.rsf<span class="w"> </span>out.rsf
+<div class="language-sh highlight"><pre><span></span><code>gbnmo<span class="w"> </span><span class="nv">v</span><span class="o">=</span>...<span class="w"> </span><span class="o">[</span><span class="nv">str</span><span class="o">=</span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">x</span><span class="o">=</span>offsets.rsf<span class="o">]</span><span class="w"> </span>gather.rsf<span class="w"> </span>out.rsf
 gbnmo<span class="w"> </span><span class="nv">vel</span><span class="o">=</span>vrms.rsf<span class="w"> </span>&lt;<span class="w"> </span>gather.rsf<span class="w"> </span>&gt;<span class="w"> </span>flat.rsf
 </code></pre></div>
 <p>Each sample of the output is read from its hyperbola: at
@@ -1875,12 +1875,28 @@ out the samples the stretch mute or the end of the trace zeroes,
 and names the offsets where they are and the longest band: its
 length, its zero-offset times and its offset. The output is what
 it was before. Changed 2026-12-13 23:41 MST (issue #440, decided
-on the maintainer's rules 2026-12-13): nothing was said.</p>
+on the maintainer's rules 2026-12-13): nothing was said. A velocity
+that rises from zero time folds the map at the near times of the
+far offsets: the samples before its turn, the corner inmo zeroes,
+read times that samples past it read again, and a line of the same
+form before that one counts them and names the deepest turn.
+Changed 2026-12-14 15:40 MST (issue #489, ruled by the maintainer
+2026-12-14): nothing was said.</p>
 <p>When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool
 says so in one line on stderr and runs on it as it is, o2 and d2
 taken for the offsets; put o2= d2= label2=Offset unit2= sets the
-offsets first.</p>
+offsets first, or x= gives them, and then nothing is said.</p>
+<p>Offsets that are not a regular spread come from x=, a float or
+double file of one offset per trace, n2 of them in trace order,
+as headermath expr=offset writes them from a header table: they
+replace o2 + j d2, the offset the tool otherwise gives trace j,
+for every gather of the input, and o2 and d2 are then not read.
+The output header is the input's, as without x=. A file that
+holds other than n2 offsets is refused, naming both counts, and
+so is one that holds a nan or inf; without x= the tool runs as
+it did. Changed 2026-12-14 15:41 MST (issue #285, ruled by the
+maintainer 2026-12-06): no file of offsets was taken.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1903,6 +1919,12 @@ offsets first.</p>
 <td>one or none</td>
 <td>float or double</td>
 <td>rms velocity, one trace on the input's exact time axis; or give one v=</td>
+</tr>
+<tr>
+<td><code>x=offsets.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>one offset per trace, n2 of them, in place of o2 and d2</td>
 </tr>
 </tbody>
 </table>
@@ -1934,6 +1956,12 @@ offsets first.</p>
 <td>float</td>
 <td>0</td>
 <td>stretch mute: zero a sample whose input time exceeds str times its output time; above 1, or 0 for none</td>
+</tr>
+<tr>
+<td><code>x=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused</td>
 </tr>
 </tbody>
 </table>
@@ -1973,7 +2001,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Built from commit <code>d6221a49e4b5</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>408ca96c4beb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
