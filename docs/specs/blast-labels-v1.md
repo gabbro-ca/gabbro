@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-15 00:49 MST
+Updated 2026-12-15 10:27 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
@@ -146,8 +146,11 @@ rows of `events=` and so as the picks number it, its start on axis 1,
 the label: 1 a blast, 0 not a blast, $-1$ unknown, $n_u$, $n_d$, $f$,
 nan where no pick has a first motion), n2 = events,
 `firstmotion_columns=event,start,label,up,down,frac`, with
-`record_epoch1` carried on both tables when an input binds it, so the
-absolute start of an event is `record_epoch1` plus its start.
+`record_epoch1` and `record_mseed_ids` carried on both tables when an
+input binds them, so the absolute start of an event is
+`record_epoch1` plus its start, and the station of a row of
+`polout=` is the id at that index of `record_mseed_ids`, counted
+from 0.
 `polout=`: double,
 n1 = 4 (the event, the station, the first motion: 1, $-1$ or 0 for
 none, and the magnitude of the sample that decided it over $\sigma$,

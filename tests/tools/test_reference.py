@@ -20288,7 +20288,8 @@ def test_firstmotion_refusals(build, work):
     ## another order, refused with both named; one instant in other
     ## digits taken; where only the record or only events= binds the
     ## instant, or only the record or only picks= names the stations, one
-    ## line says it is not checked; the outputs carry the instant
+    ## line says it is not checked; the outputs carry the instant and the
+    ## stations' ids from whichever input binds them
     epoch    = '2013-03-01T06:00:00.12Z'
     ids      = ','.join(f'XX.L{k:03d}..DPZ' for k in range(4))
     rec_keys = fm_write(work, 'xk', rec, keys={'epoch1': epoch, 'mseed_ids': ids})
@@ -20317,14 +20318,20 @@ def test_firstmotion_refusals(build, work):
         notes = p.stderr.split('firstmotion: 1 event labelled')[0] if want == 0 else p.stderr
         carry = None if want else rsf.RsfFile(work / f'fm_xk{k}_labels.rsf').header.get('record_epoch1')
         pcar  = None if want else rsf.RsfFile(work / f'fm_xk{k}_pol.rsf').header.get('record_epoch1')
-        check(f'firstmotion keys: {name} ' + ('refused, both named' if want else 'taken, the instant carried'),
+        icar  = None if want else [rsf.RsfFile(work / f'fm_xk{k}_{t}.rsf').header.get('record_mseed_ids')
+                                   for t in ('labels', 'pol')]
+        named = srcx == rec_keys or 'record_mseed_ids' in ekeys or 'record_mseed_ids' in pkeys
+        check(f'firstmotion keys: {name} ' + ('refused, both named' if want
+                                              else 'taken, the instant and the stations\' ids carried'),
               p.returncode == want and notes == said
               and (want or (carry == pcar == (epoch if srcx == rec_keys or ekeys else None)
-                            and lab[0, 2] == 1)), p.stderr)
+                            and icar == [ids if named else None] * 2 and lab[0, 2] == 1)),
+              f'{p.stderr} {icar}')
     p, lab, pol = fm_run(build, work, 'xk_none', src, pk, ev, 'up=1', 'nmin=4')
-    check('firstmotion keys: no input binds an instant, and the outputs carry none',
-          p.returncode == 0 and 'record_epoch1' not in rsf.RsfFile(work / 'fm_xk_none_labels.rsf').header
-          and 'record_epoch1' not in rsf.RsfFile(work / 'fm_xk_none_pol.rsf').header, p.stderr)
+    check('firstmotion keys: no input binds an instant or ids, and the outputs carry neither',
+          p.returncode == 0 and all(key not in rsf.RsfFile(work / f'fm_xk_none_{t}.rsf').header
+                                    for key in ('record_epoch1', 'record_mseed_ids') for t in ('labels', 'pol')),
+          p.stderr)
 
 
 def select(only):

@@ -142,11 +142,11 @@ static int first_motion(const double *x, long n1, long j, long nb, long na, doub
 }
 
 /* a table of n1 columns and n2 rows, axes without label, its columns
- * named under key, with record_epoch1 when an input binds it: a key
- * bound to no axis, since axis 1 of a table is its columns (pickphase's
- * tables, phase-picking-v1.md sect. 2) */
+ * named under key, with record_epoch1 and record_mseed_ids when an
+ * input binds them: keys bound to no axis, since axis 1 of a table is
+ * its columns (pickphase's tables, phase-picking-v1.md sect. 2) */
 static gb_file *open_table(const gb_args *a, const char *path, int n1, int n2, const char *key,
-                           const char *cols, const char *epoch, gb_error *e)
+                           const char *cols, const char *epoch, const char *ids, gb_error *e)
 {
     gb_axis  ax = { 0, 1.0, 0.0, NULL, NULL };
     gb_error scratch;
@@ -158,7 +158,8 @@ static gb_file *open_table(const gb_args *a, const char *path, int n1, int n2, c
         gb_format_set(f, GB_NATIVE_DOUBLE, e) == 0 && gb_axis_set(f, 1, ax, e) == 0) {
         ax.n = n2;
         if (gb_axis_set(f, 2, ax, e) == 0 && gb_put_string(f, key, cols, e) == 0 &&
-            (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0))
+            (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0) &&
+            (ids == NULL || gb_put_string(f, "record_mseed_ids", ids, e) == 0))
             return f;
     }
     gb_error_clear(&scratch);
@@ -263,7 +264,7 @@ int gb_tool_firstmotion(int argc, char **argv)
     double     *ptab = NULL, *etab = NULL, *x = NULL, *ratio = NULL, *lrow = NULL, *orow = NULL;
     size_t     *bysta = NULL, *first = NULL;
     int        *motion = NULL, *why = NULL, *nup = NULL, *ndown = NULL;
-    const char *up_s, *ppath, *epath, *opath = NULL, *epoch = NULL, *ids = NULL, *oepoch;
+    const char *up_s, *ppath, *epath, *opath = NULL, *epoch = NULL, *ids = NULL, *oepoch, *oids;
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
     gb_axis     ax1;
     double      before, after, snr, frac, t_run, t0, lo, hi;
@@ -547,12 +548,16 @@ int gb_tool_firstmotion(int argc, char **argv)
     }
     nmot = nu + ndn;
 
-    /* the instant of axis 1's zero, from whichever input binds it */
+    /* the instant of axis 1's zero and the stations' ids, each from
+     * whichever input binds it */
     oepoch = epoch;
     if (oepoch == NULL && !gb_get_string(ef, "record_epoch1", &oepoch)) oepoch = NULL;
     if (oepoch == NULL && !gb_get_string(pf, "record_epoch1", &oepoch)) oepoch = NULL;
+    oids = ids;
+    if (oids == NULL && !gb_get_string(ef, "record_mseed_ids", &oids)) oids = NULL;
+    if (oids == NULL && !gb_get_string(pf, "record_mseed_ids", &oids)) oids = NULL;
     out = open_table(&a, NULL, 6, (int)nev, PROG "_columns", "event,start,label,up,down,frac",
-                     oepoch, &e);
+                     oepoch, oids, &e);
     if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     if (gb_write_doubles(out, lrow, 6 * (size_t)nev, &e) < 0) {
         rc = gbcli_fail(PROG, &e);
@@ -560,7 +565,7 @@ int gb_tool_firstmotion(int argc, char **argv)
     }
     if (opath != NULL) {
         of = open_table(&a, opath, 4, (int)np0, PROG "_polcolumns", "event,station,motion,ratio",
-                        oepoch, &e);
+                        oepoch, oids, &e);
         if (of == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
         if (gb_write_doubles(of, orow, 4 * (size_t)np0, &e) < 0) {
             rc = gbcli_fail(PROG, &e);

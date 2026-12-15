@@ -47,9 +47,11 @@ The output is double, n1 = 6 (the event as numbered in picks=, its
 start on axis 1, the label, up, down, frac, nan where none has a
 first motion), n2 = events. polout= writes each P pick's first
 motion, a station downward on every blast being a reversed channel
-or a wrong up=. Both carry the record's epoch1 as record_epoch1 when
-an input binds it, so an event's absolute start is that instant plus
-its start. Also refused, in one line each: a picks= or events= not
+or a wrong up=. Both carry the record's epoch1 as record_epoch1 and
+its mseed_ids as record_mseed_ids when an input binds them, so an
+event's absolute start is that instant plus its start, and the
+station of a row of polout= is the id at that index of
+record_mseed_ids, counted from 0. Also refused, in one line each: a picks= or events= not
 of its layout (stalta's events among them), or that names an event,
 a station or a start the record does not hold, the row named; a
 before=, after= or snr= not positive and finite, or an after=
