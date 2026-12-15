@@ -14,7 +14,7 @@ name    = "nmo"
 summary = "Normal moveout correction of a CMP gather."
 
 usage = [
-    "{gb}nmo v=... [str=...] gather.rsf out.rsf",
+    "{gb}nmo v=... [str=...] [x=offsets.rsf] gather.rsf out.rsf",
     "{gb}nmo vel=vrms.rsf < gather.rsf > flat.rsf",
 ]
 
@@ -62,7 +62,18 @@ When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool
 says so in one line on stderr and runs on it as it is, o2 and d2
 taken for the offsets; put o2= d2= label2=Offset unit2= sets the
-offsets first.
+offsets first, or x= gives them, and then nothing is said.
+
+Offsets that are not a regular spread come from x=, a float or
+double file of one offset per trace, n2 of them in trace order,
+as headermath expr=offset writes them from a header table: they
+replace o2 + j d2, the offset the tool otherwise gives trace j,
+for every gather of the input, and o2 and d2 are then not read.
+The output header is the input's, as without x=. A file that
+holds other than n2 offsets is refused, naming both counts, and
+so is one that holds a nan or inf; without x= the tool runs as
+it did. Changed 2026-12-14 15:41 MST (issue #285, ruled by the
+maintainer 2026-12-06): no file of offsets was taken.
 """
 
 references = [
@@ -82,6 +93,12 @@ name   = "vel=vrms.rsf"
 count  = "one or none"
 format = "float or double"
 doc    = "rms velocity, one trace on the input's exact time axis; or give one v="
+
+[[input]]
+name   = "x=offsets.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "one offset per trace, n2 of them, in place of o2 and d2"
 
 [[example]]
 title   = "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 moves to t0=3"
@@ -115,3 +132,9 @@ name = "str"
 type = "float"
 default = "0"
 doc  = "stretch mute: zero a sample whose input time exceeds str times its output time; above 1, or 0 for none"
+
+[[param]]
+name = "x"
+type = "string"
+file = "in"
+doc  = "a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused"

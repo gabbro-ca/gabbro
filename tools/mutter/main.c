@@ -49,6 +49,8 @@ int gb_tool_mutter(int argc, char **argv)
     gb_file  *out  = NULL;
     float    *data = NULL;
     double   *ddat = NULL;      /* a double input's samples */
+    double   *xoff = NULL;      /* the offsets of x=, when given */
+    const char *xpath;
     gb_axis   ax1, ax2;
     double    t0, slope, x0, tlen;
     int       inner, have_v0, dbl;
@@ -96,6 +98,7 @@ int gb_tool_mutter(int argc, char **argv)
     x0    = gbcli_float(&a, "x0", 0.0);
     tlen  = gbcli_float(&a, "tlen", 0.0);
     inner = gbcli_bool(&a, "inner", 0);
+    xpath = gbcli_str(&a, "x", NULL);
     if (need_finite("t0", t0) || need_finite("x0", x0) ||
         need_finite("tlen", tlen)) {
         rc = 1;
@@ -159,6 +162,20 @@ int gb_tool_mutter(int argc, char **argv)
         goto done;
     }
     nrest = total / ((int64_t)n1 * n2);
+    /* x= gives one offset per trace in place of o2 and d2 (issue
+     * #285); without it the offsets are o2 + j d2, as they were */
+    if (xpath != NULL) {
+        xoff = malloc((size_t)n2 * sizeof *xoff);
+        if (xoff == NULL) {
+            fprintf(stderr, "mutter: out of memory\n");
+            rc = 1;
+            goto done;
+        }
+        if (gbcli_read_offsets("mutter", xpath, n2, xoff, NULL, 0) != 0) {
+            rc = 1;
+            goto done;
+        }
+    }
     if (dbl) ddat = malloc((size_t)total * sizeof *ddat);
     else     data = malloc((size_t)total * sizeof *data);
     if (data == NULL && ddat == NULL) {
@@ -175,12 +192,13 @@ int gb_tool_mutter(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    gbcli_warn_trace_axis(in, "mutter");
+    if (xpath == NULL) gbcli_warn_trace_axis(in, "mutter");
 
     for (rest = 0; rest < nrest; rest++) {
         for (j = 0; j < n2; j++) {
             int64_t at    = (rest * n2 + j) * n1;
-            double  x     = ax2.o + (double)j * ax2.d;
+            double  x     = xoff != NULL ? xoff[j]
+                                         : ax2.o + (double)j * ax2.d;
             double  tmute = t0 + slope * fabs(x - x0);
 
             for (i = 0; i < n1; i++) {
@@ -220,6 +238,7 @@ int gb_tool_mutter(int argc, char **argv)
 done:
     free(data);
     free(ddat);
+    free(xoff);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("mutter", &e);

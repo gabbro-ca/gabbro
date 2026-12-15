@@ -27,6 +27,7 @@
 #define KEY_D     "slant_d2"
 #define KEY_LABEL "slant_label2"
 #define KEY_UNIT  "slant_unit2"
+#define KEY_X     "slant_x"
 
 /* no multiply and add may fuse: a slope p0 + k dp or a weight that
  * rounds one way on arm64 and another on x86-64 moves the panel by a
@@ -159,6 +160,9 @@ int gb_tool_slant(int argc, char **argv)
     float    *res  = NULL;
     double   *ddat = NULL;      /* a double input's samples */
     double   *dres = NULL;      /* and its output */
+    double   *xoff = NULL;      /* the offsets of x=, when given */
+    const char *xpath, *xu;
+    char      xunit[64];
     gb_axis   ax1, ax2, oax;
     const char *s;
     char      unit_buf[128];
@@ -192,6 +196,7 @@ int gb_tool_slant(int argc, char **argv)
     }
 
     inverse = gbcli_bool(&a, "inv", 0);
+    xpath   = gbcli_str(&a, "x", NULL);
     if (!inverse &&
         (!gbcli_has(&a, "p0") || !gbcli_has(&a, "dp") ||
          !gbcli_has(&a, "np"))) {
@@ -255,8 +260,9 @@ int gb_tool_slant(int argc, char **argv)
                       "put d1= first");
         goto done;
     }
-    if (need_finite("d1", ax1.d) || need_finite("d2", ax2.d) ||
-        need_finite("o2", ax2.o)) {
+    if (need_finite("d1", ax1.d) ||
+        ((inverse || xpath == NULL) &&
+         (need_finite("d2", ax2.d) || need_finite("o2", ax2.o)))) {
         rc = 1;
         goto done;
     }
@@ -323,6 +329,30 @@ int gb_tool_slant(int argc, char **argv)
         dx = 0.0;
         nx = 0;
     }
+    /* x= gives one offset per trace in place of o2 and d2, the
+     * forward's input traces or the adjoint's output traces, x0 + j
+     * dx (issue #285); the forward's unit1 of x= names the slope unit
+     * in place of unit2. without it all is as it was. */
+    xu = ax2.unit;
+    if (xpath != NULL) {
+        int nt = inverse ? nx : n2;
+
+        xoff = malloc((size_t)nt * sizeof *xoff);
+        if (xoff == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+        if (gbcli_read_offsets("slant", xpath, nt, xoff, xunit,
+                               sizeof xunit) != 0) {
+            rc = 1;
+            goto done;
+        }
+        xu = xunit;
+    } else if (inverse && gb_get_string(in, KEY_X, &s)) {
+        fprintf(stderr, "slant: the forward took its offsets from "
+                "x=%s, and without x= the adjoint spreads to x0 + j dx "
+                "of the axis it restores\n", s);
+    }
 
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / es) {
@@ -359,7 +389,7 @@ int gb_tool_slant(int argc, char **argv)
     }
     /* the forward reads offsets from axis 2; the adjoint's axis 2
      * holds slopes, and its offsets come from keys or parameters. */
-    if (!inverse) gbcli_warn_trace_axis(in, "slant");
+    if (!inverse && xpath == NULL) gbcli_warn_trace_axis(in, "slant");
     if (!inverse)
         pad_traces(dbl ? (void *)ddat : (void *)data, es, ntr, (size_t)n1);
 
@@ -377,7 +407,8 @@ int gb_tool_slant(int argc, char **argv)
                     const int64_t from = (rest * n2 + j) * (n1 + 2) + 1;
                     const float  *src  = dbl ? NULL : data + from;
                     const double *srd  = dbl ? ddat + from : NULL;
-                    double        x    = ax2.o + (double)j * ax2.d;
+                    double        x    = xoff != NULL ? xoff[j]
+                                       : ax2.o + (double)j * ax2.d;
                     double        sh   = p * x / ax1.d;
 
                     reach(sh, n1, &lo, &hi);
@@ -404,7 +435,8 @@ int gb_tool_slant(int argc, char **argv)
                     const int64_t at  = (rest * nx + j) * (n1 + 2) + 1;
                     float        *dst = dbl ? NULL : res + at;
                     double       *dsd = dbl ? dres + at : NULL;
-                    double        x   = x0 + (double)j * dx;
+                    double        x   = xoff != NULL ? xoff[j]
+                                                     : x0 + (double)j * dx;
                     double        sh  = p * x / ax1.d;
 
                     reach(sh, n1, &lo, &hi);
@@ -438,9 +470,9 @@ int gb_tool_slant(int argc, char **argv)
         oax.d     = dp;
         oax.o     = p0;
         oax.label = "Slope";
-        if (ax1.unit && ax1.unit[0] && ax2.unit && ax2.unit[0]) {
+        if (ax1.unit && ax1.unit[0] && xu && xu[0]) {
             snprintf(unit_buf, sizeof unit_buf, "%s/%s",
-                     ax1.unit, ax2.unit);
+                     ax1.unit, xu);
             oax.unit = unit_buf;
         } else {
             oax.unit = NULL;
@@ -452,7 +484,9 @@ int gb_tool_slant(int argc, char **argv)
             (ax2.label &&
              gb_put_string(out, KEY_LABEL, ax2.label, &e) != 0) ||
             (ax2.unit &&
-             gb_put_string(out, KEY_UNIT, ax2.unit, &e) != 0)) {
+             gb_put_string(out, KEY_UNIT, ax2.unit, &e) != 0) ||
+            (xpath != NULL &&
+             gb_put_string(out, KEY_X, xpath, &e) != 0)) {
             rc = gbcli_fail("slant", &e);
             goto done;
         }
@@ -488,6 +522,7 @@ done:
     free(res);
     free(ddat);
     free(dres);
+    free(xoff);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("slant", &e);
