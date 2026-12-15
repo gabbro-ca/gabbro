@@ -15,7 +15,8 @@ A miniSEED file is a sequence of independent records, each holding
 the samples of one channel over a span of time. This module reads the
 records, joins each channel's records into series where they are
 contiguous, and never across a gap or an overlap: a channel with a
-gap comes back as two series. It was written from the published
+gap comes back as two series, or as one with read(path, fill=value),
+the gap's samples set to the value. It was written from the published
 format descriptions (the FDSN SEED manual, version 2.4, chapter 8 and
 appendix B, and the FDSN miniSEED 3 specification), and no ObsPy,
 libmseed or other reader's source was consulted. docs/specs/mseed-v1.md
@@ -94,7 +95,8 @@ def fail(msg):
 
 @dataclass
 class Trace:
-    '''one contiguous series of one channel.'''
+    '''one contiguous series of one channel, or one joined across
+    gaps whose samples were filled (read with fill).'''
     id:       str                   # NET.STA.LOC.CHA
     start:    np.datetime64         # [ns] the first sample, UTC
     d:        float                 # [s] sample interval
@@ -105,6 +107,9 @@ class Trace:
     after:    np.datetime64 = None  # [ns] where the last record's samples end
     stray:    tuple = None          # (byte, [ns] start, [s] offset) of the
                                     # first record over a sample off the grid
+    gaps:     list = field(default_factory=list)
+                                    # (first sample, count) of each gap
+                                    # filled, read with fill
     notes:    list = field(default_factory=list)
 
 
@@ -529,6 +534,53 @@ def _runs(recs):
     return runs
 
 
+def _groups(runs, fill):
+    '''the runs of one channel that make one series each: every run
+    alone, or with fill those after a gap joined to the run before,
+    each paired with the samples filled before it (from the end of the
+    record before, to the nearest sample). an overlap is never joined.'''
+    out = [[(runs[0], 0)]]
+    for run in runs[1:]:
+        prev = out[-1][-1][0][-1]
+        dt   = 1e9 / float(prev.rate)
+        gap  = (run[0].t0 - prev.t0) - prev.n * dt      # [ns]
+        if fill and gap > 0:
+            out[-1].append((run, int(np.floor(gap / dt + 0.5))))
+        else:
+            out.append([(run, 0)])
+    return out
+
+
+def _filled(xs, fill):
+    '''the samples of a series, each int of xs the count of samples
+    filled with the value fill there. integers stay integers when the
+    value is a whole number they hold, and float32 stays float32 when
+    it holds the value; else the samples become float64.'''
+    arrs = [x for x in xs if not isinstance(x, int)]
+    if len(arrs) == len(xs):
+        if len(arrs) == 1:
+            return arrs[0]
+        dtype = np.result_type(*arrs)
+        return np.concatenate([x.astype(dtype) for x in arrs])
+    dtype = np.result_type(*arrs)
+    if not _holds(dtype, fill):
+        dtype = np.dtype(np.float64)
+    return np.concatenate([
+        np.full(x, fill, dtype) if isinstance(x, int) else x.astype(dtype)
+        for x in xs])
+
+
+def _holds(dtype, value):
+    '''whether a sample of dtype holds the value exactly.'''
+    if dtype.kind == 'f':
+        with np.errstate(over='ignore'):
+            return np.isnan(value) or float(dtype.type(value)) == value
+    if not np.isfinite(value) or value != int(value):
+        return False
+    info = np.iinfo(dtype)
+    return info.min <= int(value) <= info.max
+
+
 def _pattern(select):
     if select is None:
         return None
@@ -538,12 +590,15 @@ def _pattern(select):
     return pats
 
 
-def read(path, select=None):
+def read(path, select=None, fill=None):
     '''the contiguous series of every channel in the file, or of the
     channels select names (a comma list of NET.STA.LOC.CHA ids, each
     may hold * and ?): a list of Trace, by id and then by time. A gap
     or an overlap between two records of a channel starts a new
-    series: nothing is joined across one.'''
+    series: nothing is joined across one. With fill, a number, a gap
+    is joined instead, its samples (from the end of the record before,
+    to the nearest sample) set to fill and listed in Trace.gaps as
+    (first sample, count); an overlap still starts a new series.'''
     path = Path(path)
     data = np.memmap(path, dtype=np.uint8, mode='r') \
         if path.stat().st_size else np.zeros(0, np.uint8)
@@ -589,10 +644,25 @@ def read(path, select=None):
             fail(f'{path}: {sid} changes its sample rate from '
                  f'{_num(a.rate)} to {_num(b.rate)} samples per second at '
                  f'the record at byte {b.pos}; one series has one rate')
-        for run in _runs(mine):
-            x, notes, names = _decode(buf, run, sid, path)
+        for grp in _groups(_runs(mine), fill is not None):
+            run = [r for part, _ in grp for r in part]
+            xs, notes, names, gaps, at = [], [], [], [], 0
+            for part, nfill in grp:
+                if nfill:
+                    gaps.append((at, nfill))
+                    xs.append(nfill)
+                    at += nfill
+                x, nt, nm = _decode(buf, part, sid, path)
+                xs.append(x)
+                notes += nt
+                names += nm
+                at += x.size
+            ## the samples filled before each record count on the grid
+            pre  = [k for part, nfill in grp
+                    for k in [nfill] + [0] * (len(part) - 1)]
+            x    = _filled(xs, fill)
             dt   = 1e9 / float(run[0].rate)
-            cum  = np.cumsum([0] + [r.n for r in run[:-1]])
+            cum  = np.cumsum([0] + [r.n for r in run[:-1]]) + np.cumsum(pre)
             jump = np.cumsum([0] + [r.step for r in run[1:]])
             dev  = np.array([r.t0 - run[0].t0 for r in run],
                             np.float64) - cum * dt - jump
@@ -619,6 +689,6 @@ def read(path, select=None):
                                     'ns'),
                 stray=None if far < 0 else (
                     run[far].pos, run[far].t0, float(dev[far]) * 1e-9),
-                notes=notes))
+                gaps=gaps, notes=notes))
     del buf
     return out

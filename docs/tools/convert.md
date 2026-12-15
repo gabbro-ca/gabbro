@@ -53,8 +53,13 @@ before: a gap or an overlap is refused in one sentence that names
 it, and so are a channel whose record times stray more than one
 sample from the grid of its first sample, naming the first record
 that far off, and channels that differ in interval, first sample or
-length; channel= picks the ones to convert. Integers stay
-integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.
+length; channel= picks the ones to convert. fill= joins across a
+gap instead, its samples set to the value fill= names, so the
+channel comes out as one regular trace; the mseed_gaps key lists
+each gap filled (first sample+count@channel) and mseed_fill the
+value, and an overlap is still refused. Integers stay integers
+when the value is a whole number they hold. The rules are in the
+miniSEED spec, docs/specs/mseed-v1.md.
 
 ## Inputs
 
@@ -80,6 +85,7 @@ integers. The rules are in the miniSEED spec, docs/specs/mseed-v1.md.
 | `d1=` | float | `-` | reading segy: the sample interval in seconds, for a file that states none |
 | `chunk=` | string | `-` | writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick |
 | `channel=` | string | `-` | reading mseed: the channels to convert, a comma list of NET.STA.LOC.CHA ids, each may hold * and ?; unset, every channel the file holds |
+| `fill=` | float | `-` | reading mseed: the value written into the samples of a gap (nan too), so a channel with gaps comes out as one regular trace, each gap listed in the mseed_gaps key; unset, a gap is refused. an overlap is refused either way |
 
 ## Examples
 
