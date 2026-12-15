@@ -131,6 +131,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `87de1b28` (2026-12-14) Merge sf3d-das-247b into int-2026-12-14b: the SPECFEM3D survey mode records marine DAS rows (part of #247); HISTORY kept newest first
+- `2002a693` (2026-12-14) Merge offsets-x-285 into int-2026-12-14b: x= in nmo, inmo, mutter, velan and slant (closes #285); HISTORY kept newest first
+- `7f2b4c39` (2026-12-14) Merge picker-489 into int-2026-12-14b: a later event inside a long trigger is declared, the record checks, the Kilauea paragraph measured again (issue #403, part of #489); HISTORY kept newest first
+- `6d197f72` (2026-12-14) Merge tools-489 into int-2026-12-14b: zerocross, hypoloc, the singulars, pwsmooth's constant p=, nmo's corner line (part of #489); HISTORY kept newest first
+- `51488845` (2026-12-14) Merge mseed-ruled into int-2026-12-14b: the drift refusal says what to do, and fill= across a gap (issue #452); HISTORY kept newest first
+- `d49ac131` (2026-12-14) Merge docs-489 into int-2026-12-14b: the guides print each passage once (part of #489); HISTORY kept newest first
+- `43a08938` (2026-12-14) Merge flow-gates-489 into int-2026-12-14b: gb repro targets after options, check_hardcoded_name and check_defaults, the pool checks, the tutorial runner's litter list (part of #489); HISTORY kept newest first
+- `93c98e64` (2026-12-14) Merge engine-values-424 into int-2026-12-14b: an action's key holds the values of a class body and of a module taken whole, ENGINE_VERSION 4 (closes #424); HISTORY kept newest first
 - `d6221a49` (2026-12-14) tests: the peak-memory helper starts python with -S (closes #491) (#493)
 - `22b6324a` (2026-12-14) flow: an action's key holds the values of a class body and of a module taken whole as they are, beside their text, so a session that kept an old value records it under a key of its own (closes #424)
 - `b1291b0a` (2026-12-14) run_tutorials: the files Finder and editors leave, .DS_Store among them, never keep a page's tool folder in its copy (part of #489)
@@ -153,7 +161,6 @@ Newest entries appear at the top of each section.
 - `6decca17` (2026-12-14) docs: the formats guide runs nmo with x= from headermath's offsets, and the m8r differences name x= as offset='s counterpart (closes #285)
 - `c4327e2f` (2026-12-14) nmo, inmo, mutter, velan, slant: x= gives one offset per trace from a file in place of o2 and d2, and a count other than the traces' is refused (part of #285)
 - `f559f147` (2026-12-14) specfem3d: the survey mode records DAS rows on a marine model, each a pair of strain stations under the sea floor, split off an element face, and writes their strain and strain rate per channel (part of #247; land and borehole fibres follow)
-- `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
 - `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)
 - `3bd484ce` (2026-12-14) check_docs: the named list's comments and hint name the tool schema under docs/specs, not its file, as check_hardcoded_name asks (issue #306)
