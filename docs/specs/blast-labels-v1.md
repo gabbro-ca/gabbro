@@ -1,0 +1,239 @@
+# Blast labels for the picker's events: spec, v1
+
+Updated 2026-12-14 22:12 MST
+
+Status: proposed 2026-12-14 22:12 MST, nothing built. The maintainer
+ruled on 2026-12-14 (issue #403) that the picker does not label a
+blast as one: that is a step of its own, after the events and their
+picks, checked on the Lalor Lake records, and to be built as soon as
+those records are in hand ("if we have Lalor available then lets do it
+now"). They are. Every choice this spec makes is listed in sect. 7 for
+the maintainer's ruling.
+
+## 1. What a label is
+
+An event of `stalta`, with the P picks `pickphase` made in it
+(`phase-picking-v1.md`), is given one label: a blast, not a blast, or
+unknown, with the counts that decided it. "Not a blast" covers an
+earthquake and an event a mine induces. An event whose evidence is too
+thin is unknown, never a guess, and the counts that made each label are
+written beside it, so a reader can see why and redraw the line.
+
+The labels serve two uses. A catalogue of earthquakes or of a mine's
+induced events is cleaned of its blasts before its rates or locations
+are read. And the blasts themselves are sources of known kind, often of
+known time and place: Girard and Shragge (2020b) masked the Lalor Lake
+mine's blasts out of the ambient record because they dominate any
+correlation.
+
+## 2. The evidence: the first motion of P
+
+An explosion pushes the rock outward in every direction, so the first
+motion of its P wave is a compression at every station (Stein and
+Wysession, 2003). A P wave reaches the surface from below, so a
+compression moves a vertical sensor up. A shear slip sends
+compressions into two quadrants and dilatations into the other two,
+and a mine also has sources whose first motions are dilatations, such
+as a collapse (Hasegawa et al., 1989; Gibowicz and Kijko, 1994). An
+array that surrounds and overlies its sources samples enough
+directions to tell these apart: the Lalor Lake records are 336
+vertical geophones over and around the mine (Girard and Shragge,
+2020b).
+
+**The first motion of one pick.** For each P pick (phase 0) at a time
+$t_p$ on a station, the noise is the root mean square $\sigma$ of the
+trace over `before=` seconds ending at $t_p$. The first motion is the
+sign of the first sample after $t_p$, within `after=` seconds, whose
+magnitude is at least `snr=` times $\sigma$, multiplied by `up=` (sect.
+3) so that $+1$ is upward. A pick with no such sample, or with a noise
+window shorter than three samples, has no first motion and is not
+counted.
+
+**The label of one event.** Of its picks with a first motion, $n_u$
+are upward and $n_d$ downward, $n = n_u + n_d$. With $n$ below
+`nmin=` the event is unknown. Otherwise it is a blast when the
+fraction $f = n_u / n$ is at least `frac=`, and not a blast when it is
+below. A collapse ($f$ near 0) and a slip (mixed) are both not blasts;
+the counts say which kind of not.
+
+**Other evidence, not used in v1.** Blasts follow a mine's or a
+quarry's working hours, and Wiemer and Baer (2000) map them in a
+catalogue by the ratio of events by day to events by night. The
+spectra of a ripple-fired blast, many charges fired in a short
+sequence, carry bands that are periodic in frequency and the same at
+every time of the coda (Hedlin et al., 1989, 1990), and the ratio of
+spectral amplitudes between bands separates quarry blasts from
+earthquakes in southern California (Allmann et al., 2008). Mine
+seismology also classifies records by statistical models over many
+measured parameters (Malovichko, 2012; Vallejos and McKinnon, 2013;
+Dong et al., 2016), which need a labelled set to train on. v1 reports
+each event's start, so the hour can be read from it, and leaves the
+rest out (sect. 6).
+
+## 3. Interface
+
+One tool, named in sect. 7 D1 (here `firstmotion`):
+
+```
+gbstalta ... trigout=trig.rsf band.rsf events.rsf
+gbpickphase trig=trig.rsf eventsout=ev.rsf band.rsf picks.rsf
+gbfirstmotion picks=picks.rsf events=ev.rsf polout=pol.rsf \
+    band.rsf labels.rsf
+```
+
+**Inputs.** The record as `pickphase` reads it (time in seconds on
+axis 1, one trace per station on axis 2), the picks (`picks=`, n1 = 5,
+`pickphase_columns=event,station,phase,time,unc`) and the events
+(`events=`, `pickphase`'s `eventsout=`, n1 = 3: the event, its start,
+its picks). A pick's time on axis 1 is its event's start plus its
+time. Phases other than 0 are passed over. The keys `record_epoch1`
+and `record_mseed_ids` are held to the record as `pickphase` holds
+`trig=`.
+
+**Parameters.** `before=` (0.5 s), `after=` (0.05 s), `snr=` (3),
+`nmin=` (8), `frac=` (0.9), `up=` (1). The defaults are placeholders
+until the Lalor check of sect. 5 sets them (sect. 7 D3). `up=1` reads
+a positive sample as upward motion, the seismological habit; `up=-1`
+is for records kept under the SEG standard, under which an upward
+motion of a geophone is written as a negative number (Thigpen et al.,
+1975). One line on stderr says which sense was assumed.
+
+**Output.** The labels, double, n1 = 6 (the event, its start on axis
+1, the label: 1 a blast, 0 not a blast, $-1$ unknown, $n_u$, $n_d$,
+$f$), n2 = events, `firstmotion_columns=event,start,label,up,down,frac`,
+with `record_epoch1` carried when the inputs bind it, so the absolute
+start of an event is `record_epoch1` plus its start. `polout=`: double,
+n1 = 4 (the event, the station, the first motion: 1, $-1$ or 0 for
+none, and the magnitude of the sample that decided it over $\sigma$),
+n2 = P picks, `firstmotion_polcolumns=event,station,motion,ratio`. A
+station whose first motion is downward on every blast is a reversed
+channel or a wrong `up=`, and `polout=` is where it shows.
+
+**Refusals**, in one line each: axis 1 not in seconds; a `picks=` or
+`events=` not of its layout, or naming an event or station the record
+does not hold, the row named; `before=` or `after=` not positive and
+finite, or `after=` shorter than one sample; `snr=` not positive and
+finite; `nmin=` below 1; `frac=` not in (0.5, 1]; `up=` other than 1
+or $-1$; and the key disagreements `pickphase` refuses.
+
+## 4. Verification on synthetics
+
+- **S1, an explosion.** An isotropic source under a surface array of
+  the Lalor layout, its P arrivals all upward at an amplitude falling
+  with distance, under white noise of a known level: every event a
+  blast once its upward motions clear `snr=`, and unknown below that.
+- **S2, a slip.** The far-field P radiation of a double couple (Aki and
+  Richards, 2002) at the same stations: mixed first motions, not a
+  blast, for every orientation whose nodal planes split the array.
+- **S3, a collapse.** All first motions downward: not a blast, $f = 0$.
+- **S4, a reversed channel.** S1 with one trace negated: still a blast
+  at the default `frac=`, and that station downward in `polout=`.
+- **S5, the sense.** S1 with every trace negated and `up=-1`: the same
+  labels as S1.
+
+## 5. Verification on records
+
+- **Lalor Lake.** The hourly records of 1 to 10 March 2013 (n1 =
+  1,800,000 samples at 2 ms, n2 = 336 or 335 stations), run through
+  `bandpass`, `stalta`, `pickphase` and this tool. First the sense of
+  every recorder from a blast that is certain, so that `up=` and any
+  reversed channel are known. Then the measures that count: the share
+  of the blasts labelled blasts, the share of the events that are not
+  blasts labelled blasts, and the share left unknown. The blasts are
+  those of the mine's blasting records where they can be had, and
+  otherwise those picked by hand from the record; the events that are
+  not blasts are picked by hand, and each pick names how it was made.
+  The defaults of sect. 3 are set from this check.
+- **WA DNR.** The nine events of the SRL data paper's table on the
+  150-node array, seven earthquakes and two quarry blasts: every
+  earthquake not a blast and both blasts blasts, on the vertical
+  components.
+
+The records are not in the repository; the scripts, the hand picks and
+the measures are kept with the check, and the figures above are
+written into this section when it is run.
+
+## 6. Out of scope, on purpose
+
+- Spectral evidence (Hedlin et al., 1989, 1990; Allmann et al., 2008):
+  `method=` is its place in a later version, once the Lalor check shows
+  what the first motions miss.
+- Statistical models over many parameters (Vallejos and McKinnon,
+  2013; Dong et al., 2016): they need a labelled set, which the Lalor
+  check would give.
+- The hour of the day as evidence (Wiemer and Baer, 2000): it would tie
+  a label to one site's schedule; v1 writes the start, from which the
+  hour is read.
+- S picks and S to P amplitude ratios: #403's step 3 comes first.
+- Focal mechanisms beyond the count of up and down: `polout=` holds
+  what a mechanism needs, for a later tool.
+
+## 7. Decisions for the maintainer
+
+- **D1, the tool.** A tool of its own, named for what it measures
+  (`firstmotion`), as #403's ruling makes the blast a step of its own;
+  or an output of `pickphase` (`labelout=`). Recommended: its own
+  tool, since the first motions serve focal mechanisms too.
+- **D2, the evidence of v1.** The first motions of P alone.
+  Recommended, by the rules: one measure that a reader can check
+  station by station, no new dependency, and a label that says why.
+- **D3, the defaults.** `before=`, `after=`, `snr=`, `nmin=` and
+  `frac=` above are placeholders, set from the Lalor check before this
+  spec is accepted.
+- **D4, the sense.** `up=1` by default with a line on stderr, as
+  above; or no default, so that every run says its sense. Recommended:
+  the default with the line, since a wrong sense shows at once as
+  every blast labelled not a blast with $f$ near 0.
+- **D5, the hour.** Written as the start only, not used for the label.
+- **D6, the Lalor check's ground truth.** The mine's blasting records,
+  if they can be had; otherwise hand picks. Whether cuts of the GSC
+  records may go in the repository as test files: which we haven't
+  clarified yet; until then the synthetics of sect. 4 are the tests.
+
+## 8. Papers
+
+- Aki, K., and P. G. Richards, 2002, Quantitative Seismology, 2nd ed.:
+  University Science Books.
+- Allmann, B. P., P. M. Shearer, and E. Hauksson, 2008, Spectral
+  discrimination between quarry blasts and earthquakes in southern
+  California: Bulletin of the Seismological Society of America, 98,
+  2073-2079, doi:10.1785/0120070215.
+- Dong, L., J. Wesseloo, Y. Potvin, and X. Li, 2016, Discriminant
+  models of blasts and seismic events in mine seismology: International
+  Journal of Rock Mechanics and Mining Sciences, 86, 282-291,
+  doi:10.1016/j.ijrmms.2016.04.021.
+- Gibowicz, S. J., and A. Kijko, 1994, An Introduction to Mining
+  Seismology: Academic Press.
+- Girard, A. J., and J. Shragge, 2020a, Direct migration of ambient
+  seismic data: Geophysical Prospecting, 68, 270-292,
+  doi:10.1111/1365-2478.12792.
+- Girard, A. J., and J. Shragge, 2020b, Automated processing strategies
+  for ambient seismic data: Geophysical Prospecting, 68, 293-312,
+  doi:10.1111/1365-2478.12794.
+- Hasegawa, H. S., R. J. Wetmiller, and D. J. Gendzwill, 1989, Induced
+  seismicity in mines in Canada: an overview: Pure and Applied
+  Geophysics, 129, 423-453, doi:10.1007/BF00874518.
+- Hedlin, M. A. H., J. B. Minster, and J. A. Orcutt, 1989, The
+  time-frequency characteristics of quarry blasts and calibration
+  explosions recorded in Kazakhstan, USSR: Geophysical Journal
+  International, 99, 109-122, doi:10.1111/j.1365-246X.1989.tb02019.x.
+- Hedlin, M. A. H., J. B. Minster, and J. A. Orcutt, 1990, An automatic
+  means to discriminate between earthquakes and quarry blasts: Bulletin
+  of the Seismological Society of America, 80, 2143-2160,
+  doi:10.1785/BSSA08006B2143.
+- Malovichko, D., 2012, Discrimination of blasts in mine seismology:
+  Proceedings of the Sixth International Seminar on Deep and High
+  Stress Mining, Australian Centre for Geomechanics, 161-172,
+  doi:10.36487/ACG_rep/1201_11_Malovichko.
+- Stein, S., and M. Wysession, 2003, An Introduction to Seismology,
+  Earthquakes, and Earth Structure: Blackwell.
+- Thigpen, B. B., A. E. Dalby, and R. Landrum, 1975, Special report of
+  the Subcommittee on Polarity Standards: Geophysics, 40, 694-699,
+  doi:10.1190/1.1440562.
+- Vallejos, J. A., and S. D. McKinnon, 2013, Logistic regression and
+  neural network classification of seismic records: International
+  Journal of Rock Mechanics and Mining Sciences, 62, 86-95,
+  doi:10.1016/j.ijrmms.2013.04.005.
+- Wiemer, S., and M. Baer, 2000, Mapping and removing quarry blast
+  events from seismicity catalogs: Bulletin of the Seismological
+  Society of America, 90, 525-530, doi:10.1785/0119990104.
