@@ -133,6 +133,11 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `d6221a49` (2026-12-14) tests: the peak-memory helper starts python with -S (closes #491) (#493)
 - `22b6324a` (2026-12-14) flow: an action's key holds the values of a class body and of a module taken whole as they are, beside their text, so a session that kept an old value records it under a key of its own (closes #424)
+- `b1291b0a` (2026-12-14) run_tutorials: the files Finder and editors leave, .DS_Store among them, never keep a page's tool folder in its copy (part of #489)
+- `ea2e9e81` (2026-12-14) tests: the raytomo and jointvs pool checks set GB_CPUS with OMP_NUM_THREADS, so a GB_CPUS of the caller's shell does not choose their count (part of #489)
+- `28581d85` (2026-12-14) check_defaults: a cast in a getter's default is honoured, a whole type truncating toward zero, so (int)0.5 is read as 0 (part of #489)
+- `f2a216d3` (2026-12-14) check_hardcoded_name: only folders named build* are skipped, so scripts/build_manual.py is read and takes the name from meta/project.toml (part of #489)
+- `b56fdaef` (2026-12-14) gb repro: a target after an option is a target, as gb run takes them (part of #489)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
 - `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)

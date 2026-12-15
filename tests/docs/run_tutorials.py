@@ -72,7 +72,10 @@ reader commits it, and must pass again. *Changed 2026-12-13 23:59 MST (issue #31
 decided on the maintainer's rules 2026-12-13): a folder is taken out
 only when every file in it is one the page's file blocks write; one
 that holds another file, an upstream tool a page edits say, is kept,
-and the run says so in one line. No git is read for this.*
+and the run says so in one line. No git is read for this.* *Changed
+2026-12-14 15:25 MST (issue #489, ruled by the maintainer): the files
+Finder and editors leave, LITTER below (.DS_Store among them), never
+keep one.*
 
     tests/docs/run_tutorials.py --build build-make
     tests/docs/run_tutorials.py --build build-make --real-slurm
@@ -87,6 +90,7 @@ figure. A figure is never kept in the repository: the site draws it
 from the commit it is built from, as it does the examples'.
 '''
 import argparse
+import fnmatch
 import getpass
 import json
 import os
@@ -109,6 +113,12 @@ SHELLS   = {'sh', 'bash', 'shell'}
 PYTHONS  = {'python', 'py', 'python3'}
 KINDS    = {'run', 'file', 'expect', 'output', 'session', 'figure'}
 SESSIONS = {'tree-copy', 'slurm'}
+
+## the files Finder and editors leave beside a reader's own, which
+## never keep a page's tool folder in its copy (ruled 2026-12-14, issue
+## #489): Finder's .DS_Store and the ._ files it writes on a volume
+## that is not apple's, an editor's backup (name~) and vim's swap file
+LITTER = ('.DS_Store', '._*', '*~', '.*.swp')
 
 DIRECTIVE = re.compile(r'^<!--\s*([a-z-]+)(?::\s*(.*?))?\s*-->\s*$')
 FENCE     = re.compile(r'^(`{3,})\s*([A-Za-z0-9_+-]*)\s*$')
@@ -415,12 +425,18 @@ def tools_added(steps):
     return sorted(out)
 
 
+def litter(name):
+    '''whether a file's name is one of LITTER's.'''
+    return any(fnmatch.fnmatchcase(name, pat) for pat in LITTER)
+
+
 def own_folders(tree, steps):
     '''the tool folders a page's file blocks write, in two lists: those
     that hold no file but the page's own, or are gone with their manual
     page left, which a clean checkout lacks; and those that hold
     another file, an upstream tool the page edits say, each with the
-    first such file (issue #313). only the files decide, not git.'''
+    first such file (issue #313). only the files decide, not git, and
+    a file of LITTER is not one (issue #489).'''
     mine  = {Path(arg) for kind, arg, _, _, _ in steps if kind == 'file'}
     taken = []
     kept  = []
@@ -428,7 +444,8 @@ def own_folders(tree, steps):
         d     = tree / t
         other = sorted(str(f.relative_to(tree)) for f in
                        (d.rglob('*') if d.is_dir() else ())
-                       if not f.is_dir() and f.relative_to(tree) not in mine)
+                       if not f.is_dir() and f.relative_to(tree) not in mine
+                       and not litter(f.name))
         if other:
             kept.append((t, other[0]))
         elif d.exists() or (tree / 'docs' / 'tools' / f'{d.name}.md').exists():
@@ -462,8 +479,9 @@ def take_out_checks(home):
     and a folder gone with its manual page left is taken out.'''
     tree = home / '.take-out'
     for f in ('tools/runsum/tool.toml', 'tools/runsum/main.c',
+              'tools/runsum/.DS_Store', 'tools/runsum/sub/main.c~',
               'tools/smooth/tool.toml', 'tools/smooth/main.c',
-              'docs/tools/gone.md'):
+              'tools/smooth/.DS_Store', 'docs/tools/gone.md'):
         (tree / f).parent.mkdir(parents=True, exist_ok=True)
         (tree / f).write_text('')
     steps = [('file', f, '', '', 0) for f in
@@ -481,7 +499,11 @@ def take_out_checks(home):
     check('take-out: the kept folder is left whole and codegen is not run',
           here == [] and rc == 0 and len(kept) == 1
           and sorted(f.name for f in (tree / 'tools' / 'smooth').iterdir())
-          == ['main.c', 'tool.toml'], f'{here} {kept} {rc}')
+          == ['.DS_Store', 'main.c', 'tool.toml'], f'{here} {kept} {rc}')
+    check('take-out: the files Finder and editors leave, the litter list, '
+          'keep no folder and are never the file named (issue #489)',
+          'tools/runsum' in taken
+          and not any(litter(Path(f).name) for _, f in kept), repr(kept))
     shutil.rmtree(tree, ignore_errors=True)
 
 

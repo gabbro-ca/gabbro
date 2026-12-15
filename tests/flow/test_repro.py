@@ -760,6 +760,16 @@ def main():
     check('targets: an output path names its task',
           'repro: 1 of 1 reproduced' in p.stdout
           and line(p.stdout, 'reproduced', 'sm') != '', p.stdout)
+    ## targets before, between and after the options, as gb run takes
+    ## them (issue #489)
+    p = repro(det, 'copy', '--jobs', '1', 'out/sm.rsf')
+    check('targets: a target after an option is a target too',
+          'repro: 2 of 2 reproduced' in p.stdout
+          and line(p.stdout, 'reproduced', 'copy') != ''
+          and line(p.stdout, 'reproduced', 'sm') != '', p.stdout)
+    p = repro(det, 'copy', '--jobs', '1', '--nosuch', 'sm', expect=2)
+    check('targets: an unknown option among them is still refused',
+          '--nosuch' in p.stderr, p.stderr)
     p = repro(det, 'nosuch', expect=2)
     check('targets: an unknown target is refused by name',
           'nosuch' in p.stderr and scratches(det) == [], p.stderr)
