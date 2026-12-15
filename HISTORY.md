@@ -147,6 +147,9 @@ Newest entries appear at the top of each section.
 - `d7398376` (2026-12-14) stalta, convert: one trace, one trigger and a drift of one sample read in the singular (part of #489)
 - `3a358d52` (2026-12-14) hypoloc: the summary line counts the events held on the face of a column with no ground, in ddreloc's words (part of #489)
 - `53275c89` (2026-12-14) zerocross: recs= is read in its own type, float or double, and a double table is no longer refused (part of #489)
+- `31ccf8d3` (2026-12-14) docs: the picker spec's Kilauea paragraph measured again under the rules of 2026-12-14, three of five windows declaring the S wave as a later event, the first events and picks unchanged (part of #489)
+- `930b1d19` (2026-12-14) stalta, pickphase: axis 1 not in seconds is refused, the unit named, and pickphase refuses a trig= whose record_epoch1 or station order disagrees with the record (part of #489)
+- `9d81d60c` (2026-12-14) stalta: a later event inside a long trigger begins a trigger of its own and is declared, the window before ending on the sample before it (issue #403)
 - `e989c5e8` (2026-12-14) tests: the peak-memory helper starts python with -S, so coverage.py's site hook does not load into it and hide a tool's own peak (closes #491)
 - `06b83f94` (2026-12-14) Merge remote-tracking branch 'origin/main' into dips-474-allpass
 - `0419896a` (2026-12-14) docs: the resources guide's printf line broken under 80 columns, and CONTRIBUTING says a parameter one call reads and another writes joins check_docs's named list (issue #435, issue #306)

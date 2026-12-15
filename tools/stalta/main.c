@@ -114,13 +114,18 @@ static double mean_square(const double *x, int i0, int n, int nl)
  * a gap is a run of ns exact zeros or more: at the first sample after
  * it the averages start again as at the first sample of the trace, a
  * trigger still on ends on the gap's last sample, and no trigger
- * begins within nl samples of the start, which is from. */
+ * begins within nl samples of the start, which is from. once the
+ * ratio of a trigger has fallen below on=, a sample where the short
+ * average reaches on= times its own value ns samples before ends the
+ * trigger on the sample before and begins a new one, so a later event
+ * inside a long trigger has its own (sect. 3 item 2). sh holds the
+ * short average of every sample. */
 static int trace_triggers(const double *x, int n, int ns, int nl, double on, double off,
-                          double o1, double d1, int sta, double *r,
+                          double o1, double d1, int sta, double *r, double *sh,
                           trig_t **list, size_t *nlist, size_t *cap)
 {
     double s, l;
-    int    i, live = 0, i_on = 0, from = 0, zeros = 0;
+    int    i, live = 0, i_on = 0, from = 0, zeros = 0, armed = 0;
 
     s = mean_square(x, 0, n, nl);
     l = s;
@@ -137,14 +142,22 @@ static int trace_triggers(const double *x, int n, int ns, int nl, double on, dou
         zeros = x[i] == 0.0 ? zeros + 1 : 0;
         s += (e - s) / (double)ns;
         l += (e - l) / (double)nl;
-        r[i] = l > 0.0 ? s / l : 0.0;
+        r[i]  = l > 0.0 ? s / l : 0.0;
+        sh[i] = s;
         if (i - from < nl) continue;
         if (!live && r[i] >= on) {
-            live = 1;
-            i_on = i;
+            live  = 1;
+            i_on  = i;
+            armed = 0;
         } else if (live && r[i] < off) {
             live = 0;
             if (push_trig(list, nlist, cap, sta, i_on, i, o1, d1) != 0) return -1;
+        } else if (live && !armed) {
+            armed = r[i] < on;
+        } else if (live && i - ns >= i_on && s >= on * sh[i - ns]) {
+            if (push_trig(list, nlist, cap, sta, i_on, i - 1, o1, d1) != 0) return -1;
+            i_on  = i;
+            armed = 0;
         }
     }
     if (live && push_trig(list, nlist, cap, sta, i_on, n - 1, o1, d1) != 0) return -1;
@@ -168,10 +181,11 @@ static int by_sample(const void *pa, const void *pb)
 }
 
 /* a double table of n1 columns and n2 rows, axes without label, with
- * the record's epoch1 as record_epoch1 when it has one: a key bound to
- * no axis, since axis 1 of a table is its columns (sect. 2) */
+ * the record's epoch1 as record_epoch1 and its mseed_ids as
+ * record_mseed_ids when it has them: keys bound to no axis, since axis
+ * 1 of a table is its columns and axis 2 its rows (sect. 2) */
 static gb_file *open_table(const gb_args *a, const char *path, int named, int n1, int n2,
-                           const char *cols, const char *epoch, gb_error *e)
+                           const char *cols, const char *epoch, const char *ids, gb_error *e)
 {
     gb_axis  ax = { 0, 1.0, 0.0, NULL, NULL };
     gb_error scratch;
@@ -184,7 +198,8 @@ static gb_file *open_table(const gb_args *a, const char *path, int named, int n1
         gb_axis_set(f, 1, ax, e) == 0) {
         ax.n = n2;
         if (gb_axis_set(f, 2, ax, e) == 0 && gb_put_string(f, PROG "_columns", cols, e) == 0 &&
-            (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0))
+            (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0) &&
+            (ids == NULL || gb_put_string(f, "record_mseed_ids", ids, e) == 0))
             return f;
     }
     gb_error_clear(&scratch);
@@ -198,19 +213,19 @@ int gb_tool_stalta(int argc, char **argv)
     gb_args     a;
     gb_error    e;
     gb_file    *in = NULL, *out = NULL, *tf = NULL, *rf = NULL;
-    double     *x = NULL, *r = NULL, *evt = NULL, *trt = NULL;
+    double     *x = NULL, *r = NULL, *sh = NULL, *evt = NULL, *trt = NULL;
     trig_t     *list = NULL;
-    size_t      nlist = 0, cap = 0, i, j, nmem = 0;
+    size_t      nlist = 0, cap = 0, i, j, nmem = 0, pm0 = 0;
     size_t     *mem = NULL;
     int64_t    *offs = NULL;
     int        *mev = NULL;
     char       *seen = NULL;
-    const char *tpath = NULL, *rpath = NULL, *epoch = NULL;
+    const char *tpath = NULL, *rpath = NULL, *epoch = NULL, *ids = NULL;
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
     gb_axis     ax1;
     double      sta, lta, on, off, win, wq, t0;
-    int64_t     ntr = 1, tr, k64, nwin;
-    int         n1, ns, nl, coin, nd, k, mode, nev = 0, most = 0;
+    int64_t     ntr = 1, tr, k64, nwin, pend = -1;
+    int         n1, ns, nl, coin, nd, k, mode, nev = 0, most = 0, pcnt = 0;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -274,9 +289,16 @@ int gb_tool_stalta(int argc, char **argv)
         goto done;
     }
     if (!gb_get_string(in, "epoch1", &epoch)) epoch = NULL;
+    if (!gb_get_string(in, "mseed_ids", &ids)) ids = NULL;
     nd  = gb_ndim(in);
     ax1 = gb_axis_get(in, 1);
     n1  = ax1.n;
+    if (ax1.unit != NULL && ax1.unit[0] != '\0' && strcmp(ax1.unit, "s") != 0) {
+        fprintf(stderr, PROG ": axis 1 is in unit1=\"%s\", not seconds; the triggers and the "
+                "picks need time in seconds, unit1=\"s\"\n", ax1.unit);
+        rc = 1;
+        goto done;
+    }
     for (k = 3; k <= nd; k++)
         if (gb_axis_get(in, k).n > 1) {
             fprintf(stderr, PROG ": axis %d has %d indices; the record is time on axis 1 and "
@@ -332,8 +354,9 @@ int gb_tool_stalta(int argc, char **argv)
     }
 
     x = malloc((size_t)n1 * sizeof *x);
-    r = malloc((size_t)n1 * sizeof *r);
-    if (x == NULL || r == NULL) { rc = fail_msg("out of memory"); goto done; }
+    r  = malloc((size_t)n1 * sizeof *r);
+    sh = malloc((size_t)n1 * sizeof *sh);
+    if (x == NULL || r == NULL || sh == NULL) { rc = fail_msg("out of memory"); goto done; }
 
     /* the ratio is a diagnostic: written as the traces are read, and
      * kept when the run then finds no event */
@@ -361,7 +384,7 @@ int gb_tool_stalta(int argc, char **argv)
                 rc = 1;
                 goto done;
             }
-        if (trace_triggers(x, n1, ns, nl, on, off, ax1.o, ax1.d, (int)tr, r, &list, &nlist,
+        if (trace_triggers(x, n1, ns, nl, on, off, ax1.o, ax1.d, (int)tr, r, sh, &list, &nlist,
                            &cap) != 0) {
             rc = fail_msg("out of memory");
             goto done;
@@ -436,12 +459,30 @@ int gb_tool_stalta(int argc, char **argv)
                 t->off  = gb_snap(ax1.o + (double)end * ax1.d);
             }
         }
+        /* an event that begins inside the window of the one before ends
+         * that window on the sample before it, and cuts its triggers
+         * there: the later event is not hidden, and events do not
+         * overlap (sect. 3 item 3) */
+        if (nev > 0 && pend >= first) {
+            pend = first - 1;
+            evt[3 * (size_t)(nev - 1) + 1] = gb_snap(ax1.o + (double)pend * ax1.d);
+            for (q = 0; q < pcnt; q++) {
+                trig_t *t = &list[mem[pm0 + (size_t)q]];
+
+                if (t->ioff > pend) {
+                    t->ioff = pend;
+                    t->off  = gb_snap(ax1.o + (double)pend * ax1.d);
+                }
+            }
+        }
         evt[3 * (size_t)nev]     = list[i].on;
         evt[3 * (size_t)nev + 1] = gb_snap(ax1.o + (double)end * ax1.d);
         evt[3 * (size_t)nev + 2] = (double)cnt;
         nev++;
-        if (end < last) end = last;
-        while (i < nlist && list[i].ion <= end) i++;
+        pend = end;
+        pm0  = m0;
+        pcnt = cnt;
+        while (i < nlist && list[i].ion <= last) i++;
     }
     if (nlist == 0) {
         fprintf(stderr, PROG ": no event: the ratio reached on=%s on no trace\n", num(b1, on));
@@ -455,7 +496,7 @@ int gb_tool_stalta(int argc, char **argv)
         goto done;
     }
 
-    out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", epoch, &e);
+    out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", epoch, ids, &e);
     if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     if (gb_write_doubles(out, evt, 3 * (size_t)nev, &e) < 0) {
         rc = gbcli_fail(PROG, &e);
@@ -472,7 +513,7 @@ int gb_tool_stalta(int argc, char **argv)
             trt[4 * k64 + 2] = t->on;
             trt[4 * k64 + 3] = t->off;
         }
-        tf = open_table(&a, tpath, 1, 4, (int)nmem, "event,station,on,off", epoch, &e);
+        tf = open_table(&a, tpath, 1, 4, (int)nmem, "event,station,on,off", epoch, ids, &e);
         if (tf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
         if (gb_write_doubles(tf, trt, 4 * nmem, &e) < 0) {
             rc = gbcli_fail(PROG, &e);
@@ -487,6 +528,7 @@ int gb_tool_stalta(int argc, char **argv)
 done:
     free(x);
     free(r);
+    free(sh);
     free(evt);
     free(trt);
     free(list);

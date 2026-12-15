@@ -19112,18 +19112,69 @@ def test_stalta(build, work):
     check('stalta T9 coin=1 reads "1 station or more"',
           p.returncode == 0 and '1 event of 1 station or more within win=0.3' in p.stderr, p.stderr)
 
-    ## T10 (issue #489): one trace and one trigger read "1 trace" and "1
+    ## T10 (ruled 2026-12-14): a later event inside a long trigger. six
+    ## stations record an event at 30 s whose coda keeps every trigger on
+    ## past 34 s under lta=20, and a second event at 34 s, outside win=.
+    ## the second is declared from the triggers that begin inside the
+    ## long ones, where the short average reaches on= times its value
+    ## sta= before, and picked; the first event is the one the record
+    ## without the second gives, its window cut on the sample before the
+    ## second's start; the coda alone splits no trigger
+    rng10 = np.random.default_rng(10)
+    t10   = d1 * np.arange(9000)
+    arr10 = lambda t0, amp, tdec: amp * np.sin(2 * np.pi * 8 * np.clip(t10 - t0, 0, None)) \
+        * np.exp(-np.clip(t10 - t0, 0, None) / tdec) * (t10 >= t0)
+    noise10 = rng10.standard_normal((6, 9000))
+    one10   = np.stack([noise10[s] + arr10(30.0 + 0.1 * s, 40.0, 6.0) for s in range(6)])
+    two10   = np.stack([one10[s] + arr10(34.0 + 0.1 * s, 40.0, 0.6) for s in range(6)])
+    res10 = {}
+    for tag, rec10 in (('one', one10), ('two', two10)):
+        src10 = work / f'pk_t10_{tag}.rsf'
+        write_input(src10, rec10.astype('=f4'), pk_axes(9000, d1, 6))
+        ev10, tr10, pk10 = (work / f'pk_t10_{tag}_{k}.rsf' for k in ('ev', 'trig', 'pk'))
+        p = run(build, 'stalta', 'sta=0.2', 'lta=20', 'coin=4', 'win=2', f'trigout={tr10}', src10, out=ev10)
+        q = run(build, 'pickphase', f'trig={tr10}', src10, out=pk10) if p.returncode == 0 else p
+        res10[tag] = (p.returncode, q.returncode, p.stderr + q.stderr) if p.returncode or q.returncode else \
+            (0, 0, '', read_output(ev10).reshape(-1, 3), read_output(tr10).reshape(-1, 4),
+             read_output(pk10).reshape(-1, 5).astype('=f8'))
+    ok10 = all(len(v) == 6 for v in res10.values())
+    check('stalta T10 both records run, and pickphase on them', ok10, str([v[2] for v in res10.values() if len(v) < 6]))
+    if ok10:
+        e1, t1, k1 = res10['one'][3:]
+        e2, t2, k2 = res10['two'][3:]
+        lag2 = t2[t2[:, 0] == 1, 2] - (34.0 + 0.1 * t2[t2[:, 0] == 1, 1])
+        check('stalta T10 the coda alone keeps every trigger on past 34 s and splits none: one event, one trigger '
+              'a station', e1.shape == (1, 3) and e1[0, 2] == 6 and t1.shape == (6, 4) and bool((t1[:, 3] > 34.5).all()),
+              f'{e1} {t1}')
+        check('stalta T10 the second event inside the long triggers is declared, of six stations, each trigger '
+              '0 to 0.2 s after its onset', e2.shape == (2, 3) and list(e2[:, 2]) == [6.0, 6.0]
+              and len(lag2) == 6 and bool(((lag2 >= 0.0) & (lag2 <= 0.2)).all()), f'{e2} {lag2}')
+        if e2.shape == (2, 3):
+            check('stalta T10 the first event is the one the record without the second gives: its start, '
+                  'stations and triggers, its window ending on the sample before the second\'s start',
+                  e2[0, 0] == e1[0, 0] and e2[0, 2] == e1[0, 2]
+                  and np.array_equal(t2[t2[:, 0] == 0, :3], t1[:, :3])
+                  and abs(e2[0, 1] - (e2[1, 0] - d1)) < 1e-9 and bool((t2[t2[:, 0] == 0, 3] <= e2[0, 1]).all()),
+                  f'{e2} {t2} {t1}')
+            got2 = k2[k2[:, 0] == 1]
+            on2  = 34.0 + 0.1 * got2[:, 1] - e2[1, 0]
+            check('stalta T10 pickphase picks both: the first event\'s picks are the record without the '
+                  'second\'s, and the second\'s six within 4 samples of their onsets',
+                  np.array_equal(k2[k2[:, 0] == 0], k1) and len(got2) == 6
+                  and bool((np.abs(got2[:, 3] - on2) <= 4 * d1 + 1e-6).all()), f'{k2} {k1}')
+
+    ## T11 (issue #489): one trace and one trigger read "1 trace" and "1
     ## trigger" in the summary line, its count of the triggers in the
     ## events too; two traces read "2 traces"
-    src10 = work / 'pk_t10.rsf'
-    write_input(src10, x9[:1].astype('=f4'), pk_axes(100, 0.1, 1))
-    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src10, out=work / 'pk_t10_ev.rsf')
-    check('stalta T10 one trace and one trigger read in the singular',
+    src11 = work / 'pk_t11.rsf'
+    write_input(src11, x9[:1].astype('=f4'), pk_axes(100, 0.1, 1))
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src11, out=work / 'pk_t11_ev.rsf')
+    check('stalta T11 one trace and one trigger read in the singular',
           p.returncode == 0 and re.fullmatch(r'stalta: 1 trace, 1 trigger, 1 event of 1 station or more within '
                                              r'win=0\.3 \(1 trigger in them\), \d+\.\d s\n', p.stderr) is not None,
           p.stderr)
-    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src9, out=work / 'pk_t10_ev.rsf')
-    check('stalta T10 [control] two traces read "2 traces"',
+    p = run(build, 'stalta', 'sta=0.1', 'lta=2', 'coin=1', 'win=0.3', src9, out=work / 'pk_t11_ev.rsf')
+    check('stalta T11 [control] two traces read "2 traces"',
           p.returncode == 0 and p.stderr.startswith('stalta: 2 traces, '), p.stderr)
 
 
@@ -19249,6 +19300,71 @@ def test_pickphase(build, work):
           and len(pk) == 4 and bool(np.abs(off).max() <= 2 * d1 + 1e-9), p.stderr + q.stderr)
     check('pickphase A6 a record without epoch1 gives picks without the key',
           'record_epoch1' not in rsf.RsfFile(picks).header, '')
+
+    ## A7 (issue #489): the record and trig= against each other. axis 1
+    ## not in seconds is refused by both tools, naming the unit; stalta
+    ## carries the record's mseed_ids as record_mseed_ids; pickphase
+    ## refuses a trig= whose record_epoch1 is another instant than the
+    ## record's epoch1, or whose station order differs, naming the
+    ## values, takes one instant written with other digits, and says on
+    ## stderr when only one of the two carries a key
+    ids7  = ','.join(f'XX.N{k:02d}..DPZ' for k in range(4))
+    src7  = work / 'pk_a7.rsf'
+    with rsf.create(src7, axes=pk_axes(n1, d1, 4), data_format='native_float',
+                    keys={'epoch1': epoch, 'mseed_ids': ids7}) as w:
+        w.array[:] = rec.astype('=f4')
+    trig7, ev7 = work / 'pk_a7_trig.rsf', work / 'pk_a7_events.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig7}', src7, out=ev7)
+    check('pickphase A7 stalta carries mseed_ids into both tables as record_mseed_ids',
+          p.returncode == 0 and all(rsf.RsfFile(f).header.get('record_mseed_ids') == ids7 for f in (ev7, trig7)),
+          p.stderr)
+    q = run(build, 'pickphase', f'trig={trig7}', 'before=0.5', 'after=0.3', src7, out=work / 'pk_a7_pk.rsf')
+    check('pickphase A7 a trig= of the record itself is taken, and says nothing more',
+          q.returncode == 0 and q.stderr.count('\n') == 1, q.stderr)
+    ms7 = work / 'pk_a7_ms.rsf'
+    with rsf.create(ms7, axes=[rsf.Axis(n1, 10.0, 0.0, 'Time', 'ms'), rsf.Axis(4, 1.0, 0.0, 'Station', None)],
+                    data_format='native_float') as w:
+        w.array[:] = rec.astype('=f4')
+    p = run(build, 'stalta', 'sta=200', 'lta=4000', 'coin=4', 'win=1200', ms7, out=work / 'pk_a7_x.rsf')
+    q = run(build, 'pickphase', f'trig={trig7}', 'before=500', 'after=300', ms7, out=work / 'pk_a7_x.rsf')
+    check('pickphase A7 axis 1 in ms is refused by stalta and pickphase, the unit named',
+          p.returncode == 1 and p.stderr == 'stalta: axis 1 is in unit1="ms", not seconds; the triggers and the '
+          'picks need time in seconds, unit1="s"\n'
+          and q.returncode == 1 and q.stderr == 'pickphase: axis 1 is in unit1="ms", not seconds; the picks and '
+          'unc= need time in seconds, unit1="s"\n', p.stderr + q.stderr)
+    variants = (('another epoch1', {'epoch1': '2026-12-13T06:00:01.123456789Z', 'mseed_ids': ids7}, 1,
+                 'pickphase: trig= was found on a record whose epoch1 is 2026-12-13T06:00:00.123456789Z, and this '
+                 'record\'s is 2026-12-13T06:00:01.123456789Z, so its times would give wrong picks\n'),
+                ('two stations swapped', {'epoch1': epoch, 'mseed_ids': ','.join(
+                    f'XX.N{k:02d}..DPZ' for k in (0, 2, 1, 3))}, 1,
+                 'pickphase: trig= was found on stations in another order than this record\'s: trace 1 is '
+                 'XX.N01..DPZ in its record_mseed_ids and XX.N02..DPZ in the record\'s mseed_ids, so its picks '
+                 'would go to the wrong stations\n'),
+                ('a station fewer', {'epoch1': epoch, 'mseed_ids': ids7.rsplit(',', 1)[0]}, 1,
+                 'pickphase: trig= was found on stations in another order than this record\'s: trace 3 is '
+                 'XX.N03..DPZ in its record_mseed_ids and none in the record\'s mseed_ids, so its picks would go '
+                 'to the wrong stations\n'),
+                ('no keys', {}, 0, 'pickphase: trig= has record_epoch1 and the record no epoch1, so whether trig= '
+                 'was found on this record\'s times is not checked\npickphase: trig= has record_mseed_ids and the '
+                 'record no mseed_ids, so the station order of trig= is not checked\n'))
+    for tag, keys7, want, line in variants:
+        v7 = work / 'pk_a7_v.rsf'
+        with rsf.create(v7, axes=pk_axes(n1, d1, 4), data_format='native_float', keys=keys7) as w:
+            w.array[:] = rec.astype('=f4')
+        q = run(build, 'pickphase', f'trig={trig7}', 'before=0.5', 'after=0.3', v7, out=work / 'pk_a7_v_pk.rsf')
+        said = q.stderr if want == 1 else q.stderr[:len(line or '')]
+        check(f'pickphase A7 a record with {tag}: ' + ('refused in one line naming the values' if want else 'taken'),
+              q.returncode == want and (line is None and q.stderr.count('\n') == 1 or said == line), q.stderr)
+    for tag, e7 in (('trig', '2026-12-13T06:00:00.120Z'), ('rec', '2026-12-13T06:00:00.12Z')):
+        with rsf.create(work / f'pk_a7_{tag}.rsf', axes=pk_axes(n1, d1, 4), data_format='native_float',
+                        keys={'epoch1': e7}) as w:
+            w.array[:] = rec.astype('=f4')
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={work / "pk_a7_tt.rsf"}',
+            work / 'pk_a7_trig.rsf', out=ev7)
+    q = run(build, 'pickphase', f'trig={work / "pk_a7_tt.rsf"}', 'before=0.5', 'after=0.3', work / 'pk_a7_rec.rsf',
+            out=work / 'pk_a7_v_pk.rsf')
+    check('pickphase A7 one instant written with other digits, .120 and .12, is taken',
+          p.returncode == 0 and q.returncode == 0 and q.stderr.count('\n') == 1, p.stderr + q.stderr)
 
 
 def test_pickphase_hypoloc(build, work):

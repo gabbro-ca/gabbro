@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-14 00:04 MST
+Updated 2026-12-14 15:41 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,50 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-14 15:41 MST (issue #489): the Kilauea paragraph
+of sect. 6 measured again.** With the rules of 2026-12-14 15:32 MST,
+three of the five windows declare a later event, the S wave, where
+two did; the first events and their picks are unchanged. The
+paragraph said the count was not measured again after the rule of
+2026-12-13 23:38 MST: on main at `d6221a49` it was still two.
+
+**Changed 2026-12-14 15:40 MST (issue #489, decided on the maintainer's
+rules): the record is held to seconds, and `trig=` to its record.**
+Neither tool looked at `unit1`, though `unc=` and `hypoloc`'s times
+are seconds, and `pickphase` took a trigger table of any record. Both
+now refuse an axis 1 whose `unit1` is not `"s"`, naming it (a record
+without `unit1` is read as seconds, as before); `stalta` carries the
+record's `mseed_ids` as `record_mseed_ids`; and `pickphase` refuses a
+`trig=` whose `record_epoch1` or `record_mseed_ids` disagrees with
+the record's `epoch1` or `mseed_ids`, naming the values (sect. 2,
+"The record and its trigger table"). A record without these keys
+gives what it gave, and so does every check of sect. 6 as it was; A7
+holds the refusals.
+
+**Changed 2026-12-14 15:32 MST (issue #403, ruled by the maintainer
+2026-12-14): a long trigger hides no later event.** A trigger stayed on
+until its ratio fell below `off=`, so a second event that arrived while
+it was on, in the coda of a large first one under a long `lta=`, began
+no trigger of its own, and the triggers that did begin before the
+event's window ended belonged to no other event: the second was lost.
+Two rules now find it. Inside a trigger whose ratio has fallen below
+`on=`, a sample where the short average reaches `on=` times its own
+value `sta=` before ends the trigger on the sample before and begins a
+new one (sect. 3 item 2): inside a long trigger the long average no
+longer stands for the background, so the onset is measured against the
+trigger's own recent energy, by the factor a trigger needs over the
+background. A coda that decays, or a burst that grows by less than
+`on=` within `sta=`, never splits. And the sweep goes on from the first
+trigger after the first one plus `win=`, whether or not the window
+has ended; an event that begins inside the window of the one before
+ends that window on the sample before it (sect. 3 item 3). The first
+event of each window keeps its start, its stations, its triggers'
+begins and so its picks; only its end, and the ends of its triggers,
+can move. Of the 98 runs of the checks of sect. 6 as they were, the
+outputs of all 98 are identical to the byte, and stderr differs in two
+run times only. T10
+holds the rules; the Kilauea paragraph of sect. 6 is measured again.
 
 **Changed 2026-12-13 23:45 MST (issue #403, decided on the maintainer's
 rules 2026-12-13): an `lta=` that rounds to the record, and "1
@@ -108,8 +152,11 @@ spacing, one trace per station on axis 2, in the order of the
 stations of `ttfield stations=`, so that a trace's index is the
 station index of the picks (column 2, the index on axis 4 of the
 fields). An axis beyond 2 with more than one index is refused by both
-tools, the axis named. Times are in the unit of axis 1, on that axis:
-$t_i = o_1 + i\thinspace d_1$.
+tools, the axis named. Times are in seconds on axis 1:
+$t_i = o_1 + i\thinspace d_1$. A record whose `unit1` names another
+unit is refused by both tools, the unit named, since `unc=`, `hypoloc`'s
+times and the papers' parameters are seconds; a record without `unit1`
+is read as seconds.
 
 **`stalta`**: `sta=` (0.5), `lta=` (10), `on=` (4), `off=` (1.5),
 `coin=` (4), `win=` (2), `trigout=`, `ratioout=`. Output: the events,
@@ -121,15 +168,16 @@ is earlier), n2 = triggers, by event and then by the time each began,
 `stalta_columns=event,station,on,off`. `ratioout=`:
 the ratio of the averages, the shape and the type of the record.
 
-`stalta` refuses, in one line each: `sta=`, `lta=`, `on=`, `off=` or
-`win=` not finite; an `off=` that is not positive or is above `on=`; a
-negative `win=`; a `coin=` below 1 or above the traces; a `sta=`
-shorter than one sample; a `lta=` not longer than `sta=`, or not
-shorter than the record, or that rounds to its length in samples (no
-trigger could begin); a sample that is nan or inf, named with its
-trace and time; and a record with no event, saying how many stations
-began a trigger within `win=` at most (or that no trace reached
-`on=`). `ratioout=` is written in full before that last refusal.
+`stalta` refuses, in one line each: axis 1 not in seconds; `sta=`,
+`lta=`, `on=`, `off=` or `win=` not finite; an `off=` that is not
+positive or is above `on=`; a negative `win=`; a `coin=` below 1 or
+above the traces; a `sta=` shorter than one sample; a `lta=` not
+longer than `sta=`, or not shorter than the record, or that rounds to
+its length in samples (no trigger could begin); a sample that is nan
+or inf, named with its trace and time; and a record with no event,
+saying how many stations began a trigger within `win=` at most (or
+that no trace reached `on=`). `ratioout=` is written in full before
+that last refusal.
 
 **`pickphase`**: `trig=` (must be given), `method=` (`aic`, the only
 one), `before=` (1), `after=` (0.5), `unc=` (0.05 s), `eventsout=`.
@@ -140,10 +188,12 @@ for a float record and double for a double one,
 double, n1 = 3 (the event's index in `stalta`'s tables, its start on
 axis 1, its picks), n2 = events written.
 
-`pickphase` refuses, in one line each: no `trig=`; a `trig=` that is
-not n1 = 4, holds a nan or an inf, or names an event that is not a
-whole number of 0 or more, or a station that is not a trace of the
-record, the row named; a `before=` or `after=` that spans fewer than
+`pickphase` refuses, in one line each: axis 1 not in seconds; no
+`trig=`; a `trig=` whose `record_epoch1` or `record_mseed_ids`
+disagrees with the record (below); a `trig=` that is not n1 = 4,
+holds a nan or an inf, or names an event that is not a whole number
+of 0 or more, or a station that is not a trace of the record, the row
+named; a `before=` or `after=` that spans fewer than
 three samples; a `unc=` that is not positive and finite; a sample
 that is nan or inf inside a window it searches; and a run that writes
 no event.
@@ -158,6 +208,20 @@ The absolute time of a time $t$ of `stalta`'s tables or of a start of
 `eventsout=` is `record_epoch1` $+\, t$, and of a pick `record_epoch1`
 $+$ its event's start $+$ its time. A record without `epoch1` gives
 tables without the key.
+
+**The record and its trigger table.** A record that names its
+channels in `mseed_ids` (`gbconvert from=mseed`, in the order of axis
+2) gives `stalta`'s tables that carry them as `record_mseed_ids`.
+`pickphase` holds `trig=` to the record it is given where both say
+(issue #489): a `record_epoch1` that names another instant than the
+record's `epoch1` (compared as instants, so `.12` and `.120` are one)
+is refused, both values named, since a trigger table of another
+record gives wrong picks; and a `record_mseed_ids` that differs from
+the record's `mseed_ids` is refused, naming the first trace where they
+differ and its two ids, since its picks would go to the wrong
+stations. Where only one of the two carries a key, one line on stderr
+says that it is not checked. Nothing ties the order of axis 2 to
+`ttfield stations=`, which names no station.
 
 ## 3. Detection, pinned (`stalta`)
 
@@ -175,13 +239,22 @@ tables without the key.
    where $r_i \ge$ `on=` and ends at the first later sample where
    $r_i <$ `off=`; one still on at the last sample ends there. No
    trigger begins in the first $n_l$ samples, while the long average
-   settles. A gap is a run of $n_s$ samples or more that are exactly
-   zero, as a gap filled with zeros is: at the first sample $g$ after
-   it, both averages start again from the mean square of the
-   $\min(n_l, n_1 - g)$ samples from $g$, a trigger still on ends on
-   the gap's last sample, and no trigger begins before $g + n_l$. A run
-   of fewer zeros changes nothing. The times written are $t_i$,
-   snapped to 15 significant digits (`gb_snap`).
+   settles. Once the ratio of a trigger has fallen below `on=`, a
+   sample $i$ where $S_i \ge$ `on=` $\cdot\, S_{i - n_s}$, with
+   $i - n_s$ at or after the trigger's first sample, ends the trigger
+   on sample $i - 1$ and begins a new one at $i$, which may split
+   again by the same rule: a later event inside a long trigger begins
+   a trigger of its own. The long average lags far behind a long
+   trigger, so the short one is compared with itself $n_s$ samples
+   before, by the factor `on=` that a trigger needs over the
+   background; a coda that decays, or a burst that grows by less than
+   `on=` within `sta=`, never splits. A gap is a run of $n_s$ samples
+   or more that are exactly zero, as a gap filled with zeros is: at
+   the first sample $g$ after it, both averages start again from the
+   mean square of the $\min(n_l, n_1 - g)$ samples from $g$, a trigger
+   still on ends on the gap's last sample, and no trigger begins
+   before $g + n_l$. A run of fewer zeros changes nothing. The times
+   written are $t_i$, snapped to 15 significant digits (`gb_snap`).
 3. **The coincidences.** The triggers of every trace are sorted by the
    time each began (then by trace). From the first, the stations whose
    triggers begin within `win=` of it are counted, each station once:
@@ -197,10 +270,14 @@ tables without the key.
    before the last of them begins. A trigger that outlasts the window
    is cut at its end, so that one long trigger, a noise burst or a coda
    at one station, does not hide a later event at the others. The sweep
-   then goes on from the first trigger that begins after both the end
-   of the window and the first trigger plus `win=`: a trigger that
-   begins before either belongs to no other event. With fewer, the
-   sweep goes on from the next trigger. Events do not overlap.
+   then goes on from the first trigger that begins after the first
+   trigger plus `win=`: a trigger that begins within it belongs to no
+   other event. A later event may begin before the window of the one
+   before has ended; that window then ends on the sample before the
+   later event's first trigger, and its triggers that outlast it are
+   cut there (ruled 2026-12-14: a long trigger must not hide a later
+   event). With fewer, the sweep goes on from the next trigger. Events
+   do not overlap.
 4. **What it holds.** One trace of the record, as double, and its
    ratio; the triggers of every trace until the end.
 
@@ -246,8 +323,9 @@ tables without the key.
   minimum or from the signal to noise ratio around the pick.
 - The association (plan step 5): grouping picks into events across
   arrivals and writing a start `hypo=`. Until it is built, an S wave
-  that arrives after the window of its P has ended, and after the
-  first trigger plus `win=`, declares an event of its own (sect. 6
+  that arrives after the first trigger plus `win=`, either after the
+  trigger of its P has ended or as a rise by `on=` within `sta=`
+  inside it (sect. 3 item 2), declares an event of its own (sect. 6
   T3); a `win=` longer than the S less P time of the array keeps it in
   its event.
 - Allen's (1978) characteristic function with its derivative term,
@@ -273,6 +351,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T7 | the review's case: four stations with events at 20 and 23 s, a fifth with a noise burst from 20.3 s that outlasts the first: two events, of five stations and of four; the first window ends at the fourth latest end of its triggers (each trace alone with `coin=1` gives them uncut), and the burst's trigger is cut there | exact |
 | T8 | a record with `epoch1`: the events and `trigout=` carry it as `record_epoch1`, the rows those of T7; a record without it, no key | exact |
 | T9 | an `lta=` that rounds to the record length; one station that began a trigger, and `coin=1` | one line each |
+| T10 | six stations, an event at 30 s whose coda ($\tau_d$ = 6 s) keeps every trigger on past 34 s under `lta=20`, and a second event at 34 s: two events of six, each trigger of the second 0 to 0.2 s after its onset, and pickphase's picks of it within 4 samples; the first event's start, stations, triggers and picks those of the record without the second, its window ending on the sample before the second's start; the coda alone, one trigger a station | exact; 0.2 s; 4 samples |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |
@@ -321,8 +400,17 @@ nodes were picked in the first event declared, the picks less the
 catalogue's P a median of $-0.008$ s with a median absolute deviation
 of 0.008 s; 72 percent within 0.05 s, 79 percent within 0.1 s, and 73
 percent within the catalogue's own uncertainty of each pick (a median
-of 0.02 to 0.09 s by event). Two of the five windows declared a second
-event later in them, the S wave of sect. 5. The records, the script
+of 0.02 to 0.09 s by event). Measured again 2026-12-14 with the rules
+of that day (sect. 3 items 2 and 3, issue #489): three of the five
+windows declared a second event later in them, at 4.05, 4.14 and
+4.20 s into windows of 7.2 to 7.3 s, of 13, 10 and 23 nodes, each
+inside the catalogue's S times of its window's nodes (3.7 to 5.5 s):
+the S wave of sect. 5, which now begins a trigger of its own inside
+the trigger of its P as well as after it. Under the rules before,
+both those of 2026-12-13 23:38 MST and the ones before them, two of
+the five did (of 12 and 21 nodes on main at `d6221a49`). The first
+event of each window, its 233 picks and every figure above are the
+same under all three. The records, the script
 and the catalogue are not in the repository; the comparison over the
 catalogue, the S picks and the nine WA DNR events of the SRL data
 paper are the issue's validation, with steps 3 to 5.
@@ -356,7 +444,11 @@ paper are the issue's validation, with steps 3 to 5.
 - **D6, a station's first trigger.** Ruled by the maintainer 2026-12-13,
   as built. A station enters an event with its first trigger within
   `win=`, and a later arrival within an event's `win=` or window
-  declares no other event (sect. 3 item 3).
+  declares no other event (sect. 3 item 3). Amended by the
+  maintainer's ruling of 2026-12-14 that a long trigger must not hide
+  a later event: a later arrival within `win=` still declares none,
+  and one after `win=` can, inside the window too (sect. 3 items 2
+  and 3).
 - **D7, the uncertainty.** Ruled by the maintainer 2026-12-13, as built.
   It is one value for every pick, `unc=`, until step 4.
 
