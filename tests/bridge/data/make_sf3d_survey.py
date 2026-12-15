@@ -227,6 +227,60 @@ def run(package, name, work):
     return deck
 
 
+## the package's array route, the only one that takes DAS rows: its
+## deck writer on arrays, and with a records folder its reader too
+DAS_RUN = """
+import json, shutil, sys
+import numpy as np
+pkg, work, recs = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.path.insert(0, pkg + '/bridge')
+import sem3_deck, sem3_io
+a  = json.load(open(work + '/args.json'))
+B  = np.load(work + '/B.npy')
+kw = {k: np.load(work + '/' + k + '.npy') for k in ('hyd', 'nodes', 'das')}
+sem3_deck.build(work + '/pkg', a['nc'], a['h'], B, a['water'], a['solid'], a['zbot'],
+                a['source'], np.load(work + '/wav.npy'), a['dt'], a['f0'], hsem=a['hsem'],
+                margin=a['margin'], log=lambda m: None, **kw)
+if recs != '-':
+    shutil.rmtree(work + '/pkg/OUTPUT_FILES')
+    shutil.copytree(recs, work + '/pkg/OUTPUT_FILES')
+    np.save(work + '/das_out.npy', sem3_io.read_run(work + '/pkg')['das'])
+"""
+
+
+def run_das(package, work, args, arrays, recs=None):
+    '''
+    The package's array route (sem3_deck.build) on a marine model with
+    DAS rows, as a separate process; with recs, a folder of records,
+    its reader (sem3_io.read_run) on them too.
+
+    Args:
+        package (str) : the package's folder
+        work    (str) : a scratch folder
+        args    (dict): nc, h, water, solid, zbot, source, dt, f0, hsem, margin
+        arrays  (dict): B, wav, hyd, nodes, das as arrays
+        recs    (str) : the records folder, or None
+
+    Returns:
+        tuple: (its folder of input files, its DAS strain rate [nt, nchan]
+        or None).
+    '''
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    (work / 'args.json').write_text(json.dumps(args))
+    for k, v in arrays.items():
+        np.save(work / f'{k}.npy', np.asarray(v, np.float64))
+    env = {k: v for k, v in os.environ.items() if k not in UNSET}
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+    r = subprocess.run([sys.executable, '-I', '-B', '-c', DAS_RUN, str(package), str(work),
+                        str(recs) if recs else '-'], cwd=work, env=env, capture_output=True,
+                       text=True)
+    if r.returncode:
+        raise RuntimeError(f'the package refused the DAS case: {r.stderr[-2000:]}')
+    out = work / 'das_out.npy'
+    return work / 'pkg', (np.load(out) if recs else None)
+
+
 def key_lines(path, keys, rows=False):
     '''KEY = value of each key set, comments dropped; with rows, the
     count keys and the material and region rows after them.'''

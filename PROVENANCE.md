@@ -15,6 +15,7 @@ Updated 2026-12-06 21:18 MST
 Updated 2026-12-13 21:40 MST
 Updated 2026-12-13 21:49 MST
 Updated 2026-12-14 00:20 MST
+Updated 2026-12-14 15:37 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1559,6 +1560,53 @@ have their line here too.
 - by:        aaronjgirard
 - what:      nothing external beyond the entry above.
 - copied?:   no.
+
+### python/gabbro/bridge/specfem3d_survey.py (the DAS rows), tests/bridge/test_specfem3d_survey.py (test_das, the parity leg's DAS step), tests/bridge/data/make_sf3d_survey.py (run_das), third_party/sem3d_bridge/MANIFEST.toml, docs/specs/specfem3d-bridge-v1.md (sect. 11.11)
+- source:    the same package as the survey mode's entry above,
+             Ahmed M. Ahmed's `sem3d_bridge`, tarball
+             `sem3d_bridge_2026-12-02.tgz` (sha256
+             `79ebd2238aa667ce989b5f729b646c971143a830109c0eddd19ebed0aff0d6c8`,
+             checked again on 2026-12-14), Apache-2.0, Copyright
+             2026 Ahmed Ahmed. Read again in full for this port:
+             `README.md`, `bridge/README.md` (sects. 3, 4 and 6),
+             `bridge/sem3_deck.py` (its header, `_write_par` and
+             `build`), `bridge/sem3_io.py` (its header, `read_station`,
+             `_extrap`, `read_run`, `write_caewave`) and
+             `bridge/selftest.py` (its DAS checks, D3 and D7). Never
+             opened, as before: `bridge/rsf_io.py` and
+             `bridge/sem3_bridge.py`. The package's array route
+             (`sem3_deck.build`, `sem3_io.read_run`) was run as a
+             black box in a scratch folder outside this repository,
+             with `DATAPATH`, `PYTHONPATH`, `RSFROOT`, `RSFSRC`,
+             `SPECFEM_BIN` and `SEM3_TEMPLATES` unset, on the suite's
+             marine model and cable; program output only.
+- consulted: 2026-12-14
+- by:        aaronjgirard, at whose word (issue #247, ruled
+             2026-12-14) the port was made; the derived files name
+             Ahmed M. Ahmed as their writer, as for the first port
+- what:      the DAS rows (x, y, depth below the sea floor, tangent,
+             weight, channel), their pair of strain stations under
+             the solver's sea floor at the node pair's offsets, the
+             split of a row on an element face (2 rows on a face, 4
+             on an edge, das_face of an element either side, the
+             weight shared) and its reason, SAVE_SEISMOGRAMS_STRAIN
+             set with rows, the strain files' names and format, the
+             pair's extrapolation, the tangent with z turned up
+             contracted with the six components, the weighted sum per
+             channel, the strain rate by a centred difference on the
+             velocity's clock, and the self-test's synthetic check of
+             the reading (a field linear in x, y and depth). Changed:
+             the rows enter through the RSF route (an RSF layout of
+             this bridge's own, sect. 11.11), marine only, a land
+             model's rows refused; a row outside the model or whose
+             pair is under the model's bottom refused; a split side
+             outside the mesh not used; both the strain and its rate
+             written, on either clock; every refusal in the one
+             `Specfem3dError`.
+- copied?:   yes, under Apache-2.0, as the entry above: the package's
+             logic and its messages, re-expressed on gabbro's I/O; no
+             SPECFEM3D text. The headers keep the "derived from"
+             Provenance line of the first port.
 
 ### docs/m8r-differences.md ("Parameters with another name"), docs/migrating/from-madagascar.md (the table of names and the jobs with no tool)
 - source:    the `--help` output (the text each program prints when run
