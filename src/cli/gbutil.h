@@ -89,6 +89,18 @@ void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
  * file as it is either way (issue #284). */
 void gbcli_warn_trace_axis(const gb_file *f, const char *prog);
 
+/* the offset of each of the n traces of a gather from x=, the file
+ * named by path, for the tools that otherwise take it from o2 and d2
+ * (issue #285): a float or double file of exactly n values, any
+ * shape, read as doubles into x (a float widens exactly), and its
+ * unit1 copied into unit, of nunit bytes ("" when it has none), when
+ * unit is not null. a
+ * file that does not open, holds another type, holds other than n
+ * values, or holds a nan or inf is refused in one line on stderr in
+ * prog's name, and 1 is returned; else 0. */
+int gbcli_read_offsets(const char *prog, const char *path, int n,
+                       double *x, char *unit, size_t nunit);
+
 /* float to int, the same on every architecture: the fraction is
  * dropped toward zero, a value past the type's range saturates at its
  * limit, and NaN is 0. a plain cast leaves the last two undefined,

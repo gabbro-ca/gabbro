@@ -63,6 +63,13 @@ static void put(float *fv, double *dv, int64_t k, double x)
     else            fv[k] = (float)x;
 }
 
+/* the offset of trace j for a message: x='s value, or o2 + j d2
+ * snapped as the header formatter would print it. */
+static double shown_offset(const double *xoff, const gb_axis *ax2, int j)
+{
+    return xoff != NULL ? xoff[j] : gb_snap_sum(ax2->o, (double)j * ax2->d);
+}
+
 int gb_tool_inmo(int argc, char **argv)
 {
     gb_args   a;
@@ -75,9 +82,11 @@ int gb_tool_inmo(int argc, char **argv)
     double   *ddat = NULL;      /* a double gather's samples */
     double   *dres = NULL;      /* the output, when it is double */
     double   *vel  = NULL;
+    double   *xoff = NULL;      /* the offsets of x=, when given */
     double   *tmap = NULL;
     unsigned char *kept = NULL; /* samples below every deeper one */
     gb_axis   ax1, ax2;
+    const char *xpath;
     double    vconst;
     int       have_v, have_vel, n1, n2, i, j;
     int       nturn = 0;        /* offsets whose map turns */
@@ -127,6 +136,7 @@ int gb_tool_inmo(int argc, char **argv)
         goto done;
     }
     vconst = gbcli_float(&a, "v", 0.0);
+    xpath  = gbcli_str(&a, "x", NULL);
     if (have_v && need_finite("v", vconst)) {
         rc = 1;
         goto done;
@@ -168,7 +178,8 @@ int gb_tool_inmo(int argc, char **argv)
         goto done;
     }
     if (need_finite("d1", ax1.d) || need_finite("o1", ax1.o) ||
-        need_finite("d2", ax2.d) || need_finite("o2", ax2.o)) {
+        (xpath == NULL &&
+         (need_finite("d2", ax2.d) || need_finite("o2", ax2.o)))) {
         rc = 1;
         goto done;
     }
@@ -187,6 +198,19 @@ int gb_tool_inmo(int argc, char **argv)
     if (vel == NULL || tmap == NULL || kept == NULL) {
         rc = fail_msg("out of memory");
         goto done;
+    }
+    /* x= gives one offset per trace in place of o2 and d2 (issue
+     * #285); without it the offsets are o2 + j d2, as they were */
+    if (xpath != NULL) {
+        xoff = malloc((size_t)n2 * sizeof *xoff);
+        if (xoff == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+        if (gbcli_read_offsets("inmo", xpath, n2, xoff, NULL, 0) != 0) {
+            rc = 1;
+            goto done;
+        }
     }
 
     if (have_vel) {
@@ -252,10 +276,11 @@ int gb_tool_inmo(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
-    gbcli_warn_trace_axis(in, "inmo");
+    if (xpath == NULL) gbcli_warn_trace_axis(in, "inmo");
 
     for (j = 0; j < n2; j++) {
-        double x    = ax2.o + (double)j * ax2.d;
+        double x    = xoff != NULL ? xoff[j]
+                                   : ax2.o + (double)j * ax2.d;
         double low;
         int    turn = 0;
         int    none;
@@ -384,7 +409,7 @@ int gb_tool_inmo(int argc, char **argv)
                 (long long)nzero, nzero == 1 ? "sample" : "samples",
                 nturn, n2,
                 num(b1, gb_snap_sum(ax1.o, (double)ideep * ax1.d)),
-                num(b2, gb_snap_sum(ax2.o, (double)jdeep * ax2.d)));
+                num(b2, shown_offset(xoff, &ax2, jdeep)));
     }
     /* and the bands past the turn, on a line of their own, naming
      * the longest: its zero-offset times and its offset */
@@ -393,7 +418,7 @@ int gb_tool_inmo(int argc, char **argv)
 
         num(b1, gb_snap_sum(ax1.o, (double)iwide * ax1.d));
         num(b2, gb_snap_sum(ax1.o, (double)(iwide + wide - 1) * ax1.d));
-        num(b3, gb_snap_sum(ax2.o, (double)jwide * ax2.d));
+        num(b3, shown_offset(xoff, &ax2, jwide));
         fprintf(stderr, "inmo: zeroed %lld %s before the moveout map "
                 "turns back past its minimum, which it does at %d of %d "
                 "offsets, at most %d in a row, ",
@@ -436,6 +461,7 @@ done:
     free(dres);
     free(vel);
     free(tmap);
+    free(xoff);
     free(kept);
     gb_close(in, &e);
     gb_close(vf, &e);

@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-12-14 00:59 MST
+Updated 2026-12-14 15:41 MST
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -271,10 +271,11 @@ on both sides is left out, unless its meaning differs.
 | `bandpass` | `phase=y`, minimum phase | none: the filter is zero phase |
 | `nmo`, `inmo` | `velocity=` a file | `vel=` a file, or `v=` one velocity |
 | `nmo`, `inmo` | `half=y` (the default): axis 2 is half offset | none: axis 2 is the full offset |
-| `nmo`, `inmo` | `offset=` a file of offsets | none: offsets come from axis 2 (issue 285) |
+| `nmo`, `inmo` | `offset=` a file of offsets | `x=` a file of one offset per trace, the name in all five offset tools and `dispersion` (issue 285) |
 | `mutter` | `slope0=` | `slope=`, or `v0=` as a velocity |
 | `mutter` | `tp=`, `slopep=` (the end of the taper) | `tlen=`, the taper's length in time |
-| `mutter` | `half=`, `hyper=`, `offset=` | none |
+| `mutter` | `half=`, `hyper=` | none |
+| `mutter` | `offset=` a file of offsets | `x=`, as in `nmo` (issue 285) |
 | `headermath` | `output=` the expression | `expr=`; `output=` here names the output file, as on every tool |
 | `headermath` | `key=`, `segy=` | none: the output is one value per trace |
 | `math` | `output=` the expression, `type=complex` | `result=` (or `expr=`); real data only |

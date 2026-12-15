@@ -2194,8 +2194,8 @@ def test_file_key(build, work):
                               capture_output=True, text=True, env=penv, cwd=work)
 
     keys, lone = file_keys(build)
-    check("nmo's vel= and pwd's dip= are files the tools read, by --describe",
-          keys.get('nmo') == {'vel': 'in'} and keys.get('pwd', {}).get('dip') == 'in', str(keys)[:300])
+    check("nmo's vel= and x= and pwd's dip= are files the tools read, by --describe",
+          keys.get('nmo') == {'vel': 'in', 'x': 'in'} and keys.get('pwd', {}).get('dip') == 'in', str(keys)[:300])
 
     ## the universal options that name a file carry the key too
     d   = json.loads(call([build / 'gbnmo', '--describe']).stdout)
@@ -6555,6 +6555,349 @@ def slant_ends(build, work):
     rhs = float(np.sum(d.astype('=f8') * lty))
     check('slant passes the dot-product test where lines meet the trace '
           'ends', np.isclose(lhs, rhs, rtol=1e-5), f'{lhs} vs {rhs}')
+
+
+## ---- x=, a file of offsets (issue #285) -----------------------------
+## nmo, inmo, mutter, velan and slant take one offset per trace from
+## x= in place of o2 + j d2. a regular spread of 12 traces 50 m apart
+## is the reference; seven of its traces at irregular offsets, on an
+## axis 2 that only counts them (label2="Trace", no unit2), are the
+## gather given x=. a tool that works trace by trace writes the kept
+## traces of the regular run exactly, one that sums over traces is held
+## to the regular spread with the missing traces dead, and each is held
+## to its numpy rendition at the irregular offsets.
+
+X_KEEP = np.array([0, 1, 3, 4, 7, 8, 11])
+X_D2   = 50.0               # [m] the regular spread's trace interval
+
+
+def x_gathers(work, tag, arr):
+    '''the regular gather of arr (n3, 12, n1), its kept traces on a
+    counting axis, and the offsets of those traces as a float and a
+    double x= file, one too few as a third.
+
+    Returns:
+        (Path, Path, Path, Path, Path, ndarray): regular, kept, x float,
+                                                 x double, x short, offsets
+    '''
+    n3, n2, n1 = arr.shape
+    xoff = X_D2 * X_KEEP
+    reg  = work / f'{tag}_reg.rsf'
+    sub  = work / f'{tag}_sub.rsf'
+    xf   = work / f'{tag}_x.rsf'
+    xd   = work / f'{tag}_x8.rsf'
+    xs   = work / f'{tag}_xs.rsf'
+    write_input(reg, arr, [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                           rsf.Axis(n2, X_D2, 0.0, 'Offset', 'm'),
+                           rsf.Axis(n3, 1.0, 0.0, None, None)])
+    write_input(sub, np.ascontiguousarray(arr[:, X_KEEP]),
+                [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                 rsf.Axis(X_KEEP.size, 1.0, 0.0, 'Trace', None),
+                 rsf.Axis(n3, 1.0, 0.0, None, None)])
+    write_input(xf, xoff.astype('=f4'), [rsf.Axis(X_KEEP.size, 1.0, 0.0, 'Offset', 'm')])
+    write_double(xd, xoff, [rsf.Axis(X_KEEP.size, 1.0, 0.0, 'Offset', 'm')])
+    write_input(xs, xoff[:-1].astype('=f4'), [rsf.Axis(X_KEEP.size - 1, 1.0, 0.0, 'Offset', 'm')])
+    return reg, sub, xf, xd, xs, xoff
+
+
+def x_refusals(build, work, tool, args, sub, xs):
+    '''a file of one offset too few is refused in one line naming both
+    counts, and writes no output.'''
+    out = work / f'{tool}_xs_out.rsf'
+    p   = run(build, tool, *args, f'x={xs}', sub, out=out)
+    said = f'{tool}: x= holds {X_KEEP.size - 1} offsets for {X_KEEP.size} traces\n'
+    check(f'{tool} refuses an x= of {X_KEEP.size - 1} offsets for {X_KEEP.size} traces',
+          p.returncode == 1 and p.stderr == said and not out.exists(),
+          f'rc {p.returncode} stderr {p.stderr!r}')
+
+
+x_calls = 0
+
+
+def x_trace_ops(build, work, tool, args, arr, ref):
+    '''a tool that works trace by trace: x= on the kept traces writes
+    the regular run's kept traces exactly, a double x= the same as a
+    float one, the trace-number line is not said, and the output
+    matches ref(arr_kept, t, offsets) of numpy.'''
+    global x_calls
+    x_calls += 1
+    tag = f'{tool}_x{x_calls}'
+    reg, sub, xf, xd, xs, xoff = x_gathers(work, tag, arr)
+    oreg, osub, osub8 = (work / f'{tag}_out_{k}.rsf' for k in ('reg', 'sub', 'sub8'))
+    p = run(build, tool, *args, reg, out=oreg)
+    q = run(build, tool, *args, f'x={xf}', sub, out=osub)
+    r = run(build, tool, *args, f'x={xd}', sub, out=osub8)
+    check(f'{tool} {" ".join(args)} runs with and without x=',
+          p.returncode == 0 and q.returncode == 0 and r.returncode == 0,
+          p.stderr + q.stderr + r.stderr)
+    if p.returncode or q.returncode or r.returncode:
+        return None
+    greg, gsub = read_output(oreg), read_output(osub)
+    check(f'{tool} {" ".join(args)} x= writes the regular run\'s traces at those offsets',
+          gsub.shape == greg[:, X_KEEP].shape and np.array_equal(gsub, greg[:, X_KEEP]),
+          f'max diff {np.max(np.abs(gsub - greg[:, X_KEEP])) if gsub.shape == greg[:, X_KEEP].shape else gsub.shape}')
+    check(f'{tool} {" ".join(args)} a double x= gives what a float one does',
+          np.array_equal(read_output(osub8), gsub))
+    check(f'{tool} x= on a trace-number axis says nothing of it',
+          'trace number' not in q.stderr, q.stderr)
+    t   = 0.004 * np.arange(arr.shape[2])
+    exp = np.stack([ref(g, t, xoff) for g in arr[:, X_KEEP]])
+    check(f'{tool} {" ".join(args)} x= matches numpy at the irregular offsets',
+          np.allclose(gsub, exp, rtol=1e-5, atol=1e-6),
+          f'max diff {np.max(np.abs(gsub - exp))}')
+    x_refusals(build, work, tool, args, sub, xs)
+    return q
+
+
+def test_nmo_x(build, work):
+    rng = np.random.default_rng(20261214)
+    arr = rng.standard_normal((2, 12, 60)).astype('=f4')
+    t   = 0.004 * np.arange(60)
+    vel = 1500.0 + 4000.0 * t
+    vsrc = work / 'nmo_x_vel.rsf'
+    write_input(vsrc, vel.astype('=f4'), [rsf.Axis(60, 0.004, 0.0, 'Time', 's')])
+    vel = vel.astype('=f4').astype('=f8')
+    x_trace_ops(build, work, 'nmo', ['v=2000'], arr,
+                lambda g, t, x: nmo_ref(g, t, x, np.full(t.size, 2000.0)))
+    x_trace_ops(build, work, 'nmo', ['v=2000', 'str=1.5'], arr,
+                lambda g, t, x: nmo_ref(g, t, x, np.full(t.size, 2000.0), 1.5))
+    x_trace_ops(build, work, 'nmo', [f'vel={vsrc}'], arr,
+                lambda g, t, x: nmo_ref(g, t, x, vel))
+
+    ## the closed form: a ramp starting on each irregular offset's own
+    ## hyperbolic time. nmo moves the event's time, not its shape, so
+    ## each corrected sample is the ramp's analytic value at its
+    ## moved time, one sample clear of the onset kink
+    v0, t0e = 2000.0, 0.12
+    xoff = X_D2 * X_KEEP
+    ramp = np.zeros((1, xoff.size, 60), dtype='=f4')
+    for j, xj in enumerate(xoff):
+        ramp[0, j] = np.clip((t - np.sqrt(t0e ** 2 + (xj / v0) ** 2)) / 0.004, 0.0, None)
+    hsrc, xsrc, out = work / 'nmo_x_hyp.rsf', work / 'nmo_x_hx.rsf', work / 'nmo_x_hout.rsf'
+    write_input(hsrc, ramp, [rsf.Axis(60, 0.004, 0.0, 'Time', 's'),
+                             rsf.Axis(xoff.size, 1.0, 0.0, 'Trace', None)])
+    write_input(xsrc, xoff.astype('=f4'), [rsf.Axis(xoff.size, 1.0, 0.0, None, 'm')])
+    p = run(build, 'nmo', f'v={v0}', f'x={xsrc}', hsrc, out=out)
+    check('nmo x= runs on the hyperbolic ramp at irregular offsets', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out).reshape(xoff.size, 60)
+        th   = np.sqrt(t[None, :] ** 2 + (xoff[:, None] / v0) ** 2)
+        the  = np.sqrt(t0e ** 2 + (xoff[:, None] / v0) ** 2)
+        flat = (th - the) / 0.004
+        live = (th - the > 0.004) & (th < t[-1])
+        check('nmo x= moves a ramp laid on hyperbolas at irregular offsets to its zero-offset time',
+              live.sum() > 100 and np.allclose(got[live], flat[live], rtol=0, atol=2e-3),
+              f'{live.sum()} samples, max diff {np.max(np.abs(got[live] - flat[live]))}')
+
+    ## a nan offset is refused, as a nan o2 or d2 is
+    nsrc = work / 'nmo_x_nan.rsf'
+    write_input(nsrc, np.array([0, np.nan, 100], dtype='=f4'), [rsf.Axis(3, 1.0, 0.0, None, 'm')])
+    gsrc = work / 'nmo_x_g3.rsf'
+    write_input(gsrc, np.ones((3, 10), dtype='=f4'), [rsf.Axis(10, 0.004, 0.0, 'Time', 's'),
+                                                     rsf.Axis(3, 1.0, 0.0, None, None)])
+    p = run(build, 'nmo', 'v=2000', f'x={nsrc}', gsrc, out=work / 'nmo_x_nan_out.rsf')
+    check('nmo refuses an x= that holds a nan',
+          p.returncode == 1 and p.stderr == 'nmo: x= holds nan at trace 2, not an offset\n',
+          p.stderr)
+
+
+def test_inmo_x(build, work):
+    rng = np.random.default_rng(20261215)
+    arr = rng.standard_normal((2, 12, 60)).astype('=f4')
+    t   = 0.004 * np.arange(60)
+    ## a velocity that rises from zero time folds the map: the line on
+    ## stderr names the offset of the deepest fold, read from x=
+    vel = 800.0 + 20000.0 * t
+    vsrc = work / 'inmo_x_vel.rsf'
+    write_input(vsrc, vel.astype('=f4'), [rsf.Axis(60, 0.004, 0.0, 'Time', 's')])
+    vel = vel.astype('=f4').astype('=f8')
+    x_trace_ops(build, work, 'inmo', ['v=2000'], arr,
+                lambda g, t, x: inmo_ref(g, t, x, np.full(t.size, 2000.0)))
+    q = x_trace_ops(build, work, 'inmo', [f'vel={vsrc}'], arr,
+                    lambda g, t, x: inmo_ref(g, t, x, vel))
+    if q is not None:
+        check('inmo x= names the offset of the deepest fold from x=',
+              'at offset 550\n' in q.stderr, q.stderr)
+
+    ## the round trip: nmo then inmo with one x= gives the gather back
+    ## where the moveout keeps the samples
+    reg, sub, xf, xd, xs, xoff = x_gathers(work, 'inmo_rt', arr)
+    flat, back = work / 'inmo_rt_flat.rsf', work / 'inmo_rt_back.rsf'
+    p = run(build, 'nmo', 'v=2000', f'x={xf}', sub, out=flat)
+    q = run(build, 'inmo', 'v=2000', f'x={xf}', flat, out=back)
+    check('nmo then inmo with one x= run', p.returncode == 0 and q.returncode == 0,
+          p.stderr + q.stderr)
+    if p.returncode == 0 and q.returncode == 0:
+        got = read_output(back)
+        src = arr[:, X_KEEP]
+        th  = np.sqrt(t[None, :] ** 2 + (xoff[:, None] / 2000.0) ** 2)
+        ## samples whose zero-offset time stays on the trace, smooth
+        ## enough in the round trip for a random trace: only the
+        ## nearest offset, whose moveout is under a sample
+        near = (xoff[:, None] / 2000.0 < 0.004) & (th < t[-1])
+        check('nmo then inmo with one x= gives back the near trace',
+              np.allclose(got[:, near], src[:, near], atol=1e-5),
+              f'max diff {np.max(np.abs(got[:, near] - src[:, near]))}')
+
+
+def test_mutter_x(build, work):
+    rng = np.random.default_rng(20261216)
+    arr = rng.standard_normal((2, 12, 40)).astype('=f4')
+    x_trace_ops(build, work, 'mutter', ['t0=0.021', 'slope=0.00017'], arr,
+                lambda g, t, x: mutter_ref(g, t, x, t0=0.021, slope=0.00017))
+    x_trace_ops(build, work, 'mutter', ['t0=0.02', 'v0=4000', 'tlen=0.03', 'x0=200'], arr,
+                lambda g, t, x: mutter_ref(g, t, x, t0=0.02, slope=1 / 4000,
+                                           tlen=0.03, x0=200.0))
+    x_trace_ops(build, work, 'mutter', ['t0=0.1', 'inner=y'], arr,
+                lambda g, t, x: mutter_ref(g, t, x, t0=0.1, inner=True))
+
+
+def test_velan_x(build, work):
+    rng = np.random.default_rng(20261217)
+    n1 = 50
+    t  = 0.004 * np.arange(n1)
+    arr = rng.standard_normal((2, 12, n1)).astype('=f4')
+    reg, sub, xf, xd, xs, xoff = x_gathers(work, 'velan_x', arr)
+    ## the regular spread with the traces x= leaves out dead: the same
+    ## stack and energy, over 12 traces in place of 7
+    dead = arr.copy()
+    dead[:, np.setdiff1d(np.arange(12), X_KEEP)] = 0.0
+    zsrc = work / 'velan_x_dead.rsf'
+    write_input(zsrc, dead, [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                             rsf.Axis(12, X_D2, 0.0, 'Offset', 'm'),
+                             rsf.Axis(2, 1.0, 0.0, None, None)])
+    args = ['v0=1400', 'dv=200', 'nv=5', 'rect=3']
+    oz, os_, os8 = work / 'velan_x_z.rsf', work / 'velan_x_s.rsf', work / 'velan_x_s8.rsf'
+    p = run(build, 'velan', *args, zsrc, out=oz)
+    q = run(build, 'velan', *args, f'x={xf}', sub, out=os_)
+    r = run(build, 'velan', *args, f'x={xd}', sub, out=os8)
+    check('velan runs with and without x=',
+          p.returncode == 0 and q.returncode == 0 and r.returncode == 0,
+          p.stderr + q.stderr + r.stderr)
+    if p.returncode == 0 and q.returncode == 0 and r.returncode == 0:
+        gz, gs = read_output(oz), read_output(os_)
+        check('velan x= scores the regular spread with the missing traces dead, '
+              'times 12 over 7', np.allclose(gs * 7.0, gz * 12.0, rtol=1e-5, atol=1e-6),
+              f'max diff {np.max(np.abs(gs * 7.0 - gz * 12.0))}')
+        exp = np.stack([velan_ref(g, t, xoff, 1400.0 + 200.0 * np.arange(5), 3)
+                        for g in arr[:, X_KEEP]])
+        check('velan x= matches numpy at the irregular offsets',
+              np.allclose(gs, exp, rtol=1e-4, atol=1e-5),
+              f'max diff {np.max(np.abs(gs - exp))}')
+        check('velan a double x= gives what a float one does',
+              np.array_equal(read_output(os8), gs))
+        ax = rsf.RsfFile(os_).axes[1]
+        check('velan x= takes the velocity unit from unit1 of x=',
+              ax.unit == 'm/s', f'unit2 {ax.unit!r}')
+        check('velan x= on a trace-number axis says nothing of it',
+              q.stderr == '', q.stderr)
+
+    ## the closed form: an event on its hyperbolas at irregular offsets
+    ## scans to its highest semblance at the velocity it was built with
+    v_true, t0e = 1800.0, 0.1
+    ev = np.zeros((1, xoff.size, n1), dtype='=f4')
+    for j, xj in enumerate(xoff):
+        ev[0, j] = np.exp(-((t - np.sqrt(t0e ** 2 + (xj / v_true) ** 2)) / 0.012) ** 2)
+    esrc, oe = work / 'velan_x_ev.rsf', work / 'velan_x_evp.rsf'
+    write_input(esrc, ev, [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                           rsf.Axis(xoff.size, 1.0, 0.0, 'Trace', None)])
+    p = run(build, 'velan', 'v0=1400', 'dv=100', 'nv=9', 'rect=4', f'x={xf}', esrc, out=oe)
+    check('velan x= scans the event at irregular offsets', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        row = read_output(oe).reshape(9, n1)[:, int(round(t0e / 0.004))]
+        check('velan x= peaks at the velocity the event was built with',
+              int(np.argmax(row)) == 4, f'panel row {row}')
+    x_refusals(build, work, 'velan', args, sub, xs)
+
+
+def test_slant_x(build, work):
+    rng = np.random.default_rng(20261218)
+    n1 = 40
+    t  = 0.004 * np.arange(n1)
+    p0, dp, npp = -0.0004, 0.0002, 5
+    pgrid = p0 + dp * np.arange(npp)
+    arr = rng.standard_normal((1, 12, n1)).astype('=f4')
+    reg, sub, xf, xd, xs, xoff = x_gathers(work, 'slant_x', arr)
+    dead = arr.copy()
+    dead[:, np.setdiff1d(np.arange(12), X_KEEP)] = 0.0
+    zsrc = work / 'slant_x_dead.rsf'
+    write_input(zsrc, dead, [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                             rsf.Axis(12, X_D2, 0.0, 'Offset', 'm'),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    fwd = [f'p0={p0}', f'dp={dp}', f'np={npp}']
+    mz, ms, ms8 = work / 'slant_x_mz.rsf', work / 'slant_x_ms.rsf', work / 'slant_x_ms8.rsf'
+    p = run(build, 'slant', *fwd, zsrc, out=mz)
+    q = run(build, 'slant', *fwd, f'x={xf}', sub, out=ms)
+    r = run(build, 'slant', *fwd, f'x={xd}', sub, out=ms8)
+    check('slant forward runs with and without x=',
+          p.returncode == 0 and q.returncode == 0 and r.returncode == 0,
+          p.stderr + q.stderr + r.stderr)
+    if p.returncode or q.returncode or r.returncode:
+        return
+    gz, gs = read_output(mz), read_output(ms)
+    check('slant x= stacks what the regular spread with the missing traces dead stacks',
+          np.allclose(gs, gz, rtol=1e-6, atol=1e-6), f'max diff {np.max(np.abs(gs - gz))}')
+    exp = slant_fwd(arr[0, X_KEEP], t, xoff, pgrid)
+    check('slant x= matches numpy at the irregular offsets',
+          np.allclose(gs.reshape(npp, n1), exp, rtol=1e-5, atol=1e-5),
+          f'max diff {np.max(np.abs(gs.reshape(npp, n1) - exp))}')
+    check('slant a double x= gives what a float one does', np.array_equal(read_output(ms8), gs))
+    f = rsf.RsfFile(ms)
+    check('slant x= takes the slope unit from unit1 of x= and records the file',
+          f.axes[1].unit == 's/m' and f.header.get('slant_x', '').strip('"') == str(xf)
+          and f.header.get('slant_n2') == '7',
+          f'unit2 {f.axes[1].unit!r} slant_x {f.header.get("slant_x")} '
+          f'slant_n2 {f.header.get("slant_n2")}')
+    check('slant x= on a trace-number axis says nothing of it', q.stderr == '', q.stderr)
+
+    ## the adjoint with x=: each output trace is the regular adjoint's
+    ## trace at its offset, and the pair passes the dot-product test
+    mm   = rng.standard_normal((npp, n1)).astype('=f4')
+    msrc = work / 'slant_x_mm.rsf'
+    write_input(msrc, mm, [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+                           rsf.Axis(npp, dp, p0, 'Slope', 's/m')])
+    breg, bsub = work / 'slant_x_breg.rsf', work / 'slant_x_bsub.rsf'
+    p = run(build, 'slant', 'inv=y', 'x0=0', f'dx={X_D2}', 'nx=12', msrc, out=breg)
+    q = run(build, 'slant', 'inv=y', 'x0=0', 'dx=1', f'nx={X_KEEP.size}', f'x={xf}',
+            msrc, out=bsub)
+    check('slant adjoint runs with and without x=', p.returncode == 0 and q.returncode == 0,
+          p.stderr + q.stderr)
+    if p.returncode or q.returncode:
+        return
+    dreg, dsub = read_output(breg), read_output(bsub)
+    check('slant adjoint x= writes the regular adjoint\'s traces at those offsets',
+          dsub.shape == dreg[X_KEEP].shape and np.array_equal(dsub, dreg[X_KEEP]),
+          f'shapes {dsub.shape} {dreg.shape}')
+    ax = rsf.RsfFile(bsub).axes[1]
+    check('slant adjoint x= lays out the axis by x0=, dx= and nx=',
+          (ax.n, ax.d, ax.o) == (X_KEEP.size, 1.0, 0.0), str(ax))
+    lhs = float(np.sum(gs.reshape(npp, n1).astype('=f8') * mm.astype('=f8')))
+    rhs = float(np.sum(arr[0, X_KEEP].astype('=f8') * dsub.astype('=f8')))
+    check('slant with one x= passes the dot-product test',
+          np.isclose(lhs, rhs, rtol=1e-4), f'{lhs} vs {rhs}')
+
+    ## the panel the forward wrote with x=: inv=y restores the axis as
+    ## typed from the keys and spreads to x=; without x= it says so
+    bk, bn = work / 'slant_x_bk.rsf', work / 'slant_x_bn.rsf'
+    p = run(build, 'slant', 'inv=y', f'x={xf}', ms, out=bk)
+    q = run(build, 'slant', 'inv=y', ms, out=bn)
+    check('slant inv=y x= on the panel of a forward with x= runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(bk).reshape(X_KEEP.size, n1)
+        exp = slant_adj(gs.reshape(npp, n1), t, xoff, pgrid)
+        check('slant inv=y x= on its own panel matches numpy',
+              np.allclose(got, exp, rtol=1e-5, atol=1e-5), f'max diff {np.max(np.abs(got - exp))}')
+    check('slant inv=y without x= on a panel whose forward took one says so',
+          q.returncode == 0 and q.stderr == f'slant: the forward took its offsets from x={xf}, '
+          f'and without x= the adjoint spreads to x0 + j dx of the axis it restores\n',
+          q.stderr)
+
+    x_refusals(build, work, 'slant', fwd, sub, xs)
+    out = work / 'slant_x_inv_xs.rsf'
+    p = run(build, 'slant', 'inv=y', f'x={xs}', ms, out=out)
+    check('slant inv=y refuses an x= whose count is not the traces it restores',
+          p.returncode == 1 and p.stderr == f'slant: x= holds {X_KEEP.size - 1} offsets for '
+          f'{X_KEEP.size} traces\n' and not out.exists(), p.stderr)
 
 
 ## ---- the trace axis of a SEG-Y read --------------------------------
@@ -19572,6 +19915,11 @@ def main():
         test_velan(build, work)
         test_dix(build, work)
         test_slant(build, work)
+        test_nmo_x(build, work)
+        test_inmo_x(build, work)
+        test_mutter_x(build, work)
+        test_velan_x(build, work)
+        test_slant_x(build, work)
         test_trace_axis(build, work)
         test_pwd(build, work)
         test_dip(build, work)

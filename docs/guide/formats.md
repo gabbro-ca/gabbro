@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-13 21:49 MST
+Updated 2026-12-14 15:41 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -275,11 +275,12 @@ has an example of each.
 Two things a reader coming from Madagascar will look for after this
 read are not there.
 
-### Offsets come from axis 2, not from a header
+### Offsets come from axis 2 or from a file, not from a header
 
 `gbmutter`, `gbnmo`, `gbinmo`, `gbvelan` and `gbslant` take the offset
-of a trace from axis 2 of the data, `o2` and `d2`. None of them takes
-a header table or a file of offsets. After a SEG-Y read axis 2 is the
+of a trace from axis 2 of the data, `o2` and `d2`, or from `x=`, a file
+of one offset per trace. None of them reads the header table itself.
+After a SEG-Y read axis 2 is the
 trace number, as `gbin` showed above (`d2=1 o2=0 label2="Trace"`),
 and the tools run on it as it is: the first `gbnmo` below takes the
 six traces to be at offsets 0, 1, and so on to 5. Each of the five
@@ -315,10 +316,26 @@ nmo: axis 2 of the input is a trace number (label2="Trace", no unit2), and its o
 The first number is the wrong answer, and the line before it is what
 says so. The second `gbnmo` has nothing to say: `gbput` gave the axis
 its offsets and, with `label2=` and `unit2=`, their name. This
-route covers a regular spread, one origin and one step. For irregular
-offsets these five tools have no way in today; only `gbdispersion`
-takes one offset per trace from a file (`x=`), and the output of
-`gbheadermath` is such a file.
+route covers a regular spread, one origin and one step.
+
+The other route takes the offsets from the table as they are, regular
+or not. `gbheadermath` writes one value per trace, and that file is
+what `x=` takes, in all five tools and in `gbdispersion`: one offset
+per trace, float or double, in place of `o2` and `d2`. A file whose
+count is not `n2` is refused, naming both counts, and with `x=` the
+line about the trace number is not said:
+
+<!-- run -->
+```sh
+gbheadermath expr="offset/1000" hdr.rsf > off.rsf pack=y
+gbnmo v=2 x=off.rsf < line.rsf | gbstack axis=2 | gbattr want=max
+```
+
+<!-- output -->
+```text
+0.9546316
+```
+<!-- expect: 0.95 -->
 
 ### Sorting and windowing traces by a header
 
