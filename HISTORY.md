@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f3684eb4` (2026-12-15) docs: the blast labels spec as firstmotion builds it: the chain of sect. 3 gives up=1, which D4 requires, a noise window of zeros or a nan or an inf gives no first motion, and frac and the ratio say what they hold where nothing decided (issue #403)
 - `866f40bf` (2026-12-15) firstmotion: the first motion of each P pick, up or down, labels each picked event a blast, not a blast or unknown, with up= required and a refusal that says where to look (issue #403)
 - `6ea270c4` (2026-12-14) docs: the blast labels spec takes the maintainer's six rulings: firstmotion a tool of its own, the first motions of P alone, the defaults set by the Lalor check, up= required with a refusal that says where to look, the hour reported only, and the Lalor labels proposed by a session and reviewed by the maintainer (issue #403)
 - `4f227f54` (2026-12-14) docs: the blast labels spec: no blasting records exist, so the Lalor check's blasts are picked by hand on evidence other than the first motions, and the records' providers at the Geological Survey of Canada are thanked (issue #403)
