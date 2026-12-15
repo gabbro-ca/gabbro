@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ac7b4a39` (2026-12-14) tests: hypoloc L20 counts the events it writes on the face as held, since whether event 0 ends on it or 3e-5 m east is rounding, on it on linux (part of #489)
 - `87de1b28` (2026-12-14) Merge sf3d-das-247b into int-2026-12-14b: the SPECFEM3D survey mode records marine DAS rows (part of #247); HISTORY kept newest first
 - `2002a693` (2026-12-14) Merge offsets-x-285 into int-2026-12-14b: x= in nmo, inmo, mutter, velan and slant (closes #285); HISTORY kept newest first
 - `7f2b4c39` (2026-12-14) Merge picker-489 into int-2026-12-14b: a later event inside a long trigger is declared, the record checks, the Kilauea paragraph measured again (issue #403, part of #489); HISTORY kept newest first
