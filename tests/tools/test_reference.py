@@ -19709,6 +19709,52 @@ def test_pickphase(build, work):
     check('pickphase A7 one instant written with other digits, .120 and .12, is taken',
           p.returncode == 0 and q.returncode == 0 and q.stderr.count('\n') == 1, p.stderr + q.stderr)
 
+    ## A8 (issue #403): the picks and eventsout= carry the record's
+    ## mseed_ids as record_mseed_ids, as they are, as stalta's tables
+    ## do, and a record without mseed_ids gives neither table the key.
+    ## so the chain stalta, pickphase, firstmotion on a record with
+    ## mseed_ids says no "not checked" line, and firstmotion, which holds
+    ## picks= and events= to its record, refuses either of pickphase's
+    ## tables made on another station order with its line
+    ids8  = ','.join(f'XX.N{k:02d}..DPZ' for k in range(4))
+    swap8 = ','.join(f'XX.N{k:02d}..DPZ' for k in (0, 2, 1, 3))
+    run8  = {}
+    for tag, keys8 in (('ids', {'epoch1': epoch, 'mseed_ids': ids8}),
+                       ('swap', {'epoch1': epoch, 'mseed_ids': swap8}), ('none', {'epoch1': epoch})):
+        src8 = work / f'pk_a8_{tag}.rsf'
+        with rsf.create(src8, axes=pk_axes(n1, d1, 4), data_format='native_float', keys=keys8) as w:
+            w.array[:] = rec.astype('=f4')
+        trig8, pk8, ev8 = (work / f'pk_a8_{tag}_{n}.rsf' for n in ('trig', 'picks', 'ev'))
+        p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig8}', src8,
+                out=work / 'pk_a8_events.rsf')
+        q = run(build, 'pickphase', f'trig={trig8}', 'before=0.5', 'after=0.3', f'eventsout={ev8}', src8,
+                out=pk8) if p.returncode == 0 else p
+        run8[tag] = (src8, pk8, ev8, p, q)
+    ok8 = all(v[3].returncode == 0 and v[4].returncode == 0 for v in run8.values())
+    check('pickphase A8 stalta and pickphase run on records with and without mseed_ids', ok8,
+          ''.join(v[3].stderr + v[4].stderr for v in run8.values()))
+    if not ok8:
+        return
+    got8 = {t: [rsf.RsfFile(f).header.get('record_mseed_ids') for f in v[1:3]] for t, v in run8.items()}
+    check('pickphase A8 the picks and eventsout= carry the record\'s mseed_ids as record_mseed_ids, as they are',
+          got8['ids'] == [ids8, ids8] and got8['swap'] == [swap8, swap8], f'{got8}')
+    check('pickphase A8 a record without mseed_ids gives picks and eventsout= without the key',
+          all('record_mseed_ids' not in rsf.RsfFile(f).header for f in run8['none'][1:3]), f'{got8}')
+    src8, pk8, ev8, p, q = run8['ids']
+    fm   = run(build, 'firstmotion', 'up=1', f'picks={pk8}', f'events={ev8}', src8, out=work / 'pk_a8_labels.rsf')
+    said = p.stderr + q.stderr + fm.stderr
+    check('pickphase A8 the chain stalta, pickphase, firstmotion on a record with mseed_ids says no "not checked" '
+          'line: each tool its summary alone',
+          fm.returncode == 0 and 'not checked' not in said
+          and [x.stderr.count('\n') for x in (p, q, fm)] == [1, 1, 1], said)
+    for name, pkx, evx in (('picks', run8['swap'][1], ev8), ('events', pk8, run8['swap'][2])):
+        fm = run(build, 'firstmotion', 'up=1', f'picks={pkx}', f'events={evx}', src8,
+                 out=work / 'pk_a8_labels.rsf')
+        check(f'pickphase A8 firstmotion refuses the {name}= of a record of another station order with its line',
+              fm.returncode == 1 and fm.stderr == f'firstmotion: {name}= was made on stations in another order '
+              'than this record\'s: trace 1 is XX.N02..DPZ in its record_mseed_ids and XX.N01..DPZ in the '
+              'record\'s mseed_ids, so its first motions would be read at the wrong stations\n', fm.stderr)
+
 
 def test_pickphase_hypoloc(build, work):
     '''E1: the chain end to end. Three events at known places and origin

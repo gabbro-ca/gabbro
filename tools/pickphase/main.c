@@ -114,10 +114,11 @@ static int aic_split(const double *x, int n, double *v)
 }
 
 /* a table of n1 columns and n2 rows, axes without label, with the
- * record's epoch1 as record_epoch1 when it has one: a key bound to no
- * axis, since axis 1 of a table is its columns (sect. 2) */
+ * record's epoch1 as record_epoch1 and its mseed_ids as
+ * record_mseed_ids when it has them: keys bound to no axis, since axis
+ * 1 of a table is its columns (sect. 2) */
 static gb_file *open_table(const gb_args *a, const char *path, int n1, int n2, gb_format fmt,
-                           const char *cols, const char *epoch, gb_error *e)
+                           const char *cols, const char *epoch, const char *ids, gb_error *e)
 {
     gb_axis  ax = { 0, 1.0, 0.0, NULL, NULL };
     gb_error scratch;
@@ -129,7 +130,8 @@ static gb_file *open_table(const gb_args *a, const char *path, int n1, int n2, g
         gb_axis_set(f, 1, ax, e) == 0) {
         ax.n = n2;
         if (gb_axis_set(f, 2, ax, e) == 0 && gb_put_string(f, PROG "_columns", cols, e) == 0 &&
-            (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0))
+            (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0) &&
+            (ids == NULL || gb_put_string(f, "record_mseed_ids", ids, e) == 0))
             return f;
     }
     gb_error_clear(&scratch);
@@ -480,14 +482,14 @@ int gb_tool_pickphase(int argc, char **argv)
         }
     }
     out = open_table(&a, NULL, 5, (int)npick, dbl ? GB_NATIVE_DOUBLE : GB_NATIVE_FLOAT,
-                     "event,station,phase,time,unc", epoch, &e);
+                     "event,station,phase,time,unc", epoch, ids, &e);
     if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     if (gb_write_reals(out, prow, 5 * (size_t)npick, &e) < 0) {
         rc = gbcli_fail(PROG, &e);
         goto done;
     }
     if (epath != NULL) {
-        ef = open_table(&a, epath, 3, nkeep, GB_NATIVE_DOUBLE, "event,start,picks", epoch, &e);
+        ef = open_table(&a, epath, 3, nkeep, GB_NATIVE_DOUBLE, "event,start,picks", epoch, ids, &e);
         if (ef == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
         if (gb_write_doubles(ef, erow, 3 * (size_t)nkeep, &e) < 0) {
             rc = gbcli_fail(PROG, &e);

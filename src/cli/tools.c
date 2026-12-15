@@ -5420,7 +5420,9 @@ static const char desc_pickphase[] =
     "zero of its axis 1, gives the picks and eventsout= its value as\n"
     "record_epoch1, a key bound to no axis, and the picks' times stay\n"
     "relative: a pick's absolute time is that instant plus its event's\n"
-    "start plus its time. A trigger table that is not n1 = 4, holds a\n"
+    "start plus its time. Its mseed_ids, the channels of axis 2 in order,\n"
+    "go to both as record_mseed_ids, which firstmotion holds the record it\n"
+    "labels to. A trigger table that is not n1 = 4, holds a\n"
     "value that is nan or inf, an event or station that is not a whole\n"
     "number, or a station beyond the traces of the record is refused,\n"
     "and so is a run that writes no event. One trace is held at a time.\n";

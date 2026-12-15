@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-14 15:41 MST
+Updated 2026-12-15 01:16 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,26 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-15 01:16 MST (issue #403): `pickphase`'s tables
+carry the record's `mseed_ids`.** A record that names its channels in
+`mseed_ids`, as `gbconvert from=mseed` writes it, gave `stalta`'s
+tables the key `record_mseed_ids` and `pickphase`'s picks and
+`eventsout=` only `record_epoch1`, so `firstmotion`, which holds both
+to its record (`blast-labels-v1.md` sect. 3), said on every such run
+that the station order of `picks=` was not checked. The picks and
+`eventsout=` now carry the record's `mseed_ids` as `record_mseed_ids`,
+as they are, as `stalta`'s tables do (sect. 2, "The record and its
+trigger table"): on such a record the chain `stalta`, `pickphase`,
+`firstmotion` prints no line that something is not checked, and
+`firstmotion` refuses either table made on another station order. A
+record without `mseed_ids` gives the tables as before, to the byte:
+of 409 runs of `pickphase`, the reference suite's and a grid of the
+keys a record and its `trig=` can carry, under the build before the
+change and after it, the 77 that wrote tables from a record with
+`mseed_ids` differ in that one header line alone, and the other 332
+are identical, headers included, the 27 on a record without
+`mseed_ids` among them. A8 holds the key.
 
 **Changed 2026-12-14 15:41 MST (issue #489): the Kilauea paragraph
 of sect. 6 measured again.** With the rules of 2026-12-14 15:32 MST,
@@ -211,17 +231,21 @@ tables without the key.
 
 **The record and its trigger table.** A record that names its
 channels in `mseed_ids` (`gbconvert from=mseed`, in the order of axis
-2) gives `stalta`'s tables that carry them as `record_mseed_ids`.
-`pickphase` holds `trig=` to the record it is given where both say
-(issue #489): a `record_epoch1` that names another instant than the
-record's `epoch1` (compared as instants, so `.12` and `.120` are one)
-is refused, both values named, since a trigger table of another
-record gives wrong picks; and a `record_mseed_ids` that differs from
-the record's `mseed_ids` is refused, naming the first trace where they
-differ and its two ids, since its picks would go to the wrong
-stations. Where only one of the two carries a key, one line on stderr
-says that it is not checked. Nothing ties the order of axis 2 to
-`ttfield stations=`, which names no station.
+2) gives tables that carry them as `record_mseed_ids`, as they are:
+`stalta`'s events and `trigout=`, and `pickphase`'s picks and
+`eventsout=` (issue #403), which `firstmotion` holds to its record
+(`blast-labels-v1.md` sect. 3). A record without `mseed_ids` gives
+tables without the key. `pickphase` holds `trig=` to the record it is
+given where both say (issue #489): a `record_epoch1` that names
+another instant than the record's `epoch1` (compared as instants, so
+`.12` and `.120` are one) is refused, both values named, since a
+trigger table of another record gives wrong picks; and a
+`record_mseed_ids` that differs from the record's `mseed_ids` is
+refused, naming the first trace where they differ and its two ids,
+since its picks would go to the wrong stations. Where only one of the
+two carries a key, one line on stderr says that it is not checked.
+Nothing ties the order of axis 2 to `ttfield stations=`, which names
+no station.
 
 ## 3. Detection, pinned (`stalta`)
 
