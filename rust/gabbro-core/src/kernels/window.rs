@@ -9,9 +9,11 @@ use crate::axis::{snap, snap_sum, Axis};
 use crate::{bail, Meta, Result};
 
 /// How close to a sample, in samples, a coordinate counts as on it, at
-/// the least. The rounding of `(c - o) / d` adds to this (see
-/// [`coord_index`]).
+/// the least. The rounding of `(c - o) / d` raises this (see
+/// [`coord_index`]), never past `COORD_TOL_MAX`.
 const COORD_EPS: f64 = 1e-9;
+const COORD_ULPS: f64 = 4.0;
+const COORD_TOL_MAX: f64 = 1e-2;
 
 /// What was asked of one axis. Indices are 0-based; a negative `f`
 /// counts from the end. An explicit `f` or `n` wins over `min`/`max`.
@@ -51,8 +53,11 @@ fn coord_index(ax: usize, key: &str, c: f64, a: &Axis, up: bool) -> Result<isize
     }
     // c and o carry a rounding of their own size, which the division
     // scales by 1/d: far from zero on a fine axis (eastings in meters at a
-    // millimeter) that is far more than COORD_EPS of a sample
-    let tol = COORD_EPS.max(4.0 * f64::EPSILON * (c.abs() + a.o.abs()) / a.d.abs());
+    // millimeter, or late in a day of 250 Hz samples, main's #480) that is
+    // far more than COORD_EPS of a sample. it is allowed for, but never
+    // more than a hundredth of a sample (a NaN or infinite one too)
+    let tol = COORD_ULPS * f64::EPSILON * c.abs().max(a.o.abs()) / a.d.abs();
+    let tol = if tol <= COORD_TOL_MAX { tol.max(COORD_EPS) } else { COORD_TOL_MAX };
     let t = if up { (t - tol).ceil() } else { (t + tol).floor() };
     // `as` saturates a coordinate far off the axis to isize's range
     Ok(t as isize)
@@ -81,7 +86,9 @@ pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
             Some(i) if i < n_in => i,
             _ => bail!("f{ax}={given} outside the axis of {n_in}"),
         };
-    } else if let Some(c) = lo {
+    } else if let Some(c) = lo.filter(|_| !(a.d < 0.0 && s.n.is_some())) {
+        // an explicit f or n wins over min or max whatever the sign of d
+        // (main's #484): on d < 0, max sets the start, and n leaves it unread
         let i = coord_index(ax, lo_key, c, a, true)?;
         if i > last {
             bail!("{lo_key}{ax} selects nothing on axis {ax}");
@@ -100,7 +107,8 @@ pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
         n
     } else {
         let mut last = last;
-        if let Some(c) = hi {
+        // and on d < 0 min sets the end, which f leaves unread
+        if let Some(c) = hi.filter(|_| !(a.d < 0.0 && s.f.is_some())) {
             let i = coord_index(ax, hi_key, c, a, false)?;
             if i < f as isize {
                 bail!("{hi_key}{ax} selects nothing on axis {ax}");
@@ -298,6 +306,42 @@ mod tests {
             let w = axis_window(1, &a, &AxisSel { min: Some(lo), max: Some(hi), ..AxisSel::default() }).unwrap();
             assert_eq!((w.f, w.f + w.n - 1), (f, last), "o={o} d={d}");
         }
+    }
+
+    #[test]
+    fn a_bound_on_a_sample_late_in_a_day_keeps_it() {
+        // main's #480: the last 80 ms of a 250 Hz day, samples 5 and 10 on
+        // 86388.02 and 86388.04
+        let a = Axis { n: 20, d: 0.004, o: 86388.0, ..Axis::default() };
+        let w = |min, max| axis_window(1, &a, &AxisSel { min, max, ..AxisSel::default() }).unwrap();
+        assert_eq!(w(Some(86388.02), Some(86388.04)), Win { f: 5, j: 1, n: 6 });
+        assert_eq!(w(None, Some(86388.04)), Win { f: 0, j: 1, n: 11 });
+        assert_eq!(w(Some(86388.02), None), Win { f: 5, j: 1, n: 15 });
+    }
+
+    #[test]
+    fn the_rounding_allowed_is_never_more_than_a_hundredth_of_a_sample() {
+        // o = 1e11 at d = 1e-4: one step of a double near o is 0.15 of a
+        // sample, which a bound one step past o lands on. the rounding of
+        // doubles that size, uncapped, would be most of a sample and pull
+        // the start back onto sample 0
+        let o = 1e11;
+        let a = Axis { n: 10, d: 1e-4, o, ..Axis::default() };
+        let c = o + 1.52587890625e-5;
+        let w = axis_window(1, &a, &AxisSel { min: Some(c), ..AxisSel::default() }).unwrap();
+        assert_eq!(w.f, 1);
+    }
+
+    #[test]
+    fn f_or_n_wins_over_min_or_max_on_a_falling_axis() {
+        // main's #484: on d < 0 max sets the start and min the end, so an
+        // explicit n leaves max unread and an explicit f leaves min unread
+        let a = Axis { n: 10, d: -1.0, o: 9.0, ..Axis::default() };
+        let w = |s: AxisSel| axis_window(1, &a, &s).unwrap();
+        assert_eq!(w(AxisSel { n: Some(3), max: Some(5.0), ..AxisSel::default() }), Win { f: 0, j: 1, n: 3 });
+        assert_eq!(w(AxisSel { f: Some(2), min: Some(5.0), ..AxisSel::default() }), Win { f: 2, j: 1, n: 8 });
+        // with neither f nor n, both bounds count
+        assert_eq!(w(AxisSel { max: Some(5.0), min: Some(2.0), ..AxisSel::default() }), Win { f: 4, j: 1, n: 4 });
     }
 
     #[test]
