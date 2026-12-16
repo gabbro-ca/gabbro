@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-14 21:50 MST
+Updated 2026-12-15 22:34 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,16 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-15 22:34 MST (issue #509, ruled by the maintainer
+2026-12-15 about 22:30 MST): `coin=` above chance, by `sigmas=`.** In a
+busy record the triggers of noise alone reach `coin=` within `win=` by
+chance: in the working hours at the Lalor Lake mine (#499's check)
+`coin=40` of 336 stations was near chance, and the check ran `stalta`
+twice an hour, raising `coin=` by a rule of its own read from the
+first run's summary line. `sigmas=` does it in one run (sect. 3 item
+3), writes the `coin=` it used on both tables as `stalta_coin=`, and
+says it in a line; without `sigmas=` nothing changes. T12 holds it.
 
 **Changed 2026-12-14 21:50 MST (issue #74): the Kilauea paragraph
 of sect. 6 names the nodes' FDSN deposits by their DOIs.**
@@ -162,19 +172,22 @@ times and the papers' parameters are seconds; a record without `unit1`
 is read as seconds.
 
 **`stalta`**: `sta=` (0.5), `lta=` (10), `on=` (4), `off=` (1.5),
-`coin=` (4), `win=` (2), `trigout=`, `ratioout=`. Output: the events,
+`coin=` (4), `win=` (2), `sigmas=` (off), `trigout=`, `ratioout=`.
+Output: the events,
 double, n1 = 3 (the start of the window, its end, the stations in
 it), n2 = events, the header key `stalta_columns=start,end,stations`.
 `trigout=`: double, n1 = 4 (event, station, the time the trigger
 began, the time it ended or the end of the event's window, whichever
 is earlier), n2 = triggers, by event and then by the time each began,
-`stalta_columns=event,station,on,off`. `ratioout=`:
+`stalta_columns=event,station,on,off`. With `sigmas=`, both tables
+carry the `coin=` used as `stalta_coin=`. `ratioout=`:
 the ratio of the averages, the shape and the type of the record.
 
 `stalta` refuses, in one line each: axis 1 not in seconds; `sta=`,
 `lta=`, `on=`, `off=` or `win=` not finite; an `off=` that is not
 positive or is above `on=`; a negative `win=`; a `coin=` below 1 or
-above the traces; a `sta=` shorter than one sample; a `lta=` not
+above the traces; a `sigmas=` not positive and finite, or one that
+raises `coin=` above the traces; a `sta=` shorter than one sample; a `lta=` not
 longer than `sta=`, or not shorter than the record, or that rounds to
 its length in samples (no trigger could begin); a sample that is nan
 or inf, named with its trace and time; and a record with no event,
@@ -281,6 +294,15 @@ says that it is not checked. Nothing ties the order of axis 2 to
    cut there (ruled 2026-12-14: a long trigger must not hide a later
    event). With fewer, the sweep goes on from the next trigger. Events
    do not overlap.
+   With `sigmas=` $s$, `coin=` is first raised above what chance gives:
+   of the $N$ triggers of every trace, begun in the $n_1 - n_l$ samples
+   after the first `lta=` of each, chance puts
+   $m = N w / ((n_1 - n_l) d_1)$ trigger starts within `win=`, and
+   `coin=` becomes $\max(c, \lceil m + s\sqrt{m} - 10^{-9}\rceil)$, $c$
+   the `coin=` given: the count of trigger starts within `win=` taken
+   as a Poisson count, $s$ of its standard deviations above its mean.
+   A station that triggers twice within `win=` counts once in a
+   coincidence and twice in $N$, so the rule errs high.
 4. **What it holds.** One trace of the record, as double, and its
    ratio; the triggers of every trace until the end.
 
@@ -355,6 +377,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T8 | a record with `epoch1`: the events and `trigout=` carry it as `record_epoch1`, the rows those of T7; a record without it, no key | exact |
 | T9 | an `lta=` that rounds to the record length; one station that began a trigger, and `coin=1` | one line each |
 | T10 | six stations, an event at 30 s whose coda ($\tau_d$ = 6 s) keeps every trigger on past 34 s under `lta=20`, and a second event at 34 s: two events of six, each trigger of the second 0 to 0.2 s after its onset, and pickphase's picks of it within 4 samples; the first event's start, stations, triggers and picks those of the record without the second, its window ending on the sample before the second's start; the coda alone, one trigger a station | exact; 0.2 s; 4 samples |
+| T12 | forty stations of unit noise with bursts of their own at random times, about ten trigger starts a second in all, and one event on every station at 60 s (`sta=0.2 lta=5 win=1`): at `coin=6` the chance coincidences are events and no table carries `stalta_coin=`; with `sigmas=5`, `stalta_coin=` on both tables is $\lceil m + 5\sqrt{m}\rceil$ of the run's own trigger count, the line says it, and the event at 60 s is the only one; a larger `coin=` is kept; `sigmas=` of 0, $-1$, nan, inf, and one that raises `coin=` past the traces, refused | exact; one line each |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |

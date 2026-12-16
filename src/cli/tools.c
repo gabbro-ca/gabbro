@@ -6859,6 +6859,13 @@ static const gb_param params_stalta[] = {
       "the stations whose triggers must begin within win= for an "
       "event; at least 1 and at most the traces. four picks at "
       "three stations are what hypoloc locates from", NULL, NULL },
+    { "sigmas",   "float",  "off",
+      "raise coin= above chance: to ceil(m + sigmas sqrt(m)) when "
+      "that is larger, m the trigger starts of every trace per "
+      "second they may begin in (after the first lta=) times win=, "
+      "the count chance gives within win= taken as a Poisson count; "
+      "positive and finite; the tables carry the coin= used as "
+      "stalta_coin=", NULL, NULL },
     { "win",      "float",  "2",
       "the coincidence window, in the unit of axis 1: at least the "
       "longest moveout of the first arrival across the array; a "
@@ -6914,6 +6921,8 @@ static const char desc_stalta[] =
     "it declares no second one; one that begins after it does, inside the\n"
     "window too, until an association step tells them apart, and the\n"
     "window before then ends on the sample before the later event begins.\n"
+    "sigmas= raises coin= above what chance gives within win= (see\n"
+    "sigmas= below); the tables then carry the coin= used as stalta_coin=.\n"
     "The output is the events, double whatever the input, n1 = 3 (the\n"
     "start of the window and its end, in the unit of axis 1 on that\n"
     "axis, and the stations in it), n2 = events: a record a day long at\n"
@@ -6936,6 +6945,7 @@ static const char desc_stalta[] =
 static const char *const usage_stalta[] = {
     "" GB_CLI_PREFIX "stalta [sta=0.5] [lta=10] [on=4] [off=1.5] [coin=4] [win=2] [trigout=trig.rsf] [ratioout=ratio.rsf] in.rsf events.rsf",
     "" GB_CLI_PREFIX "stalta sta=0.2 lta=5 coin=6 win=3 trigout=trig.rsf < band.rsf > events.rsf",
+    "" GB_CLI_PREFIX "stalta sta=0.05 lta=10 coin=40 win=1 sigmas=5 trigout=trig.rsf band.rsf events.rsf",
 };
 static const gb_input inputs_stalta[] = {
     { "in.rsf", "one", "float or double",
