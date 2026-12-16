@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d977c9da` (2026-12-15) firstmotion reads the record as recorded with the picks pickphase made on the band, as the maintainer ruled on the Lalor check's first blast: sect. 3's Inputs and chain, the manual, and S7 in the reference suite, every pick right at strengths 10 to 1000 at after=0.1 (issue #403)
 - `8c0f822a` (2026-12-15) docs/api/cli.md lists every call of gbcli.h and gbutil.h, as it says it does: 22 were missing, the epoch and id helpers of #403 among them (issue #403)
 - `cdd2b548` (2026-12-15) phase-picking-v1.md lists T11, A7 and A8 in the table of sect. 6, checks the reference suite has held since issues #489 and #403 (issue #403)
 - `a901a62c` (2026-12-15) firstmotion's labels and polout= carry the record's mseed_ids as record_mseed_ids, as they carry record_epoch1, so each station number of polout= names its channel (issue #403)
