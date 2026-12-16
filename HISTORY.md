@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8af8ce31` (2026-12-15) tests: review p03 holds cmake's copy to the version without its .devN
 - `940bd06c` (2026-12-15) site: the root of docs.gabbro.ca opens on stable, the manual of the release pip installs
 - `410d623a` (2026-12-15) version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release
 - `88d63d68` (2026-12-14) docs: the picker spec's Kilauea check names the nodes' FDSN deposits, 6F and 8M, by their DOIs, with the date DataCite gives for 8M's release (part of #74)
