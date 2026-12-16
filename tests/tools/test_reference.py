@@ -3067,6 +3067,50 @@ def test_stack(build, work):
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------
 
+
+def test_stack_argmax(build, work):
+    '''op=argmax and op=argmin (issue #506): the coordinate along the
+    axis of the largest or least value, the first of equal ones, nan as
+    max and min give it'''
+    rng = np.random.default_rng(20261216)
+    x   = rng.standard_normal((5, 40)).astype('=f4')
+    src = work / 'stk_arg.rsf'
+    write_input(src, x, [rsf.Axis(40, 0.004, 0.2, 'Time', 's'), rsf.Axis(5, 25.0, -50.0, 'Offset', 'm')])
+    for op, fn in (('argmax', np.argmax), ('argmin', np.argmin)):
+        for axis, o, d, npax in ((1, 0.2, 0.004, 1), (2, -50.0, 25.0, 0)):
+            out = work / f'stk_{op}_{axis}.rsf'
+            p   = run(build, 'stack', f'axis={axis}', f'op={op}', 'pack=y', src, out=out)
+            got = read_output(out).ravel() if p.returncode == 0 else None
+            ref = o + fn(x.astype('=f8'), axis=npax) * d
+            check(f'stack op={op} axis={axis} is the coordinate of numpy\'s {op}, o plus the index times d',
+                  got is not None and np.allclose(got, ref, rtol=0, atol=1e-6), p.stderr)
+    ## ties: the first; a nan anywhere along the axis gives nan
+    tie = np.array([[1.0, 3.0, 3.0, 2.0], [np.nan, 5.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0]], dtype='=f4')
+    tsrc = work / 'stk_tie.rsf'
+    write_input(tsrc, tie, [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(3, 1.0, 0.0, None, None)])
+    got = {}
+    for op in ('argmax', 'argmin'):
+        p = run(build, 'stack', 'axis=1', f'op={op}', 'pack=y', tsrc, out=work / f'stk_tie_{op}.rsf')
+        got[op] = read_output(work / f'stk_tie_{op}.rsf').ravel() if p.returncode == 0 else None
+    check('stack op=argmax and argmin take the first of equal values and give nan where a nan is',
+          got['argmax'] is not None and got['argmin'] is not None
+          and got['argmax'][0] == 1.0 and np.isnan(got['argmax'][1]) and got['argmax'][2] == 0.0
+          and got['argmin'][0] == 0.0 and np.isnan(got['argmin'][1]) and got['argmin'][2] == 0.0,
+          f'{got}')
+    ## a double input gives a double output, the same coordinates
+    dsrc = work / 'stk_arg_d.rsf'
+    write_double(dsrc, x.astype('=f8'), [rsf.Axis(40, 0.004, 0.2, 'Time', 's'),
+                                        rsf.Axis(5, 25.0, -50.0, 'Offset', 'm')])
+    p = run(build, 'stack', 'axis=1', 'op=argmax', 'pack=y', dsrc, out=work / 'stk_arg_dout.rsf')
+    check('stack op=argmax on double writes native_double, the float run\'s coordinates',
+          p.returncode == 0 and out_format(work / 'stk_arg_dout.rsf') == 'native_double'
+          and np.allclose(read_output(work / 'stk_arg_dout.rsf').ravel(),
+                          read_output(work / 'stk_argmax_1.rsf').ravel(), rtol=0, atol=1e-6), p.stderr)
+    p = run(build, 'stack', 'axis=1', 'op=argmax', 'count=live', 'pack=y', src, out=work / 'stk_arg_x.rsf')
+    check('stack refuses count=live with op=argmax, in one line', p.returncode == 1
+          and p.stderr == 'stack: count=live changes mean, rms, and median only; op=argmax takes every sample\n',
+          p.stderr)
+
 def test_structure2(build, work):
     rng = np.random.default_rng(20260907)
     arr = rng.standard_normal((4, 6)).astype('=f4')
@@ -4606,6 +4650,140 @@ def test_correlate(build, work):
               np.allclose(got, ref, rtol=tol, atol=tol),
               f'max diff {np.max(np.abs(got - ref))}'
               if got.shape == ref.shape else f'shape {got.shape}')
+
+
+## ---- correlate, one-sided lags and pairs of unequal lengths (#506) ----
+## minlag= against numpy.correlate, pairs of unequal lengths against
+## padded ones, and the likeness of the Lalor check (#499) by gabbro's
+## tools against the numpy measure it replaces.
+
+def test_correlate_lags(build, work):
+    rng  = np.random.default_rng(20261215)
+    n, m = 100, 15
+    d1   = 0.002
+    wb   = rng.standard_normal((6, n + 2 * m)).astype('=f4')
+    ra   = rng.standard_normal((6, n)).astype('=f4')
+    asrc, bsrc = work / 'corl_a.rsf', work / 'corl_b.rsf'
+    write_input(asrc, wb, [rsf.Axis(n + 2 * m, d1, 1.0, 'Time', 's'), rsf.Axis(6, 1.0, 0.0, None, None)])
+    write_input(bsrc, ra, [rsf.Axis(n, d1, 1.03, 'Time', 's'), rsf.Axis(6, 1.0, 0.0, None, None)])
+
+    def corr(a, b, lo, hi):
+        full = np.correlate(a.astype('=f8'), b.astype('=f8'), 'full')
+        return np.array([full[l + b.size - 1] if 0 <= l + b.size - 1 < full.size else 0.0
+                         for l in range(lo, hi + 1)])
+
+    ## the lags 0 to 2m of pairs of unequal lengths, and o1 = oa - ob
+    out = work / 'corl_out.rsf'
+    p   = run(build, 'correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', asrc, bsrc, out=out)
+    got = read_output(out) if p.returncode == 0 else None
+    ref = np.stack([corr(a, b, 0, 2 * m) for a, b in zip(wb, ra)])
+    check('correlate minlag=0 maxlag=2m pairs traces of unequal lengths, the lags 0 to 2m as numpy.correlate',
+          got is not None and got.shape == ref.shape and np.allclose(got, ref, rtol=1e-5, atol=1e-5)
+          and np.isclose(rsf.RsfFile(out).axes[0].o, 1.0 - 1.03), p.stderr)
+
+    ## unequal lengths give what the short one padded with zeros gives,
+    ## to the byte
+    pad = np.zeros_like(wb)
+    pad[:, :n] = ra
+    psrc = work / 'corl_pad.rsf'
+    write_input(psrc, pad, [rsf.Axis(n + 2 * m, d1, 1.03, 'Time', 's'), rsf.Axis(6, 1.0, 0.0, None, None)])
+    q = run(build, 'correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', asrc, psrc, out=work / 'corl_pq.rsf')
+    check('correlate pairs of unequal lengths give the padded pairs\' output, to the byte',
+          p.returncode == 0 and q.returncode == 0
+          and read_output(out).tobytes() == read_output(work / 'corl_pq.rsf').tobytes(), q.stderr)
+
+    ## without minlag= the lags are centred, as before: the bytes of
+    ## minlag=-maxlag, o1 included
+    for args, name in ((['maxlag=7'], 'unsaid'), (['maxlag=7', 'minlag=-7'], 'said')):
+        run(build, 'correlate', *args, 'pack=y', asrc, bsrc, out=work / f'corl_{name}.rsf')
+    check('correlate without minlag= is minlag=-maxlag to the byte, o1 included',
+          read_output(work / 'corl_unsaid.rsf').tobytes() == read_output(work / 'corl_said.rsf').tobytes()
+          and rsf.RsfFile(work / 'corl_unsaid.rsf').axes[0].o == rsf.RsfFile(work / 'corl_said.rsf').axes[0].o, '')
+
+    ## the edges: one lag; negative lags alone; the refusals
+    p = run(build, 'correlate', 'minlag=4', 'maxlag=4', 'pack=y', asrc, bsrc, out=out)
+    got = read_output(out) if p.returncode == 0 else None
+    check('correlate minlag= equal to maxlag= gives the one lag',
+          got is not None and got.shape == (6, 1)
+          and np.allclose(got[:, 0], [corr(a, b, 4, 4)[0] for a, b in zip(wb, ra)], rtol=1e-5, atol=1e-5),
+          p.stderr)
+    p = run(build, 'correlate', 'minlag=-9', 'maxlag=-3', 'pack=y', asrc, bsrc, out=out)
+    got = read_output(out) if p.returncode == 0 else None
+    check('correlate takes a negative maxlag= when minlag= is said',
+          got is not None and np.allclose(got, np.stack([corr(a, b, -9, -3) for a, b in zip(wb, ra)]),
+                                          rtol=1e-5, atol=1e-5), p.stderr)
+    longer = n + 2 * m - 1
+    for args, want in ((['minlag=5', 'maxlag=4'], 'correlate: minlag=5 is above maxlag=4'),
+                       ([f'minlag={-longer - 1}'], f'correlate: minlag={-longer - 1} is past any overlap'),
+                       (['maxlag=-1'], 'correlate: maxlag=-1 must not be negative')):
+        p = run(build, 'correlate', *args, 'pack=y', asrc, bsrc, out=out)
+        check(f'correlate refuses {" ".join(args)} in one line', p.returncode == 1 and p.stderr.startswith(want)
+              and p.stderr.count('\n') == 1, p.stderr)
+    tsrc = work / 'corl_t.rsf'
+    write_input(tsrc, ra[:5], [rsf.Axis(n, d1, 1.03, 'Time', 's'), rsf.Axis(5, 1.0, 0.0, None, None)])
+    p = run(build, 'correlate', 'pack=y', asrc, tsrc, out=out)
+    check('correlate refuses a second input of other traces, naming the axis',
+          p.returncode == 1 and 'its axis 2 has 5 samples where the first\'s has 6' in p.stderr, p.stderr)
+
+    ## the likeness (the Lalor check, likeness.compare): event a's window
+    ## of n at unit energy, event b's of n + 2m at unit energy over the
+    ## same n samples at each lag, their dot product, the mean over the
+    ## stations, its largest value and lag; b is a's arrival 11 samples
+    ## later on two thirds of the stations, with noise of its own
+    ns  = 30
+    wav = rng.standard_normal((ns, n))
+    eb  = rng.standard_normal((ns, n + 2 * m)) * 0.5
+    for s in range(2 * ns // 3):
+        eb[s, m + 11:m + 11 + n - 11] += wav[s, :n - 11]
+    tpl = wav.astype('=f4')
+    evb = eb.astype('=f4')
+    ## numpy, as likeness.compare does it
+    ra64 = tpl.astype('=f8') / np.linalg.norm(tpl.astype('=f8'), axis=1, keepdims=True)
+    best = (-2.0, 0)
+    for lag in range(-m, m + 1):
+        rb = evb[:, m + lag:m + lag + n].astype('=f8')
+        rb = rb / np.linalg.norm(rb, axis=1, keepdims=True)
+        c  = float(np.mean(np.sum(ra64 * rb, axis=1)))
+        if c > best[0]:
+            best = (c, lag)
+    ## gabbro: the dot products and b's energy at each lag by correlate
+    ## (minlag=0 maxlag=2m, the short one paired as it is), a's energy by
+    ## stack, the mean over the stations and the best lag by stack
+    ax2 = rsf.Axis(ns, 1.0, 0.0, None, None)
+    ta, tb = work / 'lk_a.rsf', work / 'lk_b.rsf'
+    write_input(ta, tpl, [rsf.Axis(n, d1, 0.0, 'Time', 's'), ax2])
+    write_input(tb, evb, [rsf.Axis(n + 2 * m, d1, -m * d1, 'Time', 's'), ax2])
+    w = lambda name: work / f'lk_{name}.rsf'
+    steps = [
+        ('math', 'result=input*input', 'pack=y', ta, w('a2')),
+        ('math', 'result=input*input', 'pack=y', tb, w('b2')),
+        ('math', 'result=input*0+1', 'pack=y', ta, w('one')),
+        ('math', 'result=input*0+1', 'pack=y', tb, w('onel')),
+        ('correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', tb, ta, w('num')),
+        ('correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', w('b2'), w('one'), w('eb')),
+        ('correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', w('onel'), w('a2'), w('ea')),
+    ]
+    ok = True
+    for st in steps:
+        p = run(build, st[0], *st[1:-1], out=st[-1])
+        ok = ok and p.returncode == 0
+        if p.returncode != 0:
+            check(f'correlate the likeness chain: {st[0]} runs', False, p.stderr)
+            return
+    num, ebn = read_output(w('num')), read_output(w('eb'))
+    p = run(build, 'math', f'a={w("ea")}', f'b={w("eb")}', 'result=input/sqrt(a*b)', 'pack=y', w('num'),
+            out=w('cc'))
+    q = run(build, 'stack', 'axis=2', 'op=mean', 'pack=y', w('cc'), out=w('arr'))
+    r1 = run(build, 'stack', 'axis=1', 'op=max', 'pack=y', w('arr'), out=w('best'))
+    r2 = run(build, 'stack', 'axis=1', 'op=argmax', 'pack=y', w('arr'), out=w('lag'))
+    got = (float(read_output(w('best')).ravel()[0]), float(read_output(w('lag')).ravel()[0]))
+    print(f'correlate the likeness: numpy {best[0]:.6f} at lag {best[1]}, gabbro {got[0]:.6f} at '
+          f'{got[1] / d1:+.0f} samples', file=sys.stderr)
+    check('correlate the likeness by correlate minlag=, stack and stack op=argmax is the numpy measure: its '
+          'value to 1e-5 and its lag to the sample',
+          all(x.returncode == 0 for x in (p, q, r1, r2)) and abs(got[0] - best[0]) < 1e-5
+          and round(got[1] / d1) == best[1] and best[1] == 11 and num.shape == ebn.shape,
+          f'{got} {best} {p.stderr}{q.stderr}{r1.stderr}{r2.stderr}')
 
 
 ## ---- histogram -----------------------------------------------------
@@ -19885,6 +20063,7 @@ def main():
         test_math(build, work)
         test_dd_complex(build, work)
         test_stack(build, work)
+        test_stack_argmax(build, work)
         test_structure2(build, work)
         test_noise(build, work)
         test_headermath(build, work)
@@ -19903,6 +20082,7 @@ def main():
         test_wavelet(build, work)
         test_convolve(build, work)
         test_correlate(build, work)
+        test_correlate_lags(build, work)
         test_histogram(build, work)
         test_quantile(build, work)
         test_bandpass(build, work)

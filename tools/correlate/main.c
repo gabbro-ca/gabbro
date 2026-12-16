@@ -35,13 +35,14 @@ static const char *num(char *buf, double v)
     return buf;
 }
 
-/* one trace of c(l) = sum over i of a(i + l) b(i), in double. */
+/* one trace of c(l) = sum over i of a(i + l) b(i), l from minlag to
+ * maxlag, in double. */
 static void corr_float(const float *pa, const float *pb, float *dst,
-                       int na, int nb, int maxlag)
+                       int na, int nb, int minlag, int maxlag)
 {
     int i, l;
 
-    for (l = -maxlag; l <= maxlag; l++) {
+    for (l = minlag; l <= maxlag; l++) {
         double acc = 0.0;
 
         for (i = 0; i < nb; i++) {
@@ -50,17 +51,17 @@ static void corr_float(const float *pa, const float *pb, float *dst,
             if (j >= 0 && j < na)
                 acc += (double)pa[j] * (double)pb[i];
         }
-        dst[l + maxlag] = (float)acc;
+        dst[l - minlag] = (float)acc;
     }
 }
 
 /* the same for a double input, written without narrowing. */
 static void corr_double(const double *pa, const double *pb, double *dst,
-                        int na, int nb, int maxlag)
+                        int na, int nb, int minlag, int maxlag)
 {
     int i, l;
 
-    for (l = -maxlag; l <= maxlag; l++) {
+    for (l = minlag; l <= maxlag; l++) {
         double acc = 0.0;
 
         for (i = 0; i < nb; i++) {
@@ -69,7 +70,7 @@ static void corr_double(const double *pa, const double *pb, double *dst,
             if (j >= 0 && j < na)
                 acc += pa[j] * pb[i];
         }
-        dst[l + maxlag] = acc;
+        dst[l - minlag] = acc;
     }
 }
 
@@ -88,7 +89,7 @@ int gb_tool_correlate(int argc, char **argv)
     double   *dres = NULL;
     gb_axis   axa, axb, oax;
     int64_t   total, ntr, tr;
-    int       na, nb, maxlag, nlag, one_b, dbl;
+    int       na, nb, minlag, maxlag, nlag, one_b, dbl, k, nd;
     ssize_t   got;
     int       rc = 0;
 
@@ -165,15 +166,26 @@ int gb_tool_correlate(int argc, char **argv)
     }
     ntr   = total / na;
     one_b = gb_size(fb) == (int64_t)nb;
-    if (!one_b && (gb_size(fb) != total || nb != na)) {
-        rc = fail_msg("the second input must be one trace or the "
-                      "first's shape exactly");
-        goto done;
+    /* pairwise: as many traces as the first, every axis but axis 1 the
+     * same; axis 1 may differ in length */
+    nd = gb_ndim(fa) > gb_ndim(fb) ? gb_ndim(fa) : gb_ndim(fb);
+    for (k = 2; !one_b && k <= nd; k++) {
+        int ka = k <= gb_ndim(fa) ? gb_axis_get(fa, k).n : 1;
+        int kb = k <= gb_ndim(fb) ? gb_axis_get(fb, k).n : 1;
+
+        if (ka != kb) {
+            fprintf(stderr, "correlate: the second input must be one trace, or as many traces as "
+                    "the first with every axis but axis 1 the same; its axis %d has %d samples "
+                    "where the first's has %d\n", k, kb, ka);
+            rc = 1;
+            goto done;
+        }
     }
 
     maxlag = gbcli_int(&a, "maxlag",
                        (na > nb ? na : nb) - 1);
-    if (maxlag < 0) {
+    minlag = gbcli_int(&a, "minlag", -maxlag);
+    if (!gbcli_has(&a, "minlag") && maxlag < 0) {
         fprintf(stderr, "correlate: maxlag=%d must not be negative\n",
                 maxlag);
         rc = 1;
@@ -185,7 +197,19 @@ int gb_tool_correlate(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    nlag = 2 * maxlag + 1;
+    if (minlag < -((na > nb ? na : nb) - 1)) {
+        fprintf(stderr, "correlate: minlag=%d is past any overlap of "
+                "%d and %d samples\n", minlag, na, nb);
+        rc = 1;
+        goto done;
+    }
+    if (minlag > maxlag) {
+        fprintf(stderr, "correlate: minlag=%d is above maxlag=%d; the lags run from "
+                "minlag= to maxlag=\n", minlag, maxlag);
+        rc = 1;
+        goto done;
+    }
+    nlag = maxlag - minlag + 1;
 
     if (dbl) {
         dda  = malloc((size_t)total * sizeof *dda);
@@ -220,10 +244,10 @@ int gb_tool_correlate(int argc, char **argv)
     for (tr = 0; tr < ntr; tr++) {
         if (dbl)
             corr_double(dda + tr * na, one_b ? ddb : ddb + tr * nb,
-                        dres + tr * nlag, na, nb, maxlag);
+                        dres + tr * nlag, na, nb, minlag, maxlag);
         else
             corr_float(da + tr * na, one_b ? db : db + tr * nb,
-                       res + tr * nlag, na, nb, maxlag);
+                       res + tr * nlag, na, nb, minlag, maxlag);
     }
 
     out = gbcli_open_output(&a, 2, &e);
@@ -242,7 +266,7 @@ int gb_tool_correlate(int argc, char **argv)
     }
     oax       = axa;
     oax.n     = nlag;
-    oax.o     = gb_snap(axa.o - axb.o - (double)maxlag * axa.d);
+    oax.o     = gb_snap(axa.o - axb.o + (double)minlag * axa.d);
     oax.label = "Lag";
     if (gb_axis_set(out, 1, oax, &e) != 0) {
         rc = gbcli_fail("correlate", &e);
