@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c9627874` (2026-12-16) pickphase: the spec's chain picks the record high-passed a decade below the band stalta ran on, not the band, and A8 holds it on white noise and on noise below 1 Hz (closes #500)
 - `a0f093be` (2026-12-16) Merge hypoloc-start-505 into int-2026-12-16: hypoloc: a hypo= of one column is every event's start (closes #505); HISTORY kept newest first
 - `9624b0cb` (2026-12-16) Merge cat-epoch-503 into int-2026-12-16: cat: a join along time is refused when an input does not start where the one before ends, or names its traces otherwise (closes #503); HISTORY kept newest first
 - `54eb068b` (2026-12-16) Merge segy-ns-502 into int-2026-12-16: convert: SEG-Y traces longer than 65535 samples read with ns=, and a clipped count is refused by name, never read wrong (closes #502); HISTORY kept newest first
