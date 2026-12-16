@@ -2845,13 +2845,33 @@ static const char *const refs_gain[] = {
 };
 
 static const gb_param params_graph[] = {
-    { "out",    "string", NULL,
+    { "out",      "string", NULL,
       "the picture file; the extension picks the format (.png, "
       ".pdf, .svg)", NULL, "out" },
-    { "title",  "string", NULL,  "a title over the axes", NULL, NULL },
-    { "width",  "float",  "6",   "figure width in inches", NULL, NULL },
-    { "height", "float",  "6",   "figure height in inches", NULL, NULL },
-    { "dpi",    "int",    "150", "raster resolution for .png", NULL, NULL },
+    { "title",    "string", NULL,       "a title over the axes", NULL, NULL },
+    { "width",    "float",  "6",        "figure width in inches", NULL, NULL },
+    { "height",   "float",  "6",
+      "figure height in inches", NULL, NULL },
+    { "dpi",      "int",    "150",
+      "raster resolution for .png", NULL, NULL },
+    { "points",   "string", NULL,
+      "a table of points: with no column names, x, y and a value to "
+      "colour by (or x and y alone); with names (a _columns key), x "
+      "and y from stations= by its station column, or from its own "
+      "x and y columns, and the value from the column color= names", NULL, "in" },
+    { "stations", "string", NULL,
+      "the station table whose first two columns are x and y "
+      "(ttfield's stations=), for a points= table that names "
+      "stations by index", NULL, "in" },
+    { "color",    "string", NULL,
+      "the column of points= whose values colour the points, with a "
+      "colour scale; for firstmotion's polout=, motion or ratio", NULL, NULL },
+    { "event",    "int",    NULL,
+      "the event whose rows of points= are drawn, for a table with "
+      "an event column that holds several", NULL, NULL },
+    { "cmap",     "string", "coolwarm",
+      "the matplotlib colour map of points=; a value of both signs "
+      "is scaled symmetric about zero", NULL, NULL },
 };
 static const char desc_graph[] =
     "The axis-1 coordinate runs across and the value up, one curve per\n"
@@ -2863,14 +2883,22 @@ static const char desc_graph[] =
     "labels come from the header. Length-1 axes are dropped; a cube\n"
     "with more than two live axes is refused (window it down first).\n"
     "Needs a python3 with numpy and matplotlib on PATH; no tool ever\n"
-    "opens a window.\n";
+    "opens a window. points= draws points at their x and y, coloured by a\n"
+    "value with its scale; with no cube named, the points alone, on equal\n"
+    "axes, and stdin is not read: a map of stations, firstmotion's polout=\n"
+    "coloured by motion, say.\n";
 static const char *const usage_graph[] = {
     "" GB_CLI_PREFIX "graph trace.rsf fig.png",
     "" GB_CLI_PREFIX "graph title=\"amplitude\" out=fig.svg < curves.rsf",
+    "" GB_CLI_PREFIX "graph points=pol.rsf stations=sta.rsf color=motion event=0 out=map.png",
 };
 static const gb_input inputs_graph[] = {
-    { "trace.rsf", "one", "int or float",
-      "the curve or curves to draw; stdin when no file is named" },
+    { "trace.rsf", "one or none", "int or float",
+      "the curve or curves to draw; stdin when no file is named, unless points= is given" },
+    { "points=pts.rsf", "one or none", "float or double",
+      "a table of points: x, y and a value, or a table naming stations by index (firstmotion's polout=)" },
+    { "stations=sta.rsf", "one or none", "float or double",
+      "the station table whose first two columns are x and y, for points= by station" },
 };
 static const gb_example examples_graph[] = {
     { "A wavelet becomes a curve",
@@ -2884,19 +2912,36 @@ static const gb_example examples_graph[] = {
 };
 
 static const gb_param params_grey[] = {
-    { "out",    "string", NULL,
+    { "out",     "string", NULL,
       "the picture file; the extension picks the format (.png, "
       ".pdf, .svg)", NULL, "out" },
-    { "clip",   "float",  "0.99",
+    { "clip",    "float",  "0.99",
       "the amplitude quantile the color scale saturates at, above 0 "
       "and at most 1", NULL, NULL },
-    { "cmap",   "string", "gray_r",
+    { "cmap",    "string", "gray_r",
       "the matplotlib colormap; the default draws positive values "
       "dark", NULL, NULL },
-    { "title",  "string", NULL,     "a title over the axes", NULL, NULL },
-    { "width",  "float",  "6",      "figure width in inches", NULL, NULL },
-    { "height", "float",  "6",      "figure height in inches", NULL, NULL },
-    { "dpi",    "int",    "150",    "raster resolution for .png", NULL, NULL },
+    { "title",   "string", NULL,     "a title over the axes", NULL, NULL },
+    { "width",   "float",  "6",      "figure width in inches", NULL, NULL },
+    { "height",  "float",  "6",      "figure height in inches", NULL, NULL },
+    { "dpi",     "int",    "150",
+      "raster resolution for .png", NULL, NULL },
+    { "picks",   "string", NULL,
+      "a table of picks drawn over the section, a P (phase 0) as a "
+      "red bar across its trace and another phase as a circle: its "
+      "station (or trace) and time columns by name (pickphase's "
+      "picks), or two columns, the trace's index on axis 2 and the "
+      "time on axis 1; a pick off the section is refused, its row "
+      "named", NULL, "in" },
+    { "events",  "string", NULL,
+      "the events of a picks= table whose times are after each "
+      "event's start (an event column): pickphase's eventsout=, its "
+      "start column read", NULL, "in" },
+    { "picks2",  "string", NULL,
+      "a second table of picks, in blue, read as picks= is: the "
+      "times a location predicts beside the picks, say", NULL, "in" },
+    { "events2", "string", NULL,
+      "the events of picks2=, when they are not those of events=", NULL, "in" },
 };
 static const char desc_grey[] =
     "Axis 1 runs down, axis 2 across, and the color scale is clipped\n"
@@ -2911,7 +2956,8 @@ static const char desc_grey[] =
     "file written. Axis labels and units come from the header. Length-1 axes\n"
     "are dropped; a cube with more than two live axes is refused\n"
     "(window it down first). Needs a python3 with numpy and matplotlib\n"
-    "on PATH; no tool ever opens a window.\n";
+    "on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over\n"
+    "the section, the second in another colour.\n";
 static const char *const usage_grey[] = {
     "" GB_CLI_PREFIX "grey stack.rsf fig.png",
     "" GB_CLI_PREFIX "grey clip=0.98 out=fig.png < stack.rsf",
@@ -2919,6 +2965,14 @@ static const char *const usage_grey[] = {
 static const gb_input inputs_grey[] = {
     { "stack.rsf", "one", "int or float",
       "the cube to draw, two live axes; stdin when no file is named" },
+    { "picks=picks.rsf", "one or none", "float or double",
+      "a table of picks to draw over the section: pickphase's picks, or two columns (trace index, time)" },
+    { "events=ev.rsf", "one or none", "float or double",
+      "the events of picks=: pickphase's eventsout=, for its starts" },
+    { "picks2=pred.rsf", "one or none", "float or double",
+      "a second table of picks, drawn in another colour" },
+    { "events2=ev2.rsf", "one or none", "float or double",
+      "the events of picks2=, when not those of events=" },
 };
 static const gb_example examples_grey[] = {
     { "A spike section becomes a png",
@@ -7692,20 +7746,36 @@ static const char *const refs_wavelet[] = {
 };
 
 static const gb_param params_wiggle[] = {
-    { "out",    "string", NULL,
+    { "out",     "string", NULL,
       "the picture file; the extension picks the format (.png, "
       ".pdf, .svg)", NULL, "out" },
-    { "clip",   "float",  "0.99",
+    { "clip",    "float",  "0.99",
       "the amplitude quantile the excursion saturates at, above 0 "
       "and at most 1", NULL, NULL },
-    { "xcur",   "float",  "1",
+    { "xcur",    "float",  "1",
       "the excursion of a clipped amplitude, in trace spacings", NULL, NULL },
-    { "skip",   "int",    "1",    "draw every skip-th trace", NULL, NULL },
-    { "fill",   "bool",   "true", "fill the positive lobes", NULL, NULL },
-    { "title",  "string", NULL,   "a title over the axes", NULL, NULL },
-    { "width",  "float",  "6",    "figure width in inches", NULL, NULL },
-    { "height", "float",  "6",    "figure height in inches", NULL, NULL },
-    { "dpi",    "int",    "150",  "raster resolution for .png", NULL, NULL },
+    { "skip",    "int",    "1",    "draw every skip-th trace", NULL, NULL },
+    { "fill",    "bool",   "true", "fill the positive lobes", NULL, NULL },
+    { "title",   "string", NULL,   "a title over the axes", NULL, NULL },
+    { "width",   "float",  "6",    "figure width in inches", NULL, NULL },
+    { "height",  "float",  "6",    "figure height in inches", NULL, NULL },
+    { "dpi",     "int",    "150",  "raster resolution for .png", NULL, NULL },
+    { "picks",   "string", NULL,
+      "a table of picks drawn over the section, a P (phase 0) as a "
+      "red bar across its trace and another phase as a circle: its "
+      "station (or trace) and time columns by name (pickphase's "
+      "picks), or two columns, the trace's index on axis 2 and the "
+      "time on axis 1; a pick off the section is refused, its row "
+      "named", NULL, "in" },
+    { "events",  "string", NULL,
+      "the events of a picks= table whose times are after each "
+      "event's start (an event column): pickphase's eventsout=, its "
+      "start column read", NULL, "in" },
+    { "picks2",  "string", NULL,
+      "a second table of picks, in blue, read as picks= is: the "
+      "times a location predicts beside the picks, say", NULL, "in" },
+    { "events2", "string", NULL,
+      "the events of picks2=, when they are not those of events=", NULL, "in" },
 };
 static const char desc_wiggle[] =
     "Each trace is a curve at its axis-2 coordinate, time running down,\n"
@@ -7718,7 +7788,8 @@ static const char desc_wiggle[] =
     "and are ignored here: they place an rsf binary, and the picture is\n"
     "the one file written. Length-1 axes are dropped; a cube with more than\n"
     "two live axes is refused (window it down first). Needs a python3\n"
-    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+    "with numpy and matplotlib on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over\n"
+    "the section, the second in another colour.\n";
 static const char *const usage_wiggle[] = {
     "" GB_CLI_PREFIX "wiggle gather.rsf fig.png",
     "" GB_CLI_PREFIX "wiggle xcur=2 skip=2 out=fig.pdf < gather.rsf",
@@ -7726,6 +7797,14 @@ static const char *const usage_wiggle[] = {
 static const gb_input inputs_wiggle[] = {
     { "gather.rsf", "one", "int or float",
       "the cube to draw, two live axes; stdin when no file is named" },
+    { "picks=picks.rsf", "one or none", "float or double",
+      "a table of picks to draw over the section: pickphase's picks, or two columns (trace index, time)" },
+    { "events=ev.rsf", "one or none", "float or double",
+      "the events of picks=: pickphase's eventsout=, for its starts" },
+    { "picks2=pred.rsf", "one or none", "float or double",
+      "a second table of picks, drawn in another colour" },
+    { "events2=ev2.rsf", "one or none", "float or double",
+      "the events of picks2=, when not those of events=" },
 };
 static const gb_example examples_wiggle[] = {
     { "A spike gather becomes wiggles",
