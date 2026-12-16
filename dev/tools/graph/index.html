@@ -1834,6 +1834,7 @@
 <p>Draw values against the axis-1 coordinate.</p>
 <div class="language-sh highlight"><pre><span></span><code>gbgraph<span class="w"> </span>trace.rsf<span class="w"> </span>fig.png
 gbgraph<span class="w"> </span><span class="nv">title</span><span class="o">=</span><span class="s2">"amplitude"</span><span class="w"> </span><span class="nv">out</span><span class="o">=</span>fig.svg<span class="w"> </span>&lt;<span class="w"> </span>curves.rsf
+gbgraph<span class="w"> </span><span class="nv">points</span><span class="o">=</span>pol.rsf<span class="w"> </span><span class="nv">stations</span><span class="o">=</span>sta.rsf<span class="w"> </span><span class="nv">color</span><span class="o">=</span>motion<span class="w"> </span><span class="nv">event</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">out</span><span class="o">=</span>map.png
 </code></pre></div>
 <p>The axis-1 coordinate runs across and the value up, one curve per
 trace of a 2-D cube (a 1-D file is one curve). The picture file
@@ -1844,7 +1845,10 @@ an rsf binary, and the picture is the one file written. Axis
 labels come from the header. Length-1 axes are dropped; a cube
 with more than two live axes is refused (window it down first).
 Needs a python3 with numpy and matplotlib on PATH; no tool ever
-opens a window.</p>
+opens a window. points= draws points at their x and y, coloured by a
+value with its scale; with no cube named, the points alone, on equal
+axes, and stdin is not read: a map of stations, firstmotion's polout=
+coloured by motion, say.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1858,9 +1862,21 @@ opens a window.</p>
 <tbody>
 <tr>
 <td><code>trace.rsf</code></td>
-<td>one</td>
+<td>one or none</td>
 <td>int or float</td>
-<td>the curve or curves to draw; stdin when no file is named</td>
+<td>the curve or curves to draw; stdin when no file is named, unless points= is given</td>
+</tr>
+<tr>
+<td><code>points=pts.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>a table of points: x, y and a value, or a table naming stations by index (firstmotion's polout=)</td>
+</tr>
+<tr>
+<td><code>stations=sta.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the station table whose first two columns are x and y, for points= by station</td>
 </tr>
 </tbody>
 </table>
@@ -1905,6 +1921,36 @@ opens a window.</p>
 <td>150</td>
 <td>raster resolution for .png</td>
 </tr>
+<tr>
+<td><code>points=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>a table of points: with no column names, x, y and a value to colour by (or x and y alone); with names (a _columns key), x and y from stations= by its station column, or from its own x and y columns, and the value from the column color= names</td>
+</tr>
+<tr>
+<td><code>stations=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>the station table whose first two columns are x and y (ttfield's stations=), for a points= table that names stations by index</td>
+</tr>
+<tr>
+<td><code>color=</code></td>
+<td>string</td>
+<td><code>-</code></td>
+<td>the column of points= whose values colour the points, with a colour scale; for firstmotion's polout=, motion or ratio</td>
+</tr>
+<tr>
+<td><code>event=</code></td>
+<td>int</td>
+<td><code>-</code></td>
+<td>the event whose rows of points= are drawn, for a table with an event column that holds several</td>
+</tr>
+<tr>
+<td><code>cmap=</code></td>
+<td>string</td>
+<td>coolwarm</td>
+<td>the matplotlib colour map of points=; a value of both signs is scaled symmetric about zero</td>
+</tr>
 </tbody>
 </table>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -1935,7 +1981,7 @@ opens a window.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

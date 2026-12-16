@@ -1845,6 +1845,7 @@
 <p>Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations.</p>
 <div class="language-sh highlight"><pre><span></span><code>gbstalta<span class="w"> </span><span class="o">[</span><span class="nv">sta</span><span class="o">=</span><span class="m">0</span>.5<span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">lta</span><span class="o">=</span><span class="m">10</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">on</span><span class="o">=</span><span class="m">4</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">off</span><span class="o">=</span><span class="m">1</span>.5<span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">coin</span><span class="o">=</span><span class="m">4</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">win</span><span class="o">=</span><span class="m">2</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">trigout</span><span class="o">=</span>trig.rsf<span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">ratioout</span><span class="o">=</span>ratio.rsf<span class="o">]</span><span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>events.rsf
 gbstalta<span class="w"> </span><span class="nv">sta</span><span class="o">=</span><span class="m">0</span>.2<span class="w"> </span><span class="nv">lta</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="nv">coin</span><span class="o">=</span><span class="m">6</span><span class="w"> </span><span class="nv">win</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">trigout</span><span class="o">=</span>trig.rsf<span class="w"> </span>&lt;<span class="w"> </span>band.rsf<span class="w"> </span>&gt;<span class="w"> </span>events.rsf
+gbstalta<span class="w"> </span><span class="nv">sta</span><span class="o">=</span><span class="m">0</span>.05<span class="w"> </span><span class="nv">lta</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">coin</span><span class="o">=</span><span class="m">40</span><span class="w"> </span><span class="nv">win</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">sigmas</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="nv">trigout</span><span class="o">=</span>trig.rsf<span class="w"> </span>band.rsf<span class="w"> </span>events.rsf
 </code></pre></div>
 <p>The first step of the classic picker
 (docs/specs/phase-picking-v1.md): it finds the events that
@@ -1886,6 +1887,8 @@ an event belongs to no other event, so an S wave that begins within
 it declares no second one; one that begins after it does, inside the
 window too, until an association step tells them apart, and the
 window before then ends on the sample before the later event begins.
+sigmas= raises coin= above what chance gives within win= (see
+sigmas= below); the tables then carry the coin= used as stalta_coin=.
 The output is the events, double whatever the input, n1 = 3 (the
 start of the window and its end, in the unit of axis 1 on that
 axis, and the stations in it), n2 = events: a record a day long at
@@ -1966,6 +1969,12 @@ triggers are held until the end.</p>
 <td>the stations whose triggers must begin within win= for an event; at least 1 and at most the traces. four picks at three stations are what hypoloc locates from</td>
 </tr>
 <tr>
+<td><code>sigmas=</code></td>
+<td>float</td>
+<td>off</td>
+<td>raise coin= above chance: to ceil(m + sigmas sqrt(m)) when that is larger, m the trigger starts of every trace per second they may begin in (after the first lta=) times win=, the count chance gives within win= taken as a Poisson count; positive and finite; the tables carry the coin= used as stalta_coin=</td>
+</tr>
+<tr>
 <td><code>win=</code></td>
 <td>float</td>
 <td>2</td>
@@ -2022,7 +2031,7 @@ gbstalta<span class="w"> </span><span class="nv">sta</span><span class="o">=</sp
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

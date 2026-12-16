@@ -1859,7 +1859,9 @@ once (for axis=2, the whole gather at each position above it),
 in the input's type, to sort the values of each sample; an even count takes the mean
 of the middle two, and a nan among them gives nan, as the mean
 would. min and max give nan too when any sample along the axis is
-nan, wherever it falls.</p>
+nan, wherever it falls. argmax and argmin give the coordinate along
+the axis of the largest or least value, the first of equal ones, and
+nan as max and min do.</p>
 <p>count= says which samples mean, rms, and median take. count=all,
 the default, takes every sample along the axis. count=live takes
 the live ones, a sample being live where it is not exactly zero,
@@ -1872,7 +1874,7 @@ that it needs nothing but the sample itself and the stack still
 streams; the price is that a live trace's exact zero counts as
 absent, which moves a mean but never a sum. A sample with no live
 input is written as 0. count=live is refused with sum, min, max,
-and prod, which divide by nothing.</p>
+prod, argmax and argmin, which divide by nothing.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1913,7 +1915,7 @@ and prod, which divide by nothing.</p>
 <td><code>op=</code></td>
 <td>enum</td>
 <td>mean</td>
-<td>mean, sum, rms, min, max, prod, or median</td>
+<td>mean, sum, rms, min, max, prod, median, or argmax and argmin: the coordinate along the axis (o plus the index times d) of the largest or least value, the first of equal ones</td>
 </tr>
 <tr>
 <td><code>count=</code></td>
@@ -1955,7 +1957,7 @@ and prod, which divide by nothing.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

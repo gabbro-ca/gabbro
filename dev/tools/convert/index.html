@@ -1862,7 +1862,10 @@ store carries one cube with its axes, keys, and history, chunked
 <p>Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
 92-row trace header table, or hdr=none to state the headers are
-dropped. Named binary reel fields ride the cube as segy_ keys, so
+dropped. A trace of more than 65535 samples is stated by rev 2.0's
+32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its
+writer clips at 65535, and ns= gives the length such a file cannot
+state. Named binary reel fields ride the cube as segy_ keys, so
 nothing is lost by default; the textual headers are prose,
 dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
@@ -1997,6 +2000,12 @@ miniSEED spec, docs/specs/mseed-v1.md.</p>
 <td>reading segy: the sample interval in seconds, for a file that states none</td>
 </tr>
 <tr>
+<td><code>ns=</code></td>
+<td>int</td>
+<td><code>-</code></td>
+<td>reading segy: the samples of each trace, for a file whose 16-bit counts are clipped at 65535 (rev 0 and rev 1 writers clip a longer trace's count there); a stated count other than 65535 or 0 that differs is refused. the SEG-Y header convention's Sample counts above 65535 says how to find it</td>
+</tr>
+<tr>
 <td><code>chunk=</code></td>
 <td>string</td>
 <td><code>-</code></td>
@@ -2080,7 +2089,7 @@ gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1459,6 +1459,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sample-counts-above-65535" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample counts above 65535
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refusals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2136,6 +2147,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sample-counts-above-65535" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample counts above 65535
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refusals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2214,7 +2236,7 @@
 
 
 <h1 id="seg-y-header-convention-specification-in-progress">SEG-Y header convention (specification, in progress)<a class="headerlink" href="#seg-y-header-convention-specification-in-progress" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-14 00:10 MST</p>
+<p>Updated 2026-12-15 22:23 MST</p>
 <p><strong>Status:</strong> draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 <code>gabbro.io.segy</code> / <code>gabbro.io.su</code> / <code>gbconvert</code> work
 (<code>PLAN.md</code> sect. 5.6). Byte layout and value descriptions follow the
@@ -3444,6 +3466,53 @@ fraction written only as an all-zero word (rev 1, Appendix E).</p>
   round-trips the bytes; with no text file the writer emits a fresh
   40-card header naming the tool and the cube, and <code>ntext=0</code>.</li>
 </ul>
+<h3 id="sample-counts-above-65535">Sample counts above 65535<a class="headerlink" href="#sample-counts-above-65535" title="Permanent link">&para;</a></h3>
+<p>Rev 0 and rev 1 state the samples of a trace in 16 bits, the reel
+header's <code>hns</code> and each trace header's <code>ns</code>, so a writer clips the
+count of a longer trace at 65535; rev 2 adds the 32-bit <code>xhns</code>
+(row 30), and gabbro's writer uses it, with <code>hns</code> and the <code>ns</code> rows
+at 0. The reader takes the samples of each trace from, in order:
+<code>ns=</code> when it is given, <code>xhns</code> under rev 2, <code>hns</code>, and the first
+trace's <code>ns</code> row. A count of 65535 may be clipped, so:</p>
+<ul>
+<li>an <code>ns</code> row of 65535 agrees with any length above 65535, as one of
+  0 does, since 16 bits cannot say more;</li>
+<li><code>ns=</code> (the converter's parameter) gives the length a file cannot
+  state. A stated count of 65535 or 0 agrees with it; any other count
+  that differs is the file's own statement, and the read is refused,
+  naming both. With <code>ns=</code> the file must be whole records of that
+  length, or it is refused;</li>
+<li>a count of 65535 that does not lay the file out in whole records is
+  refused with a line that says the count is the most 16 bits hold,
+  that rev 0 and rev 1 writers clip a longer trace's count there, and
+  to give <code>ns=</code>;</li>
+<li>in a file read as 65535 with no <code>ns=</code>, every <code>ns</code> row must say the
+  same, all 65535 or all 0: a file of longer traces whose size happens
+  to be whole records of 65535 puts sample bytes where the reader
+  looks for the next header, and they can read 0, which on its own
+  would be admitted.</li>
+</ul>
+<p>The length is never guessed from the size: the size of an hour of
+336 traces of 1,800,000 samples is also whole records of 147 other
+pairs of trace count and length above 65535, three of them whole
+seconds at 2 ms. It is the record's length over its interval, from
+the survey's notes or the original field files (a SEG-D file states
+it in its own headers). An <code>ns=</code> that is wrong but still divides the
+file into whole records (two traces read as one, say) cannot be
+told from the file and reads wrong, so it is the user's to get
+right.</p>
+<p>A file read with <code>ns=</code> and written back is rev 2: <code>xhns</code> holds the
+length and <code>hns</code> and the <code>ns</code> rows are 0, the way the writer states a
+count that does not fit 16 bits, so it reads back with nothing given;
+the 65535 of the original is not kept, so that round trip is not
+byte-identical.</p>
+<p>(Added 2026-12-15 22:23 MST, issue #502: a file of traces longer than 65535 samples,
+its counts clipped, was refused as "truncated, or its traces vary in
+length", with no way to give the length; a rev 2 file stating the
+length in <code>xhns</code> was refused for the 65535 its traces still carried;
+and one whose size happened to be whole records of 65535 could be
+read wrong with no word, when the bytes taken for a header's count
+read 0.)</p>
 <h3 id="refusals">Refusals<a class="headerlink" href="#refusals" title="Permanent link">&para;</a></h3>
 <p>Before any output exists, the reader refuses, by name:</p>
 <ul>
@@ -3457,7 +3526,11 @@ fraction written only as an all-zero word (rev 1, Appendix E).</p>
   not yet implemented, stated as such rather than skipped (under
   rev 0 and rev 1 those bytes are vendor content, carried, and
   refuse nothing);</li>
-<li>a truncated file: a last trace shorter than its header promises.</li>
+<li>a truncated file: a last trace shorter than its header promises;</li>
+<li>a count of 65535 that does not lay the file out in whole records,
+  an <code>ns=</code> that does not, an <code>ns=</code> against a stated count other than
+  65535 or 0, and, in a file read as 65535, <code>ns</code> rows that do not all
+  say the same (sample counts above 65535, above).</li>
 </ul>
 <p>The writer refuses value overflow on narrow formats (the table
 above), NaN and infinity under code 1, a header table whose trace
@@ -3584,7 +3657,7 @@ https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

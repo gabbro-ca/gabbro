@@ -1843,19 +1843,21 @@
 
 <h1 id="gbcorrelate">gbcorrelate<a class="headerlink" href="#gbcorrelate" title="Permanent link">&para;</a></h1>
 <p>Cross-correlate traces along axis 1 onto a lag axis.</p>
-<div class="language-sh highlight"><pre><span></span><code>gbcorrelate<span class="w"> </span>a.rsf<span class="w"> </span>b.rsf<span class="w"> </span><span class="o">[</span><span class="nv">maxlag</span><span class="o">=</span>...<span class="o">]</span><span class="w"> </span>out.rsf
+<div class="language-sh highlight"><pre><span></span><code>gbcorrelate<span class="w"> </span>a.rsf<span class="w"> </span>b.rsf<span class="w"> </span><span class="o">[</span><span class="nv">maxlag</span><span class="o">=</span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">minlag</span><span class="o">=</span>...<span class="o">]</span><span class="w"> </span>out.rsf
 gbcorrelate<span class="w"> </span>-<span class="w"> </span>wav.rsf<span class="w"> </span>&lt;<span class="w"> </span>data.rsf<span class="w"> </span>&gt;<span class="w"> </span>cc.rsf
 </code></pre></div>
 <p>c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:
 the second input is either one trace, correlated against every
-trace of the first, or the first's shape exactly, correlated
-pairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's
-interval, centred so that o1 = oa - ob - maxlag d: the axis
-carries the true time lag, origins included, and the
-autocorrelation of a file with itself peaks at lag zero. maxlag=
-is in samples and is the longer length less one unless said,
-every lag at which the two lengths overlap; one past any overlap
-is refused. The intervals must match exactly. Both inputs are
+trace of the first, or as many traces as the first with every axis
+but axis 1 the same, correlated pairwise; the two lengths along
+axis 1 may differ. Axis 1 becomes lag, from minlag= to maxlag=,
+maxlag - minlag + 1 samples at the data's interval, so that o1 =
+oa - ob + minlag d: the axis carries the true time lag, origins
+included, and the autocorrelation of a file with itself peaks at
+lag zero. maxlag= is in samples and is the longer length less one
+unless said, every lag at which the two lengths overlap, and
+minlag= is -maxlag unless said, so the lags are centred; one past
+any overlap is refused, and so is a minlag= above maxlag=. The intervals must match exactly. Both inputs are
 held whole in memory, and the output beside them. Float or double
 data; run dd first for anything else. The sums are double either
 way; two float inputs give a float output, and a double input, or
@@ -1882,7 +1884,7 @@ widened exactly.</p>
 <td><code>b.rsf</code></td>
 <td>one</td>
 <td>float or double</td>
-<td>one trace, or the first input's shape exactly; its d1 must match</td>
+<td>one trace, or as many traces as the first with every axis but axis 1 the same; its d1 must match</td>
 </tr>
 </tbody>
 </table>
@@ -1901,7 +1903,13 @@ widened exactly.</p>
 <td><code>maxlag=</code></td>
 <td>int</td>
 <td>the longer length less one</td>
-<td>largest lag in samples; the lag axis holds 2 maxlag + 1 of them</td>
+<td>largest lag in samples; the lag axis holds maxlag - minlag + 1 of them, 2 maxlag + 1 with minlag= unsaid; not negative unless minlag= is given</td>
+</tr>
+<tr>
+<td><code>minlag=</code></td>
+<td>int</td>
+<td>-maxlag</td>
+<td>smallest lag in samples, at most maxlag= and not past any overlap: minlag=0 maxlag=2m keeps the lags 0 to 2m, as a window of the second input searched along a longer first one needs</td>
 </tr>
 </tbody>
 </table>
@@ -1915,6 +1923,15 @@ gbdisfil
 </code></pre></div>
 <p>prints:</p>
 <div class="language-text highlight"><pre><span></span><code>0:             0            0            0            1            0
+</code></pre></div>
+<p><strong>A short window searched along a longer trace at lags 0 to 4 only: the delta two samples in gives its peak at lag 2</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">7</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span>&gt;<span class="w"> </span>a.rsf
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="p">|</span>
+gbcorrelate<span class="w"> </span>a.rsf<span class="w"> </span>-<span class="w"> </span><span class="nv">minlag</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">maxlag</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="p">|</span>
+gbdisfil
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0:             0            0            1            0            0
 </code></pre></div>
 <p><strong>A lag past any overlap is refused</strong></p>
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>&gt;<span class="w"> </span>a.rsf
@@ -1942,7 +1959,7 @@ gbcorrelate<span class="w"> </span>a.rsf<span class="w"> </span>-<span class="w"
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1845,7 +1845,8 @@ too many to see. The picture file is the product, named by out=
 and are ignored here: they place an rsf binary, and the picture is
 the one file written. Length-1 axes are dropped; a cube with more than
 two live axes is refused (window it down first). Needs a python3
-with numpy and matplotlib on PATH; no tool ever opens a window.</p>
+with numpy and matplotlib on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over
+the section, the second in another colour.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1862,6 +1863,30 @@ with numpy and matplotlib on PATH; no tool ever opens a window.</p>
 <td>one</td>
 <td>int or float</td>
 <td>the cube to draw, two live axes; stdin when no file is named</td>
+</tr>
+<tr>
+<td><code>picks=picks.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>a table of picks to draw over the section: pickphase's picks, or two columns (trace index, time)</td>
+</tr>
+<tr>
+<td><code>events=ev.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the events of picks=: pickphase's eventsout=, for its starts</td>
+</tr>
+<tr>
+<td><code>picks2=pred.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>a second table of picks, drawn in another colour</td>
+</tr>
+<tr>
+<td><code>events2=ev2.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>the events of picks2=, when not those of events=</td>
 </tr>
 </tbody>
 </table>
@@ -1930,6 +1955,30 @@ with numpy and matplotlib on PATH; no tool ever opens a window.</p>
 <td>150</td>
 <td>raster resolution for .png</td>
 </tr>
+<tr>
+<td><code>picks=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>a table of picks drawn over the section, a P (phase 0) as a red bar across its trace and another phase as a circle: its station (or trace) and time columns by name (pickphase's picks), or two columns, the trace's index on axis 2 and the time on axis 1; a pick off the section is refused, its row named</td>
+</tr>
+<tr>
+<td><code>events=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>the events of a picks= table whose times are after each event's start (an event column): pickphase's eventsout=, its start column read</td>
+</tr>
+<tr>
+<td><code>picks2=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>a second table of picks, in blue, read as picks= is: the times a location predicts beside the picks, say</td>
+</tr>
+<tr>
+<td><code>events2=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>the events of picks2=, when they are not those of events=</td>
+</tr>
 </tbody>
 </table>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -1960,7 +2009,7 @@ with numpy and matplotlib on PATH; no tool ever opens a window.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -6660,7 +6660,7 @@ nonconforming words are corrected instead of preserved.</p>
 
 
 <h4 id="gabbro.io.segy.SegyFile" class="doc doc-heading">
-              <code class="highlight language-python"><span class="n">SegyFile</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">endian</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+              <code class="highlight language-python"><span class="n">SegyFile</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">endian</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ns</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#gabbro.io.segy.SegyFile" class="headerlink" title="Permanent link">&para;</a></h4>
 
@@ -6738,14 +6738,16 @@ xtext_bytes hold the raw prose records; text() decodes.</p>
 
 
 <h4 id="gabbro.io.segy.open" class="doc doc-heading">
-            <code class="highlight language-python"><span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">endian</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">endian</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ns</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#gabbro.io.segy.open" class="headerlink" title="Permanent link">&para;</a></h4>
 
 
     <div class="doc doc-contents ">
 
-        <p>open a SEG-Y file; the headers parse now, samples decode lazily.</p>
+        <p>open a SEG-Y file; the headers parse now, samples decode lazily.
+ns gives the samples of each trace for a file whose 16-bit counts
+are clipped at 65535 (spec, sample counts above 65535).</p>
 
 
     </div>
@@ -9794,7 +9796,8 @@ start or several.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>the start positions: n1 at least 3 (x, y, depth [m]), one column per event</p>
+                <p>the start positions: n1 at least 3 (x, y, depth [m]), one column per event, or
+                     one column for every event, said in one line</p>
               </div>
             </td>
             <td>
@@ -18130,7 +18133,11 @@ package never needs it.</p>
 a bare numpy array, in numpy axis order; axis 1 of the RSF
 convention is the last, fast axis, drawn as time running downward
 in grey and wiggle and as the abscissa in graph. Axis labels and
-units come from the store when there is one.</p>
+units come from the store when there is one. grey and wiggle draw
+picks over the section (picks=, picks2=), and graph draws points at
+coordinates (points=), each from a table: n1 columns, one row each,
+the columns named by a <code>&lt;tool&gt;_columns</code> key when it carries one, as
+pickphase's picks and firstmotion's polout= do (issue #507).</p>
 <div class="language-text highlight"><pre><span></span><code>import gabbro, gabbro.plot as gp
 ax = gp.grey(gabbro.open('stack.rsf'), clip=0.98)
 ax.figure.savefig('stack.png')
@@ -18160,7 +18167,7 @@ ax.figure.savefig('stack.png')
 
 
 <h4 id="gabbro.plot.grey" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">grey</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip</span><span class="o">=</span><span class="mf">0.99</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s1">'gray_r'</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">grey</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip</span><span class="o">=</span><span class="mf">0.99</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s1">'gray_r'</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">picks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">picks2</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">events</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">events2</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#gabbro.plot.grey" class="headerlink" title="Permanent link">&para;</a></h4>
 
@@ -18183,7 +18190,7 @@ is positive under the default map. returns the matplotlib Axes.</p>
 
 
 <h4 id="gabbro.plot.wiggle" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">wiggle</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip</span><span class="o">=</span><span class="mf">0.99</span><span class="p">,</span> <span class="n">xcur</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">wiggle</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip</span><span class="o">=</span><span class="mf">0.99</span><span class="p">,</span> <span class="n">xcur</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">picks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">picks2</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">events</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">events2</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#gabbro.plot.wiggle" class="headerlink" title="Permanent link">&para;</a></h4>
 
@@ -18204,7 +18211,7 @@ every skip-th trace. returns the matplotlib Axes.</p>
 
 
 <h4 id="gabbro.plot.graph" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">graph</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">graph</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">points</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">stations</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">event</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s1">'coolwarm'</span><span class="p">)</span></code>
 
 <a href="#gabbro.plot.graph" class="headerlink" title="Permanent link">&para;</a></h4>
 
@@ -18212,7 +18219,9 @@ every skip-th trace. returns the matplotlib Axes.</p>
     <div class="doc doc-contents ">
 
         <p>values against the axis-1 coordinate, one curve per trace of
-a 2-D cube. returns the matplotlib Axes.</p>
+a 2-D cube; and, with points=, points at their x and y coloured by
+a value with its scale (with no cube, the points alone, on equal
+axes, as a map). returns the matplotlib Axes.</p>
 
 
     </div>
@@ -18239,7 +18248,7 @@ a 2-D cube. returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>931a04569fb7</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
