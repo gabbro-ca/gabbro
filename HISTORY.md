@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `940bd06c` (2026-12-15) site: the root of docs.gabbro.ca opens on stable, the manual of the release pip installs
+- `410d623a` (2026-12-15) version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release
 - `88d63d68` (2026-12-14) docs: the picker spec's Kilauea check names the nodes' FDSN deposits, 6F and 8M, by their DOIs, with the date DataCite gives for 8M's release (part of #74)
 - `ac7b4a39` (2026-12-14) tests: hypoloc L20 counts the events it writes on the face as held, since whether event 0 ends on it or 3e-5 m east is rounding, on it on linux (part of #489)
 - `87de1b28` (2026-12-14) Merge sf3d-das-247b into int-2026-12-14b: the SPECFEM3D survey mode records marine DAS rows (part of #247); HISTORY kept newest first
