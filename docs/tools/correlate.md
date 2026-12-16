@@ -6,20 +6,22 @@
 Cross-correlate traces along axis 1 onto a lag axis.
 
 ```sh
-gbcorrelate a.rsf b.rsf [maxlag=...] out.rsf
+gbcorrelate a.rsf b.rsf [maxlag=...] [minlag=...] out.rsf
 gbcorrelate - wav.rsf < data.rsf > cc.rsf
 ```
 
 c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:
 the second input is either one trace, correlated against every
-trace of the first, or the first's shape exactly, correlated
-pairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's
-interval, centred so that o1 = oa - ob - maxlag d: the axis
-carries the true time lag, origins included, and the
-autocorrelation of a file with itself peaks at lag zero. maxlag=
-is in samples and is the longer length less one unless said,
-every lag at which the two lengths overlap; one past any overlap
-is refused. The intervals must match exactly. Both inputs are
+trace of the first, or as many traces as the first with every axis
+but axis 1 the same, correlated pairwise; the two lengths along
+axis 1 may differ. Axis 1 becomes lag, from minlag= to maxlag=,
+maxlag - minlag + 1 samples at the data's interval, so that o1 =
+oa - ob + minlag d: the axis carries the true time lag, origins
+included, and the autocorrelation of a file with itself peaks at
+lag zero. maxlag= is in samples and is the longer length less one
+unless said, every lag at which the two lengths overlap, and
+minlag= is -maxlag unless said, so the lags are centred; one past
+any overlap is refused, and so is a minlag= above maxlag=. The intervals must match exactly. Both inputs are
 held whole in memory, and the output beside them. Float or double
 data; run dd first for anything else. The sums are double either
 way; two float inputs give a float output, and a double input, or
@@ -31,13 +33,14 @@ widened exactly.
 | input | count | format | meaning |
 |---|---|---|---|
 | `a.rsf` | one | float or double | the traces along axis 1; - names stdin |
-| `b.rsf` | one | float or double | one trace, or the first input's shape exactly; its d1 must match |
+| `b.rsf` | one | float or double | one trace, or as many traces as the first with every axis but axis 1 the same; its d1 must match |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `maxlag=` | int | the longer length less one | largest lag in samples; the lag axis holds 2 maxlag + 1 of them |
+| `maxlag=` | int | the longer length less one | largest lag in samples; the lag axis holds maxlag - minlag + 1 of them, 2 maxlag + 1 with minlag= unsaid; not negative unless minlag= is given |
+| `minlag=` | int | -maxlag | smallest lag in samples, at most maxlag= and not past any overlap: minlag=0 maxlag=2m keeps the lags 0 to 2m, as a window of the second input searched along a longer first one needs |
 
 ## Examples
 
@@ -56,6 +59,21 @@ prints:
 
 ```
 0:             0            0            0            1            0
+```
+
+**A short window searched along a longer trace at lags 0 to 4 only: the delta two samples in gives its peak at lag 2**
+
+```sh
+gbspike n1=7 d1=1 k1=3 > a.rsf
+gbspike n1=3 d1=1 k1=1 |
+gbcorrelate a.rsf - minlag=0 maxlag=4 |
+gbdisfil
+```
+
+prints:
+
+```
+0:             0            0            1            0            0
 ```
 
 **A lag past any overlap is refused**

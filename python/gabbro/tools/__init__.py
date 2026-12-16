@@ -603,6 +603,7 @@ def convolve(
 def correlate(
     *,
     maxlag=None,
+    minlag=None,
     input=None,
     output=None,
     out=None,
@@ -613,6 +614,7 @@ def correlate(
     '''Cross-correlate traces along axis 1 onto a lag axis. see docs/tools/correlate.md.'''
     return _pack('correlate', {
         'maxlag': maxlag,
+        'minlag': minlag,
         'input': input,
         'output': output,
         'out': out,
@@ -621,6 +623,7 @@ def correlate(
         'binary': binary,
     }, {
         'maxlag': 'int',
+        'minlag': 'int',
         'input': 'string',
         'output': 'string',
         'out': 'string',

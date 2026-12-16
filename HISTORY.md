@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1e90bd62` (2026-12-15) correlate: minlag= and pairs of unequal lengths along axis 1; stack: op=argmax and op=argmin, the coordinate of the largest or least value; so the likeness of #499's check runs in gabbro's tools, equal to its numpy measure (closes #506)
 - `84d5bae3` (2026-12-15) stalta: sigmas= raises coin= above the count of trigger starts chance gives within win=, ceil(m + sigmas sqrt(m)), and writes the coin= used on both tables as stalta_coin= (closes #509)
 - `88d63d68` (2026-12-14) docs: the picker spec's Kilauea check names the nodes' FDSN deposits, 6F and 8M, by their DOIs, with the date DataCite gives for 8M's release (part of #74)
 - `ac7b4a39` (2026-12-14) tests: hypoloc L20 counts the events it writes on the face as held, since whether event 0 ends on it or 3e-5 m east is rounding, on it on linux (part of #489)

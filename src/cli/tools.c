@@ -719,39 +719,51 @@ static const char *const refs_convolve[] = {
 
 static const gb_param params_correlate[] = {
     { "maxlag", "int", "the longer length less one",
-      "largest lag in samples; the lag axis holds 2 maxlag + 1 of "
-      "them", NULL, NULL },
+      "largest lag in samples; the lag axis holds maxlag - minlag + "
+      "1 of them, 2 maxlag + 1 with minlag= unsaid; not negative "
+      "unless minlag= is given", NULL, NULL },
+    { "minlag", "int", "-maxlag",
+      "smallest lag in samples, at most maxlag= and not past any "
+      "overlap: minlag=0 maxlag=2m keeps the lags 0 to 2m, as a "
+      "window of the second input searched along a longer first one "
+      "needs", NULL, NULL },
 };
 static const char desc_correlate[] =
     "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\n"
     "the second input is either one trace, correlated against every\n"
-    "trace of the first, or the first's shape exactly, correlated\n"
-    "pairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's\n"
-    "interval, centred so that o1 = oa - ob - maxlag d: the axis\n"
-    "carries the true time lag, origins included, and the\n"
-    "autocorrelation of a file with itself peaks at lag zero. maxlag=\n"
-    "is in samples and is the longer length less one unless said,\n"
-    "every lag at which the two lengths overlap; one past any overlap\n"
-    "is refused. The intervals must match exactly. Both inputs are\n"
+    "trace of the first, or as many traces as the first with every axis\n"
+    "but axis 1 the same, correlated pairwise; the two lengths along\n"
+    "axis 1 may differ. Axis 1 becomes lag, from minlag= to maxlag=,\n"
+    "maxlag - minlag + 1 samples at the data's interval, so that o1 =\n"
+    "oa - ob + minlag d: the axis carries the true time lag, origins\n"
+    "included, and the autocorrelation of a file with itself peaks at\n"
+    "lag zero. maxlag= is in samples and is the longer length less one\n"
+    "unless said, every lag at which the two lengths overlap, and\n"
+    "minlag= is -maxlag unless said, so the lags are centred; one past\n"
+    "any overlap is refused, and so is a minlag= above maxlag=. The intervals must match exactly. Both inputs are\n"
     "held whole in memory, and the output beside them. Float or double\n"
     "data; run dd first for anything else. The sums are double either\n"
     "way; two float inputs give a float output, and a double input, or\n"
     "one of each, gives a double output (native_double), the float one\n"
     "widened exactly.\n";
 static const char *const usage_correlate[] = {
-    "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
+    "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] [minlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
 };
 static const gb_input inputs_correlate[] = {
     { "a.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
     { "b.rsf", "one", "float or double",
-      "one trace, or the first input's shape exactly; its d1 must match" },
+      "one trace, or as many traces as the first with every axis but axis 1 the same; its d1 must match" },
 };
 static const gb_example examples_correlate[] = {
     { "Two deltas one sample apart correlate to a spike at lag one",
       "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=5 d1=1 k1=2 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=2 |\n" GB_CLI_PREFIX "disfil",
       "0:             0            0            0            1            0", 0,
+      NULL, NULL },
+    { "A short window searched along a longer trace at lags 0 to 4 only: the delta two samples in gives its peak at lag 2",
+      "" GB_CLI_PREFIX "spike n1=7 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 d1=1 k1=1 |\n" GB_CLI_PREFIX "correlate a.rsf - minlag=0 maxlag=4 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            0            0", 0,
       NULL, NULL },
     { "A lag past any overlap is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 d1=1 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
@@ -6784,7 +6796,10 @@ static const char *const refs_srclocate[] = {
 static const gb_param params_stack[] = {
     { "axis",  "int",  "2",    "axis to collapse", NULL, NULL },
     { "op",    "enum", "mean",
-      "mean, sum, rms, min, max, prod, or median", "mean,sum,rms,min,max,prod,median", NULL },
+      "mean, sum, rms, min, max, prod, median, or argmax and "
+      "argmin: the coordinate along the axis (o plus the index "
+      "times d) of the largest or least value, the first of equal "
+      "ones", "mean,sum,rms,min,max,prod,median,argmax,argmin", NULL },
     { "count", "enum", "all",
       "which samples mean, rms, and median take: all, or live, the "
       "samples that are not exactly zero, dividing by the fold at "
@@ -6804,7 +6819,9 @@ static const char desc_stack[] =
     "in the input's type, to sort the values of each sample; an even count takes the mean\n"
     "of the middle two, and a nan among them gives nan, as the mean\n"
     "would. min and max give nan too when any sample along the axis is\n"
-    "nan, wherever it falls.\n"
+    "nan, wherever it falls. argmax and argmin give the coordinate along\n"
+    "the axis of the largest or least value, the first of equal ones, and\n"
+    "nan as max and min do.\n"
     "\n"
     "count= says which samples mean, rms, and median take. count=all,\n"
     "the default, takes every sample along the axis. count=live takes\n"
@@ -6818,7 +6835,7 @@ static const char desc_stack[] =
     "streams; the price is that a live trace's exact zero counts as\n"
     "absent, which moves a mean but never a sum. A sample with no live\n"
     "input is written as 0. count=live is refused with sum, min, max,\n"
-    "and prod, which divide by nothing.\n";
+    "prod, argmax and argmin, which divide by nothing.\n";
 static const char *const usage_stack[] = {
     "" GB_CLI_PREFIX "stack [axis=2] [op=mean] [count=all] in.rsf out.rsf",
     "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",

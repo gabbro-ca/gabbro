@@ -23,7 +23,9 @@ once (for axis=2, the whole gather at each position above it),
 in the input's type, to sort the values of each sample; an even count takes the mean
 of the middle two, and a nan among them gives nan, as the mean
 would. min and max give nan too when any sample along the axis is
-nan, wherever it falls.
+nan, wherever it falls. argmax and argmin give the coordinate along
+the axis of the largest or least value, the first of equal ones, and
+nan as max and min do.
 
 count= says which samples mean, rms, and median take. count=all,
 the default, takes every sample along the axis. count=live takes
@@ -37,7 +39,7 @@ that it needs nothing but the sample itself and the stack still
 streams; the price is that a live trace's exact zero counts as
 absent, which moves a mean but never a sum. A sample with no live
 input is written as 0. count=live is refused with sum, min, max,
-and prod, which divide by nothing.
+prod, argmax and argmin, which divide by nothing.
 
 ## Inputs
 
@@ -50,7 +52,7 @@ and prod, which divide by nothing.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `axis=` | int | 2 | axis to collapse |
-| `op=` | enum | mean | mean, sum, rms, min, max, prod, or median |
+| `op=` | enum | mean | mean, sum, rms, min, max, prod, median, or argmax and argmin: the coordinate along the axis (o plus the index times d) of the largest or least value, the first of equal ones |
 | `count=` | enum | all | which samples mean, rms, and median take: all, or live, the samples that are not exactly zero, dividing by the fold at each sample |
 
 ## Examples
