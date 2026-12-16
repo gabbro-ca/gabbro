@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -30,4 +30,10 @@ v = {'CMakeLists.txt': grab('CMakeLists.txt', r'project\([^)]*VERSION\s+([0-9.]+
      'src/libgb/include/gb/version.h': grab('src/libgb/include/gb/version.h', r'#define GB_VERSION\s+"([^"]+)"'),
      'python/gabbro/__init__.py': grab('python/gabbro/__init__.py', r"^__version__\s*=\s*'([^']+)'")}
 print(' '.join(f'{k}={val}' for k, val in v.items()))
+## between releases the string ends in .devN, which cmake cannot take,
+## so cmake's copy is the string without it (docs/versioning.md sect.
+## 1, ruled 2026-12-15); the property held is the same.
+src = v['src/libgb/include/gb/version.h'] or ''
+if v['CMakeLists.txt'] == re.sub(r'\.dev\d+$', '', src):
+    v['CMakeLists.txt'] = src
 sys.exit(0 if len(set(v.values())) == 1 and None not in v.values() else 1)
