@@ -31,7 +31,8 @@ ignored here: they place an rsf binary, and the picture is the one
 file written. Axis labels and units come from the header. Length-1 axes
 are dropped; a cube with more than two live axes is refused
 (window it down first). Needs a python3 with numpy and matplotlib
-on PATH; no tool ever opens a window.
+on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over
+the section, the second in another colour.
 """
 
 [[input]]
@@ -39,6 +40,30 @@ name   = "stack.rsf"
 count  = "one"
 format = "int or float"
 doc    = "the cube to draw, two live axes; stdin when no file is named"
+
+[[input]]
+name   = "picks=picks.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "a table of picks to draw over the section: pickphase's picks, or two columns (trace index, time)"
+
+[[input]]
+name   = "events=ev.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the events of picks=: pickphase's eventsout=, for its starts"
+
+[[input]]
+name   = "picks2=pred.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "a second table of picks, drawn in another colour"
+
+[[input]]
+name   = "events2=ev2.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the events of picks2=, when not those of events="
 
 [[example]]
 title   = "A spike section becomes a png"
@@ -91,3 +116,27 @@ name = "dpi"
 type = "int"
 default = "150"
 doc  = "raster resolution for .png"
+
+[[param]]
+name = "picks"
+type = "string"
+file = "in"
+doc  = "a table of picks drawn over the section, a P (phase 0) as a red bar across its trace and another phase as a circle: its station (or trace) and time columns by name (pickphase's picks), or two columns, the trace's index on axis 2 and the time on axis 1; a pick off the section is refused, its row named"
+
+[[param]]
+name = "events"
+type = "string"
+file = "in"
+doc  = "the events of a picks= table whose times are after each event's start (an event column): pickphase's eventsout=, its start column read"
+
+[[param]]
+name = "picks2"
+type = "string"
+file = "in"
+doc  = "a second table of picks, in blue, read as picks= is: the times a location predicts beside the picks, say"
+
+[[param]]
+name = "events2"
+type = "string"
+file = "in"
+doc  = "the events of picks2=, when they are not those of events="

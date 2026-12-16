@@ -51,8 +51,8 @@ _gb_params() {
     filter) echo "f= a= pad=" ;;
     ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= noise= nwl= phi0= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
     gain) echo "tpow= epow= gpow=" ;;
-    graph) echo "out= title= width= height= dpi=" ;;
-    grey) echo "out= clip= cmap= title= width= height= dpi=" ;;
+    graph) echo "out= title= width= height= dpi= points= stations= color= event= cmap=" ;;
+    grey) echo "out= clip= cmap= title= width= height= dpi= picks= events= picks2= events2=" ;;
     headermath) echo "expr=" ;;
     histogram) echo "n1= min= max=" ;;
     hypoloc) echo "ttp= tts= vpvs= ground= hypo= zstarts= catalog= tol= maxiter= steptol= rwfrom= biweight= madfloor= below= maxstep= h= air= residout= boot=" ;;
@@ -107,7 +107,7 @@ _gb_params() {
     volgrid) echo "top= dem= x0= y0= dx= nx= ny= ztop= zbot= dz= rbf= sig= maskr= demsig= rawrbf= hang= log= fillout= surfout=" ;;
     vsgate) echo "ref= top= reftop= sens= floor= at= tol=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
-    wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
+    wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi= picks= events= picks2= events2=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= rows= squeeze=" ;;
     winselect) echo "keep= thresh= stat= lta= drop= keepout= rmsout= mem=" ;;
     zerocross) echo "recs= block= kernel= fold= fmin= fmax= dmin= dmax= pad= ncross= nbranch= smin= vmin= v0min= slopemax= kmin= kmax= t0mute= t0half= curvesout= maskout= pairout= gvelout=" ;;

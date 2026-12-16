@@ -44,7 +44,9 @@ SVG_SALT    = 'gb-plot'
 
 BOOL_PARAMS  = {'fill'}
 VALUE_PARAMS = {'out', 'clip', 'cmap', 'title', 'xcur', 'skip',
-                'width', 'height', 'dpi'}
+                'width', 'height', 'dpi', 'picks', 'picks2', 'events',
+                'events2', 'points', 'stations', 'color', 'event'}
+TABLE_PARAMS = ('picks', 'picks2', 'events', 'events2', 'points', 'stations')
 
 
 def fail(msg):
@@ -99,9 +101,24 @@ def main(argv):
             fail(f'one input cube; got {len(files)}')
 
         with tempfile.TemporaryDirectory(prefix='gb-plot-') as scratch:
-            f = _open_input(files[0] if files else None, scratch)
+            ## graph with points= and no cube draws the points alone and
+            ## reads no stdin
+            alone = tool == 'graph' and opt.get('points') and not files
+            f = None if alone else _open_input(files[0] if files else None, scratch)
 
             kw = {}
+            for k in TABLE_PARAMS:
+                if opt.get(k) is not None:
+                    if k in ('picks', 'picks2', 'events', 'events2') and tool == 'graph' \
+                            or k in ('points', 'stations') and tool != 'graph':
+                        fail(f'{k}= is not a parameter of {tool}')
+                    kw[k] = rsf.open(opt[k])
+            if opt.get('color') is not None:
+                kw['color'] = opt['color']
+            if opt.get('event') is not None:
+                kw['event'] = int(opt['event'])
+            if tool == 'graph' and opt.get('cmap') is not None:
+                kw['cmap'] = opt['cmap']
             if opt.get('title') is not None:
                 kw['title'] = opt['title']
             if tool in ('grey', 'wiggle') and opt.get('clip') is not None:
