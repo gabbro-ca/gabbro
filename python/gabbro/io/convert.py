@@ -63,7 +63,7 @@ def fail(msg):
 
 BOOL_PARAMS  = set()
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
-                'endian', 'd1', 'chunk', 'channel', 'fill'}
+                'endian', 'd1', 'ns', 'chunk', 'channel', 'fill'}
 
 
 def parse_args(argv):
@@ -128,7 +128,14 @@ def _segy_to_store(src, dst, opt, kind):
         fail(f'reading SEG-Y drops nothing quietly: name a header '
              f'table destination with hdr=table.{kind}, or hdr=none '
              f'to state that the trace headers are dropped')
-    f = segy.open(src, endian=opt.get('endian'))
+    ns = opt.get('ns')
+    if ns is not None:
+        try:
+            ns = int(ns)
+        except ValueError:
+            fail(f'ns= takes a whole number of samples a trace, not '
+                 f'{ns!r}')
+    f = segy.open(src, endian=opt.get('endian'), ns=ns)
     if f.endian_from == 'format':
         print(f'{PROG}: {src}: no byte-order constant in the reel '
               f'header; read as {"little" if f.little else "big"}-endian, '
@@ -744,6 +751,10 @@ def main(argv):
         if fn is None:
             fail(f'from={frm} to={to} is not a conversion; the pairs '
                  f'are ' + ', '.join(f'{a} to {b}' for a, b in PAIRS))
+        if opt.get('ns') is not None and frm != 'segy':
+            fail(f'ns= gives the samples of each trace of a SEG-Y file '
+                 f'whose 16-bit counts are clipped at 65535, so it is '
+                 f'read with from=segy only, not from={frm}')
 
         files = [opt.get('input')] if opt.get('input') else []
         files += pos

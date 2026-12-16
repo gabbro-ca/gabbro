@@ -25,6 +25,7 @@ that is the phase 6 exit condition in miniature.
 import contextlib
 import io
 import os
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -506,6 +507,35 @@ def main():
                   'a row other than ns and dt changed on the way')
         except segy.SegyError as exc:
             check(False, f'the windowed file does not read back: {exc}')
+
+        ## traces longer than a 16-bit count (issue #502): the binary
+        ## and trace counts at 65535 as a rev 1 writer clips them, 2
+        ## traces of 70000 IEEE floats; refused by name, read with ns=
+        reel = bytearray(400)
+        reel[16:18] = struct.pack('>H', 2000)
+        reel[20:22] = struct.pack('>H', 65535)
+        reel[24:26] = struct.pack('>H', 5)
+        body = bytearray(b'\x40' * 3200) + reel
+        for t in range(2):
+            th = bytearray(240)
+            th[114:116] = struct.pack('>H', 65535)
+            body += th + (np.arange(70000) + 1e6 * t).astype('>f4').tobytes()
+        clip = tmp / 'clipped.sgy'
+        clip.write_bytes(bytes(body))
+        refuses('a count clipped at 65535', 'so unless the file is '
+                'truncated give ns=', 'from=segy', 'to=rsf', str(clip),
+                str(tmp / 'clip.rsf'), 'hdr=none', 'pack=y')
+        ok('ns= gives the length', 'from=segy', 'to=rsf', str(clip),
+           str(tmp / 'clip.rsf'), 'hdr=none', 'ns=70000', 'pack=y')
+        g = rsf.open(tmp / 'clip.rsf')
+        check(g.rsf_shape == (70000, 2) and float(np.asarray(g)[1, 69999])
+              == 1069999.0, f'read with ns=70000: {g.rsf_shape}')
+        refuses('ns= with from=su', 'read with from=segy only',
+                'from=su', 'to=rsf', str(clip), str(tmp / 'su.rsf'),
+                'hdr=none', 'ns=70000')
+        refuses('ns= not a number', 'ns= takes a whole number',
+                'from=segy', 'to=rsf', str(clip), str(tmp / 'x.rsf'),
+                'hdr=none', 'ns=7e4')
 
     print(f'test_convert: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
