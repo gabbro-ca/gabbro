@@ -5340,8 +5340,13 @@ static const gb_param params_pickphase[] = {
 static const char desc_pickphase[] =
     "The second step of the classic picker\n"
     "(docs/specs/phase-picking-v1.md): the P onset of each trigger of\n"
-    "stalta's trigout= table, picked on the record the trigger was found\n"
-    "on, or on another band of it. The input is that record, float or\n"
+    "stalta's trigout= table, picked on the record the triggers were found\n"
+    "on. The spec's chain finds them on a band and picks the record\n"
+    "high-passed a decade below its low corner (sect. 1, issue #500): on\n"
+    "bandpass's zero-phase band an arrival is spread ahead of its onset\n"
+    "and the AIC picks early, the more the stronger the arrival, and on\n"
+    "the record as recorded noise below the band can draw the AIC from a\n"
+    "weak onset. The input is that record, float or\n"
     "double, time in seconds on axis 1 (a unit1 other than s is refused,\n"
     "named) and one trace per station on axis 2, nothing beyond. Where\n"
     "both say, trig= is held to the record: a record_epoch1 that names\n"
@@ -5383,7 +5388,7 @@ static const char desc_pickphase[] =
     "and so is a run that writes no event. One trace is held at a time.\n";
 static const char *const usage_pickphase[] = {
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf [method=aic] [before=1] [after=0.5] [unc=0.05] [eventsout=ev.rsf] in.rsf picks.rsf",
-    "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf band.rsf picks.rsf",
+    "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf hp.rsf picks.rsf",
 };
 static const gb_input inputs_pickphase[] = {
     { "in.rsf", "one", "float or double",
@@ -6988,7 +6993,9 @@ static const char desc_stalta[] =
     "order of the stations of ttfield's stations= table, so that a\n"
     "trace's index is the station index of the picks hypoloc reads; an\n"
     "axis beyond 2 with more than one index is refused. Run bandpass\n"
-    "first: the trigger sees whatever band it is given. On each trace\n"
+    "first: the trigger sees whatever band it is given. pickphase then\n"
+    "picks the record high-passed below that band, not the band itself\n"
+    "(docs/specs/phase-picking-v1.md sect. 1). On each trace\n"
     "the characteristic function is the square of the samples, and the\n"
     "short-term and long-term averages are recursive (Allen 1978;\n"
     "Withers et al. 1998): each sample moves the short one by its\n"
