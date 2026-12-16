@@ -96,7 +96,7 @@ _gb_params() {
     spray) echo "axis= n= d= o= label= unit=" ;;
     srclocate) echo "recs= dx= dy= margin= vmin= vmax= nv= amin= smin= nsub= seed= sign= refx= refy= vout= bestout=" ;;
     stack) echo "axis= op= count=" ;;
-    stalta) echo "sta= lta= on= off= coin= win= trigout= ratioout=" ;;
+    stalta) echo "sta= lta= on= off= coin= sigmas= win= trigout= ratioout=" ;;
     stretch) echo "rule= power= n1= inv=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;

@@ -19521,6 +19521,78 @@ def test_stalta(build, work):
           p.returncode == 0 and p.stderr.startswith('stalta: 2 traces, '), p.stderr)
 
 
+def test_stalta_sigmas(build, work):
+    '''T12 (issue #509): sigmas= raises coin= above what chance gives
+    within win=, by sect. 3 item 3 of the picker spec'''
+    rng  = np.random.default_rng(20261215)
+    d1   = 0.01
+    n1   = 12000
+    ns   = 40
+    nl   = 500                                          # [samples] lta=5
+    base = ['sta=0.2', 'lta=5', 'on=4', 'off=1.5', 'win=1', 'pack=y']
+    u    = d1 * np.arange(50)
+    burst = 20.0 * np.sin(2 * np.pi * 8.0 * u) * np.exp(-u / 0.1)
+    ## each station: unit noise, bursts of its own at random times, a
+    ## quarter a second on average (so about ten trigger starts a second
+    ## over the forty), and one event on every station from 60 s
+    rec = rng.standard_normal((ns, n1))
+    for s in range(ns):
+        for t in rng.uniform(6.0, 118.0, rng.poisson(28)):
+            j = int(t / d1)
+            rec[s, j:j + 50] += burst
+        j = 6000 + s
+        rec[s, j:j + 50] += burst
+    src  = work / 'pk_t12.rsf'
+    write_input(src, rec.astype('=f4'), pk_axes(n1, d1, ns))
+    ev, tr = work / 'pk_t12_ev.rsf', work / 'pk_t12_trig.rsf'
+
+    ## the control: at coin=6 the bursts' chance coincidences are events
+    p0 = run(build, 'stalta', *base, 'coin=6', f'trigout={tr}', src, out=ev)
+    n0 = read_output(ev).reshape(-1, 3).shape[0] if p0.returncode == 0 else 0
+    check('stalta T12 [control] at coin=6 the chance coincidences of the bursts are events, and no table '
+          'carries stalta_coin=', p0.returncode == 0 and n0 > 5
+          and 'stalta_coin' not in rsf.RsfFile(ev).header and 'stalta_coin' not in rsf.RsfFile(tr).header,
+          f'{n0} {p0.stderr}')
+    ntrig = int(re.search(r'(\d+) triggers', p0.stderr).group(1)) if p0.returncode == 0 else 0
+    m     = ntrig / ((n1 - nl) * d1) * 1.0
+    want  = max(6, int(np.ceil(m + 5.0 * np.sqrt(m) - 1e-9)))
+
+    ## sigmas=5: coin= is ceil(m + 5 sqrt(m)), the event at 60 s alone
+    p = run(build, 'stalta', *base, 'coin=6', 'sigmas=5', f'trigout={tr}', src, out=ev)
+    got = read_output(ev).reshape(-1, 3) if p.returncode == 0 else np.zeros((0, 3))
+    check('stalta T12 sigmas=5 raises coin= to ceil(m + 5 sqrt(m)), m the trigger starts per second after lta= '
+          'times win=, written as stalta_coin= on both tables and said in a line',
+          p.returncode == 0 and want > 6 and int(rsf.RsfFile(ev).header['stalta_coin']) == want
+          and int(rsf.RsfFile(tr).header['stalta_coin']) == want
+          and f'stalta: coin={want} of coin=6 and sigmas=5: {ntrig} trigger starts give ' in p.stderr,
+          f'{want} {m} {p.stderr}')
+    ## its window starts at its first trigger, which may be a burst up to
+    ## win= before the onsets (sect. 3 item 3)
+    check('stalta T12 sigmas=5 leaves the event on every station at 60 s alone',
+          got.shape[0] == 1 and 59.0 - 1e-9 <= got[0, 0] <= 60.1 and got[0, 1] > 60.4 and got[0, 2] >= 35,
+          f'{got}')
+    print(f'stalta T12: {ntrig} trigger starts, m = {m:.2f} within win=1, coin= {want}; {n0} events at coin=6, '
+          f'{got.shape[0]} with sigmas=5', file=sys.stderr)
+
+    ## a coin= above the chance count is kept, and written
+    p = run(build, 'stalta', *base, f'coin={want + 5}', 'sigmas=5', src, out=ev)
+    check('stalta T12 a coin= above ceil(m + sigmas sqrt(m)) is the one used',
+          p.returncode == 0 and int(rsf.RsfFile(ev).header['stalta_coin']) == want + 5, p.stderr)
+
+    ## the refusals, one line each
+    for bad in ('sigmas=0', 'sigmas=-1', 'sigmas=nan', 'sigmas=inf'):
+        p = run(build, 'stalta', *base, 'coin=6', bad, src, out=ev)
+        check(f'stalta T12 refuses {bad} in one line, naming the spec\'s section',
+              p.returncode == 1 and p.stderr.count('\n') == 1
+              and p.stderr.startswith(f'stalta: {bad} must be positive and finite') and 'sect. 3 item 3' in p.stderr,
+              p.stderr)
+    p = run(build, 'stalta', *base, 'coin=6', 'sigmas=100', src, out=ev)
+    check('stalta T12 refuses a sigmas= that raises coin= past the traces, in one line',
+          p.returncode == 1 and p.stderr.count('\n') == 1
+          and p.stderr.startswith('stalta: sigmas=100 raises coin= to ') and 'more than the 40 traces' in p.stderr,
+          p.stderr)
+
+
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)
     d1, n1 = 0.01, 6000
@@ -19982,6 +20054,7 @@ def main():
         test_locboot(build, work)
         test_locpairs(build, work)
         test_stalta(build, work)
+        test_stalta_sigmas(build, work)
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
         test_pipeline(build, work)
