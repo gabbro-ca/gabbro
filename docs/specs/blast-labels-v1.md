@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-15 10:27 MST
+Updated 2026-12-15 20:19 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
@@ -101,14 +101,23 @@ rest out (sect. 6).
 One tool, `firstmotion` (D1):
 
 ```
+gbbandpass ... rec.rsf band.rsf
 gbstalta ... trigout=trig.rsf band.rsf events.rsf
 gbpickphase trig=trig.rsf eventsout=ev.rsf band.rsf picks.rsf
-gbfirstmotion up=1 picks=picks.rsf events=ev.rsf polout=pol.rsf \
-    band.rsf labels.rsf
+gbfirstmotion up=1 after=0.1 picks=picks.rsf events=ev.rsf \
+    polout=pol.rsf rec.rsf labels.rsf
 ```
 
-**Inputs.** The record as `pickphase` reads it (time in seconds on
-axis 1, one trace per station on axis 2), the picks (`picks=`, n1 = 5,
+**Inputs.** The record as recorded (time in seconds on axis 1, one
+trace per station on axis 2), not the band `pickphase` picked: the
+picks are made on the band and the first motions are read on the
+record the band was cut from. A zero-phase filter, as `bandpass` is,
+spreads an arrival ahead of its onset in lobes of alternating sign,
+so a first motion read on its output can be the sign of a lobe
+rather than of the arrival (S7, sect. 4). A pick made on such a band
+falls before the onset, the earlier the stronger the arrival (issue
+#500), so `after=` must reach from the pick to the onset. The picks
+(`picks=`, n1 = 5,
 `pickphase_columns=event,station,phase,time,unc`) and the events
 (`events=`, `pickphase`'s `eventsout=`, n1 = 3: the event, its start,
 its picks). A pick's time on axis 1 is its event's start plus its
@@ -207,6 +216,19 @@ unknown.
   labels as S1.
 - **S6, the refusal.** A run without `up=` is refused with the line of
   sect. 3, word for word, and so is one with `up=2`.
+- **S7, the record as recorded.** Causal arrivals whose first swing is
+  downward (a one-sided ground pulse through a 10 Hz geophone of
+  damping 0.7) under white noise, 56 traces at each of the strengths
+  10, 30, 100, 300 and 1000 (the arrival's largest magnitude over the
+  noise rms), through the chain of sect. 3 at the Lalor check's
+  parameters (`bandpass flo=20 fhi=100 nlo=4 nhi=4 pad=y`, `stalta`
+  and `pickphase` on the band). Read on the record as recorded with
+  the band's picks at `after=0.1` and `snr=5`, every pick at every
+  strength is downward. Two controls show why: the same picks read on
+  the band give most first motions at strengths 10 and 30 upward, the
+  wrong sense; and at the placeholder `after=0.05` the read on the
+  record as recorded finds no first motion at most picks at strengths
+  300 and 1000, whose band picks fall 48 to 80 ms before the onset.
 
 ## 5. Verification on records
 
@@ -292,6 +314,23 @@ recommendation, between about 23:05 and 23:40 MST.
   may go in the repository as test files: which we haven't clarified
   yet; the maintainer is asking, and until then the synthetics of sect.
   4 are the tests.
+
+**Changed 2026-12-15 20:19 MST (issue #403): the record as
+recorded.** Ruled by the maintainer at 12:51 MST from the first blast
+of the Lalor check (6 March 2013, 07:12:54.87 CST): `firstmotion`
+reads the record as recorded, with the picks `pickphase` made on the
+band, and the tool's code is unchanged. With `up=-1`, the blast read
+on the check's zero-phase band of 20 to 100 Hz gave 218 of 320 first
+motions upward (0.68), a label of not a blast; read on the record as
+recorded with the same picks, 309 of 319 (0.97), a blast. At 95 of
+the stations the band's deciding sample was a lobe ahead of the
+arrival. Hence sect. 3's Inputs and its chain, and S7, whose
+synthetic shows the flip with a known first motion. S7 also shows
+that the band's picks fall before the onset, by a median 14 ms at
+strength 10 and 74 ms at 1000 (issue #500), past the placeholder
+`after=0.05` at 300 and 1000; `after=0.1` reaches the onset at every
+strength from 10 to 1000, so D3 sets `after=` with the rest, at 0.1
+s or more.
 
 ## 8. Papers
 

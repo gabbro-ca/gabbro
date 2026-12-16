@@ -20118,6 +20118,89 @@ def test_firstmotion(build, work):
         check(f'firstmotion S6 {" ".join(args)} is taken', p.returncode == 0, p.stderr)
 
 
+def fm_geophone_arrival(n=125, d1=FM_D1, tau=0.004, f0=10.0, damp=0.7):
+    '''a causal arrival whose first swing is downward, as a geophone
+    records it: the one-sided ground pulse -(t/tau) exp(1 - t/tau)
+    through s^2 / (s^2 + 2 damp w0 s + w0^2), bilinear at 2/d1; sample 0
+    the onset, largest magnitude 1'''
+    t  = d1 * np.arange(n)
+    v  = -(t / tau) * np.exp(1.0 - t / tau)
+    w0 = 2 * np.pi * f0
+    k  = 2.0 / d1
+    a0 = k * k + 2 * damp * w0 * k + w0 * w0
+    a1 = (2 * w0 * w0 - 2 * k * k) / a0
+    a2 = (k * k - 2 * damp * w0 * k + w0 * w0) / a0
+    b  = np.array([1.0, -2.0, 1.0]) * k * k / a0
+    y  = np.zeros(n)
+    for i in range(n):
+        y[i] = b[0] * v[i] + (b[1] * v[i - 1] - a1 * y[i - 1] if i >= 1 else 0.0) \
+            + (b[2] * v[i - 2] - a2 * y[i - 2] if i >= 2 else 0.0)
+    return y / np.abs(y).max()
+
+
+def test_firstmotion_record(build, work):
+    '''S7, the record as recorded: the picks made on a zero-phase band,
+    the first motions read on the record the band was cut from (the
+    maintainer's ruling of 2026-12-15 on the Lalor check)'''
+    rng  = np.random.default_rng(2013)
+    st   = [10.0, 30.0, 100.0, 300.0, 1000.0]
+    ng   = 56
+    n1   = 30000
+    ns   = ng * len(st)
+    kon  = 15000 + 3 * (np.arange(ns) % ng)
+    wav  = fm_geophone_arrival()
+    rec  = rng.standard_normal((ns, n1))
+    for s in range(ns):
+        rec[s, kon[s]:kon[s] + wav.size] += st[s // ng] * wav
+    src  = fm_write(work, 's7', rec)
+    band, trig, evs = work / 'fm_s7_band.rsf', work / 'fm_s7_trig.rsf', work / 'fm_s7_events.rsf'
+    pk, ev = work / 'fm_s7_picks.rsf', work / 'fm_s7_ev.rsf'
+    ## the chain of sect. 3 at the lalor check's parameters
+    q = [run(build, 'bandpass', 'flo=20', 'fhi=100', 'nlo=4', 'nhi=4', 'pad=y', 'pack=y', src, out=band)]
+    q.append(run(build, 'stalta', 'sta=0.05', 'lta=10', 'on=4', 'off=1.5', 'coin=40', 'win=1', 'pack=y',
+                 f'trigout={trig}', band, out=evs))
+    q.append(run(build, 'pickphase', 'method=aic', 'before=0.3', 'after=0.15', 'pack=y', f'trig={trig}',
+                 f'eventsout={ev}', band, out=pk))
+    check('firstmotion S7 the chain runs: bandpass, stalta and pickphase on the band',
+          all(p.returncode == 0 for p in q), ' '.join(p.stderr for p in q))
+    if any(p.returncode != 0 for p in q):
+        return
+    evt  = read_output(ev).reshape(-1, 3)
+    pks  = read_output(pk).reshape(-1, 5)
+    e    = int(np.argmax(evt[:, 2]))
+    sel  = pks[(pks[:, 0] == e) & (pks[:, 2] == 0)]
+    jpk  = {int(r[1]): int(np.floor((evt[e, 1] + r[3]) / FM_D1 + 0.5)) for r in sel}
+    check('firstmotion S7 the band\'s picks name every trace in the event of the onsets',
+          sorted(jpk) == list(range(ns)), f'{len(jpk)} of {ns}')
+
+    def counts(tag, srcx, *args):
+        '''up, down and none at each strength, the picks of the onsets'''
+        p, _, pol = fm_run(build, work, tag, srcx, pk, ev, 'up=1', *args)
+        if p.returncode != 0:
+            return p.stderr
+        mo = {int(r[1]): int(r[2]) for r in pol if int(r[0]) == e}
+        return [[sum(1 for s in range(g * ng, (g + 1) * ng) if mo.get(s, 0) == m) for m in (1, -1, 0)]
+                for g in range(len(st))]
+
+    raw  = counts('s7_raw', src, 'after=0.1', 'snr=5')
+    onb  = counts('s7_band', band)
+    near = counts('s7_near', src, 'after=0.05', 'snr=5')
+    off  = [np.array([(jpk[s] - kon[s]) * FM_D1 * 1e3 for s in range(g * ng, (g + 1) * ng)])
+            for g in range(len(st))]
+    print(f'firstmotion S7: strengths {st}; band pick less onset, median ms '
+          f'{[int(np.median(o)) for o in off]}, range {[(int(o.min()), int(o.max())) for o in off]}; '
+          f'up/down/none read on the record at after=0.1 snr=5 {raw}, on the band at the defaults {onb}, '
+          f'on the record at after=0.05 snr=5 {near}', file=sys.stderr)
+    check('firstmotion S7 read on the record as recorded with the band\'s picks at after=0.1 and snr=5, every pick '
+          'at every strength from 10 to 1000 is downward', raw == [[0, ng, 0]] * len(st), f'{raw}')
+    check('firstmotion S7 [control] the same picks read on the band give most first motions at strengths 10 and 30 '
+          'upward, the wrong sense', isinstance(onb, list) and all(onb[g][0] > ng // 2 for g in (0, 1)), f'{onb}')
+    check('firstmotion S7 [control] at after=0.05 the read on the record finds no first motion at most picks at '
+          'strengths 300 and 1000, whose band picks fall 48 ms or more before the onset',
+          isinstance(near, list) and all(near[g][2] > ng // 2 and off[g].max() <= -48.0 for g in (3, 4)),
+          f'{near} {[o.max() for o in off]}')
+
+
 def test_firstmotion_rules(build, work):
     '''sect. 2 at its edges, the chain from pickphase's own tables, and
     a double record'''
@@ -20544,6 +20627,7 @@ def main():
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
         test_firstmotion(build, work)
+        test_firstmotion_record(build, work)
         test_firstmotion_rules(build, work)
         test_firstmotion_refusals(build, work)
         test_pipeline(build, work)

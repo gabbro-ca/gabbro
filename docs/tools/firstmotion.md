@@ -7,7 +7,7 @@ Blast labels for picked events by the first motion of each P pick, up or down.
 
 ```sh
 gbfirstmotion picks=picks.rsf events=ev.rsf up=1 [before=0.5] [after=0.05] [snr=3] [nmin=8] [frac=0.9] [polout=pol.rsf] in.rsf labels.rsf
-gbfirstmotion picks=picks.rsf events=ev.rsf up=-1 polout=pol.rsf band.rsf labels.rsf
+gbfirstmotion picks=picks.rsf events=ev.rsf up=-1 after=0.1 polout=pol.rsf rec.rsf labels.rsf
 ```
 
 The step after pickphase in the classic picker
@@ -17,9 +17,12 @@ counts that decided it. An explosion pushes the rock outward, so the
 first motion of its P wave is upward at every station (Stein and
 Wysession 2003); a slip gives both senses, and a collapse downward.
 
-The input is the record pickphase picked, or another band of it:
-float or double, time in seconds on axis 1 (a unit1 other than s is
-refused) and one trace per station on axis 2, nothing beyond. picks=
+The input is the record as recorded, whose band pickphase picked:
+on a zero-phase band a first motion can be a lobe spread ahead of the
+arrival, and its picks fall early, so after= must reach the onset
+(the spec's S7). It is float or double, time in seconds on axis 1 (a
+unit1 other than s is refused) and one trace per station on axis 2,
+nothing beyond. picks=
 is pickphase's output, n1 = 5 (event, station, phase, time after the
 event's start, unc), and events= its eventsout=, n1 = 3, whose row k
 is the event k of the picks; a pick's time on axis 1 is its event's
@@ -84,7 +87,7 @@ three ways to tell:
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float or double | the record pickphase picked, or another band of it: time in seconds on axis 1, one trace per station on axis 2; stdin when no file is named |
+| `in.rsf` | one | float or double | the record as recorded, whose band pickphase picked: time in seconds on axis 1, one trace per station on axis 2; stdin when no file is named |
 | `picks=picks.rsf` | one | float or double | the picks pickphase writes, n1 = 5 (event, station, phase, time after the event's start, unc), n2 = picks |
 | `events=ev.rsf` | one | float or double | the events pickphase's eventsout= writes, n1 = 3 (the event in stalta's tables, its start on axis 1, its picks), n2 = events |
 

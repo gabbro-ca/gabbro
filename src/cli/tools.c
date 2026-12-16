@@ -2609,9 +2609,12 @@ static const char desc_firstmotion[] =
     "first motion of its P wave is upward at every station (Stein and\n"
     "Wysession 2003); a slip gives both senses, and a collapse downward.\n"
     "\n"
-    "The input is the record pickphase picked, or another band of it:\n"
-    "float or double, time in seconds on axis 1 (a unit1 other than s is\n"
-    "refused) and one trace per station on axis 2, nothing beyond. picks=\n"
+    "The input is the record as recorded, whose band pickphase picked:\n"
+    "on a zero-phase band a first motion can be a lobe spread ahead of the\n"
+    "arrival, and its picks fall early, so after= must reach the onset\n"
+    "(the spec's S7). It is float or double, time in seconds on axis 1 (a\n"
+    "unit1 other than s is refused) and one trace per station on axis 2,\n"
+    "nothing beyond. picks=\n"
     "is pickphase's output, n1 = 5 (event, station, phase, time after the\n"
     "event's start, unc), and events= its eventsout=, n1 = 3, whose row k\n"
     "is the event k of the picks; a pick's time on axis 1 is its event's\n"
@@ -2673,11 +2676,11 @@ static const char desc_firstmotion[] =
     "  the stations where they should be upward, the sense is up=-1.\n";
 static const char *const usage_firstmotion[] = {
     "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=1 [before=0.5] [after=0.05] [snr=3] [nmin=8] [frac=0.9] [polout=pol.rsf] in.rsf labels.rsf",
-    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=-1 polout=pol.rsf band.rsf labels.rsf",
+    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=-1 after=0.1 polout=pol.rsf rec.rsf labels.rsf",
 };
 static const gb_input inputs_firstmotion[] = {
     { "in.rsf", "one", "float or double",
-      "the record pickphase picked, or another band of it: time in seconds on axis 1, one trace per station on axis 2; stdin when no file is named" },
+      "the record as recorded, whose band pickphase picked: time in seconds on axis 1, one trace per station on axis 2; stdin when no file is named" },
     { "picks=picks.rsf", "one", "float or double",
       "the picks pickphase writes, n1 = 5 (event, station, phase, time after the event's start, unc), n2 = picks" },
     { "events=ev.rsf", "one", "float or double",
