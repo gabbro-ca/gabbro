@@ -477,6 +477,7 @@ segy:
 	@$(PYTHON) -B tests/io/test_segy.py
 	@$(PYTHON) -B tests/io/test_su.py
 	@$(PYTHON) -B tests/io/test_mseed.py
+	@$(PYTHON) -B tests/io/test_segd.py
 	@$(PYTHON) -B tests/io/test_convert.py
 	@$(PYTHON) -B tests/io/test_zarr.py
 

@@ -1,6 +1,6 @@
 # Guide
 
-Updated 2026-12-11 12:09 MST
+Updated 2026-12-16 15:02 MST
 
 The guide explains how the pieces work and why, one topic per page,
 for a reader who has done the tutorials (`docs/tutorials/`) or does
@@ -11,7 +11,7 @@ are in `docs/specs/`, and the reference for each tool is in
 | page | what it covers |
 |---|---|
 | [looking-at-data.md](looking-at-data.md) | a picture from the shell with `gbgrey`, `gbwiggle` and `gbgraph`, what they take and what they leave out, and `gabbro.plot` for panels, overlays, a colour bar with limits we choose, and frames of a cube on one scale |
-| [formats.md](formats.md) | which formats are read and written, and with what (RSF, SEG-Y, SU, zarr, SAC), and which are not (miniSEED, HDF5, DAS, SEG-D); SEG-Y with its header table by hand and in a flow; offsets on axis 2 after a SEG-Y read; SAC from python; a reader of our own and `rsf.create` |
+| [formats.md](formats.md) | which formats are read and written, and with what (RSF, SEG-Y, SU, zarr, SAC, SEG-D), and which are not (miniSEED, HDF5, DAS); SEG-Y with its header table by hand and in a flow; offsets on axis 2 after a SEG-Y read; SAC from python; a reader of our own and `rsf.create` |
 | [data-model.md](data-model.md) | the header and the binary, element types, packed and split layouts and `GB_DATAPATH`, history lines, the provenance sidecar, `gabbro.io.rsf` |
 | [axis-ordering.md](axis-ordering.md) | axis 1 fastest, seen from the header, from C, and from numpy, and the bugs each side invites |
 | [python-cookbook.md](python-cookbook.md) | recipes for the python package: read a file, write one with its axes, a file from a numpy array, a python function as a flow task (what it receives, what reruns it, what it must not do), a C tool on an array in memory, a flow from a script or a notebook |
