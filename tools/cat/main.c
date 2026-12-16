@@ -11,6 +11,7 @@
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +28,148 @@ static const char *num(char *buf, double v)
 {
     if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
     return buf;
+}
+
+/* t in seconds, rounded to the nanosecond */
+static double nano(double t)
+{
+    return floor(t * 1e9 + 0.5) / 1e9;
+}
+
+/* along the joined axis, inputs that bind epoch<axis> must follow on:
+ * the output keeps the first's epoch and origin and counts every later
+ * sample from them, so each input must begin where the one before ends,
+ * to half a sample (docs/specs/rsf-v1.md: the time of sample j is the
+ * epoch plus o plus j d). 0, or 1 after the refusal; an input without
+ * the key, or with one not of the form, is said once and the check
+ * stops there (issue #503). */
+static int follows_on(gb_file **in, int nin, int axis)
+{
+    char        key[32], b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
+    char        b4[GB_NUM_MAX];
+    const char *ep0 = NULL, *epi = NULL;
+    long long   s0 = 0, si = 0;
+    long        n0 = 0, ni = 0;
+    double      end = 0.0;      /* [s] where the inputs so far end, from the first's epoch */
+    int         i;
+
+    snprintf(key, sizeof key, "epoch%d", axis);
+    for (i = 0; i < nin; i++) {
+        gb_axis ai  = gb_axis_get(in[i], axis);
+        int     na  = axis <= gb_ndim(in[i]) ? ai.n : 1;
+        int     has = gb_get_string(in[i], key, &epi) && epi != NULL;
+        double  start, gap;
+
+        if (i == 0) {
+            if (!has) {
+                for (i = 1; i < nin; i++)
+                    if (gb_get_string(in[i], key, &epi) && epi != NULL) {
+                        fprintf(stderr, "cat: input %d has %s and the first "
+                                "none, so whether the inputs follow on in "
+                                "time is not checked\n", i + 1, key);
+                        break;
+                    }
+                return 0;
+            }
+            if (gb_parse_epoch(epi, &s0, &n0) != 0) {
+                fprintf(stderr, "cat: the first input's %s=%s is not an "
+                        "instant of the form YYYY-MM-DDTHH:MM:SS[.f]Z, so "
+                        "whether the inputs follow on in time is not "
+                        "checked\n", key, epi);
+                return 0;
+            }
+            ep0 = epi;
+            end = nano(ai.o + na * ai.d);
+            continue;
+        }
+        if (!has) {
+            fprintf(stderr, "cat: input %d has no %s, so whether it starts "
+                    "where input %d ends is not checked\n", i + 1, key, i);
+            return 0;
+        }
+        if (gb_parse_epoch(epi, &si, &ni) != 0) {
+            fprintf(stderr, "cat: input %d's %s=%s is not an instant of the "
+                    "form YYYY-MM-DDTHH:MM:SS[.f]Z, so whether it starts "
+                    "where input %d ends is not checked\n", i + 1, key, epi,
+                    i);
+            return 0;
+        }
+        /* nanoseconds are the epoch's own resolution: the times are
+         * said to it, so 0.01 s is not 0.010000000000000009 s */
+        start = nano((double)(si - s0) + (double)(ni - n0) * 1e-9 + ai.o);
+        gap   = nano(start - end);
+        if (gap > 0.5 * ai.d || gap < -0.5 * ai.d) {
+            fprintf(stderr, "cat: input %d starts %s s %s input %d ends: "
+                    "counted from the first's %s=%s, the inputs before it "
+                    "end at %s s and it starts at %s s (its %s=%s, o%d=%s), "
+                    "so joined along axis %d every sample from it on would "
+                    "be at the wrong time; window or pad the inputs so that "
+                    "each starts where the one before ends\n", i + 1,
+                    num(b1, gap > 0 ? gap : -gap),
+                    gap > 0 ? "after" : "before", i, key, ep0, num(b2, end),
+                    num(b3, start), key, epi, axis, num(b4, ai.o), axis);
+            return 1;
+        }
+        end = nano(start + na * ai.d);
+    }
+    return 0;
+}
+
+/* keys that name what the traces of a record are, or of the record a
+ * table was made from: inputs that bind one must bind the same value,
+ * since the output keeps the first's (issue #503). mseed_ids names the
+ * traces of axis 2, so it is held only on a join along another axis;
+ * the record_ keys of a table are held on any join. 0, or 1 after the
+ * refusal; a key some inputs lack is said once. */
+static int same_names(gb_file **in, int nin, int axis)
+{
+    static const char *keys[] = { "mseed_ids", "record_mseed_ids",
+                                  "record_epoch1" };
+    char        i0[256], ii[256];
+    const char *v0, *vi;
+    int         k, i, at;
+
+    for (k = 0; k < (int)(sizeof keys / sizeof keys[0]); k++) {
+        int said = 0;
+
+        if (k == 0 && axis == 2) continue;
+        if (!gb_get_string(in[0], keys[k], &v0)) v0 = NULL;
+        for (i = 1; i < nin; i++) {
+            if (!gb_get_string(in[i], keys[k], &vi)) vi = NULL;
+            if ((v0 == NULL) != (vi == NULL)) {
+                if (!said)
+                    fprintf(stderr, "cat: input %d %s %s and the first %s, "
+                            "so whether they name the same %s is not "
+                            "checked\n", i + 1, vi ? "has" : "has no",
+                            keys[k], v0 ? "has" : "none",
+                            k == 2 ? "record" : "traces");
+                said = 1;
+                continue;
+            }
+            if (v0 == NULL) continue;
+            if (k == 2) {
+                if (!gb_same_epoch(v0, vi)) {
+                    fprintf(stderr, "cat: input %d has record_epoch1=%s and "
+                            "the first %s, so its times are counted from "
+                            "another instant and joined they would be "
+                            "wrong\n", i + 1, vi, v0);
+                    return 1;
+                }
+                continue;
+            }
+            at = gb_ids_differ(v0, vi, i0, ii, sizeof i0);
+            if (at >= 0) {
+                fprintf(stderr, "cat: input %d names trace %d %s in its %s "
+                        "and the first names it %s, so joined the output, "
+                        "which keeps the first's, would give its samples "
+                        "the wrong names; put the traces of every input in "
+                        "one order first\n", i + 1, at, ii[0] ? ii : "none",
+                        keys[k], i0[0] ? i0 : "none");
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 int gb_tool_cat(int argc, char **argv)
@@ -136,8 +279,12 @@ int gb_tool_cat(int argc, char **argv)
             }
             if (na != n[ax]) {
                 fprintf(stderr,
-                        "cat: input %d has n%d=%d, the first has %d\n",
-                        i + 1, ax, na, n[ax]);
+                        "cat: input %d has n%d=%d, the first has %d; every "
+                        "axis but the joined one must agree, so a trace one "
+                        "input lacks goes in as a trace of zeros (window "
+                        "either side of its place, a zero trace from math, "
+                        "cat along axis %d), as cat's manual says\n",
+                        i + 1, ax, na, n[ax], ax);
                 rc = 1;
                 goto done;
             }
@@ -176,6 +323,11 @@ int gb_tool_cat(int argc, char **argv)
                 "first has d%d=%s; the output keeps the first's\n", d_in,
                 axis, num(b1, d_val), axis,
                 num(b2, gb_axis_get(in[0], axis).d));
+
+    if (follows_on(in, nin, axis) != 0 || same_names(in, nin, axis) != 0) {
+        rc = 1;
+        goto done;
+    }
 
     out = gbcli_open_output(&a, -1, &e);
     if (out == NULL) { rc = gbcli_fail("cat", &e); goto done; }

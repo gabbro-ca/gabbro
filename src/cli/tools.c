@@ -476,7 +476,25 @@ static const char desc_cat[] =
     "so. The output is the standard output or -o; positionals are\n"
     "all inputs, and a file -i (input=) names is read first, before\n"
     "them. Each input streams block by block; nothing is held\n"
-    "whole.\n";
+    "whole.\n"
+    "\n"
+    "Joined along an axis that carries an absolute time, epoch<i> of\n"
+    "the RSF spec, each input must start where the one before ends, to\n"
+    "half a sample: the output keeps the first's epoch and o, so an\n"
+    "input that starts elsewhere would put every sample from it on at\n"
+    "the wrong time, and the join is refused before the output exists,\n"
+    "naming both times. An input without the epoch, or with one not of\n"
+    "the form, is said in one line and not checked. The keys that name\n"
+    "what the traces are must be the same in every input that binds\n"
+    "them: mseed_ids, which names the traces of axis 2, on a join along\n"
+    "any other axis, and a table's record_mseed_ids and record_epoch1\n"
+    "on any join; a difference is refused, naming the first trace where\n"
+    "the names differ, and a key one input lacks is said in one line. A\n"
+    "record that lacks a station another has joins once a trace of\n"
+    "zeros stands in its place: window the short record either side of\n"
+    "that place (n2= and f2=), make the zero trace with math (n1=, d1=,\n"
+    "o1= and result=0), cat the three along axis 2, and give the result\n"
+    "the epoch1 and mseed_ids of the full record with put.\n";
 static const char *const usage_cat[] = {
     "" GB_CLI_PREFIX "cat [axis=...] a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "cat axis=2 - b.rsf > out.rsf",

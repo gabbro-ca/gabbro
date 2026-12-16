@@ -1093,6 +1093,76 @@ def test_cat(build, work):
     check('[control] cat does not compare an axis one input lacks',
           p.returncode == 0 and p.stderr == '', f'exit {p.returncode}: {p.stderr}')
 
+    ## records joined along time (issue #503): the output keeps the
+    ## first's epoch1 and o1, so each input must start where the one
+    ## before ends, and inputs that name their traces must name them
+    ## alike. the tail of a record and the record after it: 3 traces,
+    ## 10 samples of 0.002 s from o1=1.98, then 1000 from 12:00:02.
+    def rec(path, n1, o1, epoch, ids=None, n2=3, fill=1.0):
+        keys = {'epoch1': epoch}
+        if ids:
+            keys['mseed_ids'] = ids
+        with rsf.create(path, axes=[rsf.Axis(n1, 0.002, o1, 'Time', 's'),
+                                    rsf.Axis(n2, 1.0, 0.0, None, None)],
+                        data_format='native_float', keys=keys) as w:
+            w.array[:] = fill
+    ids = 'XX.S1..DPZ,XX.S2..DPZ,XX.S3..DPZ'
+    swap = 'XX.S2..DPZ,XX.S1..DPZ,XX.S3..DPZ'
+    rec(work / 'cat_tail.rsf', 10, 1.98, '2013-03-06T12:00:00.000Z', ids)
+    for name, epoch, rids, n2, want, needle in [
+        ('the record after it, contiguous', '2013-03-06T12:00:02.000Z', ids,
+         3, 0, ''),
+        ('half a sample late, within the rounding', '2013-03-06T12:00:02.001Z',
+         ids, 3, 0, ''),
+        ('3 s late', '2013-03-06T12:00:05.000Z', ids, 3, 1,
+         'input 2 starts 3 s after input 1 ends'),
+        ('0.01 s early', '2013-03-06T12:00:01.990Z', ids, 3, 1,
+         'input 2 starts 0.01 s before input 1 ends'),
+        ('its stations in another order', '2013-03-06T12:00:02.000Z', swap,
+         3, 1, 'names trace 0 XX.S2..DPZ in its mseed_ids and the first '
+         'names it XX.S1..DPZ'),
+        ('without mseed_ids, said', '2013-03-06T12:00:02.000Z', None, 3, 0,
+         'input 2 has no mseed_ids'),
+        ('one station short', '2013-03-06T12:00:02.000Z', None, 2, 1,
+         'a trace one input lacks goes in as a trace of zeros'),
+    ]:
+        rec(work / 'cat_next.rsf', 1000, 0.0, epoch, rids, n2=n2, fill=2.0)
+        out = work / 'cat_join.rsf'
+        if out.exists():
+            out.unlink()
+        p = run(build, 'cat', 'axis=1', work / 'cat_tail.rsf',
+                work / 'cat_next.rsf', '-o', out)
+        if want == 0:
+            f = rsf.RsfFile(out) if p.returncode == 0 else None
+            ok = f is not None and f.axes[0].n == 1010 and \
+                f.axes[0].o == 1.98 and \
+                f.header.get('epoch1') == '2013-03-06T12:00:00.000Z' and \
+                needle in p.stderr and (needle or p.stderr == '')
+        else:
+            ok = p.returncode != 0 and len(p.stderr.splitlines()) == 1 \
+                and needle in p.stderr and not out.exists()
+        check(f'cat axis=1 of a tail and {name}: '
+              f'{"joined" if want == 0 else "refused, before the output"}',
+              ok, f'exit {p.returncode}: {p.stderr}')
+    ## a table's rows count from its record_epoch1: tables of two
+    ## records are not one table
+    for name, ep, want in [('[control] of one record', '2013-03-06T12:00:00Z', 0),
+                           ('of two records', '2013-03-06T13:00:00Z', 1)]:
+        for k, e in (('a', '2013-03-06T12:00:00.000Z'), ('b', ep)):
+            with rsf.create(work / f'cat_tab{k}.rsf',
+                            axes=[rsf.Axis(3, 1.0, 0.0, None, None),
+                                  rsf.Axis(2, 1.0, 0.0, None, None)],
+                            data_format='native_float',
+                            keys={'record_epoch1': e}) as w:
+                w.array[:] = 1.0
+        p = run(build, 'cat', 'axis=2', work / 'cat_taba.rsf',
+                work / 'cat_tabb.rsf', '-o', work / 'cat_tab.rsf')
+        check(f'cat axis=2 of tables {name}: '
+              f'{"joined" if want == 0 else "refused"}',
+              (p.returncode == 0) == (want == 0) and
+              (want == 0 or 'record_epoch1=2013-03-06T13:00:00Z' in p.stderr),
+              f'exit {p.returncode}: {p.stderr}')
+
 
 ## ---- transp --------------------------------------------------------
 
