@@ -47,6 +47,7 @@ TRACE_HDR  = 240
 ENDIAN_TAG = 16909060           # hex 01020304, reel bytes 3297-3300
 ENDIAN_REV = 67305985           # hex 04030201: the file is byte-reversed
 ENDIAN_PAIR = (33620995, 50594050)   # pair-swapped forms; refused
+NS_CLIP    = 65535              # the most a 16-bit sample count holds
 
 ## the trace header table of the spec, one row per defined field:
 ## (name, first byte inside the 240-byte header, 1-based, width).
@@ -414,8 +415,9 @@ class SegyFile:
     xtext_bytes hold the raw prose records; text() decodes.
     '''
 
-    def __init__(self, path, endian=None):
+    def __init__(self, path, endian=None, ns=None):
         self.path = Path(path)
+        self.ns_given = ns
         ## opened before it is measured: a folder, or a file we may
         ## not read, is refused as that and not as a short file (#395)
         with builtins.open(self.path, 'rb') as fh:
@@ -558,6 +560,7 @@ class SegyFile:
 
     def _settle_geometry(self, size):
         ns = (self.reel['xhns'] if self.rev2 else 0) or self.reel['hns']
+        where = 'the reel header'
         offset = REEL_LEN + TEXT_LEN * len(self.xtext_bytes)
         if self.rev2 and self.reel['traceoff']:
             if self.reel['traceoff'] < offset:
@@ -565,24 +568,59 @@ class SegyFile:
                                 f'{self.reel["traceoff"]} points inside '
                                 f'the reel header')
             offset = self.reel['traceoff']
-        if ns <= 0:
+        if ns <= 0 and size >= offset + TRACE_HDR:
             ## no reel sample count: the first trace header's ns row
             ## serves, per the varying-length reading of the standard.
-            if size < offset + TRACE_HDR:
-                raise SegyError(f'{self.path}: no traces and no sample '
-                                f'count')
             with builtins.open(self.path, 'rb') as fh:
                 fh.seek(offset + 115 - 1)
                 raw = fh.read(2)
             ns = int.from_bytes(raw, 'little' if self.little else 'big')
-            if ns <= 0:
-                raise SegyError(f'{self.path}: neither the reel header '
-                                f'nor the first trace states a sample '
+            where = 'the first trace header'
+        given = self.ns_given
+        if given is not None:
+            ## ns= is the length a 16-bit count cannot state: a count
+            ## of 65535 (clipped) or none agrees with it, any other
+            ## count that differs is the file's own statement and wins
+            ## no argument (spec, sample counts above 65535).
+            if isinstance(given, bool) or not isinstance(given, int) \
+                    or given <= 0:
+                raise SegyError(f'ns= takes a positive whole number of '
+                                f'samples, not {given!r}')
+            if ns > 0 and ns != given and not (ns == NS_CLIP
+                                               and given > NS_CLIP):
+                raise SegyError(
+                    f'{self.path}: {where} states {ns} samples a trace '
+                    f'and ns= gives {given}; ns= is for traces longer '
+                    f'than the 65535 a 16-bit count holds, so leave it '
+                    f'out for this file')
+            ns = given
+        if ns <= 0:
+            if size < offset + TRACE_HDR:
+                raise SegyError(f'{self.path}: no traces and no sample '
                                 f'count')
+            raise SegyError(f'{self.path}: neither the reel header '
+                            f'nor the first trace states a sample '
+                            f'count')
         self.ns = ns
         self.offset = offset
         block = TRACE_HDR + ns * self.esize
         body = size - offset
+        if body % block != 0 and given is not None:
+            raise SegyError(
+                f'{self.path}: {body} bytes of traces is not a whole '
+                f'number of {block}-byte trace records (ns={ns} samples '
+                f'of {self.esize} bytes each); the file is truncated, '
+                f'or ns= is not its length')
+        if body % block != 0 and ns == NS_CLIP:
+            raise SegyError(
+                f'{self.path}: {where} states 65535 samples a trace, '
+                f'the most its 16 bits hold, and {body} bytes of traces '
+                f'are not whole records of that ({block} bytes each); '
+                f'a rev 0 or rev 1 writer clips a longer trace\'s count '
+                f'at 65535, so unless the file is truncated give ns=, '
+                f'the samples of each trace (its length over the '
+                f'interval); "Sample counts above 65535" in the SEG-Y '
+                f'header convention says how to find it')
         if body % block != 0:
             raise SegyError(
                 f'{self.path}: {body} bytes of traces is not a whole '
@@ -614,7 +652,10 @@ class SegyFile:
             self._headers = _decode_trace_headers(
                 np.ascontiguousarray(raw), self.little)
             ns_col = self._headers[:, TRACE_NAMES['ns'] - 1]
-            varying = (ns_col != 0) & (ns_col != self.ns)
+            ## a row of 65535 is a clipped count, and agrees with any
+            ## length above it (spec, sample counts above 65535)
+            clip = NS_CLIP if self.ns > NS_CLIP else self.ns
+            varying = (ns_col != 0) & (ns_col != self.ns) & (ns_col != clip)
             if varying.any():
                 t = int(np.flatnonzero(varying)[0])
                 raise SegyError(
@@ -622,6 +663,25 @@ class SegyFile:
                     f'{int(ns_col[t])} samples where the file is laid '
                     f'out for {self.ns}; varying trace lengths cannot '
                     f'fill a hypercube')
+            ## a file laid out for 65535 that is really of longer
+            ## traces reads sample bytes where the next header's count
+            ## is; they can read 0, which alone would pass. a count of
+            ## 65535 may be clipped, so there every row must say the
+            ## same: all 65535, or all 0.
+            if self.ns == NS_CLIP and self.ns_given is None:
+                mixed = (ns_col != ns_col[0])
+                if mixed.any():
+                    t = int(np.flatnonzero(mixed)[0])
+                    raise SegyError(
+                        f'{self.path}: trace {t + 1} states '
+                        f'{int(ns_col[t])} samples and trace 1 states '
+                        f'{int(ns_col[0])}, in a file laid out for 65535, '
+                        f'the most a 16-bit count holds; a file of longer '
+                        f'traces read as 65535 takes sample bytes for '
+                        f'those headers, so give ns=, the samples of each '
+                        f'trace, if its traces are longer; "Sample counts '
+                        f'above 65535" in the SEG-Y header convention says '
+                        f'how to find it')
         return self._headers
 
     @property
@@ -645,9 +705,11 @@ class SegyFile:
                 f'{"little" if self.little else "big"}-endian>')
 
 
-def open(path, endian=None):
-    '''open a SEG-Y file; the headers parse now, samples decode lazily.'''
-    return SegyFile(path, endian=endian)
+def open(path, endian=None, ns=None):
+    '''open a SEG-Y file; the headers parse now, samples decode lazily.
+    ns gives the samples of each trace for a file whose 16-bit counts
+    are clipped at 65535 (spec, sample counts above 65535).'''
+    return SegyFile(path, endian=endian, ns=ns)
 
 
 ## ---- writing ---------------------------------------------------------

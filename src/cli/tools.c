@@ -567,6 +567,12 @@ static const gb_param params_convert[] = {
     { "d1",      "float",  NULL,
       "reading segy: the sample interval in seconds, for a file "
       "that states none", NULL, NULL },
+    { "ns",      "int",    NULL,
+      "reading segy: the samples of each trace, for a file whose "
+      "16-bit counts are clipped at 65535 (rev 0 and rev 1 writers "
+      "clip a longer trace's count there); a stated count other "
+      "than 65535 or 0 that differs is refused. the SEG-Y header "
+      "convention's Sample counts above 65535 says how to find it", NULL, NULL },
     { "chunk",   "string", NULL,
       "writing zarr: samples per chunk, a comma list in RSF axis "
       "order; unset means automatic chunking, chosen by size alone. "
@@ -599,7 +605,10 @@ static const char desc_convert[] =
     "Reading SEG-Y produces the data cube (samples on axis 1, traces\n"
     "in file order on axis 2) and demands hdr=, a destination for the\n"
     "92-row trace header table, or hdr=none to state the headers are\n"
-    "dropped. Named binary reel fields ride the cube as segy_ keys, so\n"
+    "dropped. A trace of more than 65535 samples is stated by rev 2.0's\n"
+    "32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its\n"
+    "writer clips at 65535, and ns= gives the length such a file cannot\n"
+    "state. Named binary reel fields ride the cube as segy_ keys, so\n"
     "nothing is lost by default; the textual headers are prose,\n"
     "dropped unless text= or xtext= names a dump file. Writing SEG-Y\n"
     "takes the cube, the table (hdr=, or a minimal one is built), and\n"

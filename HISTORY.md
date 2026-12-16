@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e539585b` (2026-12-16) convert: a SEG-Y file of traces longer than 65535 samples reads with ns=, rev 2's xhns reads beside traces that state 65535, and a count of 65535 that does not lay the file out, or whose traces disagree, is refused by name, never read wrong (closes #502)
 - `f2812534` (2026-12-15) grey, wiggle: picks= and picks2= draw tables of picks over a section; graph: points= draws points at coordinates coloured by a value, a station map of firstmotion's polout= among them, with no cube needed (closes #507)
 - `1e90bd62` (2026-12-15) correlate: minlag= and pairs of unequal lengths along axis 1; stack: op=argmax and op=argmin, the coordinate of the largest or least value; so the likeness of #499's check runs in gabbro's tools, equal to its numpy measure (closes #506)
 - `84d5bae3` (2026-12-15) stalta: sigmas= raises coin= above the count of trigger starts chance gives within win=, ceil(m + sigmas sqrt(m)), and writes the coin= used on both tables as stalta_coin= (closes #509)
