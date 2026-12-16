@@ -517,7 +517,7 @@ tools, 0 in a generator (the line then has no `<`), 2 in `correlate`,
 Run as `gbprobe opos=1 n=4 x=1e-3 s="a=b" < a.rsf`, `probe` wrote
 
 ```text
-# probe 0.1.0 opos:1 n:4 x:0.001 s:a:b < -
+# probe 0.2.0.dev0 opos:1 n:4 x:0.001 s:a:b < -
 ```
 
 The parameters are in the order they were typed, each `=` is a `:`,

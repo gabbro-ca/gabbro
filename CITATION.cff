@@ -2,7 +2,8 @@
 # and holder of this file are stated in REUSE.toml. the authors are the
 # paper's, in its order (lines of code added). doi is zenodo's concept
 # doi, which resolves to the newest release, so a release edits only
-# version and date-released (docs/release-checklist.md); a
+# version and date-released (docs/maintaining.md, Each release), and
+# between releases version stays the last release's; a
 # preferred-citation block is added here when the paper has a doi.
 cff-version: 1.2.0
 message: "If you use gabbro, please cite it with the metadata below."
