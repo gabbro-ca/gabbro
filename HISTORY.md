@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e539585b` (2026-12-16) convert: a SEG-Y file of traces longer than 65535 samples reads with ns=, rev 2's xhns reads beside traces that state 65535, and a count of 65535 that does not lay the file out, or whose traces disagree, is refused by name, never read wrong (closes #502)
 - `88d63d68` (2026-12-14) docs: the picker spec's Kilauea check names the nodes' FDSN deposits, 6F and 8M, by their DOIs, with the date DataCite gives for 8M's release (part of #74)
 - `ac7b4a39` (2026-12-14) tests: hypoloc L20 counts the events it writes on the face as held, since whether event 0 ends on it or 3e-5 m east is rounding, on it on linux (part of #489)
 - `87de1b28` (2026-12-14) Merge sf3d-das-247b into int-2026-12-14b: the SPECFEM3D survey mode records marine DAS rows (part of #247); HISTORY kept newest first
