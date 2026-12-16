@@ -131,6 +131,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a0f093be` (2026-12-16) Merge hypoloc-start-505 into int-2026-12-16: hypoloc: a hypo= of one column is every event's start (closes #505); HISTORY kept newest first
+- `9624b0cb` (2026-12-16) Merge cat-epoch-503 into int-2026-12-16: cat: a join along time is refused when an input does not start where the one before ends, or names its traces otherwise (closes #503); HISTORY kept newest first
+- `54eb068b` (2026-12-16) Merge segy-ns-502 into int-2026-12-16: convert: SEG-Y traces longer than 65535 samples read with ns=, and a clipped count is refused by name, never read wrong (closes #502); HISTORY kept newest first
+- `da7fe2ab` (2026-12-16) Merge plot-overlays-507 into int-2026-12-16: grey, wiggle: picks= over a section; graph: points= at coordinates, a first-motion map among them (closes #507); HISTORY kept newest first
+- `bd2096bb` (2026-12-16) Merge correlate-lags-506 into int-2026-12-16: correlate: minlag= and pairs of unequal lengths; stack: op=argmax and op=argmin; the likeness of #499's check in gabbro's tools (closes #506); HISTORY kept newest first
+- `3a8e2424` (2026-12-16) Merge stalta-sigmas-509 into int-2026-12-16: stalta: sigmas= raises coin= above the count chance gives within win=, and the tables carry the coin= used (closes #509); HISTORY kept newest first
 - `cb433171` (2026-12-16) hypoloc: a hypo= of one column is every event's start, said in one line, the outputs the same bytes as from that many equal columns (closes #505)
 - `b555f5c4` (2026-12-16) cat: a join along an axis that carries epoch<i> is refused when an input does not start where the one before ends, and one of inputs whose mseed_ids, or a table's record_mseed_ids or record_epoch1, differ, each naming the times or the trace (closes #503)
 - `e539585b` (2026-12-16) convert: a SEG-Y file of traces longer than 65535 samples reads with ns=, rev 2's xhns reads beside traces that state 65535, and a count of 65535 that does not lay the file out, or whose traces disagree, is refused by name, never read wrong (closes #502)
