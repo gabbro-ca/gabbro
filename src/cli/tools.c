@@ -3116,8 +3116,9 @@ static const gb_param params_hypoloc[] = {
     { "hypo",     "string", NULL,
       "the start positions: float or double, a table that does not "
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
-      "column per event, each on the grid of ttp= or above it and "
-      "over a column with ground; must be given", NULL, "in" },
+      "column per event, or one column for every event, said in one "
+      "line; each on the grid of ttp= or above it and over a column "
+      "with ground; must be given", NULL, "in" },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "

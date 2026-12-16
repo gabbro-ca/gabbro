@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cb433171` (2026-12-16) hypoloc: a hypo= of one column is every event's start, said in one line, the outputs the same bytes as from that many equal columns (closes #505)
 - `b555f5c4` (2026-12-16) cat: a join along an axis that carries epoch<i> is refused when an input does not start where the one before ends, and one of inputs whose mseed_ids, or a table's record_mseed_ids or record_epoch1, differ, each naming the times or the trace (closes #503)
 - `e539585b` (2026-12-16) convert: a SEG-Y file of traces longer than 65535 samples reads with ns=, rev 2's xhns reads beside traces that state 65535, and a count of 65535 that does not lay the file out, or whose traces disagree, is refused by name, never read wrong (closes #502)
 - `f2812534` (2026-12-15) grey, wiggle: picks= and picks2= draw tables of picks over a section; graph: points= draws points at coordinates coloured by a value, a station map of firstmotion's polout= among them, with no cube needed (closes #507)

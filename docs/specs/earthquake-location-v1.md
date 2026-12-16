@@ -1,6 +1,15 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-14 15:29 MST
+Updated 2026-12-15 22:30 MST
+
+**Changed 2026-12-15 22:30 MST (issue #505): `hypoloc` takes a `hypo=` of one
+column as every event's start.** A flow knows how many events
+`stalta` found only once it has run, so it could not make a start
+table of the right size with a tool, and wrote one in python; one
+column for every event the picks name is now taken, and one line on
+stderr says so. A table of any other count that is not the events'
+is refused as before. Every output is the same to the byte as from
+that many equal columns (L26).
 
 **Changed 2026-12-14 15:29 MST (issue #489): `hypoloc` counts the
 events held on the face of a column with no ground, as `ddreloc`
@@ -834,7 +843,8 @@ start.
 station, phase 0 P or 1 S, travel time in s after the event's
 catalogue origin time, uncertainty in s). `ttp=`, `ground=` (the
 cube, for its surface) and `hypo=` (n1 at least 3: x, y, depth of
-each event's start) must be given; `tts=` or `vpvs=`; `zstarts=`
+each event's start, one column per event, or one column that is
+every event's start, said in one line, #505) must be given; `tts=` or `vpvs=`; `zstarts=`
 (none), `catalog=` (y), `tol=` (0.002 s), `maxiter=` (20),
 `steptol=` (5 m), `rwfrom=` (3), `biweight=` (4.685), `madfloor=`
 (0.1), `below=` (25 m), `maxstep=` (500 m), `h=` (50 m), `air=`

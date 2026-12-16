@@ -13862,6 +13862,26 @@ def test_hypoloc(build, work):
               f'{h[:, [2, 11, 12]]}')
         check('hypoloc L4 the kept start is an index of the three', bool(np.isin(h[:, 10], (0, 1, 2)).all()), f'{h[:, 10]}')
 
+    ## L26: one start serves every event (#505): a hypo= of one column
+    ## locates the three events as three equal columns do, to the byte,
+    ## and says so in one line; two columns for three events are refused
+    ## as before
+    one, three = eq_table(work, 'one', start[:1]), eq_table(work, 'three', np.repeat(start[:1], 3, axis=0))
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={one}', picks,
+            out=work / 'eq_loc1.rsf')
+    q = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={three}', picks,
+            out=work / 'eq_loc3.rsf')
+    check('hypoloc L26 one start serves the three events, the same bytes as three equal columns, said in one line',
+          p.returncode == 0 and q.returncode == 0
+          and read_output(work / 'eq_loc1.rsf').tobytes() == read_output(work / 'eq_loc3.rsf').tobytes()
+          and 'hypo= holds one start, taken for each of the 3 events the picks name' in p.stderr
+          and 'hypo= holds one start' not in q.stderr, p.stderr + q.stderr)
+    two = eq_table(work, 'two', start[:2])
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={two}', picks,
+            out=work / 'eq_x.rsf')
+    check('hypoloc L26 two starts for three events are refused as before',
+          p.returncode != 0 and 'the picks name event 2, beyond the 2 of hypo=' in p.stderr, p.stderr)
+
     ## L6: refusals
     p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
     check('hypoloc L6 refuses S picks without tts= or vpvs=',
