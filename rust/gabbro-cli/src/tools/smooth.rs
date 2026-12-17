@@ -6,11 +6,11 @@
 
 use std::num::NonZeroUsize;
 
-use clap::ArgMatches;
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
 
 use crate::cli;
+use crate::tools::ToolArgs;
 
 /// Triangle smoothing along any set of axes
 #[derive(clap::Parser)]
@@ -37,17 +37,22 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-pub fn step(m: &ArgMatches) -> Result<Step> {
-    let a: Args = cli::parse(m)?;
-    let rect = cli::by_axis("rect", &a.rect)?;
-    let repeat = a.repeat.unwrap_or(NonZeroUsize::MIN);
-    Ok(steps::smooth_step(rect, repeat))
-}
-
 /// Along axis 1 alone the traces stream through a block at a time; along
 /// a slower axis the whole input is held in memory, and a working copy.
 /// The output keeps the input's type.
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let a: Args = cli::parse(m)?;
-    cli::run_step("smooth", m, &a.common, a.mem, step(m)?)
+impl ToolArgs for Args {
+    const NAME: &'static str = "smooth";
+
+    fn common(&self) -> &cli::Common {
+        &self.common
+    }
+
+    fn mem(&self) -> Option<f64> {
+        self.mem
+    }
+
+    fn step(&self) -> Result<Step> {
+        let rect = cli::by_axis("rect", &self.rect)?;
+        Ok(steps::smooth_step(rect, self.repeat.unwrap_or(NonZeroUsize::MIN)))
+    }
 }

@@ -12,6 +12,7 @@ use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
 
 use crate::cli;
+use crate::tools::ToolArgs;
 
 /// The most output held at once, whatever the budget allows.
 const CHUNK_MAX: usize = 64 << 20;
@@ -51,66 +52,76 @@ fn mem_budget(mem: Option<f64>) -> Result<u64> {
     Ok(gabbro_core::mem::default_budget())
 }
 
-/// The step for a chain: the whole cube in memory (gb transp itself
-/// streams a file through within --mem instead).
-pub fn step(m: &ArgMatches) -> Result<Step> {
-    let a: Args = cli::parse(m)?;
-    Ok(steps::transp_step(a.plane.unwrap_or_default()))
-}
+/// The step for a chain is the whole cube in memory; gb transp itself
+/// streams a file through within --mem instead.
+impl ToolArgs for Args {
+    const NAME: &'static str = "transp";
 
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let a: Args = cli::parse(m)?;
-    let plane = a.plane.unwrap_or_default();
-    let budget = mem_budget(a.mem)?;
-
-    let (inputs, output) = a.common.files(1)?;
-    let mut inp = Reader::open(inputs[0].as_deref())?;
-    for note in inp.notes() {
-        eprintln!("transp: {note}");
-    }
-    let (meta, dtype) = (inp.meta(), inp.dtype());
-    // an axis named past the input's last is a unit one
-    let mut shape = meta.counts();
-    shape.resize(shape.len().max(plane.hi()), 1);
-    let esize = dtype.size();
-    if shape.iter().product::<usize>() == 0 {
-        bail!("the input holds nothing to move");
+    fn common(&self) -> &cli::Common {
+        &self.common
     }
 
-    // an RSF file of native samples is mapped and read out of order;
-    // anything else (a pipe, a store, an arrow stream, xdr) is read in
-    // order, one outer slab (every axis up to b) at a time, which must fit
-    // the budget
-    let mapped = matches!(&inp, Reader::Rsf(i) if i.mapped().is_some());
-    let plan = Plan::new(&shape, plane);
-    let slab = (plan.run * plan.na * plan.mid * plan.nb) as u128 * esize as u128;
-    if !mapped && slab > budget as u128 {
-        bail!("the input does not fit mem= and is read in order; name a file (an RSF file of native samples is mapped and read out of order)");
+    fn mem(&self) -> Option<f64> {
+        self.mem
     }
-    // the output piece: within the budget (less the slab), capped
-    let room = if mapped { budget as u128 } else { budget as u128 - slab };
-    let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
-    let mut out_meta = transp_meta(&meta, plane);
-    out_meta.history.push(cli::stamp("transp", m, &inputs));
-    let mut out = a.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
-    if let Some(note) = out.note() {
-        eprintln!("transp: {note}");
+    fn step(&self) -> Result<Step> {
+        Ok(steps::transp_step(self.plane.unwrap_or_default()))
     }
-    out.start(&out_meta, dtype)?;
-    let mut emit = |c: &[u8]| out.write(c);
 
-    let sub = [plan.run, plan.na, plan.mid, plan.nb];
-    match &mut inp {
-        Reader::Rsf(i) if mapped => plan.transpose_chunked(i.mapped().unwrap_or_default(), esize, chunk, &mut emit)?,
-        _ => {
-            let mut buf = vec![0u8; slab as usize];
-            for _ in 0..plan.outer {
-                inp.read(&mut buf)?;
-                Plan::new(&sub, Plane::new(2, 4)?).transpose_chunked(&buf, esize, chunk, &mut emit)?;
+    fn run(&self, m: &ArgMatches) -> Result<()> {
+        let plane = self.plane.unwrap_or_default();
+        let budget = mem_budget(self.mem)?;
+
+        let (inputs, output) = self.common.files(1)?;
+        let mut inp = Reader::open(inputs[0].as_deref())?;
+        for note in inp.notes() {
+            eprintln!("transp: {note}");
+        }
+        let (meta, dtype) = (inp.meta(), inp.dtype());
+        // an axis named past the input's last is a unit one
+        let mut shape = meta.counts();
+        shape.resize(shape.len().max(plane.hi()), 1);
+        let esize = dtype.size();
+        if shape.iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to move");
+        }
+
+        // an RSF file of native samples is mapped and read out of order;
+        // anything else (a pipe, a store, an arrow stream, xdr) is read in
+        // order, one outer slab (every axis up to b) at a time, which must fit
+        // the budget
+        let mapped = matches!(&inp, Reader::Rsf(i) if i.mapped().is_some());
+        let plan = Plan::new(&shape, plane);
+        let slab = (plan.run * plan.na * plan.mid * plan.nb) as u128 * esize as u128;
+        if !mapped && slab > budget as u128 {
+            bail!("the input does not fit mem= and is read in order; name a file (an RSF file of native samples is mapped and read out of order)");
+        }
+        // the output piece: within the budget (less the slab), capped
+        let room = if mapped { budget as u128 } else { budget as u128 - slab };
+        let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
+
+        let mut out_meta = transp_meta(&meta, plane);
+        out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
+        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
+        if let Some(note) = out.note() {
+            eprintln!("transp: {note}");
+        }
+        out.start(&out_meta, dtype)?;
+        let mut emit = |c: &[u8]| out.write(c);
+
+        let sub = [plan.run, plan.na, plan.mid, plan.nb];
+        match &mut inp {
+            Reader::Rsf(i) if mapped => plan.transpose_chunked(i.mapped().unwrap_or_default(), esize, chunk, &mut emit)?,
+            _ => {
+                let mut buf = vec![0u8; slab as usize];
+                for _ in 0..plan.outer {
+                    inp.read(&mut buf)?;
+                    Plan::new(&sub, Plane::new(2, 4)?).transpose_chunked(&buf, esize, chunk, &mut emit)?;
+                }
             }
         }
+        inp.end()?;
+        out.finish()
     }
-    inp.end()?;
-    out.finish()
 }

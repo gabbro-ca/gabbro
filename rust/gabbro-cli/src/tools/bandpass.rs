@@ -6,12 +6,12 @@
 
 use std::num::NonZeroUsize;
 
-use clap::ArgMatches;
 use gabbro_core::kernels::bandpass::Bandpass;
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
 
 use crate::cli;
+use crate::tools::ToolArgs;
 
 /// Zero-phase Butterworth bandpass along axis 1
 #[derive(clap::Parser)]
@@ -48,16 +48,17 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-/// The step this call makes; the filter's own checks happen here, before
-/// any input is opened.
-pub fn step(m: &ArgMatches) -> Result<Step> {
-    let a: Args = cli::parse(m)?;
-    steps::bandpass(Bandpass { flo: a.flo, fhi: a.fhi, nlo: a.nlo.unwrap_or(Bandpass::ORDER), nhi: a.nhi.unwrap_or(Bandpass::ORDER), pad: a.pad })
-}
-
 /// Traces stream through block by block; the output keeps the input's
 /// type (double stays double).
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let a: Args = cli::parse(m)?;
-    cli::run_step("bandpass", m, &a.common, None, step(m)?)
+impl ToolArgs for Args {
+    const NAME: &'static str = "bandpass";
+
+    fn common(&self) -> &cli::Common {
+        &self.common
+    }
+
+    fn step(&self) -> Result<Step> {
+        let (nlo, nhi) = (self.nlo.unwrap_or(Bandpass::ORDER), self.nhi.unwrap_or(Bandpass::ORDER));
+        steps::bandpass(Bandpass { flo: self.flo, fhi: self.fhi, nlo, nhi, pad: self.pad })
+    }
 }
