@@ -324,6 +324,23 @@ fn transp_drops_stray_axis_keys_and_swaps_in_a_unit_axis() {
 }
 
 #[test]
+fn a_plane_names_two_axes_in_either_order() {
+    let dir = workdir("plane");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for (p, out) in [("--plane=13", "a.rsf"), ("--plane=31", "b.rsf"), ("--plane=1,3", "c.rsf")] {
+        ok(gb(&dir, &["transp", p, "in.rsf", out]).output().unwrap());
+    }
+    let read = |p: &str| read_rsf(&dir.join(p)).2;
+    assert!(read("a.rsf") == read("b.rsf") && read("a.rsf") == read("c.rsf"));
+    for bad in ["--plane=11", "--plane=10", "--plane=123", "--plane=1,1", "--plane=x"] {
+        let o = gb(&dir, &["transp", bad, "in.rsf", "o.rsf"]).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && !dir.join("o.rsf").exists(), "{bad}");
+        assert!(err.contains("is not two"), "{bad}: {err}");
+    }
+}
+
+#[test]
 fn refuses_an_output_whose_binary_is_the_input() {
     // the input's binary sits beside it as y.rsf@; writing y.rsf beside
     // would truncate the binary still being read

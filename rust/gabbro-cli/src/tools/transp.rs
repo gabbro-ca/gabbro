@@ -7,7 +7,7 @@
 
 use clap::ArgMatches;
 use gabbro_core::io::{Reader, Sink, Source};
-use gabbro_core::kernels::transp::{parse_plane, transp_meta, Plan};
+use gabbro_core::kernels::transp::{transp_meta, Plan, Plane};
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
 
@@ -28,9 +28,9 @@ const CHUNK_MAX: usize = 64 << 20;
                   swapped one at a time, and refused when that slab does not fit --mem."
 )]
 pub struct Args {
-    /// the two axes to swap, as two digits, e.g. 13 [default: 12]
-    #[arg(long, value_parser = clap::value_parser!(usize))]
-    pub plane: Option<usize>,
+    /// the two axes to swap, as two digits (13) or two numbers (1,12) [default: 12]
+    #[arg(long, value_parser = |s: &str| s.parse::<Plane>().map_err(|e| e.to_string()))]
+    pub plane: Option<Plane>,
     /// gigabytes the tool may hold at once [default: 70 percent of the tightest of the cgroup, SLURM,
     /// and node limits]
     #[arg(long)]
@@ -55,13 +55,12 @@ fn mem_budget(mem: Option<f64>) -> Result<u64> {
 /// streams a file through within --mem instead).
 pub fn step(m: &ArgMatches) -> Result<Step> {
     let a: Args = cli::parse(m)?;
-    let (pa, pb) = parse_plane(a.plane.unwrap_or(12))?;
-    steps::transp_step(pa, pb)
+    Ok(steps::transp_step(a.plane.unwrap_or_default()))
 }
 
 pub fn run(m: &ArgMatches) -> Result<()> {
     let a: Args = cli::parse(m)?;
-    let (pa, pb) = parse_plane(a.plane.unwrap_or(12))?;
+    let plane = a.plane.unwrap_or_default();
     let budget = mem_budget(a.mem)?;
 
     let (inputs, output) = a.common.files(1)?;
@@ -72,7 +71,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let (meta, dtype) = (inp.meta(), inp.dtype());
     // an axis named past the input's last is a unit one
     let mut shape = meta.counts();
-    shape.resize(shape.len().max(pb), 1);
+    shape.resize(shape.len().max(plane.hi()), 1);
     let esize = dtype.size();
     if shape.iter().product::<usize>() == 0 {
         bail!("the input holds nothing to move");
@@ -83,7 +82,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     // order, one outer slab (every axis up to b) at a time, which must fit
     // the budget
     let mapped = matches!(&inp, Reader::Rsf(i) if i.mapped().is_some());
-    let plan = Plan::new(&shape, pa, pb);
+    let plan = Plan::new(&shape, plane);
     let slab = (plan.run * plan.na * plan.mid * plan.nb) as u128 * esize as u128;
     if !mapped && slab > budget as u128 {
         bail!("the input does not fit mem= and is read in order; name a file (an RSF file of native samples is mapped and read out of order)");
@@ -92,7 +91,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
     let room = if mapped { budget as u128 } else { budget as u128 - slab };
     let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
-    let mut out_meta = transp_meta(&meta, pa, pb);
+    let mut out_meta = transp_meta(&meta, plane);
     out_meta.history.push(cli::stamp("transp", m, &inputs));
     let mut out = a.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
     if let Some(note) = out.note() {
@@ -108,7 +107,7 @@ pub fn run(m: &ArgMatches) -> Result<()> {
             let mut buf = vec![0u8; slab as usize];
             for _ in 0..plan.outer {
                 inp.read(&mut buf)?;
-                Plan::new(&sub, 2, 4).transpose_chunked(&buf, esize, chunk, &mut emit)?;
+                Plan::new(&sub, Plane::new(2, 4)?).transpose_chunked(&buf, esize, chunk, &mut emit)?;
             }
         }
     }

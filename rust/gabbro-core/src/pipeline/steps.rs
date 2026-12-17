@@ -16,7 +16,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
-use crate::kernels::transp::{transp_meta, Plan};
+use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
 use crate::{bail, Error, Real, Result};
@@ -330,34 +330,28 @@ impl WholeRun for SmoothRun {
 // ---- transp -------------------------------------------------------------------
 
 struct TranspSpec {
-    a: usize,
-    b: usize,
+    plane: Plane,
 }
 
-/// `gb transp`: swap axes `a` and `b` (1-based, in either order); the
-/// whole cube at once.
-pub fn transp_step(a: usize, b: usize) -> Result<Step> {
-    if a == b || a == 0 || b == 0 {
-        bail!("plane={a}{b} is not two distinct axes");
-    }
-    Ok(Box::new(TranspSpec { a: a.min(b), b: a.max(b) }))
+/// `gb transp`: the swap `plane`; the whole cube at once.
+pub fn transp_step(plane: Plane) -> Step {
+    Box::new(TranspSpec { plane })
 }
 
 impl StepSpec for TranspSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let mut counts = m.counts();
-        counts.resize(counts.len().max(self.b), 1);
+        counts.resize(counts.len().max(self.plane.hi()), 1);
         if counts.iter().product::<usize>() == 0 || dtype.size() == 0 {
             bail!("the input holds nothing to move");
         }
-        let run = TranspRun { a: self.a, b: self.b, counts };
-        Ok(Started { meta: transp_meta(m, self.a, self.b), dtype, run: Run::Whole(Box::new(run)) })
+        let run = TranspRun { plane: self.plane, counts };
+        Ok(Started { meta: transp_meta(m, self.plane), dtype, run: Run::Whole(Box::new(run)) })
     }
 }
 
 struct TranspRun {
-    a: usize,
-    b: usize,
+    plane: Plane,
     counts: Vec<usize>,
 }
 
@@ -366,7 +360,7 @@ impl WholeRun for TranspRun {
         // straight into a typed output, so the cube is held twice (in and
         // out), not three times
         let mut out = b.zeroed_like();
-        Plan::new(&self.counts, self.a, self.b).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
+        Plan::new(&self.counts, self.plane).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
         Ok(out)
     }
 }
