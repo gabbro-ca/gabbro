@@ -2202,7 +2202,7 @@
 
 
 <h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-16 15:02 MST</p>
+<p>Updated 2026-12-16 23:41 MST</p>
 <p>This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
 ways in: SEG-Y with its trace headers, by hand and inside a flow;
@@ -2266,7 +2266,7 @@ kilobytes.</p>
 <td><a href="#miniseed-with-gbconvert">miniSEED</a> below, and <code>docs/specs/mseed-v1.md</code> in the repository</td>
 </tr>
 <tr>
-<td>SEG-D, revisions 1, 2.0 and 2.1, demultiplexed (formats 8058, 8038, 8036)</td>
+<td>SEG-D, revisions 1, 2.0, 2.1, 3.0 and 3.1, demultiplexed (formats 8058, 8038, 8036; in revision 3 also 8080 and the little-endian 90xx)</td>
 <td>yes</td>
 <td>no</td>
 <td><code>gbconvert</code>, and <code>gabbro.io.segd</code></td>
@@ -2294,7 +2294,7 @@ kilobytes.</p>
 <td></td>
 </tr>
 <tr>
-<td>SEG-D revision 3, and SEG-2</td>
+<td>SEG-2</td>
 <td>no</td>
 <td>no</td>
 <td></td>
@@ -2941,7 +2941,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>a1141e760be3</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Built from commit <code>f6b203ddb570</code>; not verified by ci.</p>
 
               </article>
             </div>

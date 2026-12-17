@@ -2236,7 +2236,7 @@
 
 
 <h1 id="seg-y-header-convention-specification-in-progress">SEG-Y header convention (specification, in progress)<a class="headerlink" href="#seg-y-header-convention-specification-in-progress" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-15 22:23 MST</p>
+<p>Updated 2026-12-16 23:20 MST</p>
 <p><strong>Status:</strong> draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 <code>gabbro.io.segy</code> / <code>gabbro.io.su</code> / <code>gbconvert</code> work
 (<code>PLAN.md</code> sect. 5.6). Byte layout and value descriptions follow the
@@ -3246,7 +3246,15 @@ round trip, so a rule that loses information says so here or the
 reader refuses.</p>
 <h3 id="byte-order">Byte order<a class="headerlink" href="#byte-order" title="Permanent link">&para;</a></h3>
 <p>SEG-Y is big-endian; rev 1 conformance requires it, and every
-header and sample field gabbro writes is big-endian. On read, the
+header and sample field gabbro writes is big-endian. A file gabbro
+writes as rev 2 (from <code>segy_rmajor=2</code>, or promoted by a trace longer
+than 65535 samples or a <code>d1</code> that needs <code>xhdt</code>) carries the constant
+16909060 in <code>endian</code>, so it states its order and reads back
+without the converter's line about a missing constant; a carried
+value is replaced, since it described the file read. In a rev 0 or
+rev 1 file those bytes are unassigned and are written as carried
+(rev 2.1, bytes 3297-3300: zero there means big-endian, the order of
+every revision before 2). On read, the
 rev 2 <code>endian</code> constant is honoured when present (16909060 read
 straight; 67305985 means the file is byte-reversed and is read so);
 when the field is absent or zero, a little-endian file is detected
@@ -3657,7 +3665,7 @@ https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>a1141e760be3</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Built from commit <code>f6b203ddb570</code>; not verified by ci.</p>
 
               </article>
             </div>
