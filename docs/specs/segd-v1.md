@@ -1,6 +1,6 @@
 # SEG-D field records, read only: spec, v1
 
-Updated 2026-12-16 15:11 MST
+Updated 2026-12-16 23:40 MST
 
 **Status: proposed 2026-12-16 (issue #504), not yet accepted.**
 Written from the published standards, read on 2026-12-16 from copies
@@ -14,19 +14,37 @@ library):
   the minor revisions of January 2001 and August 2004): sections 2, 4,
   5, 6 and 8;
 - SEG-D revision 2.1 (SEG Field Tape Standards, January 2006):
-  section 2 and section 8.2.
+  section 2 and section 8.2;
+- SEG-D revision 3.1 (SEG Field Tape Standards, October 2015):
+  sections 2, 3.1, 3.3, 4.1, 5.1 to 5.3, 5.6, 7 and 8.1 to 8.20, read
+  for sect. 8 below, with the leap seconds since 2015 from the IERS
+  (Bulletin C 52 of 2016, and Bulletin C 72 of July 2026, which
+  announces none at the end of 2026).
 
 The revision 3.0 and 3.1 release letters and revision 3.1's appendix A
-(the manufacturer codes) were read beside them. No other reader's
+(the manufacturer codes) were read beside them. Revision 3.1 changed
+3.0 only by adding little-endian samples and a coordinate block, so a
+3.0 record is read by the 3.1 text. No other reader's
 source was consulted (`CLEANROOM.md`). `tests/io/test_segd.py` writes
 its own records from this page. A record of the Lalor Lake survey of
 #499 (Geospace, revision 2.0) was read on waveform to check the layout
 below against a real file, and nothing of it is in the repository.
 
-**What is not yet read.** Revision 3 (3.0 of 2009, 3.1 of 2015)
-reworks general header block 2 and the trace header extensions, so a
-file that states revision 3 or later is refused by name (sect. 6). Its
-text (October 2015) is in hand for a later version of this page.
+Revision 3 (3.0 of 2009, revised to 2014; 3.1 of 2015) reworks
+general header block 2, adds block 3 with a time zero to the
+microsecond, and widens the channel set descriptor to 96 bytes; sect.
+8 gives what it changes.
+Sects. 1 to 7 are revisions 1 to 2.1, and hold for revision 3 where
+sect. 8 says nothing else.
+
+**What is not yet read.** A record of more than one scan type; in
+revision 3, extended recording mode (each trace at its own timestamp,
+gaps allowed), the general header blocks after block 3 (vessel,
+survey, client, job and line names, the source descriptions,
+positions and coordinate systems), the trace header extensions other
+than extension 1 and the timestamp header, and the general trailer's
+contents; and in any revision, the sample skew blocks' contents and
+the gain-ranged formats.
 
 ## 1. A record
 
@@ -202,6 +220,8 @@ These demultiplexed formats are read:
 | 8058 | 32-bit IEEE 754 floating point | float32 |
 | 8038 | 32-bit two's complement integer | int32 |
 | 8036 | 24-bit two's complement integer | int32, sign extended |
+| 8080 | 64-bit IEEE 754 floating point (revision 3) | float64 |
+| 9058, 9038, 9036, 9080 | the same four, little-endian (revision 3.1) | as their 80xx |
 
 Every other code is refused by name: the demultiplexed 8015, 8022,
 8024, 8042, 8044 and 8048, the gain-ranged codings of revision 2's
@@ -277,11 +297,12 @@ made from them.
 
 It refuses, each in one sentence that names what it found:
 
-- a file that states revision 3 or later, or a revision 2 after 2.1,
+- a file that states a revision other than 1, 2.0, 2.1, 3.0 or 3.1,
   naming the revision and the ones read;
 - a record with no general header block 2, which states no revision
   (the original SEG-D, before revision 1, is not read);
-- a format code sect. 5 does not read, naming it and what it is;
+- a format code sect. 5 does not read, naming it and what it is, and
+  one of revision 3 in a record of an earlier revision (90xx in 3.0);
 - a record of more than one scan type;
 - traces that differ in sample count or interval, naming the first
   two channel sets that differ and what each has, and `chanset=`;
@@ -314,8 +335,119 @@ and the trailer stepped over, with their counts through FF and block
 2; the file number and channel set through their binary extensions; a
 manufacturer's second and third extensions stepped over; `chanset=`
 picking a seismic channel set from beside an auxiliary one of another
-length; revisions 1.0, 2.0 and 2.1 read and 3.1 refused; and each
-refusal of sect. 6.
+length; revisions 1.0, 2.0, 2.1, 3.0 and 3.1 read and 3.2 refused;
+each refusal of sect. 6; and for revision 3, sect. 8 case by case:
+time zero to the microsecond, GPS to UTC at instants either side of
+the leap seconds from 1970 to 2026, block 1 a second off block 3 said
+in a line, relative time written with no `epoch1`, the signed timing
+word, the skew of the channel set's interval, a timestamp header in
+absolute and relative time, 8080 and the four little-endian codes to
+the bit, every count through FF to its field of block 2, the extended
+trace, channel set and file numbers, fourteen further general header
+blocks, the label, a trailer of unstated length, and each refusal of
+sect. 8.
+
+## 8. Revision 3
+
+**General header block 1** is laid out as sect. 2, with these
+differences: byte 12's high nibble is 2 or more, since blocks 2 and 3
+are required, and F sends the count to block 2 bytes 23-24; byte 16,
+the second, may be 60 during a leap second; byte 23, the base scan
+interval, is FF when block 2 bytes 25-27 give the dominant interval in
+microseconds instead, and is only a key (`segd_base_scan`), each
+channel set stating its own interval; and the counts that are FF in
+bytes 29 to 32 go to their wider fields of block 2. Every 32-byte block
+names its type in byte 32: block 2 must be 02 and block 3 03, and the
+blocks after block 3 are stepped over, so a revision 3 record has no
+`segd_source` keys.
+
+**General header block 2**, unsigned binary: 1-3 the file number; 4-5
+the channel sets; 6-8 the extended header blocks; 9-10 the sample skew
+blocks; 11-12 the revision (03 00 or 03 01); 13-16 the general trailer
+blocks, FFFFFFFF when not known, the trailer then running to the
+record's end (block 3's record size, or the file's end); 17-20 the
+record length in microseconds; 21-22 the record set number
+(`segd_sequence`); 23-24 the general header blocks after block 1;
+25-27 the dominant sampling interval in microseconds; 28-30 the
+external header blocks.
+
+**General header block 3**: 1-8 time zero, a SEG-D timestamp (signed
+microseconds of GPS time since 6 January 1980, 00:00:00); 9-16 the
+record's size in bytes, 17-24 its headers and traces, 25-28 its
+headers alone; 29 extended recording mode, 1 refused; 30 relative time
+mode. A size that is not 0 must be what the counts lay out, or the
+record is refused naming both, since a count read wrong would read
+every trace after it wrong.
+
+**Time.** `epoch1` is block 3's time zero, to the microsecond, in UTC:
+GPS time less the leap seconds UTC took before it. The standard's
+table (sect. 3.1) counts 1970 and 1971 as having none, then gives the
+leap seconds to June 2015; the IERS adds 31 December 2016, the last
+one (Bulletin C 72, July 2026, announces none at the end of 2026).
+GPS time less UTC is 0 on 6 January 1980, 14 s in 2008, 18 s since
+2017 and -9 s in 1970. A record after a leap second the table does not
+hold would read a second late; block 1's time, UTC to the second,
+would then differ from block 3's, and any such difference is said in
+one line on stderr, block 3's time read as the record's. A record in
+relative time mode, or with a time zero of 0 (the standard's
+recorder that does not know the time), has no `epoch1`: its times
+count from its own start, `segd_relative_time=1` says so, and one line
+on stderr names block 1's time, which is not taken for time zero.
+
+**Channel set descriptor**, 96 bytes in three blocks of types 30, 31
+and 32 (refused otherwise): byte 1 the scan type (2 BCD digits); 2-3
+the channel set number; 4 the channel type, one byte (10 seismic, 11
+electromagnetic, 20 time break, 21 and 22 clock and field time break,
+30 uphole, 40 water break, 50 time counter, 60 external data, 70
+other, 80 and 90 signatures, F0 calibration, and others), kept as the
+byte (16 for seismic) in `chantype` and `segd_cs<k>_type`, whose list
+`segd_rev` tells; 5-8 and 9-12 the start and end times, signed
+microseconds (`_start`, `_end` in ms); 13-16 the samples in each
+trace; 17-20 the descale multiplier, IEEE (`_descale`: a sample times
+it is the input in mV, not applied); 21-23 the channels; 24-26 the
+sampling interval in microseconds, `d1`; 27 array forming; 28 the
+trace header extensions of every trace of the set (1 to 255); 29 the
+extended header flag and the gain control method; 30 the vertical
+stack; 31 the streamer cable; 33-36, 37-40, 41-44 and 45-48 the alias
+filter, low cut filter and their slopes, and 49-60 three notches, IEEE
+in Hz and dB per octave; 61 the filter phase; 62 the physical unit;
+65-68 the filter delay in microseconds; 69-95 a description in ASCII
+(`_descale`, `_filter_phase`, `_unit`, `_filter_delay`,
+`_description`; `_mp` and `_sc` are revision 2's and absent).
+
+**Demultiplexed trace header**, as sect. 3, except: the trace number
+of FFFF is extension 1's bytes 22-24; the first timing word is signed,
+as revision 3 states it; byte 10 must equal the descriptor's byte 28;
+and the sample skew is a fraction of the channel set's sampling
+interval, as the field's own definition says (sect. 8.17). Sects. 5.2
+and 5.3 of the standard say the base scan interval; the two agree
+whenever a set samples at the base interval, and only the channel set
+interval is defined for every set of revision 3.
+
+**Trace header extension 1**, type 40 (refused otherwise): bytes 1-21
+as revision 2's; 22-24 the extended trace number; 25-28 the samples,
+which must equal the descriptor's bytes 13-16. Its re-shoot, group and
+depth indices and the moving flag are not read.
+
+**A timestamp header** (type 42) among a trace's extensions gives in
+bytes 1-8 the trace's own time zero: its first sample is that time
+plus the timing word and skew, counted in `o1` from the record's time
+zero, or from the record's start in relative time. The other
+extensions are stepped over.
+
+**Samples**: sect. 5's three codes, 8080, and from 3.1 the little-endian
+9058, 9038, 9036 and 9080; only the samples are little-endian, every
+header stays big. A trace may hold no samples (revision 3 allows it);
+converted traces that hold none are refused, naming the channel set
+and `chanset=`.
+
+It refuses, beside sect. 6's: a block 2 or 3, a descriptor block or an
+extension 1 of another type; fewer than two additional general header
+blocks; extended recording mode; a trace whose extension count or
+sample count differs from its descriptor's; a channel set of channels
+with a sampling interval of 0 or no extension; a header, data or
+record size of block 3 that the layout does not match; and a second of
+61.
 
 ## References
 
@@ -329,6 +461,17 @@ SEG Field Tape Standards Committee, 1996 (minor revisions 2001 and
 SEG Field Tape Standards Committee, 2006, SEG-D, Rev 2.1: Society of
 Exploration Geophysicists.
 
+SEG Field Tape Standards, 2015, SEG-D, Rev 3.1: Society of
+Exploration Geophysicists.
+
 SEG Technical Standards Committee, 2015, SEG-D, Rev 3.1, release
 letter (the changes of revisions 3.0 and 3.1); and 2024, SEG-D Rev
 3.1, Appendix A: Manufacturers of seismic field recorders.
+
+IERS, 2016, Bulletin C 52 (a leap second at the end of December
+2016): International Earth Rotation and Reference Systems Service,
+Paris Observatory.
+
+IERS, 2026, Bulletin C 72 (no leap second at the end of December
+2026): International Earth Rotation and Reference Systems Service,
+Paris Observatory.

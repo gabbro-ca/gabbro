@@ -8,14 +8,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements SEG-D rev 1, rev 2.0 and rev 2.1, see docs/specs/segd-v1.md
+# Provenance: implements SEG-D rev 1, rev 2.0, rev 2.1, rev 3.0 and rev 3.1, see docs/specs/segd-v1.md
 '''
 the SEG-D suite: records written from the spec, read back, and every
 refusal by name.
 
 The records are made here, by a small writer of the suite's own
-written from the same standards as the reader (SEG-D revisions 1, 2.0
-and 2.1), so nothing outside the tree makes a fixture and no cut of a
+written from the same standards as the reader (SEG-D revisions 1, 2.0,
+2.1 and 3.1), so nothing outside the tree makes a fixture and no cut of a
 real record is used. The reader is held to the samples, times and
 header fields the writer put in, and the converter to the axes, keys,
 table and sentences of docs/specs/segd-v1.md.
@@ -24,6 +24,7 @@ table and sentences of docs/specs/segd-v1.md.
 '''
 import contextlib
 import io
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -166,13 +167,15 @@ def csd(cs=1, st=1, channels=4, ctype=1, sc=0, the=1, mp=0.0, start=0,
 
 
 def encode(x, fmt):
-    if fmt == 8058:
-        return np.asarray(x, '>f4').tobytes()
-    if fmt == 8038:
-        return np.asarray(x, '>i4').tobytes()
+    kinds = {8058: '>f4', 8038: '>i4', 8080: '>f8', 9058: '<f4',
+             9038: '<i4', 9080: '<f8'}
+    if fmt in kinds:
+        return np.asarray(x, kinds[fmt]).tobytes()
     v = np.asarray(x, np.int64) & 0xFFFFFF
-    return np.stack([(v >> 16) & 255, (v >> 8) & 255, v & 255],
-                    axis=1).astype(np.uint8).tobytes()
+    b = [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+    if fmt == 9036:
+        b = b[::-1]
+    return np.stack(b, axis=1).astype(np.uint8).tobytes()
 
 
 def trace(x, fmt, cs=1, st=1, num=1, file=100, tw=0, skew=0, edit=0,
@@ -220,6 +223,131 @@ def record(fmt=8058, rev=(2, 0), sets=None, gh1_kw=None, gh2_kw=None,
     body += bytes(32) * (nskew + next_ + nextern)
     body += b''.join(t for _, ts in sets for t in ts)
     body += bytes(32) * ntrail
+    head = b''
+    if label is not None:
+        head = (b'   1' + label.encode() + b'RECORD').ljust(128, b' ')
+    return head + body + tail
+
+
+## revision 3 (rev 3.1 sect. 8.1 to 8.20)
+
+GPS0 = 315964800                    # [s] 1980-01-06 since 1970
+
+
+def gps_us(iso, leaps):
+    '''the SEG-D timestamp of a UTC instant, given GPS less UTC then.'''
+    ns = int(np.datetime64(iso, 'ns').astype(np.int64))
+    return (ns // 1000) - GPS0 * 1_000_000 + leaps * 1_000_000
+
+
+def gh2_3(rev=(3, 1), file=100, ncs=0, next_=0, nskew=0, ntrail=0,
+          erl=60_000_000, seq=0, egh=0, dom=0, nextern=0, kind=2):
+    b = bytearray(32)
+    put_u(b, 1, 3, file)
+    put_u(b, 4, 2, ncs)
+    put_u(b, 6, 3, next_)
+    put_u(b, 9, 2, nskew)
+    b[10], b[11] = rev
+    put_u(b, 13, 4, ntrail)
+    put_u(b, 17, 4, erl)
+    put_u(b, 21, 2, seq)
+    put_u(b, 23, 2, egh)
+    put_u(b, 25, 3, dom)
+    put_u(b, 28, 3, nextern)
+    b[31] = kind
+    return b
+
+
+def gh3(tz=0, rs=0, ds=0, hs=0, erm=0, rtm=0, kind=3):
+    b = bytearray(32)
+    put_s(b, 1, 8, tz)
+    put_u(b, 9, 8, rs)
+    put_u(b, 17, 8, ds)
+    put_u(b, 25, 4, hs)
+    b[28], b[29], b[31] = erm, rtm, kind
+    return b
+
+
+def csd3(cs=1, st=1, channels=4, ctype=0x10, start=0, end=None, ns=40,
+         sr=2000, the=1, descale=1.5, alias=200.0, lowcut=3.0,
+         notch=(50.0, 0.0, 0.0), desc='seismic', kinds=(0x30, 0x31, 0x32)):
+    b = bytearray(96)
+    put_bcd(b, 1, 0, 2, st)
+    put_u(b, 2, 2, cs)
+    b[3] = ctype
+    put_s(b, 5, 4, start)
+    put_s(b, 9, 4, start + ns * sr if end is None else end)
+    put_u(b, 13, 4, ns)
+    b[16:20] = struct.pack('>f', descale)
+    put_u(b, 21, 3, channels)
+    put_u(b, 24, 3, sr)
+    b[26], b[27], b[28], b[29] = 1, the, 3, 1
+    for byte, val in ((33, alias), (37, lowcut), (41, 18.0), (45, 6.0),
+                      (49, notch[0]), (53, notch[1]), (57, notch[2])):
+        b[byte - 1:byte + 3] = struct.pack('>f', val)
+    b[60], b[61] = 1, 3
+    put_u(b, 65, 4, 250)
+    b[68:95] = desc.encode().ljust(27, b' ')
+    b[31], b[63], b[95] = kinds
+    return b
+
+
+def trace3(x, fmt, cs=1, st=1, num=1, file=100, tw=0, skew=0, nthe=1,
+           rline=7, rpoint=101, ns=None, ts=None, num_ff=False,
+           cs_ff=False, file_ff=False, sensor=2, kind=0x40):
+    h = bytearray(20)
+    put_bcd(h, 1, 0, 4, None if file_ff else file)
+    put_bcd(h, 3, 0, 2, st)
+    put_bcd(h, 4, 0, 2, None if cs_ff else cs)
+    put_bcd(h, 5, 0, 4, None if num_ff else num)
+    put_s(h, 7, 3, tw)
+    h[9], h[10] = nthe, skew
+    put_u(h, 16, 2, cs)
+    put_u(h, 18, 3, file)
+    e = bytearray(32)
+    put_s(e, 1, 3, rline)
+    put_s(e, 4, 3, rpoint)
+    e[6], e[20] = 1, sensor
+    put_u(e, 22, 3, num)
+    put_u(e, 25, 4, len(x) if ns is None else ns)
+    e[31] = kind
+    exts = [bytes(e)]
+    if ts is not None:
+        s = bytearray(32)
+        put_s(s, 1, 8, ts)
+        s[31] = 0x42
+        exts.append(bytes(s))
+    while len(exts) < nthe:
+        exts.append(bytes(range(1, 32)) + b'\xb0')
+    return bytes(h) + b''.join(exts) + encode(x, fmt)
+
+
+def record3(fmt=8058, rev=(3, 1), sets=None, tz=None, rtm=0, erm=0,
+            extra=0, nskew=0, next_=0, nextern=0, ntrail=0, label=None,
+            sizes=True, gh1_kw=None, gh2_kw=None, gh3_kw=None, tail=b''):
+    '''a revision 3 record of channel sets, each (csd3 keywords,
+    [trace bytes]); tz None is 2013-03-06T09:00:00.25 UTC, 16 leap
+    seconds after the GPS epoch; extra adds vessel blocks (type 10).'''
+    sets = sets or []
+    if tz is None:
+        tz = gps_us('2013-03-05T09:00:00.250', 16)
+    kw1 = dict(fmt=fmt, nadd=2 + extra, ncs=len(sets), nskew=nskew,
+               next_=next_, nextern=nextern)
+    kw1.update(gh1_kw or {})
+    kw2 = dict(rev=rev, ntrail=ntrail)
+    kw2.update(gh2_kw or {})
+    heads = bytes(gh1(**kw1)) + bytes(gh2_3(**kw2))
+    rest  = b''.join(bytes(31) + b'\x10' for _ in range(extra))
+    rest += b''.join(bytes(csd3(**c)) for c, _ in sets)
+    rest += bytes(32) * (nskew + next_ + nextern)
+    data  = b''.join(tr for _, ts in sets for tr in ts)
+    trail = bytes(32) * ntrail
+    hs = 96 + len(rest)
+    kw3 = dict(tz=tz, rtm=rtm, erm=erm)
+    if sizes:
+        kw3.update(hs=hs, ds=hs + len(data), rs=hs + len(data) + len(trail))
+    kw3.update(gh3_kw or {})
+    body = heads + bytes(gh3(**kw3)) + rest + data + trail
     head = b''
     if label is not None:
         head = (b'   1' + label.encode() + b'RECORD').ljust(128, b' ')
@@ -472,9 +600,11 @@ def refusals(tmp):
     x  = np.zeros(4, np.float32)
     ok = [(dict(channels=1), [trace(x, 8058)])]
     cases = (
-        ('rev 3.1', 'states SEG-D revision 3.1', record(rev=(3, 1), sets=ok)),
-        ('rev 2.2', 'revisions 1, 2.0 and 2.1 are read',
+        ('rev 3.2', 'states SEG-D revision 3.2', record(rev=(3, 2), sets=ok)),
+        ('rev 2.2', 'revisions 1, 2.0, 2.1, 3.0 and 3.1 are read',
          record(rev=(2, 2), sets=ok)),
+        ('8080 in rev 2', 'format code 8080 is a code of revision 3.0 on',
+         record(fmt=8080, sets=ok)),
         ('no block 2', 'states no revision',
          bytes(gh1(nadd=0)) + bytes(csd())),
         ('8015', 'format code 8015 (20-bit binary demultiplexed)',
@@ -506,6 +636,208 @@ def refusals(tmp):
           f'refusals: no hdr= {err!r}')
 
 
+## ---- revision 3 -----------------------------------------------------
+
+def rev3_basics(tmp):
+    '''a revision 3.1 record: time zero to the microsecond from block 3,
+    the 96-byte descriptor, extension 1, and the keys and table.'''
+    rng = np.random.default_rng(3)
+    xs  = [rng.normal(size=40).astype(np.float32) for _ in range(4)]
+    ts  = [trace3(x, 8058, num=k + 1, rpoint=201 + k) for k, x in
+           enumerate(xs)]
+    f   = write(tmp, 'r3.sgd', record3(sets=[(dict(channels=4), ts)],
+                                       gh2_kw=dict(seq=9)))
+    out, hdr = tmp / 'r3.rsf', tmp / 'r3_hdr.rsf'
+    rc, err = run('from=segd', 'to=rsf', f, out, f'hdr={hdr}', 'pack=y')
+    check(rc == 0 and err == '', f'rev3: rc={rc}, {err!r}')
+    g = rsf.open(out)
+    check(g.rsf_shape == (40, 4) and g.axes[0].d == 0.002 and
+          g.axes[0].o == 0.0, f'rev3: shape {g.rsf_shape} {g.axes[0]}')
+    check(g.header.get('epoch1') == '2013-03-05T09:00:00.250000000Z',
+          f'rev3: epoch1 {g.header.get("epoch1")}')
+    check(all(np.array_equal(np.asarray(g)[k], xs[k]) for k in range(4)),
+          'rev3: the samples differ')
+    want = {'segd_rev': '3.1', 'segd_sequence': '9', 'segd_cs1_type': '16',
+            'segd_cs1_channels': '4', 'segd_cs1_descale': '1.5',
+            'segd_cs1_alias': '200', 'segd_cs1_lowcut': '3',
+            'segd_cs1_notch1': '50', 'segd_cs1_unit': '3',
+            'segd_cs1_filter_delay': '250', 'segd_cs1_end': '80',
+            'segd_cs1_description': 'seismic'}
+    for key, val in want.items():
+        check(str(g.header.get(key)).strip('"') == val,
+              f'rev3: {key}={g.header.get(key)}, not {val}')
+    check('segd_relative_time' not in g.header and
+          'segd_cs1_mp' not in g.header, 'rev3: keys of revision 2 only')
+    row = dict(zip(segd.TRACE_ROWS, table(hdr)[1][2]))
+    want = {'trace': 3, 'rpoint': 203, 'ns': 40, 'sensor': 2,
+            'chantype': 16, 'nthe': 1}
+    for key, val in want.items():
+        check(row[key] == val, f'rev3: row {key}={row[key]}, not {val}')
+    x = np.zeros(40, np.float32)
+    f = write(tmp, 'r30.sgd', record3(rev=(3, 0), sets=[(dict(channels=1),
+                                                       [trace3(x, 8058)])]))
+    check(segd.open(f).rev == (3, 0), 'rev3: 3.0 reads by the 3.1 text')
+
+
+def rev3_times(tmp):
+    '''GPS time to UTC across the leap seconds, block 1 against block
+    3, relative time, the signed timing word, the skew of the set's
+    interval, and a timestamp header.'''
+    for iso, leaps in (('1980-01-06T00:00:00', 0), ('2008-03-01T00:00:00', 14),
+                       ('2016-12-31T23:59:59', 17), ('2017-01-01T00:00:00', 18),
+                       ('2026-12-16T00:00:00', 18), ('1970-01-01T00:00:00', -9)):
+        got = segd._gps_utc_ns(gps_us(iso, leaps))
+        check(got == int(np.datetime64(iso, 'ns').astype(np.int64)),
+              f'rev3 times: {iso} with GPS less UTC {leaps} s')
+    x  = np.zeros(40, np.float32)
+    ok = [(dict(channels=1), [trace3(x, 8058)])]
+    f  = write(tmp, 'off1.sgd', record3(sets=ok, gh1_kw=dict(ss=1)))
+    rc, err = run('from=segd', 'to=rsf', f, tmp / 'off1.rsf', 'hdr=none',
+                  'pack=y')
+    check(rc == 0 and 'general header block 1 states 2013-03-05T09:00:01Z '
+          'UTC, and block 3\'s time zero is 2013-03-05T09:00:00.250000Z UTC'
+          in err and rsf.open(tmp / 'off1.rsf').header.get('epoch1') ==
+          '2013-03-05T09:00:00.250000000Z', f'rev3 times: block 1 {err!r}')
+    for what, kw in (('a time zero of 0', dict(tz=0)),
+                     ('relative time mode', dict(tz=0, rtm=1))):
+        f = write(tmp, 'rel.sgd', record3(sets=ok, **kw))
+        rc, err = run('from=segd', 'to=rsf', f, tmp / 'rel.rsf', 'hdr=none',
+                      'pack=y')
+        g = rsf.open(tmp / 'rel.rsf') if rc == 0 else None
+        check(g is not None and 'epoch1' not in g.header and
+              g.header.get('segd_relative_time') == '1' and
+              'states no absolute time' in err, f'rev3 times: {what} {err!r}')
+    ## tw -4/256 ms and skew 128/256 of 1 ms: 0.484375 ms; a timestamp
+    ## header 2.5 ms after time zero adds to it
+    ts = [trace3(x, 8058, num=1, tw=-4, skew=128, nthe=2),
+          trace3(x, 8058, num=2, tw=-4, skew=128, nthe=2,
+                 ts=gps_us('2013-03-05T09:00:00.2525', 16))]
+    f = write(tmp, 'tw3.sgd', record3(sets=[(dict(channels=2, sr=1000,
+                                                  the=2), ts)]))
+    rec = segd.open(f)
+    check(abs(rec.traces[0].t - 0.000484375) < 1e-12 and
+          abs(rec.traces[1].t - 0.002984375) < 1e-12 and
+          rec.traces[0].row['tw256'] == -4,
+          f'rev3 times: starts {[tr.t for tr in rec.traces]}')
+    ts = [trace3(x, 8058, num=1, nthe=2, ts=7000)]
+    f = write(tmp, 'tsrel.sgd', record3(tz=0, sets=[(dict(channels=1,
+                                                         the=2), ts)]))
+    check(abs(segd.open(f).traces[0].t - 0.007) < 1e-12,
+          'rev3 times: a relative timestamp counts from the start')
+
+
+def rev3_formats(tmp):
+    '''8080 and 3.1's little-endian codes to the bit; 90xx refused in
+    a 3.0 record.'''
+    i24 = np.array([0, 1, -1, 2**23 - 1, -2**23, 12345] + [7] * 34)
+    i32 = np.append(i24[:-2], [2**31 - 1, -2**31])
+    f64 = np.linspace(-1, 1, 40) * np.pi
+    for fmt, vals, form in ((8080, f64, 'native_double'),
+                            (9080, f64, 'native_double'),
+                            (9058, f64.astype(np.float32), 'native_float'),
+                            (9038, i32, 'native_int'),
+                            (9036, i24, 'native_int')):
+        f = write(tmp, f'f{fmt}.sgd', record3(fmt=fmt, sets=[(dict(
+            channels=1), [trace3(vals, fmt)])]))
+        out = tmp / f'f{fmt}.rsf'
+        rc, err = run('from=segd', 'to=rsf', f, out, 'hdr=none', 'pack=y')
+        g = rsf.open(out) if rc == 0 else None
+        check(g is not None and g.data_format == form and
+              np.array_equal(np.asarray(g)[0], vals),
+              f'rev3 formats: {fmt} {err!r}')
+    refuses('rev3 formats: 9058 in 3.0', 'format code 9058 is a code of '
+            'revision 3.1 on', write(tmp, 'f9058r30.sgd', record3(
+                fmt=9058, rev=(3, 0), sets=[(dict(channels=1), [trace3(
+                    np.zeros(40), 9058)])])))
+
+
+def rev3_layout(tmp):
+    '''the counts through FF in block 1 to their wider fields of block
+    2, the extended trace, set and file numbers, further general header
+    blocks, the label, and a trailer of unstated length.'''
+    x  = np.arange(40, dtype=np.float32)
+    ts = [trace3(x, 8058, cs=120, cs_ff=True, num=12345, num_ff=True,
+                 file=123456, file_ff=True)]
+    f = write(tmp, 'ff3.sgd', record3(
+        sets=[(dict(cs=120, channels=1), ts)], extra=14, nskew=2,
+        next_=120, nextern=150, ntrail=3, label='SD3.1',
+        gh1_kw=dict(nadd=15, file=None, ncs=None, nskew=None, next_=None,
+                    nextern=None, rl=None, base=0xFF),
+        gh2_kw=dict(file=123456, ncs=1, nskew=2, next_=120, nextern=150,
+                    egh=16, erl=12_500_000, dom=1500)))
+    rec = segd.open(f)
+    check((rec.label, rec.nadd, rec.file, rec.ncs, rec.nskew, rec.nextended,
+           rec.nexternal, rec.ntrailer, rec.record_length, rec.base) ==
+          ('SD3.1', 16, 123456, 1, 2, 120, 150, 3, 12.5, 1.5),
+          f'rev3 layout: {rec.label} {rec.nadd} {rec.file} {rec.ncs} '
+          f'{rec.nskew} {rec.nextended} {rec.nexternal} {rec.ntrailer} '
+          f'{rec.record_length} {rec.base}')
+    tr = rec.traces[0]
+    check((tr.row['chanset'], tr.row['trace'], tr.row['file']) ==
+          (120, 12345, 123456) and np.array_equal(rec.samples(tr), x),
+          f'rev3 layout: numbers {tr.row}')
+    for what, rs in (('stated', True), ('unstated', False)):
+        data = bytearray(record3(sets=[(dict(channels=1), [trace3(x, 8058)])],
+                                 ntrail=2, sizes=rs,
+                                 gh2_kw=dict(ntrail=0xFFFFFFFF)))
+        rec = segd.open(write(tmp, 'tr3.sgd', bytes(data)))
+        check(rec.ntrailer is None and rec.ntrailer_bytes == 64,
+              f'rev3 layout: a trailer of unstated length, the record size '
+              f'{what}: {rec.ntrailer_bytes}')
+
+
+def rev3_refusals(tmp):
+    x  = np.zeros(40, np.float32)
+    ok = [(dict(channels=1), [trace3(x, 8058)])]
+    sizes = dict(hs=999)
+    cases = (
+        ('block 2 type', 'general header block 2 is of type 05',
+         record3(sets=ok, gh2_kw=dict(kind=5))),
+        ('block 3 type', 'general header block 3 is of type 00',
+         record3(sets=ok, gh3_kw=dict(kind=0))),
+        ('no block 3', 'revision 3 requires blocks 2 and 3',
+         record3(sets=ok, gh1_kw=dict(nadd=1))),
+        ('extended recording', 'extended recording mode (byte 29)',
+         record3(sets=ok, erm=1)),
+        ('descriptor type', 'channel set descriptor 1 has block 2 of type 00',
+         record3(sets=[(dict(channels=1, kinds=(0x30, 0, 0x32)),
+                        [trace3(x, 8058)])])),
+        ('extension type', 'first trace header extension is of type 41',
+         record3(sets=[(dict(channels=1), [trace3(x, 8058, kind=0x41)])])),
+        ('extension count', 'has 2 trace header extensions (byte 10), and '
+         'its channel set states 1',
+         record3(sets=[(dict(channels=1), [trace3(x, 8058, nthe=2)])])),
+        ('sample count', 'states 39 samples (extension 1, bytes 25-28), and '
+         'its channel set 1 states 40',
+         record3(sets=[(dict(channels=1), [trace3(x, 8058, ns=39)])])),
+        ('no interval', 'states a sampling interval of 0',
+         record3(sets=[(dict(channels=1, sr=0), [trace3(x, 8058)])])),
+        ('no extension', 'states no trace header extension (byte 28)',
+         record3(sets=[(dict(channels=1, the=0), [trace3(x, 8058)])])),
+        ('header size', 'states 999 bytes of headers (bytes 25-28)',
+         record3(sets=ok, gh3_kw=sizes)),
+        ('data size', 'bytes of headers and data (bytes 17-24)',
+         record3(sets=ok, gh3_kw=dict(ds=5))),
+        ('record size', 'bytes of the record (bytes 9-16)',
+         record3(sets=ok, gh3_kw=dict(rs=5))),
+        ('leap second', 'not a time of day of a year',
+         record3(sets=ok, gh1_kw=dict(ss=61))),
+        ('trailer of unstated length', 'states a record of 100 bytes',
+         record3(sets=ok, gh2_kw=dict(ntrail=0xFFFFFFFF),
+                 gh3_kw=dict(rs=100))),
+    )
+    for what, needle, data in cases:
+        refuses(f'rev3 refusals: {what}', needle, write(tmp, 'bad3.sgd', data))
+    f = write(tmp, 'zero.sgd', record3(sets=[(dict(channels=1, ns=0),
+                                             [trace3(np.zeros(0), 8058)])]))
+    refuses('rev3 refusals: no samples', 'a trace of no samples', f)
+    aux = [(dict(cs=1, channels=1, ctype=0x20, ns=20),
+            [trace3(np.zeros(20), 8058, cs=1)]),
+           (dict(cs=2, channels=1), [trace3(x, 8058, cs=2)])]
+    refuses('rev3 refusals: two sets', 'channel set 1 (time break) has 20 '
+            'samples', write(tmp, 'aux3.sgd', record3(sets=aux)))
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segd-') as td:
         tmp = Path(td)
@@ -518,6 +850,11 @@ def main():
         skews(tmp)
         lenient(tmp)
         refusals(tmp)
+        rev3_basics(tmp)
+        rev3_times(tmp)
+        rev3_formats(tmp)
+        rev3_layout(tmp)
+        rev3_refusals(tmp)
     print(f'test_segd: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

@@ -8,7 +8,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md; SEG-D rev 1 to rev 2.1, see docs/specs/segd-v1.md
+# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md; SEG-D rev 1 to rev 3.1, see docs/specs/segd-v1.md
 '''
 the converter: one tool, the format pair named explicitly.
 
@@ -738,11 +738,10 @@ def _chansets(opt, rec, src):
     return want
 
 
-def _set_text(tr):
+def _set_text(tr, rec):
     '''a channel set, its type and its axis 1, for a refusal.'''
     cs   = tr.row['chanset']
-    kind = segd.CHANNEL_TYPES.get(tr.row['chantype'], 'type '
-                                  f'{tr.row["chantype"]}')
+    kind = rec.type_name(tr.row['chantype'])
     return (f'channel set {cs} ({kind}) has {tr.ns} samples at '
             f'{rsf._fmt(tr.d)} s')
 
@@ -768,10 +767,14 @@ def segd_to_rsf(src, dst, opt):
     ref = traces[0]
     for tr in traces[1:]:
         if tr.ns != ref.ns or not mseed.same_rate(tr.d, ref.d):
-            fail(f'{src}: {_set_text(tr)}, and '
-                 f'{_set_text(ref)}; traces share axis 1 only with '
+            fail(f'{src}: {_set_text(tr, rec)}, and '
+                 f'{_set_text(ref, rec)}; traces share axis 1 only with '
                  f'one count and one interval, so name the channel sets '
                  f'to convert with chanset=')
+    if ref.ns == 0:
+        fail(f'{src}: {_set_text(ref, rec)}, a trace of no samples '
+             f'(revision 3 allows one), so there is no axis 1 to write; '
+             f'name the channel sets that hold samples with chanset=')
     starts = [round(tr.t, 9) for tr in traces]
     o1     = max(set(starts), key=lambda t: (starts.count(t), -t))
     off    = [(abs(t - o1), k) for k, t in enumerate(starts) if t != o1]
@@ -791,7 +794,8 @@ def segd_to_rsf(src, dst, opt):
 
     dtype = segd.FORMATS[rec.format][1]
     keys  = rec.keys(pick)
-    keys['epoch1'] = mseed.iso(rec.t0)
+    if rec.t0 is not None:
+        keys['epoch1'] = mseed.iso(rec.t0)
     line  = stamp(opt, [src])
     axes  = (rsf.Axis(ref.ns, ref.d, o1, 'Time', 's'),
              rsf.Axis(len(traces), 1.0, 0.0, 'Trace', None))
@@ -812,7 +816,8 @@ def segd_to_rsf(src, dst, opt):
 
     if truthy(opt.get('verbose', 'n'), 'verbose'):
         print(f'{PROG}: {src}: {len(traces)} traces of {ref.ns} samples '
-              f'from {keys["epoch1"]}, SEG-D {keys["segd_rev"]} format '
+              f'from {keys.get("epoch1", "its own time zero")}, SEG-D '
+              f'{keys["segd_rev"]} format '
               f'{rec.format} -> {dst} ({dtype})', file=sys.stderr)
 
 
