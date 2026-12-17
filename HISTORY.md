@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `536afeaa` (2026-12-17) firstmotion reads each first motion from the level of its noise window, the mean of before='s samples, with the noise the rms about it, since the Lalor records as recorded carry an offset whose sign a read from zero gave the first motions of noise alone; S8 holds it (issue #403)
 - `41bfd3d7` (2026-12-17) Merge main into blast-labels-spec: main at a1141e76 (#500's chain, #517); the branch's check that pickphase's tables carry record_mseed_ids is A9, since #500's chain took A8 on main; HISTORY kept newest first
 - `59d6cfa3` (2026-12-16) Merge pick-hp-500: pickphase picks the record high-passed a decade below the band stalta ran on, and A8 holds it (closes #500) (#517)
 - `75594a2f` (2026-12-16) Merge main into pick-hp-500: main at 9ca40d6f (the SEG-D reader, #518); HISTORY kept newest first
