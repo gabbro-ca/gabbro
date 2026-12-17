@@ -139,3 +139,13 @@ path = "python/gabbro/passive/seislib_pick.py"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2022 Fabrizio Magrini"
 SPDX-License-Identifier = "MIT"
+
+## a short cut of the Lalor Lake records, the blast of 6 March 2013,
+## for firstmotion's reference check (ADR 0077): the Geological Survey
+## of Canada's, included with the permission of Gilles Bellefleur of
+## the Geological Survey of Canada, 2026-12-17, on condition of credit,
+## and not under gabbro's licence.
+[[annotations]]
+path = "tests/tools/data/lalor/*.zarr/**"
+SPDX-FileCopyrightText = "2013 Geological Survey of Canada"
+SPDX-License-Identifier = "LicenseRef-GSC-Lalor-cut"

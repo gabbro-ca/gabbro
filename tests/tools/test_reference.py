@@ -20833,6 +20833,42 @@ def test_firstmotion_rules(build, work):
           and pold.tobytes() == pol.tobytes(), pd.stderr)
 
 
+def test_firstmotion_lalor(build, work):
+    '''sect. 5 on a real blast: the Lalor Lake blast of 6 March 2013
+    (event start 13:12:54.280 UTC), its record as recorded at every
+    station and the picks of the check's chain (issue #500), cut so
+    that firstmotion gives the labels and the first motions it gives
+    on the whole hour (tests/tools/data/lalor/README.md), stored as zarr
+    stores and read through convert. Geological Survey of Canada,
+    provided by Saeid Cheraghi and Gilles Bellefleur'''
+    import importlib.util
+    if importlib.util.find_spec('zarr') is None:
+        skip('firstmotion on the Lalor blast', 'zarr not importable; the cut is a zarr store, read by convert from=zarr')
+        return
+    data = HERE / 'data' / 'lalor'
+    src, pk, ev = (work / f'lalor_blast{n}.rsf' for n in ('', '_picks', '_ev'))
+    for n, out in zip(('', '_picks', '_ev'), (src, pk, ev)):
+        p = run(build, 'convert', 'from=zarr', 'to=rsf', 'pack=y', data / f'lalor_blast{n}.zarr', out=out)
+        if p.returncode != 0:
+            check(f'convert reads the Lalor cut\'s store lalor_blast{n}.zarr', False, p.stderr)
+            return
+    got  = {}
+    for up in (-1, 1):
+        p, lab, pol = fm_run(build, work, f'lalor_up{up}', src, pk, ev, f'up={up}')
+        got[up] = (p.stderr, lab, pol)
+    lab, pol = got[-1][1], got[-1][2]
+    check('firstmotion on the Lalor blast at the defaults with up=-1, the records\' sense: a blast, 308 first '
+          'motions up and 11 down of its 325 P picks (0.966), as on the whole hour',
+          lab is not None and lab.shape[0] == 1 and lab[0, 2] == 1 and (lab[0, 3], lab[0, 4]) == (308, 11)
+          and abs(lab[0, 5] - 308 / 319) < 1e-12 and pol.shape[0] == 325, f'{got[-1][0]} {lab}')
+    lab1, pol1 = got[1][1], got[1][2]
+    check('firstmotion on the Lalor blast with up=1, the wrong sense: not a blast, up and down swapped, every '
+          'first motion turned',
+          lab1 is not None and lab1[0, 2] == 0 and (lab1[0, 3], lab1[0, 4]) == (11, 308)
+          and pol is not None and np.array_equal(pol1[:, :2], pol[:, :2])
+          and np.array_equal(pol1[:, 2], -pol[:, 2]), f'{got[1][0]} {lab1}')
+
+
 def test_firstmotion_refusals(build, work):
     '''the refusals of sect. 3, one line each, and the keys the tables
     are held to and the outputs carry'''
@@ -21166,6 +21202,7 @@ def main():
         test_firstmotion(build, work)
         test_firstmotion_record(build, work)
         test_firstmotion_rules(build, work)
+        test_firstmotion_lalor(build, work)
         test_firstmotion_refusals(build, work)
         test_pipeline(build, work)
 
