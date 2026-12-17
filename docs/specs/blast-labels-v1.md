@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-17 11:32 MST
+Updated 2026-12-17 12:12 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
@@ -22,8 +22,9 @@ limit of sect. 5: "we can ok yes, but make note (or issue?) that it
 needs to be updated if/when we get to blast records and I want WA to
 work". So the Lalor labels and the defaults are to be checked again
 against the mine's blasting records if they are ever in hand; they are
-not among what was provided with the records. And the label is to be
-made to work on the WA DNR check of sect. 5, which it does not yet.
+not among what was provided with the records (issue #529). And the
+label is to be made to work on the WA DNR check of sect. 5, which it
+does not yet (issue #530).
 
 **Changed 2026-12-17 09:20 MST (issue #403): the WA DNR check, its
 expectation reworded and run.** Both quarry blasts are to be labelled
@@ -402,10 +403,13 @@ unknown.
   the WA DNR check shows that it can then call an earthquake a blast
   and a quarry blast not one. The maintainer wants it to work here
   (2026-12-17 11:28 MST), so this check is the one a later version of
-  the label is to pass.
+  the label is to pass (issue #530).
 
-The records are not in the repository; the scripts, the hand picks and
-the measures are kept with the check. The figures above are the
+The records are not in the repository, but for one short cut of the
+Lalor blast of D6 with its picks, which the reference suite's
+`test_firstmotion_lalor` reads (`tests/tools/data/lalor/`, ADR 0077);
+the scripts, the hand picks and the measures are kept with the
+check. The figures above are the
 checks' of 2026-12-17.
 
 ## 6. Out of scope, on purpose
