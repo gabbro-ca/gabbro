@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8129205d` (2026-12-17) Merge blast-labels-example into int-2026-12-17b: examples: blast_labels, from a SEG-Y field file to a label and a place for each event (closes #508) (#532); HISTORY kept newest first
 - `d7835733` (2026-12-17) Merge segy-range into int-2026-12-17b: convert: from=segy reads part of a file, traces by f2= and n2= or a UTC window by start= and end=, joined into one trace with epoch1 its first sample's time (#528); HISTORY kept newest first
 - `7ed1d0fa` (2026-12-17) examples: blast_labels names the Lalor records as the check's, without saying where they are kept, since #531 adds a cut of one blast to the tests (#508)
 - `7385e1cb` (2026-12-17) examples: blast_labels, from a SEG-Y field file to a label and a place for each event (closes #508)
