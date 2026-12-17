@@ -2661,7 +2661,7 @@ static const gb_param params_firstmotion[] = {
       "unknown; 1 or more; 60 suits an array of hundreds of "
       "stations, as the Lalor check's 336: on another, twice the "
       "most first motions noise alone gives an event (the spec's "
-      "D3)", NULL, NULL },
+      "D3), as examples/blast_labels sets it", NULL, NULL },
     { "frac",   "float",  "0.78",
       "an event is a blast when this fraction of its first motions "
       "or more is upward, not a blast below; above 0.5 and at most "
@@ -2680,6 +2680,7 @@ static const char desc_firstmotion[] =
     "counts that decided it. An explosion pushes the rock outward, so the\n"
     "first motion of its P wave is upward at every station (Stein and\n"
     "Wysession 2003); a slip gives both senses, and a collapse downward.\n"
+    "examples/blast_labels runs the whole chain from SEG-Y.\n"
     "\n"
     "The input is the record as recorded, not the band stalta ran on: on\n"
     "a zero-phase band a first motion can be a lobe spread ahead of the\n"
@@ -2704,7 +2705,7 @@ static const char desc_firstmotion[] =
     "picks with a first motion, up are upward and down downward: with\n"
     "fewer than nmin= in all it is unknown (-1), otherwise a blast (1)\n"
     "where the fraction frac of upward ones is frac= or more and not a\n"
-    "blast (0) below. The defaults were set by the check on the Lalor\n"
+    "blast (0) below. The defaults were set on the Lalor\n"
     "Lake records, and the label is evidence for a blast where the array\n"
     "lies over or around its sources: to one side of them it says how the\n"
     "P left toward the array, and the WA DNR check's quarry blasts read\n"
@@ -2739,8 +2740,7 @@ static const char desc_firstmotion[] =
     "- The recording system's convention. Exploration recorders follow\n"
     "  the SEG standard, under which an upward motion of a geophone is\n"
     "  written as a negative number (Thigpen et al. 1975), so up=-1,\n"
-    "  unless a conversion or a processing step has changed the sign\n"
-    "  since.\n"
+    "  unless a later step has changed the sign.\n"
     "- An event whose first motion is known: a blast, a shot of an active\n"
     "  survey, or a teleseism from an earthquake of known mechanism. Run\n"
     "  with up=1; if polout= gives its first motions downward at most of\n"

@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-12-11 12:04 MST
+Updated 2026-12-17 12:04 MST
 
 Each directory here is a flow that makes its own small synthetic
 data (all but one, `quarry_blast`, which reads a real record kept
@@ -25,6 +25,7 @@ under `gb repro`.
 | [dip_smoothing](dip_smoothing/README.md) | the slope of dipping events estimated from noisy data, and smoothing along it against across traces | math, noise, dip, pwsmooth, smooth | `f.map` over tuples of inputs, a python action drawing a png |
 | [segy_roundtrip](segy_roundtrip/README.md) | SEG-Y round trips: IEEE exact, IBM within `2^-21`, SEG-Y to RSF to SEG-Y byte for byte | convert | plain tasks with `f.tool`, a python action writing an rsf file |
 | [earthquake_location](earthquake_location/README.md) | thirty planted earthquakes under a hill located in a 3D model: absolute locations from several starts, and the double difference sharpening the cluster | math, ttfield, hypoloc, ddreloc | plain tasks naming their fields through parameters, python actions writing rsf files and a png |
+| [blast_labels](blast_labels/README.md) | an explosion and a strike-slip under an 80-station array, from a SEG-Y field file to a label for each, a blast or not, by the first motions of its P picks, and a place | convert, put, bandpass, stalta, pickphase, firstmotion, math, ttfield, hypoloc, window, wiggle | side outputs read by later tasks (`trigout=`, `eventsout=`, `polout=`), python actions writing rsf files and drawing pngs |
 | [quarry_blast](quarry_blast/README.md) | a real record: a catalogued quarry blast on 144 nodes, its loud windows, spectra, and first arrival against the catalogue; needs `GB_EXAMPLE_DATA` | taper, bandpass, envelope, segment, transp, winselect, psd, smooth, scale, window | `f.fetch` of a raw input outside the flow, side outputs, python actions drawing pngs |
 
 Many of the flows have a python function as a task, the "python
@@ -112,18 +113,21 @@ Apple-silicon Mac with 14 cores, after `make`, printed:
 ok: self-test: 6 wrong commands refused, one right one accepted.
 ok: flow self-test: 5 broken examples failed at the step that catches each, one sound one passed.
 ok: a missing dependency skips the flows out loud, and fails them under --require-deps.
-ok   deconvolution          0.7 s  (plan 0.1, run 0.2, check 0.1, idle 0.1, repro 0.2)
-ok   dip_smoothing          1.9 s  (plan 0.1, run 0.6, check 0.2, idle 0.3, repro 0.7)
-ok   earthquake_location    3.3 s  (plan 0.2, run 1.3, check 0.1, idle 0.3, repro 1.2)
-ok   fk_3d                  0.7 s  (plan 0.1, run 0.1, check 0.1, idle 0.1, repro 0.2)
-ok   gain_agc               1.6 s  (plan 0.1, run 0.5, check 0.1, idle 0.2, repro 0.6)
-ok   segy_roundtrip         1.6 s  (plan 0.2, run 0.5, check 0.1, idle 0.2, repro 0.5)
-ok   shot_gather            1.8 s  (plan 0.2, run 0.6, check 0.1, idle 0.3, repro 0.6)
-ok   slant_stack            1.7 s  (plan 0.1, run 0.6, check 0.1, idle 0.2, repro 0.6)
-ok   smooth_vs_filter       1.7 s  (plan 0.1, run 0.5, check 0.1, idle 0.3, repro 0.6)
-ok   spectra                1.9 s  (plan 0.1, run 0.7, check 0.2, idle 0.3, repro 0.7)
-ok   velocity_analysis      2.4 s  (plan 0.1, run 0.9, check 0.2, idle 0.3, repro 0.9)
-flow examples: 11 run, 0 failed, 19.4 s
+ok: an unset NEEDS_ENV variable skips its example out loud, and fails it under --require-data.
+ok   blast_labels           6.1 s  (plan 0.4, run 2.2, check 0.3, idle 0.7, repro 2.5)
+ok   deconvolution          0.8 s  (plan 0.2, run 0.2, check 0.1, idle 0.1, repro 0.2)
+ok   dip_smoothing          2.8 s  (plan 0.2, run 0.9, check 0.4, idle 0.5, repro 0.9)
+ok   earthquake_location    5.0 s  (plan 0.5, run 1.4, check 0.4, idle 0.6, repro 2.1)
+ok   fk_3d                  1.4 s  (plan 0.3, run 0.2, check 0.6, idle 0.1, repro 0.2)
+ok   gain_agc               2.6 s  (plan 0.1, run 0.8, check 0.4, idle 0.5, repro 0.8)
+SKIP quarry_blast         (GB_EXAMPLE_DATA not set; the example reads a record that is not in the repository, see its README)
+ok   segy_roundtrip         3.0 s  (plan 0.7, run 0.8, check 0.3, idle 0.4, repro 0.7)
+ok   shot_gather            2.8 s  (plan 0.2, run 0.8, check 0.4, idle 0.5, repro 0.9)
+ok   slant_stack            3.0 s  (plan 0.2, run 0.8, check 0.4, idle 0.5, repro 1.1)
+ok   smooth_vs_filter       2.8 s  (plan 0.2, run 0.7, check 0.7, idle 0.5, repro 0.7)
+ok   spectra                2.8 s  (plan 0.1, run 0.9, check 0.4, idle 0.5, repro 0.9)
+ok   velocity_analysis      3.3 s  (plan 0.2, run 1.1, check 0.4, idle 0.5, repro 1.1)
+flow examples: 12 run, 0 failed, 1 skipped, 36.7 s
 ```
 
 ## Adding an example
