@@ -247,12 +247,12 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline:
     for note in inp.notes() {
         eprintln!("{reader}: {note}");
     }
-    let (out_meta, out_dtype) = pipeline.header(&inp.meta(), inp.dtype())?;
-    let mut out = common.writer(output.as_deref(), &out_meta, out_dtype, &inp.files())?;
+    let plan = pipeline.plan(&inp.meta(), inp.dtype())?;
+    let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("{tool}: {note}");
     }
-    pipeline::run_files(&pipeline, &mut inp, &mut out)?;
+    pipeline::run_files(plan, &mut inp, &mut out)?;
     out.finish()
 }
 

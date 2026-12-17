@@ -199,9 +199,13 @@ impl Stage {
     }
 }
 
-/// Every step started: each one's running form and what it is given, and
-/// the output's header and format (its stage too, for sizing blocks).
-struct Plan {
+/// A pipeline started on one input: every step fitted to the header its
+/// predecessor makes, each refusal already made, and the memory checked.
+/// It knows the output's header and format before it runs, so a caller
+/// makes the writer from [`Plan::meta`] and [`Plan::dtype`] and then
+/// runs the same plan (each step is started once).
+pub struct Plan {
+    input: Stage,
     steps: Vec<(Run, Stage)>,
     out: Stage,
     meta: Meta,
@@ -274,7 +278,7 @@ impl Pipeline {
     /// Start every step on the header its predecessor makes, so that all
     /// refusals come before any output, then check the memory the steps
     /// that need the whole cube will hold.
-    fn start(&self, meta: &Meta, dtype: Dtype) -> Result<Plan> {
+    pub fn plan(&self, meta: &Meta, dtype: Dtype) -> Result<Plan> {
         let blame = |e: Error, name: &str| if self.named { e.from_step(name) } else { e };
         let (mut m, mut f) = (meta.clone(), dtype);
         let mut steps = Vec::with_capacity(self.entries.len());
@@ -285,7 +289,8 @@ impl Pipeline {
             m.history.push(e.stamp.clone());
             f = started.dtype;
         }
-        let plan = Plan { steps, out: Stage { counts: m.counts(), dtype: f }, meta: m };
+        let input = Stage { counts: meta.counts(), dtype };
+        let plan = Plan { input, steps, out: Stage { counts: m.counts(), dtype: f }, meta: m };
 
         // a step that needs the whole cube holds its input and its output
         // (or working copy) at once, and while a run of trace steps sits
@@ -318,25 +323,35 @@ impl Pipeline {
         Ok(plan)
     }
 
-    /// The output header and format this pipeline makes from `meta` in
-    /// `dtype`, without running it.
-    pub fn header(&self, meta: &Meta, dtype: Dtype) -> Result<(Meta, Dtype)> {
-        let plan = self.start(meta, dtype)?;
-        Ok((plan.meta, plan.out.dtype))
+    /// Plan and run in one go, for a caller that needs no header before
+    /// the sink starts (a sink in memory, say).
+    pub fn run(&self, meta: &Meta, dtype: Dtype, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
+        self.plan(meta, dtype)?.run(src, sink)
+    }
+}
+
+impl Plan {
+    /// The output's header.
+    pub fn meta(&self) -> &Meta {
+        &self.meta
     }
 
-    /// Run the steps over the samples of `src` (described by `meta` and
-    /// `dtype`) into `sink`: each run of trace steps streams a block at a
+    /// The output's format.
+    pub fn dtype(&self) -> Dtype {
+        self.out.dtype
+    }
+
+    /// Run the steps over the samples of `src` (the input this plan was
+    /// made for) into `sink`: each run of trace steps streams a block at a
     /// time, into the sink or into the whole step that ends the run, whose
     /// result then feeds what follows.
-    pub fn run(&self, meta: &Meta, dtype: Dtype, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
-        let Plan { steps, out, meta: out_meta } = self.start(meta, dtype)?;
+    pub fn run(self, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
+        let Plan { input, steps, out, meta: out_meta } = self;
         sink.start(&out_meta, out.dtype)?;
         let mut feed = Feed::Source(src);
         let mut steps = steps.into_iter().peekable();
         if steps.peek().is_none() {
-            let n = meta.counts().iter().product();
-            return sink.write_block(feed.next(dtype, n)?);
+            return sink.write_block(feed.next(input.dtype, input.samples())?);
         }
         loop {
             // a segment: the trace steps up to the next whole step (or the end)
@@ -390,17 +405,49 @@ impl Pipeline {
     }
 }
 
-/// Run `pipeline` over an opened input into `out` (an output file, as a
-/// `gb` tool does, or any other sink).
-pub fn run_files(pipeline: &Pipeline, inp: &mut crate::io::Reader, out: &mut dyn Sink) -> Result<()> {
-    let (meta, dtype) = (inp.meta(), inp.dtype());
-    pipeline.run(&meta, dtype, inp, out)?;
+/// Run `plan` over the opened input it was made for into `out` (an output
+/// file, as a `gb` tool does, or any other sink).
+pub fn run_files(plan: Plan, inp: &mut crate::io::Reader, out: &mut dyn Sink) -> Result<()> {
+    plan.run(inp, out)?;
     inp.end()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A step that passes its traces through and counts its starts.
+    struct Counted(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+    struct Through;
+
+    impl TraceRun for Through {
+        fn block(&self, _first: usize, b: Block) -> Result<Block> {
+            Ok(b)
+        }
+    }
+
+    impl StepSpec for Counted {
+        fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(Through)) })
+        }
+    }
+
+    #[test]
+    fn each_step_starts_once_for_the_header_and_the_run() {
+        let starts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut p = Pipeline::new();
+        p.push("a", Box::new(Counted(starts.clone())), "# a").push("b", Box::new(Counted(starts.clone())), "# b");
+        let meta = Meta::of_shape(&[4, 2]);
+        let data: Vec<u8> = (0..8u32).flat_map(|v| (v as f32).to_ne_bytes()).collect();
+        let plan = p.plan(&meta, Dtype::F32).unwrap();
+        assert_eq!((plan.meta().history.len(), plan.dtype()), (2, Dtype::F32));
+        let mut sink = Collect::default();
+        plan.run(&mut Bytes::new(&data), &mut sink).unwrap();
+        assert_eq!(sink.bytes, data);
+        assert_eq!(starts.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
 
     #[test]
     fn a_whole_result_taken_whole_is_moved_not_copied() {
