@@ -555,14 +555,14 @@ static const gb_example examples_clip[] = {
 
 static const gb_param params_convert[] = {
     { "from",    "enum",   NULL,
-      "the input format: rsf, segy, su, zarr, or mseed (miniSEED, "
-      "read only, into rsf)", "rsf,segy,su,zarr,mseed", NULL },
+      "the input format: rsf, segy, su, zarr, mseed (miniSEED, read "
+      "only, into rsf), or segd (SEG-D, read only, into rsf)", "rsf,segy,su,zarr,mseed,segd", NULL },
     { "to",      "enum",   NULL,
       "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "hdr",     "string", NULL,
-      "the trace header table: written when reading segy or su (or "
-      "none to drop the headers, stated), read when writing either, "
-      "as its row among the inputs says", NULL, NULL },
+      "the trace header table: written when reading segy, su or "
+      "segd (or none to drop the headers, stated), read when "
+      "writing segy or su, as its row among the inputs says", NULL, NULL },
     { "text",    "string", NULL,
       "the 3,200-byte textual header as ascii text: written when "
       "reading segy (a dump), read when writing it, as its row "
@@ -605,6 +605,11 @@ static const gb_param params_convert[] = {
       "(nan too), so a channel with gaps comes out as one regular "
       "trace, each gap listed in the mseed_gaps key; unset, a gap "
       "is refused. an overlap is refused either way", NULL, NULL },
+    { "chanset", "string", NULL,
+      "reading segd: the channel sets to convert, a comma list of "
+      "their numbers; unset, every one. traces share axis 1, so "
+      "channel sets that differ in sample count, interval or first "
+      "sample are converted apart", NULL, NULL },
 };
 static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
@@ -658,11 +663,21 @@ static const char desc_convert[] =
     "each gap filled (first sample+count@channel) and mseed_fill the\n"
     "value, and an overlap is still refused. Integers stay integers\n"
     "when the value is a whole number they hold. The rules are in the\n"
-    "miniSEED spec, docs/specs/mseed-v1.md.\n";
+    "miniSEED spec, docs/specs/mseed-v1.md.\n"
+    "\n"
+    "Reading SEG-D (revisions 1, 2.0 and 2.1; one demultiplexed record\n"
+    "of format 8058, 8038 or 8036) writes a trace per channel on axis 2\n"
+    "and time on axis 1: epoch1 the record's time zero from general\n"
+    "header 1, o1 the first timing word, and the samples as on tape.\n"
+    "hdr= is demanded as for SEG-Y: a 17-row table of the trace\n"
+    "headers, the receiver line and point among them. chanset= picks\n"
+    "the channel sets when they differ in length or interval. The\n"
+    "rules and refusals are in docs/specs/segd-v1.md.\n";
 static const char *const usage_convert[] = {
     "" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=mseed to=rsf day.mseed day.rsf",
+    "" GB_CLI_PREFIX "convert from=segd to=rsf rec.sgd rec.rsf hdr=hdr.rsf",
 };
 static const gb_input inputs_convert[] = {
     { "line.sgy", "one", "any",
@@ -700,6 +715,9 @@ static const char *const refs_convert[] = {
     "Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.",
     "FDSN, 2012, SEED Reference Manual, version 2.4: International Federation of Digital Seismograph Networks, https://www.fdsn.org/pdf/SEEDManual_V2.4.pdf.",
     "FDSN, 2023, miniSEED 3 specification, rev. 2023-01-18: International Federation of Digital Seismograph Networks, https://docs.fdsn.org/projects/miniseed3/.",
+    "SEG, 1994, Digital field tape format standards: SEG-D, revision 1, by the SEG Subcommittee on Field Tape Standards: Geophysics, 59, 668-684, doi:10.1190/1.1443626.",
+    "SEG, 1996, SEG-D, Rev 2.0 (minor revisions 2001 and 2004), by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
+    "SEG, 2006, SEG-D, Rev 2.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
 };
 
 static const gb_param params_convolve[] = {
