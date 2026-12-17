@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bc5ddaab` (2026-12-16) segy: a file written as rev 2 carries the byte-order constant 16909060 in bytes 3297-3300, so one promoted by a long trace reads back without the line about a missing constant
 - `2e4b4d5c` (2026-12-16) Merge segd-504 into int-2026-12-16: convert: from=segd reads one demultiplexed SEG-D record of revisions 1, 2.0 and 2.1, its time zero to epoch1, each trace's first timing word read signed, and its trace headers to a 17-row table (closes #504); HISTORY kept newest first
 - `e60be6c4` (2026-12-16) site: the SEG-D spec is kept off the site with the other reader specs, read in the repository as the guide cites it, so the strict build has no page outside the nav (part of #504)
 - `b75c5617` (2026-12-16) docs: the guide index lists miniSEED and SEG-D among the formats read, read only (part of #504)
