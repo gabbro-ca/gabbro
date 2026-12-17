@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-17 01:35 MST
+Updated 2026-12-17 12:03 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,11 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-17 12:03 MST (issue #508): sect. 1 names an example.**
+`examples/blast_labels` runs the chain of sect. 1, with `firstmotion`
+after `pickphase`, from a SEG-Y field file to a place for each event.
+Nothing in the spec's rules changed.
 
 **Changed 2026-12-17 01:35 MST (issue #403): the check that
 `pickphase`'s tables carry the record's `mseed_ids` is A9.** It was A8
@@ -217,6 +222,11 @@ the band and above the noise. Noise that reaches up to the corner
 still spoils weak arrivals, and a corner nearer the band spreads strong
 ones ahead (6 ms at 5 Hz under a 20 to 100 Hz band, on the issue's
 records).
+
+`examples/blast_labels` runs this chain on a synthetic record, from a
+SEG-Y field file to a place for each event, with `firstmotion`
+(`blast-labels-v1.md`) labelling each a blast or not after
+`pickphase`.
 
 `start.rsf`, one start for each event written, is the association's
 to make (step 5); until it is built, a start at the station picked

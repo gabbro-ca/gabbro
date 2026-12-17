@@ -16,6 +16,7 @@ a blast or unknown by the first motions of its P picks, with the
 counts that decided it. An explosion pushes the rock outward, so the
 first motion of its P wave is upward at every station (Stein and
 Wysession 2003); a slip gives both senses, and a collapse downward.
+examples/blast_labels runs the whole chain from SEG-Y.
 
 The input is the record as recorded, not the band stalta ran on: on
 a zero-phase band a first motion can be a lobe spread ahead of the
@@ -40,7 +41,7 @@ among the samples read is not counted. Of an event's
 picks with a first motion, up are upward and down downward: with
 fewer than nmin= in all it is unknown (-1), otherwise a blast (1)
 where the fraction frac of upward ones is frac= or more and not a
-blast (0) below. The defaults were set by the check on the Lalor
+blast (0) below. The defaults were set on the Lalor
 Lake records, and the label is evidence for a blast where the array
 lies over or around its sources: to one side of them it says how the
 P left toward the array, and the WA DNR check's quarry blasts read
@@ -75,8 +76,7 @@ three ways to tell:
 - The recording system's convention. Exploration recorders follow
   the SEG standard, under which an upward motion of a geophone is
   written as a negative number (Thigpen et al. 1975), so up=-1,
-  unless a conversion or a processing step has changed the sign
-  since.
+  unless a later step has changed the sign.
 - An event whose first motion is known: a blast, a shot of an active
   survey, or a teleseism from an earthquake of known mechanism. Run
   with up=1; if polout= gives its first motions downward at most of
@@ -100,7 +100,7 @@ three ways to tell:
 | `before=` | float | 0.5 | the level is the mean, and the noise the root mean square about it, of this many seconds of samples ahead of each pick's sample, s; positive and finite; under three samples gives no first motion |
 | `after=` | float | 0.02 | the first motion is searched for in this many seconds of samples from each pick's sample on, s; positive and finite, one sample or more |
 | `snr=` | float | 3 | the first sample from the pick whose departure from the level is at least this many times the noise decides the first motion; positive and finite |
-| `nmin=` | int | 60 | an event with fewer picks with a first motion than this is unknown; 1 or more; 60 suits an array of hundreds of stations, as the Lalor check's 336: on another, twice the most first motions noise alone gives an event (the spec's D3) |
+| `nmin=` | int | 60 | an event with fewer picks with a first motion than this is unknown; 1 or more; 60 suits an array of hundreds of stations, as the Lalor check's 336: on another, twice the most first motions noise alone gives an event (the spec's D3), as examples/blast_labels sets it |
 | `frac=` | float | 0.78 | an event is a blast when this fraction of its first motions or more is upward, not a blast below; above 0.5 and at most 1 |
 | `polout=` | string, file out | `-` | where to write each P pick's first motion: double, n1 = 4 (the event, the station, the first motion: 1, -1, or 0 for none, and the magnitude of the departure from the level of the sample that decided it over the noise, 0 for none), n2 = P picks |
 

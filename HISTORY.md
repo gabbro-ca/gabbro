@@ -132,6 +132,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `d7835733` (2026-12-17) Merge segy-range into int-2026-12-17b: convert: from=segy reads part of a file, traces by f2= and n2= or a UTC window by start= and end=, joined into one trace with epoch1 its first sample's time (#528); HISTORY kept newest first
+- `7ed1d0fa` (2026-12-17) examples: blast_labels names the Lalor records as the check's, without saying where they are kept, since #531 adds a cut of one blast to the tests (#508)
+- `7385e1cb` (2026-12-17) examples: blast_labels, from a SEG-Y field file to a label and a place for each event (closes #508)
 - `088a0fa1` (2026-12-17) Merge blast-labels-spec: firstmotion: P first motions label picked events blasts, not blasts or unknown, with its spec (part of #403) (#499)
 - `5e4b7262` (2026-12-17) docs: the blast labels spec accepted by the maintainer, 2026-12-17 11:28 MST, its defaults and the limit of sect. 5, to be checked again against the mine's blasting records if they are ever in hand and to be made to work on the WA DNR check (issue #403)
 - `d98786ff` (2026-12-17) Merge main into blast-labels-spec: main at f6b203dd (#524, #525, #526); HISTORY kept newest first, PROVENANCE's Updated line main's

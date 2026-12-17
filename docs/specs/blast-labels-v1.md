@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-17 11:32 MST
+Updated 2026-12-17 12:03 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
@@ -15,6 +15,13 @@ records, and to be built as soon as those records are in hand ("if we
 have Lalor available then lets do it now"). They are. The maintainer
 accepted the spec on 2026-12-17 at 11:28 MST, its defaults and the
 limit of sect. 5, with two things to come back to (the note below).
+
+**Changed 2026-12-17 12:03 MST (issue #508): the chain as an example.**
+`examples/blast_labels` runs the chain of sect. 3 on a synthetic, an
+explosion and a strike-slip under an 80-station array, from a SEG-Y
+field file to a label and a place for each event, and sets `nmin=`
+for its array by the rule of D3; sect. 3 names it. The examples gate
+runs it. Nothing in the spec's rules changed.
 
 **Changed 2026-12-17 11:32 MST (issue #403): accepted, with two things
 to come back to.** The maintainer accepted the defaults of D3 and the
@@ -165,6 +172,9 @@ gbpickphase trig=trig.rsf eventsout=ev.rsf hp.rsf picks.rsf
 gbfirstmotion up=1 picks=picks.rsf events=ev.rsf polout=pol.rsf \
     rec.rsf labels.rsf
 ```
+
+`examples/blast_labels` runs this chain on a synthetic record, from a
+SEG-Y field file to a label and a place for each event.
 
 **Inputs.** The record as recorded (time in seconds on axis 1, one
 trace per station on axis 2), not the band `stalta` ran on nor the
