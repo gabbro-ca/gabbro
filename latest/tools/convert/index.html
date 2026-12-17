@@ -1866,7 +1866,12 @@ in file order on axis 2) and demands hdr=, a destination for the
 dropped. A trace of more than 65535 samples is stated by rev 2.0's
 32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its
 writer clips at 65535, and ns= gives the length such a file cannot
-state. Named binary reel fields ride the cube as segy_ keys, so
+state. f2= and n2= read only those traces; start= and end= (UTC)
+only the traces their times put in that window, joined
+into one trace from start= to before end=, epoch1 its first
+sample's time: a gap, an overlap, or a time not in UTC, GMT or GPS
+is refused (the spec's Time windows).
+Named binary reel fields ride the cube as segy_ keys, so
 nothing is lost by default; the textual headers are prose,
 dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
@@ -1879,8 +1884,8 @@ is taken in the fixed order of the specification, in one line
 that says so, and one with some names missing is refused. The
 implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
-memory-mapped read where the format allows, a whole copy where
-samples are converted.</p>
+memory-mapped read where the format allows, copied where samples
+are converted.</p>
 <p>Reading miniSEED (versions 2 and 3; int16, int32, float32,
 float64, Steim-1 and Steim-2, either byte order) writes one trace
 per channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis
@@ -2019,6 +2024,30 @@ rules and refusals are in docs/specs/segd-v1.md.</p>
 <td>reading segy: the samples of each trace, for a file whose 16-bit counts are clipped at 65535 (rev 0 and rev 1 writers clip a longer trace's count there); a stated count other than 65535 or 0 that differs is refused. the SEG-Y header convention's Sample counts above 65535 says how to find it</td>
 </tr>
 <tr>
+<td><code>f2=</code></td>
+<td>int</td>
+<td><code>-</code></td>
+<td>reading segy: the first trace read, from 0 as {gb}window counts it and from the end when negative; unset, 0. only the traces f2= and n2= name are read, and axis 2 of the cube and of the table start at f2</td>
+</tr>
+<tr>
+<td><code>n2=</code></td>
+<td>int</td>
+<td><code>-</code></td>
+<td>reading segy: the traces read from f2= on, 1 or more; unset, to the last</td>
+</tr>
+<tr>
+<td><code>start=</code></td>
+<td>string</td>
+<td><code>-</code></td>
+<td>reading segy: where a time window starts, an instant of UTC written as epoch1 is (2025-08-15T16:57:42Z, with up to nine digits of fraction); the traces whose recorded times (bytes 157 to 168) put samples in the window are found by bisection and joined into one trace of the samples at or after start= and before end=, epoch1 the first one's time. given with end=, never with f2= or n2=; the SEG-Y header convention's Time windows says what is refused</td>
+</tr>
+<tr>
+<td><code>end=</code></td>
+<td>string</td>
+<td><code>-</code></td>
+<td>reading segy: where a time window ends, an instant of UTC written as start= is; the samples kept are before it</td>
+</tr>
+<tr>
 <td><code>chunk=</code></td>
 <td>string</td>
 <td><code>-</code></td>
@@ -2076,6 +2105,32 @@ head<span class="w"> </span>-1
 <p>prints:</p>
 <div class="language-text highlight"><pre><span></span><code>0:             3            3            3            3            3
 </code></pre></div>
+<p><strong>Two traces from the middle of a file, read alone: f2=3 n2=2</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">6</span><span class="w"> </span><span class="nv">d2</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbmath<span class="w"> </span><span class="nv">result</span><span class="o">=</span><span class="s2">"x2"</span><span class="w"> </span>&gt;<span class="w"> </span>tr.rsf<span class="w"> </span><span class="o">&amp;&amp;</span>
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>tr.rsf<span class="w"> </span>tr.sgy<span class="w"> </span><span class="o">&amp;&amp;</span>
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segy<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>tr.sgy<span class="w"> </span>two.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>none<span class="w"> </span><span class="nv">f2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span><span class="o">&amp;&amp;</span>
+gbdisfil<span class="w"> </span>&lt;<span class="w"> </span>two.rsf
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0: 3 3 3 4 4
+</code></pre></div>
+<p><strong>A UTC window across the end of a minute of a node's one-minute traces, joined into one trace: the last two samples of 16:50 and the first two of 16:51</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1500</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">0</span>.04<span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">d2</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span><span class="p">|</span>
+gbmath<span class="w"> </span><span class="nv">result</span><span class="o">=</span><span class="s2">"1000*x2+floor(25*x1+0.5)"</span><span class="w"> </span>&gt;<span class="w"> </span>min.rsf<span class="w"> </span><span class="o">&amp;&amp;</span>
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">92</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">d2</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span><span class="p">|</span>
+gbmath<span class="w"> </span><span class="nv">result</span><span class="o">=</span><span class="s2">"2025*(floor((x1-59)/99)-floor((x1-60)/99))\</span>
+<span class="s2">+227*(floor((x1-60)/99)-floor((x1-61)/99))\</span>
+<span class="s2">+16*(floor((x1-61)/99)-floor((x1-62)/99))\</span>
+<span class="s2">+(50+x2)*(floor((x1-62)/99)-floor((x1-63)/99))\</span>
+<span class="s2">+4*(floor((x1-64)/99)-floor((x1-65)/99))"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdd<span class="w"> </span><span class="nv">type</span><span class="o">=</span>int<span class="w"> </span>&gt;<span class="w"> </span>th.rsf<span class="w"> </span><span class="o">&amp;&amp;</span>
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>min.rsf<span class="w"> </span>min.sgy<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>th.rsf<span class="w"> </span><span class="o">&amp;&amp;</span>
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segy<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>min.sgy<span class="w"> </span>w.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>none<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">start</span><span class="o">=</span><span class="m">2025</span>-08-15T16:50:59.92Z<span class="w"> </span><span class="nv">end</span><span class="o">=</span><span class="m">2025</span>-08-15T16:51:00.08Z<span class="w"> </span><span class="o">&amp;&amp;</span>
+gbdisfil<span class="w"> </span>&lt;<span class="w"> </span>w.rsf
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0: 1498 1499 1000 1001
+</code></pre></div>
 <p><strong>Dropping trace headers is a choice, not an accident</strong></p>
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>line2.rsf<span class="w"> </span><span class="o">&amp;&amp;</span>
 gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>line2.rsf<span class="w"> </span>line2.sgy<span class="w"> </span><span class="o">&amp;&amp;</span>
@@ -2114,7 +2169,7 @@ gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>9c33f9276d56</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>eaa8cf4d2987</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

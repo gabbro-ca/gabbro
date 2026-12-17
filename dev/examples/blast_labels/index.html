@@ -1,0 +1,2167 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/examples/blast_labels/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Blast labels on an array record: from SEG-Y to a label and a place - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#blast-labels-on-an-array-record-from-seg-y-to-a-label-and-a-place" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="https://gabbro.ca" title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Blast labels on an array record: from SEG-Y to a label and a place
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="https://gabbro.ca" title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#run-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The record
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-steps-their-parameters-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The steps, their parameters and why
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-checkpy-asserts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What check.py asserts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-sign-is-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which sign is up
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-label-is-evidence-of" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the label is evidence of
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-figures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The figures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-lalor-check-needs-beyond-this" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the Lalor check needs beyond this
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="blast-labels-on-an-array-record-from-seg-y-to-a-label-and-a-place">Blast labels on an array record: from SEG-Y to a label and a place<a class="headerlink" href="#blast-labels-on-an-array-record-from-seg-y-to-a-label-and-a-place" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-17 12:34 MST</p>
+<p>We label two events of an array record as a blast or not, and place
+them, from the field file on: the events found on a band, their P
+onsets picked, the first motion of every pick read, a label for each
+event, and its place from the same picks. This is the chain of
+<code>docs/specs/blast-labels-v1.md</code> (sect. 3) that the Lalor Lake check of
+its sect. 5 runs on real records (Geological Survey of Canada,
+provided by Saeid Cheraghi and Gilles Bellefleur), at the size of a
+test, on a synthetic made for it, where each event's kind and place
+are known.</p>
+<h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
+<p>From this directory, with <code>gb</code> and the tools on <code>PATH</code> (the
+<a href="../">index</a> says how from a source checkout):</p>
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan<span class="w"> </span>--tree<span class="w">      </span><span class="c1"># what would run, and why</span>
+gb<span class="w"> </span>run<span class="w">              </span><span class="c1"># make every output</span>
+python3<span class="w"> </span>check.py<span class="w">    </span><span class="c1"># hold the outputs to the claims below</span>
+gb<span class="w"> </span>repro<span class="w">            </span><span class="c1"># rerun apart and compare every output bit for bit</span>
+</code></pre></div>
+<p>Every number the example depends on is in the <code>CFG</code> dictionary at the
+top of <code>flow.py</code>; <code>check.py</code> reads its known answers from there too.
+On an Apple M4 Pro, <code>gb run</code> takes 2.2 s wall and <code>gb repro</code>
+reproduces the 25 tasks bit for bit.</p>
+<h2 id="the-record">The record<a class="headerlink" href="#the-record" title="Permanent link">&para;</a></h2>
+<p>A python action writes 60 s at 2 ms from an 80-station surface array,
+8 by 10 stations 150 m apart: an explosion at 20 s, 800 m below the
+array, and a vertical strike-slip at 40 s, 900 m below it, in white
+noise of rms 1, the P velocity 5000 m/s. Each arrival is a 40 Hz
+sine decaying over 30 ms, its peak 40 times the noise. The
+explosion's P is a compression at every station; the slip's is a
+compression in two quadrants and a dilatation in the other two, each
+station's arrival scaled by its radiation, so that stations near its
+nodal planes record little. The samples follow the SEG standard, an
+upward motion of the ground written as a negative number, as an
+exploration recorder writes it.</p>
+<h2 id="the-steps-their-parameters-and-why">The steps, their parameters and why<a class="headerlink" href="#the-steps-their-parameters-and-why" title="Permanent link">&para;</a></h2>
+<p><strong>1. The field file.</strong> <code>gbconvert</code> writes the record to SEG-Y and
+reads it back as a field file is read: <code>gbconvert from=segy to=rsf
+record.sgy raw.rsf hdr=none</code>. A field SEG-Y file needs <code>hdr=</code>, a table
+of the trace headers or <code>none</code> to say they are dropped. The sample
+interval comes from the reel header; the start does not, so <code>gbput
+epoch1=2013-03-06T12:00:00.000Z</code> gives it, the UTC time of the first
+sample. The reading says in one line that the file, a rev 1 file,
+has no byte-order constant (rev 2 added one) and was read as
+big-endian. A SEG-D record (<code>gbconvert from=segd</code>) gives its start
+itself, and each trace's receiver line and point in its header table
+(<code>hdr=</code>); a miniSEED one (<code>from=mseed</code>) its start and its channels'
+<code>mseed_ids</code>. A field SEG-Y file whose traces hold
+more than 65535 samples, as every Lalor hour does, is read with
+<code>ns=</code>.</p>
+<p><strong>2. The events, on a band.</strong> <code>gbbandpass flo=20 fhi=100 nlo=4 nhi=4
+pad=y</code>, the band where the arrivals stand above the noise; <code>pad=y</code> so
+the end of each trace does not wrap onto its start. <code>gbstalta
+sta=0.05 lta=10 on=4 off=1.5 coin=20 win=1 sigmas=5</code>: a short average
+of 50 ms, a few periods of the band, a long one of 10 s, the trigger
+on at 4 and off at 1.5; an event where 20 stations, a quarter of the
+array, trigger within 1 s, longer than the moveout across it.
+<code>sigmas=5</code> raises <code>coin=</code> above the count of trigger starts chance
+gives within <code>win=</code> when that count is larger; here chance gives
+2.54 and <code>coin=20</code> stands, but in a busy record it does not.</p>
+<p><strong>3. The P onsets, on the record high-passed.</strong> <code>gbbandpass flo=2
+nlo=4 pad=y</code>, a decade below the band's low corner, then <code>gbpickphase
+method=aic before=0.3 after=0.15 trig=trig.rsf eventsout=ev.rsf</code>: the
+AIC onset from 0.3 s before each trigger to 0.15 s after it. Not on
+the band: a zero-phase band spreads an arrival ahead of its onset, and
+the AIC picks early there, the earlier the stronger the arrival
+(<code>phase-picking-v1.md</code> sect. 1, issue #500).</p>
+<p><strong>4. The first motions, on the record as recorded.</strong> <code>gbfirstmotion
+up=-1 nmin=10 picks=picks.rsf events=ev.rsf polout=pol.rsf rec.rsf
+labels.rsf</code>. For each pick the level and the noise are the mean and
+the rms of the 0.5 s before it (<code>before=</code>), and the first motion is
+the sign of the first departure from the level of at least 3 times
+the noise (<code>snr=</code>) within 0.02 s of the pick (<code>after=</code>). An event
+with 78 percent or more of its first motions upward (<code>frac=</code>) is a
+blast. These are the defaults the Lalor check set. Not on the band
+nor on the high-passed record: a filter can put a lobe of the other
+sign ahead of the arrival.</p>
+<p><code>nmin=</code> is set for the array. The default, 60, is for an array of
+hundreds of stations, as Lalor's 336 are; on 80 every event would be
+unknown at it. The spec's rule is twice the most first motions noise
+alone gives an event, so the flow reads the same picks on the
+record's noise alone, the same seed with the arrivals left out
+(<code>noise.rsf</code>): at most 5 an event, so <code>nmin=10</code>.</p>
+<p><strong>5. The place.</strong> <code>gbttfield stations=stations.rsf vp.rsf ttp.rsf</code> on
+a uniform 5000 m/s cube made with <code>gbmath</code>, 50 m between nodes, the
+stations' x, y and depth in the cube's frame; then <code>gbhypoloc
+ttp=ttp.rsf ground=vp.rsf hypo=start.rsf vpvs=1.73 picks.rsf
+places.rsf</code>. <code>pickphase</code>'s picks are what <code>hypoloc</code> reads, with no step
+between: the station is the trace's index, and the origin shift takes
+up the times being from each event's start. <code>hypo=</code> holds one start,
+which <code>hypoloc</code> takes for every event, and says so in one line.</p>
+<p><strong>6. The figures.</strong> For each event, <code>gbwindow min1= max1=</code> of the
+record and <code>gbwiggle skip=2 picks=</code>, its picks as red bars; and a map
+of its first motions, as <code>gbgraph points=pol.rsf stations=stations.rsf
+color=motion event=</code> draws it. Two python actions serve them: one
+writes an event's picks as the two columns (trace, time on the record)
+that <code>wiggle</code> reads, since <code>wiggle</code> takes no event to choose; the
+other calls the plotting <code>graph</code> runs, since a flow hands a task's
+first input to its tool by position and <code>graph</code> would draw that as a
+curve too.</p>
+<p>The tools' lines from <code>gb run</code>:</p>
+<div class="language-text highlight"><pre><span></span><code>read: convert: record.sgy: no byte-order constant in the reel header; read as big-endian, settled by the format code (endian= overrides)
+events: stalta: 80 traces, 127 triggers, 2 events of 20 stations or more within win=1 (126 triggers in them), 0.0 s
+events: stalta: coin=20 of coin=20 and sigmas=5: 127 trigger starts give 2.54 within win=1 by chance
+picks: pickphase: 126 picks of 2 events written, from 126 triggers: 0 at the edge of their window, 0 in a window too short or flat; 0 events with fewer than four picks at three stations left out, 0.0 s
+labels: firstmotion: 2 events labelled, 1 blast, 1 not a blast and 0 unknown; 125 of 126 P picks with a first motion, 100 up and 25 down, and of the rest 1 with no sample at snr= times the noise, 0 with a noise window under three samples or constant, 0 outside the record and 0 at a sample that is nan or inf; 0 picks of other phases passed over, 0.0 s
+noise: firstmotion: 2 events labelled, 0 blasts, 0 not blasts and 2 unknown; 9 of 126 P picks with a first motion, 2 up and 7 down, and of the rest 117 with no sample at snr= times the noise, 0 with a noise window under three samples or constant, 0 outside the record and 0 at a sample that is nan or inf; 0 picks of other phases passed over, 0.0 s
+hypoloc: hypoloc: hypo= holds one start, taken for each of the 2 events the picks name
+hypoloc: hypoloc: 2 events, 126 picks, 1 start; converged 2, median misfit 0.0006 s
+</code></pre></div>
+<p><code>gb plan --tree</code> on a fresh copy:</p>
+<div class="language-text highlight"><pre><span></span><code>synthetic                              run  this task has not run before
+`-- segy                               run  upstream synthetic will rebuild
+    `-- read                           run  upstream segy will rebuild
+        `-- rec                        run  upstream read will rebuild
+            |-- band                   run  upstream rec will rebuild
+            |   `-- events             run  upstream band will rebuild
+            |       `-- picks          run  upstream hp and events will rebuild
+            |           |-- labels     run  upstream rec and picks will rebuild
+            |           |   |-- map0   run  upstream labels and stations will rebuild
+            |           |   `-- map1   run  upstream labels and stations will rebuild
+            |           |-- noise      run  upstream quiet and picks will rebuild
+            |           |-- hypoloc    run  upstream picks, ttp, vp and start will rebuild
+            |           |-- picks0     run  upstream picks will rebuild
+            |           |   `-- draw0  run  upstream shown0 and picks0 will rebuild
+            |           `-- picks1     run  upstream picks will rebuild
+            |               `-- draw1  run  upstream shown1 and picks1 will rebuild
+            |-- hp                     run  upstream rec will rebuild
+            |   `-- picks              ...  shown above
+            |-- labels                 ...  shown above
+            |-- shown0                 run  upstream rec will rebuild
+            |   `-- draw0              ...  shown above
+            `-- shown1                 run  upstream rec will rebuild
+                `-- draw1              ...  shown above
+noise_alone                            run  this task has not run before
+`-- quiet                              run  upstream noise_alone will rebuild
+    `-- noise                          ...  shown above
+vp                                     run  this task has not run before
+|-- ttp                                run  upstream vp and stations will rebuild
+|   `-- hypoloc                        ...  shown above
+`-- hypoloc                            ...  shown above
+stations                               run  this task has not run before
+|-- ttp                                ...  shown above
+|-- map0                               ...  shown above
+`-- map1                               ...  shown above
+start                                  run  this task has not run before
+`-- hypoloc                            ...  shown above
+25 of 25 task(s) would run
+</code></pre></div>
+<p><code>gb repro</code> does not compare <code>ev.rsf</code>, <code>pol.rsf</code> and <code>trig.rsf</code>, and
+says so: side outputs written through parameters have no sidecars.</p>
+<h2 id="what-checkpy-asserts">What check.py asserts<a class="headerlink" href="#what-checkpy-asserts" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code>event 0 at 20.148 s (blast): label 1, 79 up, 1 down, frac 0.988; placed at 1500 1500 798 m, put at 1500 1500 800 m, 2.3 m away
+  on the noise alone: label -1, 4 first motions
+  with up=1 its fraction upward would be 0.013
+event 1 at 40.206 s (slip): label 0, 21 up, 24 down, frac 0.467; placed at 1353 1652 872 m, put at 1350 1650 900 m, 28.1 m away
+  on the noise alone: label -1, 5 first motions
+the noise alone gives an event at most 5 first motions; nmin=10
+</code></pre></div>
+<ul>
+<li><strong><code>stalta</code> finds the two events and no other</strong>, each starting
+  within a second after the time it was put in, a second being the
+  coincidence window.</li>
+<li><strong>The explosion is labelled a blast and the slip not a blast</strong>, at
+  the Lalor defaults with <code>up=-1</code>, the sense the record was written
+  in. The slip's 46 picks are its stations away from the nodal
+  planes; those near them did not trigger.</li>
+<li><strong>With <code>up=1</code> the explosion would read not a blast</strong> (0.013 upward),
+  which is why <code>up=</code> has no default.</li>
+<li><strong>The noise alone leaves both events unknown</strong>, with at most half
+  <code>nmin=</code> first motions an event, the rule <code>nmin=</code> is set by.</li>
+<li><strong>The explosion is placed within 20 m</strong> of where it was put (2.3 m),
+  and <strong>the slip within one node of the cube, 50 m</strong> (28.1 m): the
+  slip's arrivals are weak near its nodal planes, so its picks there
+  are less sure.</li>
+</ul>
+<h2 id="which-sign-is-up">Which sign is up<a class="headerlink" href="#which-sign-is-up" title="Permanent link">&para;</a></h2>
+<p><code>up=</code> has no default; the manual of <code>firstmotion</code> says how to tell,
+under this same title: from the record's metadata (the dip of the
+vertical channel in its StationXML, SAC's <code>cmpinc</code>; a SEG-Y header's
+impulse polarity code is a hint only), from the recording system's
+convention (the SEG standard's, <code>up=-1</code>, as here and at Lalor), or
+from an event whose first motion is known: run with <code>up=1</code>, and if a
+blast reads downward at most stations, the sense is <code>up=-1</code>. Here,
+with <code>up=1</code>, the explosion's fraction upward would be 0.013.</p>
+<h2 id="what-the-label-is-evidence-of">What the label is evidence of<a class="headerlink" href="#what-the-label-is-evidence-of" title="Permanent link">&para;</a></h2>
+<p>A blast where the array lies over or around its sources, as here and
+at Lalor, so that its stations sample the P leaving the source in many
+directions. On an array to one side of its events the label says only
+how the P left toward the array: the WA DNR check of the spec's sect.
+5 labels two quarry blasts not blasts and a shallow earthquake a
+blast (#530). The defaults were set on Lalor labels not yet checked
+against the mine's record of its blasts (#529).</p>
+<h2 id="the-figures">The figures<a class="headerlink" href="#the-figures" title="Permanent link">&para;</a></h2>
+<p>The flow writes <a href="event0.png">event0.png</a> and
+<a href="event1.png">event1.png</a>, each event as recorded with its P picks as
+red bars, and <a href="map0.png">map0.png</a> and <a href="map1.png">map1.png</a>, each
+event's first motions on a map of the stations, upward red and
+downward blue: the explosion upward at all but one station, the slip
+in its four quadrants.</p>
+<p><img alt="event0.png" src="event0.png" />
+<img alt="map0.png" src="map0.png" />
+<img alt="event1.png" src="event1.png" />
+<img alt="map1.png" src="map1.png" /></p>
+<p>The figures are not kept in the repository: <code>gb run</code> draws them beside
+this page, and the project site shows the ones drawn from the commit
+the site was built from.</p>
+<h2 id="what-the-lalor-check-needs-beyond-this">What the Lalor check needs beyond this<a class="headerlink" href="#what-the-lalor-check-needs-beyond-this" title="Permanent link">&para;</a></h2>
+<p>Every step of the chain above is a gabbro tool, and so are the ones
+the real check adds: the overlap of an hour with the hours beside it
+(<code>gbwindow</code>, then <code>gbcat axis=1</code>, which refuses inputs that do not
+follow on), the likeness of two events (<code>gbcorrelate minlag=</code> and
+<code>gbstack op=argmax</code>), and the record's start and each trace's
+receiver from its SEG-D original. Outside gabbro still: the time base's teleseism, whose
+global travel time and instrument response no tool gives.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Last verified against commit <code>eaa8cf4d2987</code>: ci passed every check on it before this page was built.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

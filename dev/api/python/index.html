@@ -1396,6 +1396,56 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="SegyFile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.row" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        row
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.time_window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        time_window
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -4070,6 +4120,56 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="SegyFile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.row" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        row
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.segy.SegyFile.time_window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        time_window
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -6628,6 +6728,8 @@ f.data                 # (ntraces, ns), samples on the fast axis
 f.headers              # (ntraces, 88) int32, the header table rows
 f.reel                 # named binary reel header fields, a dict
 f.text()               # the 3,200-byte textual header, decoded
+f.read(10, 3)          # the table rows and samples of traces 10-12 only
+f.time_window(t0, t1, d)   # one trace of a UTC window, joined
 
 segy.write('out.sgy', f.data, headers=f.headers, reel=f.reel,
            text=f.text_bytes)
@@ -6695,6 +6797,89 @@ xtext_bytes hold the raw prose records; text() decodes.</p>
 
 
 
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="gabbro.io.segy.SegyFile.read" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">read</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span></code>
+
+<a href="#gabbro.io.segy.SegyFile.read" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>the header table rows and samples of count traces from
+first (0-based) on, and nothing else of the file: the trace
+blocks are of one length, so trace i is at a fixed offset and
+only the pages of the traces asked for are touched.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="gabbro.io.segy.SegyFile.row" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">row</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span></code>
+
+<a href="#gabbro.io.segy.SegyFile.row" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>one trace header field of trace i (0-based), read alone.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="gabbro.io.segy.SegyFile.start" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">start</span><span class="p">(</span><span class="n">i</span><span class="p">)</span></code>
+
+<a href="#gabbro.io.segy.SegyFile.start" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>trace i's recorded time (bytes 157-168) as UTC nanoseconds
+since 1970, or a refusal saying why it is not one.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="gabbro.io.segy.SegyFile.time_window" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">time_window</span><span class="p">(</span><span class="n">t0</span><span class="p">,</span> <span class="n">t1</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span></code>
+
+<a href="#gabbro.io.segy.SegyFile.time_window" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>the samples of the window [t0, t1) (UTC nanoseconds) as one
+trace, joined from the traces that overlap it: returns (first
+trace read, header table rows read, samples, UTC nanoseconds of
+the first sample). d is the sample interval in seconds. the
+traces are found by bisection on their start times; each must
+start within half a sample of the end of the one before, and
+stay within half a sample of the grid of the first, or the
+window is refused (spec, reading part of a file).</p>
+
+
+    </div>
+
+</div>
 
 
 
@@ -18248,7 +18433,7 @@ axes, as a map). returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>9c33f9276d56</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>eaa8cf4d2987</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

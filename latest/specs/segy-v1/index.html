@@ -1470,6 +1470,34 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#reading-part-of-a-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading part of a file
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reading part of a file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#time-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time windows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refusals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2158,6 +2186,34 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#reading-part-of-a-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading part of a file
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reading part of a file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#time-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time windows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refusals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2236,7 +2292,7 @@
 
 
 <h1 id="seg-y-header-convention-specification-in-progress">SEG-Y header convention (specification, in progress)<a class="headerlink" href="#seg-y-header-convention-specification-in-progress" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-16 23:20 MST</p>
+<p>Updated 2026-12-17 10:46 MST</p>
 <p><strong>Status:</strong> draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 <code>gabbro.io.segy</code> / <code>gabbro.io.su</code> / <code>gbconvert</code> work
 (<code>PLAN.md</code> sect. 5.6). Byte layout and value descriptions follow the
@@ -2738,7 +2794,7 @@ the standard.</p>
 <td>65</td>
 <td>167-168</td>
 <td><code>timbas</code></td>
-<td>time basis code: 1 = local, 2 = GMT, 3 = other</td>
+<td>time basis code: 1 = local, 2 = GMT, 3 = other, 4 = UTC, 5 = GPS (rev 2.1, Table 3); 0 defers to the reel's <code>htimbas</code> under rev 2</td>
 </tr>
 <tr>
 <td>66</td>
@@ -3521,6 +3577,86 @@ length in <code>xhns</code> was refused for the 65535 its traces still carried;
 and one whose size happened to be whole records of 65535 could be
 read wrong with no word, when the bytes taken for a header's count
 read 0.)</p>
+<h3 id="reading-part-of-a-file">Reading part of a file<a class="headerlink" href="#reading-part-of-a-file" title="Permanent link">&para;</a></h3>
+<p>A read takes the whole file unless the converter is given a part of
+it, by trace number or by time; then only the trace blocks of that
+part are read, headers and samples, and nothing else of the file.
+Every trace block of a file the reader takes is of one length (it
+refuses traces that vary in length, below), so trace <span class="arithmatex">\(i\)</span>, counted
+from 0, starts at byte</p>
+<div class="arithmatex">\[3600 + 3200\thinspace n_x + i\thinspace(240 + n_s\thinspace b),\]</div>
+<p>with <span class="arithmatex">\(n_x\)</span> the extended textual records, <span class="arithmatex">\(n_s\)</span> the samples of a
+trace and <span class="arithmatex">\(b\)</span> the bytes of a sample (or at the rev 2 <code>traceoff</code> in
+place of the first two terms), and no header has to be walked to
+find it.</p>
+<ul>
+<li><strong>By number:</strong> <code>f2=</code> and <code>n2=</code>, as <code>gbwindow</code> names them: the first
+  trace, from 0 and from the end when negative, and the count, to the
+  last trace when unset. Axis 2 of the cube and of the header table
+  start at <code>f2</code> (<code>o2 = f2</code>), so a trace keeps the number it has in the
+  file. An <code>f2=</code> that names no trace, an <code>n2=</code> below 1, and a range
+  that runs past the last trace are refused with the file's trace
+  count.</li>
+<li><strong>By time:</strong> <code>start=</code> and <code>end=</code>, instants of UTC written as
+  <code>epoch&lt;i&gt;</code> is (rsf-v1.md, absolute time). The traces whose recorded
+  times put samples in the window are found by bisection on their
+  start times, read, and joined into one trace of the samples at or
+  after <code>start=</code> and before <code>end=</code>, on the grid of the first trace
+  read; <code>epoch1</code> is its first sample's time, <code>o1</code> is 0, and axis 2 is
+  that one trace. The header table holds the traces read, its axis 2
+  from the first of them.</li>
+</ul>
+<p>The checks on a part read are of the traces read: their <code>ns</code> rows,
+as the whole read checks every trace's (sample counts above 65535,
+above), so a trace outside the part that states another length no
+longer refuses the read.</p>
+<h4 id="time-windows">Time windows<a class="headerlink" href="#time-windows" title="Permanent link">&para;</a></h4>
+<p>A trace's recorded time is its year, day of year, hour, minute and
+second (bytes 157 to 166), whole seconds; rev 2's nanoseconds to add
+are in the additional trace headers, which are refused. The time
+basis code (bytes 167 to 168, or under rev 2 the reel's 3511 to 3512
+when the trace's is 0) says what clock: 4 is UTC and is read as it
+is, 2 (GMT) is read as UTC, and 5 (GPS) is read less the leap seconds
+UTC took since 6 January 1980, from the table the SEG-D reader holds
+(segd-v1.md), 18 s since 2017. The time is taken as the time of the
+trace's first sample. A time window is refused, naming the trace:</p>
+<ul>
+<li>for a time basis of 1 (local, which names no zone), 3 (other,
+  explained only in a textual stanza), 0 with none in the reel, or a
+  code no revision defines;</li>
+<li>for a year of two digits or fewer (rev 0 allowed them; the century
+  is not guessed), and a day, hour, minute or second outside its
+  range;</li>
+<li>for a delay recording time (<code>delrt</code>) that is not 0: the standard
+  does not say whether the recorded time is of the first sample or of
+  time zero, so neither is guessed;</li>
+<li>where the window starts before the file's first sample or ends
+  after its last, or holds no sample of the grid;</li>
+<li>where a trace read starts more than half a sample from the end of
+  the one before, a gap or an overlap, said in seconds and samples
+  with the traces named: filling a gap would invent samples; and
+  where a trace drifts more than half a sample from the grid of the
+  first trace read;</li>
+<li>where a neighbour of the traces read overlaps them, since the file
+  then holds a second series at those times, as a file of channels
+  interleaved does, and where the start times the bisection read go
+  back in time;</li>
+<li>where the traces read state two trace identification codes
+  (<code>trid</code>, the component), or a <code>dt</code> row other than the interval the
+  window is read at.</li>
+</ul>
+<p>The reader cannot tell more of "one channel" than that: receiver
+positions (<code>gx</code>, <code>gy</code>, <code>gelev</code>) that differ among the traces read are
+said in one line and the traces are joined, since a node may write
+its GPS fix of each trace, and the header table keeps each trace's.</p>
+<p>(Added 2026-12-17 10:46 MST, found by the WA DNR check of
+blast-labels-v1.md sect. 5, PR #499: the nodes' files are one channel
+each of one-minute traces over weeks, 0.9 to 4.5 GB, and a read took
+the whole file, so cutting 90 s of 144 nodes meant converting about
+600 GB to keep three traces of each, and the check cut them outside
+gabbro. Read by time, the 90 s of one node's 4.35 GB file took 0.08
+to 0.12 s on waveform, and three nodes' came out equal, sample for
+sample and in <code>epoch1</code>, to that cutter's record.)</p>
 <h3 id="refusals">Refusals<a class="headerlink" href="#refusals" title="Permanent link">&para;</a></h3>
 <p>Before any output exists, the reader refuses, by name:</p>
 <ul>
@@ -3538,7 +3674,10 @@ read 0.)</p>
 <li>a count of 65535 that does not lay the file out in whole records,
   an <code>ns=</code> that does not, an <code>ns=</code> against a stated count other than
   65535 or 0, and, in a file read as 65535, <code>ns</code> rows that do not all
-  say the same (sample counts above 65535, above).</li>
+  say the same (sample counts above 65535, above);</li>
+<li>a part that is not in the file, and a time window the recorded
+  times cannot place (reading part of a file and time windows,
+  above).</li>
 </ul>
 <p>The writer refuses value overflow on narrow formats (the table
 above), NaN and infinity under code 1, a header table whose trace
@@ -3665,7 +3804,7 @@ https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>9c33f9276d56</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>eaa8cf4d2987</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
