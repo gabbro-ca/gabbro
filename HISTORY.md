@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7385e1cb` (2026-12-17) examples: blast_labels, from a SEG-Y field file to a label and a place for each event (closes #508)
 - `088a0fa1` (2026-12-17) Merge blast-labels-spec: firstmotion: P first motions label picked events blasts, not blasts or unknown, with its spec (part of #403) (#499)
 - `5e4b7262` (2026-12-17) docs: the blast labels spec accepted by the maintainer, 2026-12-17 11:28 MST, its defaults and the limit of sect. 5, to be checked again against the mine's blasting records if they are ever in hand and to be made to work on the WA DNR check (issue #403)
 - `d98786ff` (2026-12-17) Merge main into blast-labels-spec: main at f6b203dd (#524, #525, #526); HISTORY kept newest first, PROVENANCE's Updated line main's
