@@ -765,6 +765,11 @@ def _encode_reel(reel, fmt, ns, ntraces, nxtext, binhdr=None):
             fields['xhns'] = 0
     fields['ntext'] = nxtext
     if fields['rmajor'] >= 2:
+        ## every field is written big-endian, so a rev 2 file says so
+        ## with the constant (rev 2.1, bytes 3297-3300) and needs no
+        ## guess from its format code; a carried value is replaced,
+        ## since it described the file read, not this one.
+        fields['endian'] = ENDIAN_TAG
         if fields.get('ntraces'):
             fields['ntraces'] = ntraces
         if fields.get('ntraces') or fields.get('traceoff'):

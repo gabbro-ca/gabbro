@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-15 22:23 MST
+Updated 2026-12-16 23:20 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -322,7 +322,15 @@ reader refuses.
 ### Byte order
 
 SEG-Y is big-endian; rev 1 conformance requires it, and every
-header and sample field gabbro writes is big-endian. On read, the
+header and sample field gabbro writes is big-endian. A file gabbro
+writes as rev 2 (from `segy_rmajor=2`, or promoted by a trace longer
+than 65535 samples or a `d1` that needs `xhdt`) carries the constant
+16909060 in `endian`, so it states its order and reads back
+without the converter's line about a missing constant; a carried
+value is replaced, since it described the file read. In a rev 0 or
+rev 1 file those bytes are unassigned and are written as carried
+(rev 2.1, bytes 3297-3300: zero there means big-endian, the order of
+every revision before 2). On read, the
 rev 2 `endian` constant is honoured when present (16909060 read
 straight; 67305985 means the file is byte-reversed and is read so);
 when the field is absent or zero, a little-endian file is detected
