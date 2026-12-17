@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d98786ff` (2026-12-17) Merge main into blast-labels-spec: main at f6b203dd (#524, #525, #526); HISTORY kept newest first, PROVENANCE's Updated line main's
 - `4d57e201` (2026-12-17) docs: the blast labels spec's WA DNR check, reworded and run: at the defaults both quarry blasts are labelled not blasts, so the label is evidence for a blast where the array lies over or around its sources (issue #403)
 - `f72bcf9d` (2026-12-17) Merge segd-rev3 into int-2026-12-17: convert: from=segd reads SEG-D revisions 3.0 and 3.1 (#526); HISTORY kept newest first
 - `f8132d21` (2026-12-17) Merge cat-ids into int-2026-12-17: cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order (#525); HISTORY kept newest first
