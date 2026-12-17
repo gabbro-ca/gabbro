@@ -6,8 +6,8 @@
 Blast labels for picked events by the first motion of each P pick, up or down.
 
 ```sh
-gbfirstmotion picks=picks.rsf events=ev.rsf up=1 [before=0.5] [after=0.05] [snr=3] [nmin=8] [frac=0.9] [polout=pol.rsf] in.rsf labels.rsf
-gbfirstmotion picks=picks.rsf events=ev.rsf up=-1 after=0.1 polout=pol.rsf rec.rsf labels.rsf
+gbfirstmotion picks=picks.rsf events=ev.rsf up=1 [before=0.5] [after=0.02] [snr=3] [nmin=60] [frac=0.78] [polout=pol.rsf] in.rsf labels.rsf
+gbfirstmotion picks=picks.rsf events=ev.rsf up=-1 polout=pol.rsf rec.rsf labels.rsf
 ```
 
 The step after pickphase in the classic picker
@@ -42,9 +42,8 @@ among the samples read is not counted. Of an event's
 picks with a first motion, up are upward and down downward: with
 fewer than nmin= in all it is unknown (-1), otherwise a blast (1)
 where the fraction frac of upward ones is frac= or more and not a
-blast (0) below. The defaults of before=, after=, snr=, nmin= and
-frac= are placeholders until the check on the Lalor Lake records
-sets them.
+blast (0) below. The defaults were set by the check on the Lalor
+Lake records (the spec's sect. 5).
 
 The output is double, n1 = 6 (the event as numbered in picks=, its
 start on axis 1, the label, up, down, frac, nan where none has a
@@ -98,11 +97,11 @@ three ways to tell:
 | `picks=` | string, file in | `-` | the picks pickphase writes: n1 = 5 (event, station, phase, time in seconds after the event's start, unc), n2 = picks; only phase 0 is read; must be given |
 | `events=` | string, file in | `-` | the events pickphase's eventsout= writes: n1 = 3 (the event in stalta's tables, its start on axis 1, its picks), row k the event k of picks=; must be given |
 | `up=` | string | `-` | 1 when a positive sample is upward ground motion, -1 when it is downward; no default, and any other value is refused (the manual's Which sign is up says how to tell) |
-| `before=` | float | 0.5 | the level is the mean, and the noise the root mean square about it, of this many seconds of samples ahead of each pick's sample, s; positive and finite; under three samples gives no first motion; a placeholder |
-| `after=` | float | 0.05 | the first motion is searched for in this many seconds of samples from each pick's sample on, s; positive and finite, one sample or more; a placeholder |
-| `snr=` | float | 3 | the first sample from the pick whose departure from the level is at least this many times the noise decides the first motion; positive and finite; a placeholder |
-| `nmin=` | int | 8 | an event with fewer picks with a first motion than this is unknown; 1 or more; a placeholder |
-| `frac=` | float | 0.9 | an event is a blast when this fraction of its first motions or more is upward, not a blast below; above 0.5 and at most 1; a placeholder |
+| `before=` | float | 0.5 | the level is the mean, and the noise the root mean square about it, of this many seconds of samples ahead of each pick's sample, s; positive and finite; under three samples gives no first motion |
+| `after=` | float | 0.02 | the first motion is searched for in this many seconds of samples from each pick's sample on, s; positive and finite, one sample or more |
+| `snr=` | float | 3 | the first sample from the pick whose departure from the level is at least this many times the noise decides the first motion; positive and finite |
+| `nmin=` | int | 60 | an event with fewer picks with a first motion than this is unknown; 1 or more; 60 suits an array of hundreds of stations, as the Lalor check's 336: on another, twice the most first motions noise alone gives an event (the spec's D3) |
+| `frac=` | float | 0.78 | an event is a blast when this fraction of its first motions or more is upward, not a blast below; above 0.5 and at most 1 |
 | `polout=` | string, file out | `-` | where to write each P pick's first motion: double, n1 = 4 (the event, the station, the first motion: 1, -1, or 0 for none, and the magnitude of the departure from the level of the sample that decided it over the noise, 0 for none), n2 = P picks |
 
 ## Examples
@@ -118,7 +117,7 @@ gbmath result="input+20*(floor((x1-5.995-0.1*x2)/100)+1)\
 gbstalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&
 gbpickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \
     rec.rsf picks.rsf &&
-gbfirstmotion picks=picks.rsf events=pev.rsf up=1 rec.rsf labels.rsf &&
+gbfirstmotion picks=picks.rsf events=pev.rsf up=1 nmin=8 rec.rsf labels.rsf &&
 gbwindow n1=3 f1=2 < labels.rsf | gbdisfil
 ```
 
@@ -137,7 +136,7 @@ gbmath result="input-20*(floor((x1-5.995-0.1*x2)/100)+1)\
 gbstalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&
 gbpickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \
     rec.rsf picks.rsf &&
-gbfirstmotion picks=picks.rsf events=pev.rsf up=1 polout=pol.rsf \
+gbfirstmotion picks=picks.rsf events=pev.rsf up=1 nmin=8 polout=pol.rsf \
     rec.rsf labels.rsf &&
 gbwindow n1=3 f1=2 < labels.rsf | gbdisfil
 ```

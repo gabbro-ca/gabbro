@@ -1,17 +1,30 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-17 01:39 MST
+Updated 2026-12-17 02:54 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
 7). Built 2026-12-15 as `firstmotion`, with S1 to S6 of sect. 4 in the
-reference suite; the Lalor check of sect. 5 is still to run. The
+reference suite; the Lalor check of sect. 5 set the defaults on
+2026-12-17 (D3). The
 maintainer ruled on 2026-12-14 (issue
 #403) that the picker does not label a blast as one: that is a step of
 its own, after the events and their picks, checked on the Lalor Lake
 records, and to be built as soon as those records are in hand ("if we
 have Lalor available then lets do it now"). They are. The spec is
-accepted once the Lalor check has set the defaults of sect. 3 (D3).
+accepted on the maintainer's review of the defaults the check set.
+
+**Changed 2026-12-17 02:54 MST (issue #403): the defaults, set by the
+Lalor check (D3).** `before=0.5 after=0.02 snr=3 nmin=60 frac=0.78`,
+from the first motions of the 40 blasts, the 21,610 events that are
+not blasts and 1,140 windows of noise alone over 228 hours, at
+`after=` 0.01 to 0.1 s by `snr=` 2 to 12 (sect. 7, D3). On those
+records they label 35 of the 40 blasts blasts and leave none unknown,
+and label 19 of the others blasts (0.09 percent), leaving 40 percent of
+them unknown (sect. 5). The chain of sect. 3 is #500's: `pickphase`
+picks the record high-passed a decade below the band, so a pick is on
+its onset and `after=` need only reach the first swing; S7 is the
+chain's, at the defaults.
 
 **Changed 2026-12-17 01:39 MST (issue #403): the first motion is read
 from the level of the noise window, not from zero.** The Lalor records
@@ -23,10 +36,12 @@ zero the first motions of noise alone came out upward at a median
 0.67 of each window (`snr=3` and `after=` 0.02 to 0.1 s, the windows
 of five first motions or more of 1,140 over 228 hours), and those of
 the events that are not blasts at a median 0.58, nearer the blasts
-than their motions make them. The level $\mu$ is now the mean of the noise
-window, $\sigma$ the rms about it, and the first motion the sign of a
-sample's departure from $\mu$ (sect. 2); a constant noise window gives
-$\sigma = 0$ as one of zeros did. S8 holds it.
+than their motions make them. The level $\mu$ is now the mean of the
+noise window, $\sigma$ the rms about it, and the first motion the
+sign of a sample's departure from $\mu$ (sect. 2); a constant noise
+window gives $\sigma = 0$ as one of zeros did. S8 holds it. Read
+from the level, the others' median is 0.52 and the noise alone's
+first motions are upward at about half (sect. 5).
 
 **Changed 2026-12-15 00:49 MST (issue #403): the spec says what
 `firstmotion` does where it was silent.** The pick's sample and its
@@ -121,21 +136,23 @@ One tool, `firstmotion` (D1):
 
 ```
 gbbandpass ... rec.rsf band.rsf
+gbbandpass flo=... rec.rsf hp.rsf
 gbstalta ... trigout=trig.rsf band.rsf events.rsf
-gbpickphase trig=trig.rsf eventsout=ev.rsf band.rsf picks.rsf
-gbfirstmotion up=1 after=0.1 picks=picks.rsf events=ev.rsf \
-    polout=pol.rsf rec.rsf labels.rsf
+gbpickphase trig=trig.rsf eventsout=ev.rsf hp.rsf picks.rsf
+gbfirstmotion up=1 picks=picks.rsf events=ev.rsf polout=pol.rsf \
+    rec.rsf labels.rsf
 ```
 
 **Inputs.** The record as recorded (time in seconds on axis 1, one
-trace per station on axis 2), not the band `pickphase` picked: the
-picks are made on the band and the first motions are read on the
-record the band was cut from. A zero-phase filter, as `bandpass` is,
-spreads an arrival ahead of its onset in lobes of alternating sign,
-so a first motion read on its output can be the sign of a lobe
-rather than of the arrival (S7, sect. 4). A pick made on such a band
-falls before the onset, the earlier the stronger the arrival (issue
-#500), so `after=` must reach from the pick to the onset. The picks
+trace per station on axis 2), not the band `stalta` ran on nor the
+record `pickphase` picked: `stalta` finds the events on the band, and
+`pickphase` picks the record high-passed a decade below the band's
+low corner (`phase-picking-v1.md` sect. 1, issue #500). A zero-phase
+filter, as `bandpass` is, spreads an arrival ahead of its onset in
+lobes of alternating sign, so a first motion read on its output can
+be the sign of a lobe rather than of the arrival, and a pick made on
+the band falls before the onset, the earlier the stronger the arrival
+(S7, sect. 4). The picks
 (`picks=`, n1 = 5,
 `pickphase_columns=event,station,phase,time,unc`) and the events
 (`events=`, `pickphase`'s `eventsout=`, n1 = 3: the event, its start,
@@ -144,9 +161,12 @@ time. Phases other than 0 are passed over. The keys `record_epoch1`
 and `record_mseed_ids` are held to the record as `pickphase` holds
 `trig=`.
 
-**Parameters.** `before=` (0.5 s), `after=` (0.05 s), `snr=` (3),
-`nmin=` (8), `frac=` (0.9): placeholders until the Lalor check of
-sect. 5 sets them (D3). `up=` has no default and must be given (D4):
+**Parameters.** `before=` (0.5 s), `after=` (0.02 s), `snr=` (3),
+`nmin=` (60), `frac=` (0.78), set by the Lalor check of sect. 5 (D3).
+`nmin=60` is for an array of hundreds of stations, as Lalor's 336
+are: on a smaller one every event is unknown at it, and `nmin=` is set
+for the array, twice the most first motions its noise alone gives an
+event (D3). `up=` has no default and must be given (D4):
 `up=1` reads a positive sample as upward ground motion, `up=-1` as
 downward.
 
@@ -220,11 +240,12 @@ unknown.
   array's coordinates are not in the repository), its P arrivals all
   upward at an amplitude falling with distance, under white noise of
   a known level: every event a blast once its upward motions clear
-  `snr=`, and unknown below that. It runs at `snr=5`. At the
-  placeholders (`snr=3`, `after=0.05` at 2 ms), white noise alone gives
-  a first motion at about 7 percent of picks, 24 of 336 an event, above
-  `nmin=8`, so an event of noise alone on that many stations comes out
-  not a blast rather than unknown (built 2026-12-15).
+  `snr=`, and unknown below that. It runs at `snr=5`, as it was built
+  on 2026-12-15, when at the placeholders (`snr=3`, `after=0.05` at 2
+  ms) white noise alone gave a first motion at about 7 percent of
+  picks, 24 of 336 an event, above `nmin=8`. At the defaults it gives
+  one at about 3 percent, 9 of 336, well below `nmin=60`: an event of
+  noise alone is unknown.
 - **S2, a slip.** The far-field P radiation of a double couple (Aki and
   Richards, 2002) at the same stations: mixed first motions, not a
   blast, for every orientation whose nodal planes split the array.
@@ -240,14 +261,20 @@ unknown.
   damping 0.7) under white noise, 56 traces at each of the strengths
   10, 30, 100, 300 and 1000 (the arrival's largest magnitude over the
   noise rms), through the chain of sect. 3 at the Lalor check's
-  parameters (`bandpass flo=20 fhi=100 nlo=4 nhi=4 pad=y`, `stalta`
-  and `pickphase` on the band). Read on the record as recorded with
-  the band's picks at `after=0.1` and `snr=5`, every pick at every
-  strength is downward. Two controls show why: the same picks read on
-  the band give most first motions at strengths 10 and 30 upward, the
-  wrong sense; and at the placeholder `after=0.05` the read on the
-  record as recorded finds no first motion at most picks at strengths
-  300 and 1000, whose band picks fall 48 to 80 ms before the onset.
+  parameters (`bandpass flo=20 fhi=100 nlo=4 nhi=4 pad=y`, `stalta` on
+  the band, `pickphase` on the record high-passed by `bandpass flo=2
+  nlo=4 pad=y`). Read on the record as recorded at the defaults, every
+  pick from strength 30 to 1000 is within two samples of its onset and
+  downward, and at strength 10 all but two or fewer of those within
+  two samples (one reads upward, a noise sample of 3 $\sigma$ ahead of
+  the first swing; three picks at 10 fall farther, up to 20 ms early).
+  Two controls, on the picks `pickphase` made on the band, as the
+  chain was before issue #500: read on the band they give most first
+  motions at strengths 10 and 30 upward, the wrong sense, as the
+  ruling of 2026-12-15 found them on the Lalor blast; and read on the
+  record at the defaults they give no first motion, or a wrong one, at
+  most picks at strengths 300 and 1000, which fall 48 to 80 ms before
+  the onset.
 - **S8, an offset.** S1's record at `snr=5` and its noise alone at the
   defaults, each with and without half the noise's level added to
   every sample: the same labels and first motions, the ratios to
@@ -275,14 +302,33 @@ unknown.
   labelled blasts, the share of the events that are not blasts
   labelled blasts, and the share left unknown. The defaults of sect. 3
   are set from this check.
+
+  Run from 2026-12-15 to 2026-12-17 over 228 hours, with the chain of
+  sect. 3. The sense is `up=-1` (the SEG standard), from the blast of
+  07:12:54.87 CST on 6 March, and no channel is reversed: two stations
+  of 336 read downward on most of the blasts they read, 281 (5 up, 9
+  down) and 3 (5 up, 6 down), neither on all. The labels, proposed
+  from the hour, the place and the likeness and ruled by the
+  maintainer on 2026-12-16 (D6): 40 blasts, the first event of each
+  round the mine fired, 21,610 events that are not blasts, and 360
+  left out. At the defaults, of the blasts 35 are labelled blasts
+  (0.875), 5 not blasts and none unknown; of the others 19 are
+  labelled blasts (0.0009), 12,843 not blasts (0.594) and 8,748
+  unknown (0.405); and every one of the 1,140 windows of noise alone
+  is unknown, with at most 29 first motions. The five blasts labelled
+  not are rounds' first events whose fractions are 0.61 to 0.77, with
+  54 to 127 first motions downward; of the 19 others labelled blasts,
+  14 locate at the top of the location grid, 25 m deep, and none of
+  them was in a round. Of the blasts' first motions, 12 percent are
+  downward.
 - **WA DNR.** The nine events of the SRL data paper's table on the
   150-node array, seven earthquakes and two quarry blasts: every
   earthquake not a blast and both blasts blasts, on the vertical
   components.
 
 The records are not in the repository; the scripts, the hand picks and
-the measures are kept with the check, and the figures above are
-written into this section when it is run.
+the measures are kept with the check. The Lalor figures above are
+the check's of 2026-12-17; the WA DNR events have not been run.
 
 ## 6. Out of scope, on purpose
 
@@ -320,6 +366,36 @@ recommendation, between about 23:05 and 23:40 MST.
   the same runs. Together `snr=`, `after=` and `nmin=` must keep the
   first motions that noise alone gives an event well below `nmin=`
   (S1). The WA DNR events test the values without changing them.
+
+  **Set 2026-12-17 02:54 MST** by the Lalor check (sect. 5), under the
+  maintainer's "take your recs and move on forward" of 2026-12-16, 15:05
+  MST. `gbfirstmotion` ran at `after=` 0.01, 0.02, 0.05 and 0.1 s by
+  `snr=` 2, 3, 5, 8 and 12, `before=0.5`, on the picks of the chain of
+  sect. 3, over the labelled events and five windows of noise alone an
+  hour, each picked at every station. `snr=3`: the blasts' first motions
+  are downward least at 2 and 3 (12 percent), and more at 5, 8 and 12
+  (15, 18 and 19 percent at `after=0.05`), where a weak first swing
+  under the threshold gives way to a later one of the other sign; at 2,
+  noise alone gives a window a median 91 first motions and at most 148
+  at `after=0.02`, against 10 and 29 at 3. `nmin=` twice the most first
+  motions noise alone gave any window (29 at `after=0.02 snr=3`), 60;
+  above it the others' fractions are steady, a median 0.52 and a 99th
+  percentile 0.72 at `nmin=60`, 0.52 and 0.72 at 120 (12,862 events and
+  2,759). `frac=` the least at which one in a thousand of the others or
+  fewer are labelled blasts, 0.78: the others' 99.9th percentile is
+  0.79, and 35 of the 40 blasts are at 0.78 or above. `after=0.02`: of
+  the `after=` at `snr=3`, the one that labels the most blasts blasts
+  with no more than half the others unknown (0.01 labels 30 of 40 at
+  `frac=0.81` and `nmin=36`; 0.05 needs `nmin=128`, at which 80 percent
+  of the others are unknown). `before=0.5` was not varied: it gives
+  $\sigma$ from 250 samples at 2 ms, and noise alone's share of first
+  motions in S1 is the gaussian tail's at it. The first motions are read
+  from the level of the noise window, a change the first sweep showed
+  was needed (sect. 2 and the note of 2026-12-17 01:39 MST). The note of
+  2026-12-15 20:19 MST below asked for `after=` of 0.1 s or more, for
+  the band's picks, which fell up to 80 ms before the onset; on the
+  chain of issue #500 every pick of S7 from strength 30 on is within two
+  samples of its onset, so `after=0.02` reaches the first swing.
 - **D4, the sense.** Ruled: no default ("B"), since a wrong sense gives
   a wrong output; a run without `up=` is refused. And the maintainer:
   "we need clear information so when a user gets a refusal they know

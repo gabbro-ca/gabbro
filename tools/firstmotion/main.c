@@ -313,10 +313,10 @@ int gb_tool_firstmotion(int argc, char **argv)
     ppath  = gbcli_str  (&a, "picks", NULL);
     epath  = gbcli_str  (&a, "events", NULL);
     before = gbcli_float(&a, "before", 0.5);
-    after  = gbcli_float(&a, "after", 0.05);
+    after  = gbcli_float(&a, "after", 0.02);
     snr    = gbcli_float(&a, "snr", 3.0);
-    nmin   = gbcli_int  (&a, "nmin", 8);
-    frac   = gbcli_float(&a, "frac", 0.9);
+    nmin   = gbcli_int  (&a, "nmin", 60);
+    frac   = gbcli_float(&a, "frac", 0.78);
     if (ppath == NULL) {
         rc = fail_msg("picks= must be given, the picks pickphase writes");
         goto done;

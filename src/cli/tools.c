@@ -2637,22 +2637,25 @@ static const gb_param params_firstmotion[] = {
       "the level is the mean, and the noise the root mean square "
       "about it, of this many seconds of samples ahead of each "
       "pick's sample, s; positive and finite; under three samples "
-      "gives no first motion; a placeholder", NULL, NULL },
-    { "after",  "float",  "0.05",
+      "gives no first motion", NULL, NULL },
+    { "after",  "float",  "0.02",
       "the first motion is searched for in this many seconds of "
       "samples from each pick's sample on, s; positive and finite, "
-      "one sample or more; a placeholder", NULL, NULL },
+      "one sample or more", NULL, NULL },
     { "snr",    "float",  "3",
       "the first sample from the pick whose departure from the "
       "level is at least this many times the noise decides the "
-      "first motion; positive and finite; a placeholder", NULL, NULL },
-    { "nmin",   "int",    "8",
+      "first motion; positive and finite", NULL, NULL },
+    { "nmin",   "int",    "60",
       "an event with fewer picks with a first motion than this is "
-      "unknown; 1 or more; a placeholder", NULL, NULL },
-    { "frac",   "float",  "0.9",
+      "unknown; 1 or more; 60 suits an array of hundreds of "
+      "stations, as the Lalor check's 336: on another, twice the "
+      "most first motions noise alone gives an event (the spec's "
+      "D3)", NULL, NULL },
+    { "frac",   "float",  "0.78",
       "an event is a blast when this fraction of its first motions "
       "or more is upward, not a blast below; above 0.5 and at most "
-      "1; a placeholder", NULL, NULL },
+      "1", NULL, NULL },
     { "polout", "string", NULL,
       "where to write each P pick's first motion: double, n1 = 4 "
       "(the event, the station, the first motion: 1, -1, or 0 for "
@@ -2693,9 +2696,8 @@ static const char desc_firstmotion[] =
     "picks with a first motion, up are upward and down downward: with\n"
     "fewer than nmin= in all it is unknown (-1), otherwise a blast (1)\n"
     "where the fraction frac of upward ones is frac= or more and not a\n"
-    "blast (0) below. The defaults of before=, after=, snr=, nmin= and\n"
-    "frac= are placeholders until the check on the Lalor Lake records\n"
-    "sets them.\n"
+    "blast (0) below. The defaults were set by the check on the Lalor\n"
+    "Lake records (the spec's sect. 5).\n"
     "\n"
     "The output is double, n1 = 6 (the event as numbered in picks=, its\n"
     "start on axis 1, the label, up, down, frac, nan where none has a\n"
@@ -2734,8 +2736,8 @@ static const char desc_firstmotion[] =
     "  with up=1; if polout= gives its first motions downward at most of\n"
     "  the stations where they should be upward, the sense is up=-1.\n";
 static const char *const usage_firstmotion[] = {
-    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=1 [before=0.5] [after=0.05] [snr=3] [nmin=8] [frac=0.9] [polout=pol.rsf] in.rsf labels.rsf",
-    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=-1 after=0.1 polout=pol.rsf rec.rsf labels.rsf",
+    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=1 [before=0.5] [after=0.02] [snr=3] [nmin=60] [frac=0.78] [polout=pol.rsf] in.rsf labels.rsf",
+    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=-1 polout=pol.rsf rec.rsf labels.rsf",
 };
 static const gb_input inputs_firstmotion[] = {
     { "in.rsf", "one", "float or double",
@@ -2747,11 +2749,11 @@ static const gb_input inputs_firstmotion[] = {
 };
 static const gb_example examples_firstmotion[] = {
     { "Eight stations, each with an arrival upward at 6 to 6.7 s: every first motion is upward, so the event is a blast (label 1, up 8, down 0)",
-      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=8 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input+20*(floor((x1-5.995-0.1*x2)/100)+1)\\\n*cos(16*pi*(x1-5.995-0.1*x2))*exp(-(x1-5.995-0.1*x2)/0.6)\" > rec.rsf\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&\n" GB_CLI_PREFIX "pickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \\\n    rec.rsf picks.rsf &&\n" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=pev.rsf up=1 rec.rsf labels.rsf &&\n" GB_CLI_PREFIX "window n1=3 f1=2 < labels.rsf | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=8 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input+20*(floor((x1-5.995-0.1*x2)/100)+1)\\\n*cos(16*pi*(x1-5.995-0.1*x2))*exp(-(x1-5.995-0.1*x2)/0.6)\" > rec.rsf\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&\n" GB_CLI_PREFIX "pickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \\\n    rec.rsf picks.rsf &&\n" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=pev.rsf up=1 nmin=8 rec.rsf labels.rsf &&\n" GB_CLI_PREFIX "window n1=3 f1=2 < labels.rsf | " GB_CLI_PREFIX "disfil",
       "0: 1 8 0", 0,
       NULL, NULL },
     { "The same arrivals downward, as a collapse gives them or a blast read with the wrong up=: not a blast (label 0, up 0, down 8)",
-      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=8 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input-20*(floor((x1-5.995-0.1*x2)/100)+1)\\\n*cos(16*pi*(x1-5.995-0.1*x2))*exp(-(x1-5.995-0.1*x2)/0.6)\" > rec.rsf\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&\n" GB_CLI_PREFIX "pickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \\\n    rec.rsf picks.rsf &&\n" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=pev.rsf up=1 polout=pol.rsf \\\n    rec.rsf labels.rsf &&\n" GB_CLI_PREFIX "window n1=3 f1=2 < labels.rsf | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=8 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input-20*(floor((x1-5.995-0.1*x2)/100)+1)\\\n*cos(16*pi*(x1-5.995-0.1*x2))*exp(-(x1-5.995-0.1*x2)/0.6)\" > rec.rsf\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&\n" GB_CLI_PREFIX "pickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \\\n    rec.rsf picks.rsf &&\n" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=pev.rsf up=1 nmin=8 polout=pol.rsf \\\n    rec.rsf labels.rsf &&\n" GB_CLI_PREFIX "window n1=3 f1=2 < labels.rsf | " GB_CLI_PREFIX "disfil",
       "0: 0 0 8", 0,
       NULL, NULL },
     { "The sense must be given, and the refusal says where to learn it",
