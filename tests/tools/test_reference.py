@@ -1162,6 +1162,37 @@ def test_cat(build, work):
               (p.returncode == 0) == (want == 0) and
               (want == 0 or 'record_epoch1=2013-03-06T13:00:00Z' in p.stderr),
               f'exit {p.returncode}: {p.stderr}')
+    ## records joined along axis 2: the output's traces are every
+    ## input's, so its mseed_ids is their lists joined in order; an
+    ## input that names none, or another number than its n2, leaves
+    ## the output naming none, said in one line, never the first's.
+    two = 'XX.S1..DPZ,XX.S2..DPZ'
+    for name, ids_a, ids_b, n2b, want, needle in [
+        ('both named', two, 'XX.S3..DPZ', 1, two + ',XX.S3..DPZ', ''),
+        ('the second unnamed', two, None, 1, None,
+         'input 2 has no mseed_ids, so the output'),
+        ('the first unnamed', None, 'XX.S3..DPZ', 1, None,
+         'input 1 has no mseed_ids, so the output'),
+        ('the second named short', two, 'XX.S3..DPZ', 2, None,
+         'input 2 names 1 traces in its mseed_ids and has n2=2'),
+        ('[control] neither named', None, None, 1, None, ''),
+    ]:
+        rec(work / 'cat_sa.rsf', 10, 0.0, '2013-03-06T12:00:00.000Z', ids_a,
+            n2=2)
+        rec(work / 'cat_sb.rsf', 10, 0.0, '2013-03-06T12:00:00.000Z', ids_b,
+            n2=n2b, fill=2.0)
+        out = work / 'cat_s.rsf'
+        p = run(build, 'cat', 'axis=2', work / 'cat_sa.rsf',
+                work / 'cat_sb.rsf', '-o', out)
+        f = rsf.RsfFile(out) if p.returncode == 0 else None
+        check(f'cat axis=2 of records {name}: mseed_ids '
+              f'{want or "absent"}, {1 if needle else 0} line(s)',
+              f is not None and f.axes[1].n == 2 + n2b and
+              f.header.get('mseed_ids') == want and
+              len(p.stderr.splitlines()) == (1 if needle else 0) and
+              needle in p.stderr,
+              f'exit {p.returncode}: {p.stderr} '
+              f'{f.header.get("mseed_ids") if f else None}')
 
 
 ## ---- transp --------------------------------------------------------

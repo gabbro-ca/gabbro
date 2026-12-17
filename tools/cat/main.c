@@ -172,6 +172,69 @@ static int same_names(gb_file **in, int nin, int axis)
     return 0;
 }
 
+/* on a join along axis 2 the output's traces are every input's in
+ * input order, so mseed_ids, which names them, is the inputs' lists
+ * joined. an input without the key, or whose list names another
+ * number of traces than its n2, leaves the output without one, said
+ * once: the first's alone would name only the first input's traces,
+ * and a wrong name is worse than none. the joined list (the caller
+ * frees it), or NULL with *drop 1 when the key is left behind and 0
+ * when no input has one; *drop -1 when memory ran out. */
+static char *joined_ids(gb_file **in, int nin, int *drop)
+{
+    const char *v[64];
+    size_t      len = 0;
+    char       *ids, *at;
+    int         i, has = 0;
+
+    *drop = 0;
+    for (i = 0; i < nin; i++) {
+        if (!gb_get_string(in[i], "mseed_ids", &v[i])) v[i] = NULL;
+        has += v[i] != NULL;
+    }
+    if (has == 0) return NULL;
+    for (i = 0; i < nin; i++) {
+        int n2    = gb_ndim(in[i]) >= 2 ? gb_axis_get(in[i], 2).n : 1;
+        int names = 0;
+
+        if (v[i] != NULL && v[i][0] != '\0') {
+            const char *c;
+
+            names = 1;
+            for (c = v[i]; *c; c++) names += *c == ',';
+        }
+        if (v[i] == NULL || names != n2) {
+            if (v[i] == NULL)
+                fprintf(stderr, "cat: input %d has no mseed_ids, so the "
+                        "output, whose traces are every input's, names none "
+                        "of them; give it its mseed_ids with put\n", i + 1);
+            else
+                fprintf(stderr, "cat: input %d names %d traces in its "
+                        "mseed_ids and has n2=%d, so the output, whose "
+                        "traces are every input's, names none of them; "
+                        "give it its mseed_ids with put\n", i + 1, names, n2);
+            *drop = 1;
+            return NULL;
+        }
+        len += strlen(v[i]) + 1;
+    }
+    ids = malloc(len);
+    if (ids == NULL) {
+        fprintf(stderr, "cat: out of memory\n");
+        *drop = -1;
+        return NULL;
+    }
+    at = ids;
+    for (i = 0; i < nin; i++) {
+        size_t l = strlen(v[i]);
+
+        memcpy(at, v[i], l);
+        at += l;
+        *at++ = i + 1 < nin ? ',' : '\0';
+    }
+    return ids;
+}
+
 int gb_tool_cat(int argc, char **argv)
 {
     gb_args        a;
@@ -188,6 +251,8 @@ int gb_tool_cat(int argc, char **argv)
     int            o_in = 0, o_ax = 0, o_cnt = 0, d_in = 0;
     double         o_val = 0.0, d_val = 0.0;
     char           b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+    char          *ids = NULL;
+    int            drop = 0;
     int            rc = 0;
 
     gb_error_clear(&e);
@@ -328,6 +393,10 @@ int gb_tool_cat(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    if (axis == 2) {
+        ids = joined_ids(in, nin, &drop);
+        if (drop < 0) { rc = 1; goto done; }
+    }
 
     out = gbcli_open_output(&a, -1, &e);
     if (out == NULL) { rc = gbcli_fail("cat", &e); goto done; }
@@ -335,7 +404,13 @@ int gb_tool_cat(int argc, char **argv)
         rc = gbcli_fail("cat", &e);
         goto done;
     }
-    if (gb_copy_meta(in[0], out, &e) != 0) {
+    if (drop ? gb_format_set(out, gb_format_get(in[0]), &e) != 0 ||
+               gb_copy_meta_skip(in[0], out, "mseed_ids", &e) != 0
+             : gb_copy_meta(in[0], out, &e) != 0) {
+        rc = gbcli_fail("cat", &e);
+        goto done;
+    }
+    if (ids != NULL && gb_put_string(out, "mseed_ids", ids, &e) != 0) {
         rc = gbcli_fail("cat", &e);
         goto done;
     }
@@ -410,6 +485,7 @@ int gb_tool_cat(int argc, char **argv)
 
 done:
     free(buf);
+    free(ids);
     for (i = 0; i < nin; i++) if (in[i] != NULL) gb_close(in[i], &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("cat", &e);

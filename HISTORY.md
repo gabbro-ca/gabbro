@@ -132,9 +132,11 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `dcf996f6` (2026-12-17) Merge segy-endian into int-2026-12-17: segy: a file written as rev 2 carries the byte-order constant in bytes 3297-3300 (#524); HISTORY kept newest first
+- `95a9f46c` (2026-12-17) Merge main into cat-ids: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `6bd0e126` (2026-12-17) Merge main into segy-endian: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `59d6cfa3` (2026-12-16) Merge pick-hp-500: pickphase picks the record high-passed a decade below the band stalta ran on, and A8 holds it (closes #500) (#517)
 - `75594a2f` (2026-12-16) Merge main into pick-hp-500: main at 9ca40d6f (the SEG-D reader, #518); HISTORY kept newest first
+- `4ef757e6` (2026-12-16) cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order, and none, said in one line, when an input names none or another number of traces than it has
 - `bc5ddaab` (2026-12-16) segy: a file written as rev 2 carries the byte-order constant 16909060 in bytes 3297-3300, so one promoted by a long trace reads back without the line about a missing constant
 - `2e4b4d5c` (2026-12-16) Merge segd-504 into int-2026-12-16: convert: from=segd reads one demultiplexed SEG-D record of revisions 1, 2.0 and 2.1, its time zero to epoch1, each trace's first timing word read signed, and its trace headers to a 17-row table (closes #504); HISTORY kept newest first
 - `e60be6c4` (2026-12-16) site: the SEG-D spec is kept off the site with the other reader specs, read in the repository as the guide cites it, so the strict build has no page outside the nav (part of #504)

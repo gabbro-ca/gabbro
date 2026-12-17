@@ -37,7 +37,10 @@ what the traces are must be the same in every input that binds
 them: mseed_ids, which names the traces of axis 2, on a join along
 any other axis, and a table's record_mseed_ids and record_epoch1
 on any join; a difference is refused, naming the first trace where
-the names differ, and a key one input lacks is said in one line. A
+the names differ, and a key one input lacks is said in one line. On
+a join along axis 2 the output's mseed_ids is the inputs' lists
+joined in order; when an input has none, or names another number of
+traces than its n2, the output has none and one line says so. A
 record that lacks a station another has joins once a trace of
 zeros stands in its place: window the short record either side of
 that place (n2= and f2=), make the zero trace with math (n1=, d1=,
