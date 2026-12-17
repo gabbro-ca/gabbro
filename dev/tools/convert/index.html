@@ -1846,6 +1846,7 @@
 <div class="language-sh highlight"><pre><span></span><code>gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segy<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>line.sgy<span class="w"> </span>line.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf
 gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>rsf<span class="w"> </span><span class="nv">to</span><span class="o">=</span>segy<span class="w"> </span>line.rsf<span class="w"> </span>line.sgy<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf
 gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>mseed<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>day.mseed<span class="w"> </span>day.rsf
+gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</span>segd<span class="w"> </span><span class="nv">to</span><span class="o">=</span>rsf<span class="w"> </span>rec.sgd<span class="w"> </span>rec.rsf<span class="w"> </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf
 </code></pre></div>
 <p>One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
@@ -1897,6 +1898,14 @@ each gap filled (first sample+count@channel) and mseed_fill the
 value, and an overlap is still refused. Integers stay integers
 when the value is a whole number they hold. The rules are in the
 miniSEED spec, docs/specs/mseed-v1.md.</p>
+<p>Reading SEG-D (revisions 1, 2.0 and 2.1; one demultiplexed record
+of format 8058, 8038 or 8036) writes a trace per channel on axis 2
+and time on axis 1: epoch1 the record's time zero from general
+header 1, o1 the first timing word, and the samples as on tape.
+hdr= is demanded as for SEG-Y: a 17-row table of the trace
+headers, the receiver line and point among them. chanset= picks
+the channel sets when they differ in length or interval. The
+rules and refusals are in docs/specs/segd-v1.md.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1949,7 +1958,7 @@ miniSEED spec, docs/specs/mseed-v1.md.</p>
 <td><code>from=</code></td>
 <td>enum</td>
 <td><code>-</code></td>
-<td>the input format: rsf, segy, su, zarr, or mseed (miniSEED, read only, into rsf)</td>
+<td>the input format: rsf, segy, su, zarr, mseed (miniSEED, read only, into rsf), or segd (SEG-D, read only, into rsf)</td>
 </tr>
 <tr>
 <td><code>to=</code></td>
@@ -1961,7 +1970,7 @@ miniSEED spec, docs/specs/mseed-v1.md.</p>
 <td><code>hdr=</code></td>
 <td>string</td>
 <td><code>-</code></td>
-<td>the trace header table: written when reading segy or su (or none to drop the headers, stated), read when writing either, as its row among the inputs says</td>
+<td>the trace header table: written when reading segy, su or segd (or none to drop the headers, stated), read when writing segy or su, as its row among the inputs says</td>
 </tr>
 <tr>
 <td><code>text=</code></td>
@@ -2023,6 +2032,12 @@ miniSEED spec, docs/specs/mseed-v1.md.</p>
 <td><code>-</code></td>
 <td>reading mseed: the value written into the samples of a gap (nan too), so a channel with gaps comes out as one regular trace, each gap listed in the mseed_gaps key; unset, a gap is refused. an overlap is refused either way</td>
 </tr>
+<tr>
+<td><code>chanset=</code></td>
+<td>string</td>
+<td><code>-</code></td>
+<td>reading segd: the channel sets to convert, a comma list of their numbers; unset, every one. traces share axis 1, so channel sets that differ in sample count, interval or first sample are converted apart</td>
+</tr>
 </tbody>
 </table>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -2074,6 +2089,9 @@ gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</
 <li>Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.</li>
 <li>FDSN, 2012, SEED Reference Manual, version 2.4: International Federation of Digital Seismograph Networks, https://www.fdsn.org/pdf/SEEDManual_V2.4.pdf.</li>
 <li>FDSN, 2023, miniSEED 3 specification, rev. 2023-01-18: International Federation of Digital Seismograph Networks, https://docs.fdsn.org/projects/miniseed3/.</li>
+<li>SEG, 1994, Digital field tape format standards: SEG-D, revision 1, by the SEG Subcommittee on Field Tape Standards: Geophysics, 59, 668-684, doi:10.1190/1.1443626.</li>
+<li>SEG, 1996, SEG-D, Rev 2.0 (minor revisions 2001 and 2004), by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.</li>
+<li>SEG, 2006, SEG-D, Rev 2.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.</li>
 </ul>
 <p>Every tool also takes the universal options (<code>gbconvert --help</code> lists them); <code>gbconvert --describe</code> emits this whole reference as json, <code>gb doc convert</code> prints it.</p>
 
@@ -2089,7 +2107,7 @@ gbconvert<span class="w"> </span><span class="nv">from</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9ca40d6f4115</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

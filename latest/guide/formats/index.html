@@ -2202,7 +2202,7 @@
 
 
 <h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-14 15:41 MST</p>
+<p>Updated 2026-12-16 15:02 MST</p>
 <p>This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
 ways in: SEG-Y with its trace headers, by hand and inside a flow;
@@ -2266,6 +2266,13 @@ kilobytes.</p>
 <td><a href="#miniseed-with-gbconvert">miniSEED</a> below, and <code>docs/specs/mseed-v1.md</code> in the repository</td>
 </tr>
 <tr>
+<td>SEG-D, revisions 1, 2.0 and 2.1, demultiplexed (formats 8058, 8038, 8036)</td>
+<td>yes</td>
+<td>no</td>
+<td><code>gbconvert</code>, and <code>gabbro.io.segd</code></td>
+<td><a href="../../tools/convert/"><code>gbconvert</code></a>, and <code>docs/specs/segd-v1.md</code> in the repository</td>
+</tr>
+<tr>
 <td>full SEED volumes, with their control headers</td>
 <td>no</td>
 <td>no</td>
@@ -2287,7 +2294,7 @@ kilobytes.</p>
 <td></td>
 </tr>
 <tr>
-<td>SEG-D and SEG-2</td>
+<td>SEG-D revision 3, and SEG-2</td>
 <td>no</td>
 <td>no</td>
 <td></td>
@@ -2302,12 +2309,12 @@ kilobytes.</p>
 </tr>
 </tbody>
 </table>
-<p>The first six rows are all there is. The other rows are the formats
+<p>The first seven rows are all there is. The other rows are the formats
 most often asked about, and a format this table does not name is not
 read either. For all of them the way in is a reader of our own, shown
 <a href="#a-format-gabbro-does-not-read">below</a>.</p>
-<p>The tools themselves read RSF and nothing else. SEG-Y, SU, zarr and
-miniSEED become RSF through <code>gbconvert</code>, which has both ends of a
+<p>The tools themselves read RSF and nothing else. SEG-Y, SU, zarr,
+miniSEED and SEG-D become RSF through <code>gbconvert</code>, which has both ends of a
 conversion named (<code>from=</code>, <code>to=</code>) and never guesses from a file name. <code>gbin</code> is
 the one other tool that takes a zarr store, to describe it.</p>
 <p>To follow along, from the root of a built checkout:</p>
@@ -2934,7 +2941,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>6c9829dff671</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9ca40d6f4115</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
