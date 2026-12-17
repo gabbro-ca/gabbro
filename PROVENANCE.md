@@ -16,7 +16,7 @@ Updated 2026-12-13 21:40 MST
 Updated 2026-12-13 21:49 MST
 Updated 2026-12-14 00:20 MST
 Updated 2026-12-14 15:37 MST
-Updated 2026-12-15 00:15 MST
+Updated 2026-12-16 23:41 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -604,7 +604,7 @@ have their line here too.
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
-- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023); SEG (1994); SEG (1996); SEG (2006).
+- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023); SEG (1994); SEG (1996); SEG (2006); SEG (2015); IERS (2016); IERS (2026).
 - `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -1757,6 +1757,35 @@ have their line here too.
              `Provenance: implements SEG-D rev 1, rev 2.0 and rev 2.1, see docs/specs/segd-v1.md`
              (the module and the suite) and name the spec beside the
              SEG-Y and miniSEED ones (the converter and the tool).
+
+## SEG-D revision 3, read only (2026-12-16)
+
+### python/gabbro/io/segd.py, python/gabbro/io/convert.py (the segd pair), tools/convert/tool.toml, tests/io/test_segd.py, docs/specs/segd-v1.md (sect. 8)
+- source:    SEG-D, Rev 3.1 (SEG Field Tape Standards, October 2015),
+             from SEG's technical standards page, obtained by the
+             maintainer on 2026-12-16 with the revision 3.0 release
+             letter (versions of 2009 to 2014); for the leap seconds
+             after the standard's table, IERS Bulletin C 52 (2016, the
+             leap second of 31 December 2016) and Bulletin C 72 (July
+             2026, none at the end of 2026), the latter as forwarded to
+             the IANA tz list.
+- consulted: 2026-12-16
+- by:        aaronjgirard, through an agentic session
+- what:      general header blocks 1 to 3 (sects. 8.1 to 8.3), the
+             SEG-D timestamp and its conversion to UTC with the leap
+             second table (sect. 3.1), extended recording mode (sect.
+             3.3), the storage unit label (sect. 4.1), the header
+             block types (Table 2), the 96-byte channel set descriptor
+             (sect. 8.16), the demultiplexed trace header and trace
+             header extension 1 (sects. 8.17 and 8.18), the timestamp
+             header (sect. 8.20), the timing word (sect. 5.3), and the
+             sample codings 8080 and 9036 to 9080; the tests write
+             their records from the spec. No other reader's source was
+             consulted, and no revision 3 record was in hand.
+- copied?:   no; the headers read
+             `Provenance: implements SEG-D rev 1, rev 2.0, rev 2.1, rev 3.0 and rev 3.1, see docs/specs/segd-v1.md`
+             (the module and the suite) and `SEG-D rev 1 to rev 3.1,
+             see docs/specs/segd-v1.md` (the converter and the tool).
 
 ## 2026-12-14: the all-pass read of the dips family
 

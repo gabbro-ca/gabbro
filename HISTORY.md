@@ -132,13 +132,22 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `4d57e201` (2026-12-17) docs: the blast labels spec's WA DNR check, reworded and run: at the defaults both quarry blasts are labelled not blasts, so the label is evidence for a blast where the array lies over or around its sources (issue #403)
+- `f72bcf9d` (2026-12-17) Merge segd-rev3 into int-2026-12-17: convert: from=segd reads SEG-D revisions 3.0 and 3.1 (#526); HISTORY kept newest first
+- `f8132d21` (2026-12-17) Merge cat-ids into int-2026-12-17: cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order (#525); HISTORY kept newest first
+- `dcf996f6` (2026-12-17) Merge segy-endian into int-2026-12-17: segy: a file written as rev 2 carries the byte-order constant in bytes 3297-3300 (#524); HISTORY kept newest first
 - `0c028890` (2026-12-17) docs: the blast labels spec's Lalor figures: 12 of the 19 others labelled blasts locate at 25 m, not 14, counted again (issue #403)
 - `43c770d7` (2026-12-17) firstmotion's defaults, set by the Lalor check (D3): after=0.02 snr=3 nmin=60 frac=0.78, before=0.5; on the records they label 35 of 40 blasts blasts and 19 of 21,610 others (0.09 percent), every window of noise alone unknown; the spec's chain and S7 are #500's, the picks on the record high-passed, at the defaults (issue #403)
 - `e2847c28` (2026-12-17) tests: firstmotion's smoke record carries a swing of 1 ahead of its step, since a constant noise window gives no first motion now that the first motion is read from the window's level (536afeaa); the expected labels and ratios are as they were (issue #403)
 - `536afeaa` (2026-12-17) firstmotion reads each first motion from the level of its noise window, the mean of before='s samples, with the noise the rms about it, since the Lalor records as recorded carry an offset whose sign a read from zero gave the first motions of noise alone; S8 holds it (issue #403)
 - `41bfd3d7` (2026-12-17) Merge main into blast-labels-spec: main at a1141e76 (#500's chain, #517); the branch's check that pickphase's tables carry record_mseed_ids is A9, since #500's chain took A8 on main; HISTORY kept newest first
+- `44e386a7` (2026-12-17) Merge main into segd-rev3: main at a1141e76 (pickphase, #517); HISTORY kept newest first
+- `95a9f46c` (2026-12-17) Merge main into cat-ids: main at a1141e76 (pickphase, #517); HISTORY kept newest first
+- `6bd0e126` (2026-12-17) Merge main into segy-endian: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `59d6cfa3` (2026-12-16) Merge pick-hp-500: pickphase picks the record high-passed a decade below the band stalta ran on, and A8 holds it (closes #500) (#517)
+- `3f940a8c` (2026-12-16) convert: from=segd reads SEG-D revisions 3.0 and 3.1: time zero from general header block 3 to the microsecond, GPS time less the leap seconds, the 96-byte channel set descriptors, extension 1's sample count, a trace's timestamp header, and the formats 8080 and the little-endian 90xx
 - `75594a2f` (2026-12-16) Merge main into pick-hp-500: main at 9ca40d6f (the SEG-D reader, #518); HISTORY kept newest first
+- `4ef757e6` (2026-12-16) cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order, and none, said in one line, when an input names none or another number of traces than it has
+- `bc5ddaab` (2026-12-16) segy: a file written as rev 2 carries the byte-order constant 16909060 in bytes 3297-3300, so one promoted by a long trace reads back without the line about a missing constant
 - `2e4b4d5c` (2026-12-16) Merge segd-504 into int-2026-12-16: convert: from=segd reads one demultiplexed SEG-D record of revisions 1, 2.0 and 2.1, its time zero to epoch1, each trace's first timing word read signed, and its trace headers to a 17-row table (closes #504); HISTORY kept newest first
 - `e60be6c4` (2026-12-16) site: the SEG-D spec is kept off the site with the other reader specs, read in the repository as the guide cites it, so the strict build has no page outside the nav (part of #504)
 - `b75c5617` (2026-12-16) docs: the guide index lists miniSEED and SEG-D among the formats read, read only (part of #504)

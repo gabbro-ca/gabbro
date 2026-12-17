@@ -537,6 +537,21 @@ def test_fresh_write(tmp_path):
     check(np.array_equal(f.data.view(np.uint32), data.view(np.uint32)),
           'fresh ieee write is not bit for bit')
     check('END TEXTUAL HEADER' in f.text(), 'generated text missing')
+    check(f.reel['endian'] == 0, 'a rev 1 write filled bytes 3297-3300')
+
+    ## a rev 2 write states its byte order with the constant, whatever
+    ## the carried reel said; rev 1 keeps those bytes as carried, since
+    ## they are unassigned there and may be a vendor's.
+    for rev, carried, want in ((2, 0, segy.ENDIAN_TAG),
+                               (2, 12345, segy.ENDIAN_TAG),
+                               (1, 12345, 12345)):
+        rpath = tmp_path / f'fresh_rev{rev}_{carried}.sgy'
+        segy.write(rpath, data, reel={'hdt': 2000, 'rmajor': rev,
+                                      'endian': carried})
+        g = segy.open(rpath)
+        check(g.reel['endian'] == want and g.revision[0] == rev,
+              f'rev {rev} carrying {carried}: wrote {g.reel["endian"]}, '
+              f'rev {g.revision}, not {want}')
     for how, reel, fmt in (('asked', {'hdt': 2000}, 1),
                            ('read', {'hdt': 2000, 'format': 1}, None)):
         ipath = tmp_path / f'fresh_ibm_{how}.sgy'
@@ -789,6 +804,9 @@ def test_long_traces(tmp_path):
           f'hns {g.reel["hns"]}, ns rows {set(g.headers[:, TRACE_NS])}')
     check(g.ns == 70000 and np.array_equal(g.data, want),
           'written back, it does not read to the same samples')
+    check(g.reel['endian'] == segy.ENDIAN_TAG and g.endian_from == 'constant',
+          f'promoted to rev 2 without the byte-order constant: '
+          f'{g.reel["endian"]}, settled by {g.endian_from}')
 
 
 def main():
