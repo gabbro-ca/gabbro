@@ -21,7 +21,7 @@ use same_file::Handle;
 use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int};
 use crate::io::dtype::{Dtype, Precision};
-use crate::io::stream::{home_dir, is_stdin, resolve, same_file, std_is_file, stream_path, Std};
+use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
 use crate::meta::{Kv, Meta, Value};
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
@@ -1162,6 +1162,7 @@ impl RsfOut {
                     (Some(Target { path: r, made: true }), binary, stream(io::stdout()))
                 }
                 None => {
+                    refuse_terminal()?;
                     if matches!(layout, Layout::Relative(_) | Layout::Absolute(_)) {
                         bail!("a pipe has no name to place a binary file by; name the output, or leave it packed");
                     }

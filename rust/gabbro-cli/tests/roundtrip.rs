@@ -867,3 +867,50 @@ fn an_arrow_input_named_stdin_is_still_an_input() {
     assert!(!o.status.success() && e.contains("also an input"), "{e}");
     assert_eq!(fs::read(dir.join("stdin")).unwrap(), stream, "the input is untouched");
 }
+
+/// gb in `dir` as `gb(dir, ..)` runs it, but with its standard streams on
+/// a terminal, through the system's `script`: what the terminal showed
+/// (stdout and stderr both) and whether gb succeeded.
+#[cfg(unix)]
+fn on_a_terminal(dir: &Path, args: &[&str]) -> (bool, Vec<u8>) {
+    let mut c = Command::new("script");
+    if cfg!(target_os = "macos") {
+        c.args(["-q", "/dev/null", GB]).args(args);
+    } else {
+        let line = std::iter::once(GB).chain(args.iter().copied()).collect::<Vec<_>>().join(" ");
+        c.args(["-qec", &line, "/dev/null"]);
+    }
+    let o = c
+        .current_dir(dir)
+        .env("GB_DATAPATH", dir.join("dp"))
+        .env("HOME", dir.join("home"))
+        .env("XDG_CACHE_HOME", dir.join("cache"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    (o.status.success(), o.stdout)
+}
+
+#[cfg(unix)]
+#[test]
+fn rsf_to_a_terminal_is_refused() {
+    let dir = workdir("tty-rsf");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let (ok, shown) = on_a_terminal(&dir, &["transp", "--format=rsf", "in.rsf"]);
+    let shown_text = String::from_utf8_lossy(&shown);
+    assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
+    assert!(!shown_text.contains("n1="), "no header should reach a terminal:\n{shown_text}");
+    assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn arrow_to_a_terminal_is_refused() {
+    let dir = workdir("tty-arrow");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let (ok, shown) = on_a_terminal(&dir, &["transp", "in.rsf"]);
+    let shown_text = String::from_utf8_lossy(&shown);
+    assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
+    assert!(!shown_text.contains("ARROW1"), "no arrow stream should reach a terminal:\n{shown_text}");
+    assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
+}

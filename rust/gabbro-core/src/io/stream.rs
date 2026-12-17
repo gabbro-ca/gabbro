@@ -7,11 +7,13 @@
 // Provenance: original work.
 
 use std::fs::{self};
-use std::io::{self};
+use std::io::{self, IsTerminal};
 use std::path::{Component, Path, PathBuf, Prefix};
 
 use filepath::FilePath;
 use same_file::Handle;
+
+use crate::{bail, Result};
 
 
 // ---- platform helpers ----------------------------------------------------
@@ -44,6 +46,17 @@ pub(crate) fn std_is_file(which: Std, h: &Handle) -> bool {
     #[cfg(not(windows))]
     let _ = which;
     file
+}
+
+/// Refuse to write samples to standard output when it is a terminal (a
+/// redirect forgotten, or a pipeline that ends without one): a screen of
+/// binary is no use to anyone, and a header without its samples is no
+/// file. C writes the header alone there; the port writes nothing.
+pub(crate) fn refuse_terminal() -> Result<()> {
+    if io::stdout().is_terminal() {
+        bail!("standard output is a terminal, which can't hold binary samples; name the output, or redirect or pipe it");
+    }
+    Ok(())
 }
 
 /// The path of the regular file behind a standard stream, when there is one.
