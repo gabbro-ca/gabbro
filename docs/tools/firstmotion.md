@@ -17,10 +17,9 @@ counts that decided it. An explosion pushes the rock outward, so the
 first motion of its P wave is upward at every station (Stein and
 Wysession 2003); a slip gives both senses, and a collapse downward.
 
-The input is the record as recorded, whose band pickphase picked:
-on a zero-phase band a first motion can be a lobe spread ahead of the
-arrival, and its picks fall early, so after= must reach the onset
-(the spec's S7). It is float or double, time in seconds on axis 1 (a
+The input is the record as recorded, not the band stalta ran on: on
+a zero-phase band a first motion can be a lobe spread ahead of the
+arrival (the spec's S7). It is float or double, time in seconds on axis 1 (a
 unit1 other than s is refused) and one trace per station on axis 2,
 nothing beyond. picks=
 is pickphase's output, n1 = 5 (event, station, phase, time after the
@@ -32,13 +31,14 @@ record_mseed_ids that disagrees with the record's epoch1 or
 mseed_ids is refused, the values named, and a line on stderr says
 when the times of events= or the stations of picks= are not checked.
 
-For each P pick the noise is the root mean square of the before=
-seconds of samples ahead of the pick's sample, and the first motion
-is the sign of the first sample from the pick's sample on, within
-after= seconds, whose magnitude is at least snr= times the noise,
-times up=, so that 1 is upward. A pick with no such sample, with under
-three samples of noise or noise of zeros, or with a nan or an inf
-among the samples read has none and is not counted. Of an event's
+For each P pick the level and the noise are the mean and the rms
+about it of the before= seconds of samples ahead of the pick's
+sample, and the first motion is the sign of the first departure from
+the level, from the pick's sample on within after= seconds, of at
+least snr= times the noise, times up=, so that 1 is upward; the level
+takes out the record's offset. A pick with none, with under three
+samples of noise or a constant noise window, or with a nan or an inf
+among the samples read is not counted. Of an event's
 picks with a first motion, up are upward and down downward: with
 fewer than nmin= in all it is unknown (-1), otherwise a blast (1)
 where the fraction frac of upward ones is frac= or more and not a
@@ -98,12 +98,12 @@ three ways to tell:
 | `picks=` | string, file in | `-` | the picks pickphase writes: n1 = 5 (event, station, phase, time in seconds after the event's start, unc), n2 = picks; only phase 0 is read; must be given |
 | `events=` | string, file in | `-` | the events pickphase's eventsout= writes: n1 = 3 (the event in stalta's tables, its start on axis 1, its picks), row k the event k of picks=; must be given |
 | `up=` | string | `-` | 1 when a positive sample is upward ground motion, -1 when it is downward; no default, and any other value is refused (the manual's Which sign is up says how to tell) |
-| `before=` | float | 0.5 | the noise is the root mean square of this many seconds of samples ahead of each pick's sample, s; positive and finite; under three samples gives no first motion; a placeholder |
+| `before=` | float | 0.5 | the level is the mean, and the noise the root mean square about it, of this many seconds of samples ahead of each pick's sample, s; positive and finite; under three samples gives no first motion; a placeholder |
 | `after=` | float | 0.05 | the first motion is searched for in this many seconds of samples from each pick's sample on, s; positive and finite, one sample or more; a placeholder |
-| `snr=` | float | 3 | the first sample from the pick whose magnitude is at least this many times the noise decides the first motion; positive and finite; a placeholder |
+| `snr=` | float | 3 | the first sample from the pick whose departure from the level is at least this many times the noise decides the first motion; positive and finite; a placeholder |
 | `nmin=` | int | 8 | an event with fewer picks with a first motion than this is unknown; 1 or more; a placeholder |
 | `frac=` | float | 0.9 | an event is a blast when this fraction of its first motions or more is upward, not a blast below; above 0.5 and at most 1; a placeholder |
-| `polout=` | string, file out | `-` | where to write each P pick's first motion: double, n1 = 4 (the event, the station, the first motion: 1, -1, or 0 for none, and the magnitude of the sample that decided it over the noise, 0 for none), n2 = P picks |
+| `polout=` | string, file out | `-` | where to write each P pick's first motion: double, n1 = 4 (the event, the station, the first motion: 1, -1, or 0 for none, and the magnitude of the departure from the level of the sample that decided it over the noise, 0 for none), n2 = P picks |
 
 ## Examples
 

@@ -20359,17 +20359,20 @@ def fm_run(build, work, tag, src, pk, ev, *args):
     return p, read_output(lab).reshape(-1, 6), read_output(pol).reshape(-1, 4)
 
 
-def fm_motion_ref(x, j, nb, na, snr):
+def fm_motion_ref(x, j, nb, na, snr, level=True):
     '''the first motion of a pick at sample j of x by sect. 2, taken
-    directly: sigma the rms of the nb samples before j, the motion the
-    sign of the first of the na samples from j whose magnitude is at
-    least snr sigma, and its magnitude over sigma; (0, 0) for none'''
+    directly: mu the mean of the nb samples before j and sigma their rms
+    about it, the motion the sign of the first departure from mu of the
+    na samples from j whose magnitude is at least snr sigma, and its
+    magnitude over sigma; (0, 0) for none. level=False reads from zero,
+    as the tool did before 2026-12-17 (S8's control)'''
     if j < 0 or j >= len(x) or j - max(0, j - nb) < 3:
         return 0, 0.0
-    sigma = np.sqrt(np.mean(x[max(0, j - nb):j] ** 2))
+    mu    = np.mean(x[max(0, j - nb):j]) if level else 0.0
+    sigma = np.sqrt(np.mean((x[max(0, j - nb):j] - mu) ** 2))
     if not sigma > 0:
         return 0, 0.0
-    w   = x[j:j + na]
+    w   = x[j:j + na] - mu
     hit = np.flatnonzero(np.abs(w) >= snr * sigma)
     if not hit.size:
         return 0, 0.0
@@ -20409,7 +20412,7 @@ def test_firstmotion(build, work):
     ## and 8 (the arrival straight above, in units of the noise) and 1
     ## and 0.5. run at snr=5: at the placeholder snr=3, white noise alone
     ## clears snr= somewhere in after='s 25 samples at about 7 percent of
-    ## the picks, 23 of 336, above nmin=8 (measured below), so an event
+    ## the picks, 24 of 336, above nmin=8 (measured below), so an event
     ## whose arrivals are all below snr= is labelled from the noise there
     ## and not unknown. an event is a blast where 16 stations or more
     ## (twice nmin=) carry an arrival of 1.5 snr= or more, and unknown
@@ -20446,18 +20449,20 @@ def test_firstmotion(build, work):
     print(f'firstmotion S1: labels {lab[:, 2].astype(int).tolist()} at scales {scales}, '
           f'up {lab[:, 3].astype(int).tolist()}, down {lab[:, 4].astype(int).tolist()}', file=sys.stderr)
 
-    ## the noise alone at the defaults: given each pick's noise sigma, its
-    ## after= samples are fresh gaussian noise, so it has a first motion
-    ## with the chance 1 - (1 - 2 Q(3 sigma))^25; the share over a record
-    ## of noise alone, at S1's picks, is that within four errors
+    ## the noise alone at the defaults: given each pick's level mu and
+    ## noise sigma, its after= samples are fresh gaussian noise, so it has
+    ## a first motion with the chance 1 - (1 - Q(3 sigma - mu) - Q(3 sigma
+    ## + mu))^25; the share over a record of noise alone, at S1's picks,
+    ## is that within four errors
     quiet = rng.standard_normal(rec.shape)
     srcq  = fm_write(work, 's1q', quiet)
     p, labq, polq = fm_run(build, work, 's1q', srcq, pk, ev, 'up=1')
     if p.returncode == 0:
         from math import erfc
         x    = quiet.astype('=f4').astype('=f8')
-        sig  = np.array([np.sqrt(np.mean(x[s, j - FM_NB:j] ** 2)) for j in ons for s, j in enumerate(j)])
-        pone = 1.0 - (1.0 - np.array([erfc(3.0 * q / np.sqrt(2.0)) for q in sig])) ** FM_NA
+        mus  = [(np.mean(x[s, j - FM_NB:j]), np.std(x[s, j - FM_NB:j])) for j in ons for s, j in enumerate(j)]
+        pone = 1.0 - (1.0 - np.array([0.5 * erfc((3.0 * q - m) / np.sqrt(2.0)) + 0.5 * erfc((3.0 * q + m) / np.sqrt(2.0))
+                                      for m, q in mus])) ** FM_NA
         got  = float((polq[:, 2] != 0).mean())
         err  = float(np.sqrt((pone * (1 - pone)).sum()) / len(pone))
         print(f'firstmotion S1: on noise alone at the defaults, {got:.4f} of the picks have a first motion '
@@ -20552,6 +20557,45 @@ def test_firstmotion(build, work):
     for args in (['up=1'], ['up=-1'], ['--up', '-1']):
         p = run(build, 'firstmotion', f'picks={pk}', f'events={ev}', 'pack=y', *args, src, out=work / 'fm_s6.rsf')
         check(f'firstmotion S6 {" ".join(args)} is taken', p.returncode == 0, p.stderr)
+
+    ## S8, an offset: S1's record at snr=5 and the noise alone at the
+    ## defaults, each in double with and without half the noise's level
+    ## added to every sample. the level takes the offset out, so each
+    ## pair gives the same labels and first motions, the ratios to 1e-9
+    ## of themselves, and the noise alone's first motions are upward at
+    ## about half, within four errors. the control, taken directly: read
+    ## from zero, nine in ten or more of them are upward
+    c8, got8 = 0.5, {}
+    pk, ev   = fm_tables(work, 's1', ons)
+    for tag, r8, args in (('s8', rec, ('snr=5',)), ('s8q', quiet, ())):
+        for off in (0.0, c8):
+            src8 = fm_write(work, f'{tag}_{off:g}', r8 + off, fmt='native_double')
+            got8[(tag, off)] = fm_run(build, work, f'{tag}_{off:g}', src8, pk, ev, 'up=1', *args)
+    ok8 = all(v[0].returncode == 0 for v in got8.values())
+    check('firstmotion S8 runs on records with and without an offset', ok8,
+          ''.join(v[0].stderr for v in got8.values()))
+    if not ok8:
+        return
+    for tag in ('s8', 's8q'):
+        (_, la, pa), (_, lb, pb) = got8[(tag, 0.0)], got8[(tag, c8)]
+        check(f'firstmotion S8 {"S1" if tag == "s8" else "the noise alone"} with an offset gives the labels and '
+              'first motions without it, the ratios to 1e-9',
+              (la[:, :5] == lb[:, :5]).all() and np.array_equal(la[:, 5], lb[:, 5], equal_nan=True)
+              and (pa[:, :3] == pb[:, :3]).all() and np.allclose(pa[:, 3], pb[:, 3], rtol=1e-9, atol=0.0),
+              f'{la} {lb}')
+    pq   = got8[('s8q', c8)][2][:, 2]
+    nq   = int((pq != 0).sum())
+    fq   = float((pq == 1).sum() / max(nq, 1))
+    xq   = quiet + c8
+    zero = [fm_motion_ref(xq[s], int(j), FM_NB, FM_NA, 3.0, level=False)[0] for js in ons for s, j in enumerate(js)]
+    nz   = sum(1 for m in zero if m)
+    fz   = sum(1 for m in zero if m == 1) / max(nz, 1)
+    print(f'firstmotion S8: on the noise alone with an offset of {c8:g}, {nq} first motions, {fq:.3f} upward; read '
+          f'from zero, {nz}, {fz:.3f} upward', file=sys.stderr)
+    check('firstmotion S8 the noise alone with an offset has its first motions upward at about half, within four '
+          'errors', nq >= 50 and abs(fq - 0.5) <= 4 * np.sqrt(0.25 / nq), f'{nq} {fq}')
+    check('firstmotion S8 [control] read from zero, nine in ten or more of them are upward', nz >= 50 and fz >= 0.9,
+          f'{nz} {fz}')
 
 
 def fm_geophone_arrival(n=125, d1=FM_D1, tau=0.004, f0=10.0, damp=0.7):
@@ -20672,7 +20716,7 @@ def test_firstmotion_rules(build, work):
               and pol[0, 3] >= 3.0, f'{pol}')
         check('firstmotion sect. 2 the run counts each reason on stderr',
               '1 of 7 P picks with a first motion, 1 up and 0 down, and of the rest 1 with no sample at snr= '
-              'times the noise, 2 with a noise window under three samples or of zeros, 1 outside the record and '
+              'times the noise, 2 with a noise window under three samples or constant, 1 outside the record and '
               '2 at a sample that is nan or inf; 1 pick of other phases passed over' in p.stderr, p.stderr)
         check('firstmotion sect. 2 one first motion makes a blast at nmin=1, frac 1; nmin=2 makes it unknown',
               (lab[0, 2:] == [1, 1, 0, 1]).all()

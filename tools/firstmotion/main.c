@@ -95,15 +95,16 @@ static long span(double len, double d1, long lim)
 }
 
 /* the first motion of the pick at sample j of x, n1 samples (sect. 2):
- * the noise sigma is the rms of the nb samples before j, and the motion
- * the sign of the first of the na samples from j on whose magnitude is
- * at least snr times sigma, with its magnitude over sigma in *ratio.
- * 0 when there is none, the reason in *why. */
+ * the level mu is the mean of the nb samples before j and the noise
+ * sigma their rms about it, and the motion the sign of the first of the
+ * na samples from j on whose departure from mu is at least snr times
+ * sigma, with that departure over sigma in *ratio. 0 when there is
+ * none, the reason in *why. */
 static int first_motion(const double *x, long n1, long j, long nb, long na, double snr,
                         double *ratio, int *why)
 {
     long   i, i0 = j - nb > 0 ? j - nb : 0, i1 = j + na < n1 ? j + na : n1;
-    double ss = 0.0, sigma, thr;
+    double s = 0.0, ss = 0.0, mu, sigma, thr, dx;
 
     *ratio = 0.0;
     if (j < 0 || j >= n1) {
@@ -119,7 +120,12 @@ static int first_motion(const double *x, long n1, long j, long nb, long na, doub
             *why = WHY_NAN;
             return 0;
         }
-        ss += x[i] * x[i];
+        s += x[i];
+    }
+    mu = s / (double)(j - i0);
+    for (i = i0; i < j; i++) {
+        dx  = x[i] - mu;
+        ss += dx * dx;
     }
     sigma = sqrt(ss / (double)(j - i0));
     if (!(sigma > 0.0)) {
@@ -132,9 +138,10 @@ static int first_motion(const double *x, long n1, long j, long nb, long na, doub
             *why = WHY_NAN;
             return 0;
         }
-        if (fabs(x[i]) >= thr) {
-            *ratio = fabs(x[i]) / sigma;
-            return x[i] > 0.0 ? 1 : -1;
+        dx = x[i] - mu;
+        if (fabs(dx) >= thr) {
+            *ratio = fabs(dx) / sigma;
+            return dx > 0.0 ? 1 : -1;
         }
     }
     *why = WHY_NONE;
@@ -575,7 +582,7 @@ int gb_tool_firstmotion(int argc, char **argv)
     fprintf(stderr, PROG ": %lld event%s labelled, %lld blast%s, %lld not %s and %lld unknown; "
             "%lld of %lld P picks with a first motion, %lld up and %lld down, and of the rest "
             "%lld with no sample at snr= times the noise, %lld with a noise window under three "
-            "samples or of zeros, %lld outside the record and %lld at a sample that is nan or "
+            "samples or constant, %lld outside the record and %lld at a sample that is nan or "
             "inf; %lld pick%s of other phases passed over, %.1f s\n", (long long)nev,
             nev == 1 ? "" : "s", nblast, nblast == 1 ? "" : "s", nnot,
             nnot == 1 ? "a blast" : "blasts", nunk, nmot, np0, nu, ndn, cnt[WHY_NONE],

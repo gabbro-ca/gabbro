@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-15 20:19 MST
+Updated 2026-12-17 01:39 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
@@ -12,6 +12,21 @@ its own, after the events and their picks, checked on the Lalor Lake
 records, and to be built as soon as those records are in hand ("if we
 have Lalor available then lets do it now"). They are. The spec is
 accepted once the Lalor check has set the defaults of sect. 3 (D3).
+
+**Changed 2026-12-17 01:39 MST (issue #403): the first motion is read
+from the level of the noise window, not from zero.** The Lalor records
+as recorded carry an offset: on the hour from 13:00 UTC of 6 March
+2013, 88 percent of the P picks have a negative mean over the half
+second before the pick, at 331 of the 336 stations, a median 0.06 of
+the noise's rms. With `up=-1` a negative sample is upward, so read from
+zero the first motions of noise alone came out upward at a median
+0.67 of each window (`snr=3` and `after=` 0.02 to 0.1 s, the windows
+of five first motions or more of 1,140 over 228 hours), and those of
+the events that are not blasts at a median 0.58, nearer the blasts
+than their motions make them. The level $\mu$ is now the mean of the noise
+window, $\sigma$ the rms about it, and the first motion the sign of a
+sample's departure from $\mu$ (sect. 2); a constant noise window gives
+$\sigma = 0$ as one of zeros did. S8 holds it.
 
 **Changed 2026-12-15 00:49 MST (issue #403): the spec says what
 `firstmotion` does where it was silent.** The pick's sample and its
@@ -63,17 +78,21 @@ vertical geophones over and around the mine (Girard and Shragge,
 2020b).
 
 **The first motion of one pick.** For each P pick (phase 0) at a time
-$t_p$ on a station, the pick's sample is the one nearest $t_p$, and
-the noise is the root mean square $\sigma$ of the trace over the
-`before=` seconds of samples before it. The first motion is the sign
-of the first sample from the pick's on, its own included (the pick of
-`pickphase` is the onset, the first sample of the arrival), within
-`after=` seconds, whose magnitude is at least `snr=` times $\sigma$,
-multiplied by `up=` (sect. 3) so that $+1$ is upward. A pick with no
-such sample, with a noise window shorter than three samples or of
-zeros alone ($\sigma = 0$, as in a gap), with a nan or an inf among
-the samples read, or outside the record, has no first motion and is
-not counted.
+$t_p$ on a station, the pick's sample is the one nearest $t_p$; over
+the `before=` seconds of samples before it, the level $\mu$ is their
+mean and the noise $\sigma$ their root mean square about $\mu$. The
+first motion is the sign of the departure from $\mu$ of the first
+sample from the pick's on, its own included (the pick of `pickphase`
+is the onset, the first sample of the arrival), within `after=`
+seconds, whose departure from $\mu$ is at least `snr=` times
+$\sigma$, multiplied by `up=` (sect. 3) so that $+1$ is upward. The
+level is the record's own offset, which a record as recorded can
+carry: read from zero, the first motions of noise alone take the
+offset's sign, and so do an event's weakest (sect. 5). A pick with no
+such sample, with a noise window shorter than three samples or
+constant ($\sigma = 0$, as in a gap of zeros), with a nan or an inf
+among the samples read, or outside the record, has no first motion
+and is not counted.
 
 **The label of one event.** Of its picks with a first motion, $n_u$
 are upward and $n_d$ downward, $n = n_u + n_d$. With $n$ below
@@ -162,8 +181,8 @@ input binds them, so the absolute start of an event is
 from 0.
 `polout=`: double,
 n1 = 4 (the event, the station, the first motion: 1, $-1$ or 0 for
-none, and the magnitude of the sample that decided it over $\sigma$,
-0 for none),
+none, and the magnitude of the departure from $\mu$ of the sample that
+decided it over $\sigma$, 0 for none),
 n2 = P picks, `firstmotion_polcolumns=event,station,motion,ratio`. A
 station whose first motion is downward on every blast is a reversed
 channel or a wrong `up=`, and `polout=` is where it shows.
@@ -203,7 +222,7 @@ unknown.
   a known level: every event a blast once its upward motions clear
   `snr=`, and unknown below that. It runs at `snr=5`. At the
   placeholders (`snr=3`, `after=0.05` at 2 ms), white noise alone gives
-  a first motion at about 7 percent of picks, 23 of 336 an event, above
+  a first motion at about 7 percent of picks, 24 of 336 an event, above
   `nmin=8`, so an event of noise alone on that many stations comes out
   not a blast rather than unknown (built 2026-12-15).
 - **S2, a slip.** The far-field P radiation of a double couple (Aki and
@@ -229,6 +248,12 @@ unknown.
   wrong sense; and at the placeholder `after=0.05` the read on the
   record as recorded finds no first motion at most picks at strengths
   300 and 1000, whose band picks fall 48 to 80 ms before the onset.
+- **S8, an offset.** S1's record at `snr=5` and its noise alone at the
+  defaults, each with and without half the noise's level added to
+  every sample: the same labels and first motions, the ratios to
+  $10^{-9}$, and the first motions of the noise alone upward at about
+  half. The control: read from zero, nine in ten or more of them are
+  upward.
 
 ## 5. Verification on records
 

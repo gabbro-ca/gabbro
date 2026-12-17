@@ -2634,17 +2634,18 @@ static const gb_param params_firstmotion[] = {
       "is downward; no default, and any other value is refused (the "
       "manual's Which sign is up says how to tell)", NULL, NULL },
     { "before", "float",  "0.5",
-      "the noise is the root mean square of this many seconds of "
-      "samples ahead of each pick's sample, s; positive and finite; "
-      "under three samples gives no first motion; a placeholder", NULL, NULL },
+      "the level is the mean, and the noise the root mean square "
+      "about it, of this many seconds of samples ahead of each "
+      "pick's sample, s; positive and finite; under three samples "
+      "gives no first motion; a placeholder", NULL, NULL },
     { "after",  "float",  "0.05",
       "the first motion is searched for in this many seconds of "
       "samples from each pick's sample on, s; positive and finite, "
       "one sample or more; a placeholder", NULL, NULL },
     { "snr",    "float",  "3",
-      "the first sample from the pick whose magnitude is at least "
-      "this many times the noise decides the first motion; positive "
-      "and finite; a placeholder", NULL, NULL },
+      "the first sample from the pick whose departure from the "
+      "level is at least this many times the noise decides the "
+      "first motion; positive and finite; a placeholder", NULL, NULL },
     { "nmin",   "int",    "8",
       "an event with fewer picks with a first motion than this is "
       "unknown; 1 or more; a placeholder", NULL, NULL },
@@ -2655,8 +2656,9 @@ static const gb_param params_firstmotion[] = {
     { "polout", "string", NULL,
       "where to write each P pick's first motion: double, n1 = 4 "
       "(the event, the station, the first motion: 1, -1, or 0 for "
-      "none, and the magnitude of the sample that decided it over "
-      "the noise, 0 for none), n2 = P picks", NULL, "out" },
+      "none, and the magnitude of the departure from the level of "
+      "the sample that decided it over the noise, 0 for none), n2 = "
+      "P picks", NULL, "out" },
 };
 static const char desc_firstmotion[] =
     "The step after pickphase in the classic picker\n"
@@ -2666,10 +2668,9 @@ static const char desc_firstmotion[] =
     "first motion of its P wave is upward at every station (Stein and\n"
     "Wysession 2003); a slip gives both senses, and a collapse downward.\n"
     "\n"
-    "The input is the record as recorded, whose band pickphase picked:\n"
-    "on a zero-phase band a first motion can be a lobe spread ahead of the\n"
-    "arrival, and its picks fall early, so after= must reach the onset\n"
-    "(the spec's S7). It is float or double, time in seconds on axis 1 (a\n"
+    "The input is the record as recorded, not the band stalta ran on: on\n"
+    "a zero-phase band a first motion can be a lobe spread ahead of the\n"
+    "arrival (the spec's S7). It is float or double, time in seconds on axis 1 (a\n"
     "unit1 other than s is refused) and one trace per station on axis 2,\n"
     "nothing beyond. picks=\n"
     "is pickphase's output, n1 = 5 (event, station, phase, time after the\n"
@@ -2681,13 +2682,14 @@ static const char desc_firstmotion[] =
     "mseed_ids is refused, the values named, and a line on stderr says\n"
     "when the times of events= or the stations of picks= are not checked.\n"
     "\n"
-    "For each P pick the noise is the root mean square of the before=\n"
-    "seconds of samples ahead of the pick's sample, and the first motion\n"
-    "is the sign of the first sample from the pick's sample on, within\n"
-    "after= seconds, whose magnitude is at least snr= times the noise,\n"
-    "times up=, so that 1 is upward. A pick with no such sample, with under\n"
-    "three samples of noise or noise of zeros, or with a nan or an inf\n"
-    "among the samples read has none and is not counted. Of an event's\n"
+    "For each P pick the level and the noise are the mean and the rms\n"
+    "about it of the before= seconds of samples ahead of the pick's\n"
+    "sample, and the first motion is the sign of the first departure from\n"
+    "the level, from the pick's sample on within after= seconds, of at\n"
+    "least snr= times the noise, times up=, so that 1 is upward; the level\n"
+    "takes out the record's offset. A pick with none, with under three\n"
+    "samples of noise or a constant noise window, or with a nan or an inf\n"
+    "among the samples read is not counted. Of an event's\n"
     "picks with a first motion, up are upward and down downward: with\n"
     "fewer than nmin= in all it is unknown (-1), otherwise a blast (1)\n"
     "where the fraction frac of upward ones is frac= or more and not a\n"
