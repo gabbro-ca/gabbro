@@ -198,3 +198,12 @@ pull request can be reviewed against it.
   binary.
 - Whether anything links to `libgb`'s exported functions
   (`libgb.sym`), which would need a C header over the Rust reader.
+- The command's name. `gb` is the CLI prefix of ADR 0001, but the
+  git plugin of oh-my-zsh (on in the `.zshrc` it installs) and
+  Prezto's git module both define `alias gb='git branch'`, which wins
+  over the binary in an interactive shell, so `gb window` quietly
+  makes a git branch named `window`. Since 2.0 changes the command
+  line anyway, the Rust build could install `gabbro` as the command
+  and `gb` beside it as the short name, so a shell that shadows `gb`
+  still has a name that works. Whether the `gb<tool>` links of the C
+  build (`gbwindow`) come back is the same question.
