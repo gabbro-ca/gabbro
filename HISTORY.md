@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `43c770d7` (2026-12-17) firstmotion's defaults, set by the Lalor check (D3): after=0.02 snr=3 nmin=60 frac=0.78, before=0.5; on the records they label 35 of 40 blasts blasts and 19 of 21,610 others (0.09 percent), every window of noise alone unknown; the spec's chain and S7 are #500's, the picks on the record high-passed, at the defaults (issue #403)
 - `e2847c28` (2026-12-17) tests: firstmotion's smoke record carries a swing of 1 ahead of its step, since a constant noise window gives no first motion now that the first motion is read from the window's level (536afeaa); the expected labels and ratios are as they were (issue #403)
 - `536afeaa` (2026-12-17) firstmotion reads each first motion from the level of its noise window, the mean of before='s samples, with the noise the rms about it, since the Lalor records as recorded carry an offset whose sign a read from zero gave the first motions of noise alone; S8 holds it (issue #403)
 - `41bfd3d7` (2026-12-17) Merge main into blast-labels-spec: main at a1141e76 (#500's chain, #517); the branch's check that pickphase's tables carry record_mseed_ids is A9, since #500's chain took A8 on main; HISTORY kept newest first
