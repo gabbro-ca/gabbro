@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f8132d21` (2026-12-17) Merge cat-ids into int-2026-12-17: cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order (#525); HISTORY kept newest first
 - `dcf996f6` (2026-12-17) Merge segy-endian into int-2026-12-17: segy: a file written as rev 2 carries the byte-order constant in bytes 3297-3300 (#524); HISTORY kept newest first
 - `95a9f46c` (2026-12-17) Merge main into cat-ids: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `6bd0e126` (2026-12-17) Merge main into segy-endian: main at a1141e76 (pickphase, #517); HISTORY kept newest first
