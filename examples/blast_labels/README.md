@@ -1,16 +1,16 @@
 # Blast labels on an array record: from SEG-Y to a label and a place
 
-Updated 2026-12-17 12:01 MST
+Updated 2026-12-17 12:34 MST
 
 We label two events of an array record as a blast or not, and place
 them, from the field file on: the events found on a band, their P
 onsets picked, the first motion of every pick read, a label for each
 event, and its place from the same picks. This is the chain of
 `docs/specs/blast-labels-v1.md` (sect. 3) that the Lalor Lake check of
-its sect. 5 runs on real records, at the size of a test, on a
-synthetic made for it: the Lalor records (Geological Survey of
-Canada, provided by Saeid Cheraghi and Gilles Bellefleur) are not in
-the repository.
+its sect. 5 runs on real records (Geological Survey of Canada,
+provided by Saeid Cheraghi and Gilles Bellefleur), at the size of a
+test, on a synthetic made for it, where each event's kind and place
+are known.
 
 ## Run it
 
