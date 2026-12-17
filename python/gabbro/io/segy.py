@@ -25,6 +25,8 @@ gabbro.io.convert, so no storage backend is imported here.
     f.headers              # (ntraces, 88) int32, the header table rows
     f.reel                 # named binary reel header fields, a dict
     f.text()               # the 3,200-byte textual header, decoded
+    f.read(10, 3)          # the table rows and samples of traces 10-12 only
+    f.time_window(t0, t1, d)   # one trace of a UTC window, joined
 
     segy.write('out.sgy', f.data, headers=f.headers, reel=f.reel,
                text=f.text_bytes)
@@ -39,6 +41,8 @@ import struct
 from pathlib import Path
 
 import numpy as np
+
+from .segd import LEAP_S
 
 TEXT_LEN   = 3200
 BIN_LEN    = 400
@@ -134,6 +138,18 @@ FORMATS = {
     6:  (8, 'f8'),  7:  (3, 'i3'), 8:  (1, 'i1'), 9:  (8, 'i8'),
     10: (4, 'u4'),  11: (2, 'u2'), 12: (8, 'u8'), 15: (3, 'u3'),
     16: (1, 'u1'),
+}
+
+
+## the time basis codes of a trace's recorded time (rev 2.1, trace
+## bytes 167-168, and the reel's 3511-3512 when those are 0), and why a
+## time window reads only UTC, GMT and GPS (spec, time windows). GMT is
+## read as UTC, and GPS less the leap seconds of gabbro.io.segd.
+TIMBAS = {1: 'local', 2: 'GMT', 3: 'other', 4: 'UTC', 5: 'GPS'}
+TIMBAS_WHY = {
+    1: 'since a local time names no zone; ',
+    3: 'since "other" is explained only in a textual stanza; ',
+    0: 'since a time of no stated basis could be any of them; ',
 }
 
 
@@ -645,43 +661,47 @@ class SegyFile:
                         shape=(self.ntraces, block))
         return raw
 
+    def _check_ns(self, ns_col, first=0):
+        '''the ns rows of the traces from first on against the layout.'''
+        ## a row of 65535 is a clipped count, and agrees with any
+        ## length above it (spec, sample counts above 65535)
+        clip = NS_CLIP if self.ns > NS_CLIP else self.ns
+        varying = (ns_col != 0) & (ns_col != self.ns) & (ns_col != clip)
+        if varying.any():
+            t = first + int(np.flatnonzero(varying)[0])
+            raise SegyError(
+                f'{self.path}: trace {t + 1} states '
+                f'{int(ns_col[t - first])} samples where the file is laid '
+                f'out for {self.ns}; varying trace lengths cannot '
+                f'fill a hypercube')
+        ## a file laid out for 65535 that is really of longer
+        ## traces reads sample bytes where the next header's count
+        ## is; they can read 0, which alone would pass. a count of
+        ## 65535 may be clipped, so there every row must say the
+        ## same: all 65535, or all 0.
+        if self.ns == NS_CLIP and self.ns_given is None:
+            mixed = (ns_col != ns_col[0])
+            if mixed.any():
+                t = first + int(np.flatnonzero(mixed)[0])
+                raise SegyError(
+                    f'{self.path}: trace {t + 1} states '
+                    f'{int(ns_col[t - first])} samples and trace '
+                    f'{first + 1} states '
+                    f'{int(ns_col[0])}, in a file laid out for 65535, '
+                    f'the most a 16-bit count holds; a file of longer '
+                    f'traces read as 65535 takes sample bytes for '
+                    f'those headers, so give ns=, the samples of each '
+                    f'trace, if its traces are longer; "Sample counts '
+                    f'above 65535" in the SEG-Y header convention says '
+                    f'how to find it')
+
     @property
     def headers(self):
         if self._headers is None:
             raw = self._raw()[:, :TRACE_HDR]
             self._headers = _decode_trace_headers(
                 np.ascontiguousarray(raw), self.little)
-            ns_col = self._headers[:, TRACE_NAMES['ns'] - 1]
-            ## a row of 65535 is a clipped count, and agrees with any
-            ## length above it (spec, sample counts above 65535)
-            clip = NS_CLIP if self.ns > NS_CLIP else self.ns
-            varying = (ns_col != 0) & (ns_col != self.ns) & (ns_col != clip)
-            if varying.any():
-                t = int(np.flatnonzero(varying)[0])
-                raise SegyError(
-                    f'{self.path}: trace {t + 1} states '
-                    f'{int(ns_col[t])} samples where the file is laid '
-                    f'out for {self.ns}; varying trace lengths cannot '
-                    f'fill a hypercube')
-            ## a file laid out for 65535 that is really of longer
-            ## traces reads sample bytes where the next header's count
-            ## is; they can read 0, which alone would pass. a count of
-            ## 65535 may be clipped, so there every row must say the
-            ## same: all 65535, or all 0.
-            if self.ns == NS_CLIP and self.ns_given is None:
-                mixed = (ns_col != ns_col[0])
-                if mixed.any():
-                    t = int(np.flatnonzero(mixed)[0])
-                    raise SegyError(
-                        f'{self.path}: trace {t + 1} states '
-                        f'{int(ns_col[t])} samples and trace 1 states '
-                        f'{int(ns_col[0])}, in a file laid out for 65535, '
-                        f'the most a 16-bit count holds; a file of longer '
-                        f'traces read as 65535 takes sample bytes for '
-                        f'those headers, so give ns=, the samples of each '
-                        f'trace, if its traces are longer; "Sample counts '
-                        f'above 65535" in the SEG-Y header convention says '
-                        f'how to find it')
+            self._check_ns(self._headers[:, TRACE_NAMES['ns'] - 1])
         return self._headers
 
     @property
@@ -691,6 +711,205 @@ class SegyFile:
             self._data, self.ibm_irregular = _decode_samples(
                 np.ascontiguousarray(raw), self.format, self.little)
         return self._data
+
+    ## ---- part of a file (spec, reading part of a file) ----------------
+
+    def read(self, first, count):
+        '''the header table rows and samples of count traces from
+        first (0-based) on, and nothing else of the file: the trace
+        blocks are of one length, so trace i is at a fixed offset and
+        only the pages of the traces asked for are touched.'''
+        if not (0 <= first and 1 <= count and first + count <= self.ntraces):
+            raise SegyError(f'{self.path}: traces {first} to '
+                            f'{first + count - 1} (from 0) asked of a file '
+                            f'of {self.ntraces}')
+        raw  = self._raw()[first:first + count]
+        heads = _decode_trace_headers(
+            np.ascontiguousarray(raw[:, :TRACE_HDR]), self.little)
+        self._check_ns(heads[:, TRACE_NAMES['ns'] - 1], first)
+        data, irregular = _decode_samples(
+            np.ascontiguousarray(raw[:, TRACE_HDR:]), self.format,
+            self.little)
+        self.ibm_irregular += irregular
+        return heads, data
+
+    def row(self, i, name):
+        '''one trace header field of trace i (0-based), read alone.'''
+        _, first, width = TRACE_ROWS[TRACE_NAMES[name] - 1]
+        block = TRACE_HDR + self.ns * self.esize
+        with builtins.open(self.path, 'rb') as fh:
+            fh.seek(self.offset + i * block + first - 1)
+            raw = fh.read(width)
+        return int.from_bytes(raw, 'little' if self.little else 'big',
+                              signed=name not in UNSIGNED_ROWS)
+
+    def start(self, i):
+        '''trace i's recorded time (bytes 157-168) as UTC nanoseconds
+        since 1970, or a refusal saying why it is not one.'''
+        block = TRACE_HDR + self.ns * self.esize
+        with builtins.open(self.path, 'rb') as fh:
+            fh.seek(self.offset + i * block + 157 - 1)
+            raw = fh.read(12)
+        bo = 'little' if self.little else 'big'
+        year, day, hour, minute, sec, basis = (
+            int.from_bytes(raw[k:k + 2], bo, signed=True)
+            for k in range(0, 12, 2))
+        where = f'{self.path}: trace {i + 1} (f2={i})'
+        stated = basis
+        if basis == 0 and self.rev2:
+            basis = self.reel['htimbas']
+        if basis not in (2, 4, 5):
+            what = TIMBAS.get(basis)
+            if what:
+                said = f'time basis code {basis} ({what})'
+            elif basis:
+                said = f'time basis code {basis}, which no revision defines'
+            else:
+                said = 'no time basis code'
+            src = 'its header (bytes 167-168)' if stated or not self.rev2 \
+                else 'neither its header nor the reel header (bytes ' \
+                     '3511-3512)'
+            raise SegyError(
+                f'{where}: {src} states {said}; a time window reads start '
+                f'times in UTC (code 4), GMT (2) or GPS (5) only, '
+                f'{TIMBAS_WHY.get(basis, "since it has no meaning to read; ")}'
+                f'"Time windows" in the SEG-Y header convention says why')
+        if year < 100:
+            raise SegyError(
+                f'{where}: year {year} has two digits or fewer (rev 0 '
+                f'allowed them) and cannot say its century; "Time '
+                f'windows" in the SEG-Y header convention says why it is '
+                f'not guessed')
+        leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+        for name, val, lo, hi in (('day of year', day, 1, 366 if leap
+                                   else 365), ('hour', hour, 0, 23),
+                                  ('minute', minute, 0, 59),
+                                  ('second', sec, 0, 59)):
+            if not lo <= val <= hi:
+                raise SegyError(f'{where}: {name} {val} is outside '
+                                f'{lo} to {hi} of {year}, so the trace '
+                                f'states no time')
+        jan1 = int(np.datetime64(f'{year:04d}-01-01', 's').astype(np.int64))
+        secs = jan1 + (day - 1) * 86400 + hour * 3600 + minute * 60 + sec
+        if basis == 5:
+            ## GPS time runs ahead of UTC by the leap seconds UTC took
+            ## since 6 January 1980, the table the SEG-D reader holds
+            off = 0
+            for _ in range(3):
+                off = sum(1 for s in LEAP_S if s <= secs - off) - 9
+            secs -= off
+        return secs * 1000000000
+
+    def time_window(self, t0, t1, d):
+        '''the samples of the window [t0, t1) (UTC nanoseconds) as one
+        trace, joined from the traces that overlap it: returns (first
+        trace read, header table rows read, samples, UTC nanoseconds of
+        the first sample). d is the sample interval in seconds. the
+        traces are found by bisection on their start times; each must
+        start within half a sample of the end of the one before, and
+        stay within half a sample of the grid of the first, or the
+        window is refused (spec, reading part of a file).'''
+        n    = self.ntraces
+        dns  = d * 1e9                          # [ns] sample interval
+        span = self.ns * dns                    # [ns] one trace
+        seen = {}
+
+        def at(i):
+            if i not in seen:
+                seen[i] = self.start(i)
+            return seen[i]
+
+        def iso_of(t):
+            return np.datetime_as_string(np.datetime64(int(t), 'ns'),
+                                         unit='ns') + 'Z'
+
+        def gap_line(i):
+            jump = (at(i) - (at(i - 1) + span)) * 1e-9
+            return (f'{"a gap" if jump > 0 else "an overlap"} of '
+                    f'{abs(jump):.9g} s ({abs(jump) / d:.6g} samples) '
+                    f'between trace {i} and trace {i + 1} (f2={i}, which '
+                    f'starts at {iso_of(at(i))})')
+
+        if at(0) > t0:
+            raise SegyError(
+                f'{self.path}: the window starts at {iso_of(t0)}, before '
+                f'the file\'s first sample at {iso_of(at(0))}')
+        lo, hi = 0, n - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if at(mid) <= t0:
+                lo = mid
+            else:
+                hi = mid - 1
+        order = sorted(seen)
+        for a, b in zip(order, order[1:]):
+            if seen[b] < seen[a]:
+                raise SegyError(
+                    f'{self.path}: trace {b + 1} (f2={b}) starts at '
+                    f'{iso_of(seen[b])}, before trace {a + 1} (f2={a}) at '
+                    f'{iso_of(seen[a])}; a time window finds its traces by '
+                    f'their start times, which must not go back in time')
+        ## the samples kept are those at or after t0 and before t1, on
+        ## the grid of trace lo: k0 to k1 - 1 counted from its first
+        base = at(lo)
+        k0   = int(np.ceil((t0 - base) / dns - 1e-6))
+        k1   = int(np.ceil((t1 - base) / dns - 1e-6))
+        last = at(n - 1) + span - dns          # [ns] the file's last sample
+        if k1 <= k0:
+            raise SegyError(
+                f'{self.path}: the window from {iso_of(t0)} to '
+                f'{iso_of(t1)} holds no sample of the grid of {d:.9g} s')
+        if lo == n - 1 and k0 >= self.ns:
+            raise SegyError(
+                f'{self.path}: the window starts at {iso_of(t0)}, after '
+                f'the file\'s last sample at {iso_of(last)}')
+        need = -(-k1 // self.ns)                # traces from lo on
+        for j in range(1, need):
+            i = lo + j
+            if i > n - 1:
+                raise SegyError(
+                    f'{self.path}: the window ends at {iso_of(t1)}, after '
+                    f'the file\'s last sample at {iso_of(last)}')
+            if abs(at(i) - (at(i - 1) + span)) > dns / 2:
+                where = 'starts in' if k0 >= j * self.ns else \
+                    'holds'
+                raise SegyError(
+                    f'{self.path}: the window {where} {gap_line(i)}; '
+                    f'traces are joined only where each starts within '
+                    f'half a sample of the end of the one before, since '
+                    f'filling a gap would invent samples')
+            off = at(i) - (base + j * span)
+            if abs(off) > dns / 2:
+                raise SegyError(
+                    f'{self.path}: trace {i + 1} (f2={i}) starts '
+                    f'{abs(off) * 1e-9:.9g} s off the grid of trace '
+                    f'{lo + 1} (f2={lo}), more than half a sample, so its '
+                    f'samples would be off their times if joined')
+        ## the neighbours of the traces read may lie beyond a gap, but
+        ## one that overlaps them means the file holds a second series
+        ## at those times, as a file of channels interleaved does
+        for a, b in ((lo - 1, lo), (lo + need - 1, lo + need)):
+            if 0 <= a and b <= n - 1 and at(b) < at(a) + span - dns / 2:
+                raise SegyError(
+                    f'{self.path}: the window is next to {gap_line(b)}, so '
+                    f'the file holds more than one series at those times '
+                    f'(as a file of several channels interleaved does), '
+                    f'and a time window reads one')
+        skip = k0 // self.ns                    # whole traces before t0
+        i0   = lo + skip
+        heads, data = self.read(i0, need - skip)
+        col = heads[:, TRACE_NAMES['delrt'] - 1]
+        if col.any():
+            k = int(np.flatnonzero(col)[0])
+            raise SegyError(
+                f'{self.path}: trace {i0 + k + 1} (f2={i0 + k}) states '
+                f'a delay recording time of {int(col[k])}, and the '
+                f'standard does not say whether its recorded time is '
+                f'of its first sample or of time zero; "Time windows" '
+                f'in the SEG-Y header convention says why it is not '
+                f'guessed')
+        flat = data.reshape(-1)[k0 - skip * self.ns:k1 - skip * self.ns]
+        return i0, heads, flat, base + int(round(k0 * dns))
 
     def text(self):
         return decode_text(self.text_bytes, self.ebcdic)
