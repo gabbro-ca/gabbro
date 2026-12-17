@@ -19,7 +19,9 @@ named) and one trace per station on axis 2, in the
 order of the stations of ttfield's stations= table, so that a
 trace's index is the station index of the picks hypoloc reads; an
 axis beyond 2 with more than one index is refused. Run bandpass
-first: the trigger sees whatever band it is given. On each trace
+first: the trigger sees whatever band it is given. pickphase then
+picks the record high-passed below that band, not the band itself
+(docs/specs/phase-picking-v1.md sect. 1). On each trace
 the characteristic function is the square of the samples, and the
 short-term and long-term averages are recursive (Allen 1978;
 Withers et al. 1998): each sample moves the short one by its
