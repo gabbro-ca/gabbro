@@ -318,7 +318,7 @@ unknown.
   is unknown, with at most 29 first motions. The five blasts labelled
   not are rounds' first events whose fractions are 0.61 to 0.77, with
   54 to 127 first motions downward; of the 19 others labelled blasts,
-  14 locate at the top of the location grid, 25 m deep, and none of
+  12 locate at the top of the location grid, 25 m deep, and none of
   them was in a round. Of the blasts' first motions, 12 percent are
   downward.
 - **WA DNR.** The nine events of the SRL data paper's table on the
