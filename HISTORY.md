@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `95a9f46c` (2026-12-17) Merge main into cat-ids: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `59d6cfa3` (2026-12-16) Merge pick-hp-500: pickphase picks the record high-passed a decade below the band stalta ran on, and A8 holds it (closes #500) (#517)
 - `75594a2f` (2026-12-16) Merge main into pick-hp-500: main at 9ca40d6f (the SEG-D reader, #518); HISTORY kept newest first
 - `4ef757e6` (2026-12-16) cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order, and none, said in one line, when an input names none or another number of traces than it has
