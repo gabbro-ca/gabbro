@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../theme/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../theme/palette.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1176,6 +1176,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-names-the-build-defines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The names the build defines
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#parsing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1267,6 +1278,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Copying the header">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows-named-by-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows named by key
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1274,6 +1302,28 @@
     <span class="md-ellipsis">
       
         Small operations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-offsets-of-a-gather" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The offsets of a gather
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#refusing-an-element-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refusing an element type
       
     </span>
   </a>
@@ -2012,6 +2062,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-names-the-build-defines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The names the build defines
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#parsing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2103,6 +2164,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Copying the header">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows-named-by-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows named by key
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2110,6 +2188,28 @@
     <span class="md-ellipsis">
       
         Small operations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-offsets-of-a-gather" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The offsets of a gather
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#refusing-an-element-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refusing an element type
       
     </span>
   </a>
@@ -2190,7 +2290,7 @@
 
 
 <h1 id="the-tool-layer">The tool layer<a class="headerlink" href="#the-tool-layer" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 21:41 MST</p>
+<p>Updated 2026-12-15 10:32 MST</p>
 <p><a href="../c/">The C API</a> is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
 in three headers of <code>src/cli</code>: <code>gbcli.h</code> (the arguments, the inputs
@@ -2233,6 +2333,32 @@ argc, char **argv)</code>, and makes the same calls in the same order:</p>
 </ol>
 <p>Everything that can be refused is refused before step 5, so a
 refusal leaves no file behind.</p>
+<h2 id="the-names-the-build-defines">The names the build defines<a class="headerlink" href="#the-names-the-build-defines" title="Permanent link">&para;</a></h2>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbcli.h */</span>
+<span class="cp">#ifndef GB_NAME</span>
+<span class="cp">#error "GB_NAME must be defined by the build from meta/project.toml"</span>
+<span class="cp">#endif</span>
+<span class="cp">#ifndef GB_CLI_PREFIX</span>
+<span class="cp">#error "GB_CLI_PREFIX must be defined by the build from meta/project.toml"</span>
+<span class="cp">#endif</span>
+
+<span class="cp">#define GB_SCHEMA(what) GB_NAME "." what "/1"</span>
+</code></pre></div>
+<p><strong><code>GB_NAME</code></strong> and <strong><code>GB_CLI_PREFIX</code></strong> are the project's name and the
+prefix of its programs, <code>"gabbro"</code> and <code>"gb"</code> in the core. The build
+passes both from <code>meta/project.toml</code>, so that no source file writes
+the name (<code>scripts/check_hardcoded_name.py</code> holds the tree to that),
+and a file that includes the header without them does not compile. A
+message that names another program writes the prefix, as
+<code>GB_CPLX_INSTEAD</code> below does: <code>"for a power spectrum use "
+GB_CLI_PREFIX "psd, "</code> prints <code>gbpsd</code>.</p>
+<p><strong><code>GB_SCHEMA</code></strong> is the tag of a tool's json: the project's name, the
+kind and the version, so <code>GB_SCHEMA("attr")</code> is <code>"gabbro.attr/1"</code>,
+the first thing <code>attr json=y</code> prints. <code>--describe</code> tags its schema
+<code>gabbro.tool/1</code>.</p>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/attr/main.c */</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"{</span><span class="se">\"</span><span class="s">schema</span><span class="se">\"</span><span class="s">:</span><span class="se">\"</span><span class="s">"</span><span class="w"> </span><span class="n">GB_SCHEMA</span><span class="p">(</span><span class="s">"attr"</span><span class="p">)</span><span class="w"> </span><span class="s">"</span><span class="se">\"</span><span class="s">"</span><span class="p">);</span>
+</code></pre></div>
 <h2 id="parsing">Parsing<a class="headerlink" href="#parsing" title="Permanent link">&para;</a></h2>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbcli.h */</span>
 <span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
@@ -2377,6 +2503,19 @@ The version has no call: the tool prints its name and <code>GB_VERSION</code>.</
 <span class="w">        </span><span class="n">gbcli_free</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span>
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">rc</span><span class="p">;</span>
 <span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbcli.h */</span>
+<span class="k">extern</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">(</span><span class="o">*</span><span class="n">gbcli_build_hash</span><span class="p">)(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">name</span><span class="p">);</span>
+</code></pre></div>
+<p><strong><code>gbcli_build_hash</code></strong> is where <code>--describe</code> finds a tool's
+<code>build_hash</code> (the per-tool hash): the
+core's launcher points it at the table the build writes, so <code>gb clip
+--describe</code> carries a <code>build_hash</code> of 32 hex digits. A launcher that
+leaves it <code>NULL</code>, as a sibling's does, reports none, and the flow
+engine keys such a tool by its binary's digest. No tool sets or calls
+it.</p>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/main.c */</span>
+<span class="w">    </span><span class="n">gbcli_build_hash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_tool_build_hash</span><span class="p">;</span>
 </code></pre></div>
 <h2 id="reading-parameters">Reading parameters<a class="headerlink" href="#reading-parameters" title="Permanent link">&para;</a></h2>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbcli.h */</span>
@@ -2753,6 +2892,87 @@ header is written.</p>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/slant/main.c */</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gb_copy_meta_skip</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">"slant_"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 </code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbutil.h */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_is_own_key</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">k</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_copy_meta_moved</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">to</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">int</span><span class="w"> </span><span class="n">nto</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">skip</span><span class="p">,</span><span class="w"> </span><span class="n">gb_error</span><span class="w"> </span><span class="o">*</span><span class="n">err</span><span class="p">);</span>
+</code></pre></div>
+<p><strong><code>gb_is_own_key</code></strong> is 1 for a key that the file's own shape and
+storage own (<code>n&lt;i&gt;</code>, <code>d&lt;i&gt;</code>, <code>o&lt;i&gt;</code>, <code>label&lt;i&gt;</code>, <code>unit&lt;i&gt;</code>, <code>in</code>,
+<code>esize</code>, <code>data_format</code>), which the copies above leave to the
+destination, and 0 for a free key. <code>in</code> lists a file's free keys
+with it.</p>
+<p><strong><code>gb_copy_meta_moved</code></strong> is <code>gb_copy_meta</code> for a tool that moves
+axes (<code>transp</code>, <code>window</code>, <code>spray</code>): the free keys that
+<a href="../../specs/rsf-v1/">the RSF spec</a> binds to an axis by its number
+follow their axis (issue #367). <code>to[i - 1]</code> is the output axis of
+input axis <code>i</code>, for <code>i</code> from 1 to <code>nto</code>, or 0 when the axis is gone.
+<code>epoch&lt;i&gt;</code> and <code>coord&lt;i&gt;</code> are renamed to their new axis, so <code>transp</code>
+of a file with <code>epoch2</code> writes <code>epoch1</code>; <code>coord_&lt;name&gt;_axis</code> takes
+the new number as its value; a key on a gone axis is left behind,
+and one on an axis past <code>nto</code> stays where it is. <code>skip</code> is a prefix
+as for <code>gb_copy_meta_skip</code>, or <code>NULL</code>. The shape is copied unmoved:
+the caller sets the axes it moves. It returns 0, or -1 with <code>err</code>
+set.</p>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/in/main.c */</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gb_is_own_key</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="n">gb_get_string</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">val</span><span class="p">))</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/transp/main.c */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">named</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">gb_copy_meta_moved</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="p">,</span><span class="w"> </span><span class="n">nto</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">);</span>
+</code></pre></div>
+<h3 id="rows-named-by-key">Rows named by key<a class="headerlink" href="#rows-named-by-key" title="Permanent link">&para;</a></h3>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbutil.h */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_row_key</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">key</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_has_row_names</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">);</span>
+
+<span class="k">typedef</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">gb_row_map</span><span class="p">)(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">ctx</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_copy_meta_rows</span><span class="p">(</span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">nin</span><span class="p">,</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span>
+<span class="w">                      </span><span class="n">gb_row_map</span><span class="w"> </span><span class="n">map</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="n">gb_error</span><span class="w"> </span><span class="o">*</span><span class="n">err</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_row_names_repeat</span><span class="p">(</span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">nin</span><span class="p">,</span><span class="w"> </span><span class="n">gb_row_map</span><span class="w"> </span><span class="n">map</span><span class="p">,</span>
+<span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">name</span><span class="p">);</span>
+</code></pre></div>
+<p>A header table names row <code>k</code> of axis 1 by <code>key&lt;k&gt;</code>
+(<a href="../../specs/segy-v1/">the SEG-Y spec</a>), and a tool that moves the
+rows moves their names with them (issue #483).</p>
+<p><strong><code>gb_row_key</code></strong> is <code>k</code> for the name of a row, <code>key&lt;k&gt;</code> with digits
+and no leading zero, and 0 for any other key, <code>keyword=</code> among them.
+<strong><code>gb_has_row_names</code></strong> is 1 when a header names a row of axis 1 that
+way, else 0. <code>spray axis=1</code>, which moves the rows to axis 2, drops
+their names in one line (<code>spray: axis=1 moves the rows of the header
+table to axis 2, so their names key1=, key2=, ... are dropped</code>) and
+keeps <code>keyword=</code>.</p>
+<p><strong><code>gb_copy_meta_rows</code></strong> is <code>gb_copy_meta</code> from <code>in[0]</code> for a tool
+that moves the rows of axis 1 (<code>reverse</code>, <code>pad</code>, <code>rotate</code>,
+<code>interleave</code>). <code>map(i, k, ctx)</code> is the output row, from 1, that row
+<code>k</code> of input <code>i</code> becomes, or 0 when it is gone, and the names are
+written <code>key1</code>, <code>key2</code>, ... in the order of the output rows, so a row
+that no named row moves to has none. A free key that only starts
+with <code>key</code> comes after the others, as <code>window</code> and <code>transp</code> write it.
+When no input names a row, the copy is <code>gb_copy_meta</code>'s exactly. It
+returns 0, or -1 with <code>err</code> set. <code>reverse which=1</code> of a table whose
+rows are <code>key1="a" key2="b" key3="c"</code> writes <code>key1="c" key2="b"
+key3="a"</code>.</p>
+<p><strong><code>gb_row_names_repeat</code></strong> is 1 when the map would give two output
+rows one name, with <code>*name</code> that name; 0 when the names stay unique;
+-1 when memory ran out. Rows are picked by name, so a name must not
+repeat, and a tool that would repeat one drops the names instead:
+<code>interleave axis=1</code> of that table with itself says <code>interleave:
+axis=1 would give two rows the name "a", so the row names key1=,
+key2=, ... are dropped</code> and writes none, and of two tables of other
+names weaves them, <code>key1="a" key2="d" key3="b"</code> and on.</p>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/reverse/main.c */</span>
+<span class="w">         </span><span class="o">?</span><span class="w"> </span><span class="n">gb_copy_meta_rows</span><span class="p">(</span><span class="o">&amp;</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">flip_row</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">n</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/interleave/main.c */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">axis</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="n">rep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_row_names_repeat</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">nin</span><span class="p">,</span><span class="w"> </span><span class="n">weave_row</span><span class="p">,</span><span class="w"> </span><span class="n">wmap</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dup</span><span class="p">);</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/spray/main.c */</span>
+<span class="w">    </span><span class="n">named</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">axis</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">gb_has_row_names</span><span class="p">(</span><span class="n">in</span><span class="p">);</span>
+</code></pre></div>
 <h2 id="small-operations">Small operations<a class="headerlink" href="#small-operations" title="Permanent link">&para;</a></h2>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbutil.h */</span>
 <span class="kt">void</span><span class="w"> </span><span class="nf">gb_unravel</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">idx</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">nd</span><span class="p">);</span>
@@ -2773,6 +2993,132 @@ dropped toward zero, a value past the type's range becomes its limit
 </code></pre></div>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/dd/main.c */</span>
 <span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">tmp</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_sat_int32</span><span class="p">(</span><span class="n">buf</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">re</span><span class="p">);</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbutil.h */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_parse_epoch</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="o">*</span><span class="n">sec</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="o">*</span><span class="n">nsec</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_same_epoch</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">b</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_ids_differ</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">ia</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">ib</span><span class="p">,</span>
+<span class="w">                  </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">);</span>
+</code></pre></div>
+<p><strong><code>gb_parse_epoch</code></strong> reads an <code>epoch&lt;i&gt;</code> value,
+<code>YYYY-MM-DDTHH:MM:SS[.fffffffff]Z</code> (<a href="../../specs/rsf-v1/">the RSF spec</a>),
+as the whole seconds from 1970 in <code>*sec</code> and the nanoseconds past
+them in <code>*nsec</code>, so a time before 1970 has a negative <code>*sec</code>. It
+returns 0, or -1 when <code>v</code> is not of that form, a fraction of more
+than nine digits among them. No tool calls it; <code>gb_same_epoch</code> does.</p>
+<p><strong><code>gb_same_epoch</code></strong> is 1 when two <code>epoch&lt;i&gt;</code> values name one instant,
+so <code>.12</code> and <code>.120</code> are one, else 0; where either is not of the form,
+it is 1 when the two texts are the same. <strong><code>gb_ids_differ</code></strong> is the
+first index, from 0, at which two comma lists of ids differ, a
+record's <code>mseed_ids</code> and a table's <code>record_mseed_ids</code>, with the id of
+each there in <code>ia</code> and <code>ib</code>, of <code>len</code> bytes each, an empty one past
+the end of its list; -1 when they agree. A null list holds no id.
+With the two, <code>pickphase</code> and <code>firstmotion</code> hold a table to its
+record (the picker spec, sect. 2):
+<code>pickphase: trig= was found on stations in another order than this
+record's: trace 1 is XX.N01..DPZ in its record_mseed_ids and
+XX.N02..DPZ in the record's mseed_ids, so its picks would go to the
+wrong stations</code>.</p>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/pickphase/main.c */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tepoch</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">epoch</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">gb_same_epoch</span><span class="p">(</span><span class="n">tepoch</span><span class="p">,</span><span class="w"> </span><span class="n">epoch</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/firstmotion/main.c */</span>
+<span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gb_ids_differ</span><span class="p">(</span><span class="n">tids</span><span class="p">,</span><span class="w"> </span><span class="n">ids</span><span class="p">,</span><span class="w"> </span><span class="n">id1</span><span class="p">,</span><span class="w"> </span><span class="n">id2</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">id1</span><span class="p">);</span>
+</code></pre></div>
+<h2 id="the-offsets-of-a-gather">The offsets of a gather<a class="headerlink" href="#the-offsets-of-a-gather" title="Permanent link">&para;</a></h2>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbutil.h */</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">gbcli_warn_trace_axis</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">prog</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gbcli_read_offsets</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">prog</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">unit</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">nunit</span><span class="p">);</span>
+</code></pre></div>
+<p>The tools that take the offset of each trace from <code>o2</code> and <code>d2</code>
+(<code>nmo</code>, <code>inmo</code>, <code>mutter</code>, <code>velan</code>, <code>slant</code>) take it from a file
+through <code>x=</code> instead when one is named (issue #285), and without one
+say so when axis 2 holds the trace number that a SEG-Y or SU read
+leaves there (issue #284).</p>
+<p><strong><code>gbcli_warn_trace_axis</code></strong> says in one line on stderr, in <code>prog</code>'s
+name, when axis 2 of <code>f</code> is labelled as that trace number
+(<code>label2="Trace"</code> and no <code>unit2</code>, what <code>convert</code> writes), with the
+<code>put</code> that sets offsets on it, and otherwise says nothing. The tool
+runs on the file as it is either way: <code>nmo: axis 2 of the input is a
+trace number (label2="Trace", no unit2), and its o2 and d2 are taken
+for the offsets as they are; put the offsets on it first: gbput o2=
+d2= label2=Offset unit2=</code>.</p>
+<p><strong><code>gbcli_read_offsets</code></strong> reads the <code>n</code> offsets of <code>x=</code>, the file at
+<code>path</code>: a float or double file of exactly <code>n</code> values, of any shape,
+read as doubles into <code>x</code> (a float widens exactly), and its <code>unit1</code>
+copied into <code>unit</code>, of <code>nunit</code> bytes (<code>""</code> when it has none), when
+<code>unit</code> is not <code>NULL</code>. A file that does not open, holds another type,
+holds other than <code>n</code> values, or holds a nan or an inf is refused in
+one line on stderr in <code>prog</code>'s name, and 1 is returned; else 0:
+<code>nmo: x= holds 2 offsets for 3 traces</code>, <code>nmo: x= must be float or
+double; run dd first</code>.</p>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/nmo/main.c */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">xpath</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="n">gbcli_warn_trace_axis</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="s">"nmo"</span><span class="p">);</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/nmo/main.c */</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gbcli_read_offsets</span><span class="p">(</span><span class="s">"nmo"</span><span class="p">,</span><span class="w"> </span><span class="n">xpath</span><span class="p">,</span><span class="w"> </span><span class="n">n2</span><span class="p">,</span><span class="w"> </span><span class="n">xoff</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<h2 id="refusing-an-element-type">Refusing an element type<a class="headerlink" href="#refusing-an-element-type" title="Permanent link">&para;</a></h2>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbutil.h */</span>
+<span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="nf">gb_dd_advice</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">);</span>
+
+<span class="cp">#define GB_CPLX_INSTEAD "for a power spectrum use " GB_CLI_PREFIX "psd, " \</span>
+<span class="cp">                        "for a conjugate product " GB_CLI_PREFIX "correlate, " \</span>
+<span class="cp">                        "each on the real traces"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_refuse_type</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">prog</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">hint</span><span class="p">,</span>
+<span class="w">                   </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">takes</span><span class="p">,</span><span class="w"> </span><span class="p">...)</span><span class="w"> </span><span class="n">GB_PRINTF</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span>
+</code></pre></div>
+<p><strong><code>gb_refuse_type</code></strong> refuses a file whose element type the tool does
+not take, in one line on stderr, <code>&lt;prog&gt;: &lt;takes&gt;; &lt;advice&gt;</code>: <code>takes</code>
+is the tool's own list of the types it takes, a printf format with
+its arguments after it, and the advice is <code>gb_dd_advice</code>'s. <code>hint</code>,
+when not <code>NULL</code>, is what to use in place of complex data, and follows
+in parentheses for a complex file only. It returns 1, the tool's exit
+status.</p>
+<p><strong><code>gb_dd_advice</code></strong> is that advice: "run dd first" for a type <code>dd</code>
+converts to the tool's own (int, short, uchar, double), and for
+complex data that it is not taken and that <code>dd type=float</code> would keep
+only the real part, since no real type holds both parts (issue #260).
+<code>bandpass</code> and <code>fft1</code> print it in a line of their own.
+<strong><code>GB_CPLX_INSTEAD</code></strong> is the hint of the arithmetic tools, <code>add</code> and
+<code>math</code>.</p>
+<table>
+<thead>
+<tr>
+<th>the input</th>
+<th>the tool prints, and exits 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>int, to <code>agc</code></td>
+<td><code>agc: float or double data only; run dd first</code></td>
+</tr>
+<tr>
+<td>complex, to <code>agc</code></td>
+<td><code>agc: float or double data only; complex data is not taken, and gbdd type=float would keep only the real part</code></td>
+</tr>
+<tr>
+<td>complex, to <code>add</code></td>
+<td><code>add: input 2 is not float data; complex data is not taken, and gbdd type=float would keep only the real part (for a power spectrum use gbpsd, for a conjugate product gbcorrelate, each on the real traces)</code></td>
+</tr>
+<tr>
+<td>int, to <code>bandpass</code></td>
+<td><code>bandpass: float or double data only; run dd first (a complex spectrum already has fft1's axis to window)</code></td>
+</tr>
+</tbody>
+</table>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/agc/main.c */</span>
+<span class="w">        </span><span class="n">gb_refuse_type</span><span class="p">(</span><span class="s">"agc"</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">GB_REAL_TAKES</span><span class="p">);</span>
+</code></pre></div>
+<div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/add/main.c */</span>
+<span class="w">            </span><span class="n">gb_refuse_type</span><span class="p">(</span><span class="s">"add"</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">],</span><span class="w"> </span><span class="n">GB_CPLX_INSTEAD</span><span class="p">,</span>
+<span class="w">                           </span><span class="s">"input %d is not float data"</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 </code></pre></div>
 <h2 id="a-tool-whose-work-is-done-in-python">A tool whose work is done in python<a class="headerlink" href="#a-tool-whose-work-is-done-in-python" title="Permanent link">&para;</a></h2>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbcli.h */</span>
@@ -2820,6 +3166,9 @@ every tool accepts, or <code>NULL</code> when the name belongs to neither.</p>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbcli.h */</span>
 <span class="k">typedef</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">GB_DEVICE_CPU</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">GB_DEVICE_CUDA</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">gb_device</span><span class="p">;</span>
 
+<span class="k">typedef</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">gb_device_probe</span><span class="p">)(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">reason</span><span class="p">);</span>
+<span class="k">extern</span><span class="w"> </span><span class="n">gb_device_probe</span><span class="w"> </span><span class="n">gbcli_device_probe</span><span class="p">;</span>
+
 <span class="kt">int</span><span class="w"> </span><span class="nf">gbcli_device_select</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_args</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">gb_device</span><span class="w"> </span><span class="o">*</span><span class="n">dev</span><span class="p">);</span>
 
 <span class="kt">void</span><span class="w"> </span><span class="nf">gbcli_usage_head</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">prog</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">summary</span><span class="p">);</span>
@@ -2827,13 +3176,27 @@ every tool accepts, or <code>NULL</code> when the name belongs to neither.</p>
 <span class="kt">void</span><span class="w"> </span><span class="nf">gbcli_usage_tail</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">gb_tool</span><span class="w"> </span><span class="o">*</span><span class="n">tool</span><span class="p">);</span>
 
 <span class="kt">void</span><span class="w"> </span><span class="nf">gbcli_doc</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">gb_tool</span><span class="w"> </span><span class="o">*</span><span class="n">tool</span><span class="p">);</span>
+
+<span class="kt">int</span><span class="w">  </span><span class="nf">gbcli_param_row</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">gb_tool</span><span class="w"> </span><span class="o">*</span><span class="n">tool</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">head</span><span class="p">,</span>
+<span class="w">                     </span><span class="kt">size_t</span><span class="w"> </span><span class="n">hsz</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">doc</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">dsz</span><span class="p">);</span>
 </code></pre></div>
 <p><strong><code>gbcli_device_select</code></strong> is for a tool whose <code>tool.toml</code> has a
 <code>[device]</code> table. It reads <code>device=</code> and sets <code>*dev</code>; the header says
 it returns -1, with the message printed, for <code>device=cuda</code> when no
-gpu is usable and for a value that is not <code>auto</code>, <code>cpu</code> or <code>cuda</code>.</p>
+gpu is usable and for a value that is not <code>auto</code>, <code>cpu</code> or <code>cuda</code>.
+<strong><code>gbcli_device_probe</code></strong> is the seam it asks: the count of usable
+cuda devices, with a static reason left on zero (<code>no cuda device
+found</code>, <code>not a cuda build</code>). The default matches the build; a cuda
+build installs a real one at startup, and the tests install fakes.</p>
 <p><strong><code>gbcli_usage_head</code></strong> and <strong><code>gbcli_usage_tail</code></strong> print parts of the
 help, and <strong><code>gbcli_doc</code></strong> is what <code>gb doc &lt;tool&gt;</code> and <code>--help</code> print.</p>
+<p><strong><code>gbcli_param_row</code></strong> is parameter <code>i</code> of a tool as one row, as
+<code>--help</code> prints it: an axis family (<code>rect1</code> to <code>rect9</code>) as
+<code>rect[1-9]</code>, its doc widened the same way. <code>head</code> and <code>doc</code> are
+filled, and the count of parameters the row stands for is returned,
+so a caller steps past the family. The launcher's <code>gb find</code> prints
+its rows: <code>gb find half-width</code> lists <code>rect[1-9]=  window half-width
+plus one on axis 1-9; 1 leaves the axis out</code> under <code>gbagc</code>.</p>
 <h2 id="other-languages">Other languages<a class="headerlink" href="#other-languages" title="Permanent link">&para;</a></h2>
 <p>The two libgb headers that declare functions, <code>gb/error.h</code> and
 <code>gb/file.h</code>, carry <code>extern "C"</code> guards, and a C++ program that
@@ -2846,8 +3209,8 @@ in <code>tools/</code> is C.</p>
 <h2 id="what-was-not-run">What was not run<a class="headerlink" href="#what-was-not-run" title="Permanent link">&para;</a></h2>
 <p>Of the calls above, these were not exercised for this page, and what
 is said of them is what the header says: <code>gbcli_device_select</code>,
-<code>gbcli_run_python</code>, <code>gbcli_exec_python</code>, <code>gbcli_set_argv0</code>,
-<code>gbcli_usage_head</code> and <code>gbcli_usage_tail</code>.</p>
+<code>gbcli_device_probe</code>, <code>gbcli_run_python</code>, <code>gbcli_exec_python</code>,
+<code>gbcli_set_argv0</code>, <code>gbcli_usage_head</code> and <code>gbcli_usage_tail</code>.</p>
 
 
 
@@ -2861,7 +3224,7 @@ is said of them is what the header says: <code>gbcli_device_select</code>,
 
 
                 
-  <p class="gb-stamp">Built from commit <code>f6b203ddb570</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>9c33f9276d56</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
