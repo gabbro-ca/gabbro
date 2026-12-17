@@ -720,3 +720,111 @@ fn the_compat_shim_writes_rsf_whatever_the_name() {
     fs::write(dir.join("piped.rsf"), &o.stdout).unwrap();
     assert_eq!(read_rsf(&dir.join("piped.rsf")).2, transposed(&samples()));
 }
+
+#[test]
+fn an_empty_axis_1_into_a_store_is_a_store_of_nothing() {
+    let dir = workdir("empty1_store");
+    let mut v = b"n1=0\nn2=5\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    fs::write(dir.join("e.rsf"), v).unwrap();
+    ok(gb(&dir, &["window", "--f=2=1", "e.rsf", "w.zarr"]).output().unwrap());
+    ok(gb(&dir, &["window", "w.zarr", "back.rsf"]).output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("back.rsf"));
+    assert!(data.is_empty() && hdr.contains("n1=0") && hdr.contains("n2=4"), "{hdr}");
+}
+
+#[test]
+fn an_in_naming_a_directory_is_refused() {
+    let dir = workdir("dir_bin");
+    fs::create_dir_all(dir.join("adir")).unwrap();
+    fs::write(dir.join("h.rsf"), "n1=4\nn2=3\ndata_format=\"native_float\"\nin=\"adir\"\n").unwrap();
+    let o = gb(&dir, &["window", "h.rsf", "out.rsf"]).output().unwrap();
+    let e = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && e.contains("in= names a directory, not a file"), "{e}");
+}
+
+/// A named pipe at `p`.
+#[cfg(unix)]
+fn mkfifo(p: &Path) {
+    assert!(Command::new("mkfifo").arg(p).status().unwrap().success(), "mkfifo {}", p.display());
+}
+
+/// What `c` gives, or a failure when it is still running after `secs`
+/// (waiting on a pipe, the fault these tests are about).
+#[cfg(unix)]
+fn within(mut c: Command, secs: u64) -> Output {
+    use std::time::{Duration, Instant};
+    let mut child = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let end = Instant::now() + Duration::from_secs(secs);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > end {
+            let _ = child.kill();
+            panic!("gb still running after {secs} s, waiting on a pipe");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    child.wait_with_output().unwrap()
+}
+
+/// gb `args` in `dir` reading `bytes` through the named pipe `in.fifo`,
+/// with stdin empty, so a read from stdin instead would come up short.
+#[cfg(unix)]
+fn through_fifo(dir: &Path, args: &[&str], bytes: Vec<u8>) -> Output {
+    let fifo = dir.join("in.fifo");
+    mkfifo(&fifo);
+    let writer = {
+        let fifo = fifo.clone();
+        std::thread::spawn(move || {
+            let _ = File::create(&fifo).and_then(|mut f| f.write_all(&bytes));
+        })
+    };
+    let o = within(gb(dir, args), 20);
+    // a gb that never opened the pipe leaves the writer waiting for a reader
+    if !writer.is_finished() {
+        let _ = File::open(&fifo);
+    }
+    writer.join().unwrap();
+    o
+}
+
+#[cfg(unix)]
+#[test]
+fn a_packed_input_through_a_named_pipe_is_read_from_that_pipe() {
+    let dir = workdir("fifo_packed");
+    ok(through_fifo(&dir, &["window", "in.fifo", "out.rsf", "--format=rsf"], packed(&samples())));
+    assert_eq!(read_rsf(&dir.join("out.rsf")).2, samples());
+}
+
+#[cfg(unix)]
+#[test]
+fn an_arrow_stream_through_a_named_pipe_is_read_from_that_pipe() {
+    let dir = workdir("fifo_arrow");
+    let stream = piped(&dir, &["window"], &packed(&samples()));
+    ok(through_fifo(&dir, &["window", "in.fifo", "out.rsf", "--format=rsf"], stream));
+    assert_eq!(read_rsf(&dir.join("out.rsf")).2, samples());
+}
+
+#[cfg(unix)]
+#[test]
+fn an_in_naming_a_named_pipe_is_refused_without_waiting() {
+    let dir = workdir("fifo_bin");
+    mkfifo(&dir.join("bin.fifo"));
+    fs::write(dir.join("h.rsf"), "n1=4\nn2=3\ndata_format=\"native_float\"\nin=\"bin.fifo\"\n").unwrap();
+    let o = within(gb(&dir, &["window", "h.rsf", "out.rsf"]), 20);
+    let e = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && e.contains("in= names a named pipe, not a file"), "{e}");
+}
+
+#[test]
+fn an_arrow_input_named_stdin_is_still_an_input() {
+    let dir = workdir("arrow_named_stdin");
+    let stream = piped(&dir, &["window"], &packed(&samples()));
+    fs::write(dir.join("stdin"), &stream).unwrap();
+    // a second name for the same file, which only the reader's own list
+    // of the files it reads can tell (the command line names differ)
+    fs::hard_link(dir.join("stdin"), dir.join("alias")).unwrap();
+    let o = gb(&dir, &["window", "stdin", "alias"]).output().unwrap();
+    let e = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && e.contains("also an input"), "{e}");
+    assert_eq!(fs::read(dir.join("stdin")).unwrap(), stream, "the input is untouched");
+}

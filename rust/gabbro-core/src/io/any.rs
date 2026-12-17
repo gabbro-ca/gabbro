@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use same_file::Handle;
 
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
-use super::stream::{std_is_file, stream_path, Std};
+use super::stream::{same_file, std_is_file, stream_path, Std};
 use super::zarr::{ZarrIn, ZarrOut};
 use super::rsf::check_writable;
 use super::{Block, Dtype, RsfIn, Layout, RsfOut, Sink, Source};
@@ -73,15 +73,24 @@ impl Reader {
         match path {
             Some(p) if reads_store(p) => Ok(Reader::Zarr(ZarrIn::open(p)?)),
             Some(p) => {
+                // opened once, as stdin is: a named pipe gives its bytes
+                // once, so the first bytes are read again by a seek on a
+                // regular file and handed on otherwise
+                let mut f = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
                 let mut head = Vec::with_capacity(4);
-                if let Ok(f) = File::open(p) {
-                    let _ = f.take(4).read_to_end(&mut head);
+                let _ = (&f).take(4).read_to_end(&mut head);
+                let arrow = head == MAGIC;
+                if f.metadata().is_ok_and(|m| m.is_file()) {
+                    f.seek(SeekFrom::Start(0))?;
+                    head.clear();
                 }
-                if head == MAGIC {
-                    let f = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
-                    return Ok(Reader::Arrow(ArrowIn::new(Box::new(io::BufReader::new(f)), &p.display().to_string())?));
+                if arrow {
+                    let r: Box<dyn Read + Send> = Box::new(io::Cursor::new(head).chain(io::BufReader::new(f)));
+                    let mut a = ArrowIn::new(r, &p.display().to_string())?;
+                    a.path = Some(p.to_path_buf());
+                    return Ok(Reader::Arrow(a));
                 }
-                Ok(Reader::Rsf(RsfIn::open(Some(p))?))
+                Ok(Reader::Rsf(RsfIn::open_after(Some((p, f)), head)?))
             }
             None => {
                 // the first bytes tell an arrow stream (its continuation
@@ -135,8 +144,7 @@ impl Reader {
         match self {
             Reader::Rsf(i) => i.path.iter().cloned().chain(i.binary.iter().map(|(p, _)| p.clone())).collect(),
             Reader::Zarr(z) => vec![z.path.clone()],
-            Reader::Arrow(a) if a.name != "stdin" => vec![PathBuf::from(&a.name)],
-            Reader::Arrow(_) => Vec::new(),
+            Reader::Arrow(a) => a.path.iter().cloned().collect(),
         }
     }
 }
@@ -200,7 +208,7 @@ impl Writer {
             }
         }
         let refuse_input = |p: &Path| -> Result<()> {
-            if inputs.iter().any(|i| same_file::is_same_file(i, p).unwrap_or(false)) {
+            if inputs.iter().any(|i| same_file(i, p)) {
                 bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", p.display());
             }
             Ok(())

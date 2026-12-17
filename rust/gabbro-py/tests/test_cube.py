@@ -193,6 +193,9 @@ def test_plain_arrays_stay_plain(work):
         gr.bandpass(a, flo=5, fhi=60)
     with pytest.raises(ValueError, match="come from the file's axes"):
         gr.bandpass("in.rsf", d={1: 0.002}, flo=5, fhi=60)
+    # axes count from 1: axis 0 is refused, never a wrapped index
+    with pytest.raises(ValueError, match="axis 0 is not one of"):
+        gr.bandpass(a, d={0: 0.004}, flo=5, fhi=60)
 
 
 def test_axes_must_match_the_data():

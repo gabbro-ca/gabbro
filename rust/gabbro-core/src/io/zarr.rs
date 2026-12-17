@@ -33,6 +33,7 @@ use crate::axis::Axis;
 use crate::io::dtype::Dtype;
 use crate::meta::{parse_double, Kv, Meta};
 use crate::Value as KeyValue;
+use crate::io::stream::same_file;
 use crate::io::{Sink, Source};
 use crate::{bail, Error, Result};
 
@@ -423,7 +424,7 @@ impl ZarrOut {
             (Ok(i), Ok(o)) => i.starts_with(o),
             _ => false,
         };
-        if inputs.iter().any(|i| same_file::is_same_file(i, path).unwrap_or(false) || holds(i)) {
+        if inputs.iter().any(|i| same_file(i, path) || holds(i)) {
             bail!("'{}' is also an input; a tool cannot read and overwrite one store. write to another name, then mv", path.display());
         }
         Ok(ZarrOut { path: path.to_path_buf(), state: None, done: false })
@@ -467,6 +468,9 @@ impl ZarrOut {
             let rest = std::mem::take(&mut w.pending);
             if !rest.is_empty() {
                 Self::flush_rows(w, &rest)?;
+            }
+            if w.row_bytes == 0 {
+                w.next = w.array.shape()[0];
             }
             if w.next != w.array.shape()[0] {
                 bail!("{}: {} of {} rows written", self.path.display(), w.next, w.array.shape()[0]);
@@ -532,6 +536,11 @@ impl Sink for ZarrOut {
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
         let Some(w) = &mut self.state else { bail!("{}: samples before the header", self.path.display()) };
+        // rows of no samples (an empty axis below the slowest) store
+        // nothing; `finish` counts them
+        if w.row_bytes == 0 {
+            return Ok(());
+        }
         // a batch of chunks at a time, which zarrs encodes in parallel,
         // straight from `bytes` where whole batches lie; only the rows of
         // a batch not yet complete wait in `pending`
@@ -615,6 +624,17 @@ mod tests {
         out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
         out.finish().unwrap();
         assert!(ZarrIn::open(&p).unwrap().meta.history.is_empty());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn rows_of_no_samples_finish_and_read_back() {
+        let p = store_path("empty_rows");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&Meta::of_shape(&[0, 3]), Dtype::F32).unwrap();
+        out.write(&[]).unwrap();
+        out.finish().unwrap();
+        assert_eq!(ZarrIn::open(&p).unwrap().meta.counts(), vec![0, 3]);
         let _ = fs::remove_dir_all(&p);
     }
 

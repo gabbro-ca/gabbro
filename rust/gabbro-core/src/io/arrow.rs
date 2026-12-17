@@ -80,6 +80,8 @@ fn attribute_with_counts(m: &Meta) -> Value {
 /// A stream open for reading.
 pub struct ArrowIn {
     pub name: String,
+    /// The file read, when it is one (stdin and other streams have none).
+    pub path: Option<PathBuf>,
     pub meta: Meta,
     pub dtype: Dtype,
     reader: StreamReader<Tail>,
@@ -103,6 +105,9 @@ impl ArrowIn {
             .and_then(Value::as_array)
             .and_then(|a| a.iter().map(|e| e.get("n").and_then(Value::as_u64)).collect())
             .ok_or_else(|| bad("the gabbro metadata gives no n for each axis"))?;
+        if counts.is_empty() {
+            return Err(bad("the gabbro metadata gives no axes"));
+        }
         let shape: Vec<u64> = counts.iter().rev().copied().collect();
         let mut attrs = Map::new();
         attrs.insert(ATTR.into(), attr);
@@ -121,7 +126,7 @@ impl ArrowIn {
         if *size as u64 != counts[0] * per {
             return Err(bad(&format!("lists of {size} values for n1={}", counts[0])));
         }
-        Ok(ArrowIn { name: name.to_string(), meta, dtype, reader, buf: Buffer::from_vec(Vec::<u8>::new()), at: 0, end: 0 })
+        Ok(ArrowIn { name: name.to_string(), path: None, meta, dtype, reader, buf: Buffer::from_vec(Vec::<u8>::new()), at: 0, end: 0 })
     }
 
     /// The next batch's samples, as bytes.
@@ -469,5 +474,19 @@ mod tests {
         drop(w);
         let e = read_all(bytes, 8).end().unwrap_err();
         assert!(e.message().contains("more traces than its header"), "{}", e.message());
+    }
+
+    #[test]
+    fn a_stream_whose_header_has_no_axes_is_refused() {
+        let child: FieldRef = Arc::new(Field::new("sample", DataType::Float32, false));
+        let field = Field::new_fixed_size_list("trace", child, 4, false);
+        let attr = r#"{"axes": []}"#.to_string();
+        let schema = Arc::new(Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr)])));
+        let mut bytes = Vec::new();
+        let mut w = StreamWriter::try_new(&mut bytes, &schema).unwrap();
+        w.finish().unwrap();
+        drop(w);
+        let e = ArrowIn::new(Box::new(std::io::Cursor::new(bytes)), "s").err().expect("refused");
+        assert!(e.message().contains("no axes"), "{}", e.message());
     }
 }

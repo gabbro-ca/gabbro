@@ -218,6 +218,12 @@ impl Feed<'_> {
     fn next(&mut self, dtype: Dtype, n: usize) -> Result<Block> {
         match self {
             Feed::Source(s) => Block::read(&mut **s, dtype, n),
+            // all of a whole step's result at once (the next whole step's
+            // input): handed over, not copied, so it is not held twice
+            Feed::Memory(b, at) if *at == 0 && n == b.len() => {
+                *at = n;
+                Ok(std::mem::replace(b, Block::empty(dtype)))
+            }
             Feed::Memory(b, at) => {
                 let out = b.slice(*at, n);
                 *at += n;
@@ -390,4 +396,28 @@ pub fn run_files(pipeline: &Pipeline, inp: &mut crate::io::Reader, out: &mut dyn
     let (meta, dtype) = (inp.meta(), inp.dtype());
     pipeline.run(&meta, dtype, inp, out)?;
     inp.end()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_whole_result_taken_whole_is_moved_not_copied() {
+        let b = Block::F32(vec![1.0, 2.0, 3.0, 4.0]);
+        let at = b.bytes().as_ptr();
+        let mut feed = Feed::Memory(b, 0);
+        let got = feed.next(Dtype::F32, 4).unwrap();
+        assert_eq!(got.bytes().as_ptr(), at);
+        assert_eq!(got.len(), 4);
+    }
+
+    #[test]
+    fn a_whole_result_read_in_parts_comes_in_order() {
+        let mut feed = Feed::Memory(Block::F32(vec![1.0, 2.0, 3.0, 4.0]), 0);
+        let a = feed.next(Dtype::F32, 2).unwrap();
+        let b = feed.next(Dtype::F32, 2).unwrap();
+        assert_eq!(a.bytes(), Block::F32(vec![1.0, 2.0]).bytes());
+        assert_eq!(b.bytes(), Block::F32(vec![3.0, 4.0]).bytes());
+    }
 }

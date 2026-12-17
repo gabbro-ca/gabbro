@@ -63,6 +63,24 @@ pub(crate) fn is_stdin(path: &Path) -> bool {
     Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
 }
 
+/// `a` and `b` name one file; false when either is not there. On unix
+/// from their device and inode by stat, which never opens them: an open
+/// of a named pipe an input was read from waits for a writer that is gone.
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::metadata(a), fs::metadata(b)) {
+            (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        same_file::is_same_file(a, b).unwrap_or(false)
+    }
+}
+
 /// `p` in its ordinary form: on Windows, without the verbatim prefix that
 /// `fs::canonicalize` and the handle queries return (`\\?\D:\x` -> `D:\x`,
 /// `\\?\UNC\srv\share` -> `\\srv\share`), since these paths end up in `in=`

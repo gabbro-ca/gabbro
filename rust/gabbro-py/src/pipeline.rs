@@ -11,7 +11,7 @@ use gabbro_core::pipeline::{run_files, Bytes, Collect, Pipeline};
 use gabbro_core::io::{Reader, Writer};
 use gabbro_cli::tools::{find, Tool, TOOLS};
 use gabbro_core::{Layout, Meta, Result};
-use numpy::{PyArrayDescr, PyUntypedArray};
+use numpy::{PyArrayDescr, PyArrayDescrMethods, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use clap::ArgAction;
@@ -302,7 +302,7 @@ fn run<'py>(
             let counts = counts_of(&data)?;
             let mut m = Meta::of_shape(&counts);
             for (&(ax, v), what) in d.unwrap_or_default().iter().map(|p| (p, "d")).chain(o.unwrap_or_default().iter().map(|p| (p, "o"))) {
-                let Some(a) = m.axes.get_mut(ax - 1).filter(|_| ax >= 1) else {
+                let Some(a) = ax.checked_sub(1).and_then(|i| m.axes.get_mut(i)) else {
                     return Err(PyValueError::new_err(format!("{what}: axis {ax} is not one of the array's {}", counts.len())));
                 };
                 if what == "d" { a.d = v } else { a.o = v }
@@ -342,7 +342,7 @@ fn run<'py>(
     // samples in the other byte order are converted to this one, so a
     // result is always in native order
     let dt = data.getattr("dtype")?;
-    let data = if dt.getattr("byteorder")?.extract::<String>()? == ">" {
+    let data = if dt.cast::<PyArrayDescr>()?.is_native_byteorder() == Some(false) {
         data.call_method1("astype", (dt.call_method1("newbyteorder", ("=",))?,))?
     } else {
         data

@@ -21,7 +21,7 @@ use same_file::Handle;
 use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int};
 use crate::io::dtype::{Dtype, Precision};
-use crate::io::stream::{home_dir, is_stdin, resolve, std_is_file, stream_path, Std};
+use crate::io::stream::{home_dir, is_stdin, resolve, same_file, std_is_file, stream_path, Std};
 use crate::meta::{Kv, Meta, Value};
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
@@ -794,6 +794,36 @@ fn parse_ascii(text: &[u8], count: usize) -> Result<Vec<f32>> {
     Ok(out)
 }
 
+/// What the binary an `in=` names is, in the words of a refusal, when it
+/// is there and can never be read as this header's binary (as C's
+/// `binary_misfit` in file.c): a directory always, and a device or a
+/// named pipe when the header declares samples in a binary format, since
+/// neither has a size to hold to the header. None for a regular file and
+/// for a name nothing holds.
+fn binary_misfit(p: &Path, ascii: bool, count: usize) -> Option<&'static str> {
+    let ft = fs::metadata(p).ok()?.file_type();
+    if ft.is_file() {
+        return None;
+    }
+    if ft.is_dir() {
+        return Some("a directory");
+    }
+    if ascii || count == 0 {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt;
+        if ft.is_char_device() || ft.is_block_device() {
+            return Some("a device");
+        }
+        if ft.is_fifo() {
+            return Some("a named pipe");
+        }
+    }
+    None
+}
+
 fn map_file(f: &File) -> Result<Option<Mmap>> {
     if f.metadata()?.len() == 0 {
         return Ok(None);
@@ -821,22 +851,29 @@ impl RsfIn {
     /// Open `path`, or stdin when None. The binary is located and, when
     /// it can be measured, held to the size the header declares.
     pub fn open(path: Option<&Path>) -> Result<RsfIn> {
-        Self::open_after(path, Vec::new())
+        match path {
+            Some(p) => {
+                let f = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
+                Self::open_after(Some((p, f)), Vec::new())
+            }
+            None => Self::open_after(None, Vec::new()),
+        }
     }
 
-    /// [`RsfIn::open`] of a pipe whose first bytes, `head`, were already
-    /// read off it (to tell RSF from an arrow stream).
-    pub(crate) fn open_after(path: Option<&Path>, head: Vec<u8>) -> Result<RsfIn> {
+    /// [`RsfIn::open`] of a named file already open, or of stdin (None),
+    /// whose first bytes, `head`, were already read off it (to tell RSF
+    /// from an arrow stream). A named pipe is read on from that one open:
+    /// a second open would wait for a writer that is gone.
+    pub(crate) fn open_after(named: Option<(&Path, File)>, head: Vec<u8>) -> Result<RsfIn> {
+        let path = named.as_ref().map(|(p, _)| *p);
         let name = path.map(|p| p.display().to_string()).unwrap_or_else(|| "stdin".into());
-        // a named file is opened and owned; stdin is borrowed through a
-        // handle that never closes it
-        let owned;
+        // a named file is owned; stdin is borrowed through a handle that
+        // never closes it
         let stdin;
-        let (file, stream_path, seekable): (&File, Option<PathBuf>, bool) = match path {
-            Some(p) => {
-                owned = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
-                let regular = owned.metadata().map(|m| m.is_file()).unwrap_or(false);
-                (&owned, Some(p.to_path_buf()), regular)
+        let (file, stream_path, seekable): (&File, Option<PathBuf>, bool) = match &named {
+            Some((p, f)) => {
+                let regular = f.metadata().map(|m| m.is_file()).unwrap_or(false);
+                (f, Some(p.to_path_buf()), regular)
             }
             None => {
                 stdin = Handle::stdin()?;
@@ -882,7 +919,15 @@ impl RsfIn {
                 binary = stream_path.clone().map(|p| (p, off));
                 Source::Mapped(Mapped { map, binary: off..off + have }, 0)
             }
-            Some(rest) => Source::Stream(Box::new(io::Cursor::new(rest).chain(io::stdin().lock()))),
+            // packed on a pipe: the bytes past the separator, then the rest
+            // of that same pipe (a named one, or stdin)
+            Some(rest) => {
+                let tail: Box<dyn Read> = match path {
+                    Some(_) => Box::new(file.try_clone()?),
+                    None => Box::new(io::stdin().lock()),
+                };
+                Source::Stream(Box::new(io::Cursor::new(rest).chain(tail)))
+            }
             None => {
                 let in_val = header.dict.get("in").ok_or_else(|| Error::new("header has no in= key"))?;
                 if in_val == "stdin" {
@@ -895,16 +940,24 @@ impl RsfIn {
                         _ => v.to_path_buf(),
                     }
                 };
+                // a name that holds no file is said to be what it is before
+                // it is opened: opening a named pipe waits for a writer
+                let misfit = |p: &Path| match binary_misfit(p, ascii, count) {
+                    Some(what) => Err(Error::new(format!("{name}: in= names {what}, not a file ({})", p.display()))),
+                    None => Ok(()),
+                };
                 let mut bin_path = resolve(stream_path.as_deref());
+                misfit(&bin_path)?;
                 let bf = match File::open(&bin_path) {
                     Ok(f) => f,
                     Err(_) if path.is_none() => {
                         bin_path = PathBuf::from(in_val);
+                        misfit(&bin_path)?;
                         File::open(&bin_path).map_err(|e| {
                             Error::io(format!("cannot open binary '{}': {e}", bin_path.display()))
                         })?
                     }
-                    Err(e) => bail!("cannot open binary '{}': {e}", bin_path.display()),
+                    Err(e) => return Err(Error::io(format!("cannot open binary '{}': {e}", bin_path.display()))),
                 };
                 let have = bf.metadata()?.len() as usize;
                 if !held(have) {
@@ -1285,7 +1338,7 @@ fn refuse(target: &Path, binary: &Binary, inputs: &[PathBuf]) -> Result<()> {
         Binary::File { path, .. } => Some(path.as_path()),
     };
     for t in [Some(target), bin].into_iter().flatten() {
-        if inputs.iter().any(|i| same_file::is_same_file(i, t).unwrap_or(false)) {
+        if inputs.iter().any(|i| same_file(i, t)) {
             bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", t.display());
         }
     }
