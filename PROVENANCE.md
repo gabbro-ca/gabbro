@@ -17,6 +17,7 @@ Updated 2026-12-13 21:49 MST
 Updated 2026-12-14 00:20 MST
 Updated 2026-12-14 15:37 MST
 Updated 2026-12-16 23:41 MST
+Updated 2026-12-17 12:11 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1821,3 +1822,27 @@ have their line here too.
              1); the numpy rendition in the tests is a second writing
              of the same equations, its move one dense solve where
              the tool runs the Thomas algorithm.
+
+## The Lalor Lake blast, a test cut (2026-12-17)
+
+### tests/tools/data/lalor/ (lalor_blast.zarr, lalor_blast_picks.zarr, lalor_blast_ev.zarr), tests/tools/test_reference.py (test_firstmotion_lalor), docs/adr/0077-lalor-blast-test-cut.md
+- source:    the Lalor Lake mine-site records of the Geological Survey
+             of Canada (March 2013, 336 vertical 10 Hz geophones at
+             2 ms), provided by Saeid Cheraghi and Gilles Bellefleur;
+             the hour file 128.03.06.13 as read by the blast labels
+             check of docs/specs/blast-labels-v1.md sect. 5, and that
+             check's picks (issue #500's chain).
+- consulted: 2026-12-17
+- by:        aaronjgirard, through an agentic session
+- what:      1.814 s (907 samples) of the record as recorded at
+             every station about the blast of 6 March 2013 (event
+             start 13:12:54.280 UTC), and its 325 P picks and its
+             event, rebased to the cut.
+- copied?:   yes, the samples verbatim as float32 in Zarr v3 stores
+             (zstd, lossless), with the permission of Gilles
+             Bellefleur of the Geological Survey of Canada,
+             2026-12-17, on condition of credit to it
+             (LICENSES/LicenseRef-GSC-Lalor-cut.txt, REUSE.toml,
+             ADR 0077); the README beside them states the
+             credit, the hashes and the proof that the cut gives what
+             the whole hour gives.

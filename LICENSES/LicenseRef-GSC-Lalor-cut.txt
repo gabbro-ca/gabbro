@@ -1,0 +1,19 @@
+LicenseRef-GSC-Lalor-cut
+
+The files of tests/tools/data/lalor/ other than its README.md are a
+short cut of seismic records of the Lalor Lake mine site, Manitoba,
+recorded by the Geological Survey of Canada in March 2013, with
+tables of picks made from them.
+
+Credit: Geological Survey of Canada, provided by Saeid Cheraghi and
+Gilles Bellefleur.
+
+Permission: Gilles Bellefleur of the Geological Survey of Canada gave
+permission on 2026-12-17 for short cuts of these records to be
+included in this project, on condition that they are credited to the
+Geological Survey of Canada. The credit above goes with every copy of these files.
+
+The project's authors claim no rights in these records. The
+project's Apache-2.0 licence does not cover them. For any use of them
+other than as part of this project, ask the Geological Survey of
+Canada.
