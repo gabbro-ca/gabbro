@@ -1,10 +1,11 @@
-# ADR 0077: The Rust core: three crates, kernels as plain functions, Zarr by default, and clap as the interface
+# ADR 0078: The Rust core: three crates, kernels as plain functions, Zarr by default, and clap as the interface
 
 **Status:** proposed
 **Date:** 2026-12-17
 **Deciders:** aaronjgirard, jcapriot
 **Related:** issue #188 and the rulings on it of 2026-12-01 and
-2026-12-03 (the Rust core is the work of 2.0), PR #450 and the
+2026-12-03 (the Rust core is the work of 1.0, which the records of
+before 2026-12-06 call 2.0, `docs/versioning.md` sect. 8), PR #450 and the
 maintainer's comment on it of 2026-12-16, PR #519 (the `rust`
 branch), `rust/README.md`, ADR 0007 (platforms), ADR 0009 (the
 pure-Python RSF), ADR 0032 (Zarr v3), ADR 0046 (the python seam),
@@ -27,8 +28,10 @@ each one on purpose), and it is faster than C on most of the five
 on a small array from python goes from about 12 ms through a
 subprocess to about 0.2 ms in process.
 
-The maintainer ruled the Rust core the work of 2.0 (issue #188,
-2026-12-03), and on 2026-12-16 agreed with the trial's file formats
+The maintainer ruled the Rust core the work of 1.0, the release of
+the Seismica paper (issue #188, 2026-12-03, where it is called 2.0
+from before the renumbering of 2026-12-06 in `docs/versioning.md`
+sect. 8), and on 2026-12-16 agreed with the trial's file formats
 and asked for this ADR as the first step. The work goes on the `rust`
 branch (PR #519) as pull requests onto that branch, and the branch
 goes to `main` once it reaches parity with the C tools. This ADR
@@ -64,7 +67,8 @@ pull request can be reviewed against it.
    (version 2 of the store, with axis numbers and header keys as JSON
    numbers, and version 1 still read). A pipe carries an Arrow IPC
    stream. RSF is written for a name ending in `.rsf` or with
-   `--format=rsf`, and stdin takes any of the three. An RSF output is
+   `--format=rsf`. Stdin takes RSF or an Arrow stream (a store is a
+directory, so it can't come on a pipe). An RSF output is
    packed unless `--rsf-reldatapath[=DIR]` or
    `--rsf-absdatapath[=DIR]` says where its samples go, and
    `GB_DATAPATH` is not read. Anything only RSF needs (nine axes at
@@ -76,7 +80,13 @@ pull request can be reviewed against it.
 4. `clap` is the interface, and `tool.toml` retires with the C
    tools. Every option takes its value after an `=`
    (`--n=1=256`, `--out=x.rsf`), per-axis options are `AXIS=VALUE`,
-   and the one short option is `-o`. Messages start with the tool's
+   and the one short option is `-o`. The command is installed as
+   `gabbro`, with `gb` beside it as the short name, since the git
+   plugin of oh-my-zsh (on in the `.zshrc` it installs) and Prezto's
+   git module both define `alias gb='git branch'`, which wins over
+   the binary in an interactive shell (`gb window` quietly makes a git
+   branch named `window`). Scripts don't expand aliases, so `gb` keeps
+   working there. Messages start with the tool's
    name (`window: ...`), and in a chain with the step that raised
    them. The registry (each tool's `clap` command, plus the little a
    tool declares that `clap` has no place for: what its inputs and
@@ -141,8 +151,7 @@ pull request can be reviewed against it.
    for the python actions), since an interrupt that removes a
    half-written output and the SLURM executor both rely on that.
 
-10. `main` is merged into `rust` once a week,
-    as its own pull request, with the port's tools following any
+10. `main` is merged into `rust` once a week, with the port's tools following any
     change `main` made to them and `departures.txt` updated. Tools are
     ported in batches of related tools, one pull request a batch,
     ordered so that shared pieces (the FFT helper, more than one
@@ -154,24 +163,34 @@ pull request can be reviewed against it.
     - the CLI and the extension ship in one wheel per platform
       (cibuildwheel), so `pip install gabbro` needs no compiler.
 
-    A release then ships both, and the C tools retire after it.
+    The weekly merge is a merge commit on a branch off `rust`,
+    reviewed as its own pull request, and it goes in as a fast-forward
+    to that commit (as #523 and #533 did), since GitHub can only
+    squash or rebase a pull request. The branch goes to `main` the
+    same way, as a merge that keeps the port's commits and not a
+    squash: `main` has merge commits off, so the maintainer makes that
+    merge locally through the admin bypass. A release then ships both,
+    and the C tools retire after it.
 
 ## Consequences
 
 - Shell scripts that call `gb` with `key=value` arguments need the
-  `--key=value` form at 2.0. The shim shows the mapping is small
+  `--key=value` form at 1.0. The shim shows the mapping is small
   (about 130 lines), but it is a test adapter and isn't shipped. A
   flow file names its stages through python calls, so it should
   barely change.
-- The flow engine's RSF-specific code (`rsf_binary` and `HDR_MAX` in
-  `flow/cache.py`, and where a sidecar goes) learns about stores and
-  Arrow streams, now that a task's output is a store by default.
-- ADR 0007 changes at 2.0: the core no longer needs only C99 and
+- The flow engine already digests a directory output whole
+  (`tree_digest` in `flow/cache.py`), so a store works as a flow
+  output now. What's left is its RSF-specific code (`rsf_binary`,
+  `HDR_MAX` and where a sidecar goes), and the cost of fingerprinting
+  every chunk file of a big store (about 119,000 files a TB at 8 MiB
+  chunks), which hasn't been measured.
+- ADR 0007 changes at 1.0: the core no longer needs only C99 and
   `make`, it needs a Rust toolchain to build (users install wheels),
   and Windows comes within reach, since only the standard streams
   ask a platform question (the trial's `rust` workflow already runs
   on Windows).
-- ADR 0009 changes at 2.0: one wheel per platform in place of one
+- ADR 0009 changes at 1.0: one wheel per platform in place of one
   `py3-none-any` wheel.
 - ADR 0032 is extended: the store becomes the default output, and
   Arrow IPC is added on pipes.
@@ -198,12 +217,5 @@ pull request can be reviewed against it.
   binary.
 - Whether anything links to `libgb`'s exported functions
   (`libgb.sym`), which would need a C header over the Rust reader.
-- The command's name. `gb` is the CLI prefix of ADR 0001, but the
-  git plugin of oh-my-zsh (on in the `.zshrc` it installs) and
-  Prezto's git module both define `alias gb='git branch'`, which wins
-  over the binary in an interactive shell, so `gb window` quietly
-  makes a git branch named `window`. Since 2.0 changes the command
-  line anyway, the Rust build could install `gabbro` as the command
-  and `gb` beside it as the short name, so a shell that shadows `gb`
-  still has a name that works. Whether the `gb<tool>` links of the C
-  build (`gbwindow`) come back is the same question.
+- Whether the `gb<tool>` links of the C build (`gbwindow`) come back
+  beside `gabbro` and `gb`.
