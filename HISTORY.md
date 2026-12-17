@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4ef757e6` (2026-12-16) cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order, and none, said in one line, when an input names none or another number of traces than it has
 - `2e4b4d5c` (2026-12-16) Merge segd-504 into int-2026-12-16: convert: from=segd reads one demultiplexed SEG-D record of revisions 1, 2.0 and 2.1, its time zero to epoch1, each trace's first timing word read signed, and its trace headers to a 17-row table (closes #504); HISTORY kept newest first
 - `e60be6c4` (2026-12-16) site: the SEG-D spec is kept off the site with the other reader specs, read in the repository as the guide cites it, so the strict build has no page outside the nav (part of #504)
 - `b75c5617` (2026-12-16) docs: the guide index lists miniSEED and SEG-D among the formats read, read only (part of #504)
