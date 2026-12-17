@@ -1,6 +1,6 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-17 09:20 MST
+Updated 2026-12-17 11:32 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
@@ -12,8 +12,18 @@ maintainer ruled on 2026-12-14 (issue
 #403) that the picker does not label a blast as one: that is a step of
 its own, after the events and their picks, checked on the Lalor Lake
 records, and to be built as soon as those records are in hand ("if we
-have Lalor available then lets do it now"). They are. The spec is
-accepted on the maintainer's review of the defaults the check set.
+have Lalor available then lets do it now"). They are. The maintainer
+accepted the spec on 2026-12-17 at 11:28 MST, its defaults and the
+limit of sect. 5, with two things to come back to (the note below).
+
+**Changed 2026-12-17 11:32 MST (issue #403): accepted, with two things
+to come back to.** The maintainer accepted the defaults of D3 and the
+limit of sect. 5: "we can ok yes, but make note (or issue?) that it
+needs to be updated if/when we get to blast records and I want WA to
+work". So the Lalor labels and the defaults are to be checked again
+against the mine's blasting records if they are ever in hand; they are
+not among what was provided with the records. And the label is to be
+made to work on the WA DNR check of sect. 5, which it does not yet.
 
 **Changed 2026-12-17 09:20 MST (issue #403): the WA DNR check, its
 expectation reworded and run.** Both quarry blasts are to be labelled
@@ -390,7 +400,9 @@ unknown.
   one side of its events the stations sample one direction or one
   sector, and the label says only how the P left toward the array;
   the WA DNR check shows that it can then call an earthquake a blast
-  and a quarry blast not one.
+  and a quarry blast not one. The maintainer wants it to work here
+  (2026-12-17 11:28 MST), so this check is the one a later version of
+  the label is to pass.
 
 The records are not in the repository; the scripts, the hand picks and
 the measures are kept with the check. The figures above are the
