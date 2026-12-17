@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-15 22:34 MST
+Updated 2026-12-16 15:15 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,24 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-16 15:15 MST (issue #500, ruled by the maintainer
+2026-12-16): `pickphase` picks the record high-passed a decade below
+the band, not the band.** `bandpass` is zero-phase, so it spreads an
+arrival's energy ahead of its onset, and the AIC on the band found the
+start of that spread: on the issue's causal arrivals, a median 14 ms
+early at 10 times the noise and 74 ms at 1000, the stronger the
+earlier, so the stations nearest a source were picked earliest and no
+origin shift takes it up. On the record as recorded the picks are on
+the onset on white noise, but noise below the band draws the AIC away:
+with noise below 1 Hz ten times the white, the weakest arrivals were
+picked a median 30 to 42 samples early. A zero-phase high-pass a
+decade below the band's low corner keeps the onset and removes that
+noise (sect. 1). `stalta` still runs on the band. A8 (sect. 6) holds
+the chain and both controls; every other check of sect. 6 picks a
+record with no filter and is as it was. The Kilauea paragraph of
+sect. 6 was measured with the chain before this change and has not
+been measured again.
 
 **Changed 2026-12-15 22:34 MST (issue #509, ruled by the maintainer
 2026-12-15 about 22:30 MST): `coin=` above chance, by `sigmas=`.** In a
@@ -148,11 +166,26 @@ A chain from a continuous record to locations:
 
 ```
 gbbandpass flo=2 fhi=15 < rec.rsf > band.rsf
+gbbandpass flo=0.2 < rec.rsf > hp.rsf
 gbstalta sta=0.5 lta=10 on=4 off=1.5 coin=6 win=3 trigout=trig.rsf \
     band.rsf events.rsf
-gbpickphase trig=trig.rsf eventsout=ev.rsf band.rsf picks.rsf
+gbpickphase trig=trig.rsf eventsout=ev.rsf hp.rsf picks.rsf
 gbhypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf
 ```
+
+`stalta` finds the events on the band, where the arrivals stand out of
+the noise; `pickphase` picks the record high-passed a decade below the
+band's low corner, with those triggers (issue #500). Not the band:
+`bandpass` is zero-phase, and it spreads each arrival ahead of its
+onset, so the AIC there picks early, by more the stronger the arrival.
+Not the record as recorded either, where noise below the band, the
+microseisms of a broadband record, draws the AIC away from a weak
+onset. The high-pass is zero-phase too, but a decade below the band it
+spreads nothing the AIC sees (A8, sect. 6): its corner is chosen below
+the band and above the noise. Noise that reaches up to the corner
+still spoils weak arrivals, and a corner nearer the band spreads strong
+ones ahead (6 ms at 5 Hz under a 20 to 100 Hz band, on the issue's
+records).
 
 `start.rsf`, one start for each event written, is the association's
 to make (step 5); until it is built, a start at the station picked
@@ -384,6 +417,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | A4 | a double record gives double picks, the float run's | $10^{-6}$ s |
 | A5 | a station beyond the traces, a table not n1 = 4, a `before=` under three samples | one line each |
 | A6 | a record with `epoch1`: the picks and `eventsout=` carry it as `record_epoch1`, and each pick's absolute time, `record_epoch1` plus its event's start plus its time, is its onset's; a record without it, no key | within 2 samples |
+| A8 | the chain of sect. 1 (issue #500): a causal arrival as a geophone records it (a one-sided ground pulse through a 10 Hz geophone), eight traces at each strength of 10, 30, 100, 300 and 1000 times the noise, $d_1$ = 2 ms, on white noise and with noise below 1 Hz ten times the white added; `stalta` on `bandpass flo=20 fhi=100`, `pickphase before=0.3 after=0.15` on `bandpass flo=2`: each strength's median pick, and every pick from 30 on; the controls, the band's picks of the strongest and the weakest picks on the record as recorded under the low noise | within 2 samples, six of eight picked at least; 10 samples early or more; more than 2 samples away |
 | E1 | the chain end to end (below) | 60 m, 15 ms |
 
 Measured over 20 seeds of A2's records (8 stations, 160 onsets for
@@ -398,6 +432,19 @@ or one sample after it. The sample after the onset is the first that
 carries the sine, whose value at the onset is zero, so a pick one
 sample late is the first sample of the arrival; `hypoloc`'s origin
 shift takes up a delay common to every pick of an event.
+
+A8 as measured (pick less onset, samples, median and range, eight
+picked at every strength): the chain on white noise, +1 at every
+strength (0 to +1 at 10, +1 to +1 above); with the noise below 1 Hz,
+0 (-3 to +1) at 10 and +1 to +1 from 30 on. The onset sample of the
+arrival is zero, so +1 is its first sample, as in A2. The band's picks,
+-7, -10, -12, -25 and -37 from 10 to 1000; the record as recorded under
+the low noise, -30 (-64 to +7) at 10, -42 (-68 to +1) at 30, and +1
+from 100 on. On the issue's 336 traces (56 at each strength, the same
+band and parameters) the chain gave +1 sample at every strength from
+10 to 1000 on white noise, and kept that median with noise below 1 Hz
+ten and thirty times the white; with noise reaching up to 5 Hz, at ten
+times the white, its weakest picks fell a median 32 samples early.
 
 **E1, end to end.** The eight surface stations and the 3000 m/s cube
 of `hypoloc`'s own tests (41 nodes of 50 m on each axis), three events

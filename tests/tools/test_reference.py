@@ -19495,6 +19495,29 @@ def pk_axes(n1, d1, n2, o1=0.0):
     return [rsf.Axis(n1, d1, o1, 'Time', 's'), rsf.Axis(n2, 1.0, 0.0, 'Station', None)]
 
 
+def pk_geophone_pulse(d1, n=125, tau=0.004, f0=10.0, damp=0.7):
+    '''a causal arrival as a geophone records it (issue #500): a one-sided
+    ground pulse peaking at tau, through s^2 / (s^2 + 2 damp w0 s + w0^2)
+    made discrete by the bilinear map at 2/d1; sample 0 is the onset,
+    whose value is zero, and the largest magnitude is 1'''
+    t  = np.arange(n) * d1
+    v  = -(t / tau) * np.exp(1.0 - t / tau)
+    w0 = 2 * np.pi * f0
+    k  = 2.0 / d1
+    a0 = k * k + 2 * damp * w0 * k + w0 * w0
+    a1 = (2 * w0 * w0 - 2 * k * k) / a0
+    a2 = (k * k - 2 * damp * w0 * k + w0 * w0) / a0
+    b  = np.array([1.0, -2.0, 1.0]) * k * k / a0
+    y  = np.zeros(n)
+    for i in range(n):
+        y[i] = b[0] * v[i]
+        if i >= 1:
+            y[i] += b[1] * v[i - 1] - a1 * y[i - 1]
+        if i >= 2:
+            y[i] += b[2] * v[i - 2] - a2 * y[i - 2]
+    return y / np.abs(y).max()
+
+
 def pk_ratio_ref(x, ns, nl):
     '''the recursive averages of sect. 3 items 1 and 2, a plain loop in
     float64: both start from the mean square of the first nl samples,
@@ -20079,6 +20102,79 @@ def test_pickphase(build, work):
             out=work / 'pk_a7_v_pk.rsf')
     check('pickphase A7 one instant written with other digits, .120 and .12, is taken',
           p.returncode == 0 and q.returncode == 0 and q.stderr.count('\n') == 1, p.stderr + q.stderr)
+
+    ## A8 (issue #500, ruled 2026-12-16): the chain of sect. 1, stalta on
+    ## the band and pickphase on the record high-passed a decade below
+    ## it. a causal arrival as a geophone records it, eight traces at each
+    ## strength from 10 to 1000 times the noise, on white noise and with
+    ## noise below 1 Hz ten times the white added: the median of each
+    ## strength's picks within two samples of the onset, and every pick
+    ## from 30 on. the controls: on the band the picks of the strongest
+    ## fall early, and on the record as recorded the low noise draws the
+    ## weakest away
+    d8, n8, k8, ng8 = 0.002, 15000, 10000, 8
+    sts8 = (10.0, 30.0, 100.0, 300.0, 1000.0)
+    rng8 = np.random.default_rng(500)
+    w8   = pk_geophone_pulse(d8)
+    kon8 = np.array([k8 + 3 * (i % ng8) for i in range(len(sts8) * ng8)])
+    white8 = rng8.standard_normal((len(kon8), n8))
+    z8 = np.fft.rfft(rng8.standard_normal((len(kon8), n8)), axis=1)
+    z8[:, np.fft.rfftfreq(n8, d8) > 1.0] = 0
+    low8 = np.fft.irfft(z8, n8, axis=1)
+    low8 *= 10.0 / low8.std()
+    off8 = {}
+    for tag, noise in (('white', white8), ('low', white8 + low8)):
+        x8 = noise.copy()
+        for i, k in enumerate(kon8):
+            x8[i, k:k + w8.size] += sts8[i // ng8] * w8
+        src8 = work / f'pk_a8_{tag}.rsf'
+        write_input(src8, x8.astype('=f4'), pk_axes(n8, d8, len(kon8)))
+        band8, hp8, trig8 = (work / f'pk_a8_{tag}_{n}.rsf' for n in ('band', 'hp', 'trig'))
+        p = run(build, 'bandpass', 'flo=20', 'fhi=100', 'pad=y', src8, out=band8)
+        q = run(build, 'bandpass', 'flo=2', 'pad=y', src8, out=hp8)
+        r = run(build, 'stalta', 'sta=0.05', 'lta=10', 'on=4', 'off=1.5', 'coin=10', 'win=1',
+                f'trigout={trig8}', band8, out=work / f'pk_a8_{tag}_events.rsf')
+        check(f'pickphase A8 {tag} the band, the high-pass and stalta run',
+              p.returncode == 0 and q.returncode == 0 and r.returncode == 0, p.stderr + q.stderr + r.stderr)
+        if p.returncode or q.returncode or r.returncode:
+            continue
+        for rec8, what in ((hp8, 'hp'), (band8, 'band'), (src8, 'raw')):
+            pk8, ev8 = work / f'pk_a8_{tag}_{what}_pk.rsf', work / f'pk_a8_{tag}_{what}_ev.rsf'
+            s = run(build, 'pickphase', f'trig={trig8}', 'before=0.3', 'after=0.15', f'eventsout={ev8}',
+                    rec8, out=pk8)
+            if s.returncode:
+                off8[(tag, what)] = s.stderr
+                continue
+            e  = read_output(ev8).reshape(-1, 3).astype('=f8')
+            pk = read_output(pk8).reshape(-1, 5).astype('=f8')
+            i  = int(np.argmax(e[:, 2]))
+            pk = pk[pk[:, 0] == i]
+            off8[(tag, what)] = {int(row[1]): int(np.floor((e[i, 1] + row[3]) / d8 + 0.5)) - kon8[int(row[1])]
+                                 for row in pk}
+    def by8(tag, what):
+        got = off8.get((tag, what))
+        if not isinstance(got, dict):
+            return None
+        return [np.array([v for s, v in got.items() if s // ng8 == g]) for g in range(len(sts8))]
+    for tag in ('white', 'low'):
+        b = by8(tag, 'hp')
+        check(f'pickphase A8 {tag} the chain\'s picks: every strength\'s median within two samples of the '
+              f'onset, every pick from strength 30 on, at least six of eight picked',
+              b is not None and all(len(v) >= 6 and abs(np.median(v)) <= 2 for v in b)
+              and all(np.abs(v).max() <= 2 for v in b[1:]),
+              str(off8.get((tag, 'hp'))) if b is None else
+              '; '.join(f'{st:g}: {np.median(v):+.0f} ({v.min():+d} to {v.max():+d}) [{len(v)}]'
+                        for st, v in zip(sts8, b)))
+    b = by8('white', 'band')
+    check('pickphase A8 [control] on the band the strongest arrivals are picked ten samples early or more',
+          b is not None and np.median(b[-1]) <= -10,
+          '' if b is None else '; '.join(f'{st:g}: {np.median(v):+.0f}' for st, v in zip(sts8, b)))
+    b = by8('low', 'raw')
+    check('pickphase A8 [control] on the record as recorded the noise below 1 Hz draws the weakest picks '
+          'more than two samples away',
+          b is not None and abs(np.median(b[0])) > 2,
+          '' if b is None else '; '.join(f'{st:g}: {np.median(v):+.0f} ({v.min():+d} to {v.max():+d})'
+                                          for st, v in zip(sts8, b)))
 
 
 def test_pickphase_hypoloc(build, work):
