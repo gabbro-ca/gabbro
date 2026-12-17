@@ -1,5 +1,10 @@
 # cargo-deny: run `cargo deny check` from rust/ (cargo install --locked cargo-deny).
 #
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.

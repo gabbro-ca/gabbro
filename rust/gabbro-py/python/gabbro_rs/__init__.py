@@ -1,3 +1,13 @@
+# gabbro's kernels in process, with the axes a ``gb`` tool keeps.
+#
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 """gabbro's kernels in process, with the axes a ``gb`` tool keeps.
 
 Every function takes either a plain array or a cube. A plain array goes
@@ -36,12 +46,8 @@ which hides where its samples live: that store is replaced before it is
 read. Write to another name.
 """
 
-# SPDX-License-Identifier: Apache-2.0
-# SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: original work.
-
 from . import _gabbro_rs as kernels
-from ._gabbro_rs import Axis, Cube, __version__, chain, open
+from ._gabbro_rs import Axis, Cube, __version__ as __version__, chain, open
 
 
 def _tool(name):

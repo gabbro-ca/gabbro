@@ -1,5 +1,10 @@
 # python bindings over gabbro-core, built with maturin.
 #
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.

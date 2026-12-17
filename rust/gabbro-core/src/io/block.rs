@@ -148,4 +148,3 @@ fn collect<T: bytemuck::Pod>(bytes: &[u8]) -> Vec<T> {
     bytemuck::cast_slice_mut(&mut v).copy_from_slice(&bytes[..n * size_of::<T>()]);
     v
 }
-

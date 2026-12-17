@@ -1,10 +1,15 @@
-# tools over cubes that aren't numpy: a zarr store in a directory (read by
-# the core), and any other array-like (read a slab of rows at a time).
-# Each gives what the same samples give from numpy.
+# tools over cubes that aren't numpy: a zarr store in a directory (read by the core), and any other array-like (read a slab of rows at a time).
+#
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
+
+# Each gives what the same samples give from numpy.
 
 import numpy as np
 import pytest

@@ -1,5 +1,9 @@
-# cubes on disk: zarr-python stores made and opened from python, in the
-# layout gb writes, and read by gb.
+# cubes on disk: zarr-python stores made and opened from python, in the layout gb writes, and read by gb.
+#
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -33,7 +37,7 @@ def test_shortcuts_on_disk(tmp_path):
 
 
 @needs_gb
-def test_python_stores_match_gb_stores(work):
+def test_python_stores_match_gb_stores(work):  # noqa: F811 (the fixture from test_cube)
     gb("window", "in.rsf", "g.zarr")
     ref = gr.open("in.rsf")
     p = Cube.zeros(ref.axes, path="p.zarr", keys=ref.keys, history=ref.history)
@@ -68,7 +72,7 @@ def test_zero_length_axis_on_disk(tmp_path):
     assert back.shape == (5, 0) and [a.n for a in back.axes] == [0, 5]
 
 
-def test_open_writable(work):
+def test_open_writable(work):  # noqa: F811 (the fixture from test_cube)
     gb("window", "in.rsf", "w.zarr")
     c = gr.open("w.zarr", writable=True)
     c.data[0, 0, :] = 1.0

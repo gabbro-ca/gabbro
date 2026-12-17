@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-# a test adapter, not part of the product: tests/tools/test_reference.py
-# against the mixed build, held to the departures the port makes on purpose.
+# a test adapter, not part of the product: tests/tools/test_reference.py against the mixed build, held to the departures the port makes on purpose.
+#
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors

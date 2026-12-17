@@ -1,5 +1,9 @@
-# tests of the python bindings: the tools' options as keywords, which dtypes
-# they take, and that the layout of the input never changes the answer.
+# tests of the python bindings: the tools' options as keywords, which dtypes they take, and that the layout of the input never changes the answer.
+#
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors

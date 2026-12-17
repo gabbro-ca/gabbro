@@ -1,5 +1,9 @@
-# the cube api against the gb tools: the same file through gb and through
-# gabbro_rs gives the same axes, keys and samples.
+# the cube api against the gb tools: the same file through gb and through gabbro_rs gives the same axes, keys and samples.
+#
+# Written by Joseph Capriotti, Terra AI,
+# December 2026.
+#
+# Copyright 2026 The gabbro authors
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors

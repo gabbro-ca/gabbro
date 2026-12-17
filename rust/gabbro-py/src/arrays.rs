@@ -59,4 +59,3 @@ pub(crate) fn from_bytes<'py>(
     let flat = PyArray::from_vec(py, data).into_any();
     flat.call_method1("view", (dtype,))?.call_method1("reshape", (shape,))
 }
-

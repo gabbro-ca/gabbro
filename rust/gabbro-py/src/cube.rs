@@ -543,4 +543,3 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
     }
     Ok(None)
 }
-
