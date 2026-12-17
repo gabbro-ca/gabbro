@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e60be6c4` (2026-12-16) site: the SEG-D spec is kept off the site with the other reader specs, read in the repository as the guide cites it, so the strict build has no page outside the nav (part of #504)
 - `b75c5617` (2026-12-16) docs: the guide index lists miniSEED and SEG-D among the formats read, read only (part of #504)
 - `7ceb57b9` (2026-12-16) convert: from=segd reads one demultiplexed SEG-D record of revisions 1, 2.0 and 2.1, its time zero to epoch1, each trace's first timing word read signed, and its trace headers to a 17-row table (closes #504)
 - `a0f093be` (2026-12-16) Merge hypoloc-start-505 into int-2026-12-16: hypoloc: a hypo= of one column is every event's start (closes #505); HISTORY kept newest first
