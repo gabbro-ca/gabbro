@@ -1,18 +1,31 @@
 # Blast labels for the picker's events: spec, v1
 
-Updated 2026-12-17 02:54 MST
+Updated 2026-12-17 09:20 MST
 
 Status: proposed 2026-12-14 22:12 MST; D1 to D6 ruled by the
 maintainer the same evening, between about 23:05 and 23:40 MST (sect.
 7). Built 2026-12-15 as `firstmotion`, with S1 to S6 of sect. 4 in the
 reference suite; the Lalor check of sect. 5 set the defaults on
-2026-12-17 (D3). The
+2026-12-17 (D3), and the WA DNR check, run the same day, does not hold
+on its two quarry blasts (sect. 5). The
 maintainer ruled on 2026-12-14 (issue
 #403) that the picker does not label a blast as one: that is a step of
 its own, after the events and their picks, checked on the Lalor Lake
 records, and to be built as soon as those records are in hand ("if we
 have Lalor available then lets do it now"). They are. The spec is
 accepted on the maintainer's review of the defaults the check set.
+
+**Changed 2026-12-17 09:20 MST (issue #403): the WA DNR check, its
+expectation reworded and run.** Both quarry blasts are to be labelled
+blasts and each earthquake's label reported, since an array about 5 km
+across, to one side of every event, sees the P leave each in one
+direction or one sector. Run at the
+defaults with `up=-1` (the nodes' sense from two teleseisms against a
+broadband of known sense), both blasts are labelled not blasts, their
+first motions upward at 0.15 and 0.25, and one shallow earthquake a
+blast (0.79). The check does not hold, and sect. 5 says what the label
+is evidence of: a blast where the array lies over or around its
+sources, as at Lalor.
 
 **Changed 2026-12-17 02:54 MST (issue #403): the defaults, set by the
 Lalor check (D3).** `before=0.5 after=0.02 snr=3 nmin=60 frac=0.78`,
@@ -179,7 +192,9 @@ this same title:
 - The record's metadata. For FDSN data, the dip of the vertical
   channel in its StationXML: $-90$ degrees means a positive sample is
   upward (`up=1`), $+90$ downward (`up=-1`). For SAC, the header's
-  `cmpinc`: 0 means upward (`up=1`), 180 downward (`up=-1`).
+  `cmpinc`: 0 means upward (`up=1`), 180 downward (`up=-1`). A SEG-Y
+  header's impulse polarity code is a hint only: the WA DNR nodes'
+  says a positive sample is upward, and it is downward (sect. 5).
 - The recording system's convention. Exploration recorders follow the
   SEG standard, under which an upward motion of a geophone is written
   as a negative number (Thigpen et al., 1975), so `up=-1`, unless a
@@ -322,13 +337,64 @@ unknown.
   them was in a round. Of the blasts' first motions, 12 percent are
   downward.
 - **WA DNR.** The nine events of the SRL data paper's table on the
-  150-node array, seven earthquakes and two quarry blasts: every
-  earthquake not a blast and both blasts blasts, on the vertical
-  components.
+  150-node array, seven earthquakes and two quarry blasts, on the
+  vertical components, at the defaults: both blasts labelled blasts,
+  and each earthquake's label reported with its counts. An earthquake
+  is not required to come out not a blast: the array is about 5 km
+  across and lies to one side of every event, seven of the nine 21 to
+  101 km from its centre and two 3 and 5 km, so its stations see the
+  P leave the source in one direction, or one sector of directions,
+  and an earthquake whose P leaves toward the array as a compression
+  reads upward at its stations, as a blast does (reworded 2026-12-17
+  on the maintainer's word).
+
+  Run on 2026-12-17 on the 144 nodes released, with the chain of sect.
+  3 on 90 s of each event (`bandpass` 2 to 15 Hz for `stalta`, `sta=0.3
+  lta=10 on=4 off=1.5 coin=30 win=2`; `pickphase` on the record
+  high-passed at 0.2 Hz). The sense is `up=-1`, as the SEG standard
+  has it, from two teleseisms (Kamchatka, Mw 7.8 and 7.4, 18 and 13
+  September 2025) against UW.PHIN, a broadband about 9 km south of the
+  array's centre whose StationXML gives its sense, and never from the
+  blasts: below
+  1.4 Hz the stack of the nodes is reversed against PHIN once a 2 Hz
+  geophone's response is taken out (within 14 degrees of 180 at
+  coherences of 0.62 to 0.99), and from 0.03 to 0.07 Hz, far below
+  the nodes' corner, in the M7.8's surface waves (coherences of 0.85
+  to 0.99), their ratio to PHIN still falls with frequency (as
+  $f^{1.7}$) while the phase is within 30 degrees of 0, which a
+  geophone gives only when a positive sample is downward. The SEG-Y
+  headers' impulse polarity code says the opposite (2, upward
+  positive) and is wrong.
+
+  At the defaults both blasts are labelled not blasts: of the first
+  motions of the blast of 15 August 2025, 12 of 81 are upward (0.15),
+  and of the Dallesport blast of 22 September, 17 of 68 (0.25). The
+  picks are on the onsets, and the median of the records aligned on
+  them swings strongly downward at the pick at both (at the blast of 15
+  August after a weak upward swing, under the noise's rms); at
+  `snr=` 1.5 to 3 and `after=` 0.02 to 0.1 the fractions are 0.15 to
+  0.25. Of the earthquakes, that of 22 August, 0.39 km deep and 5 km
+  north of the array's centre, is labelled a blast (93 of 117 upward,
+  0.79),
+  those of 19 and 24 August not (0.39 and 0.52), those of 27 August and
+  16 September unknown (25 and 21 first motions), and at these values
+  `stalta` found no event within 2 s of the first arrivals of 31 August
+  and 26 September. The check does not hold. Why the two blasts'
+  first motions are downward at the array we haven't clarified yet:
+  Lalor's blasts were fired underground with the array over them,
+  these are blasts at surface quarries 21 and 101 km from it.
+
+  What the label is, then: evidence for a blast where the array lies
+  over or around its sources, so that its stations sample the P
+  leaving the source in many directions, as at Lalor. On an array to
+  one side of its events the stations sample one direction or one
+  sector, and the label says only how the P left toward the array;
+  the WA DNR check shows that it can then call an earthquake a blast
+  and a quarry blast not one.
 
 The records are not in the repository; the scripts, the hand picks and
-the measures are kept with the check. The Lalor figures above are
-the check's of 2026-12-17; the WA DNR events have not been run.
+the measures are kept with the check. The figures above are the
+checks' of 2026-12-17.
 
 ## 6. Out of scope, on purpose
 
@@ -365,7 +431,8 @@ recommendation, between about 23:05 and 23:40 MST.
   `nmin=` where the fraction is steady, and `before=` and `after=` from
   the same runs. Together `snr=`, `after=` and `nmin=` must keep the
   first motions that noise alone gives an event well below `nmin=`
-  (S1). The WA DNR events test the values without changing them.
+  (S1). The WA DNR events test the values without changing them; run
+  on 2026-12-17, they do not hold on the two quarry blasts (sect. 5).
 
   **Set 2026-12-17 02:54 MST** by the Lalor check (sect. 5), under the
   maintainer's "take your recs and move on forward" of 2026-12-16, 15:05

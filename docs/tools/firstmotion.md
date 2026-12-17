@@ -19,41 +19,41 @@ Wysession 2003); a slip gives both senses, and a collapse downward.
 
 The input is the record as recorded, not the band stalta ran on: on
 a zero-phase band a first motion can be a lobe spread ahead of the
-arrival (the spec's S7). It is float or double, time in seconds on axis 1 (a
-unit1 other than s is refused) and one trace per station on axis 2,
-nothing beyond. picks=
-is pickphase's output, n1 = 5 (event, station, phase, time after the
+arrival (the spec's S7). It is float or double, time in seconds on
+axis 1 (a unit1 other than s is refused), one trace per station on
+axis 2. picks= is pickphase's output, n1 = 5 (event, station, phase, time after the
 event's start, unc), and events= its eventsout=, n1 = 3, whose row k
 is the event k of the picks; a pick's time on axis 1 is its event's
 start plus its time, and a phase other than 0 is passed over. Both
 are held to the record as pickphase holds trig=: a record_epoch1 or
-record_mseed_ids that disagrees with the record's epoch1 or
-mseed_ids is refused, the values named, and a line on stderr says
-when the times of events= or the stations of picks= are not checked.
+record_mseed_ids that disagrees with the record's is refused, and a
+line on stderr says when they are not checked.
 
 For each P pick the level and the noise are the mean and the rms
 about it of the before= seconds of samples ahead of the pick's
 sample, and the first motion is the sign of the first departure from
 the level, from the pick's sample on within after= seconds, of at
-least snr= times the noise, times up=, so that 1 is upward; the level
-takes out the record's offset. A pick with none, with under three
+least snr= times the noise, times up=, so that 1 is upward. A pick
+with none, with under three
 samples of noise or a constant noise window, or with a nan or an inf
 among the samples read is not counted. Of an event's
 picks with a first motion, up are upward and down downward: with
 fewer than nmin= in all it is unknown (-1), otherwise a blast (1)
 where the fraction frac of upward ones is frac= or more and not a
 blast (0) below. The defaults were set by the check on the Lalor
-Lake records (the spec's sect. 5).
+Lake records, and the label is evidence for a blast where the array
+lies over or around its sources: to one side of them it says how the
+P left toward the array, and the WA DNR check's quarry blasts read
+downward (the spec's sect. 5).
 
 The output is double, n1 = 6 (the event as numbered in picks=, its
 start on axis 1, the label, up, down, frac, nan where none has a
 first motion), n2 = events. polout= writes each P pick's first
 motion, a station downward on every blast being a reversed channel
-or a wrong up=. Both carry the record's epoch1 as record_epoch1 and
-its mseed_ids as record_mseed_ids when an input binds them, so an
-event's absolute start is that instant plus its start, and the
-station of a row of polout= is the id at that index of
-record_mseed_ids, counted from 0. Also refused, in one line each: a picks= or events= not
+or a wrong up=. Both carry the record's epoch1 and mseed_ids as
+record_epoch1 and record_mseed_ids when an input binds them: an
+event's absolute start is that instant plus its start, and a row of
+polout= names its station's id at that index, from 0. Also refused, in one line each: a picks= or events= not
 of its layout (stalta's events among them), or that names an event,
 a station or a start the record does not hold, the row named; a
 before=, after= or snr= not positive and finite, or an after=
@@ -62,8 +62,7 @@ One trace is held at a time.
 
 ## Which sign is up
 
-Recording systems differ in the sign they give an upward motion, and
-a wrong up= turns every blast into one that is not, with frac near
+A wrong up= turns every blast into one that is not, with frac near
 0, so up= has no default: a run without it, or with a value other
 than 1 or -1, is refused with a line that points here. There are
 three ways to tell:
@@ -71,7 +70,8 @@ three ways to tell:
 - The record's metadata. For FDSN data, the dip of the vertical
   channel in its StationXML: -90 degrees means a positive sample is
   upward (up=1), +90 downward (up=-1). For SAC, the header's cmpinc:
-  0 means upward (up=1), 180 downward (up=-1).
+  0 means upward (up=1), 180 downward (up=-1). A SEG-Y header's
+  impulse polarity code is a hint only (the WA DNR nodes' is wrong).
 - The recording system's convention. Exploration recorders follow
   the SEG standard, under which an upward motion of a geophone is
   written as a negative number (Thigpen et al. 1975), so up=-1,
