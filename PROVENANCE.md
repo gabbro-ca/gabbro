@@ -604,7 +604,7 @@ have their line here too.
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
-- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023).
+- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023); SEG (1994); SEG (1996); SEG (2006).
 - `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -1729,6 +1729,34 @@ have their line here too.
              `Provenance: implements miniSEED 2 and 3 data records, see docs/specs/mseed-v1.md`
              (the module and the suite) and name the spec beside the
              SEG-Y one (the converter and the tool).
+
+## SEG-D, read only (2026-12-16)
+
+### python/gabbro/io/segd.py, python/gabbro/io/convert.py (the segd pair), tools/convert/tool.toml, tests/io/test_segd.py, docs/specs/segd-v1.md
+- source:    SEG-D revision 1 (SEG Subcommittee on Field Tape
+             Standards, 1994, Geophysics 59(4), 668-684,
+             doi:10.1190/1.1443626), from the Colorado School of Mines
+             library; SEG-D revision 2.0 (SEG Field Tape Standards,
+             December 1996, minor revisions 2001 and 2004) and 2.1
+             (January 2006), from SEG's technical standards page; the
+             revision 3.0 and 3.1 release letters and revision 3.1's
+             appendix A beside them. Obtained by the maintainer on
+             2026-12-16 (issue #504). One Lalor Lake record (Geological
+             Survey of Canada, provided by Saeid Cheraghi and Gilles
+             Bellefleur) read as data on waveform to check the layout,
+             none of it committed.
+- consulted: 2026-12-16
+- by:        aaronjgirard, through an agentic session
+- what:      the general header, scan type header, demultiplexed
+             trace header and trace header extension layouts, the BCD
+             and pointer codings, the sample codings of 8058, 8038 and
+             8036, the storage unit label and the revision numbers;
+             the tests write their records from the spec. No other
+             reader's source was consulted.
+- copied?:   no; the headers read
+             `Provenance: implements SEG-D rev 1, rev 2.0 and rev 2.1, see docs/specs/segd-v1.md`
+             (the module and the suite) and name the spec beside the
+             SEG-Y and miniSEED ones (the converter and the tool).
 
 ## 2026-12-14: the all-pass read of the dips family
 

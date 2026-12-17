@@ -16,6 +16,7 @@ summary = "Draw values against the axis-1 coordinate."
 usage = [
     "{gb}graph trace.rsf fig.png",
     "{gb}graph title=\"amplitude\" out=fig.svg < curves.rsf",
+    "{gb}graph points=pol.rsf stations=sta.rsf color=motion event=0 out=map.png",
 ]
 
 description = """
@@ -28,14 +29,29 @@ an rsf binary, and the picture is the one file written. Axis
 labels come from the header. Length-1 axes are dropped; a cube
 with more than two live axes is refused (window it down first).
 Needs a python3 with numpy and matplotlib on PATH; no tool ever
-opens a window.
+opens a window. points= draws points at their x and y, coloured by a
+value with its scale; with no cube named, the points alone, on equal
+axes, and stdin is not read: a map of stations, firstmotion's polout=
+coloured by motion, say.
 """
 
 [[input]]
 name   = "trace.rsf"
-count  = "one"
+count  = "one or none"
 format = "int or float"
-doc    = "the curve or curves to draw; stdin when no file is named"
+doc    = "the curve or curves to draw; stdin when no file is named, unless points= is given"
+
+[[input]]
+name   = "points=pts.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "a table of points: x, y and a value, or a table naming stations by index (firstmotion's polout=)"
+
+[[input]]
+name   = "stations=sta.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "the station table whose first two columns are x and y, for points= by station"
 
 [[example]]
 title   = "A wavelet becomes a curve"
@@ -76,3 +92,31 @@ name = "dpi"
 type = "int"
 default = "150"
 doc  = "raster resolution for .png"
+
+[[param]]
+name = "points"
+type = "string"
+file = "in"
+doc  = "a table of points: with no column names, x, y and a value to colour by (or x and y alone); with names (a _columns key), x and y from stations= by its station column, or from its own x and y columns, and the value from the column color= names"
+
+[[param]]
+name = "stations"
+type = "string"
+file = "in"
+doc  = "the station table whose first two columns are x and y (ttfield's stations=), for a points= table that names stations by index"
+
+[[param]]
+name = "color"
+type = "string"
+doc  = "the column of points= whose values colour the points, with a colour scale; for firstmotion's polout=, motion or ratio"
+
+[[param]]
+name = "event"
+type = "int"
+doc  = "the event whose rows of points= are drawn, for a table with an event column that holds several"
+
+[[param]]
+name = "cmap"
+type = "string"
+default = "coolwarm"
+doc  = "the matplotlib colour map of points=; a value of both signs is scaled symmetric about zero"

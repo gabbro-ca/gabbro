@@ -106,10 +106,16 @@ FILE_PARAMS = {
         'pairout':   'out',
     },
     'graph': {
-        'out': 'out',
+        'out':      'out',
+        'points':   'in',
+        'stations': 'in',
     },
     'grey': {
-        'out': 'out',
+        'out':     'out',
+        'picks':   'in',
+        'events':  'in',
+        'picks2':  'in',
+        'events2': 'in',
     },
     'hypoloc': {
         'ttp':      'in',
@@ -256,7 +262,11 @@ FILE_PARAMS = {
         'sens':   'in',
     },
     'wiggle': {
-        'out': 'out',
+        'out':     'out',
+        'picks':   'in',
+        'events':  'in',
+        'picks2':  'in',
+        'events2': 'in',
     },
     'winselect': {
         'drop':    'in',

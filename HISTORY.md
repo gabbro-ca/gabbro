@@ -131,6 +131,22 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `59d6cfa3` (2026-12-16) Merge pick-hp-500: pickphase picks the record high-passed a decade below the band stalta ran on, and A8 holds it (closes #500) (#517)
+- `75594a2f` (2026-12-16) Merge main into pick-hp-500: main at 9ca40d6f (the SEG-D reader, #518); HISTORY kept newest first
+- `2e4b4d5c` (2026-12-16) Merge segd-504 into int-2026-12-16: convert: from=segd reads one demultiplexed SEG-D record of revisions 1, 2.0 and 2.1, its time zero to epoch1, each trace's first timing word read signed, and its trace headers to a 17-row table (closes #504); HISTORY kept newest first
+- `e60be6c4` (2026-12-16) site: the SEG-D spec is kept off the site with the other reader specs, read in the repository as the guide cites it, so the strict build has no page outside the nav (part of #504)
+- `b75c5617` (2026-12-16) docs: the guide index lists miniSEED and SEG-D among the formats read, read only (part of #504)
+- `c9627874` (2026-12-16) pickphase: the spec's chain picks the record high-passed a decade below the band stalta ran on, not the band, and A8 holds it on white noise and on noise below 1 Hz (closes #500)
+- `7ceb57b9` (2026-12-16) convert: from=segd reads one demultiplexed SEG-D record of revisions 1, 2.0 and 2.1, its time zero to epoch1, each trace's first timing word read signed, and its trace headers to a 17-row table (closes #504)
+- `a0f093be` (2026-12-16) Merge hypoloc-start-505 into int-2026-12-16: hypoloc: a hypo= of one column is every event's start (closes #505); HISTORY kept newest first
+- `9624b0cb` (2026-12-16) Merge cat-epoch-503 into int-2026-12-16: cat: a join along time is refused when an input does not start where the one before ends, or names its traces otherwise (closes #503); HISTORY kept newest first
+- `54eb068b` (2026-12-16) Merge segy-ns-502 into int-2026-12-16: convert: SEG-Y traces longer than 65535 samples read with ns=, and a clipped count is refused by name, never read wrong (closes #502); HISTORY kept newest first
+- `da7fe2ab` (2026-12-16) Merge plot-overlays-507 into int-2026-12-16: grey, wiggle: picks= over a section; graph: points= at coordinates, a first-motion map among them (closes #507); HISTORY kept newest first
+- `bd2096bb` (2026-12-16) Merge correlate-lags-506 into int-2026-12-16: correlate: minlag= and pairs of unequal lengths; stack: op=argmax and op=argmin; the likeness of #499's check in gabbro's tools (closes #506); HISTORY kept newest first
+- `3a8e2424` (2026-12-16) Merge stalta-sigmas-509 into int-2026-12-16: stalta: sigmas= raises coin= above the count chance gives within win=, and the tables carry the coin= used (closes #509); HISTORY kept newest first
+- `cb433171` (2026-12-16) hypoloc: a hypo= of one column is every event's start, said in one line, the outputs the same bytes as from that many equal columns (closes #505)
+- `b555f5c4` (2026-12-16) cat: a join along an axis that carries epoch<i> is refused when an input does not start where the one before ends, and one of inputs whose mseed_ids, or a table's record_mseed_ids or record_epoch1, differ, each naming the times or the trace (closes #503)
+- `e539585b` (2026-12-16) convert: a SEG-Y file of traces longer than 65535 samples reads with ns=, rev 2's xhns reads beside traces that state 65535, and a count of 65535 that does not lay the file out, or whose traces disagree, is refused by name, never read wrong (closes #502)
 - `d977c9da` (2026-12-15) firstmotion reads the record as recorded with the picks pickphase made on the band, as the maintainer ruled on the Lalor check's first blast: sect. 3's Inputs and chain, the manual, and S7 in the reference suite, every pick right at strengths 10 to 1000 at after=0.1 (issue #403)
 - `8c0f822a` (2026-12-15) docs/api/cli.md lists every call of gbcli.h and gbutil.h, as it says it does: 22 were missing, the epoch and id helpers of #403 among them (issue #403)
 - `cdd2b548` (2026-12-15) phase-picking-v1.md lists T11, A7 and A8 in the table of sect. 6, checks the reference suite has held since issues #489 and #403 (issue #403)
@@ -141,9 +157,13 @@ Newest entries appear at the top of each section.
 - `e21ea07d` (2026-12-15) tests: firstmotion's smoke lines explain themselves in doubled-marker comments, and S1 states the share of noise picks with a first motion that it measures, about 7 percent, 23 of 336 an event (issue #403)
 - `f3684eb4` (2026-12-15) docs: the blast labels spec as firstmotion builds it: the chain of sect. 3 gives up=1, which D4 requires, a noise window of zeros or a nan or an inf gives no first motion, and frac and the ratio say what they hold where nothing decided (issue #403)
 - `866f40bf` (2026-12-15) firstmotion: the first motion of each P pick, up or down, labels each picked event a blast, not a blast or unknown, with up= required and a refusal that says where to look (issue #403)
+- `f2812534` (2026-12-15) grey, wiggle: picks= and picks2= draw tables of picks over a section; graph: points= draws points at coordinates coloured by a value, a station map of firstmotion's polout= among them, with no cube needed (closes #507)
+- `1e90bd62` (2026-12-15) correlate: minlag= and pairs of unequal lengths along axis 1; stack: op=argmax and op=argmin, the coordinate of the largest or least value; so the likeness of #499's check runs in gabbro's tools, equal to its numpy measure (closes #506)
+- `84d5bae3` (2026-12-15) stalta: sigmas= raises coin= above the count of trigger starts chance gives within win=, ceil(m + sigmas sqrt(m)), and writes the coin= used on both tables as stalta_coin= (closes #509)
 - `6ea270c4` (2026-12-14) docs: the blast labels spec takes the maintainer's six rulings: firstmotion a tool of its own, the first motions of P alone, the defaults set by the Lalor check, up= required with a refusal that says where to look, the hour reported only, and the Lalor labels proposed by a session and reviewed by the maintainer (issue #403)
 - `4f227f54` (2026-12-14) docs: the blast labels spec: no blasting records exist, so the Lalor check's blasts are picked by hand on evidence other than the first motions, and the records' providers at the Geological Survey of Canada are thanked (issue #403)
 - `75fbe4ef` (2026-12-14) docs: the blast labels spec, proposed: the first motion of each P pick, up or down, labels a picked event a blast, not a blast or unknown, to be checked on the Lalor Lake records (issue #403)
+- `88d63d68` (2026-12-14) docs: the picker spec's Kilauea check names the nodes' FDSN deposits, 6F and 8M, by their DOIs, with the date DataCite gives for 8M's release (part of #74)
 - `ac7b4a39` (2026-12-14) tests: hypoloc L20 counts the events it writes on the face as held, since whether event 0 ends on it or 3e-5 m east is rounding, on it on linux (part of #489)
 - `87de1b28` (2026-12-14) Merge sf3d-das-247b into int-2026-12-14b: the SPECFEM3D survey mode records marine DAS rows (part of #247); HISTORY kept newest first
 - `2002a693` (2026-12-14) Merge offsets-x-285 into int-2026-12-14b: x= in nmo, inmo, mutter, velan and slant (closes #285); HISTORY kept newest first

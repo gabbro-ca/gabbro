@@ -27,9 +27,9 @@ _gb_params() {
     beamsteer) echo "recs= pmax= np= fmin= fmax= ref= stack=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
-    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= chunk= channel= fill=" ;;
+    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= ns= chunk= channel= fill= chanset=" ;;
     convolve) echo "" ;;
-    correlate) echo "maxlag=" ;;
+    correlate) echo "maxlag= minlag=" ;;
     cp) echo "" ;;
     cut) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9=" ;;
     datavec) echo "eik= eikscat= eikhits= eikgroup= tomo= checker= holes= recs= hv= dem= array= mode1= lines= phase= group= tomoerr= tomodrop= onephase= floorc= flooru= floorh= floorh2= agreek= nmin= chkmin= nnz= psig= m1sig= bandtol= cellsout= agreeout= textout=" ;;
@@ -52,8 +52,8 @@ _gb_params() {
     firstmotion) echo "picks= events= up= before= after= snr= nmin= frac= polout=" ;;
     ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= noise= nwl= phi0= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
     gain) echo "tpow= epow= gpow=" ;;
-    graph) echo "out= title= width= height= dpi=" ;;
-    grey) echo "out= clip= cmap= title= width= height= dpi=" ;;
+    graph) echo "out= title= width= height= dpi= points= stations= color= event= cmap=" ;;
+    grey) echo "out= clip= cmap= title= width= height= dpi= picks= events= picks2= events2=" ;;
     headermath) echo "expr=" ;;
     histogram) echo "n1= min= max=" ;;
     hypoloc) echo "ttp= tts= vpvs= ground= hypo= zstarts= catalog= tol= maxiter= steptol= rwfrom= biweight= madfloor= below= maxstep= h= air= residout= boot=" ;;
@@ -97,7 +97,7 @@ _gb_params() {
     spray) echo "axis= n= d= o= label= unit=" ;;
     srclocate) echo "recs= dx= dy= margin= vmin= vmax= nv= amin= smin= nsub= seed= sign= refx= refy= vout= bestout=" ;;
     stack) echo "axis= op= count=" ;;
-    stalta) echo "sta= lta= on= off= coin= win= trigout= ratioout=" ;;
+    stalta) echo "sta= lta= on= off= coin= sigmas= win= trigout= ratioout=" ;;
     stretch) echo "rule= power= n1= inv=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;
@@ -108,7 +108,7 @@ _gb_params() {
     volgrid) echo "top= dem= x0= y0= dx= nx= ny= ztop= zbot= dz= rbf= sig= maskr= demsig= rawrbf= hang= log= fillout= surfout=" ;;
     vsgate) echo "ref= top= reftop= sens= floor= at= tol=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
-    wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
+    wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi= picks= events= picks2= events2=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= rows= squeeze=" ;;
     winselect) echo "keep= thresh= stat= lta= drop= keepout= rmsout= mem=" ;;
     zerocross) echo "recs= block= kernel= fold= fmin= fmax= dmin= dmax= pad= ncross= nbranch= smin= vmin= v0min= slopemax= kmin= kmax= t0mute= t0half= curvesout= maskout= pairout= gvelout=" ;;
@@ -120,7 +120,7 @@ _gb_choices() {
     add:mode) echo "mode=add mode=mul mode=div" ;;
     attr:want) echo "want=rms want=mean want=norm want=variance want=stddev want=min want=max want=nonzero want=total" ;;
     backproject:sign) echo "sign=1 sign=-1 sign=both" ;;
-    convert:from) echo "from=rsf from=segy from=su from=zarr from=mseed" ;;
+    convert:from) echo "from=rsf from=segy from=su from=zarr from=mseed from=segd" ;;
     convert:to) echo "to=rsf to=segy to=su to=zarr" ;;
     convert:endian) echo "endian=big endian=little" ;;
     dd:type) echo "type=float type=complex type=int type=uchar type=double type=short" ;;
@@ -156,7 +156,7 @@ _gb_choices() {
     refrhead:side) echo "side=pos side=neg" ;;
     sort:order) echo "order=desc order=asc" ;;
     srclocate:sign) echo "sign=1 sign=-1 sign=both" ;;
-    stack:op) echo "op=mean op=sum op=rms op=min op=max op=prod op=median" ;;
+    stack:op) echo "op=mean op=sum op=rms op=min op=max op=prod op=median op=argmax op=argmin" ;;
     stack:count) echo "count=all count=live" ;;
     stretch:rule) echo "rule=pow rule=log" ;;
     taper:type) echo "type=hann type=linear" ;;

@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-15 10:28 MST
+Updated 2026-12-17 01:35 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -12,9 +12,42 @@ the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
 
+**Changed 2026-12-17 01:35 MST (issue #403): the check that
+`pickphase`'s tables carry the record's `mseed_ids` is A9.** It was A8
+on the branch of #499, and issue #500's chain took A8 on main first.
+No check and no behaviour changed.
+
+**Changed 2026-12-16 15:15 MST (issue #500, ruled by the maintainer
+2026-12-16): `pickphase` picks the record high-passed a decade below
+the band, not the band.** `bandpass` is zero-phase, so it spreads an
+arrival's energy ahead of its onset, and the AIC on the band found the
+start of that spread: on the issue's causal arrivals, a median 14 ms
+early at 10 times the noise and 74 ms at 1000, the stronger the
+earlier, so the stations nearest a source were picked earliest and no
+origin shift takes it up. On the record as recorded the picks are on
+the onset on white noise, but noise below the band draws the AIC away:
+with noise below 1 Hz ten times the white, the weakest arrivals were
+picked a median 30 to 42 samples early. A zero-phase high-pass a
+decade below the band's low corner keeps the onset and removes that
+noise (sect. 1). `stalta` still runs on the band. A8 (sect. 6) holds
+the chain and both controls; every other check of sect. 6 picks a
+record with no filter and is as it was. The Kilauea paragraph of
+sect. 6 was measured with the chain before this change and has not
+been measured again.
+
+**Changed 2026-12-15 22:34 MST (issue #509, ruled by the maintainer
+2026-12-15 about 22:30 MST): `coin=` above chance, by `sigmas=`.** In a
+busy record the triggers of noise alone reach `coin=` within `win=` by
+chance: in the working hours at the Lalor Lake mine (#499's check)
+`coin=40` of 336 stations was near chance, and the check ran `stalta`
+twice an hour, raising `coin=` by a rule of its own read from the
+first run's summary line. `sigmas=` does it in one run (sect. 3 item
+3), writes the `coin=` it used on both tables as `stalta_coin=`, and
+says it in a line; without `sigmas=` nothing changes. T12 holds it.
+
 **Changed 2026-12-15 10:28 MST (issues #489 and #403): the table of
-sect. 6 lists T11, A7 and A8.** The reference suite has held them
-since the changes they came with, T11 and A7 with issue #489 and A8
+sect. 6 lists T11, A7 and A9.** The reference suite has held them
+since the changes they came with, T11 and A7 with issue #489 and A9
 with the change of 2026-12-15 01:16 MST below, and the table did not
 list them. No check and no behaviour changed.
 
@@ -36,7 +69,10 @@ keys a record and its `trig=` can carry, under the build before the
 change and after it, the 77 that wrote tables from a record with
 `mseed_ids` differ in that one header line alone, and the other 332
 are identical, headers included, the 27 on a record without
-`mseed_ids` among them. A8 holds the key.
+`mseed_ids` among them. A9 holds the key.
+
+**Changed 2026-12-14 21:50 MST (issue #74): the Kilauea paragraph
+of sect. 6 names the nodes' FDSN deposits by their DOIs.**
 
 **Changed 2026-12-14 15:41 MST (issue #489): the Kilauea paragraph
 of sect. 6 measured again.** With the rules of 2026-12-14 15:32 MST,
@@ -161,11 +197,26 @@ A chain from a continuous record to locations:
 
 ```
 gbbandpass flo=2 fhi=15 < rec.rsf > band.rsf
+gbbandpass flo=0.2 < rec.rsf > hp.rsf
 gbstalta sta=0.5 lta=10 on=4 off=1.5 coin=6 win=3 trigout=trig.rsf \
     band.rsf events.rsf
-gbpickphase trig=trig.rsf eventsout=ev.rsf band.rsf picks.rsf
+gbpickphase trig=trig.rsf eventsout=ev.rsf hp.rsf picks.rsf
 gbhypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf
 ```
+
+`stalta` finds the events on the band, where the arrivals stand out of
+the noise; `pickphase` picks the record high-passed a decade below the
+band's low corner, with those triggers (issue #500). Not the band:
+`bandpass` is zero-phase, and it spreads each arrival ahead of its
+onset, so the AIC there picks early, by more the stronger the arrival.
+Not the record as recorded either, where noise below the band, the
+microseisms of a broadband record, draws the AIC away from a weak
+onset. The high-pass is zero-phase too, but a decade below the band it
+spreads nothing the AIC sees (A8, sect. 6): its corner is chosen below
+the band and above the noise. Noise that reaches up to the corner
+still spoils weak arrivals, and a corner nearer the band spreads strong
+ones ahead (6 ms at 5 Hz under a 20 to 100 Hz band, on the issue's
+records).
 
 `start.rsf`, one start for each event written, is the association's
 to make (step 5); until it is built, a start at the station picked
@@ -185,19 +236,22 @@ times and the papers' parameters are seconds; a record without `unit1`
 is read as seconds.
 
 **`stalta`**: `sta=` (0.5), `lta=` (10), `on=` (4), `off=` (1.5),
-`coin=` (4), `win=` (2), `trigout=`, `ratioout=`. Output: the events,
+`coin=` (4), `win=` (2), `sigmas=` (off), `trigout=`, `ratioout=`.
+Output: the events,
 double, n1 = 3 (the start of the window, its end, the stations in
 it), n2 = events, the header key `stalta_columns=start,end,stations`.
 `trigout=`: double, n1 = 4 (event, station, the time the trigger
 began, the time it ended or the end of the event's window, whichever
 is earlier), n2 = triggers, by event and then by the time each began,
-`stalta_columns=event,station,on,off`. `ratioout=`:
+`stalta_columns=event,station,on,off`. With `sigmas=`, both tables
+carry the `coin=` used as `stalta_coin=`. `ratioout=`:
 the ratio of the averages, the shape and the type of the record.
 
 `stalta` refuses, in one line each: axis 1 not in seconds; `sta=`,
 `lta=`, `on=`, `off=` or `win=` not finite; an `off=` that is not
 positive or is above `on=`; a negative `win=`; a `coin=` below 1 or
-above the traces; a `sta=` shorter than one sample; a `lta=` not
+above the traces; a `sigmas=` not positive and finite, or one that
+raises `coin=` above the traces; a `sta=` shorter than one sample; a `lta=` not
 longer than `sta=`, or not shorter than the record, or that rounds to
 its length in samples (no trigger could begin); a sample that is nan
 or inf, named with its trace and time; and a record with no event,
@@ -308,6 +362,15 @@ no station.
    cut there (ruled 2026-12-14: a long trigger must not hide a later
    event). With fewer, the sweep goes on from the next trigger. Events
    do not overlap.
+   With `sigmas=` $s$, `coin=` is first raised above what chance gives:
+   of the $N$ triggers of every trace, begun in the $n_1 - n_l$ samples
+   after the first `lta=` of each, chance puts
+   $m = N w / ((n_1 - n_l) d_1)$ trigger starts within `win=`, and
+   `coin=` becomes $\max(c, \lceil m + s\sqrt{m} - 10^{-9}\rceil)$, $c$
+   the `coin=` given: the count of trigger starts within `win=` taken
+   as a Poisson count, $s$ of its standard deviations above its mean.
+   A station that triggers twice within `win=` counts once in a
+   coincidence and twice in $N$, so the rule errs high.
 4. **What it holds.** One trace of the record, as double, and its
    ratio; the triggers of every trace until the end.
 
@@ -383,6 +446,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T9 | an `lta=` that rounds to the record length; one station that began a trigger, and `coin=1` | one line each |
 | T10 | six stations, an event at 30 s whose coda ($\tau_d$ = 6 s) keeps every trigger on past 34 s under `lta=20`, and a second event at 34 s: two events of six, each trigger of the second 0 to 0.2 s after its onset, and pickphase's picks of it within 4 samples; the first event's start, stations, triggers and picks those of the record without the second, its window ending on the sample before the second's start; the coda alone, one trigger a station | exact; 0.2 s; 4 samples |
 | T11 | one trace and one trigger: the summary line reads "1 trace" and "1 trigger", and so does its count of the triggers in the events; two traces read "2 traces" | exact |
+| T12 | forty stations of unit noise with bursts of their own at random times, about ten trigger starts a second in all, and one event on every station at 60 s (`sta=0.2 lta=5 win=1`): at `coin=6` the chance coincidences are events and no table carries `stalta_coin=`; with `sigmas=5`, `stalta_coin=` on both tables is $\lceil m + 5\sqrt{m}\rceil$ of the run's own trigger count, the line says it, and the event at 60 s is the only one; a larger `coin=` is kept; `sigmas=` of 0, $-1$, nan, inf, and one that raises `coin=` past the traces, refused | exact; one line each |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |
@@ -390,7 +454,8 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | A5 | a station beyond the traces, a table not n1 = 4, a `before=` under three samples | one line each |
 | A6 | a record with `epoch1`: the picks and `eventsout=` carry it as `record_epoch1`, and each pick's absolute time, `record_epoch1` plus its event's start plus its time, is its onset's; a record without it, no key | within 2 samples |
 | A7 | the record and `trig=` against each other: axis 1 not in seconds refused by both tools, the unit named; `stalta` carries the record's `mseed_ids` into both tables as `record_mseed_ids`; `pickphase` takes a `trig=` of the record itself and says nothing more, refuses one whose `record_epoch1` is another instant than the record's `epoch1` or whose station order differs, the values named, takes one instant written with other digits (`.120` and `.12`), and says on stderr when only one of the two carries a key | one line each |
-| A8 | the picks and `eventsout=` carry the record's `mseed_ids` as `record_mseed_ids`, as they are, and a record without it gives neither the key; the chain `stalta`, `pickphase`, `firstmotion` on a record with `mseed_ids` prints each tool's summary alone, no "not checked" line; `firstmotion` refuses either of `pickphase`'s tables made on another station order, with its line | exact; one line each |
+| A8 | the chain of sect. 1 (issue #500): a causal arrival as a geophone records it (a one-sided ground pulse through a 10 Hz geophone), eight traces at each strength of 10, 30, 100, 300 and 1000 times the noise, $d_1$ = 2 ms, on white noise and with noise below 1 Hz ten times the white added; `stalta` on `bandpass flo=20 fhi=100`, `pickphase before=0.3 after=0.15` on `bandpass flo=2`: each strength's median pick, and every pick from 30 on; the controls, the band's picks of the strongest and the weakest picks on the record as recorded under the low noise | within 2 samples, six of eight picked at least; 10 samples early or more; more than 2 samples away |
+| A9 | the picks and `eventsout=` carry the record's `mseed_ids` as `record_mseed_ids`, as they are, and a record without it gives neither the key; the chain `stalta`, `pickphase`, `firstmotion` on a record with `mseed_ids` prints each tool's summary alone, no "not checked" line; `firstmotion` refuses either of `pickphase`'s tables made on another station order, with its line | exact; one line each |
 | E1 | the chain end to end (below) | 60 m, 15 ms |
 
 Measured over 20 seeds of A2's records (8 stations, 160 onsets for
@@ -405,6 +470,19 @@ or one sample after it. The sample after the onset is the first that
 carries the sine, whose value at the onset is zero, so a pick one
 sample late is the first sample of the arrival; `hypoloc`'s origin
 shift takes up a delay common to every pick of an event.
+
+A8 as measured (pick less onset, samples, median and range, eight
+picked at every strength): the chain on white noise, +1 at every
+strength (0 to +1 at 10, +1 to +1 above); with the noise below 1 Hz,
+0 (-3 to +1) at 10 and +1 to +1 from 30 on. The onset sample of the
+arrival is zero, so +1 is its first sample, as in A2. The band's picks,
+-7, -10, -12, -25 and -37 from 10 to 1000; the record as recorded under
+the low noise, -30 (-64 to +7) at 10, -42 (-68 to +1) at 30, and +1
+from 100 on. On the issue's 336 traces (56 at each strength, the same
+band and parameters) the chain gave +1 sample at every strength from
+10 to 1000 on white noise, and kept that median with noise below 1 Hz
+ten and thirty times the white; with noise reaching up to 5 Hz, at ten
+times the white, its weakest picks fell a median 32 samples early.
 
 **E1, end to end.** The eight surface stations and the 3000 m/s cube
 of `hypoloc`'s own tests (41 nodes of 50 m on each axis), three events
@@ -427,11 +505,14 @@ Seismic Imaging Experiment (catalogue events 1632, 2318, 2328, 2484
 and 2743 of Roecker, Denlinger and O'Connell, 2026, doi
 10.5066/P1WQ3UHP), on the vertical of the nodes at 250 samples a
 second that cover each event's window (40 to 57 nodes an event, 236
-in all), `bandpass flo=4 fhi=20`, `stalta sta=0.1 lta=1 on=3 off=1.5
-coin=10 win=3`, `pickphase before=0.3 after=0.2`: 233 of the 236
-nodes were picked in the first event declared, the picks less the
-catalogue's P a median of $-0.008$ s with a median absolute deviation
-of 0.008 s; 72 percent within 0.05 s, 79 percent within 0.1 s, and 73
+in all; the nodes' records are FDSN networks 6F, doi
+10.7914/gqdb-hs97, and 8M, doi 10.7914/fnv9-9r38, which DataCite
+lists as available from 2028-01-21), `bandpass flo=4 fhi=20`,
+`stalta sta=0.1 lta=1 on=3 off=1.5 coin=10 win=3`, `pickphase
+before=0.3 after=0.2`: 233 of the 236 nodes were picked in the first
+event declared, the picks less the catalogue's P a median of
+$-0.008$ s with a median absolute deviation of 0.008 s; 72 percent
+within 0.05 s, 79 percent within 0.1 s, and 73
 percent within the catalogue's own uncertainty of each pick (a median
 of 0.02 to 0.09 s by event). Measured again 2026-12-14 with the rules
 of that day (sect. 3 items 2 and 3, issue #489): three of the five

@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-14 00:10 MST
+Updated 2026-12-15 22:23 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -468,6 +468,57 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   round-trips the bytes; with no text file the writer emits a fresh
   40-card header naming the tool and the cube, and `ntext=0`.
 
+### Sample counts above 65535
+
+Rev 0 and rev 1 state the samples of a trace in 16 bits, the reel
+header's `hns` and each trace header's `ns`, so a writer clips the
+count of a longer trace at 65535; rev 2 adds the 32-bit `xhns`
+(row 30), and gabbro's writer uses it, with `hns` and the `ns` rows
+at 0. The reader takes the samples of each trace from, in order:
+`ns=` when it is given, `xhns` under rev 2, `hns`, and the first
+trace's `ns` row. A count of 65535 may be clipped, so:
+
+- an `ns` row of 65535 agrees with any length above 65535, as one of
+  0 does, since 16 bits cannot say more;
+- `ns=` (the converter's parameter) gives the length a file cannot
+  state. A stated count of 65535 or 0 agrees with it; any other count
+  that differs is the file's own statement, and the read is refused,
+  naming both. With `ns=` the file must be whole records of that
+  length, or it is refused;
+- a count of 65535 that does not lay the file out in whole records is
+  refused with a line that says the count is the most 16 bits hold,
+  that rev 0 and rev 1 writers clip a longer trace's count there, and
+  to give `ns=`;
+- in a file read as 65535 with no `ns=`, every `ns` row must say the
+  same, all 65535 or all 0: a file of longer traces whose size happens
+  to be whole records of 65535 puts sample bytes where the reader
+  looks for the next header, and they can read 0, which on its own
+  would be admitted.
+
+The length is never guessed from the size: the size of an hour of
+336 traces of 1,800,000 samples is also whole records of 147 other
+pairs of trace count and length above 65535, three of them whole
+seconds at 2 ms. It is the record's length over its interval, from
+the survey's notes or the original field files (a SEG-D file states
+it in its own headers). An `ns=` that is wrong but still divides the
+file into whole records (two traces read as one, say) cannot be
+told from the file and reads wrong, so it is the user's to get
+right.
+
+A file read with `ns=` and written back is rev 2: `xhns` holds the
+length and `hns` and the `ns` rows are 0, the way the writer states a
+count that does not fit 16 bits, so it reads back with nothing given;
+the 65535 of the original is not kept, so that round trip is not
+byte-identical.
+
+(Added 2026-12-15 22:23 MST, issue #502: a file of traces longer than 65535 samples,
+its counts clipped, was refused as "truncated, or its traces vary in
+length", with no way to give the length; a rev 2 file stating the
+length in `xhns` was refused for the 65535 its traces still carried;
+and one whose size happened to be whole records of 65535 could be
+read wrong with no word, when the bytes taken for a header's count
+read 0.)
+
 ### Refusals
 
 Before any output exists, the reader refuses, by name:
@@ -482,7 +533,11 @@ Before any output exists, the reader refuses, by name:
   not yet implemented, stated as such rather than skipped (under
   rev 0 and rev 1 those bytes are vendor content, carried, and
   refuse nothing);
-- a truncated file: a last trace shorter than its header promises.
+- a truncated file: a last trace shorter than its header promises;
+- a count of 65535 that does not lay the file out in whole records,
+  an `ns=` that does not, an `ns=` against a stated count other than
+  65535 or 0, and, in a file read as 65535, `ns` rows that do not all
+  say the same (sample counts above 65535, above).
 
 The writer refuses value overflow on narrow formats (the table
 above), NaN and infinity under code 1, a header table whose trace

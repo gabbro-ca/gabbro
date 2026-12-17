@@ -476,7 +476,25 @@ static const char desc_cat[] =
     "so. The output is the standard output or -o; positionals are\n"
     "all inputs, and a file -i (input=) names is read first, before\n"
     "them. Each input streams block by block; nothing is held\n"
-    "whole.\n";
+    "whole.\n"
+    "\n"
+    "Joined along an axis that carries an absolute time, epoch<i> of\n"
+    "the RSF spec, each input must start where the one before ends, to\n"
+    "half a sample: the output keeps the first's epoch and o, so an\n"
+    "input that starts elsewhere would put every sample from it on at\n"
+    "the wrong time, and the join is refused before the output exists,\n"
+    "naming both times. An input without the epoch, or with one not of\n"
+    "the form, is said in one line and not checked. The keys that name\n"
+    "what the traces are must be the same in every input that binds\n"
+    "them: mseed_ids, which names the traces of axis 2, on a join along\n"
+    "any other axis, and a table's record_mseed_ids and record_epoch1\n"
+    "on any join; a difference is refused, naming the first trace where\n"
+    "the names differ, and a key one input lacks is said in one line. A\n"
+    "record that lacks a station another has joins once a trace of\n"
+    "zeros stands in its place: window the short record either side of\n"
+    "that place (n2= and f2=), make the zero trace with math (n1=, d1=,\n"
+    "o1= and result=0), cat the three along axis 2, and give the result\n"
+    "the epoch1 and mseed_ids of the full record with put.\n";
 static const char *const usage_cat[] = {
     "" GB_CLI_PREFIX "cat [axis=...] a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "cat axis=2 - b.rsf > out.rsf",
@@ -537,14 +555,14 @@ static const gb_example examples_clip[] = {
 
 static const gb_param params_convert[] = {
     { "from",    "enum",   NULL,
-      "the input format: rsf, segy, su, zarr, or mseed (miniSEED, "
-      "read only, into rsf)", "rsf,segy,su,zarr,mseed", NULL },
+      "the input format: rsf, segy, su, zarr, mseed (miniSEED, read "
+      "only, into rsf), or segd (SEG-D, read only, into rsf)", "rsf,segy,su,zarr,mseed,segd", NULL },
     { "to",      "enum",   NULL,
       "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "hdr",     "string", NULL,
-      "the trace header table: written when reading segy or su (or "
-      "none to drop the headers, stated), read when writing either, "
-      "as its row among the inputs says", NULL, NULL },
+      "the trace header table: written when reading segy, su or "
+      "segd (or none to drop the headers, stated), read when "
+      "writing segy or su, as its row among the inputs says", NULL, NULL },
     { "text",    "string", NULL,
       "the 3,200-byte textual header as ascii text: written when "
       "reading segy (a dump), read when writing it, as its row "
@@ -567,6 +585,12 @@ static const gb_param params_convert[] = {
     { "d1",      "float",  NULL,
       "reading segy: the sample interval in seconds, for a file "
       "that states none", NULL, NULL },
+    { "ns",      "int",    NULL,
+      "reading segy: the samples of each trace, for a file whose "
+      "16-bit counts are clipped at 65535 (rev 0 and rev 1 writers "
+      "clip a longer trace's count there); a stated count other "
+      "than 65535 or 0 that differs is refused. the SEG-Y header "
+      "convention's Sample counts above 65535 says how to find it", NULL, NULL },
     { "chunk",   "string", NULL,
       "writing zarr: samples per chunk, a comma list in RSF axis "
       "order; unset means automatic chunking, chosen by size alone. "
@@ -581,6 +605,11 @@ static const gb_param params_convert[] = {
       "(nan too), so a channel with gaps comes out as one regular "
       "trace, each gap listed in the mseed_gaps key; unset, a gap "
       "is refused. an overlap is refused either way", NULL, NULL },
+    { "chanset", "string", NULL,
+      "reading segd: the channel sets to convert, a comma list of "
+      "their numbers; unset, every one. traces share axis 1, so "
+      "channel sets that differ in sample count, interval or first "
+      "sample are converted apart", NULL, NULL },
 };
 static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
@@ -599,7 +628,10 @@ static const char desc_convert[] =
     "Reading SEG-Y produces the data cube (samples on axis 1, traces\n"
     "in file order on axis 2) and demands hdr=, a destination for the\n"
     "92-row trace header table, or hdr=none to state the headers are\n"
-    "dropped. Named binary reel fields ride the cube as segy_ keys, so\n"
+    "dropped. A trace of more than 65535 samples is stated by rev 2.0's\n"
+    "32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its\n"
+    "writer clips at 65535, and ns= gives the length such a file cannot\n"
+    "state. Named binary reel fields ride the cube as segy_ keys, so\n"
     "nothing is lost by default; the textual headers are prose,\n"
     "dropped unless text= or xtext= names a dump file. Writing SEG-Y\n"
     "takes the cube, the table (hdr=, or a minimal one is built), and\n"
@@ -631,11 +663,21 @@ static const char desc_convert[] =
     "each gap filled (first sample+count@channel) and mseed_fill the\n"
     "value, and an overlap is still refused. Integers stay integers\n"
     "when the value is a whole number they hold. The rules are in the\n"
-    "miniSEED spec, docs/specs/mseed-v1.md.\n";
+    "miniSEED spec, docs/specs/mseed-v1.md.\n"
+    "\n"
+    "Reading SEG-D (revisions 1, 2.0 and 2.1; one demultiplexed record\n"
+    "of format 8058, 8038 or 8036) writes a trace per channel on axis 2\n"
+    "and time on axis 1: epoch1 the record's time zero from general\n"
+    "header 1, o1 the first timing word, and the samples as on tape.\n"
+    "hdr= is demanded as for SEG-Y: a 17-row table of the trace\n"
+    "headers, the receiver line and point among them. chanset= picks\n"
+    "the channel sets when they differ in length or interval. The\n"
+    "rules and refusals are in docs/specs/segd-v1.md.\n";
 static const char *const usage_convert[] = {
     "" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=mseed to=rsf day.mseed day.rsf",
+    "" GB_CLI_PREFIX "convert from=segd to=rsf rec.sgd rec.rsf hdr=hdr.rsf",
 };
 static const gb_input inputs_convert[] = {
     { "line.sgy", "one", "any",
@@ -673,6 +715,9 @@ static const char *const refs_convert[] = {
     "Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.",
     "FDSN, 2012, SEED Reference Manual, version 2.4: International Federation of Digital Seismograph Networks, https://www.fdsn.org/pdf/SEEDManual_V2.4.pdf.",
     "FDSN, 2023, miniSEED 3 specification, rev. 2023-01-18: International Federation of Digital Seismograph Networks, https://docs.fdsn.org/projects/miniseed3/.",
+    "SEG, 1994, Digital field tape format standards: SEG-D, revision 1, by the SEG Subcommittee on Field Tape Standards: Geophysics, 59, 668-684, doi:10.1190/1.1443626.",
+    "SEG, 1996, SEG-D, Rev 2.0 (minor revisions 2001 and 2004), by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
+    "SEG, 2006, SEG-D, Rev 2.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
 };
 
 static const gb_param params_convolve[] = {
@@ -719,39 +764,51 @@ static const char *const refs_convolve[] = {
 
 static const gb_param params_correlate[] = {
     { "maxlag", "int", "the longer length less one",
-      "largest lag in samples; the lag axis holds 2 maxlag + 1 of "
-      "them", NULL, NULL },
+      "largest lag in samples; the lag axis holds maxlag - minlag + "
+      "1 of them, 2 maxlag + 1 with minlag= unsaid; not negative "
+      "unless minlag= is given", NULL, NULL },
+    { "minlag", "int", "-maxlag",
+      "smallest lag in samples, at most maxlag= and not past any "
+      "overlap: minlag=0 maxlag=2m keeps the lags 0 to 2m, as a "
+      "window of the second input searched along a longer first one "
+      "needs", NULL, NULL },
 };
 static const char desc_correlate[] =
     "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\n"
     "the second input is either one trace, correlated against every\n"
-    "trace of the first, or the first's shape exactly, correlated\n"
-    "pairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's\n"
-    "interval, centred so that o1 = oa - ob - maxlag d: the axis\n"
-    "carries the true time lag, origins included, and the\n"
-    "autocorrelation of a file with itself peaks at lag zero. maxlag=\n"
-    "is in samples and is the longer length less one unless said,\n"
-    "every lag at which the two lengths overlap; one past any overlap\n"
-    "is refused. The intervals must match exactly. Both inputs are\n"
+    "trace of the first, or as many traces as the first with every axis\n"
+    "but axis 1 the same, correlated pairwise; the two lengths along\n"
+    "axis 1 may differ. Axis 1 becomes lag, from minlag= to maxlag=,\n"
+    "maxlag - minlag + 1 samples at the data's interval, so that o1 =\n"
+    "oa - ob + minlag d: the axis carries the true time lag, origins\n"
+    "included, and the autocorrelation of a file with itself peaks at\n"
+    "lag zero. maxlag= is in samples and is the longer length less one\n"
+    "unless said, every lag at which the two lengths overlap, and\n"
+    "minlag= is -maxlag unless said, so the lags are centred; one past\n"
+    "any overlap is refused, and so is a minlag= above maxlag=. The intervals must match exactly. Both inputs are\n"
     "held whole in memory, and the output beside them. Float or double\n"
     "data; run dd first for anything else. The sums are double either\n"
     "way; two float inputs give a float output, and a double input, or\n"
     "one of each, gives a double output (native_double), the float one\n"
     "widened exactly.\n";
 static const char *const usage_correlate[] = {
-    "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
+    "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] [minlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
 };
 static const gb_input inputs_correlate[] = {
     { "a.rsf", "one", "float or double",
       "the traces along axis 1; - names stdin" },
     { "b.rsf", "one", "float or double",
-      "one trace, or the first input's shape exactly; its d1 must match" },
+      "one trace, or as many traces as the first with every axis but axis 1 the same; its d1 must match" },
 };
 static const gb_example examples_correlate[] = {
     { "Two deltas one sample apart correlate to a spike at lag one",
       "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=5 d1=1 k1=2 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=2 |\n" GB_CLI_PREFIX "disfil",
       "0:             0            0            0            1            0", 0,
+      NULL, NULL },
+    { "A short window searched along a longer trace at lags 0 to 4 only: the delta two samples in gives its peak at lag 2",
+      "" GB_CLI_PREFIX "spike n1=7 d1=1 k1=3 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 d1=1 k1=1 |\n" GB_CLI_PREFIX "correlate a.rsf - minlag=0 maxlag=4 |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            0            0", 0,
       NULL, NULL },
     { "A lag past any overlap is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf\n" GB_CLI_PREFIX "spike n1=3 d1=1 |\n" GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
@@ -2975,13 +3032,33 @@ static const char *const refs_gain[] = {
 };
 
 static const gb_param params_graph[] = {
-    { "out",    "string", NULL,
+    { "out",      "string", NULL,
       "the picture file; the extension picks the format (.png, "
       ".pdf, .svg)", NULL, "out" },
-    { "title",  "string", NULL,  "a title over the axes", NULL, NULL },
-    { "width",  "float",  "6",   "figure width in inches", NULL, NULL },
-    { "height", "float",  "6",   "figure height in inches", NULL, NULL },
-    { "dpi",    "int",    "150", "raster resolution for .png", NULL, NULL },
+    { "title",    "string", NULL,       "a title over the axes", NULL, NULL },
+    { "width",    "float",  "6",        "figure width in inches", NULL, NULL },
+    { "height",   "float",  "6",
+      "figure height in inches", NULL, NULL },
+    { "dpi",      "int",    "150",
+      "raster resolution for .png", NULL, NULL },
+    { "points",   "string", NULL,
+      "a table of points: with no column names, x, y and a value to "
+      "colour by (or x and y alone); with names (a _columns key), x "
+      "and y from stations= by its station column, or from its own "
+      "x and y columns, and the value from the column color= names", NULL, "in" },
+    { "stations", "string", NULL,
+      "the station table whose first two columns are x and y "
+      "(ttfield's stations=), for a points= table that names "
+      "stations by index", NULL, "in" },
+    { "color",    "string", NULL,
+      "the column of points= whose values colour the points, with a "
+      "colour scale; for firstmotion's polout=, motion or ratio", NULL, NULL },
+    { "event",    "int",    NULL,
+      "the event whose rows of points= are drawn, for a table with "
+      "an event column that holds several", NULL, NULL },
+    { "cmap",     "string", "coolwarm",
+      "the matplotlib colour map of points=; a value of both signs "
+      "is scaled symmetric about zero", NULL, NULL },
 };
 static const char desc_graph[] =
     "The axis-1 coordinate runs across and the value up, one curve per\n"
@@ -2993,14 +3070,22 @@ static const char desc_graph[] =
     "labels come from the header. Length-1 axes are dropped; a cube\n"
     "with more than two live axes is refused (window it down first).\n"
     "Needs a python3 with numpy and matplotlib on PATH; no tool ever\n"
-    "opens a window.\n";
+    "opens a window. points= draws points at their x and y, coloured by a\n"
+    "value with its scale; with no cube named, the points alone, on equal\n"
+    "axes, and stdin is not read: a map of stations, firstmotion's polout=\n"
+    "coloured by motion, say.\n";
 static const char *const usage_graph[] = {
     "" GB_CLI_PREFIX "graph trace.rsf fig.png",
     "" GB_CLI_PREFIX "graph title=\"amplitude\" out=fig.svg < curves.rsf",
+    "" GB_CLI_PREFIX "graph points=pol.rsf stations=sta.rsf color=motion event=0 out=map.png",
 };
 static const gb_input inputs_graph[] = {
-    { "trace.rsf", "one", "int or float",
-      "the curve or curves to draw; stdin when no file is named" },
+    { "trace.rsf", "one or none", "int or float",
+      "the curve or curves to draw; stdin when no file is named, unless points= is given" },
+    { "points=pts.rsf", "one or none", "float or double",
+      "a table of points: x, y and a value, or a table naming stations by index (firstmotion's polout=)" },
+    { "stations=sta.rsf", "one or none", "float or double",
+      "the station table whose first two columns are x and y, for points= by station" },
 };
 static const gb_example examples_graph[] = {
     { "A wavelet becomes a curve",
@@ -3014,19 +3099,36 @@ static const gb_example examples_graph[] = {
 };
 
 static const gb_param params_grey[] = {
-    { "out",    "string", NULL,
+    { "out",     "string", NULL,
       "the picture file; the extension picks the format (.png, "
       ".pdf, .svg)", NULL, "out" },
-    { "clip",   "float",  "0.99",
+    { "clip",    "float",  "0.99",
       "the amplitude quantile the color scale saturates at, above 0 "
       "and at most 1", NULL, NULL },
-    { "cmap",   "string", "gray_r",
+    { "cmap",    "string", "gray_r",
       "the matplotlib colormap; the default draws positive values "
       "dark", NULL, NULL },
-    { "title",  "string", NULL,     "a title over the axes", NULL, NULL },
-    { "width",  "float",  "6",      "figure width in inches", NULL, NULL },
-    { "height", "float",  "6",      "figure height in inches", NULL, NULL },
-    { "dpi",    "int",    "150",    "raster resolution for .png", NULL, NULL },
+    { "title",   "string", NULL,     "a title over the axes", NULL, NULL },
+    { "width",   "float",  "6",      "figure width in inches", NULL, NULL },
+    { "height",  "float",  "6",      "figure height in inches", NULL, NULL },
+    { "dpi",     "int",    "150",
+      "raster resolution for .png", NULL, NULL },
+    { "picks",   "string", NULL,
+      "a table of picks drawn over the section, a P (phase 0) as a "
+      "red bar across its trace and another phase as a circle: its "
+      "station (or trace) and time columns by name (pickphase's "
+      "picks), or two columns, the trace's index on axis 2 and the "
+      "time on axis 1; a pick off the section is refused, its row "
+      "named", NULL, "in" },
+    { "events",  "string", NULL,
+      "the events of a picks= table whose times are after each "
+      "event's start (an event column): pickphase's eventsout=, its "
+      "start column read", NULL, "in" },
+    { "picks2",  "string", NULL,
+      "a second table of picks, in blue, read as picks= is: the "
+      "times a location predicts beside the picks, say", NULL, "in" },
+    { "events2", "string", NULL,
+      "the events of picks2=, when they are not those of events=", NULL, "in" },
 };
 static const char desc_grey[] =
     "Axis 1 runs down, axis 2 across, and the color scale is clipped\n"
@@ -3041,7 +3143,8 @@ static const char desc_grey[] =
     "file written. Axis labels and units come from the header. Length-1 axes\n"
     "are dropped; a cube with more than two live axes is refused\n"
     "(window it down first). Needs a python3 with numpy and matplotlib\n"
-    "on PATH; no tool ever opens a window.\n";
+    "on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over\n"
+    "the section, the second in another colour.\n";
 static const char *const usage_grey[] = {
     "" GB_CLI_PREFIX "grey stack.rsf fig.png",
     "" GB_CLI_PREFIX "grey clip=0.98 out=fig.png < stack.rsf",
@@ -3049,6 +3152,14 @@ static const char *const usage_grey[] = {
 static const gb_input inputs_grey[] = {
     { "stack.rsf", "one", "int or float",
       "the cube to draw, two live axes; stdin when no file is named" },
+    { "picks=picks.rsf", "one or none", "float or double",
+      "a table of picks to draw over the section: pickphase's picks, or two columns (trace index, time)" },
+    { "events=ev.rsf", "one or none", "float or double",
+      "the events of picks=: pickphase's eventsout=, for its starts" },
+    { "picks2=pred.rsf", "one or none", "float or double",
+      "a second table of picks, drawn in another colour" },
+    { "events2=ev2.rsf", "one or none", "float or double",
+      "the events of picks2=, when not those of events=" },
 };
 static const gb_example examples_grey[] = {
     { "A spike section becomes a png",
@@ -3165,8 +3276,9 @@ static const gb_param params_hypoloc[] = {
     { "hypo",     "string", NULL,
       "the start positions: float or double, a table that does not "
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
-      "column per event, each on the grid of ttp= or above it and "
-      "over a column with ground; must be given", NULL, "in" },
+      "column per event, or one column for every event, said in one "
+      "line; each on the grid of ttp= or above it and over a column "
+      "with ground; must be given", NULL, "in" },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "
@@ -5388,8 +5500,13 @@ static const gb_param params_pickphase[] = {
 static const char desc_pickphase[] =
     "The second step of the classic picker\n"
     "(docs/specs/phase-picking-v1.md): the P onset of each trigger of\n"
-    "stalta's trigout= table, picked on the record the trigger was found\n"
-    "on, or on another band of it. The input is that record, float or\n"
+    "stalta's trigout= table, picked on the record the triggers were found\n"
+    "on. The spec's chain finds them on a band and picks the record\n"
+    "high-passed a decade below its low corner (sect. 1, issue #500): on\n"
+    "bandpass's zero-phase band an arrival is spread ahead of its onset\n"
+    "and the AIC picks early, the more the stronger the arrival, and on\n"
+    "the record as recorded noise below the band can draw the AIC from a\n"
+    "weak onset. The input is that record, float or\n"
     "double, time in seconds on axis 1 (a unit1 other than s is refused,\n"
     "named) and one trace per station on axis 2, nothing beyond. Where\n"
     "both say, trig= is held to the record: a record_epoch1 that names\n"
@@ -5433,7 +5550,7 @@ static const char desc_pickphase[] =
     "and so is a run that writes no event. One trace is held at a time.\n";
 static const char *const usage_pickphase[] = {
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf [method=aic] [before=1] [after=0.5] [unc=0.05] [eventsout=ev.rsf] in.rsf picks.rsf",
-    "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf band.rsf picks.rsf",
+    "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf hp.rsf picks.rsf",
 };
 static const gb_input inputs_pickphase[] = {
     { "in.rsf", "one", "float or double",
@@ -6928,7 +7045,10 @@ static const char *const refs_srclocate[] = {
 static const gb_param params_stack[] = {
     { "axis",  "int",  "2",    "axis to collapse", NULL, NULL },
     { "op",    "enum", "mean",
-      "mean, sum, rms, min, max, prod, or median", "mean,sum,rms,min,max,prod,median", NULL },
+      "mean, sum, rms, min, max, prod, median, or argmax and "
+      "argmin: the coordinate along the axis (o plus the index "
+      "times d) of the largest or least value, the first of equal "
+      "ones", "mean,sum,rms,min,max,prod,median,argmax,argmin", NULL },
     { "count", "enum", "all",
       "which samples mean, rms, and median take: all, or live, the "
       "samples that are not exactly zero, dividing by the fold at "
@@ -6948,7 +7068,9 @@ static const char desc_stack[] =
     "in the input's type, to sort the values of each sample; an even count takes the mean\n"
     "of the middle two, and a nan among them gives nan, as the mean\n"
     "would. min and max give nan too when any sample along the axis is\n"
-    "nan, wherever it falls.\n"
+    "nan, wherever it falls. argmax and argmin give the coordinate along\n"
+    "the axis of the largest or least value, the first of equal ones, and\n"
+    "nan as max and min do.\n"
     "\n"
     "count= says which samples mean, rms, and median take. count=all,\n"
     "the default, takes every sample along the axis. count=live takes\n"
@@ -6962,7 +7084,7 @@ static const char desc_stack[] =
     "streams; the price is that a live trace's exact zero counts as\n"
     "absent, which moves a mean but never a sum. A sample with no live\n"
     "input is written as 0. count=live is refused with sum, min, max,\n"
-    "and prod, which divide by nothing.\n";
+    "prod, argmax and argmin, which divide by nothing.\n";
 static const char *const usage_stack[] = {
     "" GB_CLI_PREFIX "stack [axis=2] [op=mean] [count=all] in.rsf out.rsf",
     "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",
@@ -7003,6 +7125,13 @@ static const gb_param params_stalta[] = {
       "the stations whose triggers must begin within win= for an "
       "event; at least 1 and at most the traces. four picks at "
       "three stations are what hypoloc locates from", NULL, NULL },
+    { "sigmas",   "float",  "off",
+      "raise coin= above chance: to ceil(m + sigmas sqrt(m)) when "
+      "that is larger, m the trigger starts of every trace per "
+      "second they may begin in (after the first lta=) times win=, "
+      "the count chance gives within win= taken as a Poisson count; "
+      "positive and finite; the tables carry the coin= used as "
+      "stalta_coin=", NULL, NULL },
     { "win",      "float",  "2",
       "the coincidence window, in the unit of axis 1: at least the "
       "longest moveout of the first arrival across the array; a "
@@ -7026,7 +7155,9 @@ static const char desc_stalta[] =
     "order of the stations of ttfield's stations= table, so that a\n"
     "trace's index is the station index of the picks hypoloc reads; an\n"
     "axis beyond 2 with more than one index is refused. Run bandpass\n"
-    "first: the trigger sees whatever band it is given. On each trace\n"
+    "first: the trigger sees whatever band it is given. pickphase then\n"
+    "picks the record high-passed below that band, not the band itself\n"
+    "(docs/specs/phase-picking-v1.md sect. 1). On each trace\n"
     "the characteristic function is the square of the samples, and the\n"
     "short-term and long-term averages are recursive (Allen 1978;\n"
     "Withers et al. 1998): each sample moves the short one by its\n"
@@ -7058,6 +7189,8 @@ static const char desc_stalta[] =
     "it declares no second one; one that begins after it does, inside the\n"
     "window too, until an association step tells them apart, and the\n"
     "window before then ends on the sample before the later event begins.\n"
+    "sigmas= raises coin= above what chance gives within win= (see\n"
+    "sigmas= below); the tables then carry the coin= used as stalta_coin=.\n"
     "The output is the events, double whatever the input, n1 = 3 (the\n"
     "start of the window and its end, in the unit of axis 1 on that\n"
     "axis, and the stations in it), n2 = events: a record a day long at\n"
@@ -7080,6 +7213,7 @@ static const char desc_stalta[] =
 static const char *const usage_stalta[] = {
     "" GB_CLI_PREFIX "stalta [sta=0.5] [lta=10] [on=4] [off=1.5] [coin=4] [win=2] [trigout=trig.rsf] [ratioout=ratio.rsf] in.rsf events.rsf",
     "" GB_CLI_PREFIX "stalta sta=0.2 lta=5 coin=6 win=3 trigout=trig.rsf < band.rsf > events.rsf",
+    "" GB_CLI_PREFIX "stalta sta=0.05 lta=10 coin=40 win=1 sigmas=5 trigout=trig.rsf band.rsf events.rsf",
 };
 static const gb_input inputs_stalta[] = {
     { "in.rsf", "one", "float or double",
@@ -7809,20 +7943,36 @@ static const char *const refs_wavelet[] = {
 };
 
 static const gb_param params_wiggle[] = {
-    { "out",    "string", NULL,
+    { "out",     "string", NULL,
       "the picture file; the extension picks the format (.png, "
       ".pdf, .svg)", NULL, "out" },
-    { "clip",   "float",  "0.99",
+    { "clip",    "float",  "0.99",
       "the amplitude quantile the excursion saturates at, above 0 "
       "and at most 1", NULL, NULL },
-    { "xcur",   "float",  "1",
+    { "xcur",    "float",  "1",
       "the excursion of a clipped amplitude, in trace spacings", NULL, NULL },
-    { "skip",   "int",    "1",    "draw every skip-th trace", NULL, NULL },
-    { "fill",   "bool",   "true", "fill the positive lobes", NULL, NULL },
-    { "title",  "string", NULL,   "a title over the axes", NULL, NULL },
-    { "width",  "float",  "6",    "figure width in inches", NULL, NULL },
-    { "height", "float",  "6",    "figure height in inches", NULL, NULL },
-    { "dpi",    "int",    "150",  "raster resolution for .png", NULL, NULL },
+    { "skip",    "int",    "1",    "draw every skip-th trace", NULL, NULL },
+    { "fill",    "bool",   "true", "fill the positive lobes", NULL, NULL },
+    { "title",   "string", NULL,   "a title over the axes", NULL, NULL },
+    { "width",   "float",  "6",    "figure width in inches", NULL, NULL },
+    { "height",  "float",  "6",    "figure height in inches", NULL, NULL },
+    { "dpi",     "int",    "150",  "raster resolution for .png", NULL, NULL },
+    { "picks",   "string", NULL,
+      "a table of picks drawn over the section, a P (phase 0) as a "
+      "red bar across its trace and another phase as a circle: its "
+      "station (or trace) and time columns by name (pickphase's "
+      "picks), or two columns, the trace's index on axis 2 and the "
+      "time on axis 1; a pick off the section is refused, its row "
+      "named", NULL, "in" },
+    { "events",  "string", NULL,
+      "the events of a picks= table whose times are after each "
+      "event's start (an event column): pickphase's eventsout=, its "
+      "start column read", NULL, "in" },
+    { "picks2",  "string", NULL,
+      "a second table of picks, in blue, read as picks= is: the "
+      "times a location predicts beside the picks, say", NULL, "in" },
+    { "events2", "string", NULL,
+      "the events of picks2=, when they are not those of events=", NULL, "in" },
 };
 static const char desc_wiggle[] =
     "Each trace is a curve at its axis-2 coordinate, time running down,\n"
@@ -7835,7 +7985,8 @@ static const char desc_wiggle[] =
     "and are ignored here: they place an rsf binary, and the picture is\n"
     "the one file written. Length-1 axes are dropped; a cube with more than\n"
     "two live axes is refused (window it down first). Needs a python3\n"
-    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+    "with numpy and matplotlib on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over\n"
+    "the section, the second in another colour.\n";
 static const char *const usage_wiggle[] = {
     "" GB_CLI_PREFIX "wiggle gather.rsf fig.png",
     "" GB_CLI_PREFIX "wiggle xcur=2 skip=2 out=fig.pdf < gather.rsf",
@@ -7843,6 +7994,14 @@ static const char *const usage_wiggle[] = {
 static const gb_input inputs_wiggle[] = {
     { "gather.rsf", "one", "int or float",
       "the cube to draw, two live axes; stdin when no file is named" },
+    { "picks=picks.rsf", "one or none", "float or double",
+      "a table of picks to draw over the section: pickphase's picks, or two columns (trace index, time)" },
+    { "events=ev.rsf", "one or none", "float or double",
+      "the events of picks=: pickphase's eventsout=, for its starts" },
+    { "picks2=pred.rsf", "one or none", "float or double",
+      "a second table of picks, drawn in another colour" },
+    { "events2=ev2.rsf", "one or none", "float or double",
+      "the events of picks2=, when not those of events=" },
 };
 static const gb_example examples_wiggle[] = {
     { "A spike gather becomes wiggles",

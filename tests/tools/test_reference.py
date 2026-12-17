@@ -1093,6 +1093,76 @@ def test_cat(build, work):
     check('[control] cat does not compare an axis one input lacks',
           p.returncode == 0 and p.stderr == '', f'exit {p.returncode}: {p.stderr}')
 
+    ## records joined along time (issue #503): the output keeps the
+    ## first's epoch1 and o1, so each input must start where the one
+    ## before ends, and inputs that name their traces must name them
+    ## alike. the tail of a record and the record after it: 3 traces,
+    ## 10 samples of 0.002 s from o1=1.98, then 1000 from 12:00:02.
+    def rec(path, n1, o1, epoch, ids=None, n2=3, fill=1.0):
+        keys = {'epoch1': epoch}
+        if ids:
+            keys['mseed_ids'] = ids
+        with rsf.create(path, axes=[rsf.Axis(n1, 0.002, o1, 'Time', 's'),
+                                    rsf.Axis(n2, 1.0, 0.0, None, None)],
+                        data_format='native_float', keys=keys) as w:
+            w.array[:] = fill
+    ids = 'XX.S1..DPZ,XX.S2..DPZ,XX.S3..DPZ'
+    swap = 'XX.S2..DPZ,XX.S1..DPZ,XX.S3..DPZ'
+    rec(work / 'cat_tail.rsf', 10, 1.98, '2013-03-06T12:00:00.000Z', ids)
+    for name, epoch, rids, n2, want, needle in [
+        ('the record after it, contiguous', '2013-03-06T12:00:02.000Z', ids,
+         3, 0, ''),
+        ('half a sample late, within the rounding', '2013-03-06T12:00:02.001Z',
+         ids, 3, 0, ''),
+        ('3 s late', '2013-03-06T12:00:05.000Z', ids, 3, 1,
+         'input 2 starts 3 s after input 1 ends'),
+        ('0.01 s early', '2013-03-06T12:00:01.990Z', ids, 3, 1,
+         'input 2 starts 0.01 s before input 1 ends'),
+        ('its stations in another order', '2013-03-06T12:00:02.000Z', swap,
+         3, 1, 'names trace 0 XX.S2..DPZ in its mseed_ids and the first '
+         'names it XX.S1..DPZ'),
+        ('without mseed_ids, said', '2013-03-06T12:00:02.000Z', None, 3, 0,
+         'input 2 has no mseed_ids'),
+        ('one station short', '2013-03-06T12:00:02.000Z', None, 2, 1,
+         'a trace one input lacks goes in as a trace of zeros'),
+    ]:
+        rec(work / 'cat_next.rsf', 1000, 0.0, epoch, rids, n2=n2, fill=2.0)
+        out = work / 'cat_join.rsf'
+        if out.exists():
+            out.unlink()
+        p = run(build, 'cat', 'axis=1', work / 'cat_tail.rsf',
+                work / 'cat_next.rsf', '-o', out)
+        if want == 0:
+            f = rsf.RsfFile(out) if p.returncode == 0 else None
+            ok = f is not None and f.axes[0].n == 1010 and \
+                f.axes[0].o == 1.98 and \
+                f.header.get('epoch1') == '2013-03-06T12:00:00.000Z' and \
+                needle in p.stderr and (needle or p.stderr == '')
+        else:
+            ok = p.returncode != 0 and len(p.stderr.splitlines()) == 1 \
+                and needle in p.stderr and not out.exists()
+        check(f'cat axis=1 of a tail and {name}: '
+              f'{"joined" if want == 0 else "refused, before the output"}',
+              ok, f'exit {p.returncode}: {p.stderr}')
+    ## a table's rows count from its record_epoch1: tables of two
+    ## records are not one table
+    for name, ep, want in [('[control] of one record', '2013-03-06T12:00:00Z', 0),
+                           ('of two records', '2013-03-06T13:00:00Z', 1)]:
+        for k, e in (('a', '2013-03-06T12:00:00.000Z'), ('b', ep)):
+            with rsf.create(work / f'cat_tab{k}.rsf',
+                            axes=[rsf.Axis(3, 1.0, 0.0, None, None),
+                                  rsf.Axis(2, 1.0, 0.0, None, None)],
+                            data_format='native_float',
+                            keys={'record_epoch1': e}) as w:
+                w.array[:] = 1.0
+        p = run(build, 'cat', 'axis=2', work / 'cat_taba.rsf',
+                work / 'cat_tabb.rsf', '-o', work / 'cat_tab.rsf')
+        check(f'cat axis=2 of tables {name}: '
+              f'{"joined" if want == 0 else "refused"}',
+              (p.returncode == 0) == (want == 0) and
+              (want == 0 or 'record_epoch1=2013-03-06T13:00:00Z' in p.stderr),
+              f'exit {p.returncode}: {p.stderr}')
+
 
 ## ---- transp --------------------------------------------------------
 
@@ -3067,6 +3137,50 @@ def test_stack(build, work):
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------
 
+
+def test_stack_argmax(build, work):
+    '''op=argmax and op=argmin (issue #506): the coordinate along the
+    axis of the largest or least value, the first of equal ones, nan as
+    max and min give it'''
+    rng = np.random.default_rng(20261216)
+    x   = rng.standard_normal((5, 40)).astype('=f4')
+    src = work / 'stk_arg.rsf'
+    write_input(src, x, [rsf.Axis(40, 0.004, 0.2, 'Time', 's'), rsf.Axis(5, 25.0, -50.0, 'Offset', 'm')])
+    for op, fn in (('argmax', np.argmax), ('argmin', np.argmin)):
+        for axis, o, d, npax in ((1, 0.2, 0.004, 1), (2, -50.0, 25.0, 0)):
+            out = work / f'stk_{op}_{axis}.rsf'
+            p   = run(build, 'stack', f'axis={axis}', f'op={op}', 'pack=y', src, out=out)
+            got = read_output(out).ravel() if p.returncode == 0 else None
+            ref = o + fn(x.astype('=f8'), axis=npax) * d
+            check(f'stack op={op} axis={axis} is the coordinate of numpy\'s {op}, o plus the index times d',
+                  got is not None and np.allclose(got, ref, rtol=0, atol=1e-6), p.stderr)
+    ## ties: the first; a nan anywhere along the axis gives nan
+    tie = np.array([[1.0, 3.0, 3.0, 2.0], [np.nan, 5.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0]], dtype='=f4')
+    tsrc = work / 'stk_tie.rsf'
+    write_input(tsrc, tie, [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(3, 1.0, 0.0, None, None)])
+    got = {}
+    for op in ('argmax', 'argmin'):
+        p = run(build, 'stack', 'axis=1', f'op={op}', 'pack=y', tsrc, out=work / f'stk_tie_{op}.rsf')
+        got[op] = read_output(work / f'stk_tie_{op}.rsf').ravel() if p.returncode == 0 else None
+    check('stack op=argmax and argmin take the first of equal values and give nan where a nan is',
+          got['argmax'] is not None and got['argmin'] is not None
+          and got['argmax'][0] == 1.0 and np.isnan(got['argmax'][1]) and got['argmax'][2] == 0.0
+          and got['argmin'][0] == 0.0 and np.isnan(got['argmin'][1]) and got['argmin'][2] == 0.0,
+          f'{got}')
+    ## a double input gives a double output, the same coordinates
+    dsrc = work / 'stk_arg_d.rsf'
+    write_double(dsrc, x.astype('=f8'), [rsf.Axis(40, 0.004, 0.2, 'Time', 's'),
+                                        rsf.Axis(5, 25.0, -50.0, 'Offset', 'm')])
+    p = run(build, 'stack', 'axis=1', 'op=argmax', 'pack=y', dsrc, out=work / 'stk_arg_dout.rsf')
+    check('stack op=argmax on double writes native_double, the float run\'s coordinates',
+          p.returncode == 0 and out_format(work / 'stk_arg_dout.rsf') == 'native_double'
+          and np.allclose(read_output(work / 'stk_arg_dout.rsf').ravel(),
+                          read_output(work / 'stk_argmax_1.rsf').ravel(), rtol=0, atol=1e-6), p.stderr)
+    p = run(build, 'stack', 'axis=1', 'op=argmax', 'count=live', 'pack=y', src, out=work / 'stk_arg_x.rsf')
+    check('stack refuses count=live with op=argmax, in one line', p.returncode == 1
+          and p.stderr == 'stack: count=live changes mean, rms, and median only; op=argmax takes every sample\n',
+          p.stderr)
+
 def test_structure2(build, work):
     rng = np.random.default_rng(20260907)
     arr = rng.standard_normal((4, 6)).astype('=f4')
@@ -4606,6 +4720,140 @@ def test_correlate(build, work):
               np.allclose(got, ref, rtol=tol, atol=tol),
               f'max diff {np.max(np.abs(got - ref))}'
               if got.shape == ref.shape else f'shape {got.shape}')
+
+
+## ---- correlate, one-sided lags and pairs of unequal lengths (#506) ----
+## minlag= against numpy.correlate, pairs of unequal lengths against
+## padded ones, and the likeness of the Lalor check (#499) by gabbro's
+## tools against the numpy measure it replaces.
+
+def test_correlate_lags(build, work):
+    rng  = np.random.default_rng(20261215)
+    n, m = 100, 15
+    d1   = 0.002
+    wb   = rng.standard_normal((6, n + 2 * m)).astype('=f4')
+    ra   = rng.standard_normal((6, n)).astype('=f4')
+    asrc, bsrc = work / 'corl_a.rsf', work / 'corl_b.rsf'
+    write_input(asrc, wb, [rsf.Axis(n + 2 * m, d1, 1.0, 'Time', 's'), rsf.Axis(6, 1.0, 0.0, None, None)])
+    write_input(bsrc, ra, [rsf.Axis(n, d1, 1.03, 'Time', 's'), rsf.Axis(6, 1.0, 0.0, None, None)])
+
+    def corr(a, b, lo, hi):
+        full = np.correlate(a.astype('=f8'), b.astype('=f8'), 'full')
+        return np.array([full[l + b.size - 1] if 0 <= l + b.size - 1 < full.size else 0.0
+                         for l in range(lo, hi + 1)])
+
+    ## the lags 0 to 2m of pairs of unequal lengths, and o1 = oa - ob
+    out = work / 'corl_out.rsf'
+    p   = run(build, 'correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', asrc, bsrc, out=out)
+    got = read_output(out) if p.returncode == 0 else None
+    ref = np.stack([corr(a, b, 0, 2 * m) for a, b in zip(wb, ra)])
+    check('correlate minlag=0 maxlag=2m pairs traces of unequal lengths, the lags 0 to 2m as numpy.correlate',
+          got is not None and got.shape == ref.shape and np.allclose(got, ref, rtol=1e-5, atol=1e-5)
+          and np.isclose(rsf.RsfFile(out).axes[0].o, 1.0 - 1.03), p.stderr)
+
+    ## unequal lengths give what the short one padded with zeros gives,
+    ## to the byte
+    pad = np.zeros_like(wb)
+    pad[:, :n] = ra
+    psrc = work / 'corl_pad.rsf'
+    write_input(psrc, pad, [rsf.Axis(n + 2 * m, d1, 1.03, 'Time', 's'), rsf.Axis(6, 1.0, 0.0, None, None)])
+    q = run(build, 'correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', asrc, psrc, out=work / 'corl_pq.rsf')
+    check('correlate pairs of unequal lengths give the padded pairs\' output, to the byte',
+          p.returncode == 0 and q.returncode == 0
+          and read_output(out).tobytes() == read_output(work / 'corl_pq.rsf').tobytes(), q.stderr)
+
+    ## without minlag= the lags are centred, as before: the bytes of
+    ## minlag=-maxlag, o1 included
+    for args, name in ((['maxlag=7'], 'unsaid'), (['maxlag=7', 'minlag=-7'], 'said')):
+        run(build, 'correlate', *args, 'pack=y', asrc, bsrc, out=work / f'corl_{name}.rsf')
+    check('correlate without minlag= is minlag=-maxlag to the byte, o1 included',
+          read_output(work / 'corl_unsaid.rsf').tobytes() == read_output(work / 'corl_said.rsf').tobytes()
+          and rsf.RsfFile(work / 'corl_unsaid.rsf').axes[0].o == rsf.RsfFile(work / 'corl_said.rsf').axes[0].o, '')
+
+    ## the edges: one lag; negative lags alone; the refusals
+    p = run(build, 'correlate', 'minlag=4', 'maxlag=4', 'pack=y', asrc, bsrc, out=out)
+    got = read_output(out) if p.returncode == 0 else None
+    check('correlate minlag= equal to maxlag= gives the one lag',
+          got is not None and got.shape == (6, 1)
+          and np.allclose(got[:, 0], [corr(a, b, 4, 4)[0] for a, b in zip(wb, ra)], rtol=1e-5, atol=1e-5),
+          p.stderr)
+    p = run(build, 'correlate', 'minlag=-9', 'maxlag=-3', 'pack=y', asrc, bsrc, out=out)
+    got = read_output(out) if p.returncode == 0 else None
+    check('correlate takes a negative maxlag= when minlag= is said',
+          got is not None and np.allclose(got, np.stack([corr(a, b, -9, -3) for a, b in zip(wb, ra)]),
+                                          rtol=1e-5, atol=1e-5), p.stderr)
+    longer = n + 2 * m - 1
+    for args, want in ((['minlag=5', 'maxlag=4'], 'correlate: minlag=5 is above maxlag=4'),
+                       ([f'minlag={-longer - 1}'], f'correlate: minlag={-longer - 1} is past any overlap'),
+                       (['maxlag=-1'], 'correlate: maxlag=-1 must not be negative')):
+        p = run(build, 'correlate', *args, 'pack=y', asrc, bsrc, out=out)
+        check(f'correlate refuses {" ".join(args)} in one line', p.returncode == 1 and p.stderr.startswith(want)
+              and p.stderr.count('\n') == 1, p.stderr)
+    tsrc = work / 'corl_t.rsf'
+    write_input(tsrc, ra[:5], [rsf.Axis(n, d1, 1.03, 'Time', 's'), rsf.Axis(5, 1.0, 0.0, None, None)])
+    p = run(build, 'correlate', 'pack=y', asrc, tsrc, out=out)
+    check('correlate refuses a second input of other traces, naming the axis',
+          p.returncode == 1 and 'its axis 2 has 5 samples where the first\'s has 6' in p.stderr, p.stderr)
+
+    ## the likeness (the Lalor check, likeness.compare): event a's window
+    ## of n at unit energy, event b's of n + 2m at unit energy over the
+    ## same n samples at each lag, their dot product, the mean over the
+    ## stations, its largest value and lag; b is a's arrival 11 samples
+    ## later on two thirds of the stations, with noise of its own
+    ns  = 30
+    wav = rng.standard_normal((ns, n))
+    eb  = rng.standard_normal((ns, n + 2 * m)) * 0.5
+    for s in range(2 * ns // 3):
+        eb[s, m + 11:m + 11 + n - 11] += wav[s, :n - 11]
+    tpl = wav.astype('=f4')
+    evb = eb.astype('=f4')
+    ## numpy, as likeness.compare does it
+    ra64 = tpl.astype('=f8') / np.linalg.norm(tpl.astype('=f8'), axis=1, keepdims=True)
+    best = (-2.0, 0)
+    for lag in range(-m, m + 1):
+        rb = evb[:, m + lag:m + lag + n].astype('=f8')
+        rb = rb / np.linalg.norm(rb, axis=1, keepdims=True)
+        c  = float(np.mean(np.sum(ra64 * rb, axis=1)))
+        if c > best[0]:
+            best = (c, lag)
+    ## gabbro: the dot products and b's energy at each lag by correlate
+    ## (minlag=0 maxlag=2m, the short one paired as it is), a's energy by
+    ## stack, the mean over the stations and the best lag by stack
+    ax2 = rsf.Axis(ns, 1.0, 0.0, None, None)
+    ta, tb = work / 'lk_a.rsf', work / 'lk_b.rsf'
+    write_input(ta, tpl, [rsf.Axis(n, d1, 0.0, 'Time', 's'), ax2])
+    write_input(tb, evb, [rsf.Axis(n + 2 * m, d1, -m * d1, 'Time', 's'), ax2])
+    w = lambda name: work / f'lk_{name}.rsf'
+    steps = [
+        ('math', 'result=input*input', 'pack=y', ta, w('a2')),
+        ('math', 'result=input*input', 'pack=y', tb, w('b2')),
+        ('math', 'result=input*0+1', 'pack=y', ta, w('one')),
+        ('math', 'result=input*0+1', 'pack=y', tb, w('onel')),
+        ('correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', tb, ta, w('num')),
+        ('correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', w('b2'), w('one'), w('eb')),
+        ('correlate', 'minlag=0', f'maxlag={2 * m}', 'pack=y', w('onel'), w('a2'), w('ea')),
+    ]
+    ok = True
+    for st in steps:
+        p = run(build, st[0], *st[1:-1], out=st[-1])
+        ok = ok and p.returncode == 0
+        if p.returncode != 0:
+            check(f'correlate the likeness chain: {st[0]} runs', False, p.stderr)
+            return
+    num, ebn = read_output(w('num')), read_output(w('eb'))
+    p = run(build, 'math', f'a={w("ea")}', f'b={w("eb")}', 'result=input/sqrt(a*b)', 'pack=y', w('num'),
+            out=w('cc'))
+    q = run(build, 'stack', 'axis=2', 'op=mean', 'pack=y', w('cc'), out=w('arr'))
+    r1 = run(build, 'stack', 'axis=1', 'op=max', 'pack=y', w('arr'), out=w('best'))
+    r2 = run(build, 'stack', 'axis=1', 'op=argmax', 'pack=y', w('arr'), out=w('lag'))
+    got = (float(read_output(w('best')).ravel()[0]), float(read_output(w('lag')).ravel()[0]))
+    print(f'correlate the likeness: numpy {best[0]:.6f} at lag {best[1]}, gabbro {got[0]:.6f} at '
+          f'{got[1] / d1:+.0f} samples', file=sys.stderr)
+    check('correlate the likeness by correlate minlag=, stack and stack op=argmax is the numpy measure: its '
+          'value to 1e-5 and its lag to the sample',
+          all(x.returncode == 0 for x in (p, q, r1, r2)) and abs(got[0] - best[0]) < 1e-5
+          and round(got[1] / d1) == best[1] and best[1] == 11 and num.shape == ebn.shape,
+          f'{got} {best} {p.stderr}{q.stderr}{r1.stderr}{r2.stderr}')
 
 
 ## ---- histogram -----------------------------------------------------
@@ -13614,6 +13862,26 @@ def test_hypoloc(build, work):
               f'{h[:, [2, 11, 12]]}')
         check('hypoloc L4 the kept start is an index of the three', bool(np.isin(h[:, 10], (0, 1, 2)).all()), f'{h[:, 10]}')
 
+    ## L26: one start serves every event (#505): a hypo= of one column
+    ## locates the three events as three equal columns do, to the byte,
+    ## and says so in one line; two columns for three events are refused
+    ## as before
+    one, three = eq_table(work, 'one', start[:1]), eq_table(work, 'three', np.repeat(start[:1], 3, axis=0))
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={one}', picks,
+            out=work / 'eq_loc1.rsf')
+    q = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={three}', picks,
+            out=work / 'eq_loc3.rsf')
+    check('hypoloc L26 one start serves the three events, the same bytes as three equal columns, said in one line',
+          p.returncode == 0 and q.returncode == 0
+          and read_output(work / 'eq_loc1.rsf').tobytes() == read_output(work / 'eq_loc3.rsf').tobytes()
+          and 'hypo= holds one start, taken for each of the 3 events the picks name' in p.stderr
+          and 'hypo= holds one start' not in q.stderr, p.stderr + q.stderr)
+    two = eq_table(work, 'two', start[:2])
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={two}', picks,
+            out=work / 'eq_x.rsf')
+    check('hypoloc L26 two starts for three events are refused as before',
+          p.returncode != 0 and 'the picks name event 2, beyond the 2 of hypo=' in p.stderr, p.stderr)
+
     ## L6: refusals
     p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
     check('hypoloc L6 refuses S picks without tts= or vpvs=',
@@ -19196,6 +19464,29 @@ def pk_axes(n1, d1, n2, o1=0.0):
     return [rsf.Axis(n1, d1, o1, 'Time', 's'), rsf.Axis(n2, 1.0, 0.0, 'Station', None)]
 
 
+def pk_geophone_pulse(d1, n=125, tau=0.004, f0=10.0, damp=0.7):
+    '''a causal arrival as a geophone records it (issue #500): a one-sided
+    ground pulse peaking at tau, through s^2 / (s^2 + 2 damp w0 s + w0^2)
+    made discrete by the bilinear map at 2/d1; sample 0 is the onset,
+    whose value is zero, and the largest magnitude is 1'''
+    t  = np.arange(n) * d1
+    v  = -(t / tau) * np.exp(1.0 - t / tau)
+    w0 = 2 * np.pi * f0
+    k  = 2.0 / d1
+    a0 = k * k + 2 * damp * w0 * k + w0 * w0
+    a1 = (2 * w0 * w0 - 2 * k * k) / a0
+    a2 = (k * k - 2 * damp * w0 * k + w0 * w0) / a0
+    b  = np.array([1.0, -2.0, 1.0]) * k * k / a0
+    y  = np.zeros(n)
+    for i in range(n):
+        y[i] = b[0] * v[i]
+        if i >= 1:
+            y[i] += b[1] * v[i - 1] - a1 * y[i - 1]
+        if i >= 2:
+            y[i] += b[2] * v[i - 2] - a2 * y[i - 2]
+    return y / np.abs(y).max()
+
+
 def pk_ratio_ref(x, ns, nl):
     '''the recursive averages of sect. 3 items 1 and 2, a plain loop in
     float64: both start from the mean square of the first nl samples,
@@ -19521,6 +19812,78 @@ def test_stalta(build, work):
           p.returncode == 0 and p.stderr.startswith('stalta: 2 traces, '), p.stderr)
 
 
+def test_stalta_sigmas(build, work):
+    '''T12 (issue #509): sigmas= raises coin= above what chance gives
+    within win=, by sect. 3 item 3 of the picker spec'''
+    rng  = np.random.default_rng(20261215)
+    d1   = 0.01
+    n1   = 12000
+    ns   = 40
+    nl   = 500                                          # [samples] lta=5
+    base = ['sta=0.2', 'lta=5', 'on=4', 'off=1.5', 'win=1', 'pack=y']
+    u    = d1 * np.arange(50)
+    burst = 20.0 * np.sin(2 * np.pi * 8.0 * u) * np.exp(-u / 0.1)
+    ## each station: unit noise, bursts of its own at random times, a
+    ## quarter a second on average (so about ten trigger starts a second
+    ## over the forty), and one event on every station from 60 s
+    rec = rng.standard_normal((ns, n1))
+    for s in range(ns):
+        for t in rng.uniform(6.0, 118.0, rng.poisson(28)):
+            j = int(t / d1)
+            rec[s, j:j + 50] += burst
+        j = 6000 + s
+        rec[s, j:j + 50] += burst
+    src  = work / 'pk_t12.rsf'
+    write_input(src, rec.astype('=f4'), pk_axes(n1, d1, ns))
+    ev, tr = work / 'pk_t12_ev.rsf', work / 'pk_t12_trig.rsf'
+
+    ## the control: at coin=6 the bursts' chance coincidences are events
+    p0 = run(build, 'stalta', *base, 'coin=6', f'trigout={tr}', src, out=ev)
+    n0 = read_output(ev).reshape(-1, 3).shape[0] if p0.returncode == 0 else 0
+    check('stalta T12 [control] at coin=6 the chance coincidences of the bursts are events, and no table '
+          'carries stalta_coin=', p0.returncode == 0 and n0 > 5
+          and 'stalta_coin' not in rsf.RsfFile(ev).header and 'stalta_coin' not in rsf.RsfFile(tr).header,
+          f'{n0} {p0.stderr}')
+    ntrig = int(re.search(r'(\d+) triggers', p0.stderr).group(1)) if p0.returncode == 0 else 0
+    m     = ntrig / ((n1 - nl) * d1) * 1.0
+    want  = max(6, int(np.ceil(m + 5.0 * np.sqrt(m) - 1e-9)))
+
+    ## sigmas=5: coin= is ceil(m + 5 sqrt(m)), the event at 60 s alone
+    p = run(build, 'stalta', *base, 'coin=6', 'sigmas=5', f'trigout={tr}', src, out=ev)
+    got = read_output(ev).reshape(-1, 3) if p.returncode == 0 else np.zeros((0, 3))
+    check('stalta T12 sigmas=5 raises coin= to ceil(m + 5 sqrt(m)), m the trigger starts per second after lta= '
+          'times win=, written as stalta_coin= on both tables and said in a line',
+          p.returncode == 0 and want > 6 and int(rsf.RsfFile(ev).header['stalta_coin']) == want
+          and int(rsf.RsfFile(tr).header['stalta_coin']) == want
+          and f'stalta: coin={want} of coin=6 and sigmas=5: {ntrig} trigger starts give ' in p.stderr,
+          f'{want} {m} {p.stderr}')
+    ## its window starts at its first trigger, which may be a burst up to
+    ## win= before the onsets (sect. 3 item 3)
+    check('stalta T12 sigmas=5 leaves the event on every station at 60 s alone',
+          got.shape[0] == 1 and 59.0 - 1e-9 <= got[0, 0] <= 60.1 and got[0, 1] > 60.4 and got[0, 2] >= 35,
+          f'{got}')
+    print(f'stalta T12: {ntrig} trigger starts, m = {m:.2f} within win=1, coin= {want}; {n0} events at coin=6, '
+          f'{got.shape[0]} with sigmas=5', file=sys.stderr)
+
+    ## a coin= above the chance count is kept, and written
+    p = run(build, 'stalta', *base, f'coin={want + 5}', 'sigmas=5', src, out=ev)
+    check('stalta T12 a coin= above ceil(m + sigmas sqrt(m)) is the one used',
+          p.returncode == 0 and int(rsf.RsfFile(ev).header['stalta_coin']) == want + 5, p.stderr)
+
+    ## the refusals, one line each
+    for bad in ('sigmas=0', 'sigmas=-1', 'sigmas=nan', 'sigmas=inf'):
+        p = run(build, 'stalta', *base, 'coin=6', bad, src, out=ev)
+        check(f'stalta T12 refuses {bad} in one line, naming the spec\'s section',
+              p.returncode == 1 and p.stderr.count('\n') == 1
+              and p.stderr.startswith(f'stalta: {bad} must be positive and finite') and 'sect. 3 item 3' in p.stderr,
+              p.stderr)
+    p = run(build, 'stalta', *base, 'coin=6', 'sigmas=100', src, out=ev)
+    check('stalta T12 refuses a sigmas= that raises coin= past the traces, in one line',
+          p.returncode == 1 and p.stderr.count('\n') == 1
+          and p.stderr.startswith('stalta: sigmas=100 raises coin= to ') and 'more than the 40 traces' in p.stderr,
+          p.stderr)
+
+
 def test_pickphase(build, work):
     rng = np.random.default_rng(20261214)
     d1, n1 = 0.01, 6000
@@ -19709,48 +20072,121 @@ def test_pickphase(build, work):
     check('pickphase A7 one instant written with other digits, .120 and .12, is taken',
           p.returncode == 0 and q.returncode == 0 and q.stderr.count('\n') == 1, p.stderr + q.stderr)
 
-    ## A8 (issue #403): the picks and eventsout= carry the record's
+    ## A8 (issue #500, ruled 2026-12-16): the chain of sect. 1, stalta on
+    ## the band and pickphase on the record high-passed a decade below
+    ## it. a causal arrival as a geophone records it, eight traces at each
+    ## strength from 10 to 1000 times the noise, on white noise and with
+    ## noise below 1 Hz ten times the white added: the median of each
+    ## strength's picks within two samples of the onset, and every pick
+    ## from 30 on. the controls: on the band the picks of the strongest
+    ## fall early, and on the record as recorded the low noise draws the
+    ## weakest away
+    d8, n8, k8, ng8 = 0.002, 15000, 10000, 8
+    sts8 = (10.0, 30.0, 100.0, 300.0, 1000.0)
+    rng8 = np.random.default_rng(500)
+    w8   = pk_geophone_pulse(d8)
+    kon8 = np.array([k8 + 3 * (i % ng8) for i in range(len(sts8) * ng8)])
+    white8 = rng8.standard_normal((len(kon8), n8))
+    z8 = np.fft.rfft(rng8.standard_normal((len(kon8), n8)), axis=1)
+    z8[:, np.fft.rfftfreq(n8, d8) > 1.0] = 0
+    low8 = np.fft.irfft(z8, n8, axis=1)
+    low8 *= 10.0 / low8.std()
+    off8 = {}
+    for tag, noise in (('white', white8), ('low', white8 + low8)):
+        x8 = noise.copy()
+        for i, k in enumerate(kon8):
+            x8[i, k:k + w8.size] += sts8[i // ng8] * w8
+        src8 = work / f'pk_a8_{tag}.rsf'
+        write_input(src8, x8.astype('=f4'), pk_axes(n8, d8, len(kon8)))
+        band8, hp8, trig8 = (work / f'pk_a8_{tag}_{n}.rsf' for n in ('band', 'hp', 'trig'))
+        p = run(build, 'bandpass', 'flo=20', 'fhi=100', 'pad=y', src8, out=band8)
+        q = run(build, 'bandpass', 'flo=2', 'pad=y', src8, out=hp8)
+        r = run(build, 'stalta', 'sta=0.05', 'lta=10', 'on=4', 'off=1.5', 'coin=10', 'win=1',
+                f'trigout={trig8}', band8, out=work / f'pk_a8_{tag}_events.rsf')
+        check(f'pickphase A8 {tag} the band, the high-pass and stalta run',
+              p.returncode == 0 and q.returncode == 0 and r.returncode == 0, p.stderr + q.stderr + r.stderr)
+        if p.returncode or q.returncode or r.returncode:
+            continue
+        for rec8, what in ((hp8, 'hp'), (band8, 'band'), (src8, 'raw')):
+            pk8, ev8 = work / f'pk_a8_{tag}_{what}_pk.rsf', work / f'pk_a8_{tag}_{what}_ev.rsf'
+            s = run(build, 'pickphase', f'trig={trig8}', 'before=0.3', 'after=0.15', f'eventsout={ev8}',
+                    rec8, out=pk8)
+            if s.returncode:
+                off8[(tag, what)] = s.stderr
+                continue
+            e  = read_output(ev8).reshape(-1, 3).astype('=f8')
+            pk = read_output(pk8).reshape(-1, 5).astype('=f8')
+            i  = int(np.argmax(e[:, 2]))
+            pk = pk[pk[:, 0] == i]
+            off8[(tag, what)] = {int(row[1]): int(np.floor((e[i, 1] + row[3]) / d8 + 0.5)) - kon8[int(row[1])]
+                                 for row in pk}
+    def by8(tag, what):
+        got = off8.get((tag, what))
+        if not isinstance(got, dict):
+            return None
+        return [np.array([v for s, v in got.items() if s // ng8 == g]) for g in range(len(sts8))]
+    for tag in ('white', 'low'):
+        b = by8(tag, 'hp')
+        check(f'pickphase A8 {tag} the chain\'s picks: every strength\'s median within two samples of the '
+              f'onset, every pick from strength 30 on, at least six of eight picked',
+              b is not None and all(len(v) >= 6 and abs(np.median(v)) <= 2 for v in b)
+              and all(np.abs(v).max() <= 2 for v in b[1:]),
+              str(off8.get((tag, 'hp'))) if b is None else
+              '; '.join(f'{st:g}: {np.median(v):+.0f} ({v.min():+d} to {v.max():+d}) [{len(v)}]'
+                        for st, v in zip(sts8, b)))
+    b = by8('white', 'band')
+    check('pickphase A8 [control] on the band the strongest arrivals are picked ten samples early or more',
+          b is not None and np.median(b[-1]) <= -10,
+          '' if b is None else '; '.join(f'{st:g}: {np.median(v):+.0f}' for st, v in zip(sts8, b)))
+    b = by8('low', 'raw')
+    check('pickphase A8 [control] on the record as recorded the noise below 1 Hz draws the weakest picks '
+          'more than two samples away',
+          b is not None and abs(np.median(b[0])) > 2,
+          '' if b is None else '; '.join(f'{st:g}: {np.median(v):+.0f} ({v.min():+d} to {v.max():+d})'
+                                          for st, v in zip(sts8, b)))
+
+    ## A9 (issue #403): the picks and eventsout= carry the record's
     ## mseed_ids as record_mseed_ids, as they are, as stalta's tables
     ## do, and a record without mseed_ids gives neither table the key.
     ## so the chain stalta, pickphase, firstmotion on a record with
     ## mseed_ids says no "not checked" line, and firstmotion, which holds
     ## picks= and events= to its record, refuses either of pickphase's
     ## tables made on another station order with its line
-    ids8  = ','.join(f'XX.N{k:02d}..DPZ' for k in range(4))
-    swap8 = ','.join(f'XX.N{k:02d}..DPZ' for k in (0, 2, 1, 3))
-    run8  = {}
-    for tag, keys8 in (('ids', {'epoch1': epoch, 'mseed_ids': ids8}),
-                       ('swap', {'epoch1': epoch, 'mseed_ids': swap8}), ('none', {'epoch1': epoch})):
-        src8 = work / f'pk_a8_{tag}.rsf'
-        with rsf.create(src8, axes=pk_axes(n1, d1, 4), data_format='native_float', keys=keys8) as w:
+    ids9  = ','.join(f'XX.N{k:02d}..DPZ' for k in range(4))
+    swap9 = ','.join(f'XX.N{k:02d}..DPZ' for k in (0, 2, 1, 3))
+    run9  = {}
+    for tag, keys9 in (('ids', {'epoch1': epoch, 'mseed_ids': ids9}),
+                       ('swap', {'epoch1': epoch, 'mseed_ids': swap9}), ('none', {'epoch1': epoch})):
+        src9 = work / f'pk_a9_{tag}.rsf'
+        with rsf.create(src9, axes=pk_axes(n1, d1, 4), data_format='native_float', keys=keys9) as w:
             w.array[:] = rec.astype('=f4')
-        trig8, pk8, ev8 = (work / f'pk_a8_{tag}_{n}.rsf' for n in ('trig', 'picks', 'ev'))
-        p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig8}', src8,
-                out=work / 'pk_a8_events.rsf')
-        q = run(build, 'pickphase', f'trig={trig8}', 'before=0.5', 'after=0.3', f'eventsout={ev8}', src8,
-                out=pk8) if p.returncode == 0 else p
-        run8[tag] = (src8, pk8, ev8, p, q)
-    ok8 = all(v[3].returncode == 0 and v[4].returncode == 0 for v in run8.values())
-    check('pickphase A8 stalta and pickphase run on records with and without mseed_ids', ok8,
-          ''.join(v[3].stderr + v[4].stderr for v in run8.values()))
-    if not ok8:
+        trig9, pk9, ev9 = (work / f'pk_a9_{tag}_{n}.rsf' for n in ('trig', 'picks', 'ev'))
+        p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig9}', src9,
+                out=work / 'pk_a9_events.rsf')
+        q = run(build, 'pickphase', f'trig={trig9}', 'before=0.5', 'after=0.3', f'eventsout={ev9}', src9,
+                out=pk9) if p.returncode == 0 else p
+        run9[tag] = (src9, pk9, ev9, p, q)
+    ok9 = all(v[3].returncode == 0 and v[4].returncode == 0 for v in run9.values())
+    check('pickphase A9 stalta and pickphase run on records with and without mseed_ids', ok9,
+          ''.join(v[3].stderr + v[4].stderr for v in run9.values()))
+    if not ok9:
         return
-    got8 = {t: [rsf.RsfFile(f).header.get('record_mseed_ids') for f in v[1:3]] for t, v in run8.items()}
-    check('pickphase A8 the picks and eventsout= carry the record\'s mseed_ids as record_mseed_ids, as they are',
-          got8['ids'] == [ids8, ids8] and got8['swap'] == [swap8, swap8], f'{got8}')
-    check('pickphase A8 a record without mseed_ids gives picks and eventsout= without the key',
-          all('record_mseed_ids' not in rsf.RsfFile(f).header for f in run8['none'][1:3]), f'{got8}')
-    src8, pk8, ev8, p, q = run8['ids']
-    fm   = run(build, 'firstmotion', 'up=1', f'picks={pk8}', f'events={ev8}', src8, out=work / 'pk_a8_labels.rsf')
+    got9 = {t: [rsf.RsfFile(f).header.get('record_mseed_ids') for f in v[1:3]] for t, v in run9.items()}
+    check('pickphase A9 the picks and eventsout= carry the record\'s mseed_ids as record_mseed_ids, as they are',
+          got9['ids'] == [ids9, ids9] and got9['swap'] == [swap9, swap9], f'{got9}')
+    check('pickphase A9 a record without mseed_ids gives picks and eventsout= without the key',
+          all('record_mseed_ids' not in rsf.RsfFile(f).header for f in run9['none'][1:3]), f'{got9}')
+    src9, pk9, ev9, p, q = run9['ids']
+    fm   = run(build, 'firstmotion', 'up=1', f'picks={pk9}', f'events={ev9}', src9, out=work / 'pk_a9_labels.rsf')
     said = p.stderr + q.stderr + fm.stderr
-    check('pickphase A8 the chain stalta, pickphase, firstmotion on a record with mseed_ids says no "not checked" '
+    check('pickphase A9 the chain stalta, pickphase, firstmotion on a record with mseed_ids says no "not checked" '
           'line: each tool its summary alone',
           fm.returncode == 0 and 'not checked' not in said
           and [x.stderr.count('\n') for x in (p, q, fm)] == [1, 1, 1], said)
-    for name, pkx, evx in (('picks', run8['swap'][1], ev8), ('events', pk8, run8['swap'][2])):
-        fm = run(build, 'firstmotion', 'up=1', f'picks={pkx}', f'events={evx}', src8,
-                 out=work / 'pk_a8_labels.rsf')
-        check(f'pickphase A8 firstmotion refuses the {name}= of a record of another station order with its line',
+    for name, pkx, evx in (('picks', run9['swap'][1], ev9), ('events', pk9, run9['swap'][2])):
+        fm = run(build, 'firstmotion', 'up=1', f'picks={pkx}', f'events={evx}', src9,
+                 out=work / 'pk_a9_labels.rsf')
+        check(f'pickphase A9 firstmotion refuses the {name}= of a record of another station order with its line',
               fm.returncode == 1 and fm.stderr == f'firstmotion: {name}= was made on stations in another order '
               'than this record\'s: trace 1 is XX.N02..DPZ in its record_mseed_ids and XX.N01..DPZ in the '
               'record\'s mseed_ids, so its first motions would be read at the wrong stations\n', fm.stderr)
@@ -20527,6 +20963,7 @@ def main():
         test_math(build, work)
         test_dd_complex(build, work)
         test_stack(build, work)
+        test_stack_argmax(build, work)
         test_structure2(build, work)
         test_noise(build, work)
         test_headermath(build, work)
@@ -20545,6 +20982,7 @@ def main():
         test_wavelet(build, work)
         test_convolve(build, work)
         test_correlate(build, work)
+        test_correlate_lags(build, work)
         test_histogram(build, work)
         test_quantile(build, work)
         test_bandpass(build, work)
@@ -20624,6 +21062,7 @@ def main():
         test_locboot(build, work)
         test_locpairs(build, work)
         test_stalta(build, work)
+        test_stalta_sigmas(build, work)
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
         test_firstmotion(build, work)
