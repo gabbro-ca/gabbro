@@ -4,9 +4,11 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/smooth/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::ArgMatches;
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::Result;
 
 use crate::cli;
 
@@ -22,11 +24,11 @@ use crate::cli;
 )]
 pub struct Args {
     /// triangle half-width plus one on an axis, in samples; 1 (the default) leaves the axis alone
-    #[arg(long, value_name = "AXIS=R", value_parser = cli::axis_value::<usize>)]
-    pub rect: Vec<(usize, usize)>,
+    #[arg(long, value_name = "AXIS=R", value_parser = cli::axis_count)]
+    pub rect: Vec<(usize, NonZeroUsize)>,
     /// apply the whole smoothing this many times [default: 1]
-    #[arg(long, value_parser = cli::count(1))]
-    pub repeat: Option<usize>,
+    #[arg(long, value_parser = cli::count)]
+    pub repeat: Option<NonZeroUsize>,
     /// gigabytes to hold when smoothing along a slower axis needs the whole input [default: 70 percent of the
     /// tightest of the cgroup, SLURM, and node limits]
     #[arg(long)]
@@ -35,22 +37,10 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-/// A count that must be positive.
-fn positive(key: &str, v: Option<usize>) -> Result<Option<usize>> {
-    match v {
-        Some(0) => bail!("{key}=0 must be positive"),
-        v => Ok(v),
-    }
-}
-
 pub fn step(m: &ArgMatches) -> Result<Step> {
     let a: Args = cli::parse(m)?;
-    let rect = cli::by_axis("rect", &a.rect)?
-        .into_iter()
-        .enumerate()
-        .map(|(k, v)| positive(&format!("--rect {}", k + 1), v))
-        .collect::<Result<Vec<_>>>()?;
-    let repeat = positive("--repeat", a.repeat)?.unwrap_or(1);
+    let rect = cli::by_axis("rect", &a.rect)?;
+    let repeat = a.repeat.unwrap_or(NonZeroUsize::MIN);
     Ok(steps::smooth_step(rect, repeat))
 }
 

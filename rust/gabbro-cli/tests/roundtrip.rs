@@ -627,6 +627,28 @@ fn a_file_too_many_is_named_and_refused() {
 }
 
 #[test]
+fn a_count_of_zero_is_refused_where_it_is_given() {
+    // counts are NonZeroUsize from the command line on, so the refusal is
+    // clap's, before any file is opened, and names the value
+    let dir = workdir("zero_count");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for args in [
+        &["window", "--n=1=0", "in.rsf", "o.rsf"][..],
+        &["window", "--j=2=0", "in.rsf", "o.rsf"],
+        &["smooth", "--rect=1=0", "in.rsf", "o.rsf"],
+        &["smooth", "--repeat=0", "in.rsf", "o.rsf"],
+        &["bandpass", "--flo=1", "--nlo=0", "in.rsf", "o.rsf"],
+        &["fft1", "--n1=0", "in.rsf", "o.rsf"],
+        &["smooth", "--repeat=-2", "in.rsf", "o.rsf"],
+    ] {
+        let o = gb(&dir, args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && !dir.join("o.rsf").exists(), "{args:?}");
+        assert!(err.contains("is not a count; it must be at least 1"), "{args:?}: {err}");
+    }
+}
+
+#[test]
 fn an_option_takes_its_value_after_an_equals_sign() {
     let dir = workdir("equals");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();

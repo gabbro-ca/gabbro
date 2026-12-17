@@ -29,7 +29,7 @@ const CHUNK_MAX: usize = 64 << 20;
 )]
 pub struct Args {
     /// the two axes to swap, as two digits, e.g. 13 [default: 12]
-    #[arg(long, value_parser = cli::count(0))]
+    #[arg(long, value_parser = clap::value_parser!(usize))]
     pub plane: Option<usize>,
     /// gigabytes the tool may hold at once [default: 70 percent of the tightest of the cgroup, SLURM,
     /// and node limits]

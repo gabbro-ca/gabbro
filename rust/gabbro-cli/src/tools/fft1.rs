@@ -5,6 +5,8 @@
 // Provenance: port of tools/fft1/main.c.
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
+use std::num::NonZeroUsize;
+
 use clap::ArgMatches;
 use gabbro_core::kernels::fft1::Norm;
 use gabbro_core::pipeline::steps::{self, Fft1};
@@ -43,8 +45,8 @@ pub struct Args {
     pub norm: Norm,
     /// forward: zero-pad each trace to this length; inverse: the real length to restore when the header
     /// does not say
-    #[arg(long, value_parser = cli::count(1))]
-    pub n1: Option<usize>,
+    #[arg(long, value_parser = cli::count)]
+    pub n1: Option<NonZeroUsize>,
     /// forward: round the length up to the next even one with no prime factor beyond 31
     #[arg(long)]
     pub opt: bool,

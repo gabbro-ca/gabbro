@@ -7,6 +7,8 @@
 // Provenance: the checks and messages of tools/{bandpass,fft1,window,
 // smooth,transp}/main.c, as the gb tools carried them.
 
+use std::num::NonZeroUsize;
+
 use num_complex::Complex;
 
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
@@ -66,10 +68,10 @@ impl TraceRun for BandpassRun {
 pub enum Fft1 {
     /// Traces to half spectra, each trace zero-padded to `n1` (the
     /// input's length by default), rounded up to a fast length with `opt`.
-    Forward { n1: Option<usize>, opt: bool },
+    Forward { n1: Option<NonZeroUsize>, opt: bool },
     /// Half spectra back to traces of `n1` samples (by default the length
     /// the forward recorded).
-    Inverse { n1: Option<usize> },
+    Inverse { n1: Option<NonZeroUsize> },
 }
 
 struct Fft1Spec {
@@ -102,7 +104,7 @@ impl StepSpec for Fft1Spec {
         }
         let (nfft, meta) = match self.dir {
             Fft1::Forward { n1, opt } => {
-                let mut nfft = n1.unwrap_or(nin);
+                let mut nfft = n1.map_or(nin, NonZeroUsize::get);
                 if nfft < nin {
                     bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
                 }
@@ -113,7 +115,7 @@ impl StepSpec for Fft1Spec {
             }
             // the forward recorded the axis it replaced, so the round trip
             // gives back the typed values; a spectrum from elsewhere is derived
-            Fft1::Inverse { n1 } => inverse_meta(m, n1)?,
+            Fft1::Inverse { n1 } => inverse_meta(m, n1.map(NonZeroUsize::get))?,
         };
         if m.counts().iter().skip(1).product::<usize>() < 1 {
             bail!("the input holds no traces");
@@ -255,16 +257,16 @@ impl TraceRun for WindowRun {
 // ---- smooth -------------------------------------------------------------------
 
 struct SmoothSpec {
-    rect: Vec<Option<usize>>,
-    repeat: usize,
+    rect: Vec<Option<NonZeroUsize>>,
+    repeat: NonZeroUsize,
     along_1: bool,
 }
 
 /// `gb smooth`: triangle smoothing of radius `rect[i]` along axis i+1
 /// (None where not asked). Along axis 1 alone it works trace by trace;
 /// along a slower axis it needs the whole cube.
-pub fn smooth_step(rect: Vec<Option<usize>>, repeat: usize) -> Step {
-    let along_1 = rect.iter().skip(1).all(|r| r.unwrap_or(1) <= 1);
+pub fn smooth_step(rect: Vec<Option<NonZeroUsize>>, repeat: NonZeroUsize) -> Step {
+    let along_1 = rect.iter().skip(1).all(|r| r.is_none_or(|r| r.get() == 1));
     Box::new(SmoothSpec { rect, repeat, along_1 })
 }
 
@@ -284,7 +286,7 @@ impl StepSpec for SmoothSpec {
         if counts.iter().product::<usize>() == 0 {
             bail!("the input holds nothing to smooth");
         }
-        let rect: Vec<usize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(1)).collect();
+        let rect: Vec<NonZeroUsize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(NonZeroUsize::MIN)).collect();
         let run = SmoothRun { counts, rect, repeat: self.repeat };
         let run = if self.along_1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) };
         Ok(Started { meta: m.clone(), dtype, run })
@@ -293,15 +295,15 @@ impl StepSpec for SmoothSpec {
 
 struct SmoothRun {
     counts: Vec<usize>,
-    rect: Vec<usize>,
-    repeat: usize,
+    rect: Vec<NonZeroUsize>,
+    repeat: NonZeroUsize,
 }
 
 /// Smoothing of samples laid out as `shape` (axis 1 first).
 struct SmoothOp<'a> {
     shape: &'a [usize],
-    rect: &'a [usize],
-    repeat: usize,
+    rect: &'a [NonZeroUsize],
+    repeat: NonZeroUsize,
 }
 
 impl RealOp for SmoothOp<'_> {
@@ -315,7 +317,7 @@ impl TraceRun for SmoothRun {
         // along axis 1 only: this block's traces as a cube of two axes
         let n1 = self.counts[0].max(1);
         let shape = [n1, b.len() / n1];
-        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &[self.rect[0], 1], repeat: self.repeat })
+        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &[self.rect[0], NonZeroUsize::MIN], repeat: self.repeat })
     }
 }
 

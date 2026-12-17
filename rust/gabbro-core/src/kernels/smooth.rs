@@ -5,6 +5,8 @@
 // Provenance: port of tools/smooth/main.c (the blocked box sums follow
 // the C tool's; the tasks and lanes are new).
 
+use std::num::NonZeroUsize;
+
 use rayon::prelude::*;
 
 use crate::{bail, Error, Real, Result};
@@ -235,19 +237,11 @@ fn pass<T: Real>(src: &[T], dst: &mut [T], stride: usize, n: usize, r: usize) ->
 /// the same blocks, so the two agree to rounding.
 ///
 /// `rect` may be shorter than `shape` (missing axes are 1). Refused: an
-/// empty array, a length that is not the product of `shape`, more
-/// `rect` than axes, or a `rect` or `repeat` below 1.
-pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: usize) -> Result<()> {
+/// empty array, a length that is not the product of `shape`, or more
+/// `rect` than axes.
+pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[NonZeroUsize], repeat: NonZeroUsize) -> Result<()> {
     if rect.len() > shape.len() {
         bail!("axis {} outside the input's {}", rect.len(), shape.len());
-    }
-    for (k, &r) in rect.iter().enumerate() {
-        if r < 1 {
-            bail!("rect{}={r} must be positive", k + 1);
-        }
-    }
-    if repeat < 1 {
-        bail!("repeat={repeat} must be positive");
     }
     let total = shape.iter().try_fold(1usize, |a, &n| a.checked_mul(n));
     if total != Some(data.len()) {
@@ -256,7 +250,7 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
     if data.is_empty() {
         bail!("the input holds nothing to smooth");
     }
-    if rect.iter().all(|&r| r == 1) {
+    if rect.iter().all(|r| r.get() == 1) {
         return Ok(());
     }
 
@@ -268,8 +262,9 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
 
     // each pass reads one buffer and writes the other
     let mut in_data = true;
-    for _ in 0..repeat {
-        for (k, &r) in rect.iter().enumerate() {
+    for _ in 0..repeat.get() {
+        for (k, r) in rect.iter().enumerate() {
+            let r = r.get();
             if r == 1 {
                 continue;
             }
@@ -289,6 +284,12 @@ pub fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// the kernel with plain counts, every one of them at least 1
+    fn smooth<T: Real>(data: &mut [T], shape: &[usize], rect: &[usize], repeat: usize) -> Result<()> {
+        let rect: Vec<NonZeroUsize> = rect.iter().map(|&r| NonZeroUsize::new(r).unwrap()).collect();
+        super::smooth(data, shape, &rect, NonZeroUsize::new(repeat).unwrap())
+    }
 
     #[test]
     fn spike_becomes_triangle() {
@@ -473,8 +474,6 @@ mod tests {
         assert_eq!(reflect(3, 3), 2);
         assert_eq!(reflect(-7, 3), 0);
         let mut d = vec![1.0f32; 4];
-        assert!(smooth(&mut d, &[4], &[0], 1).is_err());
-        assert!(smooth(&mut d, &[4], &[2], 0).is_err());
         assert!(smooth(&mut d, &[4], &[2, 2], 1).is_err());
         assert!(smooth(&mut d, &[5], &[2], 1).is_err());
         assert!(smooth::<f32>(&mut [], &[0], &[2], 1).is_err());

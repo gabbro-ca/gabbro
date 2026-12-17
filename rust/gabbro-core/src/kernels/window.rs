@@ -5,6 +5,8 @@
 // Provenance: port of tools/window/main.c and gbcli_axis_window in
 // src/cli/gbcli.c.
 
+use std::num::NonZeroUsize;
+
 use crate::axis::{snap, snap_sum, Axis};
 use crate::{bail, Meta, Result};
 
@@ -20,8 +22,8 @@ const COORD_TOL_MAX: f64 = 1e-2;
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct AxisSel {
     pub f: Option<isize>,
-    pub j: Option<usize>,
-    pub n: Option<usize>,
+    pub j: Option<NonZeroUsize>,
+    pub n: Option<NonZeroUsize>,
     pub min: Option<f64>,
     pub max: Option<f64>,
 }
@@ -69,10 +71,7 @@ pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
     // the last index, signed since an empty axis has none (a header's
     // count fits an int, so the cast is exact)
     let last = n_in as isize - 1;
-    let j = s.j.unwrap_or(1);
-    if j == 0 {
-        bail!("j{ax}=0 must be positive");
-    }
+    let j = s.j.map_or(1, NonZeroUsize::get);
     let (lo_key, lo, hi_key, hi) = if a.d >= 0.0 {
         ("min", s.min, "max", s.max)
     } else {
@@ -96,9 +95,7 @@ pub fn axis_window(ax: usize, a: &Axis, s: &AxisSel) -> Result<Win> {
         f = i.max(0).unsigned_abs();
     }
     let n = if let Some(n) = s.n {
-        if n == 0 {
-            bail!("n{ax}=0 must be positive");
-        }
+        let n = n.get();
         // the last index kept, f + (n - 1) j, without wrapping
         let end = (n - 1).checked_mul(j).and_then(|k| k.checked_add(f));
         if !end.is_some_and(|e| e < n_in) {
@@ -278,6 +275,10 @@ pub fn window_bytes(src: &[u8], esize: usize, nin: &[usize], wins: &[Win], rows:
 mod tests {
     use super::*;
 
+    fn nz(n: usize) -> Option<NonZeroUsize> {
+        NonZeroUsize::new(n)
+    }
+
     #[test]
     fn a_squeeze_moves_the_keys_of_the_axes_it_moves() {
         let ax = |n| Axis { n, ..Axis::default() };
@@ -286,7 +287,7 @@ mod tests {
         let mut m = Meta { axes: vec![ax(5), ax(4)], ..Meta::default() };
         m.set("epoch2", "t").unwrap();
         m.set("coord1", "c.rsf").unwrap();
-        let sels = [AxisSel { f: Some(2), n: Some(1), ..AxisSel::default() }, AxisSel::default()];
+        let sels = [AxisSel { f: Some(2), n: nz(1), ..AxisSel::default() }, AxisSel::default()];
         let (_, out) = window_meta(&m, &sels, None, true).unwrap();
         assert_eq!(out.get("epoch1").and_then(|v| v.as_str()), Some("t"));
         assert_eq!(out.get("coord2").and_then(|v| v.as_str()), Some("c.rsf"));
@@ -338,7 +339,7 @@ mod tests {
         // explicit n leaves max unread and an explicit f leaves min unread
         let a = Axis { n: 10, d: -1.0, o: 9.0, ..Axis::default() };
         let w = |s: AxisSel| axis_window(1, &a, &s).unwrap();
-        assert_eq!(w(AxisSel { n: Some(3), max: Some(5.0), ..AxisSel::default() }), Win { f: 0, j: 1, n: 3 });
+        assert_eq!(w(AxisSel { n: nz(3), max: Some(5.0), ..AxisSel::default() }), Win { f: 0, j: 1, n: 3 });
         assert_eq!(w(AxisSel { f: Some(2), min: Some(5.0), ..AxisSel::default() }), Win { f: 2, j: 1, n: 8 });
         // with neither f nor n, both bounds count
         assert_eq!(w(AxisSel { max: Some(5.0), min: Some(2.0), ..AxisSel::default() }), Win { f: 4, j: 1, n: 4 });
@@ -351,9 +352,9 @@ mod tests {
         assert_eq!(w, Win { f: 7, j: 1, n: 3 });
         let w = axis_window(1, &a, &AxisSel { min: Some(2.0), max: Some(3.0), ..Default::default() }).unwrap();
         assert_eq!(w, Win { f: 2, j: 1, n: 3 });
-        assert!(axis_window(1, &a, &AxisSel { n: Some(11), ..Default::default() }).is_err());
+        assert!(axis_window(1, &a, &AxisSel { n: nz(11), ..Default::default() }).is_err());
         let empty = Axis::new(0, 1.0, 0.0);
-        let w = axis_window(1, &empty, &AxisSel { j: Some(2), ..Default::default() }).unwrap();
+        let w = axis_window(1, &empty, &AxisSel { j: nz(2), ..Default::default() }).unwrap();
         assert_eq!(w.n, 0);
     }
 
@@ -361,12 +362,11 @@ mod tests {
     fn counts_too_big_to_index_are_refused_not_wrapped() {
         let a = Axis::new(10, 1.0, 0.0);
         // (n - 1) j would wrap a usize, and f past either end is outside
-        assert!(axis_window(1, &a, &AxisSel { n: Some(usize::MAX), j: Some(2), ..Default::default() }).is_err());
-        assert!(axis_window(1, &a, &AxisSel { n: Some(2), j: Some(usize::MAX), ..Default::default() }).is_err());
+        assert!(axis_window(1, &a, &AxisSel { n: nz(usize::MAX), j: nz(2), ..Default::default() }).is_err());
+        assert!(axis_window(1, &a, &AxisSel { n: nz(2), j: nz(usize::MAX), ..Default::default() }).is_err());
         assert!(axis_window(1, &a, &AxisSel { f: Some(isize::MIN), ..Default::default() }).is_err());
         assert!(axis_window(1, &a, &AxisSel { f: Some(-11), ..Default::default() }).is_err());
         assert_eq!(axis_window(1, &a, &AxisSel { f: Some(-10), ..Default::default() }).unwrap().f, 0);
-        assert!(axis_window(1, &a, &AxisSel { j: Some(0), ..Default::default() }).is_err());
     }
 
     #[test]

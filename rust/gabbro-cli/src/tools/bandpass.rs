@@ -4,10 +4,12 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/bandpass/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::ArgMatches;
 use gabbro_core::kernels::bandpass::Bandpass;
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::Result;
 
 use crate::cli;
 
@@ -34,11 +36,11 @@ pub struct Args {
     #[arg(long)]
     pub fhi: Option<f64>,
     /// order of the low cut; steeper is closer to a wall [default: 4]
-    #[arg(long, value_parser = cli::count(1))]
-    pub nlo: Option<usize>,
+    #[arg(long, value_parser = cli::count)]
+    pub nlo: Option<NonZeroUsize>,
     /// order of the high cut [default: 4]
-    #[arg(long, value_parser = cli::count(1))]
-    pub nhi: Option<usize>,
+    #[arg(long, value_parser = cli::count)]
+    pub nhi: Option<NonZeroUsize>,
     /// zero-pad each trace past the filter's effective length and trim back: the linear convolution
     #[arg(long)]
     pub pad: bool,
@@ -46,19 +48,11 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-fn order(v: Option<usize>) -> Result<usize> {
-    match v {
-        None => Ok(4),
-        Some(v) if v >= 1 => Ok(v),
-        Some(_) => bail!("--nlo and --nhi are orders; at least 1"),
-    }
-}
-
 /// The step this call makes; the filter's own checks happen here, before
 /// any input is opened.
 pub fn step(m: &ArgMatches) -> Result<Step> {
     let a: Args = cli::parse(m)?;
-    steps::bandpass(Bandpass { flo: a.flo, fhi: a.fhi, nlo: order(a.nlo)?, nhi: order(a.nhi)?, pad: a.pad })
+    steps::bandpass(Bandpass { flo: a.flo, fhi: a.fhi, nlo: a.nlo.unwrap_or(Bandpass::ORDER), nhi: a.nhi.unwrap_or(Bandpass::ORDER), pad: a.pad })
 }
 
 /// Traces stream through block by block; the output keeps the input's
