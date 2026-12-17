@@ -530,6 +530,19 @@ def main():
         g = rsf.open(tmp / 'clip.rsf')
         check(g.rsf_shape == (70000, 2) and float(np.asarray(g)[1, 69999])
               == 1069999.0, f'read with ns=70000: {g.rsf_shape}')
+        ## written back, the long traces promote the file to rev 2,
+        ## which states its byte order, so it reads back with no line
+        ## about a missing constant
+        ok('the long traces written back', 'from=rsf', 'to=segy',
+           str(tmp / 'clip.rsf'), str(tmp / 'back.sgy'))
+        err = ok('the rev 2 file read back', 'from=segy', 'to=rsf',
+                 str(tmp / 'back.sgy'), str(tmp / 'back.rsf'), 'hdr=none',
+                 'pack=y')
+        h = segy.open(tmp / 'back.sgy')
+        check(h.revision[0] == 2 and h.reel['endian'] == segy.ENDIAN_TAG
+              and 'byte-order constant' not in err,
+              f'the promoted file: rev {h.revision}, constant '
+              f'{h.reel["endian"]}, stderr {err.strip()!r}')
         refuses('ns= with from=su', 'read with from=segy only',
                 'from=su', 'to=rsf', str(clip), str(tmp / 'su.rsf'),
                 'hdr=none', 'ns=70000')
