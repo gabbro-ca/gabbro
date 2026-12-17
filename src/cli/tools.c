@@ -2630,6 +2630,152 @@ static const char *const refs_filter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.1 (frequency filtering).",
 };
 
+static const gb_param params_firstmotion[] = {
+    { "picks",  "string", NULL,
+      "the picks pickphase writes: n1 = 5 (event, station, phase, "
+      "time in seconds after the event's start, unc), n2 = picks; "
+      "only phase 0 is read; must be given", NULL, "in" },
+    { "events", "string", NULL,
+      "the events pickphase's eventsout= writes: n1 = 3 (the event "
+      "in stalta's tables, its start on axis 1, its picks), row k "
+      "the event k of picks=; must be given", NULL, "in" },
+    { "up",     "string", NULL,
+      "1 when a positive sample is upward ground motion, -1 when it "
+      "is downward; no default, and any other value is refused (the "
+      "manual's Which sign is up says how to tell)", NULL, NULL },
+    { "before", "float",  "0.5",
+      "the level is the mean, and the noise the root mean square "
+      "about it, of this many seconds of samples ahead of each "
+      "pick's sample, s; positive and finite; under three samples "
+      "gives no first motion", NULL, NULL },
+    { "after",  "float",  "0.02",
+      "the first motion is searched for in this many seconds of "
+      "samples from each pick's sample on, s; positive and finite, "
+      "one sample or more", NULL, NULL },
+    { "snr",    "float",  "3",
+      "the first sample from the pick whose departure from the "
+      "level is at least this many times the noise decides the "
+      "first motion; positive and finite", NULL, NULL },
+    { "nmin",   "int",    "60",
+      "an event with fewer picks with a first motion than this is "
+      "unknown; 1 or more; 60 suits an array of hundreds of "
+      "stations, as the Lalor check's 336: on another, twice the "
+      "most first motions noise alone gives an event (the spec's "
+      "D3)", NULL, NULL },
+    { "frac",   "float",  "0.78",
+      "an event is a blast when this fraction of its first motions "
+      "or more is upward, not a blast below; above 0.5 and at most "
+      "1", NULL, NULL },
+    { "polout", "string", NULL,
+      "where to write each P pick's first motion: double, n1 = 4 "
+      "(the event, the station, the first motion: 1, -1, or 0 for "
+      "none, and the magnitude of the departure from the level of "
+      "the sample that decided it over the noise, 0 for none), n2 = "
+      "P picks", NULL, "out" },
+};
+static const char desc_firstmotion[] =
+    "The step after pickphase in the classic picker\n"
+    "(docs/specs/blast-labels-v1.md): each event is labelled a blast, not\n"
+    "a blast or unknown by the first motions of its P picks, with the\n"
+    "counts that decided it. An explosion pushes the rock outward, so the\n"
+    "first motion of its P wave is upward at every station (Stein and\n"
+    "Wysession 2003); a slip gives both senses, and a collapse downward.\n"
+    "\n"
+    "The input is the record as recorded, not the band stalta ran on: on\n"
+    "a zero-phase band a first motion can be a lobe spread ahead of the\n"
+    "arrival (the spec's S7). It is float or double, time in seconds on\n"
+    "axis 1 (a unit1 other than s is refused), one trace per station on\n"
+    "axis 2. picks= is pickphase's output, n1 = 5 (event, station, phase, time after the\n"
+    "event's start, unc), and events= its eventsout=, n1 = 3, whose row k\n"
+    "is the event k of the picks; a pick's time on axis 1 is its event's\n"
+    "start plus its time, and a phase other than 0 is passed over. Both\n"
+    "are held to the record as pickphase holds trig=: a record_epoch1 or\n"
+    "record_mseed_ids that disagrees with the record's is refused, and a\n"
+    "line on stderr says when they are not checked.\n"
+    "\n"
+    "For each P pick the level and the noise are the mean and the rms\n"
+    "about it of the before= seconds of samples ahead of the pick's\n"
+    "sample, and the first motion is the sign of the first departure from\n"
+    "the level, from the pick's sample on within after= seconds, of at\n"
+    "least snr= times the noise, times up=, so that 1 is upward. A pick\n"
+    "with none, with under three\n"
+    "samples of noise or a constant noise window, or with a nan or an inf\n"
+    "among the samples read is not counted. Of an event's\n"
+    "picks with a first motion, up are upward and down downward: with\n"
+    "fewer than nmin= in all it is unknown (-1), otherwise a blast (1)\n"
+    "where the fraction frac of upward ones is frac= or more and not a\n"
+    "blast (0) below. The defaults were set by the check on the Lalor\n"
+    "Lake records, and the label is evidence for a blast where the array\n"
+    "lies over or around its sources: to one side of them it says how the\n"
+    "P left toward the array, and the WA DNR check's quarry blasts read\n"
+    "downward (the spec's sect. 5).\n"
+    "\n"
+    "The output is double, n1 = 6 (the event as numbered in picks=, its\n"
+    "start on axis 1, the label, up, down, frac, nan where none has a\n"
+    "first motion), n2 = events. polout= writes each P pick's first\n"
+    "motion, a station downward on every blast being a reversed channel\n"
+    "or a wrong up=. Both carry the record's epoch1 and mseed_ids as\n"
+    "record_epoch1 and record_mseed_ids when an input binds them: an\n"
+    "event's absolute start is that instant plus its start, and a row of\n"
+    "polout= names its station's id at that index, from 0. Also refused, in one line each: a picks= or events= not\n"
+    "of its layout (stalta's events among them), or that names an event,\n"
+    "a station or a start the record does not hold, the row named; a\n"
+    "before=, after= or snr= not positive and finite, or an after=\n"
+    "shorter than one sample; an nmin= below 1; a frac= outside (0.5, 1].\n"
+    "One trace is held at a time.\n"
+    "\n"
+    "## Which sign is up\n"
+    "\n"
+    "A wrong up= turns every blast into one that is not, with frac near\n"
+    "0, so up= has no default: a run without it, or with a value other\n"
+    "than 1 or -1, is refused with a line that points here. There are\n"
+    "three ways to tell:\n"
+    "\n"
+    "- The record's metadata. For FDSN data, the dip of the vertical\n"
+    "  channel in its StationXML: -90 degrees means a positive sample is\n"
+    "  upward (up=1), +90 downward (up=-1). For SAC, the header's cmpinc:\n"
+    "  0 means upward (up=1), 180 downward (up=-1). A SEG-Y header's\n"
+    "  impulse polarity code is a hint only (the WA DNR nodes' is wrong).\n"
+    "- The recording system's convention. Exploration recorders follow\n"
+    "  the SEG standard, under which an upward motion of a geophone is\n"
+    "  written as a negative number (Thigpen et al. 1975), so up=-1,\n"
+    "  unless a conversion or a processing step has changed the sign\n"
+    "  since.\n"
+    "- An event whose first motion is known: a blast, a shot of an active\n"
+    "  survey, or a teleseism from an earthquake of known mechanism. Run\n"
+    "  with up=1; if polout= gives its first motions downward at most of\n"
+    "  the stations where they should be upward, the sense is up=-1.\n";
+static const char *const usage_firstmotion[] = {
+    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=1 [before=0.5] [after=0.02] [snr=3] [nmin=60] [frac=0.78] [polout=pol.rsf] in.rsf labels.rsf",
+    "" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf up=-1 polout=pol.rsf rec.rsf labels.rsf",
+};
+static const gb_input inputs_firstmotion[] = {
+    { "in.rsf", "one", "float or double",
+      "the record as recorded, whose band pickphase picked: time in seconds on axis 1, one trace per station on axis 2; stdin when no file is named" },
+    { "picks=picks.rsf", "one", "float or double",
+      "the picks pickphase writes, n1 = 5 (event, station, phase, time after the event's start, unc), n2 = picks" },
+    { "events=ev.rsf", "one", "float or double",
+      "the events pickphase's eventsout= writes, n1 = 3 (the event in stalta's tables, its start on axis 1, its picks), n2 = events" },
+};
+static const gb_example examples_firstmotion[] = {
+    { "Eight stations, each with an arrival upward at 6 to 6.7 s: every first motion is upward, so the event is a blast (label 1, up 8, down 0)",
+      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=8 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input+20*(floor((x1-5.995-0.1*x2)/100)+1)\\\n*cos(16*pi*(x1-5.995-0.1*x2))*exp(-(x1-5.995-0.1*x2)/0.6)\" > rec.rsf\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&\n" GB_CLI_PREFIX "pickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \\\n    rec.rsf picks.rsf &&\n" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=pev.rsf up=1 nmin=8 rec.rsf labels.rsf &&\n" GB_CLI_PREFIX "window n1=3 f1=2 < labels.rsf | " GB_CLI_PREFIX "disfil",
+      "0: 1 8 0", 0,
+      NULL, NULL },
+    { "The same arrivals downward, as a collapse gives them or a blast read with the wrong up=: not a blast (label 0, up 0, down 8)",
+      "" GB_CLI_PREFIX "spike n1=1200 d1=0.01 n2=8 d2=1 mag=0 | " GB_CLI_PREFIX "noise seed=3 var=1 |\n" GB_CLI_PREFIX "math result=\"input-20*(floor((x1-5.995-0.1*x2)/100)+1)\\\n*cos(16*pi*(x1-5.995-0.1*x2))*exp(-(x1-5.995-0.1*x2)/0.6)\" > rec.rsf\n" GB_CLI_PREFIX "stalta sta=0.2 lta=3 coin=4 win=1 trigout=trig.rsf rec.rsf ev.rsf &&\n" GB_CLI_PREFIX "pickphase trig=trig.rsf eventsout=pev.rsf before=0.5 after=0.3 \\\n    rec.rsf picks.rsf &&\n" GB_CLI_PREFIX "firstmotion picks=picks.rsf events=pev.rsf up=1 nmin=8 polout=pol.rsf \\\n    rec.rsf labels.rsf &&\n" GB_CLI_PREFIX "window n1=3 f1=2 < labels.rsf | " GB_CLI_PREFIX "disfil",
+      "0: 0 0 8", 0,
+      NULL, NULL },
+    { "The sense must be given, and the refusal says where to learn it",
+      "" GB_CLI_PREFIX "spike n1=100 n2=4 | " GB_CLI_PREFIX "firstmotion picks=picks.rsf events=ev.rsf",
+      "firstmotion: up= must be given: up=1 when a positive sample is upward ground motion, up=-1 when it is downward; \"Which sign is up\" in the manual says how to tell from StationXML, SAC, the SEG standard or an event of known first motion", 1,
+      NULL, NULL },
+};
+static const char *const refs_firstmotion[] = {
+    "Stein, S., and Wysession, M., 2003, An Introduction to Seismology, Earthquakes, and Earth Structure: Blackwell Publishing.",
+    "Thigpen, B. B., Dalby, A. E., and Landrum, R., 1975, Special report of the Subcommittee on Polarity Standards: Geophysics, 40, 694-699, doi:10.1190/1.1440562.",
+};
+
 static const gb_param params_ftan[] = {
     { "recs",      "string", NULL,
       "station coordinates: float or double, n1 = 2 (x, y in "
@@ -5410,7 +5556,9 @@ static const char desc_pickphase[] =
     "zero of its axis 1, gives the picks and eventsout= its value as\n"
     "record_epoch1, a key bound to no axis, and the picks' times stay\n"
     "relative: a pick's absolute time is that instant plus its event's\n"
-    "start plus its time. A trigger table that is not n1 = 4, holds a\n"
+    "start plus its time. Its mseed_ids, the channels of axis 2 in order,\n"
+    "go to both as record_mseed_ids, which firstmotion holds the record it\n"
+    "labels to. A trigger table that is not n1 = 4, holds a\n"
     "value that is nan or inf, an event or station that is not a whole\n"
     "number, or a station beyond the traces of the record is refused,\n"
     "and so is a run that writes no event. One trace is held at a time.\n";
@@ -8501,6 +8649,12 @@ const gb_tool gb_tools[] = {
       inputs_filter, NP(inputs_filter),
       examples_filter, NP(examples_filter),
       refs_filter, NP(refs_filter), 0, gb_tool_filter, NULL },
+    { "firstmotion","Blast labels for picked events by the first motion of each P pick, up or down.",
+      desc_firstmotion, usage_firstmotion, NP(usage_firstmotion),
+      params_firstmotion, NP(params_firstmotion),
+      inputs_firstmotion, NP(inputs_firstmotion),
+      examples_firstmotion, NP(examples_firstmotion),
+      refs_firstmotion, NP(refs_firstmotion), 0, gb_tool_firstmotion, NULL },
     { "ftan",       "Group and phase velocity of every station pair by frequency-time analysis.",
       desc_ftan, usage_ftan, NP(usage_ftan),
       params_ftan, NP(params_ftan),

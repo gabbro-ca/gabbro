@@ -117,6 +117,7 @@ select = ["E9", "F"]
 [tool.typos.default.extend-words]
 nd          = "nd"            # the number of dimensions
 nin         = "nin"           # the number of inputs
+nto         = "nto"           # the axes an axis map covers
 iy          = "iy"
 iz          = "iz"
 ba          = "ba"

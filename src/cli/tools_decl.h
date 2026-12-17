@@ -45,6 +45,7 @@ int gb_tool_eventmask  (int argc, char **argv);
 int gb_tool_fft1       (int argc, char **argv);
 int gb_tool_fft3       (int argc, char **argv);
 int gb_tool_filter     (int argc, char **argv);
+int gb_tool_firstmotion(int argc, char **argv);
 int gb_tool_ftan       (int argc, char **argv);
 int gb_tool_gain       (int argc, char **argv);
 int gb_tool_graph      (int argc, char **argv);

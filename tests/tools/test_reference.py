@@ -20176,6 +20176,52 @@ def test_pickphase(build, work):
           '' if b is None else '; '.join(f'{st:g}: {np.median(v):+.0f} ({v.min():+d} to {v.max():+d})'
                                           for st, v in zip(sts8, b)))
 
+    ## A9 (issue #403): the picks and eventsout= carry the record's
+    ## mseed_ids as record_mseed_ids, as they are, as stalta's tables
+    ## do, and a record without mseed_ids gives neither table the key.
+    ## so the chain stalta, pickphase, firstmotion on a record with
+    ## mseed_ids says no "not checked" line, and firstmotion, which holds
+    ## picks= and events= to its record, refuses either of pickphase's
+    ## tables made on another station order with its line
+    ids9  = ','.join(f'XX.N{k:02d}..DPZ' for k in range(4))
+    swap9 = ','.join(f'XX.N{k:02d}..DPZ' for k in (0, 2, 1, 3))
+    run9  = {}
+    for tag, keys9 in (('ids', {'epoch1': epoch, 'mseed_ids': ids9}),
+                       ('swap', {'epoch1': epoch, 'mseed_ids': swap9}), ('none', {'epoch1': epoch})):
+        src9 = work / f'pk_a9_{tag}.rsf'
+        with rsf.create(src9, axes=pk_axes(n1, d1, 4), data_format='native_float', keys=keys9) as w:
+            w.array[:] = rec.astype('=f4')
+        trig9, pk9, ev9 = (work / f'pk_a9_{tag}_{n}.rsf' for n in ('trig', 'picks', 'ev'))
+        p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1.2', f'trigout={trig9}', src9,
+                out=work / 'pk_a9_events.rsf')
+        q = run(build, 'pickphase', f'trig={trig9}', 'before=0.5', 'after=0.3', f'eventsout={ev9}', src9,
+                out=pk9) if p.returncode == 0 else p
+        run9[tag] = (src9, pk9, ev9, p, q)
+    ok9 = all(v[3].returncode == 0 and v[4].returncode == 0 for v in run9.values())
+    check('pickphase A9 stalta and pickphase run on records with and without mseed_ids', ok9,
+          ''.join(v[3].stderr + v[4].stderr for v in run9.values()))
+    if not ok9:
+        return
+    got9 = {t: [rsf.RsfFile(f).header.get('record_mseed_ids') for f in v[1:3]] for t, v in run9.items()}
+    check('pickphase A9 the picks and eventsout= carry the record\'s mseed_ids as record_mseed_ids, as they are',
+          got9['ids'] == [ids9, ids9] and got9['swap'] == [swap9, swap9], f'{got9}')
+    check('pickphase A9 a record without mseed_ids gives picks and eventsout= without the key',
+          all('record_mseed_ids' not in rsf.RsfFile(f).header for f in run9['none'][1:3]), f'{got9}')
+    src9, pk9, ev9, p, q = run9['ids']
+    fm   = run(build, 'firstmotion', 'up=1', f'picks={pk9}', f'events={ev9}', src9, out=work / 'pk_a9_labels.rsf')
+    said = p.stderr + q.stderr + fm.stderr
+    check('pickphase A9 the chain stalta, pickphase, firstmotion on a record with mseed_ids says no "not checked" '
+          'line: each tool its summary alone',
+          fm.returncode == 0 and 'not checked' not in said
+          and [x.stderr.count('\n') for x in (p, q, fm)] == [1, 1, 1], said)
+    for name, pkx, evx in (('picks', run9['swap'][1], ev9), ('events', pk9, run9['swap'][2])):
+        fm = run(build, 'firstmotion', 'up=1', f'picks={pkx}', f'events={evx}', src9,
+                 out=work / 'pk_a9_labels.rsf')
+        check(f'pickphase A9 firstmotion refuses the {name}= of a record of another station order with its line',
+              fm.returncode == 1 and fm.stderr == f'firstmotion: {name}= was made on stations in another order '
+              'than this record\'s: trace 1 is XX.N02..DPZ in its record_mseed_ids and XX.N01..DPZ in the '
+              'record\'s mseed_ids, so its first motions would be read at the wrong stations\n', fm.stderr)
+
 
 def test_pickphase_hypoloc(build, work):
     '''E1: the chain end to end. Three events at known places and origin
@@ -20241,6 +20287,669 @@ def test_pickphase_hypoloc(build, work):
         check('pickphase E1 the picks locate every event within 60 m, converged, the origin within 15 ms',
               bool(lerr.max() < 60.0 and (h[:, 8] == 1).all() and np.abs(oerr).max() < 0.015),
               f'{lerr} {h[:, 8]} {oerr}')
+
+
+## ---- firstmotion: blast labels by the first motion of P (docs/specs/blast-labels-v1.md sect. 4)
+
+FM_UP_LINE = ('firstmotion: up= must be given: up=1 when a positive sample is upward ground motion, '
+              'up=-1 when it is downward; "Which sign is up" in the manual says how to tell from '
+              'StationXML, SAC, the SEG standard or an event of known first motion\n')
+FM_D1      = 0.002      # [s] the sampling of the Lalor Lake records
+FM_DEPTH   = 1000.0     # [m] the sources' depth under the middle of the array
+FM_NB      = 250        # [samples] before=0.5 at FM_D1
+FM_NA      = 10         # [samples] after=0.02, the default, at FM_D1
+FM_NMIN    = 60         # nmin=, the default
+FM_FRAC    = 0.78       # frac=, the default
+
+
+def fm_layout():
+    '''the stations of S1 to S5: 336 on the surface, the count of the
+    Lalor Lake array (Girard and Shragge, 2020b), whose coordinates the
+    repository does not hold, on 16 lines of 21 over a 3 km square
+    about the sources; x, y and z (up) in m'''
+    gx, gy = np.meshgrid(np.linspace(-1500.0, 1500.0, 21), np.linspace(-1500.0, 1500.0, 16))
+    return np.stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)], axis=1)
+
+
+def fm_amplitudes(sta, mt, depth=FM_DEPTH):
+    '''the vertical far-field P amplitude of a moment tensor mt (x, y,
+    z up) at each station (Aki and Richards, 2002): the radiation
+    g.mt.g along the unit ray g from the source to the station, over
+    the distance, times the vertical part of g, so that a compression
+    moves the station up; 1 for an explosion straight above. returns
+    the amplitudes and the distances'''
+    d   = sta - np.array([0.0, 0.0, -depth])
+    r   = np.linalg.norm(d, axis=1)
+    g   = d / r[:, None]
+    rad = np.einsum('si,ij,sj->s', g, mt, g)
+    return rad * g[:, 2] * depth / r, r
+
+
+def fm_record(rng, sta, events, n1, d1=FM_D1, vp=6000.0, freq=8.0, tdec=0.1):
+    '''unit gaussian noise on every trace and, for each event (origin,
+    moment tensor, scale), from the sample its P wave reaches each
+    station on, the arrival a cos(2 pi f u) exp(-u/tdec), u the time
+    after that sample: a first motion of the sign of a on the sample
+    itself. returns the record, and per event the onset samples and
+    the amplitudes'''
+    rec = rng.standard_normal((len(sta), n1))
+    u   = d1 * np.arange(int(round(1.0 / d1)))
+    wav = np.cos(2 * np.pi * freq * u) * np.exp(-u / tdec)
+    ons, amps = [], []
+    for org, mt, scale in events:
+        a, r = fm_amplitudes(sta, mt)
+        a    = scale * a
+        j    = np.rint((org + r / vp) / d1).astype(int)
+        for s in range(len(sta)):
+            m = min(len(wav), n1 - j[s])
+            rec[s, j[s]:j[s] + m] += a[s] * wav[:m]
+        ons.append(j)
+        amps.append(a)
+    return rec, ons, amps
+
+
+def fm_tables(work, tag, ons, d1=FM_D1, rows=None, ekeys=None, pkeys=None):
+    '''the events= and picks= of the onsets, as pickphase writes them:
+    an event's start its first onset and its index in stalta's tables
+    10 + 3 k, so that it is not k; each pick its onset after the start,
+    phase 0, unc 0.05; the picks float, the events double, each with
+    pickphase's columns key and the keys ekeys and pkeys. rows, when
+    given, are the picks instead'''
+    erows, prows = [], []
+    for k, j in enumerate(ons):
+        start = d1 * j.min()
+        erows.append((10 + 3 * k, start, len(j)))
+        prows += [(k, s, 0.0, d1 * js - start, 0.05) for s, js in enumerate(j)]
+    prows = prows if rows is None else rows
+    ev, pk = work / f'fm_{tag}_ev.rsf', work / f'fm_{tag}_picks.rsf'
+    with rsf.create(ev, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(len(erows), 1.0, 0.0, None, None)],
+                    data_format='native_double',
+                    keys=dict({'pickphase_columns': 'event,start,picks'}, **(ekeys or {}))) as w:
+        w.array[:] = np.array(erows, '=f8')
+    with rsf.create(pk, axes=[rsf.Axis(5, 1.0, 0.0, None, None), rsf.Axis(len(prows), 1.0, 0.0, None, None)],
+                    data_format='native_float',
+                    keys=dict({'pickphase_columns': 'event,station,phase,time,unc'}, **(pkeys or {}))) as w:
+        w.array[:] = np.array(prows, '=f4')
+    return pk, ev
+
+
+def fm_write(work, tag, rec, keys=None, d1=FM_D1, fmt='native_float'):
+    '''the record, time on axis 1 in s and one trace per station'''
+    path = work / f'fm_{tag}.rsf'
+    with rsf.create(path, axes=pk_axes(rec.shape[1], d1, rec.shape[0]), data_format=fmt, keys=keys or {}) as w:
+        w.array[:] = rec.astype('=f4' if fmt == 'native_float' else '=f8')
+    return path
+
+
+def fm_run(build, work, tag, src, pk, ev, *args):
+    '''firstmotion on a record and its tables, packed; returns the run,
+    the labels (n2 by 6) and polout= (n2 by 4), the two None when it
+    failed'''
+    lab, pol = work / f'fm_{tag}_labels.rsf', work / f'fm_{tag}_pol.rsf'
+    p = run(build, 'firstmotion', f'picks={pk}', f'events={ev}', f'polout={pol}', 'pack=y', *args, src, out=lab)
+    if p.returncode != 0:
+        return p, None, None
+    return p, read_output(lab).reshape(-1, 6), read_output(pol).reshape(-1, 4)
+
+
+def fm_motion_ref(x, j, nb, na, snr, level=True):
+    '''the first motion of a pick at sample j of x by sect. 2, taken
+    directly: mu the mean of the nb samples before j and sigma their rms
+    about it, the motion the sign of the first departure from mu of the
+    na samples from j whose magnitude is at least snr sigma, and its
+    magnitude over sigma; (0, 0) for none. level=False reads from zero,
+    as the tool did before 2026-12-17 (S8's control)'''
+    if j < 0 or j >= len(x) or j - max(0, j - nb) < 3:
+        return 0, 0.0
+    mu    = np.mean(x[max(0, j - nb):j]) if level else 0.0
+    sigma = np.sqrt(np.mean((x[max(0, j - nb):j] - mu) ** 2))
+    if not sigma > 0:
+        return 0, 0.0
+    w   = x[j:j + na] - mu
+    hit = np.flatnonzero(np.abs(w) >= snr * sigma)
+    if not hit.size:
+        return 0, 0.0
+    return (1 if w[hit[0]] > 0 else -1), abs(w[hit[0]]) / sigma
+
+
+def fm_labels_ref(rec, ons, up, snr=3.0, nmin=FM_NMIN, frac=FM_FRAC, nb=FM_NB, na=FM_NA):
+    '''every pick's first motion and every event's label by sect. 2,
+    taken directly from the record as the tool reads it (float32
+    widened): the polout= rows and the labels' label, up, down, frac'''
+    x = rec.astype('=f4').astype('=f8')
+    pol, lab = [], []
+    for k, j in enumerate(ons):
+        mo = [fm_motion_ref(x[s], int(js), nb, na, snr) for s, js in enumerate(j)]
+        pol += [(k, s, up * m, q) for s, (m, q) in enumerate(mo)]
+        nu  = sum(1 for m, _ in mo if up * m == 1)
+        nd  = sum(1 for m, _ in mo if up * m == -1)
+        f   = nu / (nu + nd) if nu + nd else np.nan
+        lab.append((-1 if nu + nd < nmin else (1 if f >= frac else 0), nu, nd, f))
+    return np.array(pol, float), np.array(lab, float)
+
+
+def fm_same(got, ref):
+    '''the tool's polout= against the reference: the event, the station
+    and the motion exact, the ratio to 1e-12 of itself'''
+    return (got.shape == ref.shape and (got[:, :3] == ref[:, :3]).all()
+            and np.allclose(got[:, 3], ref[:, 3], rtol=1e-12, atol=0.0))
+
+
+def test_firstmotion(build, work):
+    rng = np.random.default_rng(20261215)
+    sta = fm_layout()
+    ns  = len(sta)
+    eye = np.eye(3)
+
+    ## S1, an explosion: five events under the array at scales 80, 24
+    ## and 8 (the arrival straight above, in units of the noise) and 1
+    ## and 0.5. run at snr=5, as it was written under the placeholders
+    ## (snr=3 and after=0.05 gave noise alone a first motion at about 7
+    ## percent of the picks, above nmin=8); at the defaults set by the
+    ## Lalor check, noise alone clears snr=3 within after='s 10 samples
+    ## at about 3 percent, 9 of 336, well below nmin=60 (measured below).
+    ## an event is a blast where 2 nmin= stations or more carry an arrival
+    ## of 1.5 snr= or more, and unknown where none carries one of 1, the
+    ## noise's level, or more
+    scales = [80.0, 24.0, 8.0, 1.0, 0.5]
+    rec, ons, amps = fm_record(rng, sta, [(1.0 + 2.0 * k, eye, s) for k, s in enumerate(scales)], 5500)
+    src    = fm_write(work, 's1', rec)
+    pk, ev = fm_tables(work, 's1', ons)
+    p, lab, pol = fm_run(build, work, 's1', src, pk, ev, 'up=1', 'snr=5')
+    check('firstmotion S1 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    rpol, rlab = fm_labels_ref(rec, ons, 1, snr=5.0)
+    check('firstmotion S1 each pick\'s first motion and ratio are sect. 2\'s, taken directly', fm_same(pol, rpol),
+          f'{np.argwhere(pol[:, 2] != rpol[:, 2])[:5]}')
+    check('firstmotion S1 the labels are the counts\' of sect. 2, the event as numbered in picks= and the start '
+          'that of events=',
+          lab.shape == (5, 6) and (lab[:, 0] == np.arange(5)).all()
+          and np.allclose(lab[:, 1], [FM_D1 * j.min() for j in ons])
+          and (lab[:, 2:5] == rlab[:, :3]).all() and np.allclose(lab[:, 5], rlab[:, 3], equal_nan=True),
+          f'{lab} {rlab}')
+    want = []
+    for k, a in enumerate(amps):
+        if (a >= 7.5).sum() >= 2 * FM_NMIN:
+            want.append((k, 1.0))
+        elif a.max() < 1.0 + 1e-9:
+            want.append((k, -1.0))
+    strong = [k for k, w in want if w == 1.0]
+    check('firstmotion S1 every event whose upward motions clear snr= is a blast, and every one below it unknown',
+          [k for k, _ in want] == [0, 1, 3, 4] and all(lab[k, 2] == w for k, w in want), f'{lab}')
+    check('firstmotion S1 an event clear of snr= at every station has every first motion upward',
+          amps[0].min() >= 7.5 and (pol[pol[:, 0] == 0, 2] == 1).all() and lab[0, 3] == ns and lab[0, 5] == 1.0,
+          f'{amps[0].min()} {lab[0]}')
+    print(f'firstmotion S1: labels {lab[:, 2].astype(int).tolist()} at scales {scales}, '
+          f'up {lab[:, 3].astype(int).tolist()}, down {lab[:, 4].astype(int).tolist()}', file=sys.stderr)
+
+    ## the noise alone at the defaults: given each pick's level mu and
+    ## noise sigma, its after= samples are fresh gaussian noise, so it has
+    ## a first motion with the chance 1 - (1 - Q(3 sigma - mu) - Q(3 sigma
+    ## + mu))^10; the share over a record of noise alone, at S1's picks,
+    ## is that within four errors
+    quiet = rng.standard_normal(rec.shape)
+    srcq  = fm_write(work, 's1q', quiet)
+    p, labq, polq = fm_run(build, work, 's1q', srcq, pk, ev, 'up=1')
+    if p.returncode == 0:
+        from math import erfc
+        x    = quiet.astype('=f4').astype('=f8')
+        mus  = [(np.mean(x[s, j - FM_NB:j]), np.std(x[s, j - FM_NB:j])) for j in ons for s, j in enumerate(j)]
+        pone = 1.0 - (1.0 - np.array([0.5 * erfc((3.0 * q - m) / np.sqrt(2.0)) + 0.5 * erfc((3.0 * q + m) / np.sqrt(2.0))
+                                      for m, q in mus])) ** FM_NA
+        got  = float((polq[:, 2] != 0).mean())
+        err  = float(np.sqrt((pone * (1 - pone)).sum()) / len(pone))
+        print(f'firstmotion S1: on noise alone at the defaults, {got:.4f} of the picks have a first motion '
+              f'(the gaussian tail gives {pone.mean():.4f}), {(polq[:, 2] != 0).sum() / len(ons):.1f} of '
+              f'{ns} an event; labels {labq[:, 2].astype(int).tolist()}', file=sys.stderr)
+    check('firstmotion S1 on noise alone at the defaults, the share of picks with a first motion is the gaussian '
+          'tail\'s, within four errors', p.returncode == 0 and abs(got - pone.mean()) <= 4 * err, p.stderr)
+
+    ## S2, a slip: the double couples of 24 orientations, at the defaults.
+    ## an orientation splits the array where a fifth of the stations or
+    ## more, of those whose arrival is 1.5 snr= or more, lie on each side
+    ## of its nodal planes; each such event is not a blast, its first
+    ## motions mixed, and every pick of 1.5 snr= or more has the sign of
+    ## its radiation
+    evs = []
+    for k in range(24):
+        n  = rng.standard_normal(3)
+        n /= np.linalg.norm(n)
+        v  = rng.standard_normal(3)
+        v -= v.dot(n) * n
+        v /= np.linalg.norm(v)
+        evs.append((1.0 + 1.5 * k, np.outer(n, v) + np.outer(v, n), 80.0))
+    rec2, ons2, amps2 = fm_record(rng, sta, evs, 19000)
+    src2   = fm_write(work, 's2', rec2)
+    pk, ev = fm_tables(work, 's2', ons2)
+    p, lab2, pol2 = fm_run(build, work, 's2', src2, pk, ev, 'up=1')
+    check('firstmotion S2 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        rpol, rlab = fm_labels_ref(rec2, ons2, 1)
+        check('firstmotion S2 each pick\'s first motion and ratio are sect. 2\'s, taken directly',
+              fm_same(pol2, rpol), '')
+        split, sure = [], True
+        for k, a in enumerate(amps2):
+            big = np.abs(a) >= 4.5
+            fup = (a[big] > 0).mean()
+            got = pol2[pol2[:, 0] == k]
+            sure = sure and bool((got[big, 2] == np.sign(a[big])).all())
+            if 0.2 <= fup <= 0.8:
+                split.append(k)
+        check('firstmotion S2 every pick of 1.5 snr= or more has the sign of its radiation', sure, '')
+        check('firstmotion S2 every orientation whose nodal planes split the array is not a blast, its first '
+              'motions mixed',
+              len(split) >= 12 and all(lab2[k, 2] == 0 and lab2[k, 3] > 0 and lab2[k, 4] > 0 for k in split),
+              f'{len(split)} split, {lab2[split]}')
+        print(f'firstmotion S2: {len(split)} of 24 orientations split the array; the others labelled '
+              f'{[int(lab2[k, 2]) for k in range(24) if k not in split]}', file=sys.stderr)
+
+    ## S3, a collapse: the implosion, clear of snr= at every station, at
+    ## the defaults: every first motion downward, not a blast, frac 0
+    rec3, ons3, amps3 = fm_record(rng, sta, [(1.0, -eye, 80.0)], 1500)
+    src3   = fm_write(work, 's3', rec3)
+    pk, ev = fm_tables(work, 's3', ons3)
+    p, lab3, pol3 = fm_run(build, work, 's3', src3, pk, ev, 'up=1')
+    check('firstmotion S3 a collapse is not a blast, every first motion downward, frac 0',
+          p.returncode == 0 and amps3[0].max() <= -7.5 and lab3.shape == (1, 6)
+          and (lab3[0, 2:] == [0, 0, ns, 0]).all() and (pol3[:, 2] == -1).all(), p.stderr)
+
+    ## S4, a reversed channel: S1 with the trace of station 157 (100 m
+    ## from the middle) negated, at S1's parameters and the default frac=:
+    ## the events S1 labels blasts still are, and that station is
+    ## downward in polout= on each, every other pick as in S1
+    s0     = 157
+    rec4   = rec.copy()
+    rec4[s0] *= -1.0
+    src4   = fm_write(work, 's4', rec4)
+    pk, ev = fm_tables(work, 's1', ons)
+    p, lab4, pol4 = fm_run(build, work, 's4', src4, pk, ev, 'up=1', 'snr=5')
+    if p.returncode == 0:
+        at   = pol4[:, 1] == s0
+        hold = all(lab4[k, 2] == 1 and lab4[k, 3] == lab[k, 3] - 1 and lab4[k, 4] == lab[k, 4] + 1
+                   for k in strong)
+        down = all(pol4[at & (pol4[:, 0] == k), 2][0] == -1 for k in strong)
+        rest = (pol4[~at] == pol[~at]).all()
+    check('firstmotion S4 a reversed channel: still a blast at the default frac=, and that station downward in '
+          'polout=', p.returncode == 0 and hold and down and rest, p.stderr)
+
+    ## S5, the sense: S1 with every trace negated and up=-1 gives S1's
+    ## labels and first motions, to the bit
+    src5 = fm_write(work, 's5', -rec)
+    pk, ev = fm_tables(work, 's1', ons)
+    p, lab5, pol5 = fm_run(build, work, 's5', src5, pk, ev, 'up=-1', 'snr=5')
+    check('firstmotion S5 every trace negated with up=-1 gives S1\'s labels and first motions, to the bit',
+          p.returncode == 0 and lab5.tobytes() == lab.tobytes() and pol5.tobytes() == pol.tobytes(), p.stderr)
+
+    ## S6, the refusal: a run without up=, and one with up=2, are refused
+    ## with the line of sect. 3, word for word and alone; so is every
+    ## other value than 1 or -1; and up=1, up=-1 and --up -1 are taken
+    for args in ([], ['up=2'], ['up=0'], ['up=-2'], ['up=x'], ['up=1.5'], ['up=+1'], ['up=']):
+        p = run(build, 'firstmotion', f'picks={pk}', f'events={ev}', *args, src, out=work / 'fm_s6.rsf')
+        check(f'firstmotion S6 a run with {args[0] if args else "no up="} is refused with the line of sect. 3, '
+              'word for word', p.returncode == 1 and p.stderr == FM_UP_LINE, p.stderr)
+    for args in (['up=1'], ['up=-1'], ['--up', '-1']):
+        p = run(build, 'firstmotion', f'picks={pk}', f'events={ev}', 'pack=y', *args, src, out=work / 'fm_s6.rsf')
+        check(f'firstmotion S6 {" ".join(args)} is taken', p.returncode == 0, p.stderr)
+
+    ## S8, an offset: S1's record at snr=5 and the noise alone at the
+    ## defaults, each in double with and without half the noise's level
+    ## added to every sample. the level takes the offset out, so each
+    ## pair gives the same labels and first motions, the ratios to 1e-9
+    ## of themselves, and the noise alone's first motions are upward at
+    ## about half, within four errors. the control, taken directly: read
+    ## from zero, nine in ten or more of them are upward
+    c8, got8 = 0.5, {}
+    pk, ev   = fm_tables(work, 's1', ons)
+    for tag, r8, args in (('s8', rec, ('snr=5',)), ('s8q', quiet, ())):
+        for off in (0.0, c8):
+            src8 = fm_write(work, f'{tag}_{off:g}', r8 + off, fmt='native_double')
+            got8[(tag, off)] = fm_run(build, work, f'{tag}_{off:g}', src8, pk, ev, 'up=1', *args)
+    ok8 = all(v[0].returncode == 0 for v in got8.values())
+    check('firstmotion S8 runs on records with and without an offset', ok8,
+          ''.join(v[0].stderr for v in got8.values()))
+    if not ok8:
+        return
+    for tag in ('s8', 's8q'):
+        (_, la, pa), (_, lb, pb) = got8[(tag, 0.0)], got8[(tag, c8)]
+        check(f'firstmotion S8 {"S1" if tag == "s8" else "the noise alone"} with an offset gives the labels and '
+              'first motions without it, the ratios to 1e-9',
+              (la[:, :5] == lb[:, :5]).all() and np.array_equal(la[:, 5], lb[:, 5], equal_nan=True)
+              and (pa[:, :3] == pb[:, :3]).all() and np.allclose(pa[:, 3], pb[:, 3], rtol=1e-9, atol=0.0),
+              f'{la} {lb}')
+    pq   = got8[('s8q', c8)][2][:, 2]
+    nq   = int((pq != 0).sum())
+    fq   = float((pq == 1).sum() / max(nq, 1))
+    xq   = quiet + c8
+    zero = [fm_motion_ref(xq[s], int(j), FM_NB, FM_NA, 3.0, level=False)[0] for js in ons for s, j in enumerate(js)]
+    nz   = sum(1 for m in zero if m)
+    fz   = sum(1 for m in zero if m == 1) / max(nz, 1)
+    print(f'firstmotion S8: on the noise alone with an offset of {c8:g}, {nq} first motions, {fq:.3f} upward; read '
+          f'from zero, {nz}, {fz:.3f} upward', file=sys.stderr)
+    check('firstmotion S8 the noise alone with an offset has its first motions upward at about half, within four '
+          'errors', nq >= 30 and abs(fq - 0.5) <= 4 * np.sqrt(0.25 / nq), f'{nq} {fq}')
+    check('firstmotion S8 [control] read from zero, nine in ten or more of them are upward', nz >= 30 and fz >= 0.9,
+          f'{nz} {fz}')
+
+
+def fm_geophone_arrival(n=125, d1=FM_D1, tau=0.004, f0=10.0, damp=0.7):
+    '''a causal arrival whose first swing is downward, as a geophone
+    records it: the one-sided ground pulse -(t/tau) exp(1 - t/tau)
+    through s^2 / (s^2 + 2 damp w0 s + w0^2), bilinear at 2/d1; sample 0
+    the onset, largest magnitude 1'''
+    t  = d1 * np.arange(n)
+    v  = -(t / tau) * np.exp(1.0 - t / tau)
+    w0 = 2 * np.pi * f0
+    k  = 2.0 / d1
+    a0 = k * k + 2 * damp * w0 * k + w0 * w0
+    a1 = (2 * w0 * w0 - 2 * k * k) / a0
+    a2 = (k * k - 2 * damp * w0 * k + w0 * w0) / a0
+    b  = np.array([1.0, -2.0, 1.0]) * k * k / a0
+    y  = np.zeros(n)
+    for i in range(n):
+        y[i] = b[0] * v[i] + (b[1] * v[i - 1] - a1 * y[i - 1] if i >= 1 else 0.0) \
+            + (b[2] * v[i - 2] - a2 * y[i - 2] if i >= 2 else 0.0)
+    return y / np.abs(y).max()
+
+
+def test_firstmotion_record(build, work):
+    '''S7, the record as recorded: stalta on a zero-phase band, the picks
+    on the record high-passed a decade below it (issue #500), the first
+    motions read on the record as recorded (the maintainer's ruling of
+    2026-12-15 on the Lalor check), at the defaults'''
+    rng  = np.random.default_rng(2013)
+    st   = [10.0, 30.0, 100.0, 300.0, 1000.0]
+    ng   = 56
+    n1   = 30000
+    ns   = ng * len(st)
+    kon  = 15000 + 3 * (np.arange(ns) % ng)
+    wav  = fm_geophone_arrival()
+    rec  = rng.standard_normal((ns, n1))
+    for s in range(ns):
+        rec[s, kon[s]:kon[s] + wav.size] += st[s // ng] * wav
+    src  = fm_write(work, 's7', rec)
+    band, hp, trig, evs = (work / f'fm_s7_{n}.rsf' for n in ('band', 'hp', 'trig', 'events'))
+    tabs = {w: (work / f'fm_s7_{w}_picks.rsf', work / f'fm_s7_{w}_ev.rsf') for w in ('hp', 'band')}
+    ## the chain of sect. 3 at the lalor check's parameters, and pickphase
+    ## on the band as the chain was before issue #500 (a control)
+    q = [run(build, 'bandpass', 'flo=20', 'fhi=100', 'nlo=4', 'nhi=4', 'pad=y', 'pack=y', src, out=band)]
+    q.append(run(build, 'bandpass', 'flo=2', 'nlo=4', 'pad=y', 'pack=y', src, out=hp))
+    q.append(run(build, 'stalta', 'sta=0.05', 'lta=10', 'on=4', 'off=1.5', 'coin=40', 'win=1', 'pack=y',
+                 f'trigout={trig}', band, out=evs))
+    for w, recx in (('hp', hp), ('band', band)):
+        q.append(run(build, 'pickphase', 'method=aic', 'before=0.3', 'after=0.15', 'pack=y', f'trig={trig}',
+                     f'eventsout={tabs[w][1]}', recx, out=tabs[w][0]))
+    check('firstmotion S7 the chain runs: bandpass, stalta on the band, and pickphase on the high-passed record '
+          'and on the band', all(p.returncode == 0 for p in q), ' '.join(p.stderr for p in q))
+    if any(p.returncode != 0 for p in q):
+        return
+    jpk, evn = {}, {}
+    for w, (pk, ev) in tabs.items():
+        evt    = read_output(ev).reshape(-1, 3)
+        pks    = read_output(pk).reshape(-1, 5)
+        evn[w] = int(np.argmax(evt[:, 2]))
+        sel    = pks[(pks[:, 0] == evn[w]) & (pks[:, 2] == 0)]
+        jpk[w] = {int(r[1]): int(np.floor((evt[evn[w], 1] + r[3]) / FM_D1 + 0.5)) for r in sel}
+    check('firstmotion S7 the picks name every trace in the event of the onsets, on the high-passed record and on '
+          'the band', all(sorted(v) == list(range(ns)) for v in jpk.values()),
+          f'{[len(v) for v in jpk.values()]} of {ns}')
+
+    def motions(tag, srcx, w, *args):
+        '''each trace's first motion from the picks w of the onsets'''
+        p, _, pol = fm_run(build, work, tag, srcx, *tabs[w], 'up=1', *args)
+        if p.returncode != 0:
+            return p.stderr
+        return {int(r[1]): int(r[2]) for r in pol if int(r[0]) == evn[w]}
+
+    def counts(mo):
+        '''up, down and none at each strength'''
+        if not isinstance(mo, dict):
+            return mo
+        return [[sum(1 for s in range(g * ng, (g + 1) * ng) if mo.get(s, 0) == m) for m in (1, -1, 0)]
+                for g in range(len(st))]
+
+    raw  = motions('s7_raw', src, 'hp')
+    near = [s for s in range(ns) if abs(jpk['hp'][s] - kon[s]) <= 2]
+    bb   = counts(motions('s7_bb', band, 'band'))
+    old  = counts(motions('s7_old', src, 'band'))
+    off  = {w: [np.array([(jpk[w][s] - kon[s]) * FM_D1 * 1e3 for s in range(g * ng, (g + 1) * ng)])
+                for g in range(len(st))] for w in jpk}
+    print(f'firstmotion S7: strengths {st}; pick less onset, median and range ms, on the high-passed record '
+          f'{[(int(np.median(o)), int(o.min()), int(o.max())) for o in off["hp"]]}, on the band '
+          f'{[(int(np.median(o)), int(o.min()), int(o.max())) for o in off["band"]]}; up/down/none at the defaults, '
+          f'the chain\'s picks read on the record {counts(raw)} ({ns - len(near)} picks more than two samples from '
+          f'the onset), the band\'s picks read on the band {bb} and on the record {old}', file=sys.stderr)
+    check('firstmotion S7 read on the record as recorded with the chain\'s picks at the defaults, every pick from '
+          'strength 30 to 1000 is within two samples of its onset and downward, and at strength 10 all but two or '
+          'fewer of those within two samples',
+          isinstance(raw, dict) and all(s in near and raw.get(s) == -1 for s in range(ng, ns))
+          and sum(1 for s in near if s < ng and raw.get(s) != -1) <= 2,
+          f'{counts(raw)} {ns - len(near)} {[(s, raw.get(s), jpk["hp"][s] - kon[s]) for s in range(ns) if raw.get(s) != -1]}')
+    check('firstmotion S7 [control] the band\'s picks read on the band, as the ruling of 2026-12-15 found them, give '
+          'most first motions at strengths 10 and 30 upward, the wrong sense',
+          isinstance(bb, list) and all(bb[g][0] > ng // 2 for g in (0, 1)), f'{bb}')
+    check('firstmotion S7 [control] the band\'s picks, the chain before issue #500, fall 48 ms or more before the '
+          'onset at strengths 300 and 1000, and read on the record at the defaults give no first motion or a wrong '
+          'one at most of them', isinstance(old, list) and all(old[g][1] < ng // 2 and off['band'][g].max() <= -48.0
+                                                                 for g in (3, 4)),
+          f'{old} {[o.max() for o in off["band"]]}')
+
+
+def test_firstmotion_rules(build, work):
+    '''sect. 2 at its edges, the chain from pickphase's own tables, and
+    a double record'''
+    rng = np.random.default_rng(20261216)
+    n1, ns = 4000, 6
+    rec = rng.standard_normal((ns, n1))
+    ons = [np.array([1000, 1000, 1000, 1000, 1000, 1000])]
+    wav = 20.0 * np.cos(16 * np.pi * FM_D1 * np.arange(200)) * np.exp(-FM_D1 * np.arange(200) / 0.1)
+    for s in range(ns):
+        rec[s, 1000:1200] += wav
+    ## the edges, one a station: station 1 is zero before its pick (no
+    ## noise); station 2 holds a nan in its noise window, and station 3
+    ## an inf on its pick's sample; station 4's search holds 0.5 times the
+    ## noise alone (no sample at snr=); station 5's pick is past the
+    ## record's end, and a second pick of it is at sample 2, under three
+    ## samples of noise; a pick of phase 1 is passed over
+    rec[1, :1000]     = 0.0
+    rec[2, 900]       = np.nan
+    rec[3, 1000]      = np.inf
+    rec[4, 1000:1200] = 0.5
+    rows = [(0, s, 0.0, 0.0, 0.05) for s in range(5)] + [(0, 5, 0.0, FM_D1 * 3500, 0.05),
+                                                          (0, 5, 0.0, FM_D1 * (2 - 1000), 0.05),
+                                                          (0, 0, 1.0, 0.1, 0.05)]
+    src    = fm_write(work, 'r1', rec)
+    pk, ev = fm_tables(work, 'r1', ons, rows=rows)
+    p, lab, pol = fm_run(build, work, 'r1', src, pk, ev, 'up=1', 'nmin=1')
+    check('firstmotion sect. 2 runs on the edges', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('firstmotion sect. 2 a pick with no noise, a nan or an inf among the samples read, no sample at '
+              'snr= times the noise, outside the record or under three samples of noise has no first motion, '
+              'and a pick of phase 1 is passed over',
+              pol.shape == (7, 4) and list(pol[:, 2]) == [1, 0, 0, 0, 0, 0, 0] and (pol[1:, 3] == 0).all()
+              and pol[0, 3] >= 3.0, f'{pol}')
+        check('firstmotion sect. 2 the run counts each reason on stderr',
+              '1 of 7 P picks with a first motion, 1 up and 0 down, and of the rest 1 with no sample at snr= '
+              'times the noise, 2 with a noise window under three samples or constant, 1 outside the record and '
+              '2 at a sample that is nan or inf; 1 pick of other phases passed over' in p.stderr, p.stderr)
+        check('firstmotion sect. 2 one first motion makes a blast at nmin=1, frac 1; nmin=2 makes it unknown',
+              (lab[0, 2:] == [1, 1, 0, 1]).all()
+              and fm_run(build, work, 'r1b', src, pk, ev, 'up=1', 'nmin=2')[1][0, 2] == -1, f'{lab}')
+    ## an event no pick names is unknown, with frac nan
+    pk2, ev2 = fm_tables(work, 'r2', ons + ons, rows=[(0, s, 0.0, 0.0, 0.05) for s in (0, 4)])
+    p, lab, pol = fm_run(build, work, 'r2', src, pk2, ev2, 'up=1', 'nmin=1')
+    check('firstmotion sect. 2 an event that no pick names is unknown, up 0, down 0, frac nan',
+          p.returncode == 0 and lab.shape == (2, 6) and (lab[1, 2:5] == [-1, 0, 0]).all() and np.isnan(lab[1, 5]),
+          p.stderr)
+
+    ## the line at frac= is "at least": 9 of 10 upward is a blast at
+    ## frac=0.9 and not at frac=0.95; 10 first motions are labelled at
+    ## nmin=10 and unknown at nmin=11
+    rec10 = rng.standard_normal((10, 2000))
+    for s in range(10):
+        rec10[s, 1000:1200] += wav * (-1.0 if s == 7 else 1.0)
+    src10    = fm_write(work, 'r10', rec10)
+    pk, ev   = fm_tables(work, 'r10', [np.full(10, 1000)])
+    got      = {}
+    for args in (('frac=0.9', 'nmin=10'), ('frac=0.95', 'nmin=10'), ('frac=0.9', 'nmin=11')):
+        p, lab, _ = fm_run(build, work, 'r10', src10, pk, ev, 'up=1', *args)
+        got[args] = lab[0, 2:].tolist() if p.returncode == 0 else p.stderr
+    check('firstmotion sect. 2 an event is a blast when frac is frac= or more, and unknown with fewer than nmin= '
+          'first motions',
+          got == {('frac=0.9', 'nmin=10'): [1, 9, 1, 0.9], ('frac=0.95', 'nmin=10'): [0, 9, 1, 0.9],
+                  ('frac=0.9', 'nmin=11'): [-1, 9, 1, 0.9]}, f'{got}')
+
+    ## the chain from pickphase's own tables (A3's kind): of three events
+    ## the middle one has three triggers and is left out, so the picks'
+    ## events 0 and 1 are stalta's 0 and 2, rows 0 and 1 of eventsout=;
+    ## an explosion and a collapse, labelled 1 and 0 at nmin=4
+    rec = rng.standard_normal((4, 3000))
+    for s in range(4):
+        for t0, a in ((1000, 20.0), (1500, -20.0), (2000, -20.0)):
+            rec[s, t0 + 10 * s:t0 + 10 * s + 200] += a * wav[:200] / 20.0
+    src  = fm_write(work, 'r3', rec)
+    trig = work / 'fm_r3_trig.rsf'
+    rows = [(e, s, FM_D1 * (t0 + 10 * s) - 0.004, FM_D1 * (t0 + 10 * s) + 0.5)
+            for e, t0 in enumerate((1000, 1500, 2000)) for s in range(4) if not (e == 1 and s == 3)]
+    write_double(trig, np.array(rows, '=f8'), [rsf.Axis(4, 1.0, 0.0, None, None),
+                                               rsf.Axis(len(rows), 1.0, 0.0, None, None)])
+    picks, evo = work / 'fm_r3_picks.rsf', work / 'fm_r3_ev.rsf'
+    q = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', f'eventsout={evo}', 'pack=y', src,
+            out=picks)
+    check('firstmotion the chain: pickphase runs on A3\'s kind of table', q.returncode == 0, q.stderr)
+    if q.returncode != 0:
+        return
+    p, lab, pol = fm_run(build, work, 'r3', src, picks, evo, 'up=1', 'nmin=4')
+    check('firstmotion the chain: pickphase\'s picks and eventsout= give an explosion a blast and a collapse not, '
+          'each event as numbered in the picks, its start that of eventsout=',
+          p.returncode == 0 and lab.shape == (2, 6) and list(lab[:, 0]) == [0, 1] and list(lab[:, 2]) == [1, 0]
+          and np.allclose(lab[:, 1], read_output(evo).reshape(-1, 3)[:, 1]), p.stderr)
+
+    ## a double record gives what the float record gives, to the bit
+    srcd = fm_write(work, 'r3d', rec.astype('=f4').astype('=f8'), fmt='native_double')
+    pd, labd, pold = fm_run(build, work, 'r3d', srcd, picks, evo, 'up=1', 'nmin=4')
+    check('firstmotion a double record gives the float record\'s labels and first motions, to the bit',
+          pd.returncode == 0 and p.returncode == 0 and labd.tobytes() == lab.tobytes()
+          and pold.tobytes() == pol.tobytes(), pd.stderr)
+
+
+def test_firstmotion_refusals(build, work):
+    '''the refusals of sect. 3, one line each, and the keys the tables
+    are held to and the outputs carry'''
+    rng = np.random.default_rng(20261217)
+    rec = rng.standard_normal((4, 2000))
+    for s in range(4):
+        rec[s, 1000:1100] += 20.0 * np.exp(-FM_D1 * np.arange(100) / 0.05)
+    ons    = [np.full(4, 1000)]
+    src    = fm_write(work, 'x', rec)
+    pk, ev = fm_tables(work, 'x', ons)
+    out    = work / 'fm_x_out.rsf'
+
+    def one(name, args, want, srcx=src):
+        p = run(build, 'firstmotion', *args, 'pack=y', srcx, out=out)
+        check(f'firstmotion refuses {name} in one line', p.returncode == 1 and p.stderr.count('\n') == 1
+              and p.stderr.startswith('firstmotion: ') and want in p.stderr, p.stderr)
+
+    base = [f'picks={pk}', f'events={ev}', 'up=1']
+    one('a run without picks=', [f'events={ev}', 'up=1'], 'picks= must be given, the picks pickphase writes')
+    one('a run without events=', [f'picks={pk}', 'up=1'], 'events= must be given, the events pickphase')
+    for bad in ('before=0', 'before=-1', 'before=nan', 'before=inf', 'after=0', 'after=-0.05'):
+        one(f'{bad}', base + [bad], 'must each be positive and finite')
+    one('an after= shorter than one sample', base + ['after=0.0019'],
+        'after=0.0019 is shorter than one sample of 0.002')
+    for bad in ('snr=0', 'snr=-3', 'snr=inf'):
+        one(f'{bad}', base + [bad], 'must be positive and finite')
+    one('nmin=0', base + ['nmin=0'], 'nmin=0 must be 1 or more')
+    for bad in ('frac=0.5', 'frac=1.01', 'frac=nan', 'frac=0'):
+        one(f'{bad}', base + [bad], 'must be above 0.5 and at most 1')
+    ms = work / 'fm_x_ms.rsf'
+    with rsf.create(ms, axes=[rsf.Axis(2000, 2.0, 0.0, 'Time', 'ms'), rsf.Axis(4, 1.0, 0.0, 'Station', None)],
+                    data_format='native_float') as w:
+        w.array[:] = rec.astype('=f4')
+    one('axis 1 not in seconds', base, 'axis 1 is in unit1="ms", not seconds', srcx=ms)
+    cube = work / 'fm_x_3d.rsf'
+    with rsf.create(cube, axes=pk_axes(1000, FM_D1, 2) + [rsf.Axis(2, 1.0, 0.0, None, None)],
+                    data_format='native_float') as w:
+        w.array[:] = rec.astype('=f4').reshape(2, 2, 2000)[:, :, :1000]
+    one('a record with an axis 3', base, 'axis 3 has 2 indices', srcx=cube)
+    one('a picks= that is not n1 = 5', [f'picks={ev}', f'events={ev}', 'up=1'],
+        'picks= must be n1 = 5 (event, station, phase, time, unc), as pickphase writes it')
+    one('an events= that is not n1 = 3', [f'picks={pk}', f'events={pk}', 'up=1'],
+        'events= must be n1 = 3 (event, start, picks), as pickphase writes it')
+    sev = work / 'fm_x_stalta.rsf'
+    with rsf.create(sev, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)],
+                    data_format='native_double', keys={'stalta_columns': 'start,end,stations'}) as w:
+        w.array[:] = np.array([[2.0, 2.5, 4.0]])
+    one('stalta\'s events as events=', [f'picks={pk}', f'events={sev}', 'up=1'],
+        'events= is a table of stalta_columns=start,end,stations, not the events pickphase writes')
+    for name, rows, want in (
+            ('a pick that names an event events= does not hold', [(1, 0, 0.0, 0.0, 0.05)],
+             'picks= row 0 names event 1, not a row of the 1 of events='),
+            ('a pick that names a station the record does not hold', [(0, 0, 0.0, 0.0, 0.05), (0, 4, 0.0, 0.0, 0.05)],
+             'picks= row 1 names station 4, not a trace of the 4 of the record'),
+            ('a picks= that holds a nan', [(0, 0, 0.0, np.nan, 0.05)],
+             'picks= holds a value that is nan or inf, in row 0')):
+        pkx, _ = fm_tables(work, 'xr', ons, rows=rows)
+        one(name, [f'picks={pkx}', f'events={ev}', 'up=1'], want)
+    for name, erow, want in (
+            ('an events= start the record does not hold', [(0, 9.0, 4)],
+             'events= row 0 starts at 9, which the record does not hold: its axis 1 runs from 0 to 3.998'),
+            ('an events= event that is not a whole number', [(0.5, 2.0, 4)],
+             'events= row 0 names event 0.5, not a whole number of 0 or more')):
+        evx = work / 'fm_x_evbad.rsf'
+        write_double(evx, np.array(erow, '=f8'), [rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)])
+        one(name, [f'picks={pk}', f'events={evx}', 'up=1'], want)
+
+    ## the keys (phase-picking-v1.md sect. 2, as pickphase holds trig=):
+    ## a record_epoch1 of another instant, or a record_mseed_ids in
+    ## another order, refused with both named; one instant in other
+    ## digits taken; where only the record or only events= binds the
+    ## instant, or only the record or only picks= names the stations, one
+    ## line says it is not checked; the outputs carry the instant and the
+    ## stations' ids from whichever input binds them
+    epoch    = '2013-03-01T06:00:00.12Z'
+    ids      = ','.join(f'XX.L{k:03d}..DPZ' for k in range(4))
+    rec_keys = fm_write(work, 'xk', rec, keys={'epoch1': epoch, 'mseed_ids': ids})
+    swapped  = ','.join(ids.split(',')[i] for i in (0, 2, 1, 3))
+    cases = (
+        ('both tables of the record itself', {'record_epoch1': '2013-03-01T06:00:00.120Z'},
+         {'record_mseed_ids': ids}, rec_keys, 0, ''),
+        ('an events= of another instant', {'record_epoch1': '2013-03-01T07:00:00.12Z'}, {}, rec_keys, 1,
+         'firstmotion: events= was made on a record whose epoch1 is 2013-03-01T07:00:00.12Z, and this record\'s '
+         'is 2013-03-01T06:00:00.12Z, so its times would give wrong first motions\n'),
+        ('a picks= of another station order', {'record_epoch1': epoch}, {'record_mseed_ids': swapped}, rec_keys, 1,
+         'firstmotion: picks= was made on stations in another order than this record\'s: trace 1 is XX.L002..DPZ '
+         'in its record_mseed_ids and XX.L001..DPZ in the record\'s mseed_ids, so its first motions would be read '
+         'at the wrong stations\n'),
+        ('tables with no keys on a record with both', {}, {}, rec_keys, 0,
+         'firstmotion: the record has epoch1 and events= no record_epoch1, so whether events= was made on this '
+         'record\'s times is not checked\nfirstmotion: the record has mseed_ids and picks= no record_mseed_ids, '
+         'so the station order of picks= is not checked\n'),
+        ('tables with both keys on a record with none', {'record_epoch1': epoch}, {'record_mseed_ids': ids}, src, 0,
+         'firstmotion: events= has record_epoch1 and the record no epoch1, so whether events= was made on this '
+         'record\'s times is not checked\nfirstmotion: picks= has record_mseed_ids and the record no mseed_ids, '
+         'so the station order of picks= is not checked\n'))
+    for k, (name, ekeys, pkeys, srcx, want, said) in enumerate(cases):
+        pkx, evx = fm_tables(work, f'xk{k}', ons, ekeys=ekeys, pkeys=pkeys)
+        p, lab, pol = fm_run(build, work, f'xk{k}', srcx, pkx, evx, 'up=1', 'nmin=4')
+        notes = p.stderr.split('firstmotion: 1 event labelled')[0] if want == 0 else p.stderr
+        carry = None if want else rsf.RsfFile(work / f'fm_xk{k}_labels.rsf').header.get('record_epoch1')
+        pcar  = None if want else rsf.RsfFile(work / f'fm_xk{k}_pol.rsf').header.get('record_epoch1')
+        icar  = None if want else [rsf.RsfFile(work / f'fm_xk{k}_{t}.rsf').header.get('record_mseed_ids')
+                                   for t in ('labels', 'pol')]
+        named = srcx == rec_keys or 'record_mseed_ids' in ekeys or 'record_mseed_ids' in pkeys
+        check(f'firstmotion keys: {name} ' + ('refused, both named' if want
+                                              else 'taken, the instant and the stations\' ids carried'),
+              p.returncode == want and notes == said
+              and (want or (carry == pcar == (epoch if srcx == rec_keys or ekeys else None)
+                            and icar == [ids if named else None] * 2 and lab[0, 2] == 1)),
+              f'{p.stderr} {icar}')
+    p, lab, pol = fm_run(build, work, 'xk_none', src, pk, ev, 'up=1', 'nmin=4')
+    check('firstmotion keys: no input binds an instant or ids, and the outputs carry neither',
+          p.returncode == 0 and all(key not in rsf.RsfFile(work / f'fm_xk_none_{t}.rsf').header
+                                    for key in ('record_epoch1', 'record_mseed_ids') for t in ('labels', 'pol')),
+          p.stderr)
+
 
 def select(only):
     '''
@@ -20454,6 +21163,10 @@ def main():
         test_stalta_sigmas(build, work)
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
+        test_firstmotion(build, work)
+        test_firstmotion_record(build, work)
+        test_firstmotion_rules(build, work)
+        test_firstmotion_refusals(build, work)
         test_pipeline(build, work)
 
     if args.only:

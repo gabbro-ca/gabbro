@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-16 15:15 MST
+Updated 2026-12-17 01:35 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -11,6 +11,11 @@ event. S picks, the kurtosis method, the rule for the uncertainty and
 the association (steps 3 to 5) are later steps. Every choice this
 spec makes that the issue does not is listed in sect. 7, each ruled
 by the maintainer as built.
+
+**Changed 2026-12-17 01:35 MST (issue #403): the check that
+`pickphase`'s tables carry the record's `mseed_ids` is A9.** It was A8
+on the branch of #499, and issue #500's chain took A8 on main first.
+No check and no behaviour changed.
 
 **Changed 2026-12-16 15:15 MST (issue #500, ruled by the maintainer
 2026-12-16): `pickphase` picks the record high-passed a decade below
@@ -39,6 +44,32 @@ twice an hour, raising `coin=` by a rule of its own read from the
 first run's summary line. `sigmas=` does it in one run (sect. 3 item
 3), writes the `coin=` it used on both tables as `stalta_coin=`, and
 says it in a line; without `sigmas=` nothing changes. T12 holds it.
+
+**Changed 2026-12-15 10:28 MST (issues #489 and #403): the table of
+sect. 6 lists T11, A7 and A9.** The reference suite has held them
+since the changes they came with, T11 and A7 with issue #489 and A9
+with the change of 2026-12-15 01:16 MST below, and the table did not
+list them. No check and no behaviour changed.
+
+**Changed 2026-12-15 01:16 MST (issue #403): `pickphase`'s tables
+carry the record's `mseed_ids`.** A record that names its channels in
+`mseed_ids`, as `gbconvert from=mseed` writes it, gave `stalta`'s
+tables the key `record_mseed_ids` and `pickphase`'s picks and
+`eventsout=` only `record_epoch1`, so `firstmotion`, which holds both
+to its record (`blast-labels-v1.md` sect. 3), said on every such run
+that the station order of `picks=` was not checked. The picks and
+`eventsout=` now carry the record's `mseed_ids` as `record_mseed_ids`,
+as they are, as `stalta`'s tables do (sect. 2, "The record and its
+trigger table"): on such a record the chain `stalta`, `pickphase`,
+`firstmotion` prints no line that something is not checked, and
+`firstmotion` refuses either table made on another station order. A
+record without `mseed_ids` gives the tables as before, to the byte:
+of 409 runs of `pickphase`, the reference suite's and a grid of the
+keys a record and its `trig=` can carry, under the build before the
+change and after it, the 77 that wrote tables from a record with
+`mseed_ids` differ in that one header line alone, and the other 332
+are identical, headers included, the 27 on a record without
+`mseed_ids` among them. A9 holds the key.
 
 **Changed 2026-12-14 21:50 MST (issue #74): the Kilauea paragraph
 of sect. 6 names the nodes' FDSN deposits by their DOIs.**
@@ -260,17 +291,21 @@ tables without the key.
 
 **The record and its trigger table.** A record that names its
 channels in `mseed_ids` (`gbconvert from=mseed`, in the order of axis
-2) gives `stalta`'s tables that carry them as `record_mseed_ids`.
-`pickphase` holds `trig=` to the record it is given where both say
-(issue #489): a `record_epoch1` that names another instant than the
-record's `epoch1` (compared as instants, so `.12` and `.120` are one)
-is refused, both values named, since a trigger table of another
-record gives wrong picks; and a `record_mseed_ids` that differs from
-the record's `mseed_ids` is refused, naming the first trace where they
-differ and its two ids, since its picks would go to the wrong
-stations. Where only one of the two carries a key, one line on stderr
-says that it is not checked. Nothing ties the order of axis 2 to
-`ttfield stations=`, which names no station.
+2) gives tables that carry them as `record_mseed_ids`, as they are:
+`stalta`'s events and `trigout=`, and `pickphase`'s picks and
+`eventsout=` (issue #403), which `firstmotion` holds to its record
+(`blast-labels-v1.md` sect. 3). A record without `mseed_ids` gives
+tables without the key. `pickphase` holds `trig=` to the record it is
+given where both say (issue #489): a `record_epoch1` that names
+another instant than the record's `epoch1` (compared as instants, so
+`.12` and `.120` are one) is refused, both values named, since a
+trigger table of another record gives wrong picks; and a
+`record_mseed_ids` that differs from the record's `mseed_ids` is
+refused, naming the first trace where they differ and its two ids,
+since its picks would go to the wrong stations. Where only one of the
+two carries a key, one line on stderr says that it is not checked.
+Nothing ties the order of axis 2 to `ttfield stations=`, which names
+no station.
 
 ## 3. Detection, pinned (`stalta`)
 
@@ -410,6 +445,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T8 | a record with `epoch1`: the events and `trigout=` carry it as `record_epoch1`, the rows those of T7; a record without it, no key | exact |
 | T9 | an `lta=` that rounds to the record length; one station that began a trigger, and `coin=1` | one line each |
 | T10 | six stations, an event at 30 s whose coda ($\tau_d$ = 6 s) keeps every trigger on past 34 s under `lta=20`, and a second event at 34 s: two events of six, each trigger of the second 0 to 0.2 s after its onset, and pickphase's picks of it within 4 samples; the first event's start, stations, triggers and picks those of the record without the second, its window ending on the sample before the second's start; the coda alone, one trigger a station | exact; 0.2 s; 4 samples |
+| T11 | one trace and one trigger: the summary line reads "1 trace" and "1 trigger", and so does its count of the triggers in the events; two traces read "2 traces" | exact |
 | T12 | forty stations of unit noise with bursts of their own at random times, about ten trigger starts a second in all, and one event on every station at 60 s (`sta=0.2 lta=5 win=1`): at `coin=6` the chance coincidences are events and no table carries `stalta_coin=`; with `sigmas=5`, `stalta_coin=` on both tables is $\lceil m + 5\sqrt{m}\rceil$ of the run's own trigger count, the line says it, and the event at 60 s is the only one; a larger `coin=` is kept; `sigmas=` of 0, $-1$, nan, inf, and one that raises `coin=` past the traces, refused | exact; one line each |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
@@ -417,7 +453,9 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | A4 | a double record gives double picks, the float run's | $10^{-6}$ s |
 | A5 | a station beyond the traces, a table not n1 = 4, a `before=` under three samples | one line each |
 | A6 | a record with `epoch1`: the picks and `eventsout=` carry it as `record_epoch1`, and each pick's absolute time, `record_epoch1` plus its event's start plus its time, is its onset's; a record without it, no key | within 2 samples |
+| A7 | the record and `trig=` against each other: axis 1 not in seconds refused by both tools, the unit named; `stalta` carries the record's `mseed_ids` into both tables as `record_mseed_ids`; `pickphase` takes a `trig=` of the record itself and says nothing more, refuses one whose `record_epoch1` is another instant than the record's `epoch1` or whose station order differs, the values named, takes one instant written with other digits (`.120` and `.12`), and says on stderr when only one of the two carries a key | one line each |
 | A8 | the chain of sect. 1 (issue #500): a causal arrival as a geophone records it (a one-sided ground pulse through a 10 Hz geophone), eight traces at each strength of 10, 30, 100, 300 and 1000 times the noise, $d_1$ = 2 ms, on white noise and with noise below 1 Hz ten times the white added; `stalta` on `bandpass flo=20 fhi=100`, `pickphase before=0.3 after=0.15` on `bandpass flo=2`: each strength's median pick, and every pick from 30 on; the controls, the band's picks of the strongest and the weakest picks on the record as recorded under the low noise | within 2 samples, six of eight picked at least; 10 samples early or more; more than 2 samples away |
+| A9 | the picks and `eventsout=` carry the record's `mseed_ids` as `record_mseed_ids`, as they are, and a record without it gives neither the key; the chain `stalta`, `pickphase`, `firstmotion` on a record with `mseed_ids` prints each tool's summary alone, no "not checked" line; `firstmotion` refuses either of `pickphase`'s tables made on another station order, with its line | exact; one line each |
 | E1 | the chain end to end (below) | 60 m, 15 ms |
 
 Measured over 20 seeds of A2's records (8 stations, 160 onsets for
