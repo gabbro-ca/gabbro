@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `44e386a7` (2026-12-17) Merge main into segd-rev3: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `59d6cfa3` (2026-12-16) Merge pick-hp-500: pickphase picks the record high-passed a decade below the band stalta ran on, and A8 holds it (closes #500) (#517)
 - `3f940a8c` (2026-12-16) convert: from=segd reads SEG-D revisions 3.0 and 3.1: time zero from general header block 3 to the microsecond, GPS time less the leap seconds, the 96-byte channel set descriptors, extension 1's sample count, a trace's timestamp header, and the formats 8080 and the little-endian 90xx
 - `75594a2f` (2026-12-16) Merge main into pick-hp-500: main at 9ca40d6f (the SEG-D reader, #518); HISTORY kept newest first
