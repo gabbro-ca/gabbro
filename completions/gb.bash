@@ -27,7 +27,7 @@ _gb_params() {
     beamsteer) echo "recs= pmax= np= fmin= fmax= ref= stack=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
-    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= ns= chunk= channel= fill= chanset=" ;;
+    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= ns= f2= n2= start= end= chunk= channel= fill= chanset=" ;;
     convolve) echo "" ;;
     correlate) echo "maxlag= minlag=" ;;
     cp) echo "" ;;

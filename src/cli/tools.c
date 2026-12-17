@@ -594,6 +594,26 @@ static const gb_param params_convert[] = {
       "clip a longer trace's count there); a stated count other "
       "than 65535 or 0 that differs is refused. the SEG-Y header "
       "convention's Sample counts above 65535 says how to find it", NULL, NULL },
+    { "f2",      "int",    NULL,
+      "reading segy: the first trace read, from 0 as {gb}window "
+      "counts it and from the end when negative; unset, 0. only the "
+      "traces f2= and n2= name are read, and axis 2 of the cube and "
+      "of the table start at f2", NULL, NULL },
+    { "n2",      "int",    NULL,
+      "reading segy: the traces read from f2= on, 1 or more; unset, "
+      "to the last", NULL, NULL },
+    { "start",   "string", NULL,
+      "reading segy: where a time window starts, an instant of UTC "
+      "written as epoch1 is (2025-08-15T16:57:42Z, with up to nine "
+      "digits of fraction); the traces whose recorded times (bytes "
+      "157 to 168) put samples in the window are found by bisection "
+      "and joined into one trace of the samples at or after start= "
+      "and before end=, epoch1 the first one's time. given with "
+      "end=, never with f2= or n2=; the SEG-Y header convention's "
+      "Time windows says what is refused", NULL, NULL },
+    { "end",     "string", NULL,
+      "reading segy: where a time window ends, an instant of UTC "
+      "written as start= is; the samples kept are before it", NULL, NULL },
     { "chunk",   "string", NULL,
       "writing zarr: samples per chunk, a comma list in RSF axis "
       "order; unset means automatic chunking, chosen by size alone. "
@@ -634,7 +654,12 @@ static const char desc_convert[] =
     "dropped. A trace of more than 65535 samples is stated by rev 2.0's\n"
     "32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its\n"
     "writer clips at 65535, and ns= gives the length such a file cannot\n"
-    "state. Named binary reel fields ride the cube as segy_ keys, so\n"
+    "state. f2= and n2= read only those traces; start= and end= (UTC)\n"
+    "only the traces their times put in that window, joined\n"
+    "into one trace from start= to before end=, epoch1 its first\n"
+    "sample's time: a gap, an overlap, or a time not in UTC, GMT or GPS\n"
+    "is refused (the spec's Time windows).\n"
+    "Named binary reel fields ride the cube as segy_ keys, so\n"
     "nothing is lost by default; the textual headers are prose,\n"
     "dropped unless text= or xtext= names a dump file. Writing SEG-Y\n"
     "takes the cube, the table (hdr=, or a minimal one is built), and\n"
@@ -647,8 +672,8 @@ static const char desc_convert[] =
     "that says so, and one with some names missing is refused. The\n"
     "implementation lives in the python package, so this command needs\n"
     "a python3 with numpy on PATH. The cube passes through numpy: a\n"
-    "memory-mapped read where the format allows, a whole copy where\n"
-    "samples are converted.\n"
+    "memory-mapped read where the format allows, copied where samples\n"
+    "are converted.\n"
     "\n"
     "Reading miniSEED (versions 2 and 3; int16, int32, float32,\n"
     "float64, Steim-1 and Steim-2, either byte order) writes one trace\n"
@@ -709,6 +734,14 @@ static const gb_example examples_convert[] = {
       "" GB_CLI_PREFIX "spike n1=6 n2=2 mag=3 pack=y > z.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 &&\n" GB_CLI_PREFIX "convert from=zarr to=rsf z.zarr zb.rsf pack=y &&\n" GB_CLI_PREFIX "disfil < zb.rsf |\nhead -1",
       "0:             3            3            3            3            3", 0,
       "zarr", "zarr (pip install zarr, or the zarr extra: pip install " GB_NAME "[zarr])" },
+    { "Two traces from the middle of a file, read alone: f2=3 n2=2",
+      "" GB_CLI_PREFIX "spike n1=3 n2=6 d2=1 mag=0 pack=y | " GB_CLI_PREFIX "math result=\"x2\" > tr.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy tr.rsf tr.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf tr.sgy two.rsf hdr=none f2=3 n2=2 pack=y &&\n" GB_CLI_PREFIX "disfil < two.rsf",
+      "0: 3 3 3 4 4", 0,
+      NULL, NULL },
+    { "A UTC window across the end of a minute of a node's one-minute traces, joined into one trace: the last two samples of 16:50 and the first two of 16:51",
+      "" GB_CLI_PREFIX "spike n1=1500 d1=0.04 n2=3 d2=1 mag=0 pack=y |\n" GB_CLI_PREFIX "math result=\"1000*x2+floor(25*x1+0.5)\" > min.rsf &&\n" GB_CLI_PREFIX "spike n1=92 d1=1 n2=3 d2=1 mag=0 pack=y |\n" GB_CLI_PREFIX "math result=\"2025*(floor((x1-59)/99)-floor((x1-60)/99))\\\n+227*(floor((x1-60)/99)-floor((x1-61)/99))\\\n+16*(floor((x1-61)/99)-floor((x1-62)/99))\\\n+(50+x2)*(floor((x1-62)/99)-floor((x1-63)/99))\\\n+4*(floor((x1-64)/99)-floor((x1-65)/99))\" | " GB_CLI_PREFIX "dd type=int > th.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy min.rsf min.sgy hdr=th.rsf &&\n" GB_CLI_PREFIX "convert from=segy to=rsf min.sgy w.rsf hdr=none pack=y \\\n    start=2025-08-15T16:50:59.92Z end=2025-08-15T16:51:00.08Z &&\n" GB_CLI_PREFIX "disfil < w.rsf",
+      "0: 1498 1499 1000 1001", 0,
+      NULL, NULL },
     { "Dropping trace headers is a choice, not an accident",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
       "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1,

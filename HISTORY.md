@@ -134,6 +134,7 @@ Newest entries appear at the top of each section.
 - `088a0fa1` (2026-12-17) Merge blast-labels-spec: firstmotion: P first motions label picked events blasts, not blasts or unknown, with its spec (part of #403) (#499)
 - `5e4b7262` (2026-12-17) docs: the blast labels spec accepted by the maintainer, 2026-12-17 11:28 MST, its defaults and the limit of sect. 5, to be checked again against the mine's blasting records if they are ever in hand and to be made to work on the WA DNR check (issue #403)
 - `d98786ff` (2026-12-17) Merge main into blast-labels-spec: main at f6b203dd (#524, #525, #526); HISTORY kept newest first, PROVENANCE's Updated line main's
+- `ce6f9f4a` (2026-12-17) convert: from=segy reads part of a file, traces by f2= and n2= or a UTC window by start= and end=, joined into one trace with epoch1 its first sample's time
 - `4d57e201` (2026-12-17) docs: the blast labels spec's WA DNR check, reworded and run: at the defaults both quarry blasts are labelled not blasts, so the label is evidence for a blast where the array lies over or around its sources (issue #403)
 - `f72bcf9d` (2026-12-17) Merge segd-rev3 into int-2026-12-17: convert: from=segd reads SEG-D revisions 3.0 and 3.1 (#526); HISTORY kept newest first
 - `f8132d21` (2026-12-17) Merge cat-ids into int-2026-12-17: cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order (#525); HISTORY kept newest first
