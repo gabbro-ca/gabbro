@@ -668,10 +668,14 @@ static const char desc_convert[] =
     "when the value is a whole number they hold. The rules are in the\n"
     "miniSEED spec, docs/specs/mseed-v1.md.\n"
     "\n"
-    "Reading SEG-D (revisions 1, 2.0 and 2.1; one demultiplexed record\n"
-    "of format 8058, 8038 or 8036) writes a trace per channel on axis 2\n"
-    "and time on axis 1: epoch1 the record's time zero from general\n"
-    "header 1, o1 the first timing word, and the samples as on tape.\n"
+    "Reading SEG-D (revisions 1, 2.0, 2.1, 3.0 and 3.1; one\n"
+    "demultiplexed record of format 8058, 8038 or 8036, and in revision 3\n"
+    "8080 and the little-endian 9058, 9038, 9036 and 9080) writes a trace\n"
+    "per channel on axis 2 and time on axis 1: epoch1 the record's time\n"
+    "zero (from general header 1, or in revision 3 from block 3, to the\n"
+    "microsecond, GPS time less the leap seconds; none when the record\n"
+    "states no absolute time), o1 the first timing word, and the samples\n"
+    "as on tape.\n"
     "hdr= is demanded as for SEG-Y: a 17-row table of the trace\n"
     "headers, the receiver line and point among them. chanset= picks\n"
     "the channel sets when they differ in length or interval. The\n"
@@ -721,6 +725,9 @@ static const char *const refs_convert[] = {
     "SEG, 1994, Digital field tape format standards: SEG-D, revision 1, by the SEG Subcommittee on Field Tape Standards: Geophysics, 59, 668-684, doi:10.1190/1.1443626.",
     "SEG, 1996, SEG-D, Rev 2.0 (minor revisions 2001 and 2004), by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
     "SEG, 2006, SEG-D, Rev 2.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
+    "SEG, 2015, SEG-D, Rev 3.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
+    "IERS, 2016, Bulletin C 52: International Earth Rotation and Reference Systems Service, Paris Observatory.",
+    "IERS, 2026, Bulletin C 72: International Earth Rotation and Reference Systems Service, Paris Observatory.",
 };
 
 static const gb_param params_convolve[] = {

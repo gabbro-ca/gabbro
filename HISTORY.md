@@ -133,9 +133,11 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `f8132d21` (2026-12-17) Merge cat-ids into int-2026-12-17: cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order (#525); HISTORY kept newest first
 - `dcf996f6` (2026-12-17) Merge segy-endian into int-2026-12-17: segy: a file written as rev 2 carries the byte-order constant in bytes 3297-3300 (#524); HISTORY kept newest first
+- `44e386a7` (2026-12-17) Merge main into segd-rev3: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `95a9f46c` (2026-12-17) Merge main into cat-ids: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `6bd0e126` (2026-12-17) Merge main into segy-endian: main at a1141e76 (pickphase, #517); HISTORY kept newest first
 - `59d6cfa3` (2026-12-16) Merge pick-hp-500: pickphase picks the record high-passed a decade below the band stalta ran on, and A8 holds it (closes #500) (#517)
+- `3f940a8c` (2026-12-16) convert: from=segd reads SEG-D revisions 3.0 and 3.1: time zero from general header block 3 to the microsecond, GPS time less the leap seconds, the 96-byte channel set descriptors, extension 1's sample count, a trace's timestamp header, and the formats 8080 and the little-endian 90xx
 - `75594a2f` (2026-12-16) Merge main into pick-hp-500: main at 9ca40d6f (the SEG-D reader, #518); HISTORY kept newest first
 - `4ef757e6` (2026-12-16) cat: a join along axis 2 gives the output the inputs' mseed_ids joined in order, and none, said in one line, when an input names none or another number of traces than it has
 - `bc5ddaab` (2026-12-16) segy: a file written as rev 2 carries the byte-order constant 16909060 in bytes 3297-3300, so one promoted by a long trace reads back without the line about a missing constant
