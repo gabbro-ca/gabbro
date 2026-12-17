@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f0d05376` (2026-12-17) docs: the blast labels spec cites the maintainer's two issues of its acceptance, #529 (the mine's blasting records) and #530 (the WA DNR check), and names the test cut of the Lalor blast that the reference suite reads (issue #403)
 - `db35093b` (2026-12-17) tests: a short cut of the Lalor Lake blast of 6 March 2013, with its picks, as Zarr v3 stores, so the reference suite runs firstmotion on a real blast: a blast at the defaults with up=-1, 308 first motions up and 11 down, as on the whole hour; the Geological Survey of Canada's records, included with the permission of Gilles Bellefleur of the Geological Survey of Canada of 2026-12-17 on condition of credit, under LicenseRef-GSC-Lalor-cut (ADR 0077); check_no_m8r reads a zarr store's zarr.json and not its chunks, compressed samples whose bytes can spell anything (issue #403)
 - `088a0fa1` (2026-12-17) Merge blast-labels-spec: firstmotion: P first motions label picked events blasts, not blasts or unknown, with its spec (part of #403) (#499)
 - `5e4b7262` (2026-12-17) docs: the blast labels spec accepted by the maintainer, 2026-12-17 11:28 MST, its defaults and the limit of sect. 5, to be checked again against the mine's blasting records if they are ever in hand and to be made to work on the WA DNR check (issue #403)
