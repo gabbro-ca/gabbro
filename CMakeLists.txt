@@ -44,6 +44,14 @@ string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
 ## .dev0 that GB_VERSION carries.
 project(${GB_NAME} VERSION 0.2.0 LANGUAGES C)
 
+## the modulefile is named and headed by the whole GB_VERSION, .dev0
+## included, as the Makefile's install names it; read from the header so
+## the two installs lay down the same tree.
+file(STRINGS src/libgb/include/gb/version.h gb_version_line
+     REGEX "^#define GB_VERSION +\"")
+string(REGEX REPLACE "^#define GB_VERSION +\"([^\"]*)\".*" "\\1"
+       GB_FULL_VERSION "${gb_version_line}")
+
 ## a single-config generator given no build type compiles with no -O
 ## flag at all; take the type ci names, which is the Makefile's -O2 -g.
 get_property(GB_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
@@ -168,7 +176,7 @@ install(FILES completions/${GB_CLI_PREFIX}.bash
 ## written at configure time put /usr/local/bin on PATH for an install
 ## under X (issue 300). DESTDIR stays out of the line, as in make's.
 set(PREFIX  @PREFIX@)
-set(VERSION ${PROJECT_VERSION})
+set(VERSION ${GB_FULL_VERSION})
 set(NAME    ${GB_NAME})
 configure_file(meta/modulefile.in ${CMAKE_BINARY_DIR}/modulefile.in @ONLY)
 install(CODE "file(READ \"${CMAKE_BINARY_DIR}/modulefile.in\" gb_mod)
@@ -176,7 +184,7 @@ install(CODE "file(READ \"${CMAKE_BINARY_DIR}/modulefile.in\" gb_mod)
     file(WRITE \"${CMAKE_BINARY_DIR}/modulefile\" \"\${gb_mod}\")")
 install(FILES ${CMAKE_BINARY_DIR}/modulefile
         DESTINATION share/modulefiles/${GB_NAME}
-        RENAME ${PROJECT_VERSION})
+        RENAME ${GB_FULL_VERSION})
 
 ## the licence texts travel with the binaries: NOTICE says pocketfft's
 ## BSD text must be reproduced in a binary redistribution, so every
