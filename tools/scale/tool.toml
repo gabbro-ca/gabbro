@@ -16,6 +16,7 @@ summary = "Multiply by a constant, or normalize blockwise."
 usage = [
     "{gb}scale dscale=2 in.rsf out.rsf",
     "{gb}scale axis=2 < in.rsf > out.rsf",
+    "{gb}scale axis=1 norm=l2 in.rsf out.rsf",
 ]
 
 description = """
@@ -26,6 +27,12 @@ double data; run dd first for anything else. The output keeps
 the input's type, and a double input is scaled or normalized in
 double. A constant streams block by block; a normalization holds
 a few blocks at a time, never the whole input.
+
+A normalization divides each block by its largest magnitude, or
+under norm=l2 by its euclidean norm, the square root of the sum
+of its squares, summed in double: each trace then has unit
+energy, as a normalized cross-correlation compares traces.
+norm= with axis=0 names no block and is refused.
 """
 
 [[input]]
@@ -44,6 +51,17 @@ title   = "Normalize each trace by its own peak"
 cmd     = "{gb}spike n1=3 k1=2 mag=4 | {gb}scale axis=1 | {gb}disfil"
 expect  = "0:             0            1            0"
 
+[[example]]
+title   = "Normalize each trace to unit energy: 3 and 4 become 0.6 and 0.8"
+cmd     = "{gb}spike n1=3 nsp=2 k1=1,3 mag=3,4 | {gb}scale axis=1 norm=l2 | {gb}disfil"
+expect  = "0:           0.6            0          0.8"
+
+[[example]]
+title   = "norm= with no block to normalize is refused"
+cmd     = "{gb}spike n1=3 | {gb}scale norm=l2"
+expect  = "scale: norm= says how to normalize"
+refuses = true
+
 [[param]]
 name = "dscale"
 type = "float"
@@ -61,3 +79,10 @@ name = "axis"
 type = "int"
 default = "0"
 doc  = "normalize instead of scaling: the input is cut into blocks, each spanning axes 1 through axis, and every block is divided by its own largest magnitude (axis=1 normalizes each trace, axis=2 each panel); 0 normalizes nothing"
+
+[[param]]
+name = "norm"
+type = "enum"
+choices = ["max", "l2"]
+default = "max"
+doc  = "what a block is divided by under axis=: max its largest magnitude, l2 the square root of its sum of squares; refused with axis=0"
