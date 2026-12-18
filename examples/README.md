@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-12-17 12:04 MST
+Updated 2026-12-18 11:47 MST
 
 Each directory here is a flow that makes its own small synthetic
 data (all but one, `quarry_blast`, which reads a real record kept
@@ -26,6 +26,7 @@ under `gb repro`.
 | [segy_roundtrip](segy_roundtrip/README.md) | SEG-Y round trips: IEEE exact, IBM within `2^-21`, SEG-Y to RSF to SEG-Y byte for byte | convert | plain tasks with `f.tool`, a python action writing an rsf file |
 | [earthquake_location](earthquake_location/README.md) | thirty planted earthquakes under a hill located in a 3D model: absolute locations from several starts, and the double difference sharpening the cluster | math, ttfield, hypoloc, ddreloc | plain tasks naming their fields through parameters, python actions writing rsf files and a png |
 | [blast_labels](blast_labels/README.md) | an explosion and a strike-slip under an 80-station array, from a SEG-Y field file to a label for each, a blast or not, by the first motions of its P picks, and a place | convert, put, bandpass, stalta, pickphase, firstmotion, math, ttfield, hypoloc, window, wiggle | side outputs read by later tasks (`trigout=`, `eventsout=`, `polout=`), python actions writing rsf files and drawing pngs |
+| [das_node_picks](das_node_picks/README.md) | P and S picks on a fibre down a hole and back up and on 3C nodes, each with the SNR around it and a class (good, nominal, bad) that says how far it can be trusted; detection taking the S for a weak P; the same flow on real records from a directory | bandpass, math, stalta, pickphase | side outputs read by later tasks, python actions writing trigger tables, csv tables and a png, `f.fetch` of real records when an environment variable is set |
 | [quarry_blast](quarry_blast/README.md) | a real record: a catalogued quarry blast on 144 nodes, its loud windows, spectra, and first arrival against the catalogue; needs `GB_EXAMPLE_DATA` | taper, bandpass, envelope, segment, transp, winselect, psd, smooth, scale, window | `f.fetch` of a raw input outside the flow, side outputs, python actions drawing pngs |
 
 Many of the flows have a python function as a task, the "python
