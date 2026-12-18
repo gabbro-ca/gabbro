@@ -1,6 +1,6 @@
 # Dependency policy
 
-Updated 2026-11-16 20:48 MST
+Updated 2026-12-18 10:35 MST
 
 Every new dependency requires an entry in this file with its SPDX
 identifier and a one-line justification. GPL, AGPL, and LGPL are
@@ -60,6 +60,32 @@ self-test that compiles one stub per family and expects each caught.
 | Parsl                  | Apache-2.0      | optional HPC executor             |
 | BayesBay               | BSD-2-Clause    | trans-dimensional and hierarchical Bayesian inference by reversible-jump MCMC, with parallel tempering and simulated annealing. Approved 2026-09-25 for the inversion work ADR 0016 names, as an **optional extra** of a package that does not exist yet, so that the approval is on the record before any code. Upstream `github.com/fmagrini/bayes-bay` (Magrini, He and Sambridge; ANU InLab), runtime deps numpy, scipy, matplotlib, shapely, joblib, all BSD-3, Cython at build time. **Before it is declared a dependency**: upstream's licence file reads "Copyright 2023" and names no holder, so record the authors from the SRL paper and ask upstream to name it. |
 | CUDA runtime, cuFFT    | NVIDIA CUDA toolkit EULA (proprietary; the runtime libraries are redistributable) | the siblings' optional cuda backends only (the device story, docs/design/gpu-device-story.md): never linked in the cpu build, never required of a user, pinned to the 12.x line (docs/design/cuda-toolchain-pin.md); cuFFT enters with the hvsr backend, the correlator needs only the runtime |
+
+### The Rust core (`rust/`, ADR 0078)
+
+The direct dependencies of the three crates, as `rust/Cargo.toml`
+pins them. `cargo deny` (`rust/deny.toml`) checks the whole tree,
+about 226 crates, for advisories, licenses, bans and sources on every
+push that touches `rust/`. A crate offered under a choice of licenses
+is taken under the permissive one.
+
+| Crate                  | License                   | Role                              |
+|------------------------|---------------------------|-----------------------------------|
+| clap 4                 | MIT OR Apache-2.0         | the command line of every tool (`gabbro-cli`), and the step parser the python bindings share |
+| rayon 1                | MIT OR Apache-2.0         | the kernels' threads              |
+| realfft 3              | MIT                       | real FFTs over rustfft (MIT OR Apache-2.0), in place of PocketFFT |
+| zarrs 0.23             | MIT OR Apache-2.0         | the Zarr v3 store, with the `filesystem` and `zstd` features |
+| arrow-array, arrow-buffer, arrow-ipc, arrow-schema 60 | Apache-2.0 (arrow-array: Apache-2.0 AND MIT) | the Arrow IPC stream on pipes |
+| serde_json 1           | MIT OR Apache-2.0         | a store's attributes and a stream's metadata, where the header goes as JSON |
+| memmap2 0.9            | MIT OR Apache-2.0         | mapping an RSF input's samples    |
+| bytemuck 1             | Zlib OR Apache-2.0 OR MIT | samples as bytes and back, without copies |
+| num-complex 0.4, num-traits 0.2 | MIT OR Apache-2.0 | complex samples, and kernels generic over `f32` and `f64` |
+| sysinfo 0.40           | MIT                       | the machine's memory, for the budget a tool may hold (ADR 0045) |
+| same-file 1            | Unlicense OR MIT          | whether a standard stream and a path are the same file (device and inode, or volume and index) |
+| filepath 0.2           | Apache-2.0 OR MIT         | which path is behind a standard stream that is a file |
+| winapi-util 0.1        | Unlicense OR MIT          | whether a standard stream is a regular file, on Windows |
+| pyo3 0.30              | MIT OR Apache-2.0         | the python bindings (`gabbro-py`), abi3 from python 3.11 |
+| numpy (rust-numpy) 0.30 | BSD-2-Clause             | numpy arrays in the python bindings |
 
 ### The trans-dimensional survey, 2026-09-25
 
@@ -133,6 +159,9 @@ library dependencies because `libgb` has none.
 | MathJax 3         | Apache-2.0 | typesets the site's math in the reader's browser, from a CDN; nothing in the repository carries it |
 | pre-commit 4      | MIT        | the lint hooks, run by ci's `lint` job and, when installed, by the git pre-commit hook; each hook below is fetched by it at the release `.pre-commit-config.yaml` pins |
 | pre-commit-hooks 6 | MIT       | the whitespace, line-ending, merge-marker, yaml and toml hooks |
+| Rust 1.98 (rustc, cargo) | MIT OR Apache-2.0 | the Rust core (`rust/`, ADR 0078). users install wheels and need no toolchain |
+| maturin 1         | MIT OR Apache-2.0 | builds the `gabbro_rs` wheel |
+| cargo-deny 0.22   | MIT OR Apache-2.0 | ci's `cargo deny` job over the Rust dependency tree |
 | ruff 0.17         | MIT        | python lint (`ruff check`, pyflakes rules only); its formatter is not used, since it would undo the column alignment of `CONTRIBUTING.md` sect. 6 |
 | typos 1.51        | MIT OR Apache-2.0 | misspellings in the pages a reader sees |
 | actionlint 1.7 (via actionlint-py) | MIT | mistakes in the workflow files |
