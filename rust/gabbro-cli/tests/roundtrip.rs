@@ -14,6 +14,7 @@ use std::process::{Command, Output, Stdio};
 use gabbro_core::io::rsf::{parse, Dict};
 
 const GB: &str = env!("CARGO_BIN_EXE_gb");
+const GABBRO: &str = env!("CARGO_BIN_EXE_gabbro");
 const SEP: &[u8] = b"\x0c\x0c\x04";
 const N1: usize = 4;
 const N2: usize = 3;
@@ -42,7 +43,12 @@ fn packed(data: &[f32]) -> Vec<u8> {
 /// gb in `dir`, with a home and cache directories of its own there, and a
 /// GB_DATAPATH it must ignore (dp/ stays empty in every test).
 fn gb(dir: &Path, args: &[&str]) -> Command {
-    let mut c = Command::new(GB);
+    gb_as(GB, dir, args)
+}
+
+/// As `gb(dir, ..)`, but run as the binary `bin` (`GB` or `GABBRO`).
+fn gb_as(bin: &str, dir: &Path, args: &[&str]) -> Command {
+    let mut c = Command::new(bin);
     c.args(args)
         .current_dir(dir)
         .env("GB_DATAPATH", dir.join("dp"))
@@ -50,6 +56,25 @@ fn gb(dir: &Path, args: &[&str]) -> Command {
         .env("XDG_CACHE_HOME", dir.join("cache"))
         .env("LOCALAPPDATA", dir.join("appdata"));
     c
+}
+
+/// gabbro and gb are one program under two names (ADR 0078): the same
+/// output from the same call, and each names itself in its usage line.
+#[test]
+fn gabbro_and_gb_are_one_program() {
+    let dir = workdir("two-names");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let mut made = Vec::new();
+    for (bin, name) in [(GB, "gb"), (GABBRO, "gabbro")] {
+        let out = format!("{name}.rsf");
+        let o = gb_as(bin, &dir, &["transp", "in.rsf", &format!("--out={out}")]).output().unwrap();
+        assert!(o.status.success(), "{name} transp failed: {}", String::from_utf8_lossy(&o.stderr));
+        made.push(fs::read(dir.join(&out)).unwrap());
+        let help = gb_as(bin, &dir, &["window", "--help"]).output().unwrap();
+        let text = String::from_utf8_lossy(&help.stdout);
+        assert!(text.contains(&format!("Usage: {name}")), "{name}'s help should name {name}:\n{text}");
+    }
+    assert_eq!(made[0], made[1], "gb and gabbro should write the same bytes");
 }
 
 /// Where a split binary goes with no directory named, for `gb(dir, ..)`:
