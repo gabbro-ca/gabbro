@@ -1,4 +1,4 @@
-# the mutter tool: Mute above or below a linear time-offset line.
+# the mutter tool: Mute above or below a linear time-offset line, or a time given per trace.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -11,11 +11,12 @@
 # Provenance: original work.
 
 name    = "mutter"
-summary = "Mute above or below a linear time-offset line."
+summary = "Mute above or below a linear time-offset line, or a time given per trace."
 
 usage = [
     "{gb}mutter t0=... slope=... [tlen=0] [inner=n] [x=offsets.rsf] in.rsf out.rsf",
     "{gb}mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
+    "{gb}mutter tmute=times.rsf tlen=0.02 taper=cosine in.rsf out.rsf",
 ]
 
 description = """
@@ -24,8 +25,9 @@ coordinate and x the axis-2 coordinate; v0= is the same line said
 as a velocity, slope = 1/v0, and the two spellings do not mix.
 The default zeroes every sample before the line (an outer mute; a
 sample exactly on it is kept), inner=y zeroes every sample after
-it. tlen= widens the cut into a linear taper over that much of
-the time axis, from zero on the line to one tlen past it. A call
+it. tlen= widens the cut into a taper over that much of the
+time axis, from zero on the line to one tlen past it, linear
+unless taper= says otherwise. A call
 that names no line (neither t0=, slope=, nor v0=) is refused, as
 is an input without an axis 2 to carry offsets, and so is a t0=,
 x0=, slope=, v0=, or tlen= that is nan or inf. The whole input
@@ -50,6 +52,19 @@ offsets is refused, naming both counts, and so is one that holds
 a nan or inf; without x= the tool runs as it did. Changed
 2026-12-14 15:41 MST (issue #285, ruled by the maintainer
 2026-12-06): no file of offsets was taken.
+
+A mute that follows picks, first breaks say, is no line: tmute=
+names a float or double file of one mute time per trace, in
+axis-1 units, which takes the place of the line for that trace,
+so the outer and inner mutes and tlen= work on it as on the line.
+It holds a time for every trace of the input (n2 n3 ...), or n2
+of them, used again for every gather along the higher axes; any
+other count is refused, naming both, as is a nan or inf time. It
+does not mix with the line: t0=, slope=, v0=, x0= or x= beside it
+is refused. taper=cosine shapes the taper as
+0.5 (1 - cos(pi u)), u running from zero on the line to one tlen
+past it, where the default taper=linear is u itself; without
+tlen= there is no taper to shape, and one line on stderr says so.
 """
 
 references = [
@@ -68,10 +83,36 @@ count  = "one or none"
 format = "float or double"
 doc    = "one offset per trace, n2 of them, in place of o2 and d2"
 
+[[input]]
+name   = "tmute=times.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "one mute time per trace, in axis-1 units, for every trace of the input or n2 of them, in place of the line"
+
 [[example]]
 title   = "The line t = x on a constant gather of ones"
 cmd     = "{gb}spike n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 | {gb}mutter t0=0 slope=1 | {gb}disfil"
 expect  = "0:             1            1            1            1            0"
+
+[[example]]
+title   = "A time per trace: the first trace muted before t = 1, the second before t = 2"
+cmd     = '''
+{gb}spike n1=4 n2=2 d1=1 o1=0 | {gb}math result=1+x2 |
+    {gb}window n1=1 > tm.rsf
+{gb}spike n1=4 n2=2 d1=1 o1=0 | {gb}mutter tmute=tm.rsf | {gb}disfil
+'''
+expect  = "0:             0            1            1            1            0"
+
+[[example]]
+title   = "A cosine taper over two samples past the line rises 0, 0.5, 1"
+cmd     = "{gb}spike n1=5 d1=1 o1=0 n2=1 | {gb}mutter t0=1 tlen=2 taper=cosine | {gb}disfil"
+expect  = "0:             0            0          0.5            1            1"
+
+[[example]]
+title   = "A mute time file beside a mute line is refused"
+cmd     = "{gb}spike n1=4 n2=2 > tm.rsf; {gb}spike n1=4 n2=2 | {gb}mutter tmute=tm.rsf t0=1"
+expect  = "mutter: a mute time file and a mute line do not mix"
+refuses = true
 
 [[example]]
 title   = "A mute with no line is refused"
@@ -107,7 +148,7 @@ doc  = "the offset the line is centred on, in axis-2 units; the line uses |x - x
 name = "tlen"
 type = "float"
 default = "0"
-doc  = "linear taper length past the line, in axis-1 units; 0 cuts sharp"
+doc  = "taper length past the line, in axis-1 units, shaped by taper=; 0 cuts sharp"
 
 [[param]]
 name = "inner"
@@ -120,3 +161,16 @@ name = "x"
 type = "string"
 file = "in"
 doc  = "a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused"
+
+[[param]]
+name = "tmute"
+type = "string"
+file = "in"
+doc  = "a float or double file of one mute time per trace, in axis-1 units, in place of the line: every trace's time (n2 n3 ...), or n2 used for every gather; another count is refused, and so are t0=, slope=, v0=, x0= and x= beside it"
+
+[[param]]
+name = "taper"
+type = "enum"
+choices = ["linear", "cosine"]
+default = "linear"
+doc  = "the shape of the tlen= taper: linear rises as u, cosine as 0.5 (1 - cos(pi u)), u from zero on the line to one tlen past it"

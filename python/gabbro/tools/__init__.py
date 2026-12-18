@@ -2947,6 +2947,8 @@ def mutter(
     tlen=None,
     inner=None,
     x=None,
+    tmute=None,
+    taper=None,
     input=None,
     output=None,
     out=None,
@@ -2954,7 +2956,7 @@ def mutter(
     pack=None,
     binary=None,
 ):
-    '''Mute above or below a linear time-offset line. see docs/tools/mutter.md.'''
+    '''Mute above or below a linear time-offset line, or a time given per trace. see docs/tools/mutter.md.'''
     return _pack('mutter', {
         't0': t0,
         'slope': slope,
@@ -2963,6 +2965,8 @@ def mutter(
         'tlen': tlen,
         'inner': inner,
         'x': x,
+        'tmute': tmute,
+        'taper': taper,
         'input': input,
         'output': output,
         'out': out,
@@ -2977,6 +2981,8 @@ def mutter(
         'tlen': 'float',
         'inner': 'bool',
         'x': 'string',
+        'tmute': 'string',
+        'taper': 'enum',
         'input': 'string',
         'output': 'string',
         'out': 'string',

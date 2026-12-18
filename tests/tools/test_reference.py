@@ -7031,6 +7031,129 @@ def test_mutter_x(build, work):
                 lambda g, t, x: mutter_ref(g, t, x, t0=0.1, inner=True))
 
 
+## ---- mutter tmute= and taper= ----------------------------------------
+## a mute time per trace in place of the line: every trace's own, or
+## n2 of them used for every gather; the cosine taper beside the
+## linear one; inner and outer; float and double; the refusals.
+
+def mutter_times_ref(arr, t, tline, tlen=0.0, inner=False, cosine=False):
+    s = (tline[:, None] - t[None, :]) if inner \
+        else (t[None, :] - tline[:, None])
+    if tlen > 0:
+        u = np.clip(s / tlen, 0.0, 1.0)
+        w = 0.5 - 0.5 * np.cos(np.pi * u) if cosine else u
+    else:
+        w = (s >= 0).astype('=f8')
+    return arr.astype('=f8') * w
+
+
+def test_mutter_tmute(build, work):
+    rng  = np.random.default_rng(20261218)
+    arr  = rng.standard_normal((3, 8, 40)).astype('=f4')
+    axes = [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(8, 25.0, -100.0, 'Offset', 'm'),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    src  = work / 'mtt_in.rsf'
+    write_input(src, arr, axes)
+    t    = 0.004 * np.arange(40)
+    tall = rng.uniform(0.02, 0.14, (3, 8)).astype('=f4')
+    tone = rng.uniform(0.02, 0.14, 8).astype('=f4')
+    fall = work / 'mtt_all.rsf'
+    fone = work / 'mtt_one.rsf'
+    write_input(fall, tall, [rsf.Axis(8, 1.0, 0.0, None, None),
+                             rsf.Axis(3, 1.0, 0.0, None, None)])
+    write_input(fone, tone, [rsf.Axis(8, 1.0, 0.0, None, None)])
+
+    for times, tl, args, kw in [
+        (fall, tall, [], {}),
+        (fall, tall, ['tlen=0.03'], dict(tlen=0.03)),
+        (fall, tall, ['tlen=0.03', 'taper=cosine'], dict(tlen=0.03, cosine=True)),
+        (fall, tall, ['tlen=0.05', 'taper=cosine', 'inner=y'],
+         dict(tlen=0.05, cosine=True, inner=True)),
+        (fone, np.broadcast_to(tone, (3, 8)), ['tlen=0.02', 'taper=cosine'],
+         dict(tlen=0.02, cosine=True)),
+        (fone, np.broadcast_to(tone, (3, 8)), ['inner=y'], dict(inner=True)),
+    ]:
+        out  = work / 'mtt_out.rsf'
+        name = f'mutter tmute={times.name} {" ".join(args)}'
+        p    = run(build, 'mutter', f'tmute={times}', *args, src, out=out)
+        check(f'{name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([mutter_times_ref(g, t, tl[k].astype('=f8'), **kw)
+                        for k, g in enumerate(arr)])
+        got = read_output(out)
+        ok  = got.shape == ref.shape and np.allclose(got, ref, rtol=1e-6, atol=1e-7)
+        check(f'{name} matches numpy', ok,
+              f'max diff {np.max(np.abs(got - ref))}' if got.shape == ref.shape else str(got.shape))
+
+    ## the cosine taper written out by hand on ones: tline 0.1, tlen 0.4,
+    ## samples every 0.1 s, so u = 0, 0.25, 0.5, 0.75, 1 from 0.1 s on
+    ones = np.ones((1, 8), dtype='=f4')
+    srco = work / 'mtt_ones.rsf'
+    write_input(srco, ones, [rsf.Axis(8, 0.1, 0.0, 'Time', 's'),
+                             rsf.Axis(1, 1.0, 0.0, 'Offset', 'm')])
+    fo = work / 'mtt_ones_t.rsf'
+    write_input(fo, np.array([0.1], dtype='=f4'), [rsf.Axis(1, 1.0, 0.0, None, None)])
+    out  = work / 'mtt_ones_out.rsf'
+    c    = np.cos(np.pi * np.array([0.25, 0.5, 0.75]))
+    want = np.concatenate([[0.0, 0.0], 0.5 - 0.5 * c, [1.0, 1.0, 1.0]])
+    p = run(build, 'mutter', f'tmute={fo}', 'tlen=0.4', 'taper=cosine', srco, out=out)
+    check('mutter tmute= taper=cosine on ones is 0.5 (1 - cos(pi u))',
+          p.returncode == 0 and np.allclose(read_output(out).ravel(), want, atol=1e-6),
+          p.stderr if p.returncode else repr(read_output(out).ravel()))
+
+    ## a double input and a double time file: double out, to DTOL
+    a64  = fine64(rng, (3, 8, 40))
+    src8 = work / 'mtt_in64.rsf'
+    write_double(src8, a64, axes)
+    f8   = work / 'mtt_all64.rsf'
+    t64  = rng.uniform(0.02, 0.14, (3, 8))
+    write_double(f8, t64, [rsf.Axis(8, 1.0, 0.0, None, None),
+                           rsf.Axis(3, 1.0, 0.0, None, None)])
+    out = work / 'mtt_out64.rsf'
+    p   = run(build, 'mutter', f'tmute={f8}', 'tlen=0.03', 'taper=cosine', src8, out=out)
+    check('mutter tmute= on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.stack([mutter_times_ref(g, t, t64[k], tlen=0.03, cosine=True)
+                        for k, g in enumerate(a64)])
+        got = read_output(out)
+        check('mutter tmute= on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'mutter tmute= on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    ## refusals: a count that is neither every trace nor n2, a line
+    ## beside the file, a nan time
+    bad = work / 'mtt_bad.rsf'
+    write_input(bad, np.zeros(5, dtype='=f4'), [rsf.Axis(5, 1.0, 0.0, None, None)])
+    out = work / 'mtt_refused.rsf'
+    p   = run(build, 'mutter', f'tmute={bad}', src, out=out)
+    check('mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather',
+          p.returncode != 0 and 'tmute= holds 5 times; the input has 24 traces, 8 to a gather'
+          in p.stderr, p.stderr)
+    for extra in ('t0=0.1', 'slope=0.001', 'v0=2000', 'x0=10', f'x={fone}'):
+        p = run(build, 'mutter', f'tmute={fall}', extra, src, out=out)
+        check(f'mutter refuses tmute= with {extra.split("=")[0]}=',
+              p.returncode != 0 and 'a mute time file and a mute line do not mix'
+              in p.stderr, p.stderr)
+    nan = work / 'mtt_nan.rsf'
+    tn  = tone.copy()
+    tn[3] = np.nan
+    write_input(nan, tn, [rsf.Axis(8, 1.0, 0.0, None, None)])
+    p = run(build, 'mutter', f'tmute={nan}', src, out=out)
+    check('mutter refuses a nan in tmute=',
+          p.returncode != 0 and 'tmute= holds nan at trace 4, not a time' in p.stderr,
+          p.stderr)
+    ## a trace-number axis 2 is not offsets, and tmute= reads none: no note
+    srct = work / 'mtt_trace.rsf'
+    write_input(srct, arr, [axes[0], rsf.Axis(8, 1.0, 1.0, 'Trace', None), axes[2]])
+    p = run(build, 'mutter', f'tmute={fall}', srct, out=work / 'mtt_trace_out.rsf')
+    check('mutter tmute= says nothing of a trace-number axis 2',
+          p.returncode == 0 and 'trace number' not in p.stderr, p.stderr)
+
+
 def test_velan_x(build, work):
     rng = np.random.default_rng(20261217)
     n1 = 50
@@ -21132,6 +21255,7 @@ def main():
         test_nmo_x(build, work)
         test_inmo_x(build, work)
         test_mutter_x(build, work)
+        test_mutter_tmute(build, work)
         test_velan_x(build, work)
         test_slant_x(build, work)
         test_trace_axis(build, work)
