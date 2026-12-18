@@ -19090,6 +19090,62 @@ def test_volgrid(build, work):
     check('volgrid V7 one finite sample under the grid is enough: the run goes on and counts the 209 filled [control]',
           pr.returncode == 0 and len(err) == 2 and err[0].startswith('volgrid: 209 of 225 samples of dem= are nodata (-9999)')
           and g is not None and g[3, 3] == 120.0 and g[0, 0] == 80.0, f'exit {pr.returncode}: {pr.stderr!r}')
+    ## V8 (#536): cells on one line, as a 2D profile's are; the spline along the line, read at a node's foot on it
+    s  = np.sort(rng.uniform(0, 1000, 12))
+    sq = rng.uniform(-50, 1050, 30)
+    vl = rng.standard_normal(12)
+    th = np.deg2rad(31.0)
+    ux, uy = np.cos(th), np.sin(th)
+    off = rng.uniform(-80, 80, 30)                                       # [m] across the line
+    flat = vg.tps(s, np.zeros(12), vl, sq, np.zeros(30), 0.0)
+    check('volgrid V8 a line of cells: the spline without smoothing passes through the data',
+          np.allclose(vg.tps(s, np.zeros(12), vl, s, np.zeros(12), 0.0), vl, atol=1e-8))
+    check('volgrid V8 a line of cells: a function linear along the line is held exactly, with or without smoothing',
+          all(np.allclose(vg.tps(s, np.full(12, 7.0), 2.0 - 0.003 * s, sq, np.full(30, 7.0), sm), 2.0 - 0.003 * sq, atol=1e-9)
+              for sm in (0.0, 1.0)))
+    check('volgrid V8 a line at 31 degrees gives the spline of the same line along x, read at each node\'s foot',
+          np.allclose(vg.tps(100 + s * ux, -40 + s * uy, vl, 100 + sq * ux - off * uy, -40 + sq * uy + off * ux, 0.0),
+                      flat, atol=1e-8))
+    try:
+        from scipy.interpolate import RBFInterpolator
+    except ImportError:
+        skip('volgrid V8 against SciPy', 'scipy not importable')
+    else:
+        ref = RBFInterpolator(s[:, None], vl, kernel='thin_plate_spline', smoothing=1.0)(sq[:, None])
+        check('volgrid V8 the spline along the line equals RBFInterpolator(thin_plate_spline, smoothing 1) in one dimension',
+              np.allclose(vg.tps(s, np.zeros(12), vl, sq, np.zeros(30), 1.0), ref, rtol=1e-9, atol=1e-9))
+    ## V9 (#536): through the tool, six cells on y = 0 at 50 m, ln Vs linear in x, two layers of 100 m over a
+    ## half space, a flat ground at 50 m given as a profile of one axis; ny=1 gives the (x, elevation) section
+    lax = [rsf.Axis(3, 1, 0, 'layer', None), rsf.Axis(6, 50, 0, 'x', 'm'), rsf.Axis(1, 50, 0, 'y', 'm')]
+    lcx = 50.0 * np.arange(6)
+    llv = np.stack([6.5 + 0.001 * lcx + 0.3 * l for l in range(3)], axis=-1)[None]
+    write_input(work / 'vgl_v.rsf', np.exp(llv).astype('=f4'), lax)
+    write_input(work / 'vgl_top.rsf', np.tile([50.0, -50.0, -150.0], (1, 6, 1)).astype('=f4'), lax)
+    write_input(work / 'vgl_dem.rsf', np.full(40, 50.0, '=f4'), [rsf.Axis(40, 10, -50, 'x', 'm')])
+    out = work / 'vgl_out.rsf'
+    pr  = run(build, 'volgrid', f'top={work / "vgl_top.rsf"}', f'dem={work / "vgl_dem.rsf"}', 'x0=-25', 'y0=0', 'dx=25', 'nx=14',
+              'ny=1', 'ztop=75', 'zbot=-150', 'dz=25', 'rbf=0', 'sig=0', 'maskr=60', 'demsig=0', work / 'vgl_v.rsf', out=out)
+    check('volgrid V9 a line of cells grids to a section of one row', pr.returncode == 0 and len(pr.stderr.splitlines()) == 1
+          and 'onto 14 by 1 by 10;' in pr.stderr, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(out).reshape(10, 14)                            # (z, x)
+        gxl = -25.0 + 25.0 * np.arange(14)
+        z   = 75.0 - 25.0 * np.arange(10)
+        want = np.zeros((10, 14))
+        for k, zz in enumerate(z):
+            for ix, xx in enumerate(gxl):
+                if zz <= 50 and np.abs(xx - np.clip(xx, 0, 250)) <= 60:
+                    want[k, ix] = np.exp(6.5 + 0.001 * xx + 0.3 * min(int((50.0 - zz) // 100.0), 1))
+        check('volgrid V9 the section holds ln Vs linear in x, empty above the ground and beyond maskr=, each layer at its depth',
+              np.allclose(got, want, rtol=1e-6), f'{got[:, :4]}')
+    pr = run(build, 'volgrid', f'top={work / "vgl_top.rsf"}', f'dem={work / "vgl_dem.rsf"}', 'x0=0', 'y0=-25', 'dx=25', 'nx=11',
+             'ny=3', 'ztop=75', 'zbot=-150', 'dz=25', 'rbf=0', 'sig=0', 'maskr=60', 'demsig=0', work / 'vgl_v.rsf', out=out)
+    if pr.returncode == 0:
+        got = read_output(out).reshape(10, 3, 11)
+        check('volgrid V9 nodes beside the line read it at their foot: the rows at y = -25, 0 and 25 m are equal',
+              np.array_equal(got[:, 0], got[:, 1]) and np.array_equal(got[:, 2], got[:, 1]) and got[3, 1, 0] > 0)
+    else:
+        check('volgrid V9 nodes beside the line read it at their foot', False, pr.stderr)
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)
