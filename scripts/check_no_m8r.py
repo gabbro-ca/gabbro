@@ -18,7 +18,8 @@ not a hard fail on its own; every hit is a review flag that a human
 must clear. see PLAN.md sect. 7.4 gate 6 and gate 10.
 
 exempt: PLAN.md, CLEANROOM.md, and anything under docs/ that
-legitimately discusses the relationship (adrs, migration guide).
+legitimately discusses the relationship (adrs, migration guide); and
+the chunks of a zarr store, compressed samples (its zarr.json is read).
 
 in a git checkout only the files git tracks are read, so the rsf and
 png outputs of an in-place run, whose bytes can spell an identifier,
@@ -124,8 +125,16 @@ def is_skipped(path) -> bool:
             return True
     return False
 
+def is_zarr_chunk(rel: str) -> bool:
+    '''a chunk of a zarr v3 store (<store>.zarr/c/...): compressed
+    samples, whose bytes read as text can spell anything (the Lalor test
+    cut's do, ADR 0077); the store's zarr.json is still read.'''
+    head, sep, _ = rel.partition('/c/')
+    return bool(sep) and head.endswith('.zarr')
+
+
 def is_allowed(rel: str) -> bool:
-    if rel in allow_files:
+    if rel in allow_files or is_zarr_chunk(rel):
         return True
     for d in allow_dirs:
         if rel == d or rel.startswith(d + '/'):
@@ -189,11 +198,17 @@ def self_test() -> int:
     (work / 'src/bad.c').write_text('int sf_getpar(void);\n')
     git('add', 'src/bad.c')
     tracked = [h.split(':')[0] for h in sweep(work)[0]] == ['src/bad.c']
+    (work / 'd.zarr/c/0').mkdir(parents=True)
+    (work / 'd.zarr/c/0/0').write_bytes(b'\x28\xb5sfq\x01')
+    (work / 'd.zarr/zarr.json').write_text('{"note": "sf_getpar"}\n')
+    git('add', 'd.zarr')
+    zarr = sorted(h.split(':')[0] for h in sweep(work)[0]) == ['d.zarr/zarr.json', 'src/bad.c']
     shutil.rmtree(work / '.git')
-    walked = sorted(h.split(':')[0] for h in sweep(work)[0]) == ['out.rsf', 'src/bad.c']
+    walked = sorted(h.split(':')[0] for h in sweep(work)[0]) == ['d.zarr/zarr.json', 'out.rsf', 'src/bad.c']
     shutil.rmtree(work, ignore_errors=True)
     cases = [('an untracked run output is not read in a git checkout', untracked),
              ('a tracked source that spells an identifier fails', tracked),
+             ('a zarr store\'s chunks are not read, its zarr.json is', zarr),
              ('outside git the walk reads every file', walked)]
     for name, ok in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')

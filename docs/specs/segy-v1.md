@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-14 00:10 MST
+Updated 2026-12-17 10:46 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -180,7 +180,7 @@ the standard.
 | 62 | 161-162 | `hour`   | hour of day, 24 hour clock |
 | 63 | 163-164 | `minute` | minute of hour |
 | 64 | 165-166 | `sec`    | second of minute |
-| 65 | 167-168 | `timbas` | time basis code: 1 = local, 2 = GMT, 3 = other |
+| 65 | 167-168 | `timbas` | time basis code: 1 = local, 2 = GMT, 3 = other, 4 = UTC, 5 = GPS (rev 2.1, Table 3); 0 defers to the reel's `htimbas` under rev 2 |
 | 66 | 169-170 | `trwf`   | trace weighting factor, 2^-N volts for the least significant bit |
 | 67 | 171-172 | `grnors` | geophone group number of roll switch position one |
 | 68 | 173-174 | `grnofr` | geophone group number of trace one within original field record |
@@ -322,7 +322,15 @@ reader refuses.
 ### Byte order
 
 SEG-Y is big-endian; rev 1 conformance requires it, and every
-header and sample field gabbro writes is big-endian. On read, the
+header and sample field gabbro writes is big-endian. A file gabbro
+writes as rev 2 (from `segy_rmajor=2`, or promoted by a trace longer
+than 65535 samples or a `d1` that needs `xhdt`) carries the constant
+16909060 in `endian`, so it states its order and reads back
+without the converter's line about a missing constant; a carried
+value is replaced, since it described the file read. In a rev 0 or
+rev 1 file those bytes are unassigned and are written as carried
+(rev 2.1, bytes 3297-3300: zero there means big-endian, the order of
+every revision before 2). On read, the
 rev 2 `endian` constant is honoured when present (16909060 read
 straight; 67305985 means the file is byte-reversed and is read so);
 when the field is absent or zero, a little-endian file is detected
@@ -468,6 +476,144 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   round-trips the bytes; with no text file the writer emits a fresh
   40-card header naming the tool and the cube, and `ntext=0`.
 
+### Sample counts above 65535
+
+Rev 0 and rev 1 state the samples of a trace in 16 bits, the reel
+header's `hns` and each trace header's `ns`, so a writer clips the
+count of a longer trace at 65535; rev 2 adds the 32-bit `xhns`
+(row 30), and gabbro's writer uses it, with `hns` and the `ns` rows
+at 0. The reader takes the samples of each trace from, in order:
+`ns=` when it is given, `xhns` under rev 2, `hns`, and the first
+trace's `ns` row. A count of 65535 may be clipped, so:
+
+- an `ns` row of 65535 agrees with any length above 65535, as one of
+  0 does, since 16 bits cannot say more;
+- `ns=` (the converter's parameter) gives the length a file cannot
+  state. A stated count of 65535 or 0 agrees with it; any other count
+  that differs is the file's own statement, and the read is refused,
+  naming both. With `ns=` the file must be whole records of that
+  length, or it is refused;
+- a count of 65535 that does not lay the file out in whole records is
+  refused with a line that says the count is the most 16 bits hold,
+  that rev 0 and rev 1 writers clip a longer trace's count there, and
+  to give `ns=`;
+- in a file read as 65535 with no `ns=`, every `ns` row must say the
+  same, all 65535 or all 0: a file of longer traces whose size happens
+  to be whole records of 65535 puts sample bytes where the reader
+  looks for the next header, and they can read 0, which on its own
+  would be admitted.
+
+The length is never guessed from the size: the size of an hour of
+336 traces of 1,800,000 samples is also whole records of 147 other
+pairs of trace count and length above 65535, three of them whole
+seconds at 2 ms. It is the record's length over its interval, from
+the survey's notes or the original field files (a SEG-D file states
+it in its own headers). An `ns=` that is wrong but still divides the
+file into whole records (two traces read as one, say) cannot be
+told from the file and reads wrong, so it is the user's to get
+right.
+
+A file read with `ns=` and written back is rev 2: `xhns` holds the
+length and `hns` and the `ns` rows are 0, the way the writer states a
+count that does not fit 16 bits, so it reads back with nothing given;
+the 65535 of the original is not kept, so that round trip is not
+byte-identical.
+
+(Added 2026-12-15 22:23 MST, issue #502: a file of traces longer than 65535 samples,
+its counts clipped, was refused as "truncated, or its traces vary in
+length", with no way to give the length; a rev 2 file stating the
+length in `xhns` was refused for the 65535 its traces still carried;
+and one whose size happened to be whole records of 65535 could be
+read wrong with no word, when the bytes taken for a header's count
+read 0.)
+
+### Reading part of a file
+
+A read takes the whole file unless the converter is given a part of
+it, by trace number or by time; then only the trace blocks of that
+part are read, headers and samples, and nothing else of the file.
+Every trace block of a file the reader takes is of one length (it
+refuses traces that vary in length, below), so trace $i$, counted
+from 0, starts at byte
+
+$$3600 + 3200\thinspace n_x + i\thinspace(240 + n_s\thinspace b),$$
+
+with $n_x$ the extended textual records, $n_s$ the samples of a
+trace and $b$ the bytes of a sample (or at the rev 2 `traceoff` in
+place of the first two terms), and no header has to be walked to
+find it.
+
+- **By number:** `f2=` and `n2=`, as `gbwindow` names them: the first
+  trace, from 0 and from the end when negative, and the count, to the
+  last trace when unset. Axis 2 of the cube and of the header table
+  start at `f2` (`o2 = f2`), so a trace keeps the number it has in the
+  file. An `f2=` that names no trace, an `n2=` below 1, and a range
+  that runs past the last trace are refused with the file's trace
+  count.
+- **By time:** `start=` and `end=`, instants of UTC written as
+  `epoch<i>` is (rsf-v1.md, absolute time). The traces whose recorded
+  times put samples in the window are found by bisection on their
+  start times, read, and joined into one trace of the samples at or
+  after `start=` and before `end=`, on the grid of the first trace
+  read; `epoch1` is its first sample's time, `o1` is 0, and axis 2 is
+  that one trace. The header table holds the traces read, its axis 2
+  from the first of them.
+
+The checks on a part read are of the traces read: their `ns` rows,
+as the whole read checks every trace's (sample counts above 65535,
+above), so a trace outside the part that states another length no
+longer refuses the read.
+
+#### Time windows
+
+A trace's recorded time is its year, day of year, hour, minute and
+second (bytes 157 to 166), whole seconds; rev 2's nanoseconds to add
+are in the additional trace headers, which are refused. The time
+basis code (bytes 167 to 168, or under rev 2 the reel's 3511 to 3512
+when the trace's is 0) says what clock: 4 is UTC and is read as it
+is, 2 (GMT) is read as UTC, and 5 (GPS) is read less the leap seconds
+UTC took since 6 January 1980, from the table the SEG-D reader holds
+(segd-v1.md), 18 s since 2017. The time is taken as the time of the
+trace's first sample. A time window is refused, naming the trace:
+
+- for a time basis of 1 (local, which names no zone), 3 (other,
+  explained only in a textual stanza), 0 with none in the reel, or a
+  code no revision defines;
+- for a year of two digits or fewer (rev 0 allowed them; the century
+  is not guessed), and a day, hour, minute or second outside its
+  range;
+- for a delay recording time (`delrt`) that is not 0: the standard
+  does not say whether the recorded time is of the first sample or of
+  time zero, so neither is guessed;
+- where the window starts before the file's first sample or ends
+  after its last, or holds no sample of the grid;
+- where a trace read starts more than half a sample from the end of
+  the one before, a gap or an overlap, said in seconds and samples
+  with the traces named: filling a gap would invent samples; and
+  where a trace drifts more than half a sample from the grid of the
+  first trace read;
+- where a neighbour of the traces read overlaps them, since the file
+  then holds a second series at those times, as a file of channels
+  interleaved does, and where the start times the bisection read go
+  back in time;
+- where the traces read state two trace identification codes
+  (`trid`, the component), or a `dt` row other than the interval the
+  window is read at.
+
+The reader cannot tell more of "one channel" than that: receiver
+positions (`gx`, `gy`, `gelev`) that differ among the traces read are
+said in one line and the traces are joined, since a node may write
+its GPS fix of each trace, and the header table keeps each trace's.
+
+(Added 2026-12-17 10:46 MST, found by the WA DNR check of
+blast-labels-v1.md sect. 5, PR #499: the nodes' files are one channel
+each of one-minute traces over weeks, 0.9 to 4.5 GB, and a read took
+the whole file, so cutting 90 s of 144 nodes meant converting about
+600 GB to keep three traces of each, and the check cut them outside
+gabbro. Read by time, the 90 s of one node's 4.35 GB file took 0.08
+to 0.12 s on waveform, and three nodes' came out equal, sample for
+sample and in `epoch1`, to that cutter's record.)
+
 ### Refusals
 
 Before any output exists, the reader refuses, by name:
@@ -482,7 +628,14 @@ Before any output exists, the reader refuses, by name:
   not yet implemented, stated as such rather than skipped (under
   rev 0 and rev 1 those bytes are vendor content, carried, and
   refuse nothing);
-- a truncated file: a last trace shorter than its header promises.
+- a truncated file: a last trace shorter than its header promises;
+- a count of 65535 that does not lay the file out in whole records,
+  an `ns=` that does not, an `ns=` against a stated count other than
+  65535 or 0, and, in a file read as 65535, `ns` rows that do not all
+  say the same (sample counts above 65535, above);
+- a part that is not in the file, and a time window the recorded
+  times cannot place (reading part of a file and time windows,
+  above).
 
 The writer refuses value overflow on narrow formats (the table
 above), NaN and infinity under code 1, a header table whose trace

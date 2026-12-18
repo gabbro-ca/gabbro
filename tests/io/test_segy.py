@@ -537,6 +537,21 @@ def test_fresh_write(tmp_path):
     check(np.array_equal(f.data.view(np.uint32), data.view(np.uint32)),
           'fresh ieee write is not bit for bit')
     check('END TEXTUAL HEADER' in f.text(), 'generated text missing')
+    check(f.reel['endian'] == 0, 'a rev 1 write filled bytes 3297-3300')
+
+    ## a rev 2 write states its byte order with the constant, whatever
+    ## the carried reel said; rev 1 keeps those bytes as carried, since
+    ## they are unassigned there and may be a vendor's.
+    for rev, carried, want in ((2, 0, segy.ENDIAN_TAG),
+                               (2, 12345, segy.ENDIAN_TAG),
+                               (1, 12345, 12345)):
+        rpath = tmp_path / f'fresh_rev{rev}_{carried}.sgy'
+        segy.write(rpath, data, reel={'hdt': 2000, 'rmajor': rev,
+                                      'endian': carried})
+        g = segy.open(rpath)
+        check(g.reel['endian'] == want and g.revision[0] == rev,
+              f'rev {rev} carrying {carried}: wrote {g.reel["endian"]}, '
+              f'rev {g.revision}, not {want}')
     for how, reel, fmt in (('asked', {'hdt': 2000}, 1),
                            ('read', {'hdt': 2000, 'format': 1}, None)):
         ipath = tmp_path / f'fresh_ibm_{how}.sgy'
@@ -684,6 +699,116 @@ def test_carried_table(tmp_path):
           f'70000 samples wrote ns row {g.headers[0, 38]}')
 
 
+## ---- traces longer than a 16-bit count (issue #502) ------------------
+
+TRACE_NS = segy.TRACE_NAMES['ns'] - 1     # the ns row of the table
+
+
+def build_long(path, ns, ntraces, rev2=False, trace_ns=65535, quiet=None):
+    '''a big-endian IEEE file (format 5, 2 ms) whose traces hold ns
+    samples, sample k of trace i being k + 1e6 i; the binary header's
+    count (3221-3222) is ns clipped at 65535, as a rev 0 or rev 1
+    writer leaves it, and every trace header's (115-116) trace_ns.
+    rev2 adds the extended count (3269-3272) and revision 2.0; quiet
+    zeroes the samples from quiet[0] up to quiet[1].'''
+    reel = bytearray(400)
+    reel[16:18] = struct.pack('>H', 2000)
+    reel[20:22] = struct.pack('>H', min(ns, 65535))
+    reel[24:26] = struct.pack('>H', 5)
+    if rev2:
+        reel[68:72] = struct.pack('>I', ns)
+        reel[300], reel[301] = 2, 0
+    out = bytearray(b'\x40' * 3200) + reel
+    for t in range(ntraces):
+        hdr = bytearray(240)
+        hdr[28:30]   = struct.pack('>H', 1)
+        hdr[114:116] = struct.pack('>H', trace_ns)
+        hdr[116:118] = struct.pack('>H', 2000)
+        x = np.arange(ns, dtype=np.float64) + 1e6 * t
+        if quiet:
+            x[quiet[0]:quiet[1]] = 0.0
+        out += hdr + x.astype('>f4').tobytes()
+    Path(path).write_bytes(bytes(out))
+
+
+def test_long_traces(tmp_path):
+    '''the conversion rule Sample counts above 65535: a clipped count
+    is refused by name, ns= gives the length, rev 2's extended count
+    reads with the traces' 65535, and a file whose size fits records
+    of 65535 is refused, not read wrong.'''
+    want = np.arange(70000)[None, :] + 1e6 * np.arange(2)[:, None]
+
+    rev1 = tmp_path / 'long_rev1.sgy'
+    build_long(rev1, 70000, 2)
+    refuses(lambda: segy.open(rev1), 'a count clipped at 65535',
+            'states 65535 samples a trace, the most its 16 bits hold')
+    refuses(lambda: segy.open(rev1), 'the clipped refusal says how',
+            'give ns=, the samples of each trace')
+    f = segy.open(rev1, ns=70000)
+    check(f.ns == 70000 and f.ntraces == 2,
+          f'rev1 with ns=70000: {f.ntraces} traces of {f.ns}')
+    check(np.array_equal(f.data, want), 'rev1 with ns=70000: samples wrong')
+    check(int(f.headers[0, TRACE_NS]) == 65535,
+          'rev1 with ns=70000: the rows of 65535 not kept')
+
+    rev2 = tmp_path / 'long_rev2.sgy'
+    build_long(rev2, 70000, 2, rev2=True)
+    f = segy.open(rev2)
+    check(f.ns == 70000 and np.array_equal(f.data, want)
+          and int(f.headers[1, TRACE_NS]) == 65535,
+          'rev2 with xhns and traces of 65535 does not read')
+
+    zero = tmp_path / 'long_rev2ns0.sgy'
+    build_long(zero, 70000, 2, rev2=True, trace_ns=0)
+    f = segy.open(zero)
+    check(f.ns == 70000 and np.array_equal(f.data, want),
+          'rev2 with traces of 0 does not read')
+
+    ## one trace of 131130 samples is exactly two records of 65535:
+    ## a reader of 65535 takes samples 65535 to 65594 for a header
+    fits = tmp_path / 'fits.sgy'
+    build_long(fits, 131130, 1)
+    refuses(lambda: segy.open(fits).headers, 'fits: sample bytes for '
+            'a header', 'trace 2 states 3456 samples')
+    quiet = tmp_path / 'fitsquiet.sgy'
+    build_long(quiet, 131130, 1, quiet=(65500, 65700))
+    refuses(lambda: segy.open(quiet).headers, 'fitsquiet: counts of '
+            '65535 and 0', 'trace 2 states 0 samples and trace 1 '
+            'states 65535')
+    f = segy.open(quiet, ns=131130)
+    x = np.arange(131130, dtype=np.float64)
+    x[65500:65700] = 0.0
+    check(f.ntraces == 1 and np.array_equal(f.data[0], x),
+          'fitsquiet with ns=131130 is not its one trace')
+
+    refuses(lambda: segy.open(rev1, ns=69999), 'ns= one sample short',
+            'or ns= is not its length')
+    small = tmp_path / 'small.sgy'
+    build_file(small, ntraces=2, ns=5, fmt=5)
+    refuses(lambda: segy.open(small, ns=7), 'ns= against a stated count',
+            'states 5 samples a trace and ns= gives 7')
+    for bad in (0, -3, True, 2.5):
+        refuses(lambda: segy.open(rev1, ns=bad), f'ns={bad!r}',
+                'ns= takes a positive whole number')
+    check(segy.open(small, ns=5).ns == 5, 'ns= equal to the count refused')
+
+    ## the round trip: read with ns=, written as rev 2 with xhns,
+    ## read back with nothing given
+    f = segy.open(rev1, ns=70000)
+    back = tmp_path / 'long_back.sgy'
+    segy.write(back, f.data, headers=f.headers, reel={'hdt': 2000}, fmt=5)
+    g = segy.open(back)
+    check(g.revision >= (2, 0) and g.reel['xhns'] == 70000
+          and g.reel['hns'] == 0 and not g.headers[:, TRACE_NS].any(),
+          f'written back as rev {g.revision}, xhns {g.reel["xhns"]}, '
+          f'hns {g.reel["hns"]}, ns rows {set(g.headers[:, TRACE_NS])}')
+    check(g.ns == 70000 and np.array_equal(g.data, want),
+          'written back, it does not read to the same samples')
+    check(g.reel['endian'] == segy.ENDIAN_TAG and g.endian_from == 'constant',
+          f'promoted to rev 2 without the byte-order constant: '
+          f'{g.reel["endian"]}, settled by {g.endian_from}')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
         tmp_path = Path(td)
@@ -703,6 +828,7 @@ def main():
         test_swapped_revision(tmp_path)
         test_unsigned_8_byte(tmp_path)
         test_carried_table(tmp_path)
+        test_long_traces(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

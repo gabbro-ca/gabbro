@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-14 15:41 MST
+Updated 2026-12-16 23:41 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -21,19 +21,20 @@ kilobytes.
 | zarr, version 3 | yes | yes | `gbconvert`, and `gabbro.io.zarr_store`; both need the `zarr` python package | [the chunked store](../specs/chunkstore-v1.md) |
 | SAC | yes | yes | python only, `gabbro.io.sac`; there is no tool | [SAC, from python](#sac-from-python) below |
 | miniSEED, versions 2 and 3 | yes | no | `gbconvert`, and `gabbro.io.mseed` | [miniSEED](#miniseed-with-gbconvert) below, and `docs/specs/mseed-v1.md` in the repository |
+| SEG-D, revisions 1, 2.0, 2.1, 3.0 and 3.1, demultiplexed (formats 8058, 8038, 8036; in revision 3 also 8080 and the little-endian 90xx) | yes | no | `gbconvert`, and `gabbro.io.segd` | [`gbconvert`](../tools/convert.md), and `docs/specs/segd-v1.md` in the repository |
 | full SEED volumes, with their control headers | no | no | | |
 | HDF5 and netCDF, and what is built on them (ASDF, PH5) | no | no | | |
 | the DAS interrogator formats | no | no | | |
-| SEG-D and SEG-2 | no | no | | |
+| SEG-2 | no | no | | |
 | station metadata (StationXML, dataless SEED) | no | no | | |
 
-The first six rows are all there is. The other rows are the formats
+The first seven rows are all there is. The other rows are the formats
 most often asked about, and a format this table does not name is not
 read either. For all of them the way in is a reader of our own, shown
 [below](#a-format-gabbro-does-not-read).
 
-The tools themselves read RSF and nothing else. SEG-Y, SU, zarr and
-miniSEED become RSF through `gbconvert`, which has both ends of a
+The tools themselves read RSF and nothing else. SEG-Y, SU, zarr,
+miniSEED and SEG-D become RSF through `gbconvert`, which has both ends of a
 conversion named (`from=`, `to=`) and never guesses from a file name. `gbin` is
 the one other tool that takes a zarr store, to describe it.
 

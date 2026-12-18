@@ -55,6 +55,7 @@ exclude_docs: |
   specs/source-location-v1.md
   specs/earthquake-location-v1.md
   specs/phase-picking-v1.md
+  specs/blast-labels-v1.md
   specs/ftan-eikonal-v1.md
   specs/crossing-heatmap-v1.md
   specs/panel-ridge-v1.md
@@ -65,6 +66,7 @@ exclude_docs: |
   specs/sac-v1.md
   specs/specfem2d-bridge-v1.md
   specs/mseed-v1.md
+  specs/segd-v1.md
   theme/overrides/
 
 hooks:

@@ -7,13 +7,18 @@ P onsets by the AIC of each trace around its STA/LTA trigger, written as the pic
 
 ```sh
 gbpickphase trig=trig.rsf [method=aic] [before=1] [after=0.5] [unc=0.05] [eventsout=ev.rsf] in.rsf picks.rsf
-gbpickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf band.rsf picks.rsf
+gbpickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf hp.rsf picks.rsf
 ```
 
 The second step of the classic picker
 (docs/specs/phase-picking-v1.md): the P onset of each trigger of
-stalta's trigout= table, picked on the record the trigger was found
-on, or on another band of it. The input is that record, float or
+stalta's trigout= table, picked on the record the triggers were found
+on. The spec's chain finds them on a band and picks the record
+high-passed a decade below its low corner (sect. 1, issue #500): on
+bandpass's zero-phase band an arrival is spread ahead of its onset
+and the AIC picks early, the more the stronger the arrival, and on
+the record as recorded noise below the band can draw the AIC from a
+weak onset. The input is that record, float or
 double, time in seconds on axis 1 (a unit1 other than s is refused,
 named) and one trace per station on axis 2, nothing beyond. Where
 both say, trig= is held to the record: a record_epoch1 that names
@@ -49,7 +54,9 @@ n2 = events written. A record that binds epoch1, the UTC time of the
 zero of its axis 1, gives the picks and eventsout= its value as
 record_epoch1, a key bound to no axis, and the picks' times stay
 relative: a pick's absolute time is that instant plus its event's
-start plus its time. A trigger table that is not n1 = 4, holds a
+start plus its time. Its mseed_ids, the channels of axis 2 in order,
+go to both as record_mseed_ids, which firstmotion holds the record it
+labels to. A trigger table that is not n1 = 4, holds a
 value that is nan or inf, an event or station that is not a whole
 number, or a station beyond the traces of the record is refused,
 and so is a run that writes no event. One trace is held at a time.

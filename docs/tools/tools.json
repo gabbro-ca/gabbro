@@ -246,7 +246,7 @@
    "name": "cat",
    "binary": "gbcat",
    "summary": "Concatenate files along an axis.",
-   "description": "Every other axis must agree across the inputs in n and in its\nsampling d, and so must the data format. An origin o that\ndiffers there is joined and said in one line on stderr, so that\nwindows cut from one trace at different start times join onto a\nnew axis. An axis one input lacks is not compared, nor is d on\nan axis of one sample. The output takes its header from the\nfirst input: on the joined axis n is the sum and d and o are the\nfirst input's, and a d that differs there is said in one line.\nA created axis gets d=1 and o=0. The standard input\njoins only where a '-' names it: without one, a pipe or a file\non the standard input is not read, and one line on stderr says\nso. The output is the standard output or -o; positionals are\nall inputs, and a file -i (input=) names is read first, before\nthem. Each input streams block by block; nothing is held\nwhole.\n",
+   "description": "Every other axis must agree across the inputs in n and in its\nsampling d, and so must the data format. An origin o that\ndiffers there is joined and said in one line on stderr, so that\nwindows cut from one trace at different start times join onto a\nnew axis. An axis one input lacks is not compared, nor is d on\nan axis of one sample. The output takes its header from the\nfirst input: on the joined axis n is the sum and d and o are the\nfirst input's, and a d that differs there is said in one line.\nA created axis gets d=1 and o=0. The standard input\njoins only where a '-' names it: without one, a pipe or a file\non the standard input is not read, and one line on stderr says\nso. The output is the standard output or -o; positionals are\nall inputs, and a file -i (input=) names is read first, before\nthem. Each input streams block by block; nothing is held\nwhole.\n\nJoined along an axis that carries an absolute time, epoch<i> of\nthe RSF spec, each input must start where the one before ends, to\nhalf a sample: the output keeps the first's epoch and o, so an\ninput that starts elsewhere would put every sample from it on at\nthe wrong time, and the join is refused before the output exists,\nnaming both times. An input without the epoch, or with one not of\nthe form, is said in one line and not checked. The keys that name\nwhat the traces are must be the same in every input that binds\nthem: mseed_ids, which names the traces of axis 2, on a join along\nany other axis, and a table's record_mseed_ids and record_epoch1\non any join; a difference is refused, naming the first trace where\nthe names differ, and a key one input lacks is said in one line. On\na join along axis 2 the output's mseed_ids is the inputs' lists\njoined in order; when an input has none, or names another number of\ntraces than its n2, the output has none and one line says so. A\nrecord that lacks a station another has joins once a trace of\nzeros stands in its place: window the short record either side of\nthat place (n2= and f2=), make the zero trace with math (n1=, d1=,\no1= and result=0), cat the three along axis 2, and give the result\nthe epoch1 and mseed_ids of the full record with put.\n",
    "params": [
     {
      "name": "axis",
@@ -280,7 +280,7 @@
    "name": "convert",
    "binary": "gbconvert",
    "summary": "Convert between storage formats, the pair named explicitly.",
-   "description": "One converter, every pair named: from= and to= say what the\ninput is and what the output becomes, and a pair nobody wrote is\nan error, never a guess from a file extension. The pairs today\njoin rsf with segy, with su, and with zarr, and segy with zarr,\nand miniSEED is read into rsf; both ends are named seekable\nfiles (a zarr store is a directory), never pipes. The conversion\nrules, the byte-identical round trips they guarantee, and every\nrefusal are stated in the SEG-Y header convention and ChunkStore\nspecs, which this tool implements; SU is the same trace layout\nwith no reel header, native endian, floats only, and a zarr\nstore carries one cube with its axes, keys, and history, chunked\n(chunk=, RSF axis order) and compressed.\n\nReading SEG-Y produces the data cube (samples on axis 1, traces\nin file order on axis 2) and demands hdr=, a destination for the\n92-row trace header table, or hdr=none to state the headers are\ndropped. Named binary reel fields ride the cube as segy_ keys, so\nnothing is lost by default; the textual headers are prose,\ndropped unless text= or xtext= names a dump file. Writing SEG-Y\ntakes the cube, the table (hdr=, or a minimal one is built), and\nwrites big-endian rev 1 unless the segy_ keys say otherwise, with\nfloat samples as IEEE (format 5, exact) unless the cube was read\nfrom SEG-Y as IBM (format 1) or format= asks for another. Each\nrow of a table given with hdr= goes to its bytes by its name\n(key<k>), whatever the order of the rows; a table with no names\nis taken in the fixed order of the specification, in one line\nthat says so, and one with some names missing is refused. The\nimplementation lives in the python package, so this command needs\na python3 with numpy on PATH. The cube passes through numpy: a\nmemory-mapped read where the format allows, a whole copy where\nsamples are converted.\n\nReading miniSEED (versions 2 and 3; int16, int32, float32,\nfloat64, Steim-1 and Steim-2, either byte order) writes one trace\nper channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis\n2, time on axis 1: d1 the sample interval, o1 0, and epoch1 the\nUTC time of the first sample. A channel's records are joined only\nwhere each starts within half a sample of the end of the one\nbefore: a gap or an overlap is refused in one sentence that names\nit, and so are a channel whose record times stray more than one\nsample from the grid of its first sample, naming the first record\nthat far off, and channels that differ in interval, first sample or\nlength; channel= picks the ones to convert. fill= joins across a\ngap instead, its samples set to the value fill= names, so the\nchannel comes out as one regular trace; the mseed_gaps key lists\neach gap filled (first sample+count@channel) and mseed_fill the\nvalue, and an overlap is still refused. Integers stay integers\nwhen the value is a whole number they hold. The rules are in the\nminiSEED spec, docs/specs/mseed-v1.md.\n",
+   "description": "One converter, every pair named: from= and to= say what the\ninput is and what the output becomes, and a pair nobody wrote is\nan error, never a guess from a file extension. The pairs today\njoin rsf with segy, with su, and with zarr, and segy with zarr,\nand miniSEED is read into rsf; both ends are named seekable\nfiles (a zarr store is a directory), never pipes. The conversion\nrules, the byte-identical round trips they guarantee, and every\nrefusal are stated in the SEG-Y header convention and ChunkStore\nspecs, which this tool implements; SU is the same trace layout\nwith no reel header, native endian, floats only, and a zarr\nstore carries one cube with its axes, keys, and history, chunked\n(chunk=, RSF axis order) and compressed.\n\nReading SEG-Y produces the data cube (samples on axis 1, traces\nin file order on axis 2) and demands hdr=, a destination for the\n92-row trace header table, or hdr=none to state the headers are\ndropped. A trace of more than 65535 samples is stated by rev 2.0's\n32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its\nwriter clips at 65535, and ns= gives the length such a file cannot\nstate. f2= and n2= read only those traces; start= and end= (UTC)\nonly the traces their times put in that window, joined\ninto one trace from start= to before end=, epoch1 its first\nsample's time: a gap, an overlap, or a time not in UTC, GMT or GPS\nis refused (the spec's Time windows).\nNamed binary reel fields ride the cube as segy_ keys, so\nnothing is lost by default; the textual headers are prose,\ndropped unless text= or xtext= names a dump file. Writing SEG-Y\ntakes the cube, the table (hdr=, or a minimal one is built), and\nwrites big-endian rev 1 unless the segy_ keys say otherwise, with\nfloat samples as IEEE (format 5, exact) unless the cube was read\nfrom SEG-Y as IBM (format 1) or format= asks for another. Each\nrow of a table given with hdr= goes to its bytes by its name\n(key<k>), whatever the order of the rows; a table with no names\nis taken in the fixed order of the specification, in one line\nthat says so, and one with some names missing is refused. The\nimplementation lives in the python package, so this command needs\na python3 with numpy on PATH. The cube passes through numpy: a\nmemory-mapped read where the format allows, copied where samples\nare converted.\n\nReading miniSEED (versions 2 and 3; int16, int32, float32,\nfloat64, Steim-1 and Steim-2, either byte order) writes one trace\nper channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis\n2, time on axis 1: d1 the sample interval, o1 0, and epoch1 the\nUTC time of the first sample. A channel's records are joined only\nwhere each starts within half a sample of the end of the one\nbefore: a gap or an overlap is refused in one sentence that names\nit, and so are a channel whose record times stray more than one\nsample from the grid of its first sample, naming the first record\nthat far off, and channels that differ in interval, first sample or\nlength; channel= picks the ones to convert. fill= joins across a\ngap instead, its samples set to the value fill= names, so the\nchannel comes out as one regular trace; the mseed_gaps key lists\neach gap filled (first sample+count@channel) and mseed_fill the\nvalue, and an overlap is still refused. Integers stay integers\nwhen the value is a whole number they hold. The rules are in the\nminiSEED spec, docs/specs/mseed-v1.md.\n\nReading SEG-D (revisions 1, 2.0, 2.1, 3.0 and 3.1; one\ndemultiplexed record of format 8058, 8038 or 8036, and in revision 3\n8080 and the little-endian 9058, 9038, 9036 and 9080) writes a trace\nper channel on axis 2 and time on axis 1: epoch1 the record's time\nzero (from general header 1, or in revision 3 from block 3, to the\nmicrosecond, GPS time less the leap seconds; none when the record\nstates no absolute time), o1 the first timing word, and the samples\nas on tape.\nhdr= is demanded as for SEG-Y: a 17-row table of the trace\nheaders, the receiver line and point among them. chanset= picks\nthe channel sets when they differ in length or interval. The\nrules and refusals are in docs/specs/segd-v1.md.\n",
    "params": [
     {
      "name": "from",
@@ -320,6 +320,26 @@
      "type": "float"
     },
     {
+     "name": "ns",
+     "type": "int"
+    },
+    {
+     "name": "f2",
+     "type": "int"
+    },
+    {
+     "name": "n2",
+     "type": "int"
+    },
+    {
+     "name": "start",
+     "type": "string"
+    },
+    {
+     "name": "end",
+     "type": "string"
+    },
+    {
      "name": "chunk",
      "type": "string"
     },
@@ -330,6 +350,10 @@
     {
      "name": "fill",
      "type": "float"
+    },
+    {
+     "name": "chanset",
+     "type": "string"
     }
    ],
    "page": "convert.md"
@@ -346,10 +370,14 @@
    "name": "correlate",
    "binary": "gbcorrelate",
    "summary": "Cross-correlate traces along axis 1 onto a lag axis.",
-   "description": "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\nthe second input is either one trace, correlated against every\ntrace of the first, or the first's shape exactly, correlated\npairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's\ninterval, centred so that o1 = oa - ob - maxlag d: the axis\ncarries the true time lag, origins included, and the\nautocorrelation of a file with itself peaks at lag zero. maxlag=\nis in samples and is the longer length less one unless said,\nevery lag at which the two lengths overlap; one past any overlap\nis refused. The intervals must match exactly. Both inputs are\nheld whole in memory, and the output beside them. Float or double\ndata; run dd first for anything else. The sums are double either\nway; two float inputs give a float output, and a double input, or\none of each, gives a double output (native_double), the float one\nwidened exactly.\n",
+   "description": "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\nthe second input is either one trace, correlated against every\ntrace of the first, or as many traces as the first with every axis\nbut axis 1 the same, correlated pairwise; the two lengths along\naxis 1 may differ. Axis 1 becomes lag, from minlag= to maxlag=,\nmaxlag - minlag + 1 samples at the data's interval, so that o1 =\noa - ob + minlag d: the axis carries the true time lag, origins\nincluded, and the autocorrelation of a file with itself peaks at\nlag zero. maxlag= is in samples and is the longer length less one\nunless said, every lag at which the two lengths overlap, and\nminlag= is -maxlag unless said, so the lags are centred; one past\nany overlap is refused, and so is a minlag= above maxlag=. The intervals must match exactly. Both inputs are\nheld whole in memory, and the output beside them. Float or double\ndata; run dd first for anything else. The sums are double either\nway; two float inputs give a float output, and a double input, or\none of each, gives a double output (native_double), the float one\nwidened exactly.\n",
    "params": [
     {
      "name": "maxlag",
+     "type": "int"
+    },
+    {
+     "name": "minlag",
      "type": "int"
     }
    ],
@@ -1453,6 +1481,54 @@
    "page": "filter.md"
   },
   {
+   "name": "firstmotion",
+   "binary": "gbfirstmotion",
+   "summary": "Blast labels for picked events by the first motion of each P pick, up or down.",
+   "description": "The step after pickphase in the classic picker\n(docs/specs/blast-labels-v1.md): each event is labelled a blast, not\na blast or unknown by the first motions of its P picks, with the\ncounts that decided it. An explosion pushes the rock outward, so the\nfirst motion of its P wave is upward at every station (Stein and\nWysession 2003); a slip gives both senses, and a collapse downward.\nexamples/blast_labels runs the whole chain from SEG-Y.\n\nThe input is the record as recorded, not the band stalta ran on: on\na zero-phase band a first motion can be a lobe spread ahead of the\narrival (the spec's S7). It is float or double, time in seconds on\naxis 1 (a unit1 other than s is refused), one trace per station on\naxis 2. picks= is pickphase's output, n1 = 5 (event, station, phase, time after the\nevent's start, unc), and events= its eventsout=, n1 = 3, whose row k\nis the event k of the picks; a pick's time on axis 1 is its event's\nstart plus its time, and a phase other than 0 is passed over. Both\nare held to the record as pickphase holds trig=: a record_epoch1 or\nrecord_mseed_ids that disagrees with the record's is refused, and a\nline on stderr says when they are not checked.\n\nFor each P pick the level and the noise are the mean and the rms\nabout it of the before= seconds of samples ahead of the pick's\nsample, and the first motion is the sign of the first departure from\nthe level, from the pick's sample on within after= seconds, of at\nleast snr= times the noise, times up=, so that 1 is upward. A pick\nwith none, with under three\nsamples of noise or a constant noise window, or with a nan or an inf\namong the samples read is not counted. Of an event's\npicks with a first motion, up are upward and down downward: with\nfewer than nmin= in all it is unknown (-1), otherwise a blast (1)\nwhere the fraction frac of upward ones is frac= or more and not a\nblast (0) below. The defaults were set on the Lalor\nLake records, and the label is evidence for a blast where the array\nlies over or around its sources: to one side of them it says how the\nP left toward the array, and the WA DNR check's quarry blasts read\ndownward (the spec's sect. 5).\n\nThe output is double, n1 = 6 (the event as numbered in picks=, its\nstart on axis 1, the label, up, down, frac, nan where none has a\nfirst motion), n2 = events. polout= writes each P pick's first\nmotion, a station downward on every blast being a reversed channel\nor a wrong up=. Both carry the record's epoch1 and mseed_ids as\nrecord_epoch1 and record_mseed_ids when an input binds them: an\nevent's absolute start is that instant plus its start, and a row of\npolout= names its station's id at that index, from 0. Also refused, in one line each: a picks= or events= not\nof its layout (stalta's events among them), or that names an event,\na station or a start the record does not hold, the row named; a\nbefore=, after= or snr= not positive and finite, or an after=\nshorter than one sample; an nmin= below 1; a frac= outside (0.5, 1].\nOne trace is held at a time.\n\n## Which sign is up\n\nA wrong up= turns every blast into one that is not, with frac near\n0, so up= has no default: a run without it, or with a value other\nthan 1 or -1, is refused with a line that points here. There are\nthree ways to tell:\n\n- The record's metadata. For FDSN data, the dip of the vertical\n  channel in its StationXML: -90 degrees means a positive sample is\n  upward (up=1), +90 downward (up=-1). For SAC, the header's cmpinc:\n  0 means upward (up=1), 180 downward (up=-1). A SEG-Y header's\n  impulse polarity code is a hint only (the WA DNR nodes' is wrong).\n- The recording system's convention. Exploration recorders follow\n  the SEG standard, under which an upward motion of a geophone is\n  written as a negative number (Thigpen et al. 1975), so up=-1,\n  unless a later step has changed the sign.\n- An event whose first motion is known: a blast, a shot of an active\n  survey, or a teleseism from an earthquake of known mechanism. Run\n  with up=1; if polout= gives its first motions downward at most of\n  the stations where they should be upward, the sense is up=-1.\n",
+   "params": [
+    {
+     "name": "picks",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "events",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "up",
+     "type": "string"
+    },
+    {
+     "name": "before",
+     "type": "float"
+    },
+    {
+     "name": "after",
+     "type": "float"
+    },
+    {
+     "name": "snr",
+     "type": "float"
+    },
+    {
+     "name": "nmin",
+     "type": "int"
+    },
+    {
+     "name": "frac",
+     "type": "float"
+    },
+    {
+     "name": "polout",
+     "type": "string",
+     "file": "out"
+    }
+   ],
+   "page": "firstmotion.md"
+  },
+  {
    "name": "ftan",
    "binary": "gbftan",
    "summary": "Group and phase velocity of every station pair by frequency-time analysis.",
@@ -1619,7 +1695,7 @@
    "name": "graph",
    "binary": "gbgraph",
    "summary": "Draw values against the axis-1 coordinate.",
-   "description": "The axis-1 coordinate runs across and the value up, one curve per\ntrace of a 2-D cube (a 1-D file is one curve). The picture file\nis the product, named by out= (or the last positional) and\nwritten by its extension: .png, .pdf, or .svg. pack= and binary=\nstay among the universal options and are ignored here: they place\nan rsf binary, and the picture is the one file written. Axis\nlabels come from the header. Length-1 axes are dropped; a cube\nwith more than two live axes is refused (window it down first).\nNeeds a python3 with numpy and matplotlib on PATH; no tool ever\nopens a window.\n",
+   "description": "The axis-1 coordinate runs across and the value up, one curve per\ntrace of a 2-D cube (a 1-D file is one curve). The picture file\nis the product, named by out= (or the last positional) and\nwritten by its extension: .png, .pdf, or .svg. pack= and binary=\nstay among the universal options and are ignored here: they place\nan rsf binary, and the picture is the one file written. Axis\nlabels come from the header. Length-1 axes are dropped; a cube\nwith more than two live axes is refused (window it down first).\nNeeds a python3 with numpy and matplotlib on PATH; no tool ever\nopens a window. points= draws points at their x and y, coloured by a\nvalue with its scale; with no cube named, the points alone, on equal\naxes, and stdin is not read: a map of stations, firstmotion's polout=\ncoloured by motion, say.\n",
    "params": [
     {
      "name": "out",
@@ -1641,6 +1717,28 @@
     {
      "name": "dpi",
      "type": "int"
+    },
+    {
+     "name": "points",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "stations",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "color",
+     "type": "string"
+    },
+    {
+     "name": "event",
+     "type": "int"
+    },
+    {
+     "name": "cmap",
+     "type": "string"
     }
    ],
    "page": "graph.md"
@@ -1649,7 +1747,7 @@
    "name": "grey",
    "binary": "gbgrey",
    "summary": "Draw a hypercube as a grey-scale image.",
-   "description": "Axis 1 runs down, axis 2 across, and the color scale is clipped\nat the clip= quantile of the amplitudes: symmetric about zero\nwhen the data carries both signs (zero is the middle grey), zero\nto the clip when it is one-signed (an envelope or a chirp stack,\nso zero is the background). Positive values are dark under the\ndefault map. The picture file is the product, named by out= (or\nthe last positional) and written by its extension: .png, .pdf, or\n.svg. pack= and binary= stay among the universal options and are\nignored here: they place an rsf binary, and the picture is the one\nfile written. Axis labels and units come from the header. Length-1 axes\nare dropped; a cube with more than two live axes is refused\n(window it down first). Needs a python3 with numpy and matplotlib\non PATH; no tool ever opens a window.\n",
+   "description": "Axis 1 runs down, axis 2 across, and the color scale is clipped\nat the clip= quantile of the amplitudes: symmetric about zero\nwhen the data carries both signs (zero is the middle grey), zero\nto the clip when it is one-signed (an envelope or a chirp stack,\nso zero is the background). Positive values are dark under the\ndefault map. The picture file is the product, named by out= (or\nthe last positional) and written by its extension: .png, .pdf, or\n.svg. pack= and binary= stay among the universal options and are\nignored here: they place an rsf binary, and the picture is the one\nfile written. Axis labels and units come from the header. Length-1 axes\nare dropped; a cube with more than two live axes is refused\n(window it down first). Needs a python3 with numpy and matplotlib\non PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over\nthe section, the second in another colour.\n",
    "params": [
     {
      "name": "out",
@@ -1679,6 +1777,26 @@
     {
      "name": "dpi",
      "type": "int"
+    },
+    {
+     "name": "picks",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "events",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "picks2",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "events2",
+     "type": "string",
+     "file": "in"
     }
    ],
    "page": "grey.md"
@@ -3304,7 +3422,7 @@
    "name": "pickphase",
    "binary": "gbpickphase",
    "summary": "P onsets by the AIC of each trace around its STA/LTA trigger, written as the picks hypoloc reads.",
-   "description": "The second step of the classic picker\n(docs/specs/phase-picking-v1.md): the P onset of each trigger of\nstalta's trigout= table, picked on the record the trigger was found\non, or on another band of it. The input is that record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, nothing beyond. Where\nboth say, trig= is held to the record: a record_epoch1 that names\nanother instant than the record's epoch1, or a record_mseed_ids\n(stalta copies the record's mseed_ids) in another order than the\nrecord's mseed_ids, is refused, the values named, since a trigger\ntable of another record or station order gives wrong picks; where\nonly one says, a line on stderr says it is not checked. For each trigger, method=aic takes the samples from before=\nahead of the time the trigger began to after= past it, clipped at\nthe ends of the trace, and splits them at every sample k into the k\nbefore it and the rest: the Akaike information criterion of the\nsplit (Maeda 1985; Sleeman and van Eck 1999) is k times the log of\nthe variance of the first part plus the count of the rest less one\ntimes the log of the variance of the rest, and the onset is the\nfirst sample of the rest at the split where the criterion is least,\neach part holding two samples or more. A least value on the first\nor the last split searched is no pick: the onset lies outside the\nwindow, or there is none; nor is a window of fewer than seven\nsamples or one with no variance. Each pick's uncertainty is unc=,\nthe same for every pick. An event is written when it has four picks\nat three stations or more, what hypoloc locates from; the events\nare numbered again from 0 in their order, and eventsout= says which\nevent of stalta's tables each one is. The output is the picks, n1 =\n5 (event, station, phase 0 for P, the time in seconds after the\nevent's start, unc=), n2 = picks, by event: float for a float\nrecord and double for a double one. An event's start is the time\nits first trigger began, column 1 of stalta's events, so the origin\nshift hypoloc solves for is the origin time less that start; a\ntime measured from a start keeps the small numbers float holds to\nthe sample. eventsout= writes, double, n1 = 3 (the event's index in\nstalta's tables, its start on axis 1 of the record, its picks),\nn2 = events written. A record that binds epoch1, the UTC time of the\nzero of its axis 1, gives the picks and eventsout= its value as\nrecord_epoch1, a key bound to no axis, and the picks' times stay\nrelative: a pick's absolute time is that instant plus its event's\nstart plus its time. A trigger table that is not n1 = 4, holds a\nvalue that is nan or inf, an event or station that is not a whole\nnumber, or a station beyond the traces of the record is refused,\nand so is a run that writes no event. One trace is held at a time.\n",
+   "description": "The second step of the classic picker\n(docs/specs/phase-picking-v1.md): the P onset of each trigger of\nstalta's trigout= table, picked on the record the triggers were found\non. The spec's chain finds them on a band and picks the record\nhigh-passed a decade below its low corner (sect. 1, issue #500): on\nbandpass's zero-phase band an arrival is spread ahead of its onset\nand the AIC picks early, the more the stronger the arrival, and on\nthe record as recorded noise below the band can draw the AIC from a\nweak onset. The input is that record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, nothing beyond. Where\nboth say, trig= is held to the record: a record_epoch1 that names\nanother instant than the record's epoch1, or a record_mseed_ids\n(stalta copies the record's mseed_ids) in another order than the\nrecord's mseed_ids, is refused, the values named, since a trigger\ntable of another record or station order gives wrong picks; where\nonly one says, a line on stderr says it is not checked. For each trigger, method=aic takes the samples from before=\nahead of the time the trigger began to after= past it, clipped at\nthe ends of the trace, and splits them at every sample k into the k\nbefore it and the rest: the Akaike information criterion of the\nsplit (Maeda 1985; Sleeman and van Eck 1999) is k times the log of\nthe variance of the first part plus the count of the rest less one\ntimes the log of the variance of the rest, and the onset is the\nfirst sample of the rest at the split where the criterion is least,\neach part holding two samples or more. A least value on the first\nor the last split searched is no pick: the onset lies outside the\nwindow, or there is none; nor is a window of fewer than seven\nsamples or one with no variance. Each pick's uncertainty is unc=,\nthe same for every pick. An event is written when it has four picks\nat three stations or more, what hypoloc locates from; the events\nare numbered again from 0 in their order, and eventsout= says which\nevent of stalta's tables each one is. The output is the picks, n1 =\n5 (event, station, phase 0 for P, the time in seconds after the\nevent's start, unc=), n2 = picks, by event: float for a float\nrecord and double for a double one. An event's start is the time\nits first trigger began, column 1 of stalta's events, so the origin\nshift hypoloc solves for is the origin time less that start; a\ntime measured from a start keeps the small numbers float holds to\nthe sample. eventsout= writes, double, n1 = 3 (the event's index in\nstalta's tables, its start on axis 1 of the record, its picks),\nn2 = events written. A record that binds epoch1, the UTC time of the\nzero of its axis 1, gives the picks and eventsout= its value as\nrecord_epoch1, a key bound to no axis, and the picks' times stay\nrelative: a pick's absolute time is that instant plus its event's\nstart plus its time. Its mseed_ids, the channels of axis 2 in order,\ngo to both as record_mseed_ids, which firstmotion holds the record it\nlabels to. A trigger table that is not n1 = 4, holds a\nvalue that is nan or inf, an event or station that is not a whole\nnumber, or a station beyond the traces of the record is refused,\nand so is a run that writes no event. One trace is held at a time.\n",
    "params": [
     {
      "name": "trig",
@@ -4332,7 +4450,7 @@
    "name": "stack",
    "binary": "gbstack",
    "summary": "Collapse an axis to one sample.",
-   "description": "The axis stays in the header with one sample on it.\nThe row names key1=, key2=, ... of a header table name the rows\nof axis 1, so a stack along axis 1 drops them, and a stack along\nanother axis keeps them. Arithmetic runs in double. Float or\ndouble data, and the output keeps the input's type, so a double\ninput is stacked and written at its own precision; run dd first\nfor anything else. The input streams one block below the\nstacked axis at a time; nothing is held whole, except under\nop=median, which holds the blocks along the stacked axis at\nonce (for axis=2, the whole gather at each position above it),\nin the input's type, to sort the values of each sample; an even count takes the mean\nof the middle two, and a nan among them gives nan, as the mean\nwould. min and max give nan too when any sample along the axis is\nnan, wherever it falls.\n\ncount= says which samples mean, rms, and median take. count=all,\nthe default, takes every sample along the axis. count=live takes\nthe live ones, a sample being live where it is not exactly zero,\nand divides by their number, the fold at that sample: a dead\ntrace is zero at every sample and a mute or a pad zeroes a\nstretch of a live one, and neither is data, so neither pulls the\nmean or the rms toward zero. The test is per sample rather than\nper trace so that the fold follows a mute down the trace, and so\nthat it needs nothing but the sample itself and the stack still\nstreams; the price is that a live trace's exact zero counts as\nabsent, which moves a mean but never a sum. A sample with no live\ninput is written as 0. count=live is refused with sum, min, max,\nand prod, which divide by nothing.\n",
+   "description": "The axis stays in the header with one sample on it.\nThe row names key1=, key2=, ... of a header table name the rows\nof axis 1, so a stack along axis 1 drops them, and a stack along\nanother axis keeps them. Arithmetic runs in double. Float or\ndouble data, and the output keeps the input's type, so a double\ninput is stacked and written at its own precision; run dd first\nfor anything else. The input streams one block below the\nstacked axis at a time; nothing is held whole, except under\nop=median, which holds the blocks along the stacked axis at\nonce (for axis=2, the whole gather at each position above it),\nin the input's type, to sort the values of each sample; an even count takes the mean\nof the middle two, and a nan among them gives nan, as the mean\nwould. min and max give nan too when any sample along the axis is\nnan, wherever it falls. argmax and argmin give the coordinate along\nthe axis of the largest or least value, the first of equal ones, and\nnan as max and min do.\n\ncount= says which samples mean, rms, and median take. count=all,\nthe default, takes every sample along the axis. count=live takes\nthe live ones, a sample being live where it is not exactly zero,\nand divides by their number, the fold at that sample: a dead\ntrace is zero at every sample and a mute or a pad zeroes a\nstretch of a live one, and neither is data, so neither pulls the\nmean or the rms toward zero. The test is per sample rather than\nper trace so that the fold follows a mute down the trace, and so\nthat it needs nothing but the sample itself and the stack still\nstreams; the price is that a live trace's exact zero counts as\nabsent, which moves a mean but never a sum. A sample with no live\ninput is written as 0. count=live is refused with sum, min, max,\nprod, argmax and argmin, which divide by nothing.\n",
    "params": [
     {
      "name": "axis",
@@ -4353,7 +4471,7 @@
    "name": "stalta",
    "binary": "gbstalta",
    "summary": "Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations.",
-   "description": "The first step of the classic picker\n(docs/specs/phase-picking-v1.md): it finds the events that\npickphase then picks. The input is a continuous record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, in the\norder of the stations of ttfield's stations= table, so that a\ntrace's index is the station index of the picks hypoloc reads; an\naxis beyond 2 with more than one index is refused. Run bandpass\nfirst: the trigger sees whatever band it is given. On each trace\nthe characteristic function is the square of the samples, and the\nshort-term and long-term averages are recursive (Allen 1978;\nWithers et al. 1998): each sample moves the short one by its\ndifference from it over the sta= length in samples, and the long\none over the lta= length, both starting at the mean square of the\nfirst lta= of the trace. Their ratio turns a trigger on where it\nreaches on= and off where it falls below off=; no trigger begins\nwithin the first lta= of a trace, while the long average settles,\nand one still on at the end of the trace ends there. Once the ratio\nof a trigger has fallen below on=, a sample where the short average\nreaches on= times its own value sta= before ends the trigger and\nbegins a new one, so a later event inside a long trigger, in the coda\nof a large one, has a trigger of its own; a coda that decays never\nsplits. A gap, a run of\nsta= or more of samples that are exactly zero, as a gap filled with\nzeros is, starts both averages again at the first sample after it,\nas at the start of the trace: a trigger still on ends on the gap's\nlast sample, and no trigger begins within lta= after it. An event is\ndeclared where the triggers of coin= stations or more begin within\nwin= of the first of them, counted in whole samples (k samples after\nit are within when k d1 is win= or less): its window runs from that first trigger\nto where fewer than coin= of its stations remain triggered, the\ncoin=-th latest end of their triggers and not before the last of\nthem begins, and each station enters it with its first trigger in\nwin=. A trigger that outlasts the window is cut at its end, so one\nstation's long trigger, a noise burst or a coda, does not hide a\nlater event at the others. A trigger that begins within the win= of\nan event belongs to no other event, so an S wave that begins within\nit declares no second one; one that begins after it does, inside the\nwindow too, until an association step tells them apart, and the\nwindow before then ends on the sample before the later event begins.\nThe output is the events, double whatever the input, n1 = 3 (the\nstart of the window and its end, in the unit of axis 1 on that\naxis, and the stations in it), n2 = events: a record a day long at\na few hundred samples a second has times float cannot hold to the\nsample. trigout= writes the triggers of the events, the table\npickphase reads, double, n1 = 4 (event, station, the time the\ntrigger began and the time it ended or its window did, on axis 1),\nn2 = triggers, by event and then by time. A record that binds epoch1,\nthe UTC time of the zero of its axis 1 (gbconvert from=mseed writes\nit), gives both tables its value as record_epoch1, a key bound to no\naxis: a time of the tables is that instant plus the time. Its\nmseed_ids, the channels of axis 2 in order, go to both tables as\nrecord_mseed_ids, which pickphase holds the record it picks to. ratioout=\nwrites the ratio itself, the input's shape and type, and is written\nin full before a refusal, so it outlives a run that finds no event.\nA record with no event is refused, in one line that says how many stations began a\ntrigger within win= at most; so is a sample that is nan or inf,\nnamed with its trace and time. One trace is held at a time; the\ntriggers are held until the end.\n",
+   "description": "The first step of the classic picker\n(docs/specs/phase-picking-v1.md): it finds the events that\npickphase then picks. The input is a continuous record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, in the\norder of the stations of ttfield's stations= table, so that a\ntrace's index is the station index of the picks hypoloc reads; an\naxis beyond 2 with more than one index is refused. Run bandpass\nfirst: the trigger sees whatever band it is given. pickphase then\npicks the record high-passed below that band, not the band itself\n(docs/specs/phase-picking-v1.md sect. 1). On each trace\nthe characteristic function is the square of the samples, and the\nshort-term and long-term averages are recursive (Allen 1978;\nWithers et al. 1998): each sample moves the short one by its\ndifference from it over the sta= length in samples, and the long\none over the lta= length, both starting at the mean square of the\nfirst lta= of the trace. Their ratio turns a trigger on where it\nreaches on= and off where it falls below off=; no trigger begins\nwithin the first lta= of a trace, while the long average settles,\nand one still on at the end of the trace ends there. Once the ratio\nof a trigger has fallen below on=, a sample where the short average\nreaches on= times its own value sta= before ends the trigger and\nbegins a new one, so a later event inside a long trigger, in the coda\nof a large one, has a trigger of its own; a coda that decays never\nsplits. A gap, a run of\nsta= or more of samples that are exactly zero, as a gap filled with\nzeros is, starts both averages again at the first sample after it,\nas at the start of the trace: a trigger still on ends on the gap's\nlast sample, and no trigger begins within lta= after it. An event is\ndeclared where the triggers of coin= stations or more begin within\nwin= of the first of them, counted in whole samples (k samples after\nit are within when k d1 is win= or less): its window runs from that first trigger\nto where fewer than coin= of its stations remain triggered, the\ncoin=-th latest end of their triggers and not before the last of\nthem begins, and each station enters it with its first trigger in\nwin=. A trigger that outlasts the window is cut at its end, so one\nstation's long trigger, a noise burst or a coda, does not hide a\nlater event at the others. A trigger that begins within the win= of\nan event belongs to no other event, so an S wave that begins within\nit declares no second one; one that begins after it does, inside the\nwindow too, until an association step tells them apart, and the\nwindow before then ends on the sample before the later event begins.\nsigmas= raises coin= above what chance gives within win= (see\nsigmas= below); the tables then carry the coin= used as stalta_coin=.\nThe output is the events, double whatever the input, n1 = 3 (the\nstart of the window and its end, in the unit of axis 1 on that\naxis, and the stations in it), n2 = events: a record a day long at\na few hundred samples a second has times float cannot hold to the\nsample. trigout= writes the triggers of the events, the table\npickphase reads, double, n1 = 4 (event, station, the time the\ntrigger began and the time it ended or its window did, on axis 1),\nn2 = triggers, by event and then by time. A record that binds epoch1,\nthe UTC time of the zero of its axis 1 (gbconvert from=mseed writes\nit), gives both tables its value as record_epoch1, a key bound to no\naxis: a time of the tables is that instant plus the time. Its\nmseed_ids, the channels of axis 2 in order, go to both tables as\nrecord_mseed_ids, which pickphase holds the record it picks to. ratioout=\nwrites the ratio itself, the input's shape and type, and is written\nin full before a refusal, so it outlives a run that finds no event.\nA record with no event is refused, in one line that says how many stations began a\ntrigger within win= at most; so is a sample that is nan or inf,\nnamed with its trace and time. One trace is held at a time; the\ntriggers are held until the end.\n",
    "params": [
     {
      "name": "sta",
@@ -4374,6 +4492,10 @@
     {
      "name": "coin",
      "type": "int"
+    },
+    {
+     "name": "sigmas",
+     "type": "float"
     },
     {
      "name": "win",
@@ -4826,7 +4948,7 @@
    "name": "wiggle",
    "binary": "gbwiggle",
    "summary": "Draw a hypercube as wiggle traces.",
-   "description": "Each trace is a curve at its axis-2 coordinate, time running down,\npositive lobes filled black. Amplitudes are clipped at the clip=\nquantile, and xcur= says how many trace spacings a clipped\namplitude swings; skip= draws every skip-th trace when there are\ntoo many to see. The picture file is the product, named by out=\n(or the last positional) and written by its extension: .png,\n.pdf, or .svg. pack= and binary= stay among the universal options\nand are ignored here: they place an rsf binary, and the picture is\nthe one file written. Length-1 axes are dropped; a cube with more than\ntwo live axes is refused (window it down first). Needs a python3\nwith numpy and matplotlib on PATH; no tool ever opens a window.\n",
+   "description": "Each trace is a curve at its axis-2 coordinate, time running down,\npositive lobes filled black. Amplitudes are clipped at the clip=\nquantile, and xcur= says how many trace spacings a clipped\namplitude swings; skip= draws every skip-th trace when there are\ntoo many to see. The picture file is the product, named by out=\n(or the last positional) and written by its extension: .png,\n.pdf, or .svg. pack= and binary= stay among the universal options\nand are ignored here: they place an rsf binary, and the picture is\nthe one file written. Length-1 axes are dropped; a cube with more than\ntwo live axes is refused (window it down first). Needs a python3\nwith numpy and matplotlib on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over\nthe section, the second in another colour.\n",
    "params": [
     {
      "name": "out",
@@ -4864,6 +4986,26 @@
     {
      "name": "dpi",
      "type": "int"
+    },
+    {
+     "name": "picks",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "events",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "picks2",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "events2",
+     "type": "string",
+     "file": "in"
     }
    ],
    "page": "wiggle.md"

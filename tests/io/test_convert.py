@@ -25,6 +25,7 @@ that is the phase 6 exit condition in miniature.
 import contextlib
 import io
 import os
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -81,6 +82,256 @@ def make_line(path, ntraces=6, ns=25):
             'fold': 30}
     segy.write(path, data, headers=table, reel=reel, fmt=1)
     return path.read_bytes(), data, table
+
+
+MINUTE = 1500                       # samples of a one-minute trace at 40 ms
+
+
+def make_timed(path, starts, basis=4, year=2025, day=227, ns=MINUTE,
+               hdt=40000, edit=None):
+    '''a node's channel as recorders write it: one trace a minute, each
+    trace's start in bytes 157-168. starts are seconds after midnight
+    of the day; sample j of trace i holds 100000 i + j, so any sample
+    read names where it came from. edit(table) may change the table.'''
+    ntr  = len(starts)
+    data = (100000 * np.arange(ntr)[:, None]
+            + np.arange(ns)[None, :]).astype(np.float32)
+    tab  = segy._minimal_headers(ntr, ns, hdt)
+    name = segy.TRACE_NAMES
+    for i, s in enumerate(starts):
+        tab[i, name['year'] - 1]   = year
+        tab[i, name['day'] - 1]    = day
+        tab[i, name['hour'] - 1]   = s // 3600
+        tab[i, name['minute'] - 1] = s // 60 % 60
+        tab[i, name['sec'] - 1]    = s % 60
+        tab[i, name['timbas'] - 1] = basis
+        tab[i, name['trid'] - 1]   = 12
+    if edit is not None:
+        edit(tab)
+    segy.write(path, data, headers=tab, reel={'hdt': hdt})
+    return data, tab
+
+
+def check_part(tmp):
+    '''reading part of a SEG-Y file (spec, reading part of a file):
+    traces by f2= and n2=, and a UTC window by start= and end=, each
+    against the whole file read and then cut.'''
+    line = tmp / 'part.sgy'
+    _, _, _ = make_line(line, ntraces=9, ns=25)
+    whole = segy.open(line)
+    full, ftab = whole.data, whole.headers
+
+    ## traces by number, as gbwindow names them
+    out, hdr = tmp / 'part.rsf', tmp / 'part_hdr.rsf'
+    ok('f2= n2= read', 'from=segy', 'to=rsf', str(line), str(out),
+       f'hdr={hdr}', 'f2=2', 'n2=3', 'pack=y')
+    g, h = rsf.open(out), rsf.open(hdr)
+    check(g.rsf_shape == (25, 3) and np.array_equal(np.asarray(g), full[2:5])
+          and g.axes[1].o == 2.0 and g.axes[0].o == 0.2,
+          f'f2=2 n2=3: shape {g.rsf_shape}, o2 {g.axes[1].o}')
+    check(h.rsf_shape == (92, 3) and np.array_equal(np.asarray(h), ftab[2:5])
+          and h.axes[1].o == 2.0, f'f2=2 n2=3 table: {h.rsf_shape}')
+    ok('f2= from the end', 'from=segy', 'to=rsf', str(line), str(out),
+       'hdr=none', 'f2=-2', 'pack=y')
+    g = rsf.open(out)
+    check(g.rsf_shape == (25, 2) and np.array_equal(np.asarray(g), full[7:]),
+          f'f2=-2: shape {g.rsf_shape}')
+    ok('n2= alone', 'from=segy', 'to=rsf', str(line), str(out),
+       'hdr=none', 'n2=1', 'pack=y')
+    check(np.array_equal(np.asarray(rsf.open(out)).reshape(1, -1), full[:1]),
+          'n2=1 is not the first trace')
+    refuses('f2= past the file', 'f2=9 names no trace', 'from=segy',
+            'to=rsf', str(line), str(out), 'hdr=none', 'f2=9')
+    refuses('n2= past the file', 'from f2=7 n2= is at most 2',
+            'from=segy', 'to=rsf', str(line), str(out), 'hdr=none',
+            'f2=7', 'n2=3')
+    refuses('n2=0', 'n2=0 keeps no trace', 'from=segy', 'to=rsf',
+            str(line), str(out), 'hdr=none', 'n2=0')
+    refuses('f2= not a number', 'f2= takes a whole number', 'from=segy',
+            'to=rsf', str(line), str(out), 'hdr=none', 'f2=two')
+    refuses('f2= with from=su', 'read with from=segy only', 'from=su',
+            'to=rsf', str(line), str(out), 'hdr=none', 'f2=1')
+    ## only the traces asked for are read: a trace outside the range
+    ## that states another length refuses the whole file, not the range
+    vary = tmp / 'vary_part.sgy'
+    body = bytearray(line.read_bytes())
+    at   = 3600 + 8 * (240 + 25 * 4) + 114
+    body[at:at + 2] = struct.pack('>H', 24)
+    vary.write_bytes(bytes(body))
+    refuses('the whole file with a trace of another length',
+            'varying trace lengths', 'from=segy', 'to=rsf', str(vary),
+            str(out), 'hdr=none')
+    ok('a range clear of that trace', 'from=segy', 'to=rsf', str(vary),
+       str(out), 'hdr=none', 'f2=0', 'n2=8', 'pack=y')
+
+    ## a UTC window from a node's minutes: 16:50 to 16:57 of 15 August
+    ## 2025 (day 227); the window 16:51:59.5 to 16:53:00.1 keeps samples
+    ## 1488 of the minute from 16:51 on to sample 2 of the one at 16:53
+    node = tmp / 'node.sgy'
+    t50  = 16 * 3600 + 50 * 60
+    data, tab = make_timed(node, [t50 + 60 * i for i in range(8)])
+    flat = data.reshape(-1)
+    win, whdr = tmp / 'win.rsf', tmp / 'win_hdr.rsf'
+    ok('a time window', 'from=segy', 'to=rsf', str(node), str(win),
+       f'hdr={whdr}', 'start=2025-08-15T16:51:59.5Z',
+       'end=2025-08-15T16:53:00.1Z', 'pack=y')
+    g, h = rsf.open(win), rsf.open(whdr)
+    want = flat[MINUTE + 1488:3 * MINUTE + 3]
+    check(g.rsf_shape == (1515, 1) and np.array_equal(
+          np.asarray(g).reshape(-1), want) and g.axes[0].o == 0.0
+          and g.axes[0].d == 0.04,
+          f'the window: shape {g.rsf_shape}, first {np.asarray(g).flat[0]}')
+    check(g.header.get('epoch1') == '2025-08-15T16:51:59.520000000Z',
+          f'the window\'s epoch1 {g.header.get("epoch1")}')
+    check(h.rsf_shape == (92, 3) and np.array_equal(np.asarray(h), tab[1:4])
+          and h.axes[1].o == 1.0,
+          f'the window\'s table {h.rsf_shape}, o2 {h.axes[1].o}')
+    ## on the trace boundaries: one whole minute, and a start between
+    ## a minute's last sample and the next one's first
+    ok('one whole minute', 'from=segy', 'to=rsf', str(node), str(win),
+       f'hdr={whdr}', 'start=2025-08-15T16:52:00Z',
+       'end=2025-08-15T16:53:00Z', 'pack=y')
+    g, h = rsf.open(win), rsf.open(whdr)
+    check(np.array_equal(np.asarray(g).reshape(-1), data[2])
+          and h.rsf_shape == (92, 1) and h.axes[1].o == 2.0
+          and g.header.get('epoch1') == '2025-08-15T16:52:00.000000000Z',
+          f'one minute: {g.rsf_shape}, {h.rsf_shape}')
+    ok('a start after a minute\'s last sample', 'from=segy', 'to=rsf',
+       str(node), str(win), f'hdr={whdr}',
+       'start=2025-08-15T16:52:59.97Z', 'end=2025-08-15T16:53:01Z',
+       'pack=y')
+    g, h = rsf.open(win), rsf.open(whdr)
+    check(np.array_equal(np.asarray(g).reshape(-1), data[3, :25])
+          and h.axes[1].o == 3.0,
+          f'start after the last sample: {np.asarray(g).flat[0]}, '
+          f'o2 {h.axes[1].o}')
+    ok('the whole file', 'from=segy', 'to=rsf', str(node), str(win),
+       'hdr=none', 'start=2025-08-15T16:50:00Z',
+       'end=2025-08-15T16:58:00Z', 'pack=y')
+    check(np.array_equal(np.asarray(rsf.open(win)).reshape(-1), flat),
+          'the window of the whole file is not the file')
+    for what, needle, t0, t1 in (
+            ('before the first sample', 'before the file\'s first sample',
+             '2025-08-15T16:49:59Z', '2025-08-15T16:50:10Z'),
+            ('after the last sample', 'after the file\'s last sample',
+             '2025-08-15T16:58:00Z', '2025-08-15T16:58:10Z'),
+            ('ending after the last sample', 'ends at '
+             '2025-08-15T16:58:00.040000000Z, after the file\'s last',
+             '2025-08-15T16:57:50Z', '2025-08-15T16:58:00.04Z'),
+            ('between two samples', 'holds no sample of the grid',
+             '2025-08-15T16:51:00.01Z', '2025-08-15T16:51:00.02Z')):
+        refuses(f'a window {what}', needle, 'from=segy', 'to=rsf',
+                str(node), str(win), 'hdr=none', f'start={t0}',
+                f'end={t1}')
+    for what, needle, args in (
+            ('start= alone', 'start= and end= are given together',
+             ['start=2025-08-15T16:51:00Z']),
+            ('end= before start=', 'is not after start=',
+             ['start=2025-08-15T16:52:00Z', 'end=2025-08-15T16:51:00Z']),
+            ('a time not in the epoch form', 'is not an instant of UTC',
+             ['start=2025-08-15 16:51:00', 'end=2025-08-15T16:52:00Z']),
+            ('a day that is not', 'is not an instant of UTC',
+             ['start=2025-02-30T16:51:00Z', 'end=2025-08-15T16:52:00Z']),
+            ('traces and a time both', 'give the one pair or the other',
+             ['f2=1', 'start=2025-08-15T16:51:00Z',
+              'end=2025-08-15T16:52:00Z'])):
+        refuses(what, needle, 'from=segy', 'to=rsf', str(node), str(win),
+                'hdr=none', *args)
+
+    ## a minute missing, two at once, starts that go back, and the
+    ## time bases a window cannot read
+    gap = tmp / 'gap.sgy'
+    make_timed(gap, [t50, t50 + 60, t50 + 180, t50 + 240])
+    refuses('a window across a gap', 'the window holds a gap of 60 s '
+            '(1500 samples) between trace 2 and trace 3', 'from=segy',
+            'to=rsf', str(gap), str(win), 'hdr=none',
+            'start=2025-08-15T16:51:30Z', 'end=2025-08-15T16:53:30Z')
+    refuses('a window that starts in a gap', 'the window starts in a gap',
+            'from=segy', 'to=rsf', str(gap), str(win), 'hdr=none',
+            'start=2025-08-15T16:52:30Z', 'end=2025-08-15T16:53:30Z')
+    ok('a window clear of the gap', 'from=segy', 'to=rsf', str(gap),
+       str(win), 'hdr=none', 'start=2025-08-15T16:53:30Z',
+       'end=2025-08-15T16:54:30Z', 'pack=y')
+    dup = tmp / 'dup.sgy'
+    make_timed(dup, [t50, t50 + 60, t50 + 60, t50 + 120])
+    for t0, t1 in (('16:50:30', '16:52:30'), ('16:50:30', '16:51:30'),
+                   ('16:51:30', '16:51:40')):
+        refuses(f'two channels interleaved, {t0} to {t1}',
+                'an overlap of 60 s', 'from=segy', 'to=rsf', str(dup),
+                str(win), 'hdr=none', f'start=2025-08-15T{t0}Z',
+                f'end=2025-08-15T{t1}Z')
+    back = tmp / 'back_in_time.sgy'
+    make_timed(back, [t50 + 60 * i for i in (0, 1, 2, 3, 4, 9, 6, 7)])
+    refuses('starts that go back', 'which must not go back in time',
+            'from=segy', 'to=rsf', str(back), str(win), 'hdr=none',
+            'start=2025-08-15T16:55:30Z', 'end=2025-08-15T16:55:40Z')
+    for basis, needle in ((1, 'time basis code 1 (local)'),
+                          (3, 'time basis code 3 (other)'),
+                          (0, 'no time basis code'),
+                          (7, 'time basis code 7, which no revision')):
+        odd = tmp / f'basis{basis}.sgy'
+        make_timed(odd, [t50, t50 + 60], basis=basis)
+        refuses(f'time basis {basis}', needle, 'from=segy', 'to=rsf',
+                str(odd), str(win), 'hdr=none',
+                'start=2025-08-15T16:50:30Z', 'end=2025-08-15T16:50:40Z')
+    gmt = tmp / 'gmt.sgy'
+    make_timed(gmt, [t50, t50 + 60], basis=2)
+    ok('GMT read as UTC', 'from=segy', 'to=rsf', str(gmt), str(win),
+       'hdr=none', 'start=2025-08-15T16:50:30Z',
+       'end=2025-08-15T16:50:40Z', 'pack=y')
+    ## GPS time is 18 s ahead of UTC since 2017: the minute stated as
+    ## 16:50:00 GPS began at 16:49:42 UTC
+    gps = tmp / 'gps.sgy'
+    make_timed(gps, [t50, t50 + 60], basis=5)
+    ok('GPS less the leap seconds', 'from=segy', 'to=rsf', str(gps),
+       str(win), 'hdr=none', 'start=2025-08-15T16:49:42Z',
+       'end=2025-08-15T16:49:43Z', 'pack=y')
+    g = rsf.open(win)
+    check(np.asarray(g).flat[0] == 0.0 and g.header.get('epoch1')
+          == '2025-08-15T16:49:42.000000000Z',
+          f'GPS: first {np.asarray(g).flat[0]}, epoch1 '
+          f'{g.header.get("epoch1")}')
+    old = tmp / 'year.sgy'
+    make_timed(old, [t50, t50 + 60], year=25)
+    refuses('a two-digit year', 'cannot say its century', 'from=segy',
+            'to=rsf', str(old), str(win), 'hdr=none',
+            'start=2025-08-15T16:50:30Z', 'end=2025-08-15T16:50:40Z')
+
+    def delay(tab):
+        tab[1, segy.TRACE_NAMES['delrt'] - 1] = 20
+
+    def comp(tab):
+        tab[1, segy.TRACE_NAMES['trid'] - 1] = 13
+
+    def gps_fix(tab):
+        tab[:, segy.TRACE_NAMES['gx'] - 1] = [100, 101]
+
+    for what, edit, needle in (
+            ('a delay', delay, 'a delay recording time of 20'),
+            ('two components', comp, 'trace identification code 13')):
+        odd = tmp / 'odd.sgy'
+        make_timed(odd, [t50, t50 + 60], edit=edit)
+        refuses(f'a window over {what}', needle, 'from=segy', 'to=rsf',
+                str(odd), str(win), 'hdr=none',
+                'start=2025-08-15T16:50:30Z', 'end=2025-08-15T16:51:30Z')
+    ## the writer sets a dt row that disagrees to the reel's, so the
+    ## second trace's is put on its bytes after (bytes 117-118)
+    odd = tmp / 'odd.sgy'
+    make_timed(odd, [t50, t50 + 60])
+    body = bytearray(odd.read_bytes())
+    at   = 3600 + (240 + 4 * MINUTE) + 116
+    body[at:at + 2] = struct.pack('>H', 20000)
+    odd.write_bytes(bytes(body))
+    refuses('a window over two intervals', 'a sample interval of 20000',
+            'from=segy', 'to=rsf', str(odd), str(win), 'hdr=none',
+            'start=2025-08-15T16:50:30Z', 'end=2025-08-15T16:51:30Z')
+    odd = tmp / 'odd.sgy'
+    make_timed(odd, [t50, t50 + 60], edit=gps_fix)
+    err = ok('positions that differ', 'from=segy', 'to=rsf', str(odd),
+             str(win), 'hdr=none', 'start=2025-08-15T16:50:30Z',
+             'end=2025-08-15T16:51:30Z', 'pack=y')
+    check('different receiver positions (gx)' in err,
+          f'positions that differ said nothing: {err.strip()!r}')
 
 
 def main():
@@ -506,6 +757,50 @@ def main():
                   'a row other than ns and dt changed on the way')
         except segy.SegyError as exc:
             check(False, f'the windowed file does not read back: {exc}')
+
+        ## traces longer than a 16-bit count (issue #502): the binary
+        ## and trace counts at 65535 as a rev 1 writer clips them, 2
+        ## traces of 70000 IEEE floats; refused by name, read with ns=
+        reel = bytearray(400)
+        reel[16:18] = struct.pack('>H', 2000)
+        reel[20:22] = struct.pack('>H', 65535)
+        reel[24:26] = struct.pack('>H', 5)
+        body = bytearray(b'\x40' * 3200) + reel
+        for t in range(2):
+            th = bytearray(240)
+            th[114:116] = struct.pack('>H', 65535)
+            body += th + (np.arange(70000) + 1e6 * t).astype('>f4').tobytes()
+        clip = tmp / 'clipped.sgy'
+        clip.write_bytes(bytes(body))
+        refuses('a count clipped at 65535', 'so unless the file is '
+                'truncated give ns=', 'from=segy', 'to=rsf', str(clip),
+                str(tmp / 'clip.rsf'), 'hdr=none', 'pack=y')
+        ok('ns= gives the length', 'from=segy', 'to=rsf', str(clip),
+           str(tmp / 'clip.rsf'), 'hdr=none', 'ns=70000', 'pack=y')
+        g = rsf.open(tmp / 'clip.rsf')
+        check(g.rsf_shape == (70000, 2) and float(np.asarray(g)[1, 69999])
+              == 1069999.0, f'read with ns=70000: {g.rsf_shape}')
+        ## written back, the long traces promote the file to rev 2,
+        ## which states its byte order, so it reads back with no line
+        ## about a missing constant
+        ok('the long traces written back', 'from=rsf', 'to=segy',
+           str(tmp / 'clip.rsf'), str(tmp / 'back.sgy'))
+        err = ok('the rev 2 file read back', 'from=segy', 'to=rsf',
+                 str(tmp / 'back.sgy'), str(tmp / 'back.rsf'), 'hdr=none',
+                 'pack=y')
+        h = segy.open(tmp / 'back.sgy')
+        check(h.revision[0] == 2 and h.reel['endian'] == segy.ENDIAN_TAG
+              and 'byte-order constant' not in err,
+              f'the promoted file: rev {h.revision}, constant '
+              f'{h.reel["endian"]}, stderr {err.strip()!r}')
+        refuses('ns= with from=su', 'read with from=segy only',
+                'from=su', 'to=rsf', str(clip), str(tmp / 'su.rsf'),
+                'hdr=none', 'ns=70000')
+        refuses('ns= not a number', 'ns= takes a whole number',
+                'from=segy', 'to=rsf', str(clip), str(tmp / 'x.rsf'),
+                'hdr=none', 'ns=7e4')
+
+        check_part(tmp)
 
     print(f'test_convert: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0

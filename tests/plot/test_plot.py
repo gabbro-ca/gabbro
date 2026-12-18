@@ -159,6 +159,76 @@ def main():
               f'based: {lo} {hi}')
         plt.close(ax.figure)
 
+        ## picks over a section (issue #507): a table of two columns,
+        ## trace index and time, and one of pickphase's (its times after
+        ## each event's start, from events=) land where they say
+        def table(path, rows, cols=None, dtype='float32'):
+            rows = np.asarray(rows, dtype=dtype)
+            keys = {'pickphase_columns': cols} if cols else {}
+            with rsf.create(path, (rsf.Axis(rows.shape[1], 1.0, 0.0),
+                                   rsf.Axis(rows.shape[0], 1.0, 0.0)),
+                            dtype=dtype, pack=True, keys=keys) as w:
+                w.array[:] = rows
+            return rsf.open(path)
+
+        two = table(tmp / 'pk2.rsf', [[4, 0.04], [7, 0.012]])
+        ax  = plot.grey(f, picks=two)
+        seg = ax.collections[-1].get_segments()
+        check(len(seg) == 2 and np.allclose(seg[0], [[1.36, 0.04], [1.44, 0.04]])
+              and np.allclose(seg[1], [[1.66, 0.012], [1.74, 0.012]]),
+              f'picks= bars not at their traces and times: {seg}')
+        plt.close(ax.figure)
+        pk = table(tmp / 'pkp.rsf', [[0, 4, 0, 0.01, 0.05], [1, 2, 0, 0.0, 0.05],
+                                     [1, 3, 1, 0.02, 0.05]], 'event,station,phase,time,unc')
+        ev = table(tmp / 'pkev.rsf', [[3, 0.03, 1], [5, 0.05, 2]], None, 'float64')
+        ax = plot.wiggle(f, picks=pk, events=ev, picks2=two)
+        bars = [c for c in ax.collections if hasattr(c, 'get_segments')]
+        t0 = sorted(float(s_[0][1]) for s_ in bars[-2].get_segments())
+        rings = [ln for ln in ax.lines if ln.get_marker() == 'o']
+        check(np.allclose(t0, [0.04, 0.05]) and len(rings) >= 1
+              and np.allclose(rings[0].get_ydata(), [0.07]),
+              f'pickphase\'s picks not at start plus time: P {t0}, others '
+              f'{[r.get_ydata() for r in rings]}')
+        plt.close(ax.figure)
+        refuses(lambda: plot.grey(f, picks=pk), 'picks after starts with no events=',
+                'give events=')
+        refuses(lambda: plot.grey(f, picks=table(tmp / 'pkx.rsf', [[12, 0.01]])),
+                'a pick past the traces', 'row 0 names trace 12, not one of the 10 traces')
+        refuses(lambda: plot.grey(f, picks=table(tmp / 'pkt.rsf', [[2, 0.5]])),
+                'a pick past the times', 'row 0 is at time 0.5, outside the section')
+
+        ## points at coordinates (graph points=): x, y and a value; and
+        ## firstmotion's polout= by station from stations=, one event
+        pts = table(tmp / 'pts.rsf', [[0, 0, -1], [100, 0, 1], [0, 100, 0]])
+        ax  = plot.graph(None, points=pts)
+        sc  = ax.collections[0]
+        check(np.allclose(sc.get_offsets(), [[0, 0], [100, 0], [0, 100]])
+              and np.allclose(sc.get_array(), [-1, 1, 0]) and sc.get_clim() == (-1.0, 1.0),
+              f'points= not at x, y with a scale symmetric about zero: '
+              f'{sc.get_offsets()} {sc.get_clim()}')
+        plt.close(ax.figure)
+        sta = table(tmp / 'sta.rsf', [[10, 20, 0], [30, 40, 0], [50, 60, 0]])
+        with rsf.create(tmp / 'pol.rsf', (rsf.Axis(4, 1.0, 0.0), rsf.Axis(4, 1.0, 0.0)),
+                        dtype='float64', pack=True,
+                        keys={'firstmotion_polcolumns': 'event,station,motion,ratio'}) as w:
+            w.array[:] = np.array([[0, 0, 1, 5], [0, 2, -1, 4], [1, 1, 1, 9], [1, 2, 1, 3]], '=f8')
+        pol = rsf.open(tmp / 'pol.rsf')
+        ax  = plot.graph(None, points=pol, stations=sta, color='motion', event=0)
+        sc  = ax.collections[0]
+        check(np.allclose(sc.get_offsets(), [[10, 20], [50, 60]]) and np.allclose(sc.get_array(), [1, -1]),
+              f'polout= event 0 not at its stations\' x, y: {sc.get_offsets()} {sc.get_array()}')
+        plt.close(ax.figure)
+        ax = plot.graph(None, points=pol, stations=sta, color='motion', event=1)
+        check(ax.collections[0].get_clim() == (-1.0, 1.0),
+              'a value of one sign only, all 1, not scaled symmetric about zero')
+        plt.close(ax.figure)
+        refuses(lambda: plot.graph(None, points=pol, stations=sta, color='motion'),
+                'several events and no event=', 'name one with event=')
+        refuses(lambda: plot.graph(None, points=pol, color='motion', event=0),
+                'stations by index and no stations=', 'give stations=')
+        refuses(lambda: plot.graph(None, points=pol, stations=sta, color='nosuch', event=0),
+                'a color= column it lacks', 'has no column named nosuch')
+
         ## refusals by name.
         refuses(lambda: plot.grey(np.zeros((3, 4, 5))), '3 live axes',
                 'window')
@@ -184,6 +254,16 @@ def main():
         rc, err = run('graph', str(cube), str(tmp / 'p.pdf'))
         check(rc == 0 and (tmp / 'p.pdf').exists(),
               'positional output did not land')
+        rc, err = run('graph', f'points={tmp / "pol.rsf"}', f'stations={tmp / "sta.rsf"}',
+                      'color=motion', 'event=0', f'out={tmp / "map.png"}')
+        check(rc == 0 and (tmp / 'map.png').stat().st_size > 500,
+              f'graph points= alone: rc={rc} {err.strip()!r}')
+        rc, err = run('grey', str(cube), f'picks={tmp / "pkp.rsf"}', f'events={tmp / "pkev.rsf"}',
+                      f'out={tmp / "pk.png"}')
+        check(rc == 0 and (tmp / 'pk.png').stat().st_size > 500,
+              f'grey picks= events=: rc={rc} {err.strip()!r}')
+        rc, err = run('grey', str(cube), f'points={tmp / "pol.rsf"}', f'out={tmp / "no.png"}')
+        check(rc == 1 and 'points= is not a parameter of grey' in err, f'grey points=: {err.strip()!r}')
 
         ## a picture drawn twice is the same bytes in every format, a
         ## second apart or more: a pdf and an svg carry no date, and
