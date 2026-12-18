@@ -8,6 +8,7 @@ Draw values against the axis-1 coordinate.
 ```sh
 gbgraph trace.rsf fig.png
 gbgraph title="amplitude" out=fig.svg < curves.rsf
+gbgraph points=pol.rsf stations=sta.rsf color=motion event=0 out=map.png
 ```
 
 The axis-1 coordinate runs across and the value up, one curve per
@@ -19,13 +20,18 @@ an rsf binary, and the picture is the one file written. Axis
 labels come from the header. Length-1 axes are dropped; a cube
 with more than two live axes is refused (window it down first).
 Needs a python3 with numpy and matplotlib on PATH; no tool ever
-opens a window.
+opens a window. points= draws points at their x and y, coloured by a
+value with its scale; with no cube named, the points alone, on equal
+axes, and stdin is not read: a map of stations, firstmotion's polout=
+coloured by motion, say.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `trace.rsf` | one | int or float | the curve or curves to draw; stdin when no file is named |
+| `trace.rsf` | one or none | int or float | the curve or curves to draw; stdin when no file is named, unless points= is given |
+| `points=pts.rsf` | one or none | float or double | a table of points: x, y and a value, or a table naming stations by index (firstmotion's polout=) |
+| `stations=sta.rsf` | one or none | float or double | the station table whose first two columns are x and y, for points= by station |
 
 ## Parameters
 
@@ -36,6 +42,11 @@ opens a window.
 | `width=` | float | 6 | figure width in inches |
 | `height=` | float | 6 | figure height in inches |
 | `dpi=` | int | 150 | raster resolution for .png |
+| `points=` | string, file in | `-` | a table of points: with no column names, x, y and a value to colour by (or x and y alone); with names (a _columns key), x and y from stations= by its station column, or from its own x and y columns, and the value from the column color= names |
+| `stations=` | string, file in | `-` | the station table whose first two columns are x and y (ttfield's stations=), for a points= table that names stations by index |
+| `color=` | string | `-` | the column of points= whose values colour the points, with a colour scale; for firstmotion's polout=, motion or ratio |
+| `event=` | int | `-` | the event whose rows of points= are drawn, for a table with an event column that holds several |
+| `cmap=` | string | coolwarm | the matplotlib colour map of points=; a value of both signs is scaled symmetric about zero |
 
 ## Examples
 

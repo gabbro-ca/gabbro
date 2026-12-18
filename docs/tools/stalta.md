@@ -8,6 +8,7 @@ Events on a continuous record by a recursive STA/LTA trigger on each trace and a
 ```sh
 gbstalta [sta=0.5] [lta=10] [on=4] [off=1.5] [coin=4] [win=2] [trigout=trig.rsf] [ratioout=ratio.rsf] in.rsf events.rsf
 gbstalta sta=0.2 lta=5 coin=6 win=3 trigout=trig.rsf < band.rsf > events.rsf
+gbstalta sta=0.05 lta=10 coin=40 win=1 sigmas=5 trigout=trig.rsf band.rsf events.rsf
 ```
 
 The first step of the classic picker
@@ -18,7 +19,9 @@ named) and one trace per station on axis 2, in the
 order of the stations of ttfield's stations= table, so that a
 trace's index is the station index of the picks hypoloc reads; an
 axis beyond 2 with more than one index is refused. Run bandpass
-first: the trigger sees whatever band it is given. On each trace
+first: the trigger sees whatever band it is given. pickphase then
+picks the record high-passed below that band, not the band itself
+(docs/specs/phase-picking-v1.md sect. 1). On each trace
 the characteristic function is the square of the samples, and the
 short-term and long-term averages are recursive (Allen 1978;
 Withers et al. 1998): each sample moves the short one by its
@@ -50,6 +53,8 @@ an event belongs to no other event, so an S wave that begins within
 it declares no second one; one that begins after it does, inside the
 window too, until an association step tells them apart, and the
 window before then ends on the sample before the later event begins.
+sigmas= raises coin= above what chance gives within win= (see
+sigmas= below); the tables then carry the coin= used as stalta_coin=.
 The output is the events, double whatever the input, n1 = 3 (the
 start of the window and its end, in the unit of axis 1 on that
 axis, and the stations in it), n2 = events: a record a day long at
@@ -85,6 +90,7 @@ triggers are held until the end.
 | `on=` | float | 4 | a trigger begins where the ratio of the averages reaches this |
 | `off=` | float | 1.5 | a trigger ends where the ratio falls below this; positive and at most on= |
 | `coin=` | int | 4 | the stations whose triggers must begin within win= for an event; at least 1 and at most the traces. four picks at three stations are what hypoloc locates from |
+| `sigmas=` | float | off | raise coin= above chance: to ceil(m + sigmas sqrt(m)) when that is larger, m the trigger starts of every trace per second they may begin in (after the first lta=) times win=, the count chance gives within win= taken as a Poisson count; positive and finite; the tables carry the coin= used as stalta_coin= |
 | `win=` | float | 2 | the coincidence window, in the unit of axis 1: at least the longest moveout of the first arrival across the array; a trigger that begins within it of an event's first trigger belongs to no other event |
 | `trigout=` | string, file out | `-` | where to write the triggers of the events, the table pickphase reads: double, n1 = 4 (event, station, begin, end on axis 1, an end cut at the end of the event's window), n2 = triggers |
 | `ratioout=` | string, file out | `-` | where to write the ratio of the short and the long average, the input's shape and type; written in full before a refusal |

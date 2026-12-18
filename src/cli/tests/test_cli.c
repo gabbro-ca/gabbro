@@ -1174,6 +1174,83 @@ int main(void)
         rmdir(dir);
     }
 
+    /* what a table is held to its record by (phase-picking-v1.md sect.
+     * 2): gb_parse_epoch reads an epoch<i> value as whole seconds from
+     * 1970 and nanoseconds, a fraction of nine digits at most, and any
+     * other form is -1; gb_same_epoch compares instants, so .12 and
+     * .120 are one, and the texts where either is not of the form;
+     * gb_ids_differ names the first trace where two comma lists of ids
+     * differ, with the id of each there, an empty one past the end of
+     * a list, cut to the buffer. */
+    {
+        static const char *const bad[] = {
+            "2026-12-13T06:00:00", "2026-12-13 06:00:00Z",
+            "2026-12-13T06:00:00Zx", "2026-12-13T06:00:00.1234567890Z",
+            "2026-13-01T00:00:00Z", "2026-12-32T00:00:00Z",
+            "2026-12-13T24:00:00Z", "2026-12-13T06:60:00Z",
+            "2026-12-13T06:00:61Z", "2026-1-13T06:00:00Z",
+            " 2026-12-13T06:00:00Z", "",
+        };
+        long long sec  = 1;
+        long      nsec = 1;
+        char      ia[8], ib[8];
+        size_t    k;
+
+        CHECK_INT(gb_parse_epoch("1970-01-01T00:00:00Z", &sec, &nsec), 0);
+        CHECK_INT(sec, 0);
+        CHECK_INT(nsec, 0);
+        CHECK_INT(gb_parse_epoch("2026-12-13T06:00:00.123456789Z", &sec,
+                                 &nsec), 0);
+        CHECK_INT(sec, 1797141600);
+        CHECK_INT(nsec, 123456789);
+        CHECK_INT(gb_parse_epoch("2000-02-29T12:00:00.12Z", &sec, &nsec), 0);
+        CHECK_INT(sec, 951825600);
+        CHECK_INT(nsec, 120000000);
+        CHECK_INT(gb_parse_epoch("1969-12-31T23:59:59.25Z", &sec, &nsec), 0);
+        CHECK_INT(sec, -1);
+        CHECK_INT(nsec, 250000000);
+        for (k = 0; k < sizeof bad / sizeof bad[0]; k++)
+            CHECK_INT(gb_parse_epoch(bad[k], &sec, &nsec), -1);
+
+        CHECK_INT(gb_same_epoch("2026-12-13T06:00:00.12Z",
+                                "2026-12-13T06:00:00.120000000Z"), 1);
+        CHECK_INT(gb_same_epoch("2026-12-13T06:00:00Z",
+                                "2026-12-13T06:00:00.0Z"), 1);
+        CHECK_INT(gb_same_epoch("2026-12-13T06:00:00.12Z",
+                                "2026-12-13T06:00:01.12Z"), 0);
+        CHECK_INT(gb_same_epoch("2026-12-13T06:00:00.12Z",
+                                "2026-12-13T06:00:00.121Z"), 0);
+        CHECK_INT(gb_same_epoch("day one", "day one"), 1);
+        CHECK_INT(gb_same_epoch("day one", "day two"), 0);
+        CHECK_INT(gb_same_epoch("2026-12-13T06:00:00",
+                                "2026-12-13T06:00:00Z"), 0);
+
+        CHECK_INT(gb_ids_differ("XX.A,XX.B,XX.C", "XX.A,XX.B,XX.C", ia, ib,
+                                sizeof ia), -1);
+        CHECK_INT(gb_ids_differ("XX.A,XX.B,XX.C", "XX.A,XX.C,XX.B", ia, ib,
+                                sizeof ia), 1);
+        CHECK_STR(ia, "XX.B");
+        CHECK_STR(ib, "XX.C");
+        CHECK_INT(gb_ids_differ("XX.A,XX.B,XX.C", "XX.A,XX.B", ia, ib,
+                                sizeof ia), 2);
+        CHECK_STR(ia, "XX.C");
+        CHECK_STR(ib, "");
+        CHECK_INT(gb_ids_differ("XX.A", "XX.A,XX.B", ia, ib, sizeof ia), 1);
+        CHECK_STR(ia, "");
+        CHECK_STR(ib, "XX.B");
+        CHECK_INT(gb_ids_differ("XX.A", "XX.AB", ia, ib, sizeof ia), 0);
+        CHECK_STR(ia, "XX.A");
+        CHECK_STR(ib, "XX.AB");
+        CHECK_INT(gb_ids_differ("XX.LONGER", "XX.OTHERS", ia, ib, sizeof ia),
+                  0);
+        CHECK_STR(ia, "XX.LONG");
+        CHECK_STR(ib, "XX.OTHE");
+        CHECK_INT(gb_ids_differ("XX.A", NULL, ia, ib, sizeof ia), 0);
+        CHECK_STR(ia, "XX.A");
+        CHECK_STR(ib, "");
+        CHECK_INT(gb_ids_differ(NULL, NULL, ia, ib, sizeof ia), -1);
+    }
+
     /* a cpu-only tool carries no device declaration; the whole
      * registry is cpu-only until the first device-capable tool. */
     CHECK_NULL(gb_tool_find("window")->device);

@@ -352,6 +352,68 @@ done:
     return rc;
 }
 
+/* the days from the civil date by the proleptic gregorian count of
+ * whole years, months and days. */
+int gb_parse_epoch(const char *v, long long *sec, long *nsec)
+{
+    int       y, mo, d, h, mi, se, k = 0, nd = 0;
+    long      ns = 0;
+    long long yy, era, doe, days;
+    unsigned  yoe, doy;
+
+    if (sscanf(v, "%4d-%2d-%2dT%2d:%2d:%2d%n",
+               &y, &mo, &d, &h, &mi, &se, &k) != 6 || k != 19)
+        return -1;
+    v += k;
+    if (*v == '.')
+        for (v++; *v >= '0' && *v <= '9'; v++, nd++) {
+            if (nd >= 9) return -1;
+            ns = 10 * ns + (*v - '0');
+        }
+    if (strcmp(v, "Z") != 0 || mo < 1 || mo > 12 || d < 1 || d > 31 ||
+        h > 23 || mi > 59 || se > 60)
+        return -1;
+    for (; nd < 9; nd++) ns *= 10;
+    yy   = (long long)y - (mo <= 2);
+    era  = (yy >= 0 ? yy : yy - 399) / 400;
+    yoe  = (unsigned)(yy - era * 400);
+    doy  = (unsigned)((153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1);
+    doe  = (long long)yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    days = era * 146097 + doe - 719468;
+    *sec  = days * 86400 + h * 3600 + mi * 60 + se;
+    *nsec = ns;
+    return 0;
+}
+
+int gb_same_epoch(const char *a, const char *b)
+{
+    long long sa, sb;
+    long      na, nb;
+
+    if (gb_parse_epoch(a, &sa, &na) != 0 || gb_parse_epoch(b, &sb, &nb) != 0)
+        return strcmp(a, b) == 0;
+    return sa == sb && na == nb;
+}
+
+int gb_ids_differ(const char *a, const char *b, char *ia, char *ib,
+                  size_t len)
+{
+    int idx;
+
+    for (idx = 0;; idx++) {
+        size_t la = a ? strcspn(a, ",") : 0, lb = b ? strcspn(b, ",") : 0;
+
+        if (a == NULL && b == NULL) return -1;
+        if (a == NULL || b == NULL || la != lb || strncmp(a, b, la) != 0) {
+            snprintf(ia, len, "%.*s", (int)la, a ? a : "");
+            snprintf(ib, len, "%.*s", (int)lb, b ? b : "");
+            return idx;
+        }
+        a = a[la] == ',' ? a + la + 1 : NULL;
+        b = b[lb] == ',' ? b + lb + 1 : NULL;
+    }
+}
+
 int32_t gb_sat_int32(double v)
 {
     if (v != v)                 return 0;

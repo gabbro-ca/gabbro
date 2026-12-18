@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-13 21:41 MST
+Updated 2026-12-15 10:32 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -48,6 +48,39 @@ argc, char **argv)`, and makes the same calls in the same order:
 
 Everything that can be refused is refused before step 5, so a
 refusal leaves no file behind.
+
+## The names the build defines
+
+```c
+/* src/cli/gbcli.h */
+#ifndef GB_NAME
+#error "GB_NAME must be defined by the build from meta/project.toml"
+#endif
+#ifndef GB_CLI_PREFIX
+#error "GB_CLI_PREFIX must be defined by the build from meta/project.toml"
+#endif
+
+#define GB_SCHEMA(what) GB_NAME "." what "/1"
+```
+
+**`GB_NAME`** and **`GB_CLI_PREFIX`** are the project's name and the
+prefix of its programs, `"gabbro"` and `"gb"` in the core. The build
+passes both from `meta/project.toml`, so that no source file writes
+the name (`scripts/check_hardcoded_name.py` holds the tree to that),
+and a file that includes the header without them does not compile. A
+message that names another program writes the prefix, as
+`GB_CPLX_INSTEAD` below does: `"for a power spectrum use "
+GB_CLI_PREFIX "psd, "` prints `gbpsd`.
+
+**`GB_SCHEMA`** is the tag of a tool's json: the project's name, the
+kind and the version, so `GB_SCHEMA("attr")` is `"gabbro.attr/1"`,
+the first thing `attr json=y` prints. `--describe` tags its schema
+`gabbro.tool/1`.
+
+```c
+/* tools/attr/main.c */
+    printf("{\"schema\":\"" GB_SCHEMA("attr") "\"");
+```
 
 ## Parsing
 
@@ -177,6 +210,24 @@ The version has no call: the tool prints its name and `GB_VERSION`.
         gbcli_free(&a);
         return rc;
     }
+```
+
+```c
+/* src/cli/gbcli.h */
+extern const char *(*gbcli_build_hash)(const char *name);
+```
+
+**`gbcli_build_hash`** is where `--describe` finds a tool's
+`build_hash` ([the per-tool hash](../design/per-tool-hash.md)): the
+core's launcher points it at the table the build writes, so `gb clip
+--describe` carries a `build_hash` of 32 hex digits. A launcher that
+leaves it `NULL`, as a sibling's does, reports none, and the flow
+engine keys such a tool by its binary's digest. No tool sets or calls
+it.
+
+```c
+/* src/cli/main.c */
+    gbcli_build_hash = gb_tool_build_hash;
 ```
 
 ## Reading parameters
@@ -583,6 +634,108 @@ header is written.
         if (gb_copy_meta_skip(in, out, "slant_", &e) != 0) {
 ```
 
+```c
+/* src/cli/gbutil.h */
+int gb_is_own_key(const char *k);
+
+int gb_copy_meta_moved(const gb_file *in, gb_file *out, const int *to,
+                       int nto, const char *skip, gb_error *err);
+```
+
+**`gb_is_own_key`** is 1 for a key that the file's own shape and
+storage own (`n<i>`, `d<i>`, `o<i>`, `label<i>`, `unit<i>`, `in`,
+`esize`, `data_format`), which the copies above leave to the
+destination, and 0 for a free key. `in` lists a file's free keys
+with it.
+
+**`gb_copy_meta_moved`** is `gb_copy_meta` for a tool that moves
+axes (`transp`, `window`, `spray`): the free keys that
+[the RSF spec](../specs/rsf-v1.md) binds to an axis by its number
+follow their axis (issue #367). `to[i - 1]` is the output axis of
+input axis `i`, for `i` from 1 to `nto`, or 0 when the axis is gone.
+`epoch<i>` and `coord<i>` are renamed to their new axis, so `transp`
+of a file with `epoch2` writes `epoch1`; `coord_<name>_axis` takes
+the new number as its value; a key on a gone axis is left behind,
+and one on an axis past `nto` stays where it is. `skip` is a prefix
+as for `gb_copy_meta_skip`, or `NULL`. The shape is copied unmoved:
+the caller sets the axes it moves. It returns 0, or -1 with `err`
+set.
+
+```c
+/* tools/in/main.c */
+        if (gb_is_own_key(key) || !gb_get_string(f, key, &val)) continue;
+```
+
+```c
+/* tools/transp/main.c */
+    if (!named) return gb_copy_meta_moved(in, out, to, nto, NULL, e);
+```
+
+### Rows named by key
+
+```c
+/* src/cli/gbutil.h */
+int gb_row_key(const char *key);
+
+int gb_has_row_names(const gb_file *f);
+
+typedef int (*gb_row_map)(int i, int k, const void *ctx);
+
+int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
+                      gb_row_map map, const void *ctx, gb_error *err);
+
+int gb_row_names_repeat(gb_file *const *in, int nin, gb_row_map map,
+                        const void *ctx, const char **name);
+```
+
+A header table names row `k` of axis 1 by `key<k>`
+([the SEG-Y spec](../specs/segy-v1.md)), and a tool that moves the
+rows moves their names with them (issue #483).
+
+**`gb_row_key`** is `k` for the name of a row, `key<k>` with digits
+and no leading zero, and 0 for any other key, `keyword=` among them.
+**`gb_has_row_names`** is 1 when a header names a row of axis 1 that
+way, else 0. `spray axis=1`, which moves the rows to axis 2, drops
+their names in one line (`spray: axis=1 moves the rows of the header
+table to axis 2, so their names key1=, key2=, ... are dropped`) and
+keeps `keyword=`.
+
+**`gb_copy_meta_rows`** is `gb_copy_meta` from `in[0]` for a tool
+that moves the rows of axis 1 (`reverse`, `pad`, `rotate`,
+`interleave`). `map(i, k, ctx)` is the output row, from 1, that row
+`k` of input `i` becomes, or 0 when it is gone, and the names are
+written `key1`, `key2`, ... in the order of the output rows, so a row
+that no named row moves to has none. A free key that only starts
+with `key` comes after the others, as `window` and `transp` write it.
+When no input names a row, the copy is `gb_copy_meta`'s exactly. It
+returns 0, or -1 with `err` set. `reverse which=1` of a table whose
+rows are `key1="a" key2="b" key3="c"` writes `key1="c" key2="b"
+key3="a"`.
+
+**`gb_row_names_repeat`** is 1 when the map would give two output
+rows one name, with `*name` that name; 0 when the names stay unique;
+-1 when memory ran out. Rows are picked by name, so a name must not
+repeat, and a tool that would repeat one drops the names instead:
+`interleave axis=1` of that table with itself says `interleave:
+axis=1 would give two rows the name "a", so the row names key1=,
+key2=, ... are dropped` and writes none, and of two tables of other
+names weaves them, `key1="a" key2="d" key3="b"` and on.
+
+```c
+/* tools/reverse/main.c */
+         ? gb_copy_meta_rows(&in, 1, out, flip_row, &n[1], &e)
+```
+
+```c
+/* tools/interleave/main.c */
+    if (axis == 1) rep = gb_row_names_repeat(in, nin, weave_row, wmap, &dup);
+```
+
+```c
+/* tools/spray/main.c */
+    named = axis == 1 && gb_has_row_names(in);
+```
+
 ## Small operations
 
 ```c
@@ -611,6 +764,140 @@ dropped toward zero, a value past the type's range becomes its limit
 ```c
 /* tools/dd/main.c */
         for (i = 0; i < n; i++) tmp[i] = gb_sat_int32(buf[i].re);
+```
+
+```c
+/* src/cli/gbutil.h */
+int gb_parse_epoch(const char *v, long long *sec, long *nsec);
+
+int gb_same_epoch(const char *a, const char *b);
+
+int gb_ids_differ(const char *a, const char *b, char *ia, char *ib,
+                  size_t len);
+```
+
+**`gb_parse_epoch`** reads an `epoch<i>` value,
+`YYYY-MM-DDTHH:MM:SS[.fffffffff]Z` ([the RSF spec](../specs/rsf-v1.md)),
+as the whole seconds from 1970 in `*sec` and the nanoseconds past
+them in `*nsec`, so a time before 1970 has a negative `*sec`. It
+returns 0, or -1 when `v` is not of that form, a fraction of more
+than nine digits among them. No tool calls it; `gb_same_epoch` does.
+
+**`gb_same_epoch`** is 1 when two `epoch<i>` values name one instant,
+so `.12` and `.120` are one, else 0; where either is not of the form,
+it is 1 when the two texts are the same. **`gb_ids_differ`** is the
+first index, from 0, at which two comma lists of ids differ, a
+record's `mseed_ids` and a table's `record_mseed_ids`, with the id of
+each there in `ia` and `ib`, of `len` bytes each, an empty one past
+the end of its list; -1 when they agree. A null list holds no id.
+With the two, `pickphase` and `firstmotion` hold a table to its
+record ([the picker spec](../specs/phase-picking-v1.md), sect. 2):
+`pickphase: trig= was found on stations in another order than this
+record's: trace 1 is XX.N01..DPZ in its record_mseed_ids and
+XX.N02..DPZ in the record's mseed_ids, so its picks would go to the
+wrong stations`.
+
+```c
+/* tools/pickphase/main.c */
+    if (tepoch != NULL && epoch != NULL && !gb_same_epoch(tepoch, epoch)) {
+```
+
+```c
+/* tools/firstmotion/main.c */
+        int at = gb_ids_differ(tids, ids, id1, id2, sizeof id1);
+```
+
+## The offsets of a gather
+
+```c
+/* src/cli/gbutil.h */
+void gbcli_warn_trace_axis(const gb_file *f, const char *prog);
+
+int gbcli_read_offsets(const char *prog, const char *path, int n,
+                       double *x, char *unit, size_t nunit);
+```
+
+The tools that take the offset of each trace from `o2` and `d2`
+(`nmo`, `inmo`, `mutter`, `velan`, `slant`) take it from a file
+through `x=` instead when one is named (issue #285), and without one
+say so when axis 2 holds the trace number that a SEG-Y or SU read
+leaves there (issue #284).
+
+**`gbcli_warn_trace_axis`** says in one line on stderr, in `prog`'s
+name, when axis 2 of `f` is labelled as that trace number
+(`label2="Trace"` and no `unit2`, what `convert` writes), with the
+`put` that sets offsets on it, and otherwise says nothing. The tool
+runs on the file as it is either way: `nmo: axis 2 of the input is a
+trace number (label2="Trace", no unit2), and its o2 and d2 are taken
+for the offsets as they are; put the offsets on it first: gbput o2=
+d2= label2=Offset unit2=`.
+
+**`gbcli_read_offsets`** reads the `n` offsets of `x=`, the file at
+`path`: a float or double file of exactly `n` values, of any shape,
+read as doubles into `x` (a float widens exactly), and its `unit1`
+copied into `unit`, of `nunit` bytes (`""` when it has none), when
+`unit` is not `NULL`. A file that does not open, holds another type,
+holds other than `n` values, or holds a nan or an inf is refused in
+one line on stderr in `prog`'s name, and 1 is returned; else 0:
+`nmo: x= holds 2 offsets for 3 traces`, `nmo: x= must be float or
+double; run dd first`.
+
+```c
+/* tools/nmo/main.c */
+    if (xpath == NULL) gbcli_warn_trace_axis(in, "nmo");
+```
+
+```c
+/* tools/nmo/main.c */
+        if (gbcli_read_offsets("nmo", xpath, n2, xoff, NULL, 0) != 0) {
+```
+
+## Refusing an element type
+
+```c
+/* src/cli/gbutil.h */
+const char *gb_dd_advice(const gb_file *f);
+
+#define GB_CPLX_INSTEAD "for a power spectrum use " GB_CLI_PREFIX "psd, " \
+                        "for a conjugate product " GB_CLI_PREFIX "correlate, " \
+                        "each on the real traces"
+
+int gb_refuse_type(const char *prog, const gb_file *f, const char *hint,
+                   const char *takes, ...) GB_PRINTF(4, 5);
+```
+
+**`gb_refuse_type`** refuses a file whose element type the tool does
+not take, in one line on stderr, `<prog>: <takes>; <advice>`: `takes`
+is the tool's own list of the types it takes, a printf format with
+its arguments after it, and the advice is `gb_dd_advice`'s. `hint`,
+when not `NULL`, is what to use in place of complex data, and follows
+in parentheses for a complex file only. It returns 1, the tool's exit
+status.
+
+**`gb_dd_advice`** is that advice: "run dd first" for a type `dd`
+converts to the tool's own (int, short, uchar, double), and for
+complex data that it is not taken and that `dd type=float` would keep
+only the real part, since no real type holds both parts (issue #260).
+`bandpass` and `fft1` print it in a line of their own.
+**`GB_CPLX_INSTEAD`** is the hint of the arithmetic tools, `add` and
+`math`.
+
+| the input | the tool prints, and exits 1 |
+|---|---|
+| int, to `agc` | `agc: float or double data only; run dd first` |
+| complex, to `agc` | `agc: float or double data only; complex data is not taken, and gbdd type=float would keep only the real part` |
+| complex, to `add` | `add: input 2 is not float data; complex data is not taken, and gbdd type=float would keep only the real part (for a power spectrum use gbpsd, for a conjugate product gbcorrelate, each on the real traces)` |
+| int, to `bandpass` | `bandpass: float or double data only; run dd first (a complex spectrum already has fft1's axis to window)` |
+
+```c
+/* tools/agc/main.c */
+        gb_refuse_type("agc", in, NULL, GB_REAL_TAKES);
+```
+
+```c
+/* tools/add/main.c */
+            gb_refuse_type("add", in[i], GB_CPLX_INSTEAD,
+                           "input %d is not float data", i + 1);
 ```
 
 ## A tool whose work is done in python
@@ -678,6 +965,9 @@ every tool accepts, or `NULL` when the name belongs to neither.
 /* src/cli/gbcli.h */
 typedef enum { GB_DEVICE_CPU = 0, GB_DEVICE_CUDA = 1 } gb_device;
 
+typedef int (*gb_device_probe)(const char **reason);
+extern gb_device_probe gbcli_device_probe;
+
 int gbcli_device_select(const gb_args *a, gb_device *dev);
 
 void gbcli_usage_head(const char *prog, const char *summary);
@@ -685,15 +975,30 @@ void gbcli_usage_head(const char *prog, const char *summary);
 void gbcli_usage_tail(const struct gb_tool *tool);
 
 void gbcli_doc(const struct gb_tool *tool);
+
+int  gbcli_param_row(const struct gb_tool *tool, int i, char *head,
+                     size_t hsz, char *doc, size_t dsz);
 ```
 
 **`gbcli_device_select`** is for a tool whose `tool.toml` has a
 `[device]` table. It reads `device=` and sets `*dev`; the header says
 it returns -1, with the message printed, for `device=cuda` when no
 gpu is usable and for a value that is not `auto`, `cpu` or `cuda`.
+**`gbcli_device_probe`** is the seam it asks: the count of usable
+cuda devices, with a static reason left on zero (`no cuda device
+found`, `not a cuda build`). The default matches the build; a cuda
+build installs a real one at startup, and the tests install fakes.
 
 **`gbcli_usage_head`** and **`gbcli_usage_tail`** print parts of the
 help, and **`gbcli_doc`** is what `gb doc <tool>` and `--help` print.
+
+**`gbcli_param_row`** is parameter `i` of a tool as one row, as
+`--help` prints it: an axis family (`rect1` to `rect9`) as
+`rect[1-9]`, its doc widened the same way. `head` and `doc` are
+filled, and the count of parameters the row stands for is returned,
+so a caller steps past the family. The launcher's `gb find` prints
+its rows: `gb find half-width` lists `rect[1-9]=  window half-width
+plus one on axis 1-9; 1 leaves the axis out` under `gbagc`.
 
 ## Other languages
 
@@ -713,5 +1018,5 @@ in `tools/` is C.
 
 Of the calls above, these were not exercised for this page, and what
 is said of them is what the header says: `gbcli_device_select`,
-`gbcli_run_python`, `gbcli_exec_python`, `gbcli_set_argv0`,
-`gbcli_usage_head` and `gbcli_usage_tail`.
+`gbcli_device_probe`, `gbcli_run_python`, `gbcli_exec_python`,
+`gbcli_set_argv0`, `gbcli_usage_head` and `gbcli_usage_tail`.

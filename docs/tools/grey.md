@@ -22,13 +22,18 @@ ignored here: they place an rsf binary, and the picture is the one
 file written. Axis labels and units come from the header. Length-1 axes
 are dropped; a cube with more than two live axes is refused
 (window it down first). Needs a python3 with numpy and matplotlib
-on PATH; no tool ever opens a window.
+on PATH; no tool ever opens a window. picks= and picks2= draw tables of picks over
+the section, the second in another colour.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
 | `stack.rsf` | one | int or float | the cube to draw, two live axes; stdin when no file is named |
+| `picks=picks.rsf` | one or none | float or double | a table of picks to draw over the section: pickphase's picks, or two columns (trace index, time) |
+| `events=ev.rsf` | one or none | float or double | the events of picks=: pickphase's eventsout=, for its starts |
+| `picks2=pred.rsf` | one or none | float or double | a second table of picks, drawn in another colour |
+| `events2=ev2.rsf` | one or none | float or double | the events of picks2=, when not those of events= |
 
 ## Parameters
 
@@ -41,6 +46,10 @@ on PATH; no tool ever opens a window.
 | `width=` | float | 6 | figure width in inches |
 | `height=` | float | 6 | figure height in inches |
 | `dpi=` | int | 150 | raster resolution for .png |
+| `picks=` | string, file in | `-` | a table of picks drawn over the section, a P (phase 0) as a red bar across its trace and another phase as a circle: its station (or trace) and time columns by name (pickphase's picks), or two columns, the trace's index on axis 2 and the time on axis 1; a pick off the section is refused, its row named |
+| `events=` | string, file in | `-` | the events of a picks= table whose times are after each event's start (an event column): pickphase's eventsout=, its start column read |
+| `picks2=` | string, file in | `-` | a second table of picks, in blue, read as picks= is: the times a location predicts beside the picks, say |
+| `events2=` | string, file in | `-` | the events of picks2=, when they are not those of events= |
 
 ## Examples
 

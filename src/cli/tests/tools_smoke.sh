@@ -3593,6 +3593,28 @@ check "pickphase picks the step at the event's start on every trace" \
 check "pickphase refuses a run without trig=" "1" \
     "$("$GB"pickphase "$WORK/pk_step.rsf" "$WORK/pk_picks.rsf" > /dev/null 2>&1; echo $?)"
 
+# ---- firstmotion --------------------------------------------------
+## the step's picks at 5 s, read on the step with a swing of 1 added
+## (cos 4 pi x1): before=1 takes the four samples ahead of each, 2, 0, 2
+## and 0, a level of 1 and a noise of rms 1 about it, and after=0.5 the
+## two from it, the first of which is 11, ten times the noise above the
+## level. so each of the four traces moves up with up=1, and the event
+## is a blast at nmin=4 (up 4, frac 1); with up=-1 each moves down, and
+## it is not (down 4, frac 0).
+"$GB"pickphase trig="$WORK/pk_trig.rsf" after=0.75 eventsout="$WORK/fm_ev.rsf" "$WORK/pk_step.rsf" "$WORK/fm_picks.rsf" 2>/dev/null
+"$GB"math n1=40 d1=0.25 n2=4 result="1+9*floor(x1/5)+cos(4*pi*x1)" > "$WORK/fm_step.rsf"
+check "firstmotion labels the step a blast with up=1 at nmin=4: up 4, down 0, frac 1" \
+    "   0:             0            5            1            4            0            1" \
+    "$("$GB"firstmotion up=1 nmin=4 before=1 after=0.5 picks="$WORK/fm_picks.rsf" events="$WORK/fm_ev.rsf" polout="$WORK/fm_pol.rsf" "$WORK/fm_step.rsf" "$WORK/fm_lab.rsf" 2>/dev/null && "$GB"disfil number=6 < "$WORK/fm_lab.rsf")"
+check "firstmotion's ratio on each trace is the step over the noise, 10 over 1" \
+    "   0:            10           10           10           10" \
+    "$("$GB"window n1=1 f1=3 < "$WORK/fm_pol.rsf" | "$GB"disfil)"
+check "firstmotion with up=-1 reads the step downward: not a blast, down 4, frac 0" \
+    "   0:             0            5            0            0            4            0" \
+    "$("$GB"firstmotion up=-1 nmin=4 before=1 after=0.5 picks="$WORK/fm_picks.rsf" events="$WORK/fm_ev.rsf" "$WORK/fm_step.rsf" "$WORK/fm_lab.rsf" 2>/dev/null && "$GB"disfil number=6 < "$WORK/fm_lab.rsf")"
+check "firstmotion refuses a run without up=, in a line that names the manual's section" "1 1" \
+    "$("$GB"firstmotion picks="$WORK/fm_picks.rsf" events="$WORK/fm_ev.rsf" "$WORK/pk_step.rsf" "$WORK/fm_lab.rsf" > /dev/null 2> "$WORK/fm.err"; echo $?) $(grep -c '"Which sign is up" in the manual' "$WORK/fm.err")"
+
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
         "$checks" "$fail" "$skips" >&3

@@ -16,6 +16,8 @@ Updated 2026-12-13 21:40 MST
 Updated 2026-12-13 21:49 MST
 Updated 2026-12-14 00:20 MST
 Updated 2026-12-14 15:37 MST
+Updated 2026-12-16 23:41 MST
+Updated 2026-12-17 12:11 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -603,7 +605,7 @@ have their line here too.
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
-- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023).
+- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023); SEG (1994); SEG (1996); SEG (2006); SEG (2015); IERS (2016); IERS (2026).
 - `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -626,6 +628,7 @@ have their line here too.
 - `tools/fft3/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
 - `tools/ftan/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES Mftan_disp.c, a maintainer's program; frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427; the far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`, and its ftan_core.h `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES ftan_core.h, a maintainer's program; frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427.`; its tool.toml cites Dziewonski et al. (1969); Lin et al. (2008); Bensen et al. (2007).
 - `tools/filter/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
+- `tools/firstmotion/`: its header reads `Provenance: original work` and `Algorithm: the first motion of an explosion after Stein and Wysession (2003), An Introduction to Seismology, Earthquakes, and Earth Structure, Blackwell; the SEG sense of an upward motion after Thigpen, Dalby and Landrum (1975), Geophysics 40:694-699, doi:10.1190/1.1440562.`; its tool.toml cites Stein and Wysession (2003); Thigpen et al. (1975).
 - `tools/gain/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/graph/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
@@ -1728,6 +1731,63 @@ have their line here too.
              (the module and the suite) and name the spec beside the
              SEG-Y one (the converter and the tool).
 
+## SEG-D, read only (2026-12-16)
+
+### python/gabbro/io/segd.py, python/gabbro/io/convert.py (the segd pair), tools/convert/tool.toml, tests/io/test_segd.py, docs/specs/segd-v1.md
+- source:    SEG-D revision 1 (SEG Subcommittee on Field Tape
+             Standards, 1994, Geophysics 59(4), 668-684,
+             doi:10.1190/1.1443626), from the Colorado School of Mines
+             library; SEG-D revision 2.0 (SEG Field Tape Standards,
+             December 1996, minor revisions 2001 and 2004) and 2.1
+             (January 2006), from SEG's technical standards page; the
+             revision 3.0 and 3.1 release letters and revision 3.1's
+             appendix A beside them. Obtained by the maintainer on
+             2026-12-16 (issue #504). One Lalor Lake record (Geological
+             Survey of Canada, provided by Saeid Cheraghi and Gilles
+             Bellefleur) read as data on waveform to check the layout,
+             none of it committed.
+- consulted: 2026-12-16
+- by:        aaronjgirard, through an agentic session
+- what:      the general header, scan type header, demultiplexed
+             trace header and trace header extension layouts, the BCD
+             and pointer codings, the sample codings of 8058, 8038 and
+             8036, the storage unit label and the revision numbers;
+             the tests write their records from the spec. No other
+             reader's source was consulted.
+- copied?:   no; the headers read
+             `Provenance: implements SEG-D rev 1, rev 2.0 and rev 2.1, see docs/specs/segd-v1.md`
+             (the module and the suite) and name the spec beside the
+             SEG-Y and miniSEED ones (the converter and the tool).
+
+## SEG-D revision 3, read only (2026-12-16)
+
+### python/gabbro/io/segd.py, python/gabbro/io/convert.py (the segd pair), tools/convert/tool.toml, tests/io/test_segd.py, docs/specs/segd-v1.md (sect. 8)
+- source:    SEG-D, Rev 3.1 (SEG Field Tape Standards, October 2015),
+             from SEG's technical standards page, obtained by the
+             maintainer on 2026-12-16 with the revision 3.0 release
+             letter (versions of 2009 to 2014); for the leap seconds
+             after the standard's table, IERS Bulletin C 52 (2016, the
+             leap second of 31 December 2016) and Bulletin C 72 (July
+             2026, none at the end of 2026), the latter as forwarded to
+             the IANA tz list.
+- consulted: 2026-12-16
+- by:        aaronjgirard, through an agentic session
+- what:      general header blocks 1 to 3 (sects. 8.1 to 8.3), the
+             SEG-D timestamp and its conversion to UTC with the leap
+             second table (sect. 3.1), extended recording mode (sect.
+             3.3), the storage unit label (sect. 4.1), the header
+             block types (Table 2), the 96-byte channel set descriptor
+             (sect. 8.16), the demultiplexed trace header and trace
+             header extension 1 (sects. 8.17 and 8.18), the timestamp
+             header (sect. 8.20), the timing word (sect. 5.3), and the
+             sample codings 8080 and 9036 to 9080; the tests write
+             their records from the spec. No other reader's source was
+             consulted, and no revision 3 record was in hand.
+- copied?:   no; the headers read
+             `Provenance: implements SEG-D rev 1, rev 2.0, rev 2.1, rev 3.0 and rev 3.1, see docs/specs/segd-v1.md`
+             (the module and the suite) and `SEG-D rev 1 to rev 3.1,
+             see docs/specs/segd-v1.md` (the converter and the tool).
+
 ## 2026-12-14: the all-pass read of the dips family
 
 ### tools/pwd/plane.h, tools/pwd/main.c, tools/dip/main.c, tools/pwsmooth/main.c, tests/tools/test_reference.py (pw_coef to pw_move)
@@ -1762,3 +1822,27 @@ have their line here too.
              1); the numpy rendition in the tests is a second writing
              of the same equations, its move one dense solve where
              the tool runs the Thomas algorithm.
+
+## The Lalor Lake blast, a test cut (2026-12-17)
+
+### tests/tools/data/lalor/ (lalor_blast.zarr, lalor_blast_picks.zarr, lalor_blast_ev.zarr), tests/tools/test_reference.py (test_firstmotion_lalor), docs/adr/0077-lalor-blast-test-cut.md
+- source:    the Lalor Lake mine-site records of the Geological Survey
+             of Canada (March 2013, 336 vertical 10 Hz geophones at
+             2 ms), provided by Saeid Cheraghi and Gilles Bellefleur;
+             the hour file 128.03.06.13 as read by the blast labels
+             check of docs/specs/blast-labels-v1.md sect. 5, and that
+             check's picks (issue #500's chain).
+- consulted: 2026-12-17
+- by:        aaronjgirard, through an agentic session
+- what:      1.814 s (907 samples) of the record as recorded at
+             every station about the blast of 6 March 2013 (event
+             start 13:12:54.280 UTC), and its 325 P picks and its
+             event, rebased to the cut.
+- copied?:   yes, the samples verbatim as float32 in Zarr v3 stores
+             (zstd, lossless), with the permission of Gilles
+             Bellefleur of the Geological Survey of Canada,
+             2026-12-17, on condition of credit to it
+             (LICENSES/LicenseRef-GSC-Lalor-cut.txt, REUSE.toml,
+             ADR 0077); the README beside them states the
+             credit, the hashes and the proof that the cut gives what
+             the whole hour gives.

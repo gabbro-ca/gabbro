@@ -22,7 +22,7 @@
 #include "gbutil.h"
 #include "tools.h"
 
-enum { ST_MEAN, ST_SUM, ST_RMS, ST_MIN, ST_MAX, ST_PROD, ST_MEDIAN };
+enum { ST_MEAN, ST_SUM, ST_RMS, ST_MIN, ST_MAX, ST_PROD, ST_MEDIAN, ST_ARGMAX, ST_ARGMIN };
 
 static int cmp_double(const void *pa, const void *pb)
 {
@@ -99,6 +99,8 @@ int gb_tool_stack(int argc, char **argv)
     double     *acc  = NULL;
     double     *tmp  = NULL;
     int64_t    *cnt  = NULL;    /* count=live: the live samples, per position */
+    int64_t    *arg  = NULL;    /* argmax, argmin: the index of the best so far */
+    gb_axis     sax;
     const char *ops, *cnts;
     int         op, live, axis, nd, ax, na, k, dbl;
     int64_t     inner, outer, t, i;
@@ -135,6 +137,8 @@ int gb_tool_stack(int argc, char **argv)
     else if (strcmp(ops, "max") == 0)  op = ST_MAX;
     else if (strcmp(ops, "prod") == 0) op = ST_PROD;
     else if (strcmp(ops, "median") == 0) op = ST_MEDIAN;
+    else if (strcmp(ops, "argmax") == 0) op = ST_ARGMAX;
+    else if (strcmp(ops, "argmin") == 0) op = ST_ARGMIN;
     else {
         fprintf(stderr, "stack: no op named '%s'\n", ops);
         gbcli_free(&a);
@@ -173,7 +177,8 @@ int gb_tool_stack(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    na = gb_axis_get(in, axis).n;
+    na  = gb_axis_get(in, axis).n;
+    sax = gb_axis_get(in, axis);
     if (na == 0) {
         fprintf(stderr, "stack: axis %d holds no samples to stack\n", axis);
         rc = 1;
@@ -219,12 +224,13 @@ int gb_tool_stack(int argc, char **argv)
     else     buf  = malloc((size_t)inner * sizeof *buf);
     acc = malloc((size_t)inner * sizeof *acc);
     cnt = calloc((size_t)inner, sizeof *cnt);
+    arg = calloc((size_t)inner, sizeof *arg);
     if (op == ST_MEDIAN) {
         if (dbl) dall = malloc((size_t)inner * (size_t)na * sizeof *dall);
         else     all  = malloc((size_t)inner * (size_t)na * sizeof *all);
         tmp = malloc((size_t)na * sizeof *tmp);
     }
-    if ((buf == NULL && dbuf == NULL) || acc == NULL || cnt == NULL ||
+    if ((buf == NULL && dbuf == NULL) || acc == NULL || cnt == NULL || arg == NULL ||
         (op == ST_MEDIAN && ((all == NULL && dall == NULL) || tmp == NULL))) {
         fprintf(stderr, "stack: out of memory\n");
         rc = 1;
@@ -255,6 +261,16 @@ int gb_tool_stack(int argc, char **argv)
                 if (v != 0.0) cnt[i]++;
                 if (k == 0) {
                     acc[i] = op == ST_RMS ? v * v : v;
+                    arg[i] = 0;
+                } else if (op == ST_ARGMAX || op == ST_ARGMIN) {
+                    /* the first of equal values; a nan anywhere along
+                     * the axis gives nan, as max and min do */
+                    if (isnan(acc[i])) continue;
+                    if (isnan(v)) acc[i] = v;
+                    else if (op == ST_ARGMAX ? v > acc[i] : v < acc[i]) {
+                        acc[i] = v;
+                        arg[i] = k;
+                    }
                 } else if (op == ST_MIN) {
                     if (v < acc[i] || isnan(v)) acc[i] = v;
                 } else if (op == ST_MAX) {
@@ -273,6 +289,8 @@ int gb_tool_stack(int argc, char **argv)
             if (op == ST_MEDIAN)
                 v = median_at(dbl ? NULL : all + i, dbl ? dall + i : NULL,
                               na, inner, live, tmp);
+            else if (op == ST_ARGMAX || op == ST_ARGMIN)
+                v = isnan(v) ? v : gb_snap(sax.o + (double)arg[i] * sax.d);
             else if ((op == ST_MEAN || op == ST_RMS) && n == 0.0)
                 v = 0.0;
             else if (op == ST_MEAN)
@@ -297,6 +315,7 @@ done:
     free(acc);
     free(tmp);
     free(cnt);
+    free(arg);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("stack", &e);

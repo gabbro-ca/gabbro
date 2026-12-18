@@ -13,6 +13,7 @@
  * recursive averages run and its triggers kept; the triggers of every
  * trace are then sorted by the time they began and swept once for the
  * coincidences that declare the events. */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -185,7 +186,8 @@ static int by_sample(const void *pa, const void *pb)
  * record_mseed_ids when it has them: keys bound to no axis, since axis
  * 1 of a table is its columns and axis 2 its rows (sect. 2) */
 static gb_file *open_table(const gb_args *a, const char *path, int named, int n1, int n2,
-                           const char *cols, const char *epoch, const char *ids, gb_error *e)
+                           const char *cols, const char *epoch, const char *ids, int coin,
+                           gb_error *e)
 {
     gb_axis  ax = { 0, 1.0, 0.0, NULL, NULL };
     gb_error scratch;
@@ -199,7 +201,8 @@ static gb_file *open_table(const gb_args *a, const char *path, int named, int n1
         ax.n = n2;
         if (gb_axis_set(f, 2, ax, e) == 0 && gb_put_string(f, PROG "_columns", cols, e) == 0 &&
             (epoch == NULL || gb_put_string(f, "record_epoch1", epoch, e) == 0) &&
-            (ids == NULL || gb_put_string(f, "record_mseed_ids", ids, e) == 0))
+            (ids == NULL || gb_put_string(f, "record_mseed_ids", ids, e) == 0) &&
+            (coin <= 0 || gb_put_int(f, PROG "_coin", coin, e) == 0))
             return f;
     }
     gb_error_clear(&scratch);
@@ -221,11 +224,12 @@ int gb_tool_stalta(int argc, char **argv)
     int        *mev = NULL;
     char       *seen = NULL;
     const char *tpath = NULL, *rpath = NULL, *epoch = NULL, *ids = NULL;
-    char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+    char        b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
     gb_axis     ax1;
-    double      sta, lta, on, off, win, wq, t0;
+    double      sta, lta, on, off, win, wq, t0, sigmas = 0.0, chance = 0.0;
     int64_t     ntr = 1, tr, k64, nwin, pend = -1;
-    int         n1, ns, nl, coin, nd, k, mode, nev = 0, most = 0, pcnt = 0;
+    int         n1, ns, nl, coin, coin0, nd, k, mode, nev = 0, most = 0, pcnt = 0;
+    int         has_sig;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -256,6 +260,9 @@ int gb_tool_stalta(int argc, char **argv)
     off  = gbcli_float(&a, "off", 1.5);
     win  = gbcli_float(&a, "win", 2.0);
     coin = gbcli_int  (&a, "coin", 4);
+    coin0   = coin;
+    has_sig = gbcli_has(&a, "sigmas");
+    if (has_sig) sigmas = gbcli_float(&a, "sigmas", 0.0);
     if (!isfinite(sta) || !isfinite(lta) || !isfinite(on) || !isfinite(off) || !isfinite(win)) {
         rc = fail_msg("sta=, lta=, on=, off= and win= must be finite");
         goto done;
@@ -273,6 +280,13 @@ int gb_tool_stalta(int argc, char **argv)
     }
     if (coin < 1) {
         fprintf(stderr, PROG ": coin=%d must be at least 1\n", coin);
+        rc = 1;
+        goto done;
+    }
+    if (has_sig && !(isfinite(sigmas) && sigmas > 0.0)) {
+        fprintf(stderr, PROG ": sigmas=%s must be positive and finite: coin= is raised to the "
+                "count of trigger starts chance gives within win= plus sigmas= of its standard "
+                "deviations (docs/specs/phase-picking-v1.md sect. 3 item 3)\n", num(b1, sigmas));
         rc = 1;
         goto done;
     }
@@ -402,6 +416,28 @@ int gb_tool_stalta(int argc, char **argv)
         if (c != 0) { rc = gbcli_fail(PROG, &e); goto done; }
     }
 
+    /* ---- coin= above chance (sect. 3 item 3): the trigger starts of
+     * every trace over the time a trigger may begin in, the n1 - nl
+     * samples after the first lta= of each trace, give the count m that
+     * chance puts within win=, a Poisson count; coin= becomes the larger
+     * of itself and ceil(m + sigmas sqrt(m)), to a billionth ---- */
+    if (has_sig) {
+        double v;
+
+        chance = (double)nlist / ((double)(n1 - nl) * ax1.d) * win;
+        v      = ceil(chance + sigmas * sqrt(chance) - 1e-9);
+        if (v > (double)coin) coin = v > (double)ntr ? (int)(ntr < INT_MAX ? ntr + 1 : INT_MAX) : (int)v;
+        if ((int64_t)coin > ntr) {
+            fprintf(stderr, PROG ": sigmas=%s raises coin= to %d, more than the %lld traces of "
+                    "the record: %zu trigger starts give %s within win=%s by chance, so no event "
+                    "could stand above it (docs/specs/phase-picking-v1.md sect. 3 item 3)\n",
+                    num(b1, sigmas), (int)fmin(v, (double)INT_MAX), (long long)ntr, nlist,
+                    num(b2, round(chance * 100.0) / 100.0), num(b3, win));
+            rc = 1;
+            goto done;
+        }
+    }
+
     /* ---- the coincidences (sect. 3 item 3) ---- */
     if (nlist > 0) qsort(list, nlist, sizeof *list, by_on);
     seen = calloc((size_t)ntr, 1);
@@ -490,13 +526,19 @@ int gb_tool_stalta(int argc, char **argv)
         goto done;
     }
     if (nev == 0) {
-        fprintf(stderr, PROG ": no event: at most %d station%s began a trigger within win=%s, "
-                "fewer than coin=%d\n", most, most == 1 ? "" : "s", num(b1, win), coin);
+        if (has_sig && coin > coin0)
+            fprintf(stderr, PROG ": no event: at most %d station%s began a trigger within win=%s, "
+                    "fewer than coin=%d (raised from coin=%d by sigmas=%s)\n", most,
+                    most == 1 ? "" : "s", num(b1, win), coin, coin0, num(b2, sigmas));
+        else
+            fprintf(stderr, PROG ": no event: at most %d station%s began a trigger within win=%s, "
+                    "fewer than coin=%d\n", most, most == 1 ? "" : "s", num(b1, win), coin);
         rc = 1;
         goto done;
     }
 
-    out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", epoch, ids, &e);
+    out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", epoch, ids, has_sig ? coin : 0,
+                     &e);
     if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
     if (gb_write_doubles(out, evt, 3 * (size_t)nev, &e) < 0) {
         rc = gbcli_fail(PROG, &e);
@@ -513,7 +555,8 @@ int gb_tool_stalta(int argc, char **argv)
             trt[4 * k64 + 2] = t->on;
             trt[4 * k64 + 3] = t->off;
         }
-        tf = open_table(&a, tpath, 1, 4, (int)nmem, "event,station,on,off", epoch, ids, &e);
+        tf = open_table(&a, tpath, 1, 4, (int)nmem, "event,station,on,off", epoch, ids,
+                        has_sig ? coin : 0, &e);
         if (tf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
         if (gb_write_doubles(tf, trt, 4 * nmem, &e) < 0) {
             rc = gbcli_fail(PROG, &e);
@@ -524,6 +567,10 @@ int gb_tool_stalta(int argc, char **argv)
             "win=%s (%zu trigger%s in them), %.1f s\n", (long long)ntr, ntr == 1 ? "" : "s",
             nlist, nlist == 1 ? "" : "s", nev, nev == 1 ? "" : "s", coin, coin == 1 ? "" : "s",
             num(b1, win), nmem, nmem == 1 ? "" : "s", now_s() - t0);
+    if (has_sig)
+        fprintf(stderr, PROG ": coin=%d of coin=%d and sigmas=%s: %zu trigger starts give %s "
+                "within win=%s by chance\n", coin, coin0, num(b1, sigmas), nlist,
+                num(b2, round(chance * 100.0) / 100.0), num(b3, win));
 
 done:
     free(x);

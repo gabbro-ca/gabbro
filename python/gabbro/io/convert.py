@@ -8,7 +8,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md
+# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md; SEG-D rev 1 to rev 3.1, see docs/specs/segd-v1.md
 '''
 the converter: one tool, the format pair named explicitly.
 
@@ -20,7 +20,8 @@ table below does not name, so a format nobody wrote is an error,
 never a guess from a file extension.
 
 The conversion decisions themselves live in docs/specs/segy-v1.md
-and, for miniSEED, docs/specs/mseed-v1.md; this module only routes
+and, for miniSEED and SEG-D, docs/specs/mseed-v1.md and
+docs/specs/segd-v1.md; this module only routes
 bytes between the format modules and gabbro.io.rsf and derives the
 axes the specs state.
 '''
@@ -31,7 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import cliargs
-from . import mseed, rsf, segy, su, zarr_store
+from . import mseed, rsf, segd, segy, su, zarr_store
 
 PROG = 'convert'
 
@@ -63,7 +64,11 @@ def fail(msg):
 
 BOOL_PARAMS  = set()
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
-                'endian', 'd1', 'chunk', 'channel', 'fill'}
+                'endian', 'd1', 'ns', 'chunk', 'channel', 'fill',
+                'chanset', 'f2', 'n2', 'start', 'end'}
+## the parameters that read part of a SEG-Y file (spec, reading part
+## of a file): traces by number as gbwindow names them, or by time
+PART_PARAMS = ('f2', 'n2', 'start', 'end')
 
 
 def parse_args(argv):
@@ -122,13 +127,102 @@ def uniform(col):
     return int(col[0]) if (col == col[0]).all() else None
 
 
+def _whole(opt, name):
+    '''a whole-number parameter, or None when unset.'''
+    raw = opt.get(name)
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        fail(f'{name}= takes a whole number, not {raw!r}')
+
+
+def _instant(opt, name):
+    '''an instant of UTC as nanoseconds since 1970, from the epoch<i>
+    form (rsf-v1.md, absolute time).'''
+    raw = opt[name]
+    m = rsf._EPOCH.fullmatch(raw)
+    try:
+        if m is None:
+            raise ValueError
+        sec = np.datetime64(m.group(1), 's')
+    except ValueError:
+        fail(f'{name}={raw} is not an instant of UTC written as epoch1 is, '
+             f'YYYY-MM-DDTHH:MM:SS with up to nine digits of fraction '
+             f'and a Z, as {name}=2025-08-15T16:57:42.5Z')
+    frac = int((m.group(2) or '').ljust(9, '0'))
+    return int(sec.astype(np.int64)) * 1000000000 + frac
+
+
+def _part(opt):
+    '''the part of a SEG-Y file asked for (spec, reading part of a
+    file): None, ('traces', f2, n2) or ('time', t0, t1).'''
+    given = [p for p in PART_PARAMS if opt.get(p) is not None]
+    if not given:
+        return None
+    if {'f2', 'n2'} & set(given) and {'start', 'end'} & set(given):
+        fail('f2= and n2= pick traces by number, start= and end= by time; '
+             'give the one pair or the other')
+    if 'start' in given or 'end' in given:
+        if len(given) != 2:
+            fail('start= and end= are given together: the window is the '
+                 'samples at or after start= and before end=')
+        t0, t1 = _instant(opt, 'start'), _instant(opt, 'end')
+        if t1 <= t0:
+            fail(f'end={opt["end"]} is not after start={opt["start"]}; the '
+                 f'window is the samples at or after start= and before end=')
+        return ('time', t0, t1)
+    return ('traces', _whole(opt, 'f2'), _whole(opt, 'n2'))
+
+
+def _trace_range(f2, n2, ntraces, src):
+    '''the first trace and the count f2= and n2= keep, as gbwindow
+    reads them: f2 from 0 and from the end when negative, n2 to the
+    last trace when unset.'''
+    first = 0 if f2 is None else (f2 + ntraces if f2 < 0 else f2)
+    if not 0 <= first < ntraces:
+        fail(f'f2={f2} names no trace of {src}, which holds {ntraces}: '
+             f'f2= counts them from 0, so 0 to {ntraces - 1}, and from the '
+             f'end when negative')
+    count = ntraces - first if n2 is None else n2
+    if count < 1:
+        fail(f'n2={n2} keeps no trace; n2= is the count of traces kept, 1 '
+             f'or more')
+    if first + count > ntraces:
+        fail(f'f2={first} n2={count} runs past the {ntraces} traces {src} '
+             f'holds; from f2={first} n2= is at most {ntraces - first}')
+    return first, count
+
+
+def _interval(f, opt, src, dt_col):
+    '''the sample interval in seconds: d1=, else the reel's, else the
+    dt rows of the traces read, when they agree.'''
+    if opt.get('d1') is not None:
+        return float(opt['d1'])
+    usec = (f.reel['xhdt'] if f.rev2 else 0) or f.reel['hdt'] \
+        or uniform(dt_col) or 0
+    if usec <= 0:
+        fail(f'{src} states no sample interval anywhere; give '
+             f'one with d1= (seconds)')
+    return usec * 1e-6
+
+
 def _segy_to_store(src, dst, opt, kind):
     hdr_dst = opt.get('hdr')
     if hdr_dst is None:
         fail(f'reading SEG-Y drops nothing quietly: name a header '
              f'table destination with hdr=table.{kind}, or hdr=none '
              f'to state that the trace headers are dropped')
-    f = segy.open(src, endian=opt.get('endian'))
+    ns = opt.get('ns')
+    if ns is not None:
+        try:
+            ns = int(ns)
+        except ValueError:
+            fail(f'ns= takes a whole number of samples a trace, not '
+                 f'{ns!r}')
+    part = _part(opt)
+    f = segy.open(src, endian=opt.get('endian'), ns=ns)
     if f.endian_from == 'format':
         print(f'{PROG}: {src}: no byte-order constant in the reel '
               f'header; read as {"little" if f.little else "big"}-endian, '
@@ -136,8 +230,50 @@ def _segy_to_store(src, dst, opt, kind):
               file=sys.stderr)
     if kind == 'rsf' and f.format in FORMAT_REFUSED:
         fail(f'format code {f.format}: {FORMAT_REFUSED[f.format]}')
-    table = f.headers
-    data = f.data
+
+    ## the whole file, or only the traces a part asks for: a time
+    ## window's traces are joined into one, its first sample's UTC
+    ## time bound as epoch1 (spec, reading part of a file)
+    first, epoch = 0, None
+    if part is None:
+        table = f.headers
+        data = f.data
+    elif part[0] == 'traces':
+        first, count = _trace_range(part[1], part[2], f.ntraces, src)
+        table, data = f.read(first, count)
+    else:
+        ## the interval joins the traces, so it is settled before any
+        ## is read: d1=, the reel's, or the first trace's dt row
+        d1 = _interval(f, opt, src, np.array([f.row(0, 'dt')]))
+        first, table, flat, epoch = f.time_window(part[1], part[2], d1)
+        col = table[:, segy.TRACE_NAMES['dt'] - 1]
+        usec = int(round(d1 * 1e6))
+        bad = (col != 0) & (col != usec)
+        if bad.any():
+            k = int(np.flatnonzero(bad)[0])
+            fail(f'{src}: trace {first + k + 1} (f2={first + k}) states a '
+                 f'sample interval of {int(col[k])} microseconds where '
+                 f'the window is read at {rsf._fmt(d1)} s; traces of two '
+                 f'intervals cannot be joined into one')
+        ## one channel: the start times already refuse traces of
+        ## several channels interleaved (they overlap); a component
+        ## code that differs refuses too, and positions that differ
+        ## are said, since a node's may be its GPS fix of each trace
+        col = table[:, segy.TRACE_NAMES['trid'] - 1]
+        if (col != col[0]).any():
+            k = int(np.flatnonzero(col != col[0])[0])
+            fail(f'{src}: trace {first + k + 1} (f2={first + k}) states '
+                 f'trace identification code {int(col[k])} and trace '
+                 f'{first + 1} (f2={first}) {int(col[0])}; a time window '
+                 f'joins the traces of one channel, and these are two')
+        moved = [name for name in ('gx', 'gy', 'gelev') if uniform(
+            table[:, segy.TRACE_NAMES[name] - 1]) is None]
+        if moved:
+            print(f'{PROG}: {src}: the traces joined state different '
+                  f'receiver positions ({", ".join(moved)}); they are '
+                  f'joined as one channel by their start times, and hdr= '
+                  f'keeps each trace\'s', file=sys.stderr)
+        data = flat.reshape(1, -1)
     if f.ibm_irregular:
         print(f'{PROG}: {src}: {f.ibm_irregular} IBM words the '
               f'standard forbids (dirty zeros or unnormalized '
@@ -147,16 +283,9 @@ def _segy_to_store(src, dst, opt, kind):
 
     ## the time axis, per the spec: hdt in microseconds, delrt in
     ## milliseconds scaled by a uniform tscal, else o1 = 0 and the
-    ## delays stay in the table.
-    if opt.get('d1') is not None:
-        d1 = float(opt['d1'])
-    else:
-        usec = (f.reel['xhdt'] if f.rev2 else 0) or f.reel['hdt'] \
-            or uniform(table[:, segy.TRACE_NAMES['dt'] - 1]) or 0
-        if usec <= 0:
-            fail(f'{src} states no sample interval anywhere; give '
-                 f'one with d1= (seconds)')
-        d1 = usec * 1e-6
+    ## delays stay in the table. a time window has no delay (it is
+    ## refused) and its time is epoch1.
+    d1 = _interval(f, opt, src, table[:, segy.TRACE_NAMES['dt'] - 1])
     o1 = 0.0
     delrt = uniform(table[:, segy.TRACE_NAMES['delrt'] - 1])
     tscal = uniform(table[:, segy.TRACE_NAMES['tscal'] - 1])
@@ -178,15 +307,20 @@ def _segy_to_store(src, dst, opt, kind):
         keys['segy_binhdr'] = f.binhdr.hex()
     keys['segy_format'] = f.format
     keys['segy_text'] = 'ebcdic' if f.ebcdic else 'ascii'
+    if epoch is not None:
+        keys['epoch1'] = mseed.iso(epoch)
 
+    ## axis 2 counts the traces of the file, so a range starts at its
+    ## f2; the table's axis 2 does too, a time window's included
     line = stamp(opt, [src])
-    axes = (rsf.Axis(f.ns, d1, o1, 'Time', 's'),
-            rsf.Axis(f.ntraces, 1.0, 0.0, 'Trace', None))
+    axes = (rsf.Axis(data.shape[1], d1, o1, 'Time', 's'),
+            rsf.Axis(data.shape[0], 1.0, 0.0 if epoch is not None
+                     else float(first), 'Trace', None))
     with _cube_sink(kind, dst, axes, data.dtype, keys, line, opt) as g:
         g.array[:] = data
 
     if hdr_dst != 'none':
-        _write_table(kind, hdr_dst, table, line, opt)
+        _write_table(kind, hdr_dst, table, line, opt, first)
 
     ## the prose, dumped only when the user asks (spec).
     if opt.get('text') is not None:
@@ -202,7 +336,11 @@ def _segy_to_store(src, dst, opt, kind):
         Path(opt['bin']).write_text('\n'.join(lines) + '\n')
 
     if truthy(opt.get('verbose', 'n'), 'verbose'):
-        print(f'{PROG}: {src}: {f.ntraces} traces of {f.ns} samples, '
+        what = '' if part is None else \
+            f'traces {first} to {first + table.shape[0] - 1} (from 0) ' + \
+            ('read, ' if epoch is None else
+             f'joined, {data.shape[1]} samples from {keys["epoch1"]}, ')
+        print(f'{PROG}: {src}: {what}{f.ntraces} traces of {f.ns} samples, '
               f'format {f.format}, rev '
               f'{f.revision[0]}.{f.revision[1]}, '
               f'{"little" if f.little else "big"}-endian '
@@ -217,12 +355,12 @@ def segy_to_zarr(src, dst, opt):
     _segy_to_store(src, dst, opt, 'zarr')
 
 
-def _write_table(kind, dst, table, line, opt):
+def _write_table(kind, dst, table, line, opt, first=0):
     '''the header table, one row per byte-assigned field, named by
-    key1..key92, to either
-    backend.'''
+    key1..key92, to either backend; axis 2 starts at the first trace
+    read.'''
     haxes = (rsf.Axis(len(segy.TRACE_ROWS), 1.0, 0.0, 'Header', None),
-             rsf.Axis(table.shape[0], 1.0, 0.0, 'Trace', None))
+             rsf.Axis(table.shape[0], 1.0, float(first), 'Trace', None))
     hkeys = {f'key{k}': name
              for k, (name, _, _) in enumerate(segy.TRACE_ROWS,
                                               start=1)}
@@ -709,6 +847,109 @@ def mseed_to_rsf(src, dst, opt):
               file=sys.stderr)
 
 
+## ---- segd to rsf -----------------------------------------------------
+
+def _chansets(opt, rec, src):
+    '''the channel set numbers chanset= names, or every one.'''
+    held = [cs['number'] for cs in rec.chansets]
+    raw  = opt.get('chanset')
+    if raw is None:
+        return held
+    try:
+        want = [int(x) for x in raw.split(',')]
+    except ValueError:
+        fail(f'chanset= takes a comma list of channel set numbers, not '
+             f'{raw!r}')
+    for k in want:
+        if k not in held:
+            fail(f'chanset={k} names no channel set of {src}; it holds '
+                 + ', '.join(str(x) for x in held))
+    return want
+
+
+def _set_text(tr, rec):
+    '''a channel set, its type and its axis 1, for a refusal.'''
+    cs   = tr.row['chanset']
+    kind = rec.type_name(tr.row['chantype'])
+    return (f'channel set {cs} ({kind}) has {tr.ns} samples at '
+            f'{rsf._fmt(tr.d)} s')
+
+
+def segd_to_rsf(src, dst, opt):
+    hdr_dst = opt.get('hdr')
+    if hdr_dst is None:
+        fail('reading SEG-D drops nothing quietly: name a header table '
+             'destination with hdr=table.rsf, or hdr=none to state that '
+             'the trace headers are dropped')
+    rec = segd.open(src)
+    for note in rec.notes:
+        print(f'{PROG}: {note}', file=sys.stderr)
+    pick   = _chansets(opt, rec, src)
+    traces = [tr for tr in rec.traces if tr.row['chanset'] in pick]
+    if not traces:
+        fail(f'{src}: channel set{"s" if len(pick) > 1 else ""} '
+             + ', '.join(str(k) for k in pick) + ' hold no trace')
+
+    ## one axis 1 for every trace (spec sect. 6): one count and one
+    ## interval, or refused; o1 the first sample most traces share, and
+    ## the traces that start elsewhere said in one line
+    ref = traces[0]
+    for tr in traces[1:]:
+        if tr.ns != ref.ns or not mseed.same_rate(tr.d, ref.d):
+            fail(f'{src}: {_set_text(tr, rec)}, and '
+                 f'{_set_text(ref, rec)}; traces share axis 1 only with '
+                 f'one count and one interval, so name the channel sets '
+                 f'to convert with chanset=')
+    if ref.ns == 0:
+        fail(f'{src}: {_set_text(ref, rec)}, a trace of no samples '
+             f'(revision 3 allows one), so there is no axis 1 to write; '
+             f'name the channel sets that hold samples with chanset=')
+    starts = [round(tr.t, 9) for tr in traces]
+    o1     = max(set(starts), key=lambda t: (starts.count(t), -t))
+    off    = [(abs(t - o1), k) for k, t in enumerate(starts) if t != o1]
+    if off:
+        far, k = max(off)
+        tr     = traces[k]
+        half = sum(1 for d, _ in off if d > 0.5 * ref.d)
+        print(f'{PROG}: {src}: {len(off)} of {len(traces)} traces start '
+              f'off the first sample most share ({rsf._fmt(o1)} s after '
+              f'time zero), {half} of them by more than half a sample, '
+              f'by up to {rsf._fmt(round(far, 9))} s '
+              f'({rsf._fmt(round(far / ref.d, 3))} samples) at trace '
+              f'{k + 1} (receiver line {tr.row["rline"]}, point '
+              f'{tr.row["rpoint"]}); all are written on that one grid, and '
+              f'the table\'s tw256 and skew256 give each trace\'s own first '
+              f'sample', file=sys.stderr)
+
+    dtype = segd.FORMATS[rec.format][1]
+    keys  = rec.keys(pick)
+    if rec.t0 is not None:
+        keys['epoch1'] = mseed.iso(rec.t0)
+    line  = stamp(opt, [src])
+    axes  = (rsf.Axis(ref.ns, ref.d, o1, 'Time', 's'),
+             rsf.Axis(len(traces), 1.0, 0.0, 'Trace', None))
+    with _cube_sink('rsf', dst, axes, dtype, keys, line, opt) as g:
+        for k, tr in enumerate(traces):
+            g.array[k] = rec.samples(tr)
+
+    if hdr_dst != 'none':
+        table = np.array([[tr.row[name] for name in segd.TRACE_ROWS]
+                          for tr in traces], dtype=np.int32)
+        haxes = (rsf.Axis(len(segd.TRACE_ROWS), 1.0, 0.0, 'Header', None),
+                 rsf.Axis(len(traces), 1.0, 0.0, 'Trace', None))
+        hkeys = {f'key{k}': name
+                 for k, name in enumerate(segd.TRACE_ROWS, start=1)}
+        with _cube_sink('rsf', hdr_dst, haxes, 'int32', hkeys, line,
+                        opt) as g:
+            g.array[:] = table
+
+    if truthy(opt.get('verbose', 'n'), 'verbose'):
+        print(f'{PROG}: {src}: {len(traces)} traces of {ref.ns} samples '
+              f'from {keys.get("epoch1", "its own time zero")}, SEG-D '
+              f'{keys["segd_rev"]} format '
+              f'{rec.format} -> {dst} ({dtype})', file=sys.stderr)
+
+
 ## ---- the pair table --------------------------------------------------
 
 PAIRS = {
@@ -721,9 +962,10 @@ PAIRS = {
     ('segy', 'zarr'): segy_to_zarr,
     ('zarr', 'segy'): zarr_to_segy,
     ('mseed', 'rsf'): mseed_to_rsf,
+    ('segd', 'rsf'): segd_to_rsf,
 }
 KNOWN = ('rsf', 'segy', 'su', 'zarr')
-READ  = KNOWN + ('mseed',)          # the formats read; mseed only read
+READ  = KNOWN + ('mseed', 'segd')  # the formats read; mseed, segd only read
 
 
 def main(argv):
@@ -744,6 +986,19 @@ def main(argv):
         if fn is None:
             fail(f'from={frm} to={to} is not a conversion; the pairs '
                  f'are ' + ', '.join(f'{a} to {b}' for a, b in PAIRS))
+        if opt.get('chanset') is not None and frm != 'segd':
+            fail(f'chanset= picks the channel sets of a SEG-D record, so '
+                 f'it is read with from=segd only, not from={frm}')
+        if opt.get('ns') is not None and frm != 'segy':
+            fail(f'ns= gives the samples of each trace of a SEG-Y file '
+                 f'whose 16-bit counts are clipped at 65535, so it is '
+                 f'read with from=segy only, not from={frm}')
+        for name in PART_PARAMS:
+            if opt.get(name) is not None and frm != 'segy':
+                from ..tools import CLI_PREFIX
+                fail(f'{name}= reads part of a SEG-Y file, so it is read '
+                     f'with from=segy only, not from={frm}; '
+                     f'{CLI_PREFIX}window cuts the converted file')
 
         files = [opt.get('input')] if opt.get('input') else []
         files += pos
@@ -771,7 +1026,7 @@ def main(argv):
         fn(src, dst, opt)
         return 0
     except (ConvertError, segy.SegyError, rsf.RsfError,
-            mseed.MseedError) as exc:
+            mseed.MseedError, segd.SegdError) as exc:
         print(f'{PROG}: {exc}', file=sys.stderr)
         return 1
     except OSError as exc:

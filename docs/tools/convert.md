@@ -9,6 +9,7 @@ Convert between storage formats, the pair named explicitly.
 gbconvert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf
 gbconvert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf
 gbconvert from=mseed to=rsf day.mseed day.rsf
+gbconvert from=segd to=rsf rec.sgd rec.rsf hdr=hdr.rsf
 ```
 
 One converter, every pair named: from= and to= say what the
@@ -27,7 +28,15 @@ store carries one cube with its axes, keys, and history, chunked
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
 92-row trace header table, or hdr=none to state the headers are
-dropped. Named binary reel fields ride the cube as segy_ keys, so
+dropped. A trace of more than 65535 samples is stated by rev 2.0's
+32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its
+writer clips at 65535, and ns= gives the length such a file cannot
+state. f2= and n2= read only those traces; start= and end= (UTC)
+only the traces their times put in that window, joined
+into one trace from start= to before end=, epoch1 its first
+sample's time: a gap, an overlap, or a time not in UTC, GMT or GPS
+is refused (the spec's Time windows).
+Named binary reel fields ride the cube as segy_ keys, so
 nothing is lost by default; the textual headers are prose,
 dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
@@ -40,8 +49,8 @@ is taken in the fixed order of the specification, in one line
 that says so, and one with some names missing is refused. The
 implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
-memory-mapped read where the format allows, a whole copy where
-samples are converted.
+memory-mapped read where the format allows, copied where samples
+are converted.
 
 Reading miniSEED (versions 2 and 3; int16, int32, float32,
 float64, Steim-1 and Steim-2, either byte order) writes one trace
@@ -61,6 +70,19 @@ value, and an overlap is still refused. Integers stay integers
 when the value is a whole number they hold. The rules are in the
 miniSEED spec, docs/specs/mseed-v1.md.
 
+Reading SEG-D (revisions 1, 2.0, 2.1, 3.0 and 3.1; one
+demultiplexed record of format 8058, 8038 or 8036, and in revision 3
+8080 and the little-endian 9058, 9038, 9036 and 9080) writes a trace
+per channel on axis 2 and time on axis 1: epoch1 the record's time
+zero (from general header 1, or in revision 3 from block 3, to the
+microsecond, GPS time less the leap seconds; none when the record
+states no absolute time), o1 the first timing word, and the samples
+as on tape.
+hdr= is demanded as for SEG-Y: a 17-row table of the trace
+headers, the receiver line and point among them. chanset= picks
+the channel sets when they differ in length or interval. The
+rules and refusals are in docs/specs/segd-v1.md.
+
 ## Inputs
 
 | input | count | format | meaning |
@@ -74,18 +96,24 @@ miniSEED spec, docs/specs/mseed-v1.md.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `from=` | enum | `-` | the input format: rsf, segy, su, zarr, or mseed (miniSEED, read only, into rsf) |
+| `from=` | enum | `-` | the input format: rsf, segy, su, zarr, mseed (miniSEED, read only, into rsf), or segd (SEG-D, read only, into rsf) |
 | `to=` | enum | `-` | the output format: rsf, segy, su, or zarr |
-| `hdr=` | string | `-` | the trace header table: written when reading segy or su (or none to drop the headers, stated), read when writing either, as its row among the inputs says |
+| `hdr=` | string | `-` | the trace header table: written when reading segy, su or segd (or none to drop the headers, stated), read when writing segy or su, as its row among the inputs says |
 | `text=` | string | `-` | the 3,200-byte textual header as ascii text: written when reading segy (a dump), read when writing it, as its row among the inputs says |
 | `xtext=` | string | `-` | the extended textual records, 40 lines each: written when reading segy (a dump), read when writing it, as its row among the inputs says |
 | `bin=` | string, file out | `-` | reading only: dump the binary reel header, by name, to this file |
 | `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key a SEG-Y read left on the cube, else 5 (IEEE, exact) for float and 2 for int; 1 (IBM) rounds a float32 no IBM word holds |
 | `endian=` | enum | `-` | reading segy: force big or little; unset, the rev 2 constant then the format code settle it |
 | `d1=` | float | `-` | reading segy: the sample interval in seconds, for a file that states none |
+| `ns=` | int | `-` | reading segy: the samples of each trace, for a file whose 16-bit counts are clipped at 65535 (rev 0 and rev 1 writers clip a longer trace's count there); a stated count other than 65535 or 0 that differs is refused. the SEG-Y header convention's Sample counts above 65535 says how to find it |
+| `f2=` | int | `-` | reading segy: the first trace read, from 0 as {gb}window counts it and from the end when negative; unset, 0. only the traces f2= and n2= name are read, and axis 2 of the cube and of the table start at f2 |
+| `n2=` | int | `-` | reading segy: the traces read from f2= on, 1 or more; unset, to the last |
+| `start=` | string | `-` | reading segy: where a time window starts, an instant of UTC written as epoch1 is (2025-08-15T16:57:42Z, with up to nine digits of fraction); the traces whose recorded times (bytes 157 to 168) put samples in the window are found by bisection and joined into one trace of the samples at or after start= and before end=, epoch1 the first one's time. given with end=, never with f2= or n2=; the SEG-Y header convention's Time windows says what is refused |
+| `end=` | string | `-` | reading segy: where a time window ends, an instant of UTC written as start= is; the samples kept are before it |
 | `chunk=` | string | `-` | writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick |
 | `channel=` | string | `-` | reading mseed: the channels to convert, a comma list of NET.STA.LOC.CHA ids, each may hold * and ?; unset, every channel the file holds |
 | `fill=` | float | `-` | reading mseed: the value written into the samples of a gap (nan too), so a channel with gaps comes out as one regular trace, each gap listed in the mseed_gaps key; unset, a gap is refused. an overlap is refused either way |
+| `chanset=` | string | `-` | reading segd: the channel sets to convert, a comma list of their numbers; unset, every one. traces share axis 1, so channel sets that differ in sample count, interval or first sample are converted apart |
 
 ## Examples
 
@@ -140,6 +168,44 @@ prints:
 0:             3            3            3            3            3
 ```
 
+**Two traces from the middle of a file, read alone: f2=3 n2=2**
+
+```sh
+gbspike n1=3 n2=6 d2=1 mag=0 pack=y | gbmath result="x2" > tr.rsf &&
+gbconvert from=rsf to=segy tr.rsf tr.sgy &&
+gbconvert from=segy to=rsf tr.sgy two.rsf hdr=none f2=3 n2=2 pack=y &&
+gbdisfil < two.rsf
+```
+
+prints:
+
+```
+0: 3 3 3 4 4
+```
+
+**A UTC window across the end of a minute of a node's one-minute traces, joined into one trace: the last two samples of 16:50 and the first two of 16:51**
+
+```sh
+gbspike n1=1500 d1=0.04 n2=3 d2=1 mag=0 pack=y |
+gbmath result="1000*x2+floor(25*x1+0.5)" > min.rsf &&
+gbspike n1=92 d1=1 n2=3 d2=1 mag=0 pack=y |
+gbmath result="2025*(floor((x1-59)/99)-floor((x1-60)/99))\
++227*(floor((x1-60)/99)-floor((x1-61)/99))\
++16*(floor((x1-61)/99)-floor((x1-62)/99))\
++(50+x2)*(floor((x1-62)/99)-floor((x1-63)/99))\
++4*(floor((x1-64)/99)-floor((x1-65)/99))" | gbdd type=int > th.rsf &&
+gbconvert from=rsf to=segy min.rsf min.sgy hdr=th.rsf &&
+gbconvert from=segy to=rsf min.sgy w.rsf hdr=none pack=y \
+    start=2025-08-15T16:50:59.92Z end=2025-08-15T16:51:00.08Z &&
+gbdisfil < w.rsf
+```
+
+prints:
+
+```
+0: 1498 1499 1000 1001
+```
+
 **Dropping trace headers is a choice, not an accident**
 
 ```sh
@@ -163,5 +229,11 @@ convert: reading SEG-Y drops nothing quietly: name a header table destination wi
 - Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.
 - FDSN, 2012, SEED Reference Manual, version 2.4: International Federation of Digital Seismograph Networks, https://www.fdsn.org/pdf/SEEDManual_V2.4.pdf.
 - FDSN, 2023, miniSEED 3 specification, rev. 2023-01-18: International Federation of Digital Seismograph Networks, https://docs.fdsn.org/projects/miniseed3/.
+- SEG, 1994, Digital field tape format standards: SEG-D, revision 1, by the SEG Subcommittee on Field Tape Standards: Geophysics, 59, 668-684, doi:10.1190/1.1443626.
+- SEG, 1996, SEG-D, Rev 2.0 (minor revisions 2001 and 2004), by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.
+- SEG, 2006, SEG-D, Rev 2.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.
+- SEG, 2015, SEG-D, Rev 3.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.
+- IERS, 2016, Bulletin C 52: International Earth Rotation and Reference Systems Service, Paris Observatory.
+- IERS, 2026, Bulletin C 72: International Earth Rotation and Reference Systems Service, Paris Observatory.
 
 Every tool also takes the universal options (`gbconvert --help` lists them); `gbconvert --describe` emits this whole reference as json, `gb doc convert` prints it.

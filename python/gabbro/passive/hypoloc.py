@@ -193,7 +193,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         tts      (str or Store): the S travel-time fields, the grid and stations of ttp; none when None
         vpvs     (float):        S times as this times the P times when there is no tts; off when None
         ground   (str or Store): the velocity cube the fields were made from, for its ground surface
-        hypo     (str or Store): the start positions: n1 at least 3 (x, y, depth [m]), one column per event
+        hypo     (str or Store): the start positions: n1 at least 3 (x, y, depth [m]), one column per event, or
+                                 one column for every event, said in one line
         zstarts  (list):         start depths [m]; none when None
         catalog  (bool):         with zstarts, also start from hypo's own depths, the last start
         tol      (float):        with zstarts, the misfit within which of the best a start bounds the depth range [s]
@@ -251,6 +252,12 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         model.onesided = True
         pk    = hc.read_picks(path(picks, 'picks'), model)
         tab   = hc.read_table(path(hypo, 'hypo'), 3, 'hypo=')
+        ## one start serves every event the picks name: a flow knows how
+        ## many events stalta found only once it has run (#505)
+        if len(tab) == 1 and pk['iev'].max() >= 1:
+            tab = np.repeat(tab, int(pk['iev'].max()) + 1, axis=0)
+            cliargs.notes(PROG).info(f'hypo= holds one start, taken for each of the {len(tab)} events '
+                                     f'the picks name')
         n_ev  = len(tab)
         if pk['iev'].max() >= n_ev:
             hc.fail(f'the picks name event {pk["iev"].max()}, beyond the {n_ev} of hypo=')
