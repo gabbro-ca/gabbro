@@ -15,7 +15,12 @@
 ## the C one), on the three platforms the C tools build on.
 ## rust/compat/check_reference.py holds its failures to the departures
 ## listed in rust/compat/departures.txt: a new failure fails the job, and
-## so does a listed one that starts passing. a third job runs cargo deny
+## so does a listed one that starts passing. the same job runs the
+## ported tools' tool.toml [[example]] rows the same way
+## (rust/compat/check_examples.py, held to example-departures.txt), and
+## checks that each ported tool's clap options and its tool.toml
+## [[param]] rows name the same options (rust/compat/check_params.py),
+## while both exist (ADR 0078). a third job runs cargo deny
 ## check (rust/deny.toml): advisories, licenses, bans and sources over
 ## the whole dependency tree.
 ##
@@ -36,11 +41,15 @@ on:
     paths:
       - 'rust/**'
       - 'tests/tools/test_reference.py'
+      - 'scripts/test_examples.py'
+      - 'tools/*/tool.toml'
       - '.github/workflows/rust.yml'
   pull_request:
     paths:
       - 'rust/**'
       - 'tests/tools/test_reference.py'
+      - 'scripts/test_examples.py'
+      - 'tools/*/tool.toml'
       - '.github/workflows/rust.yml'
   workflow_dispatch:
 
@@ -150,6 +159,18 @@ jobs:
         run: |
           export PATH="$RUNNER_TEMP/venv/bin:$PATH"
           python rust/compat/check_reference.py --build "$MIXED"
+
+      - name: the ported tools' examples, held to their departures
+        if: ${{ !cancelled() }}
+        env:
+          GB_C: ${{ github.workspace }}/build-make/gb
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          python rust/compat/check_examples.py --build "$MIXED"
+
+      - name: the ported tools' options against their tool.toml params
+        if: ${{ !cancelled() }}
+        run: python rust/compat/check_params.py
 
   deny:
     name: cargo deny

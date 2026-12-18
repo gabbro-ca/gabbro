@@ -34,12 +34,24 @@ HERE_ON = f'{sys.platform}-{platform.machine().lower()}'
 TOTAL = re.compile(r'^test_reference: \d+ checks, \d+ failed')
 
 
-def listed():
-    '''the departures, one check name a line, # for the reason: the
-    ones that must fail, and the ones ("? " in front) that may. a line
-    that starts "@<platform> " counts on that platform alone'''
+def shim():
+    '''the shim beside this file (gb, which has no .py) as a module, for
+    its list of ported tools and its mapping of C's keys'''
+    import importlib.util
+    from importlib.machinery import SourceFileLoader
+    loader = SourceFileLoader('gb_shim', str(HERE / 'gb'))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('gb_shim', loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def listed(name='departures.txt'):
+    '''the departures in `name` beside this file, one check name a line,
+    # for the reason: the ones that must fail, and the ones ("? " in
+    front) that may. a line that starts "@<platform> " counts on that
+    platform alone'''
     must, may = set(), set()
-    text = (HERE / 'departures.txt').read_text(encoding='utf-8')
+    text = (HERE / name).read_text(encoding='utf-8')
     for ln in text.splitlines():
         s = ln.split('#', 1)[0].strip()
         if s.startswith('@'):
