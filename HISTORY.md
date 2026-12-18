@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b6e44bb3` (2026-12-18) volgrid: cells on one line grid along it, and ny=1 gives the section (closes #536)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
 - `54be6d8a` (2026-12-18) examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes
 - `61276aef` (2026-12-17) Merge lalor-blast-cut into int-2026-12-17b: tests: a short cut of the Lalor Lake blast, as Zarr stores, so firstmotion's reference checks run on a real blast (ADR 0077) (#531); HISTORY kept newest first; the spec's Updated line the later
