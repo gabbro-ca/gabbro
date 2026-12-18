@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `8af8ce31` (2026-12-15) tests: review p03 holds cmake's copy to the version without its .devN
 - `940bd06c` (2026-12-15) site: the root of docs.gabbro.ca opens on stable, the manual of the release pip installs
 - `410d623a` (2026-12-15) version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release
