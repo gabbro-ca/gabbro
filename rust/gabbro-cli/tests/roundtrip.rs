@@ -893,7 +893,7 @@ fn on_a_terminal(dir: &Path, args: &[&str]) -> (bool, Vec<u8>) {
 
 #[cfg(unix)]
 #[test]
-fn rsf_to_a_terminal_is_refused() {
+fn format_rsf_to_a_terminal_is_refused() {
     let dir = workdir("tty-rsf");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     let (ok, shown) = on_a_terminal(&dir, &["transp", "--format=rsf", "in.rsf"]);
