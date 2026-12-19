@@ -2245,6 +2245,106 @@ def test_same_file_side(build, work):
           f'exit {p.returncode}: {p.stderr[-300:]!r}')
 
 
+def test_same_file_case(build, work):
+    '''
+    Files are compared, not names. Two names are one file when they
+    lead to one regular file (a hard link, or a name the file system
+    finds without regard to case), and two names of a file not there
+    yet are one when they are one name in one directory, or alike but
+    for case in a directory that does not tell case apart. On macOS
+    detrend in.rsf c.rsf trendout=C.rsf wrote the trend over the output
+    at exit 0, and python's rule missed even SF.rsf for an input sf.rsf
+    that was there. Where the directory tells case apart the two names
+    are two files and both are written, and the refusals by case are
+    skipped out loud.
+    '''
+    build = Path(build).resolve()        # the calls run in d
+    d     = work / 'case_dir'
+    d.mkdir()
+    env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    penv  = dict(env, PYTHONPATH=str(HERE.parent.parent / 'python'))
+
+    def call(argv):
+        return subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, env=env, cwd=d)
+
+    def py(*argv):
+        return subprocess.run([sys.executable, '-B', *argv], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, env=penv, cwd=d)
+
+    def files():
+        return sorted(str(f.relative_to(d)) for f in d.rglob('*'))
+
+    v = ns_field(13)
+    ns_write(d / 'sf.rsf', v, ns_axes(v.shape))
+    os.link(d / 'sf.rsf', d / 'hard.rsf')
+    (d / 'new').mkdir()
+    keep   = (d / 'sf.rsf').read_bytes()
+    before = files()
+    folds  = (d / 'SF.rsf').exists()
+    side   = "='{}' is also an input or the output; a tool cannot read and overwrite one file, or write " \
+             "one file twice. write to another name, then mv\n"
+    out    = "output '{}' is also an input; a tool cannot read and overwrite one file. write to another " \
+             "name, then mv\n"
+
+    def refused(what, p, want):
+        check(f'{what} is refused, nothing is written and the input keeps its bytes',
+              p.returncode == 1 and p.stdout == '' and p.stderr == want
+              and (d / 'sf.rsf').read_bytes() == keep and files() == before,
+              f'exit {p.returncode}: {p.stderr[-300:]!r}, files {files()}')
+
+    ## everywhere: a hard link is the file, and one name not there yet
+    ## is one file however its directory is spelled
+    refused('detrend trendout= a hard link to the input',
+            call([build / 'gbdetrend', 'sf.rsf', 'h_out.rsf', 'trendout=hard.rsf']),
+            'detrend: trendout' + side.format('hard.rsf'))
+    refused('detrend ./o1.rsf trendout=o1.rsf, a file not there yet',
+            call([build / 'gbdetrend', 'sf.rsf', './o1.rsf', 'trendout=o1.rsf']),
+            'detrend: trendout' + side.format('o1.rsf'))
+    refused('python -m pickdisp ./o1.rsf qout=new/../o1.rsf, a file not there yet',
+            py('-m', 'gabbro.passive.pickdisp', 'sf.rsf', './o1.rsf', 'qout=new/../o1.rsf'),
+            'pickdisp: qout' + side.format('new/../o1.rsf'))
+    p = py('-c', 'from gabbro import cliargs as c\n'
+           'print(c._same_file("sf.rsf", "hard.rsf"), c._same_file("./o1.rsf", "o1.rsf"),'
+           ' c._same_file("new/../o1.rsf", "o1.rsf"), c._same_file("o1.rsf", "o2.rsf"),'
+           ' c._same_file("sf.rsf", "o1.rsf"), c._same_file("new/o1.rsf", "o1.rsf"))')
+    check("python's rule: a hard link and one name not there yet are one file, and [control] two names, a "
+          'file and a name, and one name in two directories are two',
+          p.stdout == 'True True True False False False\n', p.stdout + p.stderr[-300:])
+
+    ## where the directory does not tell case apart: both rules, every
+    ## form, the empty directory read by its own name in its parent
+    p = py('-c', 'from gabbro import cliargs as c\n'
+           'print(c._same_file("c.rsf", "C.rsf"), c._same_file("new/c.rsf", "new/C.rsf"),'
+           ' c._same_file("sf.rsf", "SF.rsf"), c._folds_case("."), c._folds_case("new"))')
+    check(f"python's rule reads this directory's case as it is ({'folded' if folds else 'told apart'})",
+          p.stdout == ' '.join([str(folds)] * 5) + '\n', p.stdout + p.stderr[-300:])
+    if not folds:
+        skip('same-file rule by case', f'{d} tells case apart, so c.rsf and C.rsf are two files here; the '
+             'refusals are checked where a directory does not (macOS)')
+        p = call([build / 'gbdetrend', 'sf.rsf', 'c.rsf', 'trendout=C.rsf', 'knot=2'])
+        check('[control] where case is told apart, detrend c.rsf trendout=C.rsf writes two files',
+              p.returncode == 0 and (d / 'c.rsf').exists() and (d / 'C.rsf').exists()
+              and not os.path.samefile(d / 'c.rsf', d / 'C.rsf') and (d / 'sf.rsf').read_bytes() == keep,
+              f'exit {p.returncode}: {p.stderr[-300:]!r}')
+        return
+    refused('detrend c.rsf trendout=C.rsf',
+            call([build / 'gbdetrend', 'sf.rsf', 'c.rsf', 'trendout=C.rsf']),
+            'detrend: trendout' + side.format('C.rsf'))
+    refused('detrend new/c.rsf trendout=new/C.rsf in an empty directory',
+            call([build / 'gb', 'detrend', 'sf.rsf', 'new/c.rsf', 'trendout=new/C.rsf']),
+            'detrend: trendout' + side.format('new/C.rsf'))
+    refused('transp sf.rsf SF.rsf, the output the input by case',
+            call([build / 'gbtransp', 'sf.rsf', 'SF.rsf']),
+            'transp: ' + out.format('SF.rsf'))
+    refused('python -m pickdisp c.rsf qout=C.rsf',
+            py('-m', 'gabbro.passive.pickdisp', 'sf.rsf', 'c.rsf', 'qout=C.rsf'),
+            'pickdisp: qout' + side.format('C.rsf'))
+    refused('python -m pickdisp sf.rsf SF.rsf, the output the input by case',
+            py('-m', 'gabbro.passive.pickdisp', 'sf.rsf', 'SF.rsf'),
+            'pickdisp: ' + out.format('SF.rsf'))
+
+
 ## ---- the file key of a parameter ----------------------------------
 ## a parameter that names a file says so in its tool.toml, file = "in"
 ## for one the tool reads and file = "out" for one it writes (issue
@@ -21091,6 +21191,7 @@ def main():
         test_same_file_python(build, work)
         test_same_file_param(build, work)
         test_same_file_side(build, work)
+        test_same_file_case(build, work)
         test_file_key(build, work)
         test_file_key_tools(build, work)
         test_named_output_extra(build, work)
