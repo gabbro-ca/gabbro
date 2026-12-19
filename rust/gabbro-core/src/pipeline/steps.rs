@@ -8,6 +8,7 @@
 // smooth,transp}/main.c, as the gb tools carried them.
 
 use std::num::NonZeroUsize;
+use std::sync::Mutex;
 
 use num_complex::Complex;
 
@@ -19,6 +20,7 @@ use crate::kernels::cut::Cut;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::pad::{AxisPad, Pad};
 use crate::kernels::smooth::smooth;
+use crate::kernels::spray::{repeat_groups, Spray};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
@@ -513,6 +515,70 @@ impl TraceRun for PadRun {
 impl WholeRun for PadRun {
     fn run(&self, b: Block) -> Result<Block> {
         Ok(self.traces(0, self.0.traces_in(), &b))
+    }
+}
+
+// ---- spray --------------------------------------------------------------------
+
+struct SpraySpec(Spray);
+
+/// `gb spray`: every sample copied along a new axis, on samples of any
+/// type.
+pub fn spray(s: Spray) -> Step {
+    Box::new(SpraySpec(s))
+}
+
+impl StepSpec for SpraySpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.0.check(m)?;
+        let n1 = m.axes.first().map_or(0, |a| a.n);
+        let run = SprayRun { per: self.0.group(m), n1, n: self.0.new.n, dtype, held: Mutex::new((0, Block::empty(dtype))) };
+        Ok(Started { meta: self.0.meta(m), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// The traces of a spray stream through in order: the samples below the
+/// new axis are held until the last of them arrives (one trace's worth
+/// when the new axis is 1 or 2, more for a slower one, the whole input
+/// for a new last axis), then written `n` times.
+struct SprayRun {
+    per: usize,
+    n1: usize,
+    n: usize,
+    dtype: Dtype,
+    /// the next trace expected, and the samples of an unfinished group
+    held: Mutex<(usize, Block)>,
+}
+
+/// Every whole group of `per` samples written `n` times.
+struct Groups {
+    per: usize,
+    n: usize,
+}
+
+impl GatherOp for Groups {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        repeat_groups(v, unit, self.per, self.n)
+    }
+}
+
+impl TraceRun for SprayRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        // an empty axis below the new one leaves nothing to copy
+        if self.per == 0 || self.n1 == 0 {
+            return Ok(Block::empty(self.dtype));
+        }
+        let mut held = self.held.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let (next, part) = &mut *held;
+        if first != *next {
+            bail!("spray was handed trace {first} where it expected trace {next}");
+        }
+        *next = first + b.len() / self.n1;
+        let mut all = std::mem::replace(part, Block::empty(self.dtype));
+        all.append(b)?;
+        let whole = all.len() / self.per * self.per;
+        *part = all.slice(whole, all.len() - whole);
+        Ok(all.gather(&Groups { per: self.per, n: self.n }))
     }
 }
 
