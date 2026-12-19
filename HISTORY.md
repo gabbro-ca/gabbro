@@ -137,6 +137,8 @@ Newest entries appear at the top of each section.
 - `81990ac8` (2026-12-18) pickclean: the jump example's step is one a doubled jump= keeps, so the example gate sees the parameter
 - `8a8ee067` (2026-12-18) pickclean: the reference test's thresholds, other synthetic values
 - `315608ef` (2026-12-18) pickclean: a picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps (closes #537)
+- `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
+- `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
 - `54be6d8a` (2026-12-18) examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes
 - `61276aef` (2026-12-17) Merge lalor-blast-cut into int-2026-12-17b: tests: a short cut of the Lalor Lake blast, as Zarr stores, so firstmotion's reference checks run on a real blast (ADR 0077) (#531); HISTORY kept newest first; the spec's Updated line the later
@@ -181,6 +183,12 @@ Newest entries appear at the top of each section.
 - `cb433171` (2026-12-16) hypoloc: a hypo= of one column is every event's start, said in one line, the outputs the same bytes as from that many equal columns (closes #505)
 - `b555f5c4` (2026-12-16) cat: a join along an axis that carries epoch<i> is refused when an input does not start where the one before ends, and one of inputs whose mseed_ids, or a table's record_mseed_ids or record_epoch1, differ, each naming the times or the trace (closes #503)
 - `e539585b` (2026-12-16) convert: a SEG-Y file of traces longer than 65535 samples reads with ns=, rev 2's xhns reads beside traces that state 65535, and a count of 65535 that does not lay the file out, or whose traces disagree, is refused by name, never read wrong (closes #502)
+- `f2812534` (2026-12-15) grey, wiggle: picks= and picks2= draw tables of picks over a section; graph: points= draws points at coordinates coloured by a value, a station map of firstmotion's polout= among them, with no cube needed (closes #507)
+- `1e90bd62` (2026-12-15) correlate: minlag= and pairs of unequal lengths along axis 1; stack: op=argmax and op=argmin, the coordinate of the largest or least value; so the likeness of #499's check runs in gabbro's tools, equal to its numpy measure (closes #506)
+- `84d5bae3` (2026-12-15) stalta: sigmas= raises coin= above the count of trigger starts chance gives within win=, ceil(m + sigmas sqrt(m)), and writes the coin= used on both tables as stalta_coin= (closes #509)
+- `8af8ce31` (2026-12-15) tests: review p03 holds cmake's copy to the version without its .devN
+- `940bd06c` (2026-12-15) site: the root of docs.gabbro.ca opens on stable, the manual of the release pip installs
+- `410d623a` (2026-12-15) version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release
 - `d977c9da` (2026-12-15) firstmotion reads the record as recorded with the picks pickphase made on the band, as the maintainer ruled on the Lalor check's first blast: sect. 3's Inputs and chain, the manual, and S7 in the reference suite, every pick right at strengths 10 to 1000 at after=0.1 (issue #403)
 - `8c0f822a` (2026-12-15) docs/api/cli.md lists every call of gbcli.h and gbutil.h, as it says it does: 22 were missing, the epoch and id helpers of #403 among them (issue #403)
 - `cdd2b548` (2026-12-15) phase-picking-v1.md lists T11, A7 and A8 in the table of sect. 6, checks the reference suite has held since issues #489 and #403 (issue #403)
@@ -191,9 +199,6 @@ Newest entries appear at the top of each section.
 - `e21ea07d` (2026-12-15) tests: firstmotion's smoke lines explain themselves in doubled-marker comments, and S1 states the share of noise picks with a first motion that it measures, about 7 percent, 23 of 336 an event (issue #403)
 - `f3684eb4` (2026-12-15) docs: the blast labels spec as firstmotion builds it: the chain of sect. 3 gives up=1, which D4 requires, a noise window of zeros or a nan or an inf gives no first motion, and frac and the ratio say what they hold where nothing decided (issue #403)
 - `866f40bf` (2026-12-15) firstmotion: the first motion of each P pick, up or down, labels each picked event a blast, not a blast or unknown, with up= required and a refusal that says where to look (issue #403)
-- `f2812534` (2026-12-15) grey, wiggle: picks= and picks2= draw tables of picks over a section; graph: points= draws points at coordinates coloured by a value, a station map of firstmotion's polout= among them, with no cube needed (closes #507)
-- `1e90bd62` (2026-12-15) correlate: minlag= and pairs of unequal lengths along axis 1; stack: op=argmax and op=argmin, the coordinate of the largest or least value; so the likeness of #499's check runs in gabbro's tools, equal to its numpy measure (closes #506)
-- `84d5bae3` (2026-12-15) stalta: sigmas= raises coin= above the count of trigger starts chance gives within win=, ceil(m + sigmas sqrt(m)), and writes the coin= used on both tables as stalta_coin= (closes #509)
 - `6ea270c4` (2026-12-14) docs: the blast labels spec takes the maintainer's six rulings: firstmotion a tool of its own, the first motions of P alone, the defaults set by the Lalor check, up= required with a refusal that says where to look, the hour reported only, and the Lalor labels proposed by a session and reviewed by the maintainer (issue #403)
 - `4f227f54` (2026-12-14) docs: the blast labels spec: no blasting records exist, so the Lalor check's blasts are picked by hand on evidence other than the first motions, and the records' providers at the Geological Survey of Canada are thanked (issue #403)
 - `75fbe4ef` (2026-12-14) docs: the blast labels spec, proposed: the first motion of each P pick, up or down, labels a picked event a blast, not a blast or unknown, to be checked on the Lalor Lake records (issue #403)
