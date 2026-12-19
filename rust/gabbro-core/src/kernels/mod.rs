@@ -8,6 +8,7 @@ pub mod window;
 
 pub mod bandpass;
 pub mod clip;
+pub mod disfil;
 pub mod fft1;
 pub mod put;
 pub mod smooth;

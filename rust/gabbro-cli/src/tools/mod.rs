@@ -14,6 +14,7 @@ pub mod bandpass;
 pub mod chain;
 pub mod clip;
 pub mod cp;
+pub mod disfil;
 pub mod fft1;
 pub mod put;
 pub mod smooth;
@@ -89,6 +90,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
     tool::<cp::Args>(),
+    tool::<disfil::Args>(),
     tool::<fft1::Args>(),
     tool::<put::Args>(),
     tool::<smooth::Args>(),
