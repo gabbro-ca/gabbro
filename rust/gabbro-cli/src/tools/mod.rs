@@ -10,6 +10,7 @@ use gabbro_core::Result;
 
 use crate::cli;
 
+pub mod agc;
 pub mod bandpass;
 pub mod chain;
 pub mod clip;
@@ -84,6 +85,7 @@ pub fn find(name: &str) -> Option<&'static Tool> {
 
 pub const TOOLS: &[Tool] = &[
     Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
+    tool::<agc::Args>(),
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
     tool::<dix::Args>(),

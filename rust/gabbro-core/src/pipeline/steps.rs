@@ -13,6 +13,7 @@ use num_complex::Complex;
 
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
+use crate::kernels::agc::Agc;
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::dix::{self, Dix};
@@ -526,6 +527,82 @@ impl RealOp for TaperBlock<'_> {
 impl TraceRun for TaperRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         b.apply_real("taper", &TaperBlock(&self.0, first))
+    }
+}
+
+// ---- agc ----------------------------------------------------------------------
+
+struct AgcSpec {
+    rect: Vec<Option<NonZeroUsize>>,
+    level: f64,
+}
+
+/// `gb agc`: every sample scaled to the rms `level` over its box, of
+/// half-width `rect[k] - 1` on axis k+1 (None where not asked). With a
+/// box on axis 1 alone it works trace by trace; with one on a slower
+/// axis the step needs the whole cube (`gb agc` itself streams it, see
+/// [`agc_kernel`]).
+pub fn agc(rect: Vec<Option<NonZeroUsize>>, level: f64) -> Step {
+    Box::new(AgcSpec { rect, level })
+}
+
+/// The gain `gb agc` makes of an input of header `m` and type `dtype`,
+/// every refusal made: a type it does not take, a box on an axis the
+/// input lacks or wider than its axis, no box wider than one sample, and
+/// an empty input.
+pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dtype) -> Result<Agc> {
+    real_only("agc", dtype)?;
+    let counts = m.counts();
+    let nd = counts.len();
+    if let Some(k) = rect.iter().skip(nd).position(Option::is_some) {
+        bail!("axis {} outside the input's {nd}", nd + k + 1);
+    }
+    let rect: Vec<usize> = (0..nd).map(|k| rect.get(k).copied().flatten().map_or(1, NonZeroUsize::get)).collect();
+    for (k, (&r, &n)) in rect.iter().zip(&counts).enumerate() {
+        let width = 2 * r as u128 - 1;
+        if width > n as u128 {
+            bail!("--rect={}={r} puts a {width}-sample window on an axis of {n}", k + 1);
+        }
+    }
+    if rect.iter().all(|&r| r < 2) {
+        bail!("no --rect is 2 or more, so the window is one sample and the output would be all --level");
+    }
+    if counts.iter().product::<usize>() == 0 {
+        bail!("the input holds nothing to gain");
+    }
+    Ok(Agc::new(&counts, &rect, level))
+}
+
+impl StepSpec for AgcSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let a = agc_kernel(&self.rect, self.level, m, dtype)?;
+        let run = if a.along_1() { Run::Trace(Box::new(AgcRun(a))) } else { Run::Whole(Box::new(AgcRun(a))) };
+        Ok(Started { meta: m.clone(), dtype, run })
+    }
+}
+
+struct AgcRun(Agc);
+
+impl RealOp for AgcRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.traces(v);
+        Ok(())
+    }
+}
+
+impl TraceRun for AgcRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("agc", self)
+    }
+}
+
+impl WholeRun for AgcRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.whole(&v)?),
+            Block::F64(v) => Block::F64(self.0.whole(&v)?),
+            _ => bail!("agc was handed samples of the wrong type"),
+        })
     }
 }
 

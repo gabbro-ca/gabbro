@@ -6,6 +6,7 @@
 
 pub mod window;
 
+pub mod agc;
 pub mod bandpass;
 pub mod clip;
 pub mod dix;

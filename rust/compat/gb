@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'dix', 'taper'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'dix', 'taper', 'agc'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a C bool on by default, --no-<key> when it is off
 FLAGS = {
@@ -32,7 +32,7 @@ TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
 ## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
 AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.compile(r'^(rect)([1-9])$'),
-             'taper': re.compile(r'^(len)([1-9])$')}
+             'taper': re.compile(r'^(len)([1-9])$'), 'agc': re.compile(r'^(rect)([1-9])$')}
 
 
 def translate(tool, args):
