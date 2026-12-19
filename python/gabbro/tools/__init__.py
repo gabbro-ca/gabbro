@@ -5156,6 +5156,42 @@ def threshold(
     })
 
 
+def timeshift(
+    *,
+    shifts=None,
+    scale=None,
+    interp=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''Shift each trace in time by its own amount, read from a table. see docs/tools/timeshift.md.'''
+    return _pack('timeshift', {
+        'shifts': shifts,
+        'scale': scale,
+        'interp': interp,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'shifts': 'string',
+        'scale': 'float',
+        'interp': 'enum',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
 def transp(
     *,
     plane=None,

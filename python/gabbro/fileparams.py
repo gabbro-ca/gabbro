@@ -239,6 +239,9 @@ FILE_PARAMS = {
         'trigout':  'out',
         'ratioout': 'out',
     },
+    'timeshift': {
+        'shifts': 'in',
+    },
     'ttfield': {
         'stations': 'in',
     },

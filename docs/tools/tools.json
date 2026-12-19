@@ -4614,6 +4614,28 @@
    "page": "threshold.md"
   },
   {
+   "name": "timeshift",
+   "binary": "gbtimeshift",
+   "summary": "Shift each trace in time by its own amount, read from a table.",
+   "description": "Each trace moves along axis 1 by its own shift s, read from\nshifts=, one value for each trace of the input in the input's order\n(any shape whose size is the number of traces), in axis-1 units\ntimes scale=: what lies at time t in the input lies at t + s in the\noutput, so a positive shift delays the trace. Samples moved in from\nbeyond a trace's ends are zero, and samples moved past them are\ndropped. The traces keep their axes, and the shifts are not written\nanywhere: the table that gave them is the record.\n\nA shift of a whole number of samples moves the samples, exactly: to\nwithin 1e-9 of a sample, and for a float table four of float's units\nin the last place of the shift more, since a float holds 0.008 as\n0.00800000038. Any other shift is interpolated, by interp=:\n\n- fft (the default): the trace, padded with 32 zeros at each end\n  and to a length the transform takes fast, has its spectrum\n  multiplied by exp(-i 2 pi f s), the shift theorem, so a trace whose\n  band is below Nyquist and which is zero at its ends is shifted\n  exactly, to the rounding of double arithmetic; a trace cut off at\n  an end rings there, as any band-limited interpolation does.\n- linear: between the two samples around each output time, with\n  zero beyond the ends; cheap and local, and a low-pass filter\n  whose loss grows toward Nyquist and is largest at half a sample.\n\nA table of shifts comes from wherever the statics were computed, or\nfrom a header table by headermath, for example output=\"tstat\" with\nscale=-0.001 to apply a static stored in milliseconds as a\ncorrection. A shift that is not finite is refused naming the trace,\nand so is a table whose size is not the number of traces, before\nanything is written. Float or double data; run dd first for\nanything else. The arithmetic is double either way, and the output\nkeeps the input's type: double in, double out.\n",
+   "params": [
+    {
+     "name": "shifts",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "scale",
+     "type": "float"
+    },
+    {
+     "name": "interp",
+     "type": "enum"
+    }
+   ],
+   "page": "timeshift.md"
+  },
+  {
    "name": "transp",
    "binary": "gbtransp",
    "summary": "Swap two axes of a hypercube.",
