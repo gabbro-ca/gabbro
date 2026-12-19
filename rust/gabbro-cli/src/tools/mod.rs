@@ -19,6 +19,7 @@ pub mod put;
 pub mod smooth;
 pub mod spike;
 pub mod transp;
+pub mod wavelet;
 pub mod window;
 
 /// A tool's parsed arguments, and what it does with them: one shape for
@@ -93,5 +94,6 @@ pub const TOOLS: &[Tool] = &[
     tool::<smooth::Args>(),
     tool::<spike::Args>(),
     tool::<transp::Args>(),
+    tool::<wavelet::Args>(),
     tool::<window::Args>(),
 ];

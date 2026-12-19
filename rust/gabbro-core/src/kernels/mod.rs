@@ -13,3 +13,4 @@ pub mod put;
 pub mod smooth;
 pub mod spike;
 pub mod transp;
+pub mod wavelet;
