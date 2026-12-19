@@ -142,9 +142,13 @@ static void side_median(const double *t, const int *side, int n, int size, doubl
                 if (idx[j] < i) lo = idx[j];
                 if (idx[j] > i) { hi = idx[j]; break; }
             }
+            /* np.interp's form, slope (x - x0) + y0 as one fused
+             * multiply-add, exact on every machine: a guide half a
+             * sample from two picks rounds to the sample numpy's
+             * does */
             if (lo < 0)      out[i] = out[hi];
             else if (hi < 0) out[i] = out[lo];
-            else             out[i] = out[lo] + (out[hi] - out[lo]) * (double)(i - lo) / (double)(hi - lo);
+            else             out[i] = fma((out[hi] - out[lo]) / (double)(hi - lo), (double)(i - lo), out[lo]);
         }
     }
 }

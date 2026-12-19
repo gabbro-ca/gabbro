@@ -59,6 +59,7 @@ os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 atexit.register(tidy, GB_DATAPATH_DIR)
 
 import numpy as np
+from fractions import Fraction
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -16885,9 +16886,15 @@ def fb_median(t, side, size):
         h  = sz // 2
         q  = np.clip(np.arange(m.size)[:, None] - h + np.arange(sz)[None, :], 0, m.size - 1)
         med[m] = np.sort(t[m][q], axis=1)[:, h]
-        miss = np.nonzero((side == sd) & ~np.isfinite(t))[0]
-        if miss.size:
-            med[miss] = np.interp(miss, m, med[m])
+        ## np.interp's slope (x - x0) + y0, rounded once as a fused multiply-add, as the page does
+        for i in np.nonzero((side == sd) & ~np.isfinite(t))[0]:
+            lo, hi = m[m < i], m[m > i]
+            if not lo.size or not hi.size:
+                med[i] = med[hi[0]] if hi.size else med[lo[-1]]
+                continue
+            lo, hi = lo[-1], hi[0]
+            s = (med[hi] - med[lo]) / (hi - lo)
+            med[i] = float(Fraction(s) * Fraction(int(i - lo)) + Fraction(med[lo]))
     return med
 
 
