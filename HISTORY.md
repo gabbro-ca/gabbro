@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6072b1ee` (2026-12-18) mutter: the refusal example of tmute= beside a line expects its whole stderr line
 - `740ae991` (2026-12-18) mutter: tmute= mutes each trace at its own time from a file, and taper=cosine shapes the taper
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
 - `54be6d8a` (2026-12-18) examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes
