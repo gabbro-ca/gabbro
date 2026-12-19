@@ -23,8 +23,12 @@ name = "gabbro_cli"
 path = "src/lib.rs"
 
 [[bin]]
-name = "gb"
+name = "gabbro"
 path = "src/main.rs"
+
+[[bin]]
+name = "gb"
+path = "src/bin/gb.rs"
 
 [dependencies]
 gabbro-core = { workspace = true }
