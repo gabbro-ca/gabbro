@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d5bc0c89` (2026-12-19) Merge a-dispersion-volume: dispersion: a volume of gathers in one call, a panel per gather, and x= a row of offsets per gather (#557)
 - `51f95941` (2026-12-19) Merge main into a-dispersion-volume: main at b218df62 (#568, #556, #571, #546, #547, #548, #549, #567); HISTORY keeps both sides, the branch's entries first
 - `2455eb1f` (2026-12-18) dispersion: a volume of gathers in one call, a panel per gather, x= a row of offsets per gather
 - `ac0494be` (2026-12-19) Merge fbpick: fbpick: first breaks of a gather, AIC onsets about a guide refined against a pilot of neighbouring traces (part of #520 and #403) (#567)
