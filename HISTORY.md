@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `79a1cee1` (2026-12-19) tests: the words a note must not hold are looked for past the file's path it begins with, in the bridge's control of a NaN logw in a real array and in crosscheck's two checks of axis keys in keys=, so a temporary folder whose path holds "complex" or "label1" fails neither
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
