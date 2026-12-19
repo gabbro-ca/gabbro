@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-12-14 15:29 MST
+Updated 2026-12-18 17:25 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -150,8 +150,8 @@ tool_id        window|bandpass
 tool_hash      None
 params         {}
 stages         window@0.1.0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
-stages         bandpass@0.1.0  build-2b398d93888e6d6666a067706efc5a22  5 params
-               {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'}
+stages         bandpass@0.1.0  build-2b398d93888e6d6666a067706efc5a22  7 params
+               {'design': 'cascade', 'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n', 'passes': '1'}
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
 env            {}
@@ -171,7 +171,7 @@ changes with each release of the tools, and the digest of a file
 made on another kind of processor can differ in its last bits
 (`docs/guide/provenance.md`). The names and the parameters are the
 part to compare.
-<!-- expect: {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'} -->
+<!-- expect: {'design': 'cascade', 'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n', 'passes': '1'} -->
 <!-- expect: engine_version 4 -->
 <!-- expect: 46 params -->
 
