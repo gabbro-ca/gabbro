@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `313a9c11` (2026-12-19) Merge das-node-picks-review: examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#556)
 - `77baefc9` (2026-12-19) Merge delaytime: delaytime: a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares (part of #520) (#568)
 - `ead32e47` (2026-12-18) examples: das_node_picks, check.py runs the flow on records of one's own
 - `39b68058` (2026-12-18) examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#538 review)
