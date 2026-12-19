@@ -131,6 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `05e2cf6d` (2026-12-18) Merge main into matchfilter: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `97e58abc` (2026-12-18) matchfilter: nfft= sets the padded length of the transform (at least 2 n1 - 1), so a power of two or another program's length can be matched
+- `17dbb0ea` (2026-12-18) matchfilter: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `0f919d97` (2026-12-18) matchfilter: the Wiener matching filter between a recorded and a modelled gather, a source wavelet
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)

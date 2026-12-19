@@ -148,6 +148,10 @@ FILE_PARAMS = {
         'funcout':   'out',
         'vpfix':     'in',
     },
+    'matchfilter': {
+        'green':   'in',
+        'specout': 'out',
+    },
     'membrane': {
         'recs': 'in',
         'srcs': 'in',

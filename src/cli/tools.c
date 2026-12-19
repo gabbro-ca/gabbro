@@ -4030,6 +4030,84 @@ static const gb_example examples_mask[] = {
       NULL, NULL },
 };
 
+static const gb_param params_matchfilter[] = {
+    { "green",   "string", NULL,
+      "the modelled gather the filter takes to the input, its "
+      "samples and traces; must be given", NULL, "in" },
+    { "eps",     "float",  "0.01",
+      "the damping, a fraction of the mean power of the green's "
+      "functions from fmin= to fmax=", NULL, NULL },
+    { "fmin",    "float",  "0",
+      "the lowest frequency of the band whose mean power eps= "
+      "scales", NULL, NULL },
+    { "fmax",    "float",  "the last frequency",
+      "the highest frequency of that band", NULL, NULL },
+    { "tmin",    "float",  "minus the trace's length",
+      "the first lag written, seconds", NULL, NULL },
+    { "tmax",    "float",  "the trace's length",
+      "the last lag written, seconds", NULL, NULL },
+    { "taper",   "float",  "0",
+      "the length of the cosine taper at each end of the lags "
+      "written, seconds", NULL, NULL },
+    { "nfft",    "int",    "the first length of factors 2 to 11 at or above 2 n1",
+      "the padded length of the transform, at least 2 n1 - 1", NULL, NULL },
+    { "norm",    "bool",   "n",
+      "divide each trace of both gathers by its L2 norm first", NULL, NULL },
+    { "specout", "string", NULL,
+      "where to write W, complex, frequency from 0", NULL, "out" },
+};
+static const char desc_matchfilter[] =
+    "The one filter w that takes every trace of the modelled gather\n"
+    "green= to the matching trace of the input, a recorded gather, in the\n"
+    "least-squares sense with damping: in frequency,\n"
+    "\n"
+    "W(f) = sum_i conj(G_i) D_i / (sum_i |G_i|^2 + eps <sum_i |G_i|^2>),\n"
+    "\n"
+    "the sums over the trace pairs and <> the mean over the frequencies\n"
+    "from fmin= to fmax= (default the whole spectrum), so eps= is a\n"
+    "fraction of the green's functions' power in the band where they are\n"
+    "trusted. With the green's functions of a band-limited impulse, w is\n"
+    "the source wavelet the recorded traces carry (Wiener, 1949; Yilmaz,\n"
+    "2001, the shaping filter). norm=y divides each trace of both gathers\n"
+    "by its own L2 norm first, which takes out source strength and each\n"
+    "receiver's coupling; a pair with a trace of no samples is left out.\n"
+    "\n"
+    "Both gathers have time on axis 1 and the same samples (n1, d1, o1)\n"
+    "and traces; each trace is padded with zeros to nfft= samples before\n"
+    "the transform, by default the first length of no prime factor beyond\n"
+    "11 at or above twice the trace's, and never under twice it less one,\n"
+    "so lags up to the trace's length either way do not wrap. The output is w at the lags from tmin= to tmax=\n"
+    "(default the whole of that range), time on axis 1 as a lag (o1 at\n"
+    "tmin=, positive when the input is later than green=), one trace; a\n"
+    "cosine of taper= seconds tapers each end. specout= writes W, complex,\n"
+    "frequency from 0 at the padded transform's step. A band-pass or a\n"
+    "peak normalisation of the wavelet is a call of bandpass or scale\n"
+    "after it. Float or double data; the output keeps the input's type.\n";
+static const char *const usage_matchfilter[] = {
+    "" GB_CLI_PREFIX "matchfilter green=g.rsf [eps=0.01] [fmin=... fmax=...] [tmin=... tmax=...] [taper=0] [norm=n] [nfft=...] [specout=W.rsf] recorded.rsf wavelet.rsf",
+    "" GB_CLI_PREFIX "matchfilter green=green.rsf norm=y eps=0.1 fmin=3 fmax=12 tmin=-0.1 tmax=0.4 taper=0.05 near.rsf wavelet.rsf",
+};
+static const gb_input inputs_matchfilter[] = {
+    { "in.rsf", "one", "float or double",
+      "the recorded gather, time on axis 1; stdin when no file is named" },
+    { "green=g.rsf", "one", "float or double, the input's shape",
+      "the modelled gather the filter takes to the input, the same samples and traces" },
+};
+static const gb_example examples_matchfilter[] = {
+    { "A trace and the same trace two samples later: the filter is a spike at a lag of two samples",
+      "" GB_CLI_PREFIX "spike n1=8 k1=3 > g.rsf\n" GB_CLI_PREFIX "spike n1=8 k1=5 > d.rsf\n" GB_CLI_PREFIX "matchfilter green=g.rsf eps=0 tmin=0 tmax=0.012 d.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            0", 0,
+      NULL, NULL },
+    { "The modelled gather must have the input's samples",
+      "" GB_CLI_PREFIX "spike n1=8 > g.rsf\n" GB_CLI_PREFIX "spike n1=9 > d.rsf\n" GB_CLI_PREFIX "matchfilter green=g.rsf d.rsf",
+      "matchfilter: green= must have the input's time axis and traces: it has n1=8 d1=0.004 o1=0 and 8 samples, the input n1=9 d1=0.004 o1=0 and 9", 1,
+      NULL, NULL },
+};
+static const char *const refs_matchfilter[] = {
+    "Wiener, N., 1949, Extrapolation, Interpolation, and Smoothing of Stationary Time Series: MIT Press, doi:10.7551/mitpress/2946.001.0001.",
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, doi:10.1190/1.9781560801580.",
+};
+
 static const gb_param params_math[] = {
     { "result", "string", NULL,
       "the expression; input is the data, x1..x9 the coordinates, "
@@ -8760,6 +8838,12 @@ const gb_tool gb_tools[] = {
       inputs_mask, NP(inputs_mask),
       examples_mask, NP(examples_mask),
       NULL, 0, 0, gb_tool_mask, NULL },
+    { "matchfilter","The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces.",
+      desc_matchfilter, usage_matchfilter, NP(usage_matchfilter),
+      params_matchfilter, NP(params_matchfilter),
+      inputs_matchfilter, NP(inputs_matchfilter),
+      examples_matchfilter, NP(examples_matchfilter),
+      refs_matchfilter, NP(refs_matchfilter), 0, gb_tool_matchfilter, NULL },
     { "math",       "Evaluate an expression over data and coordinates.",
       desc_math, usage_math, NP(usage_math),
       params_math, NP(params_math),
