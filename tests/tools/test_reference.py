@@ -5206,6 +5206,20 @@ def bandpass_ref_h(f, flo=None, fhi=None, nlo=4, nhi=4):
     return h
 
 
+def bandpass_band_poles(f, flo, fhi, n):
+    '''|H| of the analog butterworth band-pass of order n on the
+    frequencies f, from its poles and zeros: each low-pass pole q
+    gives the two roots of s^2 - q b s + f0^2, the n zeros are at
+    zero, the gain is b^n (b = fhi - flo, f0^2 = flo fhi).'''
+    b, f02 = fhi - flo, flo * fhi
+    q   = np.exp(1j * (np.pi / 2 + np.pi * (2 * np.arange(n) + 1) / (2 * n)))
+    rt  = np.sqrt(q * q * b * b - 4 * f02 + 0j)
+    pol = np.concatenate([(q * b + rt) / 2, (q * b - rt) / 2])
+    s   = 1j * np.asarray(f, float)
+    h   = b ** n * s ** n / np.prod(s[:, None] - pol[None, :], axis=1)
+    return np.abs(h)
+
+
 def bin_tone_case(build, work, tool, cases):
     '''the 2026-09-26 review's F02: a cosine on bin k of a 512-sample
     trace at 4 ms is periodic in the window, so circular and linear
@@ -5407,6 +5421,61 @@ def test_bandpass(build, work):
          lambda f: 1 / np.sqrt(1 + (10 / f) ** 4) / np.sqrt(1 + (f / 60) ** 16))])
     check('bandpass F02 bin tones come out at the analytic response',
           worst < 1e-6, f'max deviation {worst:.2e}')
+
+    ## design=band against the analog band-pass built from its poles and
+    ## zeros, not from the description's closed form: the order-n
+    ## low-pass poles q carried by s -> (s^2 + f0^2)/(s b) solve
+    ## s^2 - q b s + f0^2 = 0, the n zeros go to s = 0 and the gain is
+    ## b^n. a spike at zero through the circular product is the
+    ## response's own inverse transform, so its spectrum is |H|^passes
+    ## on the trace's bins, at 4 ms and at 0.4 ms alike
+    for d, n in ((0.004, 1024), (0.0004, 8192)):
+        spk = np.zeros((1, n), '=f4')
+        spk[0, 0] = 1.0
+        src = work / 'bp_band_spike.rsf'
+        write_input(src, spk, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                               rsf.Axis(1, 1.0, 0.0, None, None)])
+        for args, (flo, fhi, order, passes) in [
+            (['design=band', 'flo=3', 'fhi=8', 'passes=2'],      (3.0, 8.0, 4, 2)),
+            (['design=band', 'flo=3', 'fhi=5', 'nhi=3'],         (3.0, 5.0, 3, 1)),
+            (['design=band', 'flo=2', 'fhi=30', 'nlo=6', 'nhi=6'], (2.0, 30.0, 6, 1)),
+        ]:
+            out = work / 'bp_band_out.rsf'
+            p = run(build, 'bandpass', *args, src, out=out)
+            check(f'bandpass {" ".join(args)} at d1={d:g} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            f   = np.fft.rfftfreq(n, d)
+            ref = bandpass_band_poles(f, flo, fhi, order) ** passes
+            got = np.fft.rfft(read_output(out).reshape(-1).astype('=f8'))
+            err = np.abs(got - ref).max()
+            check(f'bandpass {" ".join(args)} at d1={d:g} is the analog band-pass from its poles',
+                  err < 2e-6, f'max deviation {err:.2e}')
+
+    ## passes=2 is the response applied twice: one call against two
+    out1 = work / 'bp_pass2.rsf'
+    out2 = work / 'bp_pass1.rsf'
+    out3 = work / 'bp_pass11.rsf'
+    p = run(build, 'bandpass', 'flo=10', 'fhi=60', 'passes=2', src8, out=out1)
+    q = run(build, 'bandpass', 'flo=10', 'fhi=60', src8, out=out2)
+    r = run(build, 'bandpass', 'flo=10', 'fhi=60', out2, out=out3) if q.returncode == 0 else q
+    if p.returncode == 0 and r.returncode == 0:
+        a, b = read_output(out1), read_output(out3)
+        check('bandpass passes=2 equals two passes of the filter',
+              np.allclose(a, b, rtol=DTOL, atol=DTOL), f'max diff {np.abs(a - b).max():.2e}')
+    else:
+        check('bandpass passes=2 and the two-pass control run', False, p.stderr + r.stderr)
+
+    ## pad=y under design=band: the band's slowest pole sets L (0.29 Hz
+    ## for 3 to 5 Hz, order 4: 1873 samples at 4 ms), and the drifting
+    ## trace comes out as the linear convolution to 1e-5 of its peak
+    dr, rms, lin, got_pad, got_circ = drift_case(
+        build, work, 'bandpass', ['design=band', 'flo=3', 'fhi=5', 'passes=2'],
+        lambda f: bandpass_band_poles(f, 3.0, 5.0, 4) ** 2)
+    if got_pad is not None:
+        check('bandpass design=band pad=y is the linear convolution on a drifting trace',
+              np.abs(got_pad - lin).max() <= 1e-5 * np.abs(lin).max(),
+              f'max diff {np.abs(got_pad - lin).max() / np.abs(lin).max():.2e} of the peak')
 
 
 ## ---- filter --------------------------------------------------------

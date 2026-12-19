@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9122db7d` (2026-12-18) Merge main into a-bandpass-band: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first; tutorial 5 lists the bandpass stage at main's version with the branch's design and passes, and keeps the later Updated line
+- `225dfe13` (2026-12-18) bandpass: design=band, the analog Butterworth band-pass, and passes=, the response applied that many times
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
