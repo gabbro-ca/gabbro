@@ -2202,7 +2202,7 @@
 
 
 <h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-16 23:41 MST</p>
+<p>Updated 2026-12-18 22:27 MST</p>
 <p>This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
 ways in: SEG-Y with its trace headers, by hand and inside a flow;
@@ -2542,8 +2542,9 @@ route covers a regular spread, one origin and one step.</p>
 or not. <code>gbheadermath</code> writes one value per trace, and that file is
 what <code>x=</code> takes, in all five tools and in <code>gbdispersion</code>: one offset
 per trace, float or double, in place of <code>o2</code> and <code>d2</code>. A file whose
-count is not <code>n2</code> is refused, naming both counts, and with <code>x=</code> the
-line about the trace number is not said:</p>
+count is not <code>n2</code> is refused, naming both counts (<code>gbdispersion</code> on a
+volume of gathers also takes a row of offsets per gather), and with
+<code>x=</code> the line about the trace number is not said:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gbheadermath<span class="w"> </span><span class="nv">expr</span><span class="o">=</span><span class="s2">"offset/1000"</span><span class="w"> </span>hdr.rsf<span class="w"> </span>&gt;<span class="w"> </span>off.rsf<span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y
 gbnmo<span class="w"> </span><span class="nv">v</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">x</span><span class="o">=</span>off.rsf<span class="w"> </span>&lt;<span class="w"> </span>line.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbstack<span class="w"> </span><span class="nv">axis</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbattr<span class="w"> </span><span class="nv">want</span><span class="o">=</span>max
@@ -2941,7 +2942,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>b218df628dfd</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>b0c4a4e9a5c8</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
