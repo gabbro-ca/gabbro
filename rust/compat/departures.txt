@@ -29,6 +29,7 @@ scale -i a out=o b runs, writes the bytes of the plain call, and says in one lin
 # the setup page quotes C scale's note for a positional no input reads,
 # which the port refuses instead
 docs/guide/setup-details.md gives the call of a positional no input reads and the line scale prints for it
+spike out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
 
 # the type refusals are checked against C's wording, which names fewer
 # types than the port's tools take
@@ -55,6 +56,12 @@ agc (float or double data only): a complex file is refused with the truth, never
 # (--count where C's says count=)
 stack refuses count=live with op=argmax, in one line
 dip refuses p0=1e39, past the whole trace
+disfil refuses a second file in one line, printing and writing nothing
+disfil refuses a second file that is not there in one line, printing and writing nothing
+disfil refuses a file beside -i in one line, printing and writing nothing
+attr refuses a second file in one line, printing and writing nothing
+attr refuses a second file that is not there in one line, printing and writing nothing
+attr refuses a file beside -i in one line, printing and writing nothing
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
