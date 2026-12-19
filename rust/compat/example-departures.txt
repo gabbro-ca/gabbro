@@ -9,8 +9,10 @@
 # Provenance: original work.
 
 # a refusal names the option the way the rust command line spells it
-# (--rows, --inv, flo, --clip) where C's says rows=, inv=y, flo= and clip=
+# (--rows, --inv, flo, --clip, --len=1=5) where C's says rows=, inv=y, flo=,
+# clip= and len1=5
 window: A name no key holds is refused
 fft1: The inverse wants a spectrum, and says so
 bandpass: A filter with no corner is refused
 clip: The two grammars do not mix
+taper: A taper longer than the axis is refused

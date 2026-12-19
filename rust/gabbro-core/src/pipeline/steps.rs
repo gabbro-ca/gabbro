@@ -18,6 +18,7 @@ use crate::kernels::clip::Clip;
 use crate::kernels::dix::{self, Dix};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
+use crate::kernels::taper::{Shape, Taper};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
@@ -456,6 +457,75 @@ impl RealOp for DixBlock<'_> {
 impl TraceRun for DixRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         b.apply_real("dix", &DixBlock(&self.0, first))
+    }
+}
+
+// ---- taper --------------------------------------------------------------------
+
+struct TaperSpec {
+    shape: Shape,
+    lens: Vec<Option<i64>>,
+    beg: bool,
+    end: bool,
+}
+
+/// `gb taper`: `lens[k]` samples at the ends of axis k+1 (None where not
+/// asked) tapered with `shape`, at the near end with `beg` and the far
+/// end with `end`. Each sample's weights depend on its own indices, so
+/// the traces stream through whatever axes are tapered.
+pub fn taper(shape: Shape, lens: Vec<Option<i64>>, beg: bool, end: bool) -> Result<Step> {
+    if !beg && !end {
+        bail!("--no-beg --no-end tapers nothing");
+    }
+    Ok(Box::new(TaperSpec { shape, lens, beg, end }))
+}
+
+impl StepSpec for TaperSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("taper", dtype)?;
+        let counts = m.counts();
+        let nd = counts.len();
+        if let Some(k) = self.lens.iter().skip(nd).position(Option::is_some) {
+            bail!("axis {} outside the input's {nd}", nd + k + 1);
+        }
+        let mut lens = vec![0usize; nd];
+        for (k, (&len, &n)) in self.lens.iter().zip(&counts).enumerate() {
+            let Some(len) = len else { continue };
+            let ax = k + 1;
+            if len < 0 {
+                bail!("--len={ax}={len} must not be negative");
+            }
+            if len as u64 > n as u64 {
+                bail!("--len={ax}={len} reaches past the axis, which holds {n} samples");
+            }
+            lens[k] = len as usize;
+        }
+        if lens.iter().all(|&l| l == 0) {
+            bail!("no --len names an axis to taper");
+        }
+        if counts.iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to taper");
+        }
+        let run = TaperRun(Taper::new(self.shape, &counts, &lens, self.beg, self.end));
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+struct TaperRun(Taper);
+
+/// The taper over one block, whose first trace is `first` among all of them.
+struct TaperBlock<'a>(&'a Taper, usize);
+
+impl RealOp for TaperBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, self.1);
+        Ok(())
+    }
+}
+
+impl TraceRun for TaperRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("taper", &TaperBlock(&self.0, first))
     }
 }
 

@@ -11,4 +11,5 @@ pub mod clip;
 pub mod dix;
 pub mod fft1;
 pub mod smooth;
+pub mod taper;
 pub mod transp;

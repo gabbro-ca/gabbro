@@ -16,6 +16,7 @@ pub mod clip;
 pub mod dix;
 pub mod fft1;
 pub mod smooth;
+pub mod taper;
 pub mod transp;
 pub mod window;
 
@@ -88,6 +89,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<dix::Args>(),
     tool::<fft1::Args>(),
     tool::<smooth::Args>(),
+    tool::<taper::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),
 ];
