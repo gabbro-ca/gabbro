@@ -793,6 +793,22 @@ def main():
               and 'byte-order constant' not in err,
               f'the promoted file: rev {h.revision}, constant '
               f'{h.reel["endian"]}, stderr {err.strip()!r}')
+        ## a count that wrapped (70000 kept as its low 16 bits, 4464)
+        ## under rev 2's extended count reads, with one line that says so
+        wrap = bytearray(body)
+        wrap[3220:3222] = struct.pack('>H', 70000 % 65536)
+        wrap[3268:3272] = struct.pack('>I', 70000)
+        wrap[3500], wrap[3501] = 2, 0
+        for t in range(2):
+            o = 3600 + t * (240 + 4 * 70000)
+            wrap[o + 114:o + 116] = struct.pack('>H', 70000 % 65536)
+        (tmp / 'wrapped.sgy').write_bytes(bytes(wrap))
+        err = ok('a wrapped count under rev 2', 'from=segy', 'to=rsf', str(tmp / 'wrapped.sgy'),
+                 str(tmp / 'wrap.rsf'), 'hdr=none', 'pack=y')
+        g = rsf.open(tmp / 'wrap.rsf')
+        check(g.rsf_shape == (70000, 2) and float(np.asarray(g)[1, 69999]) == 1069999.0
+              and 'the trace headers state 4464 samples a trace, the low 16 bits of the 70000 it holds' in err,
+              f'the wrapped file: {g.rsf_shape}, stderr {err.strip()!r}')
         refuses('ns= with from=su', 'read with from=segy only',
                 'from=su', 'to=rsf', str(clip), str(tmp / 'su.rsf'),
                 'hdr=none', 'ns=70000')

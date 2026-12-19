@@ -274,6 +274,13 @@ def _segy_to_store(src, dst, opt, kind):
                   f'joined as one channel by their start times, and hdr= '
                   f'keeps each trace\'s', file=sys.stderr)
         data = flat.reshape(1, -1)
+    if f.wrapped:
+        print(f'{PROG}: {src}: {f.wrapped[0]} {f.wrapped[1]} '
+              f'samples a trace, the low 16 bits of the {f.ns} it '
+              f'holds: its writer wrapped the longer count where one '
+              f'of rev 0 or rev 1 clips it at 65535; read as {f.ns} '
+              f'samples ("Sample counts above 65535" in the SEG-Y '
+              f'header convention)', file=sys.stderr)
     if f.ibm_irregular:
         print(f'{PROG}: {src}: {f.ibm_irregular} IBM words the '
               f'standard forbids (dirty zeros or unnormalized '
