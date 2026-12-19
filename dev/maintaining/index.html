@@ -2046,7 +2046,7 @@
 
 
 <h1 id="maintaining">Maintaining<a class="headerlink" href="#maintaining" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 00:48 MST</p>
+<p>Updated 2026-12-15 21:52 MST</p>
 <p>The maintainer's routine, written down so it can be followed before it
 is habit. <code>GOVERNANCE.md</code> says who maintains and how decisions are
 made; this page says what the maintainer does, and when. Two
@@ -2136,8 +2136,12 @@ moved by hand: change the version there, let ci run, and merge.</p>
 <p><code>.github/workflows/release.yml</code> does the mechanics; the steps around
 it are:</p>
 <ol>
-<li>Bump the version in <code>src/libgb/include/gb/version.h</code>. The version
-   check names any copy left behind.</li>
+<li>Write the release's number into the tree,
+   <code>python3 scripts/set_version.py X.Y.Z</code> (main carries X.Y.Z.dev0
+   until then, <code>docs/versioning.md</code> sect. 1), then
+   <code>python3 scripts/codegen.py</code>, and set <code>date-released</code> in
+   <code>CITATION.cff</code> to the day. The version check names any copy left
+   behind.</li>
 <li>Write the tag's entry under HISTORY.md's Releases section, from the
    merged pull requests' Changelog bullets: Added, Changed,
    Deprecated, Removed, Fixed, Security, each with its pull request
@@ -2152,9 +2156,17 @@ it are:</p>
 </li>
 <li>Check that PyPI shows the version, the GitHub release carries the
    wheel, the sdist, the bill of materials and the sums, and Zenodo
-   has minted the DOI.</li>
+   has minted the DOI. Then set <code>version</code> in <code>_variables.yml</code> of
+   <code>gabbro-ca/gabbro.ca</code> to it: the front page's version line and its
+   clone lines read it.</li>
 <li>Merge conda-forge's bot pull request on the feedstock.</li>
+<li>Move main on, in a pull request of its own:
+   <code>python3 scripts/set_version.py X.Y+1.0.dev0</code>, then
+   <code>python3 scripts/codegen.py</code>. Until it is merged a build of main
+   prints the release's number.</li>
 </ol>
+<p>PyPI and the stable manual change only at a tag, so a release as soon
+as a fix matters to users is what brings it to them.</p>
 <p>A published tag is never moved or deleted: PyPI never takes a file
 name twice, so a bad release is followed by a new patch number.</p>
 <h2 id="what-a-red-check-means">What a red check means<a class="headerlink" href="#what-a-red-check-means" title="Permanent link">&para;</a></h2>
@@ -2367,7 +2379,7 @@ the organization's <strong>Settings, Actions, Runners</strong>.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -2152,10 +2152,10 @@ the sidecar is lost:</p>
 <div class="language-sh highlight"><pre><span></span><code>head<span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>filtered.rsf
 </code></pre></div>
 <!-- output -->
-<div class="language-text highlight"><pre><span></span><code># math 0.1.0 d1:0.004 d2:0.025 label2:Offset n1:500 n2:48 result:(1-2*(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)*exp(-(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2) unit2:km
-# noise 0.1.0 seed:1 var:0.04 &lt; -
-# window 0.1.0 n1:250 &lt; gather.rsf
-# bandpass 0.1.0 fhi:30 flo:5 &lt; -
+<div class="language-text highlight"><pre><span></span><code># math 0.2.0.dev0 d1:0.004 d2:0.025 label2:Offset n1:500 n2:48 result:(1-2*(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)*exp(-(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2) unit2:km
+# noise 0.2.0.dev0 seed:1 var:0.04 &lt; -
+# window 0.2.0.dev0 n1:250 &lt; gather.rsf
+# bandpass 0.2.0.dev0 fhi:30 flo:5 &lt; -
 </code></pre></div>
 <!-- expect: # noise -->
 <!-- expect: seed:1 var:0.04 < - -->
@@ -2293,7 +2293,7 @@ missing output rather than saying the task never ran. <code>gb clean
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

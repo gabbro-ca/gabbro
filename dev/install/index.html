@@ -397,6 +397,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#between-releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Between releases
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#conda-forge" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1971,6 +1982,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#between-releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Between releases
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#conda-forge" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2044,14 +2066,14 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-13 23:34 MST</p>
+<p>Updated 2026-12-15 21:52 MST</p>
 <p><code>pip install gabbro</code> alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, <code>gb</code> and a
 <code>gb&lt;name&gt;</code> link for each, build from a source checkout with <code>make</code>
 and install with <code>make install</code>, and a flow, which runs them, finds
 them on <code>PATH</code>. The two are installed apart, so take both from one
-release: a flow says so on stderr when the tools' version is not the
-package's.</p>
+release, or both from one checkout: a flow says so on stderr when the
+tools' version is not the package's.</p>
 <h2 id="what-it-needs">What it needs<a class="headerlink" href="#what-it-needs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2084,12 +2106,16 @@ package's.</p>
 </tbody>
 </table>
 <h2 id="build">Build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/gabbro-ca/gabbro.git
+<div class="language-sh highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>--branch<span class="w"> </span>v0.1.0<span class="w"> </span>https://github.com/gabbro-ca/gabbro.git
 <span class="nb">cd</span><span class="w"> </span>gabbro
 make<span class="w">                              </span><span class="c1"># everything is built in build-make/</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build-make:</span><span class="nv">$PATH</span><span class="s2">"</span>
 gb<span class="w"> </span>list<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w">                    </span><span class="c1"># the tools, one per line</span>
 </code></pre></div>
+<p><code>--branch</code> checks out the latest release, the version
+<code>pip install gabbro</code> gives. git calls the checkout a "detached
+HEAD", since a tag is not a branch; nothing is wrong. <a href="#between-releases">Between releases</a>
+builds the newest changes instead.</p>
 <p>The blocks of these pages carry a comment after many commands. The
 website's copy button leaves the comments out; a line pasted with its
 comment into zsh, the default shell of a Mac, fails unless <code>setopt
@@ -2183,6 +2209,27 @@ python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </s
 </code></pre></div>
 <p>The wheel is pure Python, one file for every platform. It carries no
 command-line tools; build those from source as above.</p>
+<h2 id="between-releases">Between releases<a class="headerlink" href="#between-releases" title="Permanent link">&para;</a></h2>
+<p>The main branch moves ahead of the latest release, and a build of it
+says so: its version is the next release's with <code>.dev0</code> on the end,
+the form pip orders before that release, so <code>gb --version</code> never
+prints a release's number for a build that is not one. From a clone
+of the release:</p>
+<div class="language-sh highlight"><pre><span></span><code>git<span class="w"> </span>checkout<span class="w"> </span>main<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>pull<span class="w">     </span><span class="c1"># the newest changes</span>
+make
+gb<span class="w"> </span>--version<span class="w">                      </span><span class="c1"># the next release's number, with .dev0</span>
+</code></pre></div>
+<p>and the Python package from the same checkout, with the
+<code>pip install -e</code> of <a href="#the-python-package">The Python package</a>, so the
+tools and the package are one build. A package from PyPI beside tools
+of main is what the flow's warning names. A dev version carries none
+of the promises of <a href="../versioning/">Versioning</a>: every commit since
+the release is in <code>HISTORY.md</code>, and a result made with one cites the
+commit it was built from (Tutorial 5, What makes the result
+citable). <code>git checkout</code> with a release tag goes back.</p>
+<p><em>Changed 2026-12-15 21:52 MST (the maintainer, 2026-12-15): the clone is of the
+latest release, and main carries a dev version; until now the clone
+was of main, which printed the last release's number.</em></p>
 <h2 id="conda-forge">conda-forge<a class="headerlink" href="#conda-forge" title="Permanent link">&para;</a></h2>
 <p>The package goes to conda-forge after its first PyPI release. Until
 the feedstock is live, use <code>pip</code> inside a conda environment.</p>
@@ -2251,7 +2298,7 @@ install, which does not help: the build above is what is missing.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

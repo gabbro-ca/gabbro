@@ -2158,7 +2158,7 @@
 
 
 <h1 id="versioning">Versioning<a class="headerlink" href="#versioning" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-07 01:10 MST</p>
+<p>Updated 2026-12-15 21:52 MST</p>
 <p>What a gabbro release promises, and what each part of its version
 number says about the release before it. gabbro follows Semantic
 Versioning 2.0.0 (<a href="https://semver.org">https://semver.org</a>): a version is
@@ -2179,8 +2179,24 @@ header <code>&lt;gb/version.h&gt;</code> (<code>src/libgb/include/gb/version.h</
 C program compares at compile time; <code>CMakeLists.txt</code> and
 <code>python/gabbro/__init__.py</code> carry copies, and
 <code>scripts/check_version.py</code> fails ci when a copy or one of the three
-numbers drifts. <code>gb --version</code> and <code>gabbro.__version__</code> print it. The
-cmake build makes a shared <code>libgb</code> beside the static one, and its
+numbers drifts. <code>gb --version</code> and <code>gabbro.__version__</code> print it.</p>
+<p>Between releases the main branch carries the next release's number
+with <code>.dev0</code> on the end: 0.2.0.dev0 once 0.1.0 is tagged, with
+<code>GB_VERSION_MINOR</code> 2 and cmake's copy 0.2.0, since cmake takes
+numbers only. pip orders 0.2.0.dev0 before 0.2.0, a build of main
+never prints a release's number, and the flow's warning tells a tool
+of main from a package of a release. Every build of main prints the
+same dev number, so a result made with one cites the commit, and the
+sidecars' build digests tell two builds apart. A dev version carries
+none of this page's promises; they begin at the release.
+<code>CITATION.cff</code> and the clone lines of <code>docs/install.md</code> and
+<code>docs/index.md</code> name the latest release meanwhile, the one a reader
+can get and cite, and <code>scripts/check_version.py</code> holds them to it.
+<code>scripts/set_version.py</code> writes every copy: the release's number
+before its tag, the next dev number after it (<code>docs/maintaining.md</code>,
+Each release). <em>Ruled by the maintainer on 2026-12-15, after main
+had printed 0.1.0 for 338 commits past the tag.</em></p>
+<p>The cmake build makes a shared <code>libgb</code> beside the static one, and its
 soname carries the major, as <code>src/libgb/CMakeLists.txt</code> sets it;
 <code>cmake --install</code> places it, <code>make install</code> does not.</p>
 <p>The formats keep numbers of their own: the tool schema
@@ -2474,7 +2490,7 @@ should know which:</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

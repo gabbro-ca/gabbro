@@ -2027,7 +2027,7 @@ small one and print its header:</p>
 sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'1,/^in=/p'</span><span class="w"> </span>spikes.rsf
 </code></pre></div>
 <!-- expect -->
-<div class="language-text highlight"><pre><span></span><code># spike 0.1.0 n1:4 n2:2 k1:2 mag:3
+<div class="language-text highlight"><pre><span></span><code># spike 0.2.0.dev0 n1:4 n2:2 k1:2 mag:3
 n1=4
 d1=0.004
 o1=0
@@ -2248,10 +2248,10 @@ python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</spa
 <span class="s2">print(rsf.open('hist.rsf').history)"</span>
 </code></pre></div>
 <!-- output -->
-<div class="language-text highlight"><pre><span></span><code># spike 0.1.0 n1:6
-# window 0.1.0 n1:4 &lt; -
-# scale 0.1.0 dscale:2 &lt; -
-['# spike 0.1.0 n1:6', '# window 0.1.0 n1:4 &lt; -', '# scale 0.1.0 dscale:2 &lt; -']
+<div class="language-text highlight"><pre><span></span><code># spike 0.2.0.dev0 n1:6
+# window 0.2.0.dev0 n1:4 &lt; -
+# scale 0.2.0.dev0 dscale:2 &lt; -
+['# spike 0.2.0.dev0 n1:6', '# window 0.2.0.dev0 n1:4 &lt; -', '# scale 0.2.0.dev0 dscale:2 &lt; -']
 </code></pre></div>
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->
@@ -2334,7 +2334,7 @@ written, and a warning names it when its value is not the axis's.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

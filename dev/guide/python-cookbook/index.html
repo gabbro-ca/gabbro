@@ -2067,8 +2067,8 @@ one key of our own in the header, <code>shot=7</code>.</p>
 <!-- expect -->
 <div class="language-text highlight"><pre><span></span><code>&lt;RsfFile gather.rsf shape=(8, 100) native_float&gt;
 n1 '100' shot '7'
-# spike 0.1.0 n1:100 n2:8 d2:0.05 k1:51 label2:Offset unit2:km
-# put 0.1.0 shot:7 &lt; -
+# spike 0.2.0.dev0 n1:100 n2:8 d2:0.05 k1:51 label2:Offset unit2:km
+# put 0.2.0.dev0 shot:7 &lt; -
 Axis(n=100, d=0.004, o=0.0, label='Time', unit='s')
 Axis(n=8, d=0.05, o=0.0, label='Offset', unit='km')
 shape (8, 100) float32
@@ -2259,8 +2259,8 @@ gbattr<span class="w"> </span>gained.rsf<span class="w"> </span><span class="p">
 <div class="language-text highlight"><pre><span></span><code>local pool: 1 cpus (--jobs)
 tgain: ['raw.rsf'] -&gt; gained.rsf {'power': 2}
 3 task(s) ran, 0 up to date
-# spike 0.1.0 d2:0.05 k1:26,51 n1:100 n2:8 nsp:2
-# smooth 0.1.0 rect1:5 &lt; -
+# spike 0.2.0.dev0 d2:0.05 k1:26,51 n1:100 n2:8 nsp:2
+# smooth 0.2.0.dev0 rect1:5 &lt; -
 # tgain power:2
       max = 0.008 at 51 1
 </code></pre></div>
@@ -2633,7 +2633,7 @@ task's <code>inputs</code>, the same edit gave
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

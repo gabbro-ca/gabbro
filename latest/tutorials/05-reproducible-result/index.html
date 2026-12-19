@@ -2124,7 +2124,7 @@
 
 
 <h1 id="tutorial-5-make-a-result-reproducible">Tutorial 5: make a result reproducible<a class="headerlink" href="#tutorial-5-make-a-result-reproducible" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-14 15:29 MST</p>
+<p>Updated 2026-12-15 21:52 MST</p>
 <p>In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
 <code>gb repro</code> reruns the flow apart from the original and compares every
@@ -2231,7 +2231,7 @@ beside <code>filtered.rsf</code>:</p>
           <span class="s1">'params'</span><span class="p">):</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">k</span><span class="si">:</span><span class="s1">15s</span><span class="si">}{</span><span class="n">prov</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">prov</span><span class="p">[</span><span class="s1">'stages'</span><span class="p">]:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'stages'</span><span class="si">:</span><span class="s2">15s</span><span class="si">}{</span><span class="n">s</span><span class="p">[</span><span class="s1">'tool_id'</span><span class="p">]</span><span class="si">:</span><span class="s2">16s</span><span class="si">}{</span><span class="n">s</span><span class="p">[</span><span class="s1">'tool_hash'</span><span class="p">]</span><span class="si">}</span><span class="s2">  "</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'stages'</span><span class="si">:</span><span class="s2">15s</span><span class="si">}{</span><span class="n">s</span><span class="p">[</span><span class="s1">'tool_id'</span><span class="p">]</span><span class="si">:</span><span class="s2">21s</span><span class="si">}{</span><span class="n">s</span><span class="p">[</span><span class="s1">'tool_hash'</span><span class="p">]</span><span class="si">}</span><span class="s2">  "</span>
           <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s1">'params'</span><span class="p">])</span><span class="si">}</span><span class="s2"> params"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">15s</span><span class="si">}{</span><span class="n">prov</span><span class="p">[</span><span class="s1">'stages'</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="s1">'params'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'inputs'</span><span class="p">,</span> <span class="s1">'output_hash'</span><span class="p">,</span> <span class="s1">'env'</span><span class="p">,</span> <span class="s1">'engine_version'</span><span class="p">,</span> <span class="s1">'key'</span><span class="p">,</span>
@@ -2246,8 +2246,8 @@ tool           window|bandpass
 tool_id        window|bandpass
 tool_hash      None
 params         {}
-stages         window@0.1.0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
-stages         bandpass@0.1.0  build-2b398d93888e6d6666a067706efc5a22  5 params
+stages         window@0.2.0.dev0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
+stages         bandpass@0.2.0.dev0  build-2b398d93888e6d6666a067706efc5a22  5 params
                {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'}
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
@@ -2520,19 +2520,20 @@ That takes three things:</p>
   parameter with its defaults, and every input and output by digest.</li>
 <li><strong>The exact core version</strong> that built the tools. The sidecars hold
   the build's digest, which proves a mismatch but cannot say which
-  source to build. Between releases <code>gb --version</code> prints the last
-  release's number for every build, so the version to cite is the
-  commit the tools were built from, by its tag where it has one:</li>
+  source to build. Between releases <code>gb --version</code> prints the next
+  release's number with <code>.dev0</code> on the end, the same for every build
+  of main, so the version to cite is the commit the tools were built
+  from, by its tag where it has one:</li>
 </ul>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>--version
 git<span class="w"> </span>-C<span class="w"> </span><span class="s2">"</span><span class="nv">$CHECKOUT</span><span class="s2">"</span><span class="w"> </span>describe<span class="w"> </span>--tags<span class="w"> </span>--always
 </code></pre></div>
 <!-- output -->
-<div class="language-text highlight"><pre><span></span><code>gb 0.1.0
+<div class="language-text highlight"><pre><span></span><code>gb 0.2.0.dev0
 pin-2026-09-26-8-gfb901a2
 </code></pre></div>
-<!-- expect: gb 0.1.0 -->
+<!-- expect: gb 0.2.0.dev0 -->
 
 <p>Tools built from a tree with uncommitted changes have no commit to
 cite, and <code>git describe --dirty</code> says so by adding <code>-dirty</code>.</p>
@@ -2595,7 +2596,7 @@ agree, with a note on each tool task that its <code>tool_hash</code> moved
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

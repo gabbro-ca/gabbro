@@ -2238,11 +2238,14 @@
 <span class="cm"> * Makefile reads the string here, and scripts/check_version.py holds</span>
 <span class="cm"> * the three numbers to it and the cmake and python copies to both. a</span>
 <span class="cm"> * program built against libgb compares these at compile time; within</span>
-<span class="cm"> * a major, a later minor or patch is a drop-in replacement. */</span>
+<span class="cm"> * a major, a later minor or patch is a drop-in replacement. between</span>
+<span class="cm"> * releases the string is the next release's with .dev0 on the end</span>
+<span class="cm"> * (docs/versioning.md sect. 1), and the three numbers are the next</span>
+<span class="cm"> * release's; scripts/set_version.py writes every copy. */</span>
 <span class="cp">#define GB_VERSION_MAJOR 0</span>
-<span class="cp">#define GB_VERSION_MINOR 1</span>
+<span class="cp">#define GB_VERSION_MINOR 2</span>
 <span class="cp">#define GB_VERSION_PATCH 0</span>
-<span class="cp">#define GB_VERSION       "0.1.0"</span>
+<span class="cp">#define GB_VERSION       "0.2.0.dev0"</span>
 
 <span class="cp">#endif</span>
 </code></pre></div>
@@ -2259,7 +2262,7 @@
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9916350c81a1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
