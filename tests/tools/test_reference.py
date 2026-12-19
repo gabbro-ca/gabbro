@@ -2259,7 +2259,7 @@ def test_same_file_case(build, work):
     skipped out loud.
     '''
     build = Path(build).resolve()        # the calls run in d
-    d     = work / 'sf_case'
+    d     = work / 'case_dir'
     d.mkdir()
     env   = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
     penv  = dict(env, PYTHONPATH=str(HERE.parent.parent / 'python'))
@@ -2277,7 +2277,7 @@ def test_same_file_case(build, work):
 
     v = ns_field(13)
     ns_write(d / 'sf.rsf', v, ns_axes(v.shape))
-    os.link(d / 'sf.rsf', d / 'sf_hard.rsf')
+    os.link(d / 'sf.rsf', d / 'hard.rsf')
     (d / 'new').mkdir()
     keep   = (d / 'sf.rsf').read_bytes()
     before = files()
@@ -2296,8 +2296,8 @@ def test_same_file_case(build, work):
     ## everywhere: a hard link is the file, and one name not there yet
     ## is one file however its directory is spelled
     refused('detrend trendout= a hard link to the input',
-            call([build / 'gbdetrend', 'sf.rsf', 'h_out.rsf', 'trendout=sf_hard.rsf']),
-            'detrend: trendout' + side.format('sf_hard.rsf'))
+            call([build / 'gbdetrend', 'sf.rsf', 'h_out.rsf', 'trendout=hard.rsf']),
+            'detrend: trendout' + side.format('hard.rsf'))
     refused('detrend ./o1.rsf trendout=o1.rsf, a file not there yet',
             call([build / 'gbdetrend', 'sf.rsf', './o1.rsf', 'trendout=o1.rsf']),
             'detrend: trendout' + side.format('o1.rsf'))
@@ -2305,7 +2305,7 @@ def test_same_file_case(build, work):
             py('-m', 'gabbro.passive.pickdisp', 'sf.rsf', './o1.rsf', 'qout=new/../o1.rsf'),
             'pickdisp: qout' + side.format('new/../o1.rsf'))
     p = py('-c', 'from gabbro import cliargs as c\n'
-           'print(c._same_file("sf.rsf", "sf_hard.rsf"), c._same_file("./o1.rsf", "o1.rsf"),'
+           'print(c._same_file("sf.rsf", "hard.rsf"), c._same_file("./o1.rsf", "o1.rsf"),'
            ' c._same_file("new/../o1.rsf", "o1.rsf"), c._same_file("o1.rsf", "o2.rsf"),'
            ' c._same_file("sf.rsf", "o1.rsf"), c._same_file("new/o1.rsf", "o1.rsf"))')
     check("python's rule: a hard link and one name not there yet are one file, and [control] two names, a "
@@ -2322,7 +2322,7 @@ def test_same_file_case(build, work):
     if not folds:
         skip('same-file rule by case', f'{d} tells case apart, so c.rsf and C.rsf are two files here; the '
              'refusals are checked where a directory does not (macOS)')
-        p = call([build / 'gbdetrend', 'sf.rsf', 'c.rsf', 'trendout=C.rsf'])
+        p = call([build / 'gbdetrend', 'sf.rsf', 'c.rsf', 'trendout=C.rsf', 'knot=2'])
         check('[control] where case is told apart, detrend c.rsf trendout=C.rsf writes two files',
               p.returncode == 0 and (d / 'c.rsf').exists() and (d / 'C.rsf').exists()
               and not os.path.samefile(d / 'c.rsf', d / 'C.rsf') and (d / 'sf.rsf').read_bytes() == keep,
