@@ -17,6 +17,7 @@ use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
+use crate::kernels::threshold::Threshold;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
@@ -408,6 +409,42 @@ impl RealOp for ClipRun {
 impl TraceRun for ClipRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("clip", self)
+    }
+}
+
+// ---- threshold ----------------------------------------------------------------
+
+struct ThresholdSpec(Threshold);
+
+/// `gb threshold`: the samples with |x| below a value zeroed, the rest
+/// kept (hard) or shrunk toward zero by it (soft).
+pub fn threshold(t: Threshold) -> Result<Step> {
+    t.validate()?;
+    Ok(Box::new(ThresholdSpec(t)))
+}
+
+impl StepSpec for ThresholdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("threshold", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to threshold");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ThresholdRun(self.0))) })
+    }
+}
+
+struct ThresholdRun(Threshold);
+
+impl RealOp for ThresholdRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v);
+        Ok(())
+    }
+}
+
+impl TraceRun for ThresholdRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("threshold", self)
     }
 }
 

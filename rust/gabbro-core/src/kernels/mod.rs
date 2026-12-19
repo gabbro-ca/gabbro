@@ -10,4 +10,5 @@ pub mod bandpass;
 pub mod clip;
 pub mod fft1;
 pub mod smooth;
+pub mod threshold;
 pub mod transp;
