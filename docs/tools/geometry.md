@@ -22,7 +22,7 @@ first four columns in that order. With epsg= the coordinates are in
 that EPSG coordinate reference system (4326 for longitude and
 latitude, a national grid, a UTM zone) and are projected into to=
 (default epsg= itself, which must then be projected, in metres)
-through pyproj, the optional extra gabbro[geo]; without epsg= they
+through pyproj, the package's optional extra geo; without epsg= they
 are metres in a projected frame as they stand, and nothing beyond
 numpy is needed. A geographic to= is refused, since distances are in
 metres.
@@ -67,7 +67,7 @@ with the count and the first one.
 |---|---|---|---|
 | `src=` | string, file in | `-` | the sources' CSV table, the same columns as the stations' |
 | `cols=` | string | the first four columns | the columns of name, x, y and z, comma-separated, as the header row names them |
-| `epsg=` | int | `-` | the EPSG code of the tables' coordinates; needs pyproj (gabbro[geo]); not given: metres as they stand |
+| `epsg=` | int | `-` | the EPSG code of the tables' coordinates; needs pyproj (the optional extra geo); not given: metres as they stand |
 | `to=` | int | epsg= | the projected EPSG code to measure in, metres |
 | `fit=` | enum | line | line: the least-squares line through the stations; ends: the first station to the last |
 | `dist=` | enum | 2d | the source-station distance: 2d horizontal, 3d with the elevations |
@@ -98,17 +98,17 @@ prints:
 0:             0            2            0
 ```
 
-**A geographic system to measure in is refused**
+**to= projects from the system epsg= names, so it needs epsg=**
 
 ```sh
-printf 'name,lon,lat,z\n1,25.0,45.0,10\n2,25.01,45.0,11\n' > ll.csv
-gbgeometry epsg=4326 to=4326 ll.csv ll.rsf
+printf 'name,x,y,z\n1,0,0,10\n2,10,0,11\n' > two.csv
+gbgeometry to=32635 two.csv two.rsf
 ```
 
 refuses with:
 
 ```
-geometry: EPSG:4326 (WGS 84) is geographic, in degrees; give to= a projected system in metres, a UTM zone or the national grid (the manual section "Coordinates in another reference system")
+geometry: to= projects from the system epsg= names; give epsg= too (the manual section "Coordinates in another reference system")
 ```
 
 Every tool also takes the universal options (`gbgeometry --help` lists them); `gbgeometry --describe` emits this whole reference as json, `gb doc geometry` prints it.

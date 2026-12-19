@@ -12,7 +12,7 @@
 #include "gbcli.h"
 #include "tools.h"
 
-/* the work lives in the python package (python/gabbro/geometry.py),
+/* the work lives in the python package (its module geometry),
  * which reads the tables and, with epsg=, projects through pyproj;
  * this shim validates the call against the registry and execs it. */
 int gb_tool_geometry(int argc, char **argv)

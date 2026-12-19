@@ -31,7 +31,7 @@ first four columns in that order. With epsg= the coordinates are in
 that EPSG coordinate reference system (4326 for longitude and
 latitude, a national grid, a UTM zone) and are projected into to=
 (default epsg= itself, which must then be projected, in metres)
-through pyproj, the optional extra gabbro[geo]; without epsg= they
+through pyproj, the package's optional extra geo; without epsg= they
 are metres in a projected frame as they stand, and nothing beyond
 numpy is needed. A geographic to= is refused, since distances are in
 metres.
@@ -90,11 +90,11 @@ printf 'name,x,y,z\n1,0,0,10\n2,5,2,11\n3,10,0,12\n' > st.csv
 expect  = "0:             0            2            0"
 
 [[example]]
-title   = "A geographic system to measure in is refused"
+title   = "to= projects from the system epsg= names, so it needs epsg="
 cmd     = '''
-printf 'name,lon,lat,z\n1,25.0,45.0,10\n2,25.01,45.0,11\n' > ll.csv
-{gb}geometry epsg=4326 to=4326 ll.csv ll.rsf'''
-expect  = "geometry: EPSG:4326 (WGS 84) is geographic, in degrees; give to= a projected system in metres, a UTM zone or the national grid (the manual section \"Coordinates in another reference system\")"
+printf 'name,x,y,z\n1,0,0,10\n2,10,0,11\n' > two.csv
+{gb}geometry to=32635 two.csv two.rsf'''
+expect  = "geometry: to= projects from the system epsg= names; give epsg= too (the manual section \"Coordinates in another reference system\")"
 refuses = true
 
 [[param]]
@@ -112,7 +112,7 @@ doc     = "the columns of name, x, y and z, comma-separated, as the header row n
 [[param]]
 name = "epsg"
 type = "int"
-doc  = "the EPSG code of the tables' coordinates; needs pyproj (gabbro[geo]); not given: metres as they stand"
+doc  = "the EPSG code of the tables' coordinates; needs pyproj (the optional extra geo); not given: metres as they stand"
 
 [[param]]
 name    = "to"

@@ -3085,8 +3085,8 @@ static const gb_param params_geometry[] = {
       "the columns of name, x, y and z, comma-separated, as the "
       "header row names them", NULL, NULL },
     { "epsg",    "int",    NULL,
-      "the EPSG code of the tables' coordinates; needs pyproj "
-      "(gabbro[geo]); not given: metres as they stand", NULL, NULL },
+      "the EPSG code of the tables' coordinates; needs pyproj (the "
+      "optional extra geo); not given: metres as they stand", NULL, NULL },
     { "to",      "int",    "epsg=",
       "the projected EPSG code to measure in, metres", NULL, NULL },
     { "fit",     "enum",   "line",
@@ -3129,7 +3129,7 @@ static const char desc_geometry[] =
     "that EPSG coordinate reference system (4326 for longitude and\n"
     "latitude, a national grid, a UTM zone) and are projected into to=\n"
     "(default epsg= itself, which must then be projected, in metres)\n"
-    "through pyproj, the optional extra gabbro[geo]; without epsg= they\n"
+    "through pyproj, the package's optional extra geo; without epsg= they\n"
     "are metres in a projected frame as they stand, and nothing beyond\n"
     "numpy is needed. A geographic to= is refused, since distances are in\n"
     "metres.\n"
@@ -3176,9 +3176,9 @@ static const gb_example examples_geometry[] = {
       "printf 'name,x,y,z\\n1,0,0,10\\n2,5,2,11\\n3,10,0,12\\n' > st.csv\n" GB_CLI_PREFIX "geometry fit=ends st.csv st.rsf &&\n" GB_CLI_PREFIX "window f1=4 n1=1 st.rsf | " GB_CLI_PREFIX "disfil",
       "0:             0            2            0", 0,
       NULL, NULL },
-    { "A geographic system to measure in is refused",
-      "printf 'name,lon,lat,z\\n1,25.0,45.0,10\\n2,25.01,45.0,11\\n' > ll.csv\n" GB_CLI_PREFIX "geometry epsg=4326 to=4326 ll.csv ll.rsf",
-      "geometry: EPSG:4326 (WGS 84) is geographic, in degrees; give to= a projected system in metres, a UTM zone or the national grid (the manual section \"Coordinates in another reference system\")", 1,
+    { "to= projects from the system epsg= names, so it needs epsg=",
+      "printf 'name,x,y,z\\n1,0,0,10\\n2,10,0,11\\n' > two.csv\n" GB_CLI_PREFIX "geometry to=32635 two.csv two.rsf",
+      "geometry: to= projects from the system epsg= names; give epsg= too (the manual section \"Coordinates in another reference system\")", 1,
       NULL, NULL },
 };
 
