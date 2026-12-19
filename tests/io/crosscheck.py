@@ -652,9 +652,12 @@ def an_axis_key_in_keys(work):
     said, lines = made('issue.rsf', (500,), {'d1': 0.004, 'o1': 0.5,
                                              'label1': 'time', 'n1': 7})
     pairs = [('d1=0.004', 'd1=1'), ('o1=0.5', 'o1=0'), ('n1=7', 'n1=500')]
+    ## a warning begins with the file's path, which may hold any word, so
+    ## a key it must not name is looked for past the path
     check('d1, o1 and n1 in keys=: one warning names each, the value '
           'given and the value written',
-          len(said) == 1 and '\n' not in said[0] and 'label1' not in said[0]
+          len(said) == 1 and '\n' not in said[0]
+          and 'label1' not in said[0].removeprefix(f"{here / 'issue.rsf'}: ")
           and said[0].startswith(f"{here / 'issue.rsf'}: keys= gives ")
           and all(g in said[0].split('so the header has')[0]
                   and w in said[0].split('so the header has')[-1]
@@ -675,8 +678,9 @@ def an_axis_key_in_keys(work):
           'unit1 and a d1 that say what the axis says: not a word, and '
           'written once',
           len(said) == 1 and 'label1="Depth"' in said[0]
-          and 'label1="Time"' in said[0] and 'unit1=' not in said[0]
-          and 'd1=' not in said[0]
+          and 'label1="Time"' in said[0]
+          and 'unit1=' not in said[0].removeprefix(f"{here / 'label.rsf'}: ")
+          and 'd1=' not in said[0].removeprefix(f"{here / 'label.rsf'}: ")
           and lines == ['unit2="m"', 'n1=4', 'd1=0.004', 'o1=0.5',
                         'label1="Time"', 'unit1="s"', 'n2=3', 'd2=1', 'o2=0',
                         'esize=4', 'data_format="native_float"',
