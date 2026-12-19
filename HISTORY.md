@@ -131,6 +131,13 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6eeaf19a` (2026-12-18) Merge main into pickclean: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `fb809408` (2026-12-18) pickclean: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `1a53ba03` (2026-12-18) pickclean: windows in frequency again, each bin's frequency rounded as product then sum, never one fused multiply-add
+- `e00a214a` (2026-12-18) pickclean: the slope's window, the normal-dispersion band and the running median counted in whole bins
+- `81990ac8` (2026-12-18) pickclean: the jump example's step is one a doubled jump= keeps, so the example gate sees the parameter
+- `8a8ee067` (2026-12-18) pickclean: the reference test's thresholds, other synthetic values
+- `315608ef` (2026-12-18) pickclean: a picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps (closes #537)
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)

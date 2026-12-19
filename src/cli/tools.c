@@ -4888,6 +4888,133 @@ static const char *const refs_pairasym[] = {
     "Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x (the signal-to-noise ratio).",
 };
 
+static const gb_param params_pickclean[] = {
+    { "fmin",     "float", "the first bin",
+      "the lowest frequency kept", NULL, NULL },
+    { "fmax",     "float", "the last bin",
+      "the highest frequency kept", NULL, NULL },
+    { "dx",       "float", "0",
+      "the receiver spacing; a pick above alias= times c / (2 dx) "
+      "is dropped (0: no alias limit)", NULL, NULL },
+    { "alias",    "float", "1",
+      "the alias limit's factor on c / (2 dx)", NULL, NULL },
+    { "aperture", "float", "0",
+      "the spread's length; a pick whose wavelength c / f is longer "
+      "than lfac= times it is dropped (0: no aperture limit)", NULL, NULL },
+    { "lfac",     "float", "1",
+      "the longest wavelength kept, in apertures", NULL, NULL },
+    { "fturn",    "float", NULL,
+      "above this frequency, the curve is cut from the first pick "
+      "whose slope d ln c / d ln f is above rise= (not given: no "
+      "cut)", NULL, NULL },
+    { "rise",     "float", "0.05",
+      "the slope above fturn= that starts the alias", NULL, NULL },
+    { "flat",     "float", "0",
+      "a pick whose slope d ln c / d ln f is below this in "
+      "magnitude is dropped (0: none)", NULL, NULL },
+    { "span",     "float", "8 bins",
+      "the band in frequency of the slope's line and of the running "
+      "median", NULL, NULL },
+    { "airmin",   "float", NULL,
+      "the lowest velocity of the air wave's band; given with "
+      "airmax=", NULL, NULL },
+    { "airmax",   "float", NULL,
+      "the highest velocity of the air wave's band; given with "
+      "airmin=", NULL, NULL },
+    { "airfmin",  "float", "the first bin",
+      "the lowest frequency of the air wave's band", NULL, NULL },
+    { "airfmax",  "float", "the last bin",
+      "the highest frequency of the air wave's band", NULL, NULL },
+    { "normal",   "bool",  "n",
+      "drop a pick slower than the fastest pick nlo= to nhi= above "
+      "it by more than ntol=", NULL, NULL },
+    { "ntol",     "float", "0.03",
+      "normal=y: the fraction a pick may be slower than the picks "
+      "above it", NULL, NULL },
+    { "nlo",      "float", "span=",
+      "normal=y: the start of the band above a pick, in frequency", NULL, NULL },
+    { "nhi",      "float", "3 times span=",
+      "normal=y: the end of the band above a pick, in frequency", NULL, NULL },
+    { "dev",      "float", "0",
+      "a pick farther than this fraction from the running median is "
+      "dropped (0: none)", NULL, NULL },
+    { "jump",     "float", "0",
+      "the curve is split where ln c steps by more than this, and "
+      "the longest piece kept (0: no split)", NULL, NULL },
+    { "nmin",     "int",   "1",
+      "a curve with fewer picks than this before the slope, "
+      "normal=y or dev= is emptied", NULL, NULL },
+};
+static const char desc_pickclean[] =
+    "A dispersion curve cleaned of what a ridge picker strays onto (issue\n"
+    "#537). The input is a curve as pickpanel writes it: frequency on axis\n"
+    "1, the phase velocity of each bin as its value, zero where there is\n"
+    "no pick; every index beyond axis 1 is another curve, cleaned on its\n"
+    "own. The output has the input's shape, the picks kept, zero\n"
+    "elsewhere. Every rule is off until its parameter is given, and they\n"
+    "run in this order.\n"
+    "\n"
+    "1. The band: a pick outside fmin= to fmax= is dropped.\n"
+    "\n"
+    "2. The limits, each pick judged against the curve left by the band.\n"
+    "flat= drops a pick whose slope d ln c / d ln f (a least-squares line\n"
+    "through the picks within span=/2 of it, at least 4) is below flat= in\n"
+    "magnitude: the flat run of an air wave, or a flat artifact of a short\n"
+    "spread. fturn= cuts the curve from the first pick above fturn= whose\n"
+    "slope is above rise=: the rising line of the spatial alias. dx=, the\n"
+    "receiver spacing, drops a pick above alias= times c / (2 dx), the\n"
+    "alias limit; aperture=, the spread's length, drops a pick whose\n"
+    "wavelength c / f is longer than lfac= times it. airmin= and airmax=\n"
+    "drop the picks in that band of velocity between airfmin= and airfmax=\n"
+    "(default the whole axis): the air wave, near 340 m/s.\n"
+    "\n"
+    "3. normal=y drops a pick slower by more than the fraction ntol= than\n"
+    "the fastest pick from nlo= to nhi= above it in frequency, for a site\n"
+    "whose fundamental mode is normally dispersive.\n"
+    "\n"
+    "4. dev= drops a pick that departs by more than the fraction dev= from\n"
+    "the running median of the picks: a window of span= at the median step\n"
+    "between picks, an odd count of at least 3, the ends held.\n"
+    "\n"
+    "5. jump= splits the curve where ln c steps by more than jump= between\n"
+    "neighbouring picks, and keeps the longest piece, the first of equal\n"
+    "ones: one mode cannot jump, so the rest is another branch.\n"
+    "\n"
+    "Before the slope, before normal=y and before dev=, a curve with fewer\n"
+    "than nmin= picks is emptied. A bin's frequency is o1 + k d1 in double,\n"
+    "the product and the sum each rounded, so a pick at exactly span=/2 or\n"
+    "nlo= from another is taken the same way on every machine. The rules of 2 follow from the array\n"
+    "(dx=, aperture=); the others are judgement, and the panel the curve\n"
+    "came from is the check on them. Frequency is in the units of axis 1,\n"
+    "velocity in the curve's, and dx= and aperture= in the velocity's unit\n"
+    "of length. Float or double data; the output keeps the type. One curve\n"
+    "is held at a time.\n";
+static const char *const usage_pickclean[] = {
+    "" GB_CLI_PREFIX "pickclean [fmin=... fmax=...] [dx=... alias=1] [aperture=... lfac=1] [fturn=... rise=0.05] [flat=...] [airmin=... airmax=... airfmin=... airfmax=...] [normal=y ntol=0.03 nlo=... nhi=...] [dev=...] [jump=...] [span=...] [nmin=1] curve.rsf clean.rsf",
+    "" GB_CLI_PREFIX "pickpanel method=ridge < panel.rsf | " GB_CLI_PREFIX "pickclean dx=10 aperture=290 jump=0.12 > clean.rsf",
+};
+static const gb_input inputs_pickclean[] = {
+    { "in.rsf", "one", "float or double",
+      "the curves: frequency on axis 1, phase velocity as the value, zero where there is no pick; stdin when no file is named" },
+};
+static const gb_example examples_pickclean[] = {
+    { "A curve that jumps keeps its longest piece",
+      "" GB_CLI_PREFIX "math n1=10 o1=1 d1=1 result=\"300+105*floor(x1/7)\" |\n" GB_CLI_PREFIX "pickclean jump=0.2 |\n" GB_CLI_PREFIX "disfil",
+      "5:           300            0            0            0            0", 0,
+      NULL, NULL },
+    { "Receivers 10 m apart: picks of 200 m/s above 10 Hz are aliased",
+      "" GB_CLI_PREFIX "math n1=6 o1=8 d1=1 result=\"200\" |\n" GB_CLI_PREFIX "pickclean dx=10 |\n" GB_CLI_PREFIX "disfil",
+      "0:           200          200          200            0            0", 0,
+      NULL, NULL },
+    { "The air wave's band needs both of its velocities",
+      "" GB_CLI_PREFIX "math n1=6 o1=8 d1=1 result=\"340\" |\n" GB_CLI_PREFIX "pickclean airmin=320",
+      "pickclean: the air wave's band takes both airmin= and airmax=, airmin= the lower", 1,
+      NULL, NULL },
+};
+static const char *const refs_pickclean[] = {
+    "Foti, S., Hollender, F., Garofalo, F., Albarello, D., Asten, M., Bard, P.-Y., Comina, C., Cornou, C., Cox, B., Di Giulio, G., Forbriger, T., Hayashi, K., Lunedei, E., Martin, A., Mercerat, D., Ohrnberger, M., Poggi, V., Renalier, F., Sicilia, D., and Socco, V., 2018, Guidelines for the good practice of surface wave analysis: a product of the InterPACIFIC project: Bulletin of Earthquake Engineering, 16, 2367-2420, doi:10.1007/s10518-017-0206-7.",
+};
+
 static const gb_param params_pickdisp[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
@@ -8820,6 +8947,12 @@ const gb_tool gb_tools[] = {
       inputs_pairasym, NP(inputs_pairasym),
       examples_pairasym, NP(examples_pairasym),
       refs_pairasym, NP(refs_pairasym), 0, gb_tool_pairasym, NULL },
+    { "pickclean",  "A picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps.",
+      desc_pickclean, usage_pickclean, NP(usage_pickclean),
+      params_pickclean, NP(params_pickclean),
+      inputs_pickclean, NP(inputs_pickclean),
+      examples_pickclean, NP(examples_pickclean),
+      refs_pickclean, NP(refs_pickclean), 0, gb_tool_pickclean, NULL },
     { "pickdisp",   "Two-station phase-velocity curves from a correlation volume.",
       desc_pickdisp, usage_pickdisp, NP(usage_pickdisp),
       params_pickdisp, NP(params_pickdisp),
