@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3e5ba366` (2026-12-19) flow: test_remote's host without gabbro is a new venv, since ci's floor job installs gabbro into the python the test runs (#550)
 - `85485cff` (2026-12-19) flow: the ADR of a task on another host is 0081, since 0078 to 0080 are taken by other pull requests (#550)
 - `0a95c682` (2026-12-18) flow: a task runs on another host by ssh, Resources(host=), inside the engine; the host is lineage and never the key (#550, ADR 0078)
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
