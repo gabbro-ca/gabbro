@@ -4997,8 +4997,8 @@ static const gb_input inputs_pickclean[] = {
 };
 static const gb_example examples_pickclean[] = {
     { "A curve that jumps keeps its longest piece",
-      "" GB_CLI_PREFIX "math n1=10 o1=1 d1=1 result=\"300+300*floor(x1/7)\" |\n" GB_CLI_PREFIX "pickclean jump=0.2 |\n" GB_CLI_PREFIX "disfil",
-      "0:           300          300          300          300          300", 0,
+      "" GB_CLI_PREFIX "math n1=10 o1=1 d1=1 result=\"300+105*floor(x1/7)\" |\n" GB_CLI_PREFIX "pickclean jump=0.2 |\n" GB_CLI_PREFIX "disfil",
+      "5:           300            0            0            0            0", 0,
       NULL, NULL },
     { "Receivers 10 m apart: picks of 200 m/s above 10 Hz are aliased",
       "" GB_CLI_PREFIX "math n1=6 o1=8 d1=1 result=\"200\" |\n" GB_CLI_PREFIX "pickclean dx=10 |\n" GB_CLI_PREFIX "disfil",

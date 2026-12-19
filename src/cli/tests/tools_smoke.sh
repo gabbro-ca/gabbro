@@ -3275,7 +3275,7 @@ refuses "dispersion refuses side= and offsets= together" \
 check "pickclean keeps the longer piece of a curve that jumps" \
     "   0:           300          300          300          300          300
    5:           300            0            0            0            0" \
-    "$("$GB"math n1=10 o1=1 d1=1 result='300+300*floor(x1/7)' | "$GB"pickclean jump=0.2 | "$GB"disfil)"
+    "$("$GB"math n1=10 o1=1 d1=1 result='300+105*floor(x1/7)' | "$GB"pickclean jump=0.2 | "$GB"disfil)"
 check "pickclean drops picks of 200 m/s above 10 Hz for receivers 10 m apart" \
     "   0:           200          200          200            0            0
    5:             0" \

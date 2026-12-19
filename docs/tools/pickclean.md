@@ -91,7 +91,7 @@ Every example below runs in ci with `GB_DATAPATH` set, and prints what it says i
 **A curve that jumps keeps its longest piece**
 
 ```sh
-gbmath n1=10 o1=1 d1=1 result="300+300*floor(x1/7)" |
+gbmath n1=10 o1=1 d1=1 result="300+105*floor(x1/7)" |
 gbpickclean jump=0.2 |
 gbdisfil
 ```
@@ -99,7 +99,7 @@ gbdisfil
 prints:
 
 ```
-0:           300          300          300          300          300
+5:           300            0            0            0            0
 ```
 
 **Receivers 10 m apart: picks of 200 m/s above 10 Hz are aliased**

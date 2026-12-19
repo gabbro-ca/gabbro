@@ -74,10 +74,10 @@ doc    = "the curves: frequency on axis 1, phase velocity as the value, zero whe
 [[example]]
 title   = "A curve that jumps keeps its longest piece"
 cmd     = '''
-{gb}math n1=10 o1=1 d1=1 result="300+300*floor(x1/7)" |
+{gb}math n1=10 o1=1 d1=1 result="300+105*floor(x1/7)" |
 {gb}pickclean jump=0.2 |
 {gb}disfil'''
-expect  = "0:           300          300          300          300          300"
+expect  = "5:           300            0            0            0            0"
 
 [[example]]
 title   = "Receivers 10 m apart: picks of 200 m/s above 10 Hz are aliased"
