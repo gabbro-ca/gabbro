@@ -2600,7 +2600,7 @@
 
 
 <h1 id="rsf-v1-specification-in-progress">RSF v1 (specification, in progress)<a class="headerlink" href="#rsf-v1-specification-in-progress" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-06 13:06 MST</p>
+<p>Updated 2026-12-19 08:33 MST</p>
 <p><strong>Changed 2026-12-06 00:09 MST, issue #373: a <code>d&lt;i&gt;</code> or <code>o&lt;i&gt;</code> that is
 not a number still reads as its default, and each reader now says
 so.</strong> A decimal comma (<code>d1=0,004</code>) or a unit glued on (<code>d1=4e-3s</code>)
@@ -3070,7 +3070,10 @@ tool sees a header that describes no shape it could act on.</p>
   readers read such a file as one of no samples, split with an empty
   binary or packed; the python reader gives an empty array of the
   shape and type. Added 2026-12-02 10:14 MST (issue #159): the python
-  reader raised from its map of an empty binary.</li>
+  reader raised from its map of an empty binary. Both writers write
+  such a file, a table of no rows among them (<code>pickphase none=empty</code>);
+  a negative <code>n&lt;i&gt;</code> is refused. Added 2026-12-19 08:33 MST: the python
+  writer refused an axis of zero samples, which the C writer wrote.</li>
 <li>The header is decoded as UTF-8, with latin-1 as the fallback for
   bytes that are not UTF-8; both writers emit UTF-8. <code>gbin --json</code>
   escapes a byte that is not part of a UTF-8 sequence as <code>\u00xx</code>.</li>
@@ -3326,7 +3329,7 @@ them, when they surface.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>36daa04b59e3</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>1c73144d104b</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

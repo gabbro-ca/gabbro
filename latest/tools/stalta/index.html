@@ -1906,7 +1906,7 @@ mseed_ids, the channels of axis 2 in order, go to both tables as
 record_mseed_ids, which pickphase holds the record it picks to. ratioout=
 writes the ratio itself, the input's shape and type, and is written
 in full before a refusal, so it outlives a run that finds no event.
-A record with no event is refused, in one line that says how many stations began a
+A record with no event is refused unless none=empty, in one line that says how many stations began a
 trigger within win= at most; so is a sample that is nan or inf,
 named with its trace and time. One trace is held at a time; the
 triggers are held until the end.</p>
@@ -1983,6 +1983,12 @@ triggers are held until the end.</p>
 <td>the coincidence window, in the unit of axis 1: at least the longest moveout of the first arrival across the array; a trigger that begins within it of an event's first trigger belongs to no other event</td>
 </tr>
 <tr>
+<td><code>none=</code></td>
+<td>enum</td>
+<td>refuse</td>
+<td>a record with no event: refuse, exit 1 and write no table but ratioout=; empty, write the events and trigout= with no rows (n2 = 0) and exit 0, the line on stderr saying so, so that a flow over many records goes on past a quiet one</td>
+</tr>
+<tr>
 <td><code>trigout=</code></td>
 <td>string, file out</td>
 <td><code>-</code></td>
@@ -2033,7 +2039,7 @@ gbstalta<span class="w"> </span><span class="nv">sta</span><span class="o">=</sp
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>36daa04b59e3</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>1c73144d104b</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
