@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c415e473` (2026-12-19) Merge a-mutter-times: mutter: tmute= mutes each trace at its own time from a file, and taper=cosine shapes the taper (#547)
 - `87e91fa8` (2026-12-19) Merge main into a-mutter-times: main at d29e6cf0 (#568, #556, #571, #546); HISTORY keeps both sides, the branch's entries first
 - `82e2db3b` (2026-12-18) Merge main into a-mutter-times: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `6072b1ee` (2026-12-18) mutter: the refusal example of tmute= beside a line expects its whole stderr line
