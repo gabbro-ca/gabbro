@@ -12,12 +12,13 @@ use std::sync::Mutex;
 
 use num_complex::Complex;
 
-use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
+use super::{Block, GatherOp, RealOp, Run, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
 use crate::kernels::quantile::{Notes, Quantile};
 use crate::kernels::smooth::smooth;
@@ -734,6 +735,79 @@ impl WholeRun for QuantileRun {
             Block::F64(mut v) => Block::F64(self.q.of(&mut v, &self.notes)?),
             _ => bail!("quantile was handed samples of the wrong type"),
         })
+    }
+}
+
+// ---- histogram ----------------------------------------------------------------
+
+/// The input's samples refused unless real and present, for histogram.
+fn histogram_input(m: &Meta, dtype: Dtype) -> Result<()> {
+    real_only("histogram", dtype)?;
+    if m.counts().iter().product::<usize>() == 0 {
+        bail!("the input holds nothing to count");
+    }
+    Ok(())
+}
+
+/// The counts of a real block in the bins of `r`, as int samples.
+fn histogram_counts(h: &Histogram, b: &Block, r: &Range, notes: &Notes) -> Result<Block> {
+    let counts = match b {
+        Block::F32(v) => h.count(v, r, notes),
+        Block::F64(v) => h.count(v, r, notes),
+        _ => bail!("histogram was handed samples of the wrong type"),
+    };
+    Ok(Block::decode(Dtype::I32, bytemuck::cast_slice(&counts)))
+}
+
+/// `gb histogram` on the whole of `src` (an input `m` describes, of
+/// `dtype`), read here: the bins span the data's own extremes unless
+/// --min and --max say, so the output's header (its int counts and the
+/// bin centres) is known only once every value is in. Every refusal
+/// comes before any output exists; the values dropped are said in
+/// `notes`.
+pub fn histogram_of(h: &Histogram, m: &Meta, dtype: Dtype, src: &mut dyn Source, notes: &Notes) -> Result<(Meta, Block)> {
+    histogram_input(m, dtype)?;
+    let b = Block::read(src, dtype, m.counts().iter().product())?;
+    let r = match &b {
+        Block::F32(v) => h.range_of(v)?,
+        Block::F64(v) => h.range_of(v)?,
+        _ => bail!("histogram was handed samples of the wrong type"),
+    };
+    Ok((h.meta(&r, dtype == Dtype::F64), histogram_counts(h, &b, &r, notes)?))
+}
+
+struct HistogramSpec {
+    h: Histogram,
+    notes: Notes,
+}
+
+/// `gb histogram` as a step of a chain, which has to know its output's
+/// header before the data arrives: the bins need --min and --max there.
+pub fn histogram(h: Histogram, notes: Notes) -> Step {
+    Box::new(HistogramSpec { h, notes })
+}
+
+impl StepSpec for HistogramSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        histogram_input(m, dtype)?;
+        let (Some(lo), Some(hi)) = (self.h.min, self.h.max) else {
+            bail!("in a chain the bins need --min and --max, since the data's own extremes are not known before it is read; run histogram alone for those");
+        };
+        let r = self.h.range(lo, hi)?;
+        let run = HistogramRun { h: self.h, r, notes: self.notes.clone() };
+        Ok(Started { meta: self.h.meta(&r, dtype == Dtype::F64), dtype: Dtype::I32, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct HistogramRun {
+    h: Histogram,
+    r: Range,
+    notes: Notes,
+}
+
+impl WholeRun for HistogramRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        histogram_counts(&self.h, &b, &self.r, &self.notes)
     }
 }
 

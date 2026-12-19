@@ -15,6 +15,7 @@ pub mod chain;
 pub mod clip;
 pub mod cut;
 pub mod fft1;
+pub mod histogram;
 pub mod pad;
 pub mod quantile;
 pub mod smooth;
@@ -91,6 +92,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<clip::Args>(),
     tool::<cut::Args>(),
     tool::<fft1::Args>(),
+    tool::<histogram::Args>(),
     tool::<pad::Args>(),
     tool::<quantile::Args>(),
     tool::<smooth::Args>(),

@@ -10,6 +10,7 @@ pub mod bandpass;
 pub mod clip;
 pub mod cut;
 pub mod fft1;
+pub mod histogram;
 pub mod pad;
 pub mod quantile;
 pub mod smooth;
