@@ -1469,6 +1469,97 @@
    "page": "eventmask.md"
   },
   {
+   "name": "fbpick",
+   "binary": "gbfbpick",
+   "summary": "First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces.",
+   "description": "The first break of each trace of a gather: time on axis 1 (seconds),\na trace per index of axis 2 at the offset o2 + j d2 or the one x=\ngives; every index beyond axis 2 is another gather, picked on its\nown. Traces whose |offset| is outside xmin= to xmax= are not picked\nand take no part.\n\n1. The guide: t0 + |x| / v, the first arrival's moveout, or the time\nguide= gives for each trace. Each trace's onset is the AIC split of\nits samples from the guide less pre= to the guide plus post= (Maeda,\n1985; the least k ln var(x_0..x_{k-1}) + (n - k - 1) ln\nvar(x_k..x_{n-1}) over the splits from 2 to n - 3), and its SNR the\nrms of snrwin= seconds from the onset over that of snrwin= before the\nwindow. With niter=0 these are the picks, kept where the SNR is at\nleast snrmin=.\n\n2. Otherwise the onsets with that SNR, smoothed by a running median\nof nmed= traces along each side of the source (the sign of the\noffset), are the guide, and niter= times over: each trace's window\nfrom rpre= before the guide to rpost= after it, scaled to unit rms;\nthe pilot of a trace, the mean of those windows of the nmed= traces\nabout it on its side; the pilot's AIC onset; and the trace's lag\nwithin maxlag= of the pilot by normalised cross-correlation over cpre=\nbefore to cpost= after that onset. The pick is the guide's window\nstart plus the pilot's onset plus the lag, kept where the correlation\nis at least ccmin= and the SNR (the rms after the pick over that of\nsnrwin= ending gap= before it) at least snrmin=; the kept picks,\nsmoothed by a running median of gmed= traces, are the next guide. A\nrunning median holds its ends, and a trace of no pick takes its\nside's medians interpolated by trace.\n\nThe output is a table of n1 = 3 (time, the correlation, the SNR;\nfbpick_columns) per trace, zero where no pick is kept, the axes\nbeyond 1 the input's. A weak arrival is picked better on a stack of\ngathers shifted to a common moveout than on one shot alone. Float or\ndouble data; the output keeps the type. One gather is held at a\ntime.\n",
+   "params": [
+    {
+     "name": "v",
+     "type": "float"
+    },
+    {
+     "name": "t0",
+     "type": "float"
+    },
+    {
+     "name": "x",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "guide",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "xmin",
+     "type": "float"
+    },
+    {
+     "name": "xmax",
+     "type": "float"
+    },
+    {
+     "name": "pre",
+     "type": "float"
+    },
+    {
+     "name": "post",
+     "type": "float"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "nmed",
+     "type": "int"
+    },
+    {
+     "name": "gmed",
+     "type": "int"
+    },
+    {
+     "name": "rpre",
+     "type": "float"
+    },
+    {
+     "name": "rpost",
+     "type": "float"
+    },
+    {
+     "name": "cpre",
+     "type": "float"
+    },
+    {
+     "name": "cpost",
+     "type": "float"
+    },
+    {
+     "name": "maxlag",
+     "type": "float"
+    },
+    {
+     "name": "ccmin",
+     "type": "float"
+    },
+    {
+     "name": "snrmin",
+     "type": "float"
+    },
+    {
+     "name": "snrwin",
+     "type": "float"
+    },
+    {
+     "name": "gap",
+     "type": "float"
+    }
+   ],
+   "page": "fbpick.md"
+  },
+  {
    "name": "fft1",
    "binary": "gbfft1",
    "summary": "Fourier transform along axis 1: real in, complex half spectrum out, and back.",

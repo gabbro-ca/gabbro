@@ -35,6 +35,7 @@
 | [gbelevslice](elevslice.md) | A column model hung from its surface, read at elevations. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbeventmask](eventmask.md) | Zero the loudest fraction of each window, judged by the stacked envelope. |
+| [gbfbpick](fbpick.md) | First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |

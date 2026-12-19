@@ -131,6 +131,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `20795727` (2026-12-19) Merge main into fbpick: main at 687847c6 (#546, #547, #548, #549, #556, #568, #571); HISTORY keeps both sides, the branch's entries first
+- `3564feb3` (2026-12-18) Merge main into fbpick: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `1c0b3d89` (2026-12-18) fbpick: a guide between picks interpolated as np.interp rounds it, slope (x - x0) + y0 in one fused multiply-add
+- `67c371b6` (2026-12-18) fbpick: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `017a616c` (2026-12-18) fbpick: first breaks of a gather, AIC onsets about a guide refined against a pilot of neighbouring traces (part of #520 and #403)
 - `26e7ff74` (2026-12-19) Merge a-cat-many: cat: any number of inputs, where 64 was the most (#549)
 - `24af2193` (2026-12-19) Merge main into a-cat-many: main at af06ac3e (#568, #556, #571, #546, #547, #548); HISTORY keeps both sides, the branch's entries first
 - `117b50aa` (2026-12-18) Merge main into a-cat-many: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first
