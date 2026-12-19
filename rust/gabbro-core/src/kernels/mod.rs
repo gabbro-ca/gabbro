@@ -10,5 +10,6 @@ pub mod bandpass;
 pub mod clip;
 pub mod cut;
 pub mod fft1;
+pub mod pad;
 pub mod smooth;
 pub mod transp;

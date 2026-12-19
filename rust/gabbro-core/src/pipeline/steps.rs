@@ -17,6 +17,7 @@ use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::pad::{AxisPad, Pad};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
@@ -448,6 +449,70 @@ impl RealOp for CutBlock<'_> {
 impl TraceRun for CutRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         b.apply_real("cut", &CutBlock { cut: &self.0, first })
+    }
+}
+
+// ---- pad ----------------------------------------------------------------------
+
+struct PadSpec(Vec<AxisPad>);
+
+/// `gb pad`: zeros before and after any axis (`asked`, axis 1 first), on
+/// samples of any type.
+pub fn pad(asked: Vec<AxisPad>) -> Step {
+    Box::new(PadSpec(asked))
+}
+
+impl StepSpec for PadSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let pad = Pad::new(m, &self.0)?;
+        let meta = pad.meta(m);
+        // an input of no samples has no traces to stream, or traces of no
+        // samples that a block cannot count, so its zeros come at once
+        let run = if m.counts().iter().product::<usize>() == 0 {
+            Run::Whole(Box::new(PadRun(pad)))
+        } else {
+            Run::Trace(Box::new(PadRun(pad)))
+        };
+        Ok(Started { meta, dtype, run })
+    }
+}
+
+/// `n` zero samples of `b`'s type.
+fn zeros_of(b: &Block, n: usize) -> Block {
+    match b {
+        Block::F32(_) => Block::F32(vec![0.0; n]),
+        Block::F64(_) => Block::F64(vec![0.0; n]),
+        Block::C32(_) => Block::C32(vec![Complex::new(0.0, 0.0); n]),
+        Block::C64(_) => Block::C64(vec![Complex::new(0.0, 0.0); n]),
+        Block::Raw { esize, .. } => Block::Raw { esize: *esize, bytes: vec![0; n * esize] },
+    }
+}
+
+struct PadRun(Pad);
+
+impl PadRun {
+    /// The output traces input traces `first..first + k` (in `b`) lead
+    /// to: the zero traces before them, theirs, and at the end the zero
+    /// traces after the last.
+    fn traces(&self, first: usize, k: usize, b: &Block) -> Block {
+        let (start, end) = self.0.out_span(first, k);
+        let mut out = zeros_of(b, (end - start) * self.0.nout[0]);
+        self.0.place(first, b.bytes(), b.esize(), start, out.bytes_mut());
+        out
+    }
+}
+
+impl TraceRun for PadRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        // a trace run has samples on axis 1 (start makes it so)
+        let k = b.len() / self.0.nin[0];
+        Ok(self.traces(first, k, &b))
+    }
+}
+
+impl WholeRun for PadRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(self.traces(0, self.0.traces_in(), &b))
     }
 }
 

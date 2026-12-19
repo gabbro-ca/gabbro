@@ -15,6 +15,7 @@ pub mod chain;
 pub mod clip;
 pub mod cut;
 pub mod fft1;
+pub mod pad;
 pub mod smooth;
 pub mod transp;
 pub mod window;
@@ -87,6 +88,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<clip::Args>(),
     tool::<cut::Args>(),
     tool::<fft1::Args>(),
+    tool::<pad::Args>(),
     tool::<smooth::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),
