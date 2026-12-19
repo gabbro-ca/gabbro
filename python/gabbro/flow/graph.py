@@ -356,6 +356,7 @@ PYTHON_SEAM = {
     'backproject': 'passive.backproject',
     'convert':     'io.convert',
     'datavec':     'passive.datavec',
+    'delaytime':   'passive.delaytime',
     'ddreloc':     'passive.ddreloc',
     'elevslice':   'passive.elevslice',
     'geometry':    'geometry',

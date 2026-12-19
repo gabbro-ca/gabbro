@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-18 17:16 MST
+Updated 2026-12-18 22:27 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -323,8 +323,9 @@ The other route takes the offsets from the table as they are, regular
 or not. `gbheadermath` writes one value per trace, and that file is
 what `x=` takes, in all five tools and in `gbdispersion`: one offset
 per trace, float or double, in place of `o2` and `d2`. A file whose
-count is not `n2` is refused, naming both counts, and with `x=` the
-line about the trace number is not said:
+count is not `n2` is refused, naming both counts (`gbdispersion` on a
+volume of gathers also takes a row of offsets per gather), and with
+`x=` the line about the trace number is not said:
 
 <!-- run -->
 ```sh
