@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `77323e31` (2026-12-18) add: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
 - `a185da5a` (2026-12-18) add: complex data, so an f-k filter is built from gabbro tools (closes #535)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
 - `54be6d8a` (2026-12-18) examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes
