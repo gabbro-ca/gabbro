@@ -15,6 +15,7 @@ use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, Who
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
+use crate::kernels::cut::Cut;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
@@ -408,6 +409,45 @@ impl RealOp for ClipRun {
 impl TraceRun for ClipRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("clip", self)
+    }
+}
+
+// ---- cut ----------------------------------------------------------------------
+
+struct CutSpec(Vec<AxisSel>);
+
+/// `gb cut`: zero what window would keep (`sels`, axis 1 first); the
+/// shape and the header stay as they are.
+pub fn cut(sels: Vec<AxisSel>) -> Step {
+    Box::new(CutSpec(sels))
+}
+
+impl StepSpec for CutSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("cut", dtype)?;
+        let run = CutRun(Cut::new(m, &self.0)?);
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+struct CutRun(Cut);
+
+/// The cut over one block, whose first trace is `first` among all.
+struct CutBlock<'a> {
+    cut: &'a Cut,
+    first: usize,
+}
+
+impl RealOp for CutBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.cut.apply(self.first, v);
+        Ok(())
+    }
+}
+
+impl TraceRun for CutRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("cut", &CutBlock { cut: &self.0, first })
     }
 }
 
