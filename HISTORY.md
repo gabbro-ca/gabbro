@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e00a214a` (2026-12-18) pickclean: the slope's window, the normal-dispersion band and the running median counted in whole bins
 - `81990ac8` (2026-12-18) pickclean: the jump example's step is one a doubled jump= keeps, so the example gate sees the parameter
 - `8a8ee067` (2026-12-18) pickclean: the reference test's thresholds, other synthetic values
 - `315608ef` (2026-12-18) pickclean: a picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps (closes #537)
