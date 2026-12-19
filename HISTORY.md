@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ab44958e` (2026-12-18) delaytime: the shim's comment names the module without the project's name
 - `f2fdf218` (2026-12-18) delaytime: a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares (part of #520)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
 - `54be6d8a` (2026-12-18) examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes
