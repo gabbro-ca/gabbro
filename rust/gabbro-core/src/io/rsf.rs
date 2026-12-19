@@ -441,7 +441,7 @@ fn nonfinite(v: f64) -> String {
 /// The key=value text is parsed into this once, as it is read
 /// ([`Header::read`]), and written from it ([`Header::compose`]); nothing
 /// else looks up a key by its spelling.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Header {
     pub axes: Vec<Axis>,
     pub keys: Vec<Kv>,
@@ -454,6 +454,20 @@ pub struct Header {
     /// The d<i> and o<i> that were not numbers, as (key, token), for
     /// [`Header::number_notes`].
     not_numbers: Vec<(String, String)>,
+}
+
+/// Two headers are equal when they hold the same cube: the notes kept
+/// about d<i> and o<i> tokens that were not numbers are about how one was
+/// read, so they don't count.
+impl PartialEq for Header {
+    fn eq(&self, other: &Self) -> bool {
+        self.axes == other.axes
+            && self.keys == other.keys
+            && self.history == other.history
+            && self.dtype == other.dtype
+            && self.encoding == other.encoding
+            && self.data_in == other.data_in
+    }
 }
 
 impl Default for Header {
@@ -633,6 +647,9 @@ impl Header {
     pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
         if m.axes.len() > MAX_DIM {
             bail!("axis {} outside 1..{MAX_DIM}", m.axes.len());
+        }
+        if let Some(kv) = m.keys.iter().find(|kv| is_reserved(&kv.key)) {
+            bail!("RSF uses the key '{}' for the shape or the binary, so it can't be a free key", kv.key);
         }
         for (i, ax) in m.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
             if ax.n > i32::MAX as usize {
@@ -1588,5 +1605,29 @@ mod tests {
         let made = crate::io::Writer::create(Some(&path), &ten, f, Layout::Packed, &[]);
         assert!(made.is_err_and(|e| e.to_string().contains("at most 9 axes")));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn set_meta_refuses_a_free_key_named_like_an_axis_key() {
+        for key in ["n2", "d1", "o3", "label1", "unit9", "esize", "data_format", "in"] {
+            let mut m = Meta::of_shape(&[4, 3]);
+            m.keys.push(Kv::new(key, "1"));
+            let e = Header::default().set_meta(&m).unwrap_err().to_string();
+            assert!(e.contains(&format!("'{key}'")), "{key}: {e}");
+        }
+        let mut m = Meta::of_shape(&[4, 3]);
+        m.keys.push(Kv::new("n10", "1"));
+        Header::default().set_meta(&m).expect("n10 names no axis RSF has");
+    }
+
+    #[test]
+    fn headers_compare_without_the_notes_of_how_they_were_read() {
+        let mut a = Header::default();
+        a.set_meta(&Meta::of_shape(&[4])).unwrap();
+        let mut b = a.clone();
+        b.not_numbers.push(("d1".into(), "x".into()));
+        assert_eq!(a, b);
+        b.axes[0].n = 5;
+        assert_ne!(a, b);
     }
 }
