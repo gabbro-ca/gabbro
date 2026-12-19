@@ -307,19 +307,28 @@ static const char *const refs_backproject[] = {
 };
 
 static const gb_param params_bandpass[] = {
-    { "flo", "float", "none",
+    { "flo",    "float", "none",
       "low corner, in cycles per axis-1 unit (Hz when d1 is in "
       "seconds): cut below it; the response is 1/sqrt(2) there", NULL, NULL },
-    { "fhi", "float", "none",
+    { "fhi",    "float", "none",
       "high corner, in cycles per axis-1 unit (Hz when d1 is in "
       "seconds): cut above it; must be below the Nyquist 1/(2 d1)", NULL, NULL },
-    { "nlo", "int",   "4",
+    { "nlo",    "int",   "4",
       "order of the low cut; steeper is closer to a wall", NULL, NULL },
-    { "nhi", "int",   "4",     "order of the high cut", NULL, NULL },
-    { "pad", "bool",  "false",
+    { "nhi",    "int",   "4",       "order of the high cut", NULL, NULL },
+    { "pad",    "bool",  "false",
       "zero-pad each trace to a fast length at least n plus the "
       "filter's effective length and trim back: the linear "
       "convolution, where the default is circular", NULL, NULL },
+    { "design", "enum",  "cascade",
+      "cascade: the low cut and the high cut in series; band: the "
+      "analog Butterworth band-pass of one order, carried from the "
+      "low-pass by s -> (s^2 + w0^2)/(s B), which needs both "
+      "corners", "cascade,band", NULL },
+    { "passes", "int",   "1",
+      "how many times the response is applied, |H|^passes; 2 is a "
+      "recursive filter run forward and backward, its corners at "
+      "one half", NULL, NULL },
 };
 static const char desc_bandpass[] =
     "Each trace's spectrum is scaled by a Butterworth amplitude\n"
@@ -333,6 +342,19 @@ static const char desc_bandpass[] =
     "neither corner, a corner at or past the Nyquist 1/(2 d1), or\n"
     "flo at or above fhi is refused.\n"
     "\n"
+    "design=band takes the analog Butterworth band-pass instead of the\n"
+    "two cuts in series: the low-pass of order n carried to the band by\n"
+    "s -> (s^2 + w0^2)/(s B), w0^2 the product and B the difference of\n"
+    "the corners. Its response is |H| = 1/sqrt(1 + x^(2 n)), x =\n"
+    "(f^2 - flo fhi)/(f (fhi - flo)): one at the centre sqrt(flo fhi),\n"
+    "1/sqrt(2) at both corners, and closer to a wall than the cascade\n"
+    "of the same order in a narrow band. It needs both corners and one\n"
+    "order (nlo= and nhi= the same, or one of them). passes= applies the\n"
+    "response that many times, |H|^passes: passes=2 is the response of\n"
+    "a recursive filter run forward and backward, whose corners are at\n"
+    "one half. The response is a function of frequency alone, never of\n"
+    "d1, so traces sampled at 4 ms and at 0.4 ms get the same filter.\n"
+    "\n"
     "The response multiplies the trace's own discrete spectrum, which\n"
     "is a circular convolution in time: the trace's end wraps onto its\n"
     "start. That is not a corner case. Under the chain's own flo=0.5 a\n"
@@ -344,7 +366,8 @@ static const char desc_bandpass[] =
     "convolution. L is the time the slowest corner's envelope,\n"
     "exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\n"
     "magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real\n"
-    "axis), and at least n for an odd nlo=, whose |f|^n kink at zero\n"
+    "axis; under design=band, the band's poles nearest it), and at\n"
+    "least n when nlo= times passes= is odd, whose |f|^m kink at zero\n"
     "frequency leaves a tail falling only as a power of t. The linear\n"
     "convolution of a trace that starts or ends away from zero still has\n"
     "an edge transient from that truncation; detrend or taper first for\n"
@@ -356,6 +379,7 @@ static const char desc_bandpass[] =
 static const char *const usage_bandpass[] = {
     "" GB_CLI_PREFIX "bandpass flo=... fhi=... [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
+    "" GB_CLI_PREFIX "bandpass design=band flo=3 fhi=8 passes=2 pad=y in.rsf out.rsf",
 };
 static const gb_input inputs_bandpass[] = {
     { "in.rsf", "one", "float or double",
@@ -365,6 +389,10 @@ static const gb_example examples_bandpass[] = {
     { "A cosine exactly at the high corner drops to 1/sqrt(2)",
       "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "bandpass fhi=0.25 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
       "0:    0.70710677            0  -0.70710677            0   0.70710677", 0,
+      NULL, NULL },
+    { "Under design=band passes=2 a cosine at a corner keeps one half",
+      "" GB_CLI_PREFIX "math n1=12 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "bandpass design=band flo=0.25 fhi=0.4444444444444444 passes=2 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:           0.5            0         -0.5            0          0.5", 0,
       NULL, NULL },
     { "A filter with no corner is refused",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "bandpass",

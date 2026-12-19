@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e70a8f86` (2026-12-19) Merge main into a-bandpass-band: main at 1c73144d (#568, #556, #571); HISTORY keeps both sides, the branch's entries first
+- `9122db7d` (2026-12-18) Merge main into a-bandpass-band: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first; tutorial 5 lists the bandpass stage at main's version with the branch's design and passes, and keeps the later Updated line
+- `225dfe13` (2026-12-18) bandpass: design=band, the analog Butterworth band-pass, and passes=, the response applied that many times
 - `5b1dba0f` (2026-12-19) Merge empty-pick-tables: pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended) (#571)
 - `58b41b7f` (2026-12-19) Merge main into empty-pick-tables: main at 36daa04b (#556, #568); HISTORY keeps both sides, the branch's entries first
 - `cb1d6a03` (2026-12-19) pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended)

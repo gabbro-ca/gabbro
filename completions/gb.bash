@@ -23,7 +23,7 @@ _gb_params() {
     agc) echo "level= rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9=" ;;
     attr) echo "want= json=" ;;
     backproject) echo "recs= block= flo= fhi= vlo= vels= dx= dy= margin= taper= dmin= dmax= guard= nnoise= smin= nsub= seed= sign= peakout=" ;;
-    bandpass) echo "flo= fhi= nlo= nhi= pad=" ;;
+    bandpass) echo "flo= fhi= nlo= nhi= pad= design= passes=" ;;
     beamsteer) echo "recs= pmax= np= fmin= fmax= ref= stack=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
@@ -121,6 +121,7 @@ _gb_choices() {
     add:mode) echo "mode=add mode=mul mode=div" ;;
     attr:want) echo "want=rms want=mean want=norm want=variance want=stddev want=min want=max want=nonzero want=total" ;;
     backproject:sign) echo "sign=1 sign=-1 sign=both" ;;
+    bandpass:design) echo "design=cascade design=band" ;;
     convert:from) echo "from=rsf from=segy from=su from=zarr from=mseed from=segd" ;;
     convert:to) echo "to=rsf to=segy to=su to=zarr" ;;
     convert:endian) echo "endian=big endian=little" ;;
