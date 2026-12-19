@@ -3958,7 +3958,7 @@
    "name": "scale",
    "binary": "gbscale",
    "summary": "Multiply by a constant, or normalize blockwise.",
-   "description": "One or the other: a constant and a normalization together\nare refused, and so are dscale= and rscale= together, which\nname one parameter. An all-zero block stays zero. Float or\ndouble data; run dd first for anything else. The output keeps\nthe input's type, and a double input is scaled or normalized in\ndouble. A constant streams block by block; a normalization holds\na few blocks at a time, never the whole input.\n",
+   "description": "One or the other: a constant and a normalization together\nare refused, and so are dscale= and rscale= together, which\nname one parameter. An all-zero block stays zero. Float or\ndouble data; run dd first for anything else. The output keeps\nthe input's type, and a double input is scaled or normalized in\ndouble. A constant streams block by block; a normalization holds\na few blocks at a time, never the whole input.\n\nA normalization divides each block by its largest magnitude, or\nunder norm=l2 by its euclidean norm, the square root of the sum\nof its squares, summed in double: each trace then has unit\nenergy, as a normalized cross-correlation compares traces.\nnorm= with axis=0 names no block and is refused.\n",
    "params": [
     {
      "name": "dscale",
@@ -3971,6 +3971,10 @@
     {
      "name": "axis",
      "type": "int"
+    },
+    {
+     "name": "norm",
+     "type": "enum"
     }
    ],
    "page": "scale.md"
