@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d46e324b` (2026-12-19) Merge main into geometry: main at b0c4a4e9 (#546, #547, #548, #549, #556, #557, #567, #568, #571); HISTORY keeps both sides, the branch's entries first
 - `e647b8ab` (2026-12-18) Merge main into geometry: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `528a42fd` (2026-12-18) geometry: the page names the optional extra without the project's name, and its refusal example needs no pyproj
 - `91836d47` (2026-12-18) geometry: station and source coordinates from a CSV table, a fitted line, distances, and the SEG-Y header table filled
