@@ -72,11 +72,12 @@ gb why sm.rsf      # the causal chain when something rebuilds
 From the source, with a C99 compiler and make:
 
 ```sh
-git clone https://github.com/gabbro-ca/gabbro.git
+git clone --branch v0.1.0 https://github.com/gabbro-ca/gabbro.git
 cd gabbro
 make
 export PATH="$PWD/build-make:$PATH"
 ```
 
-[Install](install.md) has the details, and
+That is the latest release. [Install](install.md) has the details and
+the newest changes, and
 [Getting started](getting-started.md) takes it from there.
