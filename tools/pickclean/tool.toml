@@ -1,0 +1,219 @@
+# the pickclean tool: A picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "pickclean"
+summary = "A picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps."
+
+usage = [
+    "{gb}pickclean [fmin=... fmax=...] [dx=... alias=1] [aperture=... lfac=1] [fturn=... rise=0.05] [flat=...] [airmin=... airmax=... airfmin=... airfmax=...] [normal=y ntol=0.03 nlo=... nhi=...] [dev=...] [jump=...] [span=...] [nmin=1] curve.rsf clean.rsf",
+    "{gb}pickpanel method=ridge < panel.rsf | {gb}pickclean dx=10 aperture=290 jump=0.12 > clean.rsf",
+]
+
+description = """
+A dispersion curve cleaned of what a ridge picker strays onto (issue
+#537). The input is a curve as pickpanel writes it: frequency on axis
+1, the phase velocity of each bin as its value, zero where there is
+no pick; every index beyond axis 1 is another curve, cleaned on its
+own. The output has the input's shape, the picks kept, zero
+elsewhere. Every rule is off until its parameter is given, and they
+run in this order.
+
+1. The band: a pick outside fmin= to fmax= is dropped.
+
+2. The limits, each pick judged against the curve left by the band.
+flat= drops a pick whose slope d ln c / d ln f (a least-squares line
+through the picks within span=/2 of it, at least 4) is below flat= in
+magnitude: the flat run of an air wave, or a flat artifact of a short
+spread. fturn= cuts the curve from the first pick above fturn= whose
+slope is above rise=: the rising line of the spatial alias. dx=, the
+receiver spacing, drops a pick above alias= times c / (2 dx), the
+alias limit; aperture=, the spread's length, drops a pick whose
+wavelength c / f is longer than lfac= times it. airmin= and airmax=
+drop the picks in that band of velocity between airfmin= and airfmax=
+(default the whole axis): the air wave, near 340 m/s.
+
+3. normal=y drops a pick slower by more than the fraction ntol= than
+the fastest pick from nlo= to nhi= above it in frequency, for a site
+whose fundamental mode is normally dispersive.
+
+4. dev= drops a pick that departs by more than the fraction dev= from
+the running median of the picks: a window of span= at the median step
+between picks, an odd count of at least 3, the ends held.
+
+5. jump= splits the curve where ln c steps by more than jump= between
+neighbouring picks, and keeps the longest piece, the first of equal
+ones: one mode cannot jump, so the rest is another branch.
+
+Before the slope, before normal=y and before dev=, a curve with fewer
+than nmin= picks is emptied. The rules of 2 follow from the array
+(dx=, aperture=); the others are judgement, and the panel the curve
+came from is the check on them. Frequency is in the units of axis 1,
+velocity in the curve's, and dx= and aperture= in the velocity's unit
+of length. Float or double data; the output keeps the type. One curve
+is held at a time.
+"""
+
+references = [
+    "Foti, S., Hollender, F., Garofalo, F., Albarello, D., Asten, M., Bard, P.-Y., Comina, C., Cornou, C., Cox, B., Di Giulio, G., Forbriger, T., Hayashi, K., Lunedei, E., Martin, A., Mercerat, D., Ohrnberger, M., Poggi, V., Renalier, F., Sicilia, D., and Socco, V., 2018, Guidelines for the good practice of surface wave analysis: a product of the InterPACIFIC project: Bulletin of Earthquake Engineering, 16, 2367-2420, doi:10.1007/s10518-017-0206-7.",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the curves: frequency on axis 1, phase velocity as the value, zero where there is no pick; stdin when no file is named"
+
+[[example]]
+title   = "A curve that jumps keeps its longest piece"
+cmd     = '''
+{gb}math n1=10 o1=1 d1=1 result="300+300*floor(x1/7)" |
+{gb}pickclean jump=0.2 |
+{gb}disfil'''
+expect  = "0:           300          300          300          300          300"
+
+[[example]]
+title   = "Receivers 10 m apart: picks of 200 m/s above 10 Hz are aliased"
+cmd     = '''
+{gb}math n1=6 o1=8 d1=1 result="200" |
+{gb}pickclean dx=10 |
+{gb}disfil'''
+expect  = "0:           200          200          200            0            0"
+
+[[example]]
+title   = "The air wave's band needs both of its velocities"
+cmd     = '''
+{gb}math n1=6 o1=8 d1=1 result="340" |
+{gb}pickclean airmin=320'''
+expect  = "pickclean: the air wave's band takes both airmin= and airmax=, airmin= the lower"
+refuses = true
+
+[[param]]
+name    = "fmin"
+type    = "float"
+default = "the first bin"
+doc     = "the lowest frequency kept"
+
+[[param]]
+name    = "fmax"
+type    = "float"
+default = "the last bin"
+doc     = "the highest frequency kept"
+
+[[param]]
+name    = "dx"
+type    = "float"
+default = "0"
+doc     = "the receiver spacing; a pick above alias= times c / (2 dx) is dropped (0: no alias limit)"
+
+[[param]]
+name    = "alias"
+type    = "float"
+default = "1"
+doc     = "the alias limit's factor on c / (2 dx)"
+
+[[param]]
+name    = "aperture"
+type    = "float"
+default = "0"
+doc     = "the spread's length; a pick whose wavelength c / f is longer than lfac= times it is dropped (0: no aperture limit)"
+
+[[param]]
+name    = "lfac"
+type    = "float"
+default = "1"
+doc     = "the longest wavelength kept, in apertures"
+
+[[param]]
+name    = "fturn"
+type    = "float"
+doc     = "above this frequency, the curve is cut from the first pick whose slope d ln c / d ln f is above rise= (not given: no cut)"
+
+[[param]]
+name    = "rise"
+type    = "float"
+default = "0.05"
+doc     = "the slope above fturn= that starts the alias"
+
+[[param]]
+name    = "flat"
+type    = "float"
+default = "0"
+doc     = "a pick whose slope d ln c / d ln f is below this in magnitude is dropped (0: none)"
+
+[[param]]
+name    = "span"
+type    = "float"
+default = "8 bins"
+doc     = "the band in frequency of the slope's line and of the running median"
+
+[[param]]
+name    = "airmin"
+type    = "float"
+doc     = "the lowest velocity of the air wave's band; given with airmax="
+
+[[param]]
+name    = "airmax"
+type    = "float"
+doc     = "the highest velocity of the air wave's band; given with airmin="
+
+[[param]]
+name    = "airfmin"
+type    = "float"
+default = "the first bin"
+doc     = "the lowest frequency of the air wave's band"
+
+[[param]]
+name    = "airfmax"
+type    = "float"
+default = "the last bin"
+doc     = "the highest frequency of the air wave's band"
+
+[[param]]
+name    = "normal"
+type    = "bool"
+default = "n"
+doc     = "drop a pick slower than the fastest pick nlo= to nhi= above it by more than ntol="
+
+[[param]]
+name    = "ntol"
+type    = "float"
+default = "0.03"
+doc     = "normal=y: the fraction a pick may be slower than the picks above it"
+
+[[param]]
+name    = "nlo"
+type    = "float"
+default = "span="
+doc     = "normal=y: the start of the band above a pick, in frequency"
+
+[[param]]
+name    = "nhi"
+type    = "float"
+default = "3 times span="
+doc     = "normal=y: the end of the band above a pick, in frequency"
+
+[[param]]
+name    = "dev"
+type    = "float"
+default = "0"
+doc     = "a pick farther than this fraction from the running median is dropped (0: none)"
+
+[[param]]
+name    = "jump"
+type    = "float"
+default = "0"
+doc     = "the curve is split where ln c steps by more than this, and the longest piece kept (0: no split)"
+
+[[param]]
+name    = "nmin"
+type    = "int"
+default = "1"
+doc     = "a curve with fewer picks than this before the slope, normal=y or dev= is emptied"

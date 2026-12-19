@@ -68,6 +68,7 @@ int gb_tool_noisesrc   (int argc, char **argv);
 int gb_tool_offgather  (int argc, char **argv);
 int gb_tool_pad        (int argc, char **argv);
 int gb_tool_pairasym   (int argc, char **argv);
+int gb_tool_pickclean  (int argc, char **argv);
 int gb_tool_pickdisp   (int argc, char **argv);
 int gb_tool_pickheatmap(int argc, char **argv);
 int gb_tool_pickpanel  (int argc, char **argv);

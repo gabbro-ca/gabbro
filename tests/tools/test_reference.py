@@ -16849,6 +16849,177 @@ def test_pickheatmap(build, work):
           rh is not None and np.allclose(rh, 900.0 - 100.0 * (tfrq - 0.4), atol=1e-2), p.stderr)
 
 
+## ---- pickclean: a picked dispersion curve cleaned (issue #537) ----------
+
+def pc_reference(f, crv, p):
+    '''the rules of pickclean's page in numpy, one curve: the kept velocities, zero elsewhere'''
+    out = np.zeros_like(crv)
+    m   = (crv > 0) & np.isfinite(crv) & (f >= p.get('fmin', -np.inf)) & (f <= p.get('fmax', np.inf)) & (f > 0)
+    at  = np.nonzero(m)[0]
+    ff, cc = f[at], crv[at]
+    nmin = p.get('nmin', 1)
+    if ff.size < nmin:
+        return out
+    span = p['span']
+    s = np.full(ff.size, np.nan)
+    for i in range(ff.size):
+        w = np.abs(ff - ff[i]) <= 0.5 * span
+        if w.sum() >= 4:
+            s[i] = np.polyfit(np.log(ff[w]), np.log(cc[w]), 1)[0]
+    keep = ~(np.abs(s) < p.get('flat', 0.0))
+    if 'fturn' in p:
+        r = np.nonzero((ff > p['fturn']) & (s > p.get('rise', 0.05)))[0]
+        if r.size:
+            keep[r[0]:] = False
+    if p.get('dx', 0) > 0:
+        keep &= ff <= p.get('alias', 1.0) * cc / (2.0 * p['dx'])
+    if p.get('aperture', 0) > 0:
+        keep &= ff >= cc / (p.get('lfac', 1.0) * p['aperture'])
+    if 'airmax' in p:
+        keep &= ~((cc >= p['airmin']) & (cc <= p['airmax']) & (ff >= p.get('airfmin', -np.inf)) & (ff <= p.get('airfmax', np.inf)))
+    ff, cc, at = ff[keep], cc[keep], at[keep]
+    if ff.size < nmin:
+        return out
+    if p.get('normal'):
+        lo, hi, tol = p.get('nlo', span), p.get('nhi', 3 * span), p.get('ntol', 0.03)
+        up = np.array([np.max(cc[(ff >= x + lo) & (ff <= x + hi)], initial=0.0) for x in ff])
+        ok = ~((up > 0) & (cc < (1.0 - tol) * up))
+        ff, cc, at = ff[ok], cc[ok], at[ok]
+        if ff.size < nmin:
+            return out
+    if p.get('dev', 0) > 0 and ff.size >= 2:
+        win = max(3, int(span / max(np.median(np.diff(ff)), 1e-3)) | 1)
+        h   = win // 2
+        idx = np.clip(np.arange(ff.size)[:, None] + np.arange(-h, h + 1)[None, :], 0, ff.size - 1)
+        med = np.median(cc[idx], axis=1)
+        ok  = np.abs(cc / med - 1.0) <= p['dev']
+        ff, cc, at = ff[ok], cc[ok], at[ok]
+    if p.get('jump', 0) > 0 and ff.size >= 2:
+        cut = np.nonzero(np.abs(np.diff(np.log(cc))) > p['jump'])[0]
+        seg = max(np.split(np.arange(ff.size), cut + 1), key=len)
+        ff, cc, at = ff[seg], cc[seg], at[seg]
+    out[at] = cc
+    return out
+
+
+def pc_args(p):
+    '''pickclean's command line for the rules p'''
+    return [f'{k}={"y" if v is True else v}' for k, v in p.items()]
+
+
+def test_pickclean(build, work):
+    rng = np.random.default_rng(20261218)
+    f   = 2.0 + 0.25 * np.arange(113)                                  # [Hz] 2 to 30
+    c0  = 200.0 + 400.0 * np.exp(-f / 6.0)                              # [m/s] a normally dispersive fundamental mode
+    fax = [rsf.Axis(113, 0.25, 2.0, 'Frequency', 'Hz')]
+
+    def clean(tag, crv, p, double=False):
+        '''pickclean on the curves crv (n, 113): the process and the cleaned curves'''
+        src, out = work / f'pc_{tag}.rsf', work / f'pc_{tag}_o.rsf'
+        axes = fax + ([rsf.Axis(crv.shape[0], 1, 0, 'curve', '')] if crv.ndim > 1 else [])
+        (write_double if double else write_input)(src, crv.astype('=f8' if double else '=f4'), axes)
+        pr = run(build, 'pickclean', *pc_args(p), src, out=out)
+        return pr, (read_output(out).reshape(crv.shape) if pr.returncode == 0 else None)
+
+    ## C1: every rule at once on twelve rough curves with gaps, against the page's rules in numpy
+    rough = c0 * np.exp(0.04 * rng.standard_normal((12, 113)) + np.linspace(0, 0.3, 12)[:, None] * (f > 20))
+    rough[rng.uniform(size=rough.shape) < 0.15] = 0.0
+    rough[3, 40:48] = 340.0
+    P = dict(fmin=2.5, fmax=29.0, dx=10, alias=1.15, aperture=250, lfac=1.0, fturn=18, rise=0.05, flat=0.1, span=1.0,
+             airmin=318, airmax=365, airfmin=6, airfmax=14, normal=True, ntol=0.03, dev=0.08, jump=0.12, nmin=5)
+    for double in (False, True):
+        pr, got = clean(f'c1_{int(double)}', rough, P, double)
+        src  = rough.astype('=f8' if double else '=f4').astype('=f8')
+        want = np.array([pc_reference(f, src[i], P) for i in range(12)])
+        kind = 'double' if double else 'float'
+        check(f'pickclean C1 every rule on twelve rough {kind} curves equals the page\'s rules in numpy',
+              got is not None and np.allclose(got, want, rtol=1e-6 if not double else DTOL, atol=0)
+              and int((got > 0).sum()) == int((want > 0).sum()) > 100, f'{pr.stderr} {None if got is None else (got > 0).sum()} {(want > 0).sum()}')
+        if double:
+            check('pickclean C1 a double curve is written as double', out_format(work / 'pc_c1_1_o.rsf') == 'native_double')
+
+    ## C2: the fundamental mode with each stray a ridge picker leaves on it; each rule drops the stray and keeps the mode
+    ## (near the edge of a stray a slope is a mix of both, so the mode's picks within span/2 of it are not held)
+    strays = []
+    a = c0.copy()
+    a[f > 22] = 19.0 * f[f > 22]                                                 # a line rising with frequency
+    strays.append(('the rise above fturn=', a, f > 22, dict(fturn=18, span=1.0)))
+    a = c0.copy()
+    a[f > 22] = 5.7 * f[f > 22]                                                  # slower than 2 dx f / alias, receivers 3 m apart
+    strays.append(('the alias limit of dx=', a, f > 22, dict(dx=3, alias=0.9)))
+    a = c0.copy()
+    strays.append(('wavelengths longer than the aperture', a, c0 / f > 150.0, dict(aperture=150)))
+    a = c0.copy()
+    a[(f >= 8) & (f <= 12)] = 340.0
+    strays.append(('the air wave\'s flat run by flat=, below the mode\'s own flattening', a, (f >= 8) & (f <= 12),
+                   dict(flat=0.1, span=1.0, fmax=20)))
+    strays.append(('the air wave\'s band', a, (f >= 8) & (f <= 12), dict(airmin=318, airmax=365, airfmin=8, airfmax=14)))
+    a = c0.copy()
+    a[f >= 24] = 1.6 * c0[f >= 24]
+    strays.append(('a change of branch, by jump=', a, f >= 24, dict(jump=0.12)))
+    a = c0.copy()
+    a[50] *= 1.3
+    a[80] *= 0.75
+    strays.append(('two outliers off the running median', a, np.isin(np.arange(113), [50, 80]), dict(dev=0.08, span=1.0)))
+    a = c0.copy()
+    a[30] = 0.85 * c0[30]
+    strays.append(('a pick slower than the picks above it', a, np.arange(113) == 30, dict(normal=True, span=1.0)))
+    for what, crv, bad, p in strays:
+        pr, got = clean('c2', crv, p)
+        got  = None if got is None else got.ravel()
+        band = (f >= p.get('fmin', 0)) & (f <= p.get('fmax', 99))
+        near = np.array([np.any(bad & (np.abs(f - x) <= 0.5 * p.get('span', 2.0) + 1e-9)) for x in f])
+        if 'flat' in p:
+            deep = bad & np.array([np.all(bad[np.abs(f - x) <= 0.5 * p['span'] + 1e-9]) for x in f])
+        else:
+            deep = bad
+        mode = ~bad & ~near & band
+        check(f'pickclean C2 {what}: every stray pick dropped, every pick of the mode kept',
+              got is not None and np.all(got[deep] == 0) and np.allclose(got[mode], c0[mode], rtol=1e-6) and mode.sum() > 40,
+              f'{pr.stderr} {None if got is None else (f[deep & (got > 0)], f[mode & (got == 0)])}')
+
+    ## C3: through the picker: a panel of the mode, the air wave stronger from 8 to 12 Hz and a rising branch
+    ## stronger above 22 Hz, which the ridge follows; the cleaned ridge lies on the mode
+    v   = 100.0 + 5.0 * np.arange(181)                                   # [m/s] 100 to 1000
+    pan = (np.exp(-0.5 * ((v[:, None] - c0[None]) / (0.04 * c0[None])) ** 2)
+           + 2.0 * np.exp(-0.5 * ((v[:, None] - 340.0) / 12.0) ** 2) * ((f >= 8) & (f <= 12))[None]
+           + 2.0 * np.exp(-0.5 * ((v[:, None] - 19.0 * f[None]) / (0.04 * 19.0 * f[None])) ** 2) * (f > 22)[None])
+    pan += 0.02 * rng.standard_normal(pan.shape)
+    write_input(work / 'pc_pan.rsf', pan.astype('=f4'), fax + [rsf.Axis(181, 5, 100, 'Velocity', 'm/s')])
+    pr = run(build, 'pickpanel', 'method=ridge', 'f0=5', work / 'pc_pan.rsf', out=work / 'pc_ridge.rsf')
+    ridge = read_output(work / 'pc_ridge.rsf').ravel() if pr.returncode == 0 else None
+    pr2 = run(build, 'pickclean', 'fturn=18', 'span=1', 'airmin=318', 'airmax=365', 'airfmin=8', 'airfmax=14',
+              work / 'pc_ridge.rsf', out=work / 'pc_clean.rsf')
+    got = read_output(work / 'pc_clean.rsf').ravel() if pr2.returncode == 0 else None
+    kept = None if got is None else got > 0
+    check('pickclean C3 the picked ridge strays (a control: the stray picks exist before cleaning)',
+          ridge is not None and np.any(np.abs(ridge[ridge > 0] / c0[ridge > 0] - 1) > 0.1), pr.stderr)
+    if got is not None and ridge is not None:
+        ## a pick the ridge bridged into a dropped stray, within span/2 of it, is that stray's edge (gapout= flags it)
+        gone = (ridge > 0) & ~kept & (np.abs(ridge / c0 - 1) > 0.1)
+        edge = np.array([np.any(gone & (np.abs(f - x) <= 0.5 + 1e-9)) for x in f])
+        off  = kept & ~edge
+    check('pickclean C3 the cleaned ridge lies on the mode within 4 percent, away from the strays\' edges, and keeps most of it',
+          got is not None and kept.sum() >= 50 and off.sum() >= 50 and np.all(np.abs(got[off] / c0[off] - 1) < 0.04),
+          f'{pr2.stderr} {None if got is None else (kept.sum(), np.max(np.abs(got[off] / c0[off] - 1)))}')
+
+    ## C4: a call with no rule copies the curve; nmin= empties a short one
+    pr, got = clean('c4', c0, {})
+    check('pickclean C4 no rule given: the curve as it was', got is not None and np.allclose(got, c0, rtol=1e-6), pr.stderr)
+    short = np.where(np.arange(113) < 4, c0, 0.0)
+    pr, got = clean('c4b', short, dict(nmin=5))
+    check('pickclean C4 a curve of 4 picks under nmin=5 is emptied', got is not None and np.all(got == 0), pr.stderr)
+
+    ## C5: the refusals, each naming what was wrong, with no output left
+    for what, args, word in [('a negative dx=', ['dx=-1'], 'take 0 (the rule off) or a positive value'),
+                             ('airmax= alone', ['airmax=365'], "the air wave's band takes both airmin= and airmax="),
+                             ('nmin=0', ['nmin=0'], 'nmin= is a count of picks, 1 or more'),
+                             ('ntol=1', ['normal=y', 'ntol=1'], 'normal=y needs ntol= from 0 up to but not 1')]:
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', *args, work / 'pc_c4.rsf', out=bad)
+        check(f'pickclean C5 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
 ## ---- pickpanel method=ridge ------------------------------------------
 ## the continuity-tracked ridge of the Kilauea review (docs/specs/
 ## panel-ridge-v1.md). The reference is sect. 3 of the spec in numpy:
@@ -21168,6 +21339,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
+        test_pickclean(build, work)
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)
         test_pickpanel_nfac(build, work)
