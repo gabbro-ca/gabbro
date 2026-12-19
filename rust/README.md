@@ -26,7 +26,7 @@ cargo test -p gabbro-core
 uvx maturin build --release -m gabbro-py/Cargo.toml -o wheels
 ```
 
-The reference suite runs the C suite against a mixed build: the five ported tools go to Rust through the adapter, everything else to the C `gb`.
+The reference suite runs the C suite against a mixed build: the ported tools (`PORTED` in `rust/compat/gb`) go to Rust through the adapter, everything else to the C `gb`.
 
 ```sh
 make                                 # the C tools, in build-make/

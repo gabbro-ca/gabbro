@@ -11,7 +11,7 @@
 ## the one exercised.
 ##
 ## a second job runs tests/tools/test_reference.py against the mixed
-## build (the five ported tools through rust/compat/gb, every other tool
+## build (the ported tools through rust/compat/gb, every other tool
 ## the C one), on the three platforms the C tools build on.
 ## rust/compat/check_reference.py holds its failures to the departures
 ## listed in rust/compat/departures.txt: a new failure fails the job, and

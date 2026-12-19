@@ -4,8 +4,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: the checks and messages of tools/{bandpass,fft1,window,
-// smooth,transp}/main.c, as the gb tools carried them.
+// Provenance: the checks and messages of tools/{bandpass,envelope,fft1,
+// window,smooth,transp}/main.c, as the gb tools carried them.
 
 use std::num::NonZeroUsize;
 
@@ -14,12 +14,54 @@ use num_complex::Complex;
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
+use crate::kernels::envelope::EnvelopePlan;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
 use crate::{bail, Error, Real, Result};
+
+// ---- envelope -----------------------------------------------------------------
+
+struct EnvelopeSpec {
+    hilbert: bool,
+}
+
+/// `gb envelope`: the envelope of each trace along axis 1, or with
+/// `hilbert` its quadrature trace.
+pub fn envelope(hilbert: bool) -> Result<Step> {
+    Ok(Box::new(EnvelopeSpec { hilbert }))
+}
+
+impl StepSpec for EnvelopeSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            bail!("envelope works on real samples (float or double), and this input is {}", dtype.name());
+        }
+        let n1 = m.axes.first().map_or(0, |a| a.n);
+        // settles the refusal on the axis before the output exists
+        let plan = EnvelopePlan::new(n1, self.hilbert)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to transform");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(EnvelopeRun(plan))) })
+    }
+}
+
+struct EnvelopeRun(EnvelopePlan);
+
+impl RealOp for EnvelopeRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v)
+    }
+}
+
+impl TraceRun for EnvelopeRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("envelope", self)
+    }
+}
 
 // ---- bandpass -----------------------------------------------------------------
 
