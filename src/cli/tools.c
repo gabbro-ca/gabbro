@@ -1838,7 +1838,9 @@ static const gb_param params_dispersion[] = {
       "the highest frequency kept, in cycles per time unit", NULL, NULL },
     { "x",       "string", NULL,
       "a float or double file of one offset per trace, in place of "
-      "o2 and d2; without it an axis 2 that carries no unit (a "
+      "o2 and d2, for a volume a row per gather (n1 = traces, n2 = "
+      "gathers) or one row for every gather; a nan offset leaves "
+      "its trace out; without x= an axis 2 that carries no unit (a "
       "Receiver or Trace axis counts traces) is still read as the "
       "offsets, and one line on stderr says so", NULL, "in" },
     { "offsets", "enum",   "none",
@@ -1848,8 +1850,9 @@ static const gb_param params_dispersion[] = {
       "before zero is refused); required when the offsets carry "
       "both signs, ignored when they do not", "fold,causal,acausal", NULL },
     { "side",    "alias",  "offsets",
-      "the name offsets= had before 2026-09-26, kept as an alias: "
-      "side=fold is offsets=fold", NULL, NULL },
+      "the name offsets= had before 2026-09-26, kept as an alias so "
+      "a flow that says side= keeps working: side=fold is "
+      "offsets=fold, and giving both is giving one parameter twice", NULL, NULL },
     { "norm",    "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
       "summing, so the panel is a coherence", NULL, NULL },
@@ -1870,7 +1873,10 @@ static const char desc_dispersion[] =
     "arrivals, so window min1=0 first. The offsets come from o2 and d2\n"
     "or from x=, a\n"
     "float or double file of one offset per trace, so an irregular gather needs\n"
-    "no resampling. Each trace is transformed along time, its\n"
+    "no resampling. A volume (gathers on axis 3 and up) gives a panel\n"
+    "per gather, in parallel, each the one its gather gives alone, bit\n"
+    "for bit; x= then holds a row per gather or one for all, and a nan\n"
+    "offset leaves its trace out. Each trace is transformed along time, its\n"
     "spectrum divided by its magnitude (norm=y; norm=n keeps the\n"
     "amplitudes), multiplied by exp(+i w |x| / c) for every trial phase\n"
     "velocity c, and the traces summed; the panel is the magnitude of\n"
@@ -1878,17 +1884,15 @@ static const char desc_dispersion[] =
     "mode travels at c under norm=y. That count is, per frequency and\n"
     "under either norm=, the traces whose spectrum is nonzero there,\n"
     "since a dead trace adds nothing to the sum (Park, Miller and Xia\n"
-    "1998); the fewest at any frequency is written to the output header\n"
-    "as dispersion_live=, and norm= and fnorm= as dispersion_norm= and\n"
+    "1998); the fewest at any frequency (and gather) is written to the\n"
+    "output header as dispersion_live=, and norm= and fnorm= as dispersion_norm= and\n"
     "dispersion_fnorm=. Offsets enter\n"
     "by magnitude, so either branch of a virtual-shot gather images the\n"
     "same moveout; where the offsets carry both signs, offsets= says\n"
     "which to image, fold, causal (positive offsets) or acausal\n"
     "(negative), and those names are the offset's sign, not a\n"
     "correlation's lag branch, which is why a lag axis before zero is\n"
-    "refused. side= is an alias of offsets=, its name before\n"
-    "2026-09-26, kept so a flow that says side= keeps working; giving\n"
-    "both is giving one parameter twice. In a\n"
+    "refused. In a\n"
     "directional noise field the two branches can differ in\n"
     "amplitude and in apparent moveout, the source distribution\n"
     "being asymmetric rather than the structure, and the fold\n"
@@ -1924,24 +1928,29 @@ static const char desc_dispersion[] =
     "unnormalised panel. Fewer than two traces, two traces at one\n"
     "offset, an empty band, or a missing vmin=, vmax=, or nv= is\n"
     "refused. The tool never gains, mutes, or filters; do that first.\n"
-    "The gather is held whole in memory. Float or double data: a\n"
-    "double gather's panel is kept and fnorm= divided in double, a\n"
-    "float one's in float, as always; the output takes the gather's\n"
+    "The gather, or volume, is held whole in memory. Float or double\n"
+    "data: a double gather's panel is kept and fnorm= divided in\n"
+    "double, a float one's in float, as always; the output takes the gather's\n"
     "type, not x='s. Run dd first for anything else.\n";
 static const char *const usage_dispersion[] = {
     "" GB_CLI_PREFIX "dispersion vmin=... vmax=... nv=... [fmin=0] [fmax=nyquist] [x=offsets.rsf] [norm=y] [fnorm=n] [pad=n1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "dispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf",
+    "" GB_CLI_PREFIX "dispersion vmin=150 vmax=1200 nv=211 x=offsets.rsf < spreads.rsf > panels.rsf",
 };
 static const gb_input inputs_dispersion[] = {
     { "in.rsf", "one", "float or double",
-      "the gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+      "the gather, time on axis 1 and offset on axis 2, or a volume of them, gathers on axis 3 and up; stdin when no file is named" },
     { "x=offsets.rsf", "one or none", "float or double",
-      "one offset per trace, in place of o2 and d2" },
+      "one offset per trace, in place of o2 and d2; for a volume a row per gather (n1 = traces, n2 = gathers) or one row for every gather; a nan offset leaves its trace out" },
 };
 static const gb_example examples_dispersion[] = {
     { "Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 |\n" GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 |\n" GB_CLI_PREFIX "disfil",
       "0:             1   0.98078525", 0,
+      NULL, NULL },
+    { "Two gathers in one call, the second at twice the offsets, align at c = 1 and at c = 2",
+      "" GB_CLI_PREFIX "math n1=2 n2=2 d1=1 d2=1 result=\"x1*(x2+1)\" > x.rsf\n" GB_CLI_PREFIX "spike n1=8 n2=2 n3=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 |\n" GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 x=x.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:             1   0.98078525    0.9238795            1", 0,
       NULL, NULL },
     { "The velocity axis must be said",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2",
