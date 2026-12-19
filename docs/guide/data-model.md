@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-18 17:30 MST
 
 This page describes an RSF file as gabbro reads and writes it: a
 header and a binary, the element types, the two layouts on disk and
@@ -353,7 +353,7 @@ print([s['tool'] for s in prov['stages']], prov['stages'][1]['params'])"
 local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 ['elapsed_s', 'engine_version', 'env', 'host', 'inputs', 'key', 'output_hash', 'params', 'schema', 'stages', 'started', 'target', 'task', 'tool', 'tool_hash', 'tool_id']
-['spike', 'scale'] {'axis': '0', 'dscale': '2', 'rscale': '1'}
+['spike', 'scale'] {'axis': '0', 'dscale': '2', 'norm': 'max', 'rscale': '1'}
 ```
 
 The two records complement each other. The history lines travel
