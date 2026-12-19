@@ -307,19 +307,28 @@ static const char *const refs_backproject[] = {
 };
 
 static const gb_param params_bandpass[] = {
-    { "flo", "float", "none",
+    { "flo",    "float", "none",
       "low corner, in cycles per axis-1 unit (Hz when d1 is in "
       "seconds): cut below it; the response is 1/sqrt(2) there", NULL, NULL },
-    { "fhi", "float", "none",
+    { "fhi",    "float", "none",
       "high corner, in cycles per axis-1 unit (Hz when d1 is in "
       "seconds): cut above it; must be below the Nyquist 1/(2 d1)", NULL, NULL },
-    { "nlo", "int",   "4",
+    { "nlo",    "int",   "4",
       "order of the low cut; steeper is closer to a wall", NULL, NULL },
-    { "nhi", "int",   "4",     "order of the high cut", NULL, NULL },
-    { "pad", "bool",  "false",
+    { "nhi",    "int",   "4",       "order of the high cut", NULL, NULL },
+    { "pad",    "bool",  "false",
       "zero-pad each trace to a fast length at least n plus the "
       "filter's effective length and trim back: the linear "
       "convolution, where the default is circular", NULL, NULL },
+    { "design", "enum",  "cascade",
+      "cascade: the low cut and the high cut in series; band: the "
+      "analog Butterworth band-pass of one order, carried from the "
+      "low-pass by s -> (s^2 + w0^2)/(s B), which needs both "
+      "corners", "cascade,band", NULL },
+    { "passes", "int",   "1",
+      "how many times the response is applied, |H|^passes; 2 is a "
+      "recursive filter run forward and backward, its corners at "
+      "one half", NULL, NULL },
 };
 static const char desc_bandpass[] =
     "Each trace's spectrum is scaled by a Butterworth amplitude\n"
@@ -333,6 +342,19 @@ static const char desc_bandpass[] =
     "neither corner, a corner at or past the Nyquist 1/(2 d1), or\n"
     "flo at or above fhi is refused.\n"
     "\n"
+    "design=band takes the analog Butterworth band-pass instead of the\n"
+    "two cuts in series: the low-pass of order n carried to the band by\n"
+    "s -> (s^2 + w0^2)/(s B), w0^2 the product and B the difference of\n"
+    "the corners. Its response is |H| = 1/sqrt(1 + x^(2 n)), x =\n"
+    "(f^2 - flo fhi)/(f (fhi - flo)): one at the centre sqrt(flo fhi),\n"
+    "1/sqrt(2) at both corners, and closer to a wall than the cascade\n"
+    "of the same order in a narrow band. It needs both corners and one\n"
+    "order (nlo= and nhi= the same, or one of them). passes= applies the\n"
+    "response that many times, |H|^passes: passes=2 is the response of\n"
+    "a recursive filter run forward and backward, whose corners are at\n"
+    "one half. The response is a function of frequency alone, never of\n"
+    "d1, so traces sampled at 4 ms and at 0.4 ms get the same filter.\n"
+    "\n"
     "The response multiplies the trace's own discrete spectrum, which\n"
     "is a circular convolution in time: the trace's end wraps onto its\n"
     "start. That is not a corner case. Under the chain's own flo=0.5 a\n"
@@ -344,7 +366,8 @@ static const char desc_bandpass[] =
     "convolution. L is the time the slowest corner's envelope,\n"
     "exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\n"
     "magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real\n"
-    "axis), and at least n for an odd nlo=, whose |f|^n kink at zero\n"
+    "axis; under design=band, the band's poles nearest it), and at\n"
+    "least n when nlo= times passes= is odd, whose |f|^m kink at zero\n"
     "frequency leaves a tail falling only as a power of t. The linear\n"
     "convolution of a trace that starts or ends away from zero still has\n"
     "an edge transient from that truncation; detrend or taper first for\n"
@@ -356,6 +379,7 @@ static const char desc_bandpass[] =
 static const char *const usage_bandpass[] = {
     "" GB_CLI_PREFIX "bandpass flo=... fhi=... [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
+    "" GB_CLI_PREFIX "bandpass design=band flo=3 fhi=8 passes=2 pad=y in.rsf out.rsf",
 };
 static const gb_input inputs_bandpass[] = {
     { "in.rsf", "one", "float or double",
@@ -365,6 +389,10 @@ static const gb_example examples_bandpass[] = {
     { "A cosine exactly at the high corner drops to 1/sqrt(2)",
       "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "bandpass fhi=0.25 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
       "0:    0.70710677            0  -0.70710677            0   0.70710677", 0,
+      NULL, NULL },
+    { "Under design=band passes=2 a cosine at a corner keeps one half",
+      "" GB_CLI_PREFIX "math n1=12 d1=1 result=\"cos(2*pi*x1/4)\" |\n" GB_CLI_PREFIX "bandpass design=band flo=0.25 fhi=0.4444444444444444 passes=2 |\n" GB_CLI_PREFIX "threshold value=1e-6 |\n" GB_CLI_PREFIX "disfil",
+      "0:           0.5            0         -0.5            0          0.5", 0,
       NULL, NULL },
     { "A filter with no corner is refused",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "bandpass",
@@ -476,7 +504,8 @@ static const char desc_cat[] =
     "so. The output is the standard output or -o; positionals are\n"
     "all inputs, and a file -i (input=) names is read first, before\n"
     "them. Each input streams block by block; nothing is held\n"
-    "whole.\n"
+    "whole. Every input is open at once, so their number is bounded\n"
+    "only by the open-file limit (ulimit -n).\n"
     "\n"
     "Joined along an axis that carries an absolute time, epoch<i> of\n"
     "the RSF spec, each input must start where the one before ends, to\n"
@@ -1604,6 +1633,87 @@ static const char *const refs_deco[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall, chap. 6-7 (the Toeplitz recursion).",
 };
 
+static const gb_param params_delaytime[] = {
+    { "v0",      "float",  NULL,
+      "the refractor velocity the slowness is damped toward, m/s; "
+      "must be given", NULL, NULL },
+    { "v1",      "float",  NULL,
+      "the velocity above the refractor, m/s, for its depth; not "
+      "given: depth 0", NULL, NULL },
+    { "ddel",    "float",  "10",
+      "the delay grid's step, metres", NULL, NULL },
+    { "dslo",    "float",  "50",
+      "the slowness grid's step, metres", NULL, NULL },
+    { "lamd",    "float",  "3",
+      "the weight of the delays' second differences", NULL, NULL },
+    { "lams",    "float",  "300",
+      "the weight of the slowness's second differences, metres", NULL, NULL },
+    { "niter",   "int",    "6",
+      "the passes of the Huber reweighting", NULL, NULL },
+    { "huber",   "float",  "0.004",
+      "the width of Huber's weights, seconds", NULL, NULL },
+    { "x0",      "float",  "the least position",
+      "the grids' first position, metres", NULL, NULL },
+    { "x1",      "float",  "the greatest position",
+      "the grids' last position, metres", NULL, NULL },
+    { "resout",  "string", NULL,
+      "where to write every pick's residual, seconds", NULL, "out" },
+    { "slowout", "string", NULL,
+      "where to write the slowness on its own grid, s/m", NULL, "out" },
+};
+static const char desc_delaytime[] =
+    "The near-surface model of refraction statics (issue #520, step 2)\n"
+    "from head-wave picks along a line. The input holds one pick per index\n"
+    "of axis 2: n1 = 4, the source's and the receiver's positions along the\n"
+    "line (metres), the true distance between them, and the time\n"
+    "(seconds); or n1 = 3 with the distance taken as the difference of the\n"
+    "positions. A pick with no time or no distance above zero is left out\n"
+    "and counted on stderr.\n"
+    "\n"
+    "Every pick is t = D(xs) + D(xr) + the integral of the refractor's\n"
+    "slowness S from xs to xr, scaled by the true distance over the\n"
+    "distance along the line, the least-squares form of the plus-minus\n"
+    "method (Hagedoorn, 1959; Palmer, 1986; Lawton, 1989). D, the delay\n"
+    "time, is linear between nodes ddel= metres apart and S between nodes\n"
+    "dslo= metres apart, each held at its ends, each grid from the multiple\n"
+    "of its step at or below x0= and on while below x1= plus a step\n"
+    "(default the picks' least and greatest positions). The system adds lamd= times the\n"
+    "second differences of D and lams= times those of S, and S damped\n"
+    "toward 1/v0= by 1e-3 lams=; it is solved by least squares niter=\n"
+    "times, each pass reweighting the picks by Huber's weights of width\n"
+    "huber= seconds (1 within it, sqrt(huber / |r|) beyond), so a stray\n"
+    "pick does not pull the fit.\n"
+    "\n"
+    "The output is the model on the delay grid, n1 = 3 (delay [s], the\n"
+    "refractor's velocity V2 = 1/S there [m/s], and with v1=, the velocity\n"
+    "above the refractor, its depth D V1 V2 / sqrt(V2^2 - V1^2) [m], else\n"
+    "0; delaytime_columns), n2 = the nodes at their positions. resout=\n"
+    "writes every pick's residual, slowout= the slowness on its own grid.\n"
+    "One line on stderr gives the counts, the rms residual and the picks\n"
+    "down-weighted. A double table of picks gives double outputs, a float\n"
+    "one float. The delay is the time half of the static each station\n"
+    "takes; the statics follow from it and a datum. numpy only.\n";
+static const char *const usage_delaytime[] = {
+    "" GB_CLI_PREFIX "delaytime v0=... [v1=...] [ddel=10 dslo=50] [lamd=3 lams=300] [niter=6 huber=0.004] [x0=... x1=...] [resout=r.rsf] [slowout=s.rsf] picks.rsf model.rsf",
+    "" GB_CLI_PREFIX "delaytime v0=2000 v1=700 ddel=10 dslo=50 picks.rsf model.rsf",
+};
+static const gb_input inputs_delaytime[] = {
+    { "picks.rsf", "one", "float or double, n1 = 4 or 3",
+      "the head-wave picks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; named, never stdin" },
+};
+static const gb_example examples_delaytime[] = {
+    { "The refractor's velocity must be given, the slowness is damped toward it",
+      "" GB_CLI_PREFIX "spike n1=4 n2=5 > p.rsf\n" GB_CLI_PREFIX "delaytime p.rsf m.rsf",
+      "delaytime: v0= must be given", 1,
+      NULL, NULL },
+};
+static const char *const refs_delaytime[] = {
+    "Hagedoorn, J. G., 1959, The plus-minus method of interpreting seismic refraction sections: Geophysical Prospecting, 7, 158-182, doi:10.1111/j.1365-2478.1959.tb01460.x.",
+    "Palmer, D., 1986, Refraction Seismics: The Lateral Resolution of Structure and Seismic Velocity: Geophysical Press, ISBN 0-946631-07-9.",
+    "Lawton, D. C., 1989, Computation of refraction static corrections using first-break traveltime differences: Geophysics, 54, 1289-1296, doi:10.1190/1.1442588.",
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+};
+
 static const gb_param params_detrend[] = {
     { "type",     "enum",   "spline",
       "spline draws the natural cubic spline through smoothed "
@@ -2444,6 +2554,119 @@ static const char *const refs_eventmask[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
     "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
     "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6.",
+};
+
+static const gb_param params_fbpick[] = {
+    { "v",      "float",  NULL,
+      "the first arrival's apparent velocity of the guide t0 + |x| "
+      "/ v; must be given unless guide= is", NULL, NULL },
+    { "t0",     "float",  "0",
+      "the guide's intercept, seconds", NULL, NULL },
+    { "x",      "string", NULL,
+      "a float or double file of one offset per trace, in place of "
+      "o2 + j d2", NULL, "in" },
+    { "guide",  "string", NULL,
+      "a float or double file of one guide time per trace, seconds, "
+      "in place of t0 + |x| / v", NULL, "in" },
+    { "xmin",   "float",  "0",
+      "the least |offset| picked", NULL, NULL },
+    { "xmax",   "float",  "no limit",
+      "the greatest |offset| picked", NULL, NULL },
+    { "pre",    "float",  "0.05",
+      "the first window starts this long before the guide, seconds", NULL, NULL },
+    { "post",   "float",  "0.1",
+      "and ends this long after it, seconds", NULL, NULL },
+    { "niter",  "int",    "2",
+      "the passes against a pilot; 0 keeps the first window's AIC "
+      "onsets", NULL, NULL },
+    { "nmed",   "int",    "11",
+      "the traces of the first guide's running median and of a "
+      "pilot", NULL, NULL },
+    { "gmed",   "int",    "5",
+      "the traces of the running median that makes each next guide", NULL, NULL },
+    { "rpre",   "float",  "0.04",
+      "a pass's window starts this long before the guide, seconds", NULL, NULL },
+    { "rpost",  "float",  "0.06",
+      "and ends this long after it, seconds", NULL, NULL },
+    { "cpre",   "float",  "0.01",
+      "the correlation's window starts this long before the pilot's "
+      "onset, seconds", NULL, NULL },
+    { "cpost",  "float",  "0.03",
+      "and ends this long after it, seconds", NULL, NULL },
+    { "maxlag", "float",  "0.01",
+      "the largest lag of a trace against its pilot, seconds", NULL, NULL },
+    { "ccmin",  "float",  "0.6",
+      "the least correlation with the pilot a kept pick has", NULL, NULL },
+    { "snrmin", "float",  "2",
+      "the least SNR a kept pick has, a ratio of rms amplitudes", NULL, NULL },
+    { "snrwin", "float",  "0.02",
+      "the length of the SNR's windows, seconds", NULL, NULL },
+    { "gap",    "float",  "0.02",
+      "a pass's SNR measures the noise ending this long before the "
+      "pick, seconds", NULL, NULL },
+};
+static const char desc_fbpick[] =
+    "The first break of each trace of a gather: time on axis 1 (seconds),\n"
+    "a trace per index of axis 2 at the offset o2 + j d2 or the one x=\n"
+    "gives; every index beyond axis 2 is another gather, picked on its\n"
+    "own. Traces whose |offset| is outside xmin= to xmax= are not picked\n"
+    "and take no part.\n"
+    "\n"
+    "1. The guide: t0 + |x| / v, the first arrival's moveout, or the time\n"
+    "guide= gives for each trace. Each trace's onset is the AIC split of\n"
+    "its samples from the guide less pre= to the guide plus post= (Maeda,\n"
+    "1985; the least k ln var(x_0..x_{k-1}) + (n - k - 1) ln\n"
+    "var(x_k..x_{n-1}) over the splits from 2 to n - 3), and its SNR the\n"
+    "rms of snrwin= seconds from the onset over that of snrwin= before the\n"
+    "window. With niter=0 these are the picks, kept where the SNR is at\n"
+    "least snrmin=.\n"
+    "\n"
+    "2. Otherwise the onsets with that SNR, smoothed by a running median\n"
+    "of nmed= traces along each side of the source (the sign of the\n"
+    "offset), are the guide, and niter= times over: each trace's window\n"
+    "from rpre= before the guide to rpost= after it, scaled to unit rms;\n"
+    "the pilot of a trace, the mean of those windows of the nmed= traces\n"
+    "about it on its side; the pilot's AIC onset; and the trace's lag\n"
+    "within maxlag= of the pilot by normalised cross-correlation over cpre=\n"
+    "before to cpost= after that onset. The pick is the guide's window\n"
+    "start plus the pilot's onset plus the lag, kept where the correlation\n"
+    "is at least ccmin= and the SNR (the rms after the pick over that of\n"
+    "snrwin= ending gap= before it) at least snrmin=; the kept picks,\n"
+    "smoothed by a running median of gmed= traces, are the next guide. A\n"
+    "running median holds its ends, and a trace of no pick takes its\n"
+    "side's medians interpolated by trace.\n"
+    "\n"
+    "The output is a table of n1 = 3 (time, the correlation, the SNR;\n"
+    "fbpick_columns) per trace, zero where no pick is kept, the axes\n"
+    "beyond 1 the input's. A weak arrival is picked better on a stack of\n"
+    "gathers shifted to a common moveout than on one shot alone. Float or\n"
+    "double data; the output keeps the type. One gather is held at a\n"
+    "time.\n";
+static const char *const usage_fbpick[] = {
+    "" GB_CLI_PREFIX "fbpick v=... [t0=0] [x=off.rsf | guide=g.rsf] [xmin=0 xmax=...] [pre=0.05 post=0.1] [niter=2 nmed=11 gmed=5 rpre=0.04 rpost=0.06 cpre=0.01 cpost=0.03 maxlag=0.01 ccmin=0.6] [snrmin=2 snrwin=0.02 gap=0.02] gather.rsf picks.rsf",
+    "" GB_CLI_PREFIX "fbpick v=2500 t0=0.02 x=dist.rsf xmin=60 shot.rsf fb.rsf",
+};
+static const gb_input inputs_fbpick[] = {
+    { "in.rsf", "one", "float or double",
+      "the gathers, time on axis 1, traces on axis 2; stdin when no file is named" },
+    { "x=off.rsf", "one or none", "float or double, one value per trace",
+      "the offset of each trace, in place of o2 + j d2" },
+    { "guide=g.rsf", "one or none", "float or double, one value per trace",
+      "the guide's time of each trace, in place of t0 + |x| / v" },
+};
+static const gb_example examples_fbpick[] = {
+    { "A step between 0.100 and 0.102 s on traces at 100 and 110 m: the onset is the sample at 0.102 s",
+      "" GB_CLI_PREFIX "math n1=100 n2=2 d1=0.002 d2=10 o2=100 \\\n    result=\"0.5+0.5*tanh((x1-0.101)/0.0001)\" |\n" GB_CLI_PREFIX "fbpick v=1000 niter=0 pre=0.05 post=0.05 |\n" GB_CLI_PREFIX "window n1=1 |\n" GB_CLI_PREFIX "disfil",
+      "0:         0.102        0.102", 0,
+      NULL, NULL },
+    { "The guide needs a velocity or a file",
+      "" GB_CLI_PREFIX "spike n1=100 n2=2 | " GB_CLI_PREFIX "fbpick",
+      "fbpick: the guide is t0 + |x| / v, so v= (the first arrival's apparent velocity) must be given and positive, or guide= must name a file of one time per trace", 1,
+      NULL, NULL },
+};
+static const char *const refs_fbpick[] = {
+    "Maeda, N., 1985, A method for reading and checking phase times in autoprocessing system of seismic wave data: Zisin, 38, 365-379, doi:10.4294/zisin1948.38.3_365.",
+    "Sleeman, R., and van Eck, T., 1999, Robust automatic P-phase picking: an on-line implementation in the analysis of broadband seismogram recordings: Physics of the Earth and Planetary Interiors, 113, 265-275, doi:10.1016/S0031-9201(99)00007-2.",
 };
 
 static const gb_param params_fft1[] = {
@@ -4297,13 +4520,22 @@ static const gb_param params_mutter[] = {
       "the offset the line is centred on, in axis-2 units; the line "
       "uses |x - x0|", NULL, NULL },
     { "tlen",  "float",  "0",
-      "linear taper length past the line, in axis-1 units; 0 cuts "
-      "sharp", NULL, NULL },
+      "taper length past the line, in axis-1 units, shaped by "
+      "taper=; 0 cuts sharp", NULL, NULL },
     { "inner", "bool",   "false",
       "zero after the line instead of before it", NULL, NULL },
     { "x",     "string", NULL,
       "a float or double file of one offset per trace, in place of "
       "o2 + j d2; a count other than n2 is refused", NULL, "in" },
+    { "tmute", "string", NULL,
+      "a float or double file of one mute time per trace, in axis-1 "
+      "units, in place of the line: every trace's time (n2 n3 ...), "
+      "or n2 used for every gather; another count is refused, and "
+      "so are t0=, slope=, v0=, x0= and x= beside it", NULL, "in" },
+    { "taper", "enum",   "linear",
+      "the shape of the tlen= taper: linear rises as u, cosine as "
+      "0.5 (1 - cos(pi u)), u from zero on the line to one tlen "
+      "past it", "linear,cosine", NULL },
 };
 static const char desc_mutter[] =
     "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\n"
@@ -4311,8 +4543,9 @@ static const char desc_mutter[] =
     "as a velocity, slope = 1/v0, and the two spellings do not mix.\n"
     "The default zeroes every sample before the line (an outer mute; a\n"
     "sample exactly on it is kept), inner=y zeroes every sample after\n"
-    "it. tlen= widens the cut into a linear taper over that much of\n"
-    "the time axis, from zero on the line to one tlen past it. A call\n"
+    "it. tlen= widens the cut into a taper over that much of the\n"
+    "time axis, from zero on the line to one tlen past it, linear\n"
+    "unless taper= says otherwise. A call\n"
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
     "is an input without an axis 2 to carry offsets, and so is a t0=,\n"
     "x0=, slope=, v0=, or tlen= that is nan or inf. The whole input\n"
@@ -4336,21 +4569,49 @@ static const char desc_mutter[] =
     "offsets is refused, naming both counts, and so is one that holds\n"
     "a nan or inf; without x= the tool runs as it did. Changed\n"
     "2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n"
-    "2026-12-06): no file of offsets was taken.\n";
+    "2026-12-06): no file of offsets was taken.\n"
+    "\n"
+    "A mute that follows picks, first breaks say, is no line: tmute=\n"
+    "names a float or double file of one mute time per trace, in\n"
+    "axis-1 units, which takes the place of the line for that trace,\n"
+    "so the outer and inner mutes and tlen= work on it as on the line.\n"
+    "It holds a time for every trace of the input (n2 n3 ...), or n2\n"
+    "of them, used again for every gather along the higher axes; any\n"
+    "other count is refused, naming both, as is a nan or inf time. It\n"
+    "does not mix with the line: t0=, slope=, v0=, x0= or x= beside it\n"
+    "is refused. taper=cosine shapes the taper as\n"
+    "0.5 (1 - cos(pi u)), u running from zero on the line to one tlen\n"
+    "past it, where the default taper=linear is u itself; without\n"
+    "tlen= there is no taper to shape, and one line on stderr says so.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] [x=offsets.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
+    "" GB_CLI_PREFIX "mutter tmute=times.rsf tlen=0.02 taper=cosine in.rsf out.rsf",
 };
 static const gb_input inputs_mutter[] = {
     { "in.rsf", "one", "float or double",
       "a gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
     { "x=offsets.rsf", "one or none", "float or double",
       "one offset per trace, n2 of them, in place of o2 and d2" },
+    { "tmute=times.rsf", "one or none", "float or double",
+      "one mute time per trace, in axis-1 units, for every trace of the input or n2 of them, in place of the line" },
 };
 static const gb_example examples_mutter[] = {
     { "The line t = x on a constant gather of ones",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 | " GB_CLI_PREFIX "mutter t0=0 slope=1 | " GB_CLI_PREFIX "disfil",
       "0:             1            1            1            1            0", 0,
+      NULL, NULL },
+    { "A time per trace: the first trace muted before t = 1, the second before t = 2",
+      "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 o1=0 | " GB_CLI_PREFIX "math result=1+x2 |\n    " GB_CLI_PREFIX "window n1=1 > tm.rsf\n" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 o1=0 | " GB_CLI_PREFIX "mutter tmute=tm.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             0            1            1            1            0", 0,
+      NULL, NULL },
+    { "A cosine taper over two samples past the line rises 0, 0.5, 1",
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 o1=0 n2=1 | " GB_CLI_PREFIX "mutter t0=1 tlen=2 taper=cosine | " GB_CLI_PREFIX "disfil",
+      "0:             0            0          0.5            1            1", 0,
+      NULL, NULL },
+    { "A mute time file beside a mute line is refused",
+      "" GB_CLI_PREFIX "spike n1=4 n2=2 > tm.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 | " GB_CLI_PREFIX "mutter tmute=tm.rsf t0=1",
+      "mutter: a mute time file and a mute line do not mix; give tmute= alone, or t0=, slope=, v0=, x0=, x= without it", 1,
       NULL, NULL },
     { "A mute with no line is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "mutter",
@@ -5548,6 +5809,11 @@ static const gb_param params_pickphase[] = {
     { "unc",       "float",  "0.05",
       "the uncertainty written for every pick, s; positive and "
       "finite. hypoloc weighs a pick by one over it", NULL, NULL },
+    { "none",      "enum",   "refuse",
+      "a run with no event of four picks at three stations: refuse, "
+      "exit 1 and write nothing; empty, write the picks and "
+      "eventsout= with no rows (n2 = 0) and exit 0, the line on "
+      "stderr saying so", "refuse,empty", NULL },
     { "eventsout", "string", NULL,
       "where to write the events written: double, n1 = 3 (the "
       "event's index in stalta's tables, its start on axis 1, its "
@@ -5603,7 +5869,12 @@ static const char desc_pickphase[] =
     "labels to. A trigger table that is not n1 = 4, holds a\n"
     "value that is nan or inf, an event or station that is not a whole\n"
     "number, or a station beyond the traces of the record is refused,\n"
-    "and so is a run that writes no event. One trace is held at a time.\n";
+    "and so is a run that writes no event, unless none=empty: then the\n"
+    "line ends by saying so, the picks and eventsout= are written with no\n"
+    "rows (n2 = 0), and the run exits 0, so that a flow over many records\n"
+    "goes on past a quiet one. A trigger table of no rows, as stalta\n"
+    "none=empty writes it, is a run with no event. One trace is held at a\n"
+    "time.\n";
 static const char *const usage_pickphase[] = {
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf [method=aic] [before=1] [after=0.5] [unc=0.05] [eventsout=ev.rsf] in.rsf picks.rsf",
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf hp.rsf picks.rsf",
@@ -6575,7 +6846,7 @@ static const gb_example examples_rotate[] = {
 };
 
 static const gb_param params_scale[] = {
-    { "dscale", "float", "1", "multiply every value by this", NULL, NULL },
+    { "dscale", "float", "1",   "multiply every value by this", NULL, NULL },
     { "rscale", "float", "1",
       "same as dscale, in the older spelling", NULL, NULL },
     { "axis",   "int",   "0",
@@ -6583,6 +6854,10 @@ static const gb_param params_scale[] = {
       "each spanning axes 1 through axis, and every block is "
       "divided by its own largest magnitude (axis=1 normalizes each "
       "trace, axis=2 each panel); 0 normalizes nothing", NULL, NULL },
+    { "norm",   "enum",  "max",
+      "what a block is divided by under axis=: max its largest "
+      "magnitude, l2 the square root of its sum of squares; refused "
+      "with axis=0", "max,l2", NULL },
 };
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
@@ -6591,10 +6866,17 @@ static const char desc_scale[] =
     "double data; run dd first for anything else. The output keeps\n"
     "the input's type, and a double input is scaled or normalized in\n"
     "double. A constant streams block by block; a normalization holds\n"
-    "a few blocks at a time, never the whole input.\n";
+    "a few blocks at a time, never the whole input.\n"
+    "\n"
+    "A normalization divides each block by its largest magnitude, or\n"
+    "under norm=l2 by its euclidean norm, the square root of the sum\n"
+    "of its squares, summed in double: each trace then has unit\n"
+    "energy, as a normalized cross-correlation compares traces.\n"
+    "norm= with axis=0 names no block and is refused.\n";
 static const char *const usage_scale[] = {
     "" GB_CLI_PREFIX "scale dscale=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "scale axis=2 < in.rsf > out.rsf",
+    "" GB_CLI_PREFIX "scale axis=1 norm=l2 in.rsf out.rsf",
 };
 static const gb_input inputs_scale[] = {
     { "in.rsf", "one", "float or double",
@@ -6608,6 +6890,14 @@ static const gb_example examples_scale[] = {
     { "Normalize each trace by its own peak",
       "" GB_CLI_PREFIX "spike n1=3 k1=2 mag=4 | " GB_CLI_PREFIX "scale axis=1 | " GB_CLI_PREFIX "disfil",
       "0:             0            1            0", 0,
+      NULL, NULL },
+    { "Normalize each trace to unit energy: 3 and 4 become 0.6 and 0.8",
+      "" GB_CLI_PREFIX "spike n1=3 nsp=2 k1=1,3 mag=3,4 | " GB_CLI_PREFIX "scale axis=1 norm=l2 | " GB_CLI_PREFIX "disfil",
+      "0:           0.6            0          0.8", 0,
+      NULL, NULL },
+    { "norm= with no block to normalize is refused",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "scale norm=l2",
+      "scale: norm= says how to normalize, and with axis=0 there is no block to normalize; give axis= too", 1,
       NULL, NULL },
 };
 
@@ -7193,6 +7483,11 @@ static const gb_param params_stalta[] = {
       "longest moveout of the first arrival across the array; a "
       "trigger that begins within it of an event's first trigger "
       "belongs to no other event", NULL, NULL },
+    { "none",     "enum",   "refuse",
+      "a record with no event: refuse, exit 1 and write no table "
+      "but ratioout=; empty, write the events and trigout= with no "
+      "rows (n2 = 0) and exit 0, the line on stderr saying so, so "
+      "that a flow over many records goes on past a quiet one", "refuse,empty", NULL },
     { "trigout",  "string", NULL,
       "where to write the triggers of the events, the table "
       "pickphase reads: double, n1 = 4 (event, station, begin, end "
@@ -7262,7 +7557,7 @@ static const char desc_stalta[] =
     "record_mseed_ids, which pickphase holds the record it picks to. ratioout=\n"
     "writes the ratio itself, the input's shape and type, and is written\n"
     "in full before a refusal, so it outlives a run that finds no event.\n"
-    "A record with no event is refused, in one line that says how many stations began a\n"
+    "A record with no event is refused unless none=empty, in one line that says how many stations began a\n"
     "trigger within win= at most; so is a sample that is nan or inf,\n"
     "named with its trace and time. One trace is held at a time; the\n"
     "triggers are held until the end.\n";
@@ -8619,6 +8914,12 @@ const gb_tool gb_tools[] = {
       inputs_deco, NP(inputs_deco),
       examples_deco, NP(examples_deco),
       refs_deco, NP(refs_deco), 0, gb_tool_deco, NULL },
+    { "delaytime",  "A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares.",
+      desc_delaytime, usage_delaytime, NP(usage_delaytime),
+      params_delaytime, NP(params_delaytime),
+      inputs_delaytime, NP(inputs_delaytime),
+      examples_delaytime, NP(examples_delaytime),
+      refs_delaytime, NP(refs_delaytime), 0, gb_tool_delaytime, NULL },
     { "detrend",    "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",
       desc_detrend, usage_detrend, NP(usage_detrend),
       params_detrend, NP(params_detrend),
@@ -8673,6 +8974,12 @@ const gb_tool gb_tools[] = {
       inputs_eventmask, NP(inputs_eventmask),
       examples_eventmask, NP(examples_eventmask),
       refs_eventmask, NP(refs_eventmask), 0, gb_tool_eventmask, NULL },
+    { "fbpick",     "First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces.",
+      desc_fbpick, usage_fbpick, NP(usage_fbpick),
+      params_fbpick, NP(params_fbpick),
+      inputs_fbpick, NP(inputs_fbpick),
+      examples_fbpick, NP(examples_fbpick),
+      refs_fbpick, NP(refs_fbpick), 0, gb_tool_fbpick, NULL },
     { "fft1",       "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
       desc_fft1, usage_fft1, NP(usage_fft1),
       params_fft1, NP(params_fft1),
@@ -8781,7 +9088,7 @@ const gb_tool gb_tools[] = {
       inputs_membrane, NP(inputs_membrane),
       examples_membrane, NP(examples_membrane),
       refs_membrane, NP(refs_membrane), 0, gb_tool_membrane, NULL },
-    { "mutter",     "Mute above or below a linear time-offset line.",
+    { "mutter",     "Mute above or below a linear time-offset line, or a time given per trace.",
       desc_mutter, usage_mutter, NP(usage_mutter),
       params_mutter, NP(params_mutter),
       inputs_mutter, NP(inputs_mutter),

@@ -1236,6 +1236,8 @@ check "smooth returns at once on a rect far wider than the axis" "0 1" \
 # two copies of the fixture: totals and orders are arithmetic.
 check "cat stacks on a new axis" "12" \
     "$("$GB"cat "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"attr want=total)"
+check "cat joins more than 64 inputs" "420" \
+    "$("$GB"cat $(i=0; while [ $i -lt 70 ]; do printf '%s ' "$WORK/a.rsf"; i=$((i + 1)); done) | "$GB"attr want=total)"
 check "cat new axis is defined" \
     "    n3=2           d3=1           o3=0          " \
     "$("$GB"cat "$WORK/a.rsf" "$WORK/a.rsf" > "$WORK/cc.rsf" \
@@ -1363,6 +1365,12 @@ check "scale axis=1 normalizes per trace" \
     "$("$GB"scale axis=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "scale axis=2 normalizes the pane" "0.16666667" \
     "$("$GB"scale axis=2 < "$WORK/a.rsf" | "$GB"attr want=min)"
+# norm=l2: 3 and 4 on one trace are divided by 5.
+check "scale axis=1 norm=l2 divides by the trace's euclidean norm" \
+    "   0:           0.6            0          0.8" \
+    "$("$GB"spike n1=3 nsp=2 k1=1,3 mag=3,4 | "$GB"scale axis=1 norm=l2 | "$GB"disfil)"
+refuses "scale refuses norm= with axis=0" "scale: norm= says how to normalize" \
+    "$WORK/a.rsf" scale norm=l2
 check "scale refuses a constant and a normalization together" "1" \
     "$("$GB"scale dscale=2 axis=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "scale rejects an axis the input lacks" "1" \
@@ -2534,6 +2542,20 @@ refuses "mutter refuses t0=nan" "mutter: t0=nan is not finite" \
     "$WORK/a.rsf" mutter t0=nan
 refuses "mutter refuses v0=inf" "mutter: v0=inf is not finite" \
     "$WORK/a.rsf" mutter v0=inf
+# tmute= in place of the line: trace 1 muted before t = 1, trace 2
+# before t = 2, each time a sample of a file of one time per trace.
+"$GB"spike n1=4 n2=2 d1=1 o1=0 | "$GB"math result=1+x2 | "$GB"window n1=1 \
+    > "$WORK/mtt.rsf"
+check "mutter tmute= mutes each trace at its own time" \
+    "   0:             0            1            1            1            0" \
+    "$("$GB"spike n1=4 n2=2 d1=1 o1=0 | "$GB"mutter tmute="$WORK/mtt.rsf" | "$GB"disfil | sed -n 1p)"
+# taper=cosine over tlen=2 past t = 1: u = 0 0 0.5 1 1, so 0 0 0.5 1 1.
+check "mutter taper=cosine is 0.5 (1 - cos(pi u)) past the line" \
+    "   0:             0            0          0.5            1            1" \
+    "$("$GB"spike n1=5 d1=1 o1=0 n2=1 | "$GB"mutter t0=1 tlen=2 taper=cosine | "$GB"disfil)"
+refuses "mutter refuses tmute= beside a mute line" \
+    "mutter: a mute time file and a mute line do not mix" \
+    "$WORK/a.rsf" mutter tmute="$WORK/mtt.rsf" t0=1
 
 # ---- resamp --------------------------------------------------------
 # the ramp 0 1 2 at half the interval: linear interpolation fills
@@ -2801,6 +2823,18 @@ check "bandpass refuses a corner past Nyquist" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"bandpass fhi=0.6 > /dev/null 2>&1; echo $?)"
 check "bandpass refuses an empty band" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"bandpass flo=0.3 fhi=0.2 > /dev/null 2>&1; echo $?)"
+# design=band: a cosine at the centre sqrt(flo fhi) = 1/3 passes
+# whole; one corner alone, or two orders that differ, are refused,
+# and so is passes=0.
+check "bandpass design=band passes the centre whole" \
+    "   0:             1         -0.5         -0.5            1         -0.5" \
+    "$("$GB"math n1=12 d1=1 result='cos(2*pi*x1/3)' | "$GB"bandpass design=band flo=0.25 fhi=0.4444444444444444 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+refuses "bandpass design=band refuses one corner" "bandpass: design=band needs both corners, flo= and fhi=" \
+    "$WORK/a.rsf" bandpass design=band fhi=0.3
+refuses "bandpass design=band refuses two orders" "bandpass: design=band has one order: give nlo= and nhi= the same, or one of them" \
+    "$WORK/a.rsf" bandpass design=band flo=0.1 fhi=0.3 nlo=2 nhi=3
+refuses "bandpass refuses passes=0" "bandpass: passes= counts the times the response is applied; at least 1" \
+    "$WORK/a.rsf" bandpass fhi=0.3 passes=0
 
 # ---- filter --------------------------------------------------------
 # the cosine at f = 0.25: a ramp response through one there leaves
@@ -3293,6 +3327,14 @@ refuses "dispersion refuses an x= that is neither one row nor a row per gather" 
 refuses "dispersion refuses an infinite offset" \
     "dispersion: x= gives trace 2 an infinite offset; a nan offset leaves a trace out" \
     "$WORK/disp_three.rsf" dispersion vmin=1 vmax=2 nv=2 x="$WORK/disp_xinf.rsf"
+
+# ---- fbpick ---------------------------------------------------------
+check "fbpick picks a step between 0.100 and 0.102 s at 0.102 s" \
+    "   0:         0.102        0.102" \
+    "$("$GB"math n1=100 n2=2 d1=0.002 d2=10 o2=100 result='0.5+0.5*tanh((x1-0.101)/0.0001)' |
+       "$GB"fbpick v=1000 niter=0 pre=0.05 post=0.05 | "$GB"window n1=1 | "$GB"disfil)"
+check "fbpick refuses a call with no guide" "1" \
+    "$("$GB"spike n1=100 n2=2 | "$GB"fbpick > /dev/null 2>&1; echo $?)"
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \
