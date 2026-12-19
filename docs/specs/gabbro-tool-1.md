@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-14 00:22 MST
+Updated 2026-12-19 16:25 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -38,6 +38,13 @@ remove or retype one, without bumping the version.
   (`docs/design/per-tool-hash.md`, ADR 0076; added 2026-12-04). The
   flow engine keys the tool by it, and by the binary's digest when it
   is absent.
+- `python`, present only on a python-backed tool (ADR 0046), names
+  the module its launcher runs, `{"module": "gabbro.passive.velbody",
+  "named": false}`, and whether the module is handed the tool's name
+  ahead of its arguments (`graph`, `grey` and `wiggle` share one). A
+  sibling's tool names a module of its own package. The flow engine
+  starts that module itself and keys the task on its package's
+  source. *Added 2026-12-19 16:25 MST (ADR 0046, the amendment of that day).*
 - `open` is true for a tool that accepts keys it does not declare
   (`put`, `math`); a validator defers unknown keys to the tool then
   and refuses them otherwise.

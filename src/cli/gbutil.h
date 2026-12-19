@@ -148,8 +148,19 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog);
  * it, the package. */
 void gbcli_set_argv0(const char *argv0);
 
+/* the python package a python-backed tool's module is in: the core's
+ * own (its name, GB_NAME) unless a sibling's launcher names its own
+ * package here before any dispatch, as gabbro-active's main() does
+ * (the core's ADR 0080; ADR 0046, the amendment of 2026-12-19). the
+ * flow verbs are the core launcher's alone, which never changes it. */
+extern const char *gbcli_python_package;
+
+/* the module a python-backed tool runs: <package>.<tail>, the package
+ * gbcli_python_package names, written into buf of n bytes. */
+void gbcli_python_module(const char *tail, char *buf, size_t n);
+
 /* the python seam the flow verbs and the python-backed tools share:
- * exec python3 on the module <project>.<tail> with argv, as `-B -m`
+ * exec python3 on the module <package>.<tail> with argv, as `-B -m`
  * would run it but with the working directory left off sys.path
  * (PY_BOOT in gbutil.c says why), with PYTHONPATH
  * pointed at the package (a checkout or an installed prefix, probed

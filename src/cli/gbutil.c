@@ -596,12 +596,20 @@ static const char *find_self(const char *argv0, char *buf, size_t n)
     return argv0;
 }
 
+const char *gbcli_python_package = GB_NAME;
+
+void gbcli_python_module(const char *tail, char *buf, size_t n)
+{
+    snprintf(buf, n, "%s.%s", gbcli_python_package, tail);
+}
+
 /* prepend the package directory to PYTHONPATH so a clean checkout
  * works with nothing installed: $GB_PYTHONPATH wins, else walk up
  * from the binary's real location looking for the package in either
  * layout, <root>/python (a checkout) or <prefix>/lib/<name>/python
- * (make install, cmake --install). quietly does nothing when neither
- * is found; a pip-installed package serves. */
+ * (make install, cmake --install), or for a sibling's package
+ * (gbcli_python_package) in a checkout of the sibling. quietly does
+ * nothing when none is found; a pip-installed package serves. */
 static void pkg_pythonpath(void)
 {
     static char self[4096];
@@ -610,6 +618,8 @@ static void pkg_pythonpath(void)
     static char merged[8800];
     const char *pkg = getenv("GB_PYTHONPATH");
     const char *old = getenv("PYTHONPATH");
+    const char *own = gbcli_python_package;
+    int         sib = strcmp(own, GB_NAME) != 0;
     int         depth;
 
     if (pkg == NULL || pkg[0] == '\0') {
@@ -620,6 +630,19 @@ static void pkg_pythonpath(void)
 
                 if (slash == NULL || slash == root) break;
                 *slash = '\0';
+                /* a sibling's launcher looks for its own package in a
+                 * checkout of the sibling; the core's comes from an
+                 * install or GB_PYTHONPATH. */
+                if (sib) {
+                    snprintf(probe, sizeof probe,
+                             "%s/python/%s/__init__.py", root, own);
+                    if (access(probe, R_OK) == 0) {
+                        snprintf(probe, sizeof probe, "%s/python", root);
+                        pkg = probe;
+                        break;
+                    }
+                    continue;
+                }
                 snprintf(probe, sizeof probe,
                          "%s/python/%s/flow/cli.py", root, GB_NAME);
                 if (access(probe, R_OK) == 0) {
@@ -703,7 +726,7 @@ int gbcli_exec_python(const char *tail, int argc, char **argv)
     int         i;
 
     if (py == NULL || py[0] == '\0') py = "python3";
-    snprintf(module, sizeof module, "%s.%s", GB_NAME, tail);
+    gbcli_python_module(tail, module, sizeof module);
 
     pargs = malloc(((size_t)argc + 6) * sizeof *pargs);
     if (pargs == NULL) {

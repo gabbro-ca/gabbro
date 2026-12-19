@@ -1336,6 +1336,15 @@ static void json_list(const char *s)
  * would need the schema version raised. */
 const char *(*gbcli_build_hash)(const char *name) = NULL;
 
+/* the module a python-backed tool runs and whether it is handed the
+ * tool's name first, which --describe reports so that the flow engine
+ * starts the module as the shim would and keys the task on its
+ * package, a sibling's tool among them (ADR 0046, the amendment of
+ * 2026-12-19). set by gbcli_python_tool around its describe; NULL for
+ * a tool written in C. */
+static const char *g_py_module = NULL;
+static int         g_py_named  = 0;
+
 /* 1 when the tool declares a parameter of this name itself: its own
  * row is the one that governs (grey's out= is the picture, not the
  * universal alias of output=), so the universal row is not listed
@@ -1364,6 +1373,11 @@ void gbcli_describe(const gb_tool *tool)
         const char *h = gbcli_build_hash(tool->name);
 
         if (h != NULL) printf(",\"build_hash\":\"%s\"", h);
+    }
+    if (g_py_module != NULL) {
+        fputs(",\"python\":{\"module\":", stdout);
+        json_str(g_py_module);
+        printf(",\"named\":%s}", g_py_named ? "true" : "false");
     }
     fputs(",\"summary\":", stdout);
     json_str(tool != NULL ? tool->summary : "");
@@ -1774,7 +1788,13 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
         return gbcli_fail(name, &e);
     }
     if (a.describe) {
+        char module[128];
+
+        gbcli_python_module(tail, module, sizeof module);
+        g_py_module = module;
+        g_py_named  = pass_name;
         gbcli_describe(gb_tool_find(name));
+        g_py_module = NULL;
         gbcli_free(&a);
         return 0;
     }
