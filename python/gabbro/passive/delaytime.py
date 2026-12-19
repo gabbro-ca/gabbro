@@ -45,12 +45,10 @@ NSUB    = 200               # points of each path's integral
 
 
 def grid_of(x0, x1, step):
-    '''nodes from the multiple of step at or below x0 to the first at or beyond x1'''
+    '''nodes from the multiple of step at or below x0, step apart, while below x1 + step (np.arange's nodes), two at least'''
     lo = np.floor(x0 / step) * step
-    n  = int(np.floor((x1 - lo) / step + 1e-9)) + 1
-    if lo + (n - 1) * step < x1 - 1e-9:
-        n += 1
-    return lo + step * np.arange(max(n, 2))
+    g  = np.arange(lo, x1 + step, step)
+    return g if g.size >= 2 else np.array([lo, lo + step])
 
 
 def interp_matrix(xq, grid):

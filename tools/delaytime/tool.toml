@@ -32,8 +32,9 @@ slowness S from xs to xr, scaled by the true distance over the
 distance along the line, the least-squares form of the plus-minus
 method (Hagedoorn, 1959; Palmer, 1986; Lawton, 1989). D, the delay
 time, is linear between nodes ddel= metres apart and S between nodes
-dslo= metres apart, each held at its ends, both grids spanning x0= to
-x1= (default the picks' positions). The system adds lamd= times the
+dslo= metres apart, each held at its ends, each grid from the multiple
+of its step at or below x0= and on while below x1= plus a step
+(default the picks' least and greatest positions). The system adds lamd= times the
 second differences of D and lams= times those of S, and S damped
 toward 1/v0= by 1e-3 lams=; it is solved by least squares niter=
 times, each pass reweighting the picks by Huber's weights of width
