@@ -15,3 +15,4 @@ fft1: The inverse wants a spectrum, and says so
 bandpass: A filter with no corner is refused
 clip: The two grammars do not mix
 threshold: A threshold of nothing is refused
+gain: A gain of nothing is refused

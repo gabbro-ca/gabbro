@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'threshold', 'scale'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'threshold', 'scale', 'gain'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true
 FLAGS = {
     ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',

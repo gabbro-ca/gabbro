@@ -9,6 +9,7 @@ pub mod window;
 pub mod bandpass;
 pub mod clip;
 pub mod fft1;
+pub mod gain;
 pub mod scale;
 pub mod smooth;
 pub mod threshold;

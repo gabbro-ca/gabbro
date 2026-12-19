@@ -42,6 +42,8 @@ clip (float or double data only): a native_int file still gets "run dd first"
 clip (float or double data only): a complex file is refused with the truth, never "run dd first"
 scale (float or double data only): a native_int file still gets "run dd first"
 scale (float or double data only): a complex file is refused with the truth, never "run dd first"
+gain (float or double data only): a native_int file still gets "run dd first"
+gain (float or double data only): a complex file is refused with the truth, never "run dd first"
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double

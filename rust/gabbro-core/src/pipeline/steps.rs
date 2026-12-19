@@ -16,6 +16,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::gain::Gain;
 use crate::kernels::scale::{multiply, normalize, Scale};
 use crate::kernels::smooth::smooth;
 use crate::kernels::threshold::Threshold;
@@ -513,6 +514,49 @@ impl TraceRun for ScaleRun {
 impl WholeRun for ScaleRun {
     fn run(&self, b: Block) -> Result<Block> {
         b.apply_real("scale", self)
+    }
+}
+
+// ---- gain ---------------------------------------------------------------------
+
+struct GainSpec(Gain);
+
+/// `gb gain`: each sample times t^tpow exp(epow t), then raised to gpow
+/// with its sign kept, trace by trace.
+pub fn gain(g: Gain) -> Result<Step> {
+    g.validate()?;
+    Ok(Box::new(GainSpec(g)))
+}
+
+impl StepSpec for GainSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("gain", dtype)?;
+        let Some(ax1) = m.axes.first().filter(|a| a.n >= 1) else {
+            bail!("the input has no axis 1 to gain along");
+        };
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to gain");
+        }
+        let run = GainRun { gain: self.0, fac: self.0.factors(ax1) };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+struct GainRun {
+    gain: Gain,
+    fac: Vec<f64>,
+}
+
+impl RealOp for GainRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.gain.apply(&self.fac, v);
+        Ok(())
+    }
+}
+
+impl TraceRun for GainRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("gain", self)
     }
 }
 
