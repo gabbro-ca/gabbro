@@ -18,9 +18,10 @@ use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
-use crate::kernels::pad::{AxisPad, Pad};
+use crate::kernels::pad::{move_rows, AxisPad, Pad};
 use crate::kernels::smooth::smooth;
 use crate::kernels::spray::{repeat_groups, Spray};
+use crate::kernels::stack::{Acc, Stack};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
@@ -579,6 +580,120 @@ impl TraceRun for SprayRun {
         let whole = all.len() / self.per * self.per;
         *part = all.slice(whole, all.len() - whole);
         Ok(all.gather(&Groups { per: self.per, n: self.n }))
+    }
+}
+
+// ---- stack --------------------------------------------------------------------
+
+struct StackSpec {
+    stack: Stack,
+    axis: usize,
+}
+
+/// `gb stack`: axis `axis` (1-based) collapsed to one sample.
+pub fn stack(stack: Stack, axis: usize) -> Result<Step> {
+    stack.validate()?;
+    Ok(Box::new(StackSpec { stack, axis }))
+}
+
+impl StepSpec for StackSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("stack", dtype)?;
+        let (nd, axis) = (m.axes.len(), self.axis);
+        if axis < 1 || axis > nd {
+            bail!("--axis={axis} outside the input's {nd}");
+        }
+        let sax = &m.axes[axis - 1];
+        if sax.n == 0 {
+            bail!("axis {axis} holds no samples to stack");
+        }
+        // the row names key1..keyN name the rows of axis 1, which a stack
+        // along it collapses (issue #155)
+        let mut meta = m.clone();
+        if axis == 1 {
+            move_rows(&mut meta, |_| None);
+        }
+        meta.axes[axis - 1].n = 1;
+        let counts = m.counts();
+        let (n1, na) = (counts[0], sax.n);
+        let inner: usize = counts[..axis - 1].iter().product();
+        // along axis 1 one trace at a time, below a slower axis every place
+        let (width, o, d) = (if axis == 1 { 1 } else { inner }, sax.o, sax.d);
+        let acc = match dtype {
+            Dtype::F64 => AccOf::F64(Acc::new(self.stack, width, na, o, d)),
+            _ => AccOf::F32(Acc::new(self.stack, width, na, o, d)),
+        };
+        let run = StackRun { axis, n1, na, ti: inner.checked_div(n1).unwrap_or(0), held: Mutex::new((0, acc)) };
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// A stack's running sums, in the input's precision.
+enum AccOf {
+    F32(Acc<f32>),
+    F64(Acc<f64>),
+}
+
+/// The traces of a stack stream through in order. Along axis 1 each
+/// trace is one output sample; along a slower axis each trace is added
+/// to the running stack of its place below the axis, and that place is
+/// written when the last sample along the axis is in, so only the
+/// positions below the axis are held (and under a median every sample
+/// along it there).
+struct StackRun {
+    axis: usize,
+    n1: usize,
+    na: usize,
+    /// traces below the stacked axis (axis >= 2)
+    ti: usize,
+    /// the next trace expected, and the running stack
+    held: Mutex<(usize, AccOf)>,
+}
+
+impl StackRun {
+    fn traces<T: Real>(&self, acc: &mut Acc<T>, first: usize, v: &[T]) -> Vec<T> {
+        let mut out = Vec::new();
+        if self.n1 == 0 {
+            return out;
+        }
+        if self.axis == 1 {
+            let mut y = [T::zero()];
+            for trace in v.chunks_exact(self.n1) {
+                for (k, x) in trace.iter().enumerate() {
+                    acc.add(k, 0, std::slice::from_ref(x));
+                }
+                acc.finish(0, &mut y);
+                out.push(y[0]);
+            }
+            return out;
+        }
+        for (t, trace) in v.chunks_exact(self.n1).enumerate() {
+            let g = first + t;
+            let (i, k) = (g % self.ti, g / self.ti % self.na);
+            acc.add(k, i * self.n1, trace);
+            if k + 1 == self.na {
+                let at = out.len();
+                out.resize(at + self.n1, T::zero());
+                acc.finish(i * self.n1, &mut out[at..]);
+            }
+        }
+        out
+    }
+}
+
+impl TraceRun for StackRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        let mut held = self.held.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let (next, acc) = &mut *held;
+        if first != *next {
+            bail!("stack was handed trace {first} where it expected trace {next}");
+        }
+        *next = first + b.len().checked_div(self.n1).unwrap_or(0);
+        Ok(match (acc, b) {
+            (AccOf::F32(a), Block::F32(v)) => Block::F32(self.traces(a, first, &v)),
+            (AccOf::F64(a), Block::F64(v)) => Block::F64(self.traces(a, first, &v)),
+            _ => bail!("stack was handed samples of the wrong type"),
+        })
     }
 }
 

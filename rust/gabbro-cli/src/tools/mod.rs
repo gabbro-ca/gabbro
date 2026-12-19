@@ -18,6 +18,7 @@ pub mod fft1;
 pub mod pad;
 pub mod smooth;
 pub mod spray;
+pub mod stack;
 pub mod transp;
 pub mod window;
 
@@ -92,6 +93,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<pad::Args>(),
     tool::<smooth::Args>(),
     tool::<spray::Args>(),
+    tool::<stack::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),
 ];
