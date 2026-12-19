@@ -16,6 +16,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::scale::{multiply, normalize, Scale};
 use crate::kernels::smooth::smooth;
 use crate::kernels::threshold::Threshold;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
@@ -445,6 +446,73 @@ impl RealOp for ThresholdRun {
 impl TraceRun for ThresholdRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("threshold", self)
+    }
+}
+
+// ---- scale --------------------------------------------------------------------
+
+struct ScaleSpec(Scale);
+
+/// `gb scale`: every sample times a constant, or each block of axes 1
+/// through `axis` divided by its own peak. A constant and a block of one
+/// trace work trace by trace; a block of several needs the whole cube
+/// here (gb scale itself streams a few blocks at a time instead).
+pub fn scale(s: Scale) -> Step {
+    Box::new(ScaleSpec(s))
+}
+
+/// Samples in one block of a normalization along axes 1..=axis, once
+/// the input has passed [`scale`]'s checks.
+pub fn scale_block(m: &Meta, axis: NonZeroUsize) -> usize {
+    m.axes.iter().take(axis.get()).map(|a| a.n).product()
+}
+
+impl StepSpec for ScaleSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("scale", dtype)?;
+        let run = match self.0 {
+            Scale::Factor(f) => Run::Trace(Box::new(ScaleRun::Factor(f))),
+            Scale::Normalize(axis) => {
+                let nd = m.axes.len();
+                if axis.get() > nd {
+                    bail!("--axis={axis} outside the input's {nd}");
+                }
+                if let Some(k) = m.axes.iter().take(axis.get()).position(|a| a.n == 0) {
+                    bail!("axis {} is empty, so there is no block to normalize", k + 1);
+                }
+                let run = ScaleRun::Normalize(scale_block(m, axis));
+                if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) }
+            }
+        };
+        Ok(Started { meta: m.clone(), dtype, run })
+    }
+}
+
+/// A scale started: the constant, or the samples in one block.
+pub enum ScaleRun {
+    Factor(f64),
+    Normalize(usize),
+}
+
+impl RealOp for ScaleRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        match *self {
+            ScaleRun::Factor(f) => multiply(v, f),
+            ScaleRun::Normalize(block) => normalize(v, block),
+        }
+        Ok(())
+    }
+}
+
+impl TraceRun for ScaleRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("scale", self)
+    }
+}
+
+impl WholeRun for ScaleRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("scale", self)
     }
 }
 

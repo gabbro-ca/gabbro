@@ -14,6 +14,7 @@ pub mod bandpass;
 pub mod chain;
 pub mod clip;
 pub mod fft1;
+pub mod scale;
 pub mod smooth;
 pub mod threshold;
 pub mod transp;
@@ -86,6 +87,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
     tool::<fft1::Args>(),
+    tool::<scale::Args>(),
     tool::<smooth::Args>(),
     tool::<threshold::Args>(),
     tool::<transp::Args>(),
