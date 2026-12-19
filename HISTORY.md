@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `dcfa6844` (2026-12-19) seam: a sibling's python-backed tool runs its own package's module, names it in --describe, and the engine starts and keys it (part of #520; ADR 0080)
 - `ac0494be` (2026-12-19) Merge fbpick: fbpick: first breaks of a gather, AIC onsets about a guide refined against a pilot of neighbouring traces (part of #520 and #403) (#567)
 - `20795727` (2026-12-19) Merge main into fbpick: main at 687847c6 (#546, #547, #548, #549, #556, #568, #571); HISTORY keeps both sides, the branch's entries first
 - `3564feb3` (2026-12-18) Merge main into fbpick: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
