@@ -38,6 +38,9 @@ clip (float or double data only): a complex file is refused with the truth, neve
 disfil refuses a second file in one line, printing and writing nothing
 disfil refuses a second file that is not there in one line, printing and writing nothing
 disfil refuses a file beside -i in one line, printing and writing nothing
+attr refuses a second file in one line, printing and writing nothing
+attr refuses a second file that is not there in one line, printing and writing nothing
+attr refuses a file beside -i in one line, printing and writing nothing
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double

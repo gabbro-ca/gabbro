@@ -17,3 +17,4 @@ bandpass: A filter with no corner is refused
 clip: The two grammars do not mix
 wavelet: A peak frequency past Nyquist is refused
 disfil: A second file is refused: a listing is of one file
+attr: A second file is refused: a report is of one file
