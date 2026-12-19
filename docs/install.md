@@ -1,14 +1,14 @@
 # Install
 
-Updated 2026-12-13 23:34 MST
+Updated 2026-12-15 21:52 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
 `gb<name>` link for each, build from a source checkout with `make`
 and install with `make install`, and a flow, which runs them, finds
 them on `PATH`. The two are installed apart, so take both from one
-release: a flow says so on stderr when the tools' version is not the
-package's.
+release, or both from one checkout: a flow says so on stderr when the
+tools' version is not the package's.
 
 ## What it needs
 
@@ -23,12 +23,17 @@ package's.
 ## Build
 
 ```sh
-git clone https://github.com/gabbro-ca/gabbro.git
+git clone --branch v0.1.0 https://github.com/gabbro-ca/gabbro.git
 cd gabbro
 make                              # everything is built in build-make/
 export PATH="$PWD/build-make:$PATH"
 gb list | head                    # the tools, one per line
 ```
+
+`--branch` checks out the latest release, the version
+`pip install gabbro` gives. git calls the checkout a "detached
+HEAD", since a tag is not a branch; nothing is wrong. [Between releases](#between-releases)
+builds the newest changes instead.
 
 The blocks of these pages carry a comment after many commands. The
 website's copy button leaves the comments out; a line pasted with its
@@ -119,6 +124,33 @@ python3 -m pip install "gabbro[zarr]"      # the chunked store
 
 The wheel is pure Python, one file for every platform. It carries no
 command-line tools; build those from source as above.
+
+## Between releases
+
+The main branch moves ahead of the latest release, and a build of it
+says so: its version is the next release's with `.dev0` on the end,
+the form pip orders before that release, so `gb --version` never
+prints a release's number for a build that is not one. From a clone
+of the release:
+
+```sh
+git checkout main && git pull     # the newest changes
+make
+gb --version                      # the next release's number, with .dev0
+```
+
+and the Python package from the same checkout, with the
+`pip install -e` of [The Python package](#the-python-package), so the
+tools and the package are one build. A package from PyPI beside tools
+of main is what the flow's warning names. A dev version carries none
+of the promises of [Versioning](versioning.md): every commit since
+the release is in `HISTORY.md`, and a result made with one cites the
+commit it was built from (Tutorial 5, What makes the result
+citable). `git checkout` with a release tag goes back.
+
+*Changed 2026-12-15 21:52 MST (the maintainer, 2026-12-15): the clone is of the
+latest release, and main carries a dev version; until now the clone
+was of main, which printed the last release's number.*
 
 ## conda-forge
 
