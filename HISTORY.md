@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fb809408` (2026-12-18) pickclean: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
 - `1a53ba03` (2026-12-18) pickclean: windows in frequency again, each bin's frequency rounded as product then sum, never one fused multiply-add
 - `e00a214a` (2026-12-18) pickclean: the slope's window, the normal-dispersion band and the running median counted in whole bins
 - `81990ac8` (2026-12-18) pickclean: the jump example's step is one a doubled jump= keeps, so the example gate sees the parameter
