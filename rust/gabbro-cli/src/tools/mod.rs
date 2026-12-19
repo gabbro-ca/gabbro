@@ -13,6 +13,7 @@ use crate::cli;
 pub mod bandpass;
 pub mod chain;
 pub mod clip;
+pub mod dix;
 pub mod fft1;
 pub mod smooth;
 pub mod transp;
@@ -84,6 +85,7 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
+    tool::<dix::Args>(),
     tool::<fft1::Args>(),
     tool::<smooth::Args>(),
     tool::<transp::Args>(),

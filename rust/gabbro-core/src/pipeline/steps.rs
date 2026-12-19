@@ -15,6 +15,7 @@ use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, Who
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
+use crate::kernels::dix::{self, Dix};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
@@ -408,6 +409,53 @@ impl RealOp for ClipRun {
 impl TraceRun for ClipRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("clip", self)
+    }
+}
+
+// ---- dix ----------------------------------------------------------------------
+
+struct DixSpec {
+    inverse: bool,
+}
+
+/// `gb dix`: interval velocity from rms velocity along axis 1, or with
+/// `inverse` back.
+pub fn dix(inverse: bool) -> Step {
+    Box::new(DixSpec { inverse })
+}
+
+impl StepSpec for DixSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("dix", dtype)?;
+        let Some(ax1) = m.axes.first().filter(|a| a.n >= 1) else { bail!("the input has no axis 1 to invert along") };
+        if ax1.d.is_nan() || ax1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        if ax1.o.is_nan() || ax1.o < 0.0 {
+            bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", dix::num(ax1.o));
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to invert");
+        }
+        let run = Dix { n1: ax1.n, o: ax1.o, d: ax1.d, inverse: self.inverse };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DixRun(run))) })
+    }
+}
+
+struct DixRun(Dix);
+
+/// Dix over one block, whose first trace is `first` among all of them.
+struct DixBlock<'a>(&'a Dix, usize);
+
+impl RealOp for DixBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, self.1)
+    }
+}
+
+impl TraceRun for DixRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("dix", &DixBlock(&self.0, first))
     }
 }
 
