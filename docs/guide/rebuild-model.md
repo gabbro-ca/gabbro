@@ -44,7 +44,7 @@ The key is a digest of six parts:
 
 $$\begin{aligned}\text{key} = H(&\text{tool} \thinspace\Vert\thinspace \text{params} \thinspace\Vert\thinspace \text{inputs} \cr &\Vert\thinspace \text{env} \thinspace\Vert\thinspace \text{engine} \thinspace\Vert\thinspace \text{output})\end{aligned}$$
 
-- **Tool identity**: the tool's name and version (`window@0.1.0`)
+- **Tool identity**: the tool's name and version (`window@0.2.0.dev0`)
   and its build hash, a digest of what the tool is built from (its own
   folder `tools/<name>/`, all of the shared C code, the compiler and
   the flags), one per stage of a pipeline; so a rebuilt tool reruns

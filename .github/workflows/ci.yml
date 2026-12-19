@@ -227,10 +227,13 @@ jobs:
 
       ## one version: src/libgb/include/gb/version.h's string, which its
       ## three numbers and the cmake and setuptools literals are held to
-      ## here (the 2026-09-26 review, p03; docs/versioning.md sect. 1).
+      ## here (the 2026-09-26 review, p03; docs/versioning.md sect. 1),
+      ## with the citation and the clone lines on the last release and
+      ## the pages' printed output on the tree's own version.
       - name: the version literals agree with gb/version.h
         run: |
           python3 scripts/check_version.py --self-test
+          python3 scripts/set_version.py --self-test
           python3 scripts/check_version.py
 
       ## the c api is src/libgb/libgb.sym, and the public headers declare

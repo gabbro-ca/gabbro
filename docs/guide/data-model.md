@@ -35,7 +35,7 @@ sed -n '1,/^in=/p' spikes.rsf
 
 <!-- expect -->
 ```text
-# spike 0.1.0 n1:4 n2:2 k1:2 mag:3
+# spike 0.2.0.dev0 n1:4 n2:2 k1:2 mag:3
 n1=4
 d1=0.004
 o1=0
@@ -307,10 +307,10 @@ print(rsf.open('hist.rsf').history)"
 
 <!-- output -->
 ```text
-# spike 0.1.0 n1:6
-# window 0.1.0 n1:4 < -
-# scale 0.1.0 dscale:2 < -
-['# spike 0.1.0 n1:6', '# window 0.1.0 n1:4 < -', '# scale 0.1.0 dscale:2 < -']
+# spike 0.2.0.dev0 n1:6
+# window 0.2.0.dev0 n1:4 < -
+# scale 0.2.0.dev0 dscale:2 < -
+['# spike 0.2.0.dev0 n1:6', '# window 0.2.0.dev0 n1:4 < -', '# scale 0.2.0.dev0 dscale:2 < -']
 ```
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->
