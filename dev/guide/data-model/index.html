@@ -2002,7 +2002,7 @@
 
 
 <h1 id="the-data-model">The data model<a class="headerlink" href="#the-data-model" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-11 12:03 MST</p>
+<p>Updated 2026-12-18 17:30 MST</p>
 <p>This page describes an RSF file as gabbro reads and writes it: a
 header and a binary, the element types, the two layouts on disk and
 <code>GB_DATAPATH</code>, the history lines a header carries, and the provenance
@@ -2286,7 +2286,7 @@ python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</spa
 <div class="language-text highlight"><pre><span></span><code>local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 ['elapsed_s', 'engine_version', 'env', 'host', 'inputs', 'key', 'output_hash', 'params', 'schema', 'stages', 'started', 'target', 'task', 'tool', 'tool_hash', 'tool_id']
-['spike', 'scale'] {'axis': '0', 'dscale': '2', 'rscale': '1'}
+['spike', 'scale'] {'axis': '0', 'dscale': '2', 'norm': 'max', 'rscale': '1'}
 </code></pre></div>
 <p>The two records complement each other. The history lines travel
 inside the file through any copy, but carry no digests; the sidecar
@@ -2334,7 +2334,7 @@ written, and a warning names it when its value is not the axis's.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>24e45f5a995c</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>af06ac3e3d8e</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

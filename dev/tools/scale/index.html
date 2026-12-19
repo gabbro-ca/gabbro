@@ -1834,6 +1834,7 @@
 <p>Multiply by a constant, or normalize blockwise.</p>
 <div class="language-sh highlight"><pre><span></span><code>gbscale<span class="w"> </span><span class="nv">dscale</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
 gbscale<span class="w"> </span><span class="nv">axis</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&lt;<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>&gt;<span class="w"> </span>out.rsf
+gbscale<span class="w"> </span><span class="nv">axis</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">norm</span><span class="o">=</span>l2<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
 </code></pre></div>
 <p>One or the other: a constant and a normalization together
 are refused, and so are dscale= and rscale= together, which
@@ -1842,6 +1843,11 @@ double data; run dd first for anything else. The output keeps
 the input's type, and a double input is scaled or normalized in
 double. A constant streams block by block; a normalization holds
 a few blocks at a time, never the whole input.</p>
+<p>A normalization divides each block by its largest magnitude, or
+under norm=l2 by its euclidean norm, the square root of the sum
+of its squares, summed in double: each trace then has unit
+energy, as a normalized cross-correlation compares traces.
+norm= with axis=0 names no block and is refused.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1890,6 +1896,12 @@ a few blocks at a time, never the whole input.</p>
 <td>0</td>
 <td>normalize instead of scaling: the input is cut into blocks, each spanning axes 1 through axis, and every block is divided by its own largest magnitude (axis=1 normalizes each trace, axis=2 each panel); 0 normalizes nothing</td>
 </tr>
+<tr>
+<td><code>norm=</code></td>
+<td>enum</td>
+<td>max</td>
+<td>what a block is divided by under axis=: max its largest magnitude, l2 the square root of its sum of squares; refused with axis=0</td>
+</tr>
 </tbody>
 </table>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -1906,6 +1918,18 @@ a few blocks at a time, never the whole input.</p>
 <p>prints:</p>
 <div class="language-text highlight"><pre><span></span><code>0:             0            1            0
 </code></pre></div>
+<p><strong>Normalize each trace to unit energy: 3 and 4 become 0.6 and 0.8</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">nsp</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">1</span>,3<span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">3</span>,4<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbscale<span class="w"> </span><span class="nv">axis</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">norm</span><span class="o">=</span>l2<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0:           0.6            0          0.8
+</code></pre></div>
+<p><strong>norm= with no block to normalize is refused</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbscale<span class="w"> </span><span class="nv">norm</span><span class="o">=</span>l2
+</code></pre></div>
+<p>refuses with:</p>
+<div class="language-text highlight"><pre><span></span><code>scale: norm= says how to normalize, and with axis=0 there is no block to normalize; give axis= too
+</code></pre></div>
 <p>Every tool also takes the universal options (<code>gbscale --help</code> lists them); <code>gbscale --describe</code> emits this whole reference as json, <code>gb doc scale</code> prints it.</p>
 
 
@@ -1920,7 +1944,7 @@ a few blocks at a time, never the whole input.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>24e45f5a995c</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>af06ac3e3d8e</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
