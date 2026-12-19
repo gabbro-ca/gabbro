@@ -6,9 +6,13 @@
 
 pub mod window;
 
+pub mod agc;
 pub mod bandpass;
 pub mod clip;
 pub mod cut;
+pub mod deco;
+pub mod dip;
+pub mod dix;
 pub mod fft1;
 pub mod gain;
 pub mod histogram;
@@ -25,5 +29,7 @@ pub mod smooth;
 pub mod sort;
 pub mod spray;
 pub mod stack;
+pub mod stretch;
+pub mod taper;
 pub mod threshold;
 pub mod transp;

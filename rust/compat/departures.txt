@@ -46,10 +46,15 @@ scale (float or double data only): a native_int file still gets "run dd first"
 scale (float or double data only): a complex file is refused with the truth, never "run dd first"
 gain (float or double data only): a native_int file still gets "run dd first"
 gain (float or double data only): a complex file is refused with the truth, never "run dd first"
+taper (float or double data only): a native_int file still gets "run dd first"
+taper (float or double data only): a complex file is refused with the truth, never "run dd first"
+agc (float or double data only): a native_int file still gets "run dd first"
+agc (float or double data only): a complex file is refused with the truth, never "run dd first"
 
 # a refusal names the option the way the rust command line spells it
 # (--count where C's says count=)
 stack refuses count=live with op=argmax, in one line
+dip refuses p0=1e39, past the whole trace
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double

@@ -10,10 +10,14 @@ use gabbro_core::Result;
 
 use crate::cli;
 
+pub mod agc;
 pub mod bandpass;
 pub mod chain;
 pub mod clip;
 pub mod cut;
+pub mod deco;
+pub mod dip;
+pub mod dix;
 pub mod fft1;
 pub mod gain;
 pub mod histogram;
@@ -30,6 +34,8 @@ pub mod smooth;
 pub mod sort;
 pub mod spray;
 pub mod stack;
+pub mod stretch;
+pub mod taper;
 pub mod threshold;
 pub mod transp;
 pub mod window;
@@ -98,9 +104,13 @@ pub fn find(name: &str) -> Option<&'static Tool> {
 
 pub const TOOLS: &[Tool] = &[
     Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
+    tool::<agc::Args>(),
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
     tool::<cut::Args>(),
+    tool::<deco::Args>(),
+    tool::<dip::Args>(),
+    tool::<dix::Args>(),
     tool::<fft1::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),
@@ -117,6 +127,8 @@ pub const TOOLS: &[Tool] = &[
     tool::<sort::Args>(),
     tool::<spray::Args>(),
     tool::<stack::Args>(),
+    tool::<stretch::Args>(),
+    tool::<taper::Args>(),
     tool::<threshold::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),

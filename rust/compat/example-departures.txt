@@ -20,3 +20,8 @@ resamp: A grid past the end of the data is refused
 threshold: A threshold of nothing is refused
 gain: A gain of nothing is refused
 segment: A segment longer than the axis is refused
+taper: A taper longer than the axis is refused
+agc: A window needs a width
+stretch: A log stretch needs a positive axis
+deco: A deconvolution with no filter length is refused
+dip: A slope cap below the start is refused

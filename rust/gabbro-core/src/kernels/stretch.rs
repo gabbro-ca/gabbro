@@ -1,0 +1,325 @@
+// stretch: resample axis 1 onto a stretched coordinate, s = t^p or log t,
+// and back.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: port of tools/stretch/main.c.
+
+use std::str::FromStr;
+
+use crate::axis::snap;
+use crate::kernels::dix::num;
+use crate::meta::{parse_int, Meta, Value};
+use crate::{bail, Error, Real, Result};
+
+const KEY_RULE: &str = "stretch_rule";
+const KEY_POWER: &str = "stretch_power";
+const KEY_N: &str = "stretch_n";
+const KEY_O: &str = "stretch_o1";
+const KEY_D: &str = "stretch_d1";
+const KEY_LABEL: &str = "stretch_label1";
+const KEY_UNIT: &str = "stretch_unit1";
+
+/// The stretched coordinate: s = t^power or s = log t.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Rule {
+    #[default]
+    Pow,
+    Log,
+}
+
+impl Rule {
+    pub const NAMES: [&'static str; 2] = ["pow", "log"];
+
+    fn name(self) -> &'static str {
+        match self {
+            Rule::Pow => "pow",
+            Rule::Log => "log",
+        }
+    }
+}
+
+impl FromStr for Rule {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Rule> {
+        match s {
+            "pow" => Ok(Rule::Pow),
+            "log" => Ok(Rule::Log),
+            _ => Err(Error::new(format!("--rule={s} is not pow or log"))),
+        }
+    }
+}
+
+/// The map from t to s and back, under a rule and a power.
+#[derive(Debug, Clone, Copy)]
+struct Map {
+    log: bool,
+    power: f64,
+}
+
+impl Map {
+    fn fwd(self, t: f64) -> f64 {
+        if self.log { t.ln() } else { t.powf(self.power) }
+    }
+
+    fn inv(self, s: f64) -> f64 {
+        if self.log { s.exp() } else { s.powf(1.0 / self.power) }
+    }
+}
+
+/// What `gb stretch` was asked: the rule and power (None where not
+/// given), the output count `n1`, and the direction.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct StretchArgs {
+    pub rule: Option<Rule>,
+    pub power: Option<f64>,
+    pub n1: Option<i64>,
+    pub inverse: bool,
+}
+
+/// The resampling of every trace: `nin` samples in, and for each output
+/// sample the fractional input index it is read at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stretch {
+    nin: usize,
+    at: Vec<f64>,
+}
+
+impl StretchArgs {
+    fn power(&self) -> f64 {
+        self.power.unwrap_or(2.0)
+    }
+
+    /// The refusals that need no input: a power that is not finite, one
+    /// under the log rule, and one that is not positive.
+    pub fn validate(&self) -> Result<()> {
+        let power = self.power();
+        if !power.is_finite() {
+            bail!("--power={} is not finite", num(power));
+        }
+        let rule = self.rule.unwrap_or_default();
+        if rule == Rule::Log && self.power.is_some() {
+            bail!("--power means nothing under --rule=log");
+        }
+        if rule == Rule::Pow && (power.is_nan() || power <= 0.0) {
+            bail!("--power must be positive");
+        }
+        Ok(())
+    }
+
+    /// The output's header and the resampling for an input of header `m`
+    /// (float or double, its type already checked), every refusal made.
+    pub fn plan(&self, m: &Meta) -> Result<(Meta, Stretch)> {
+        let Some(ax1) = m.axes.first().filter(|a| a.n >= 2) else {
+            bail!("axis 1 needs at least two samples to interpolate between")
+        };
+        if ax1.d.is_nan() || ax1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        for (key, v) in [("d1", ax1.d), ("o1", ax1.o)] {
+            if !v.is_finite() {
+                bail!("{key}={} is not finite", num(v));
+            }
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to stretch");
+        }
+        let (nin, o, d) = (ax1.n, ax1.o, ax1.d);
+        let mut out = m.clone();
+        let (nout, at) = if !self.inverse {
+            let rule = self.rule.unwrap_or_default();
+            let map = Map { log: rule == Rule::Log, power: self.power() };
+            let t0 = o;
+            let t1 = o + (nin - 1) as f64 * d;
+            if map.log && (t0.is_nan() || t0 <= 0.0) {
+                bail!("--rule=log needs an axis that starts after t=0");
+            }
+            if !map.log && (t0.is_nan() || t0 < 0.0) {
+                bail!("--rule=pow needs an axis that starts at or after t=0");
+            }
+            let nout = self.n1.unwrap_or(nin as i64);
+            if nout < 2 {
+                bail!("--n1={nout} leaves nothing to sample");
+            }
+            let nout = nout as usize;
+            let s0 = snap(map.fwd(t0));
+            let s1 = map.fwd(t1);
+            let ds = snap((s1 - s0) / (nout - 1) as f64);
+            if !s0.is_finite() || !s1.is_finite() || !ds.is_finite() {
+                bail!(
+                    "--power={} maps the axis past the largest double; the stretched interval is not finite",
+                    num(map.power)
+                );
+            }
+            let at = (0..nout).map(|j| (map.inv(s0 + j as f64 * ds) - o) / d).collect();
+            let t = ax1.label.as_deref().unwrap_or("t");
+            let label = if map.log { format!("log({t})") } else { format!("{t}^{}", num(map.power)) };
+            out.axes[0].n = nout;
+            out.axes[0].o = s0;
+            out.axes[0].d = ds;
+            out.axes[0].label = Some(label);
+            out.axes[0].unit = None;
+            out.set(KEY_RULE, rule.name())?;
+            if !map.log {
+                out.set(KEY_POWER, map.power)?;
+            }
+            out.set(KEY_N, nin as i64)?;
+            out.set(KEY_O, o)?;
+            out.set(KEY_D, d)?;
+            if let Some(l) = &ax1.label {
+                out.set(KEY_LABEL, l.as_str())?;
+            }
+            if let Some(u) = &ax1.unit {
+                out.set(KEY_UNIT, u.as_str())?;
+            }
+            (nout, at)
+        } else {
+            // the recorded rule wins; what is given may repeat it but must
+            // not contradict it (a rule the forward never writes reads as pow)
+            let mut log = self.rule == Some(Rule::Log);
+            if let Some(v) = m.get(KEY_RULE) {
+                let rec = v.to_string().parse::<Rule>().ok();
+                if self.rule.is_some() && rec != self.rule {
+                    bail!("--rule contradicts the stretch_rule the forward recorded");
+                }
+                log = rec == Some(Rule::Log);
+            }
+            let mut power = self.power();
+            if let Some(p) = m.get(KEY_POWER).and_then(Value::as_f64) {
+                if self.power.is_some() && p != power {
+                    bail!("--power contradicts the stretch_power the forward recorded");
+                }
+                if p.is_nan() || p <= 0.0 || !p.is_finite() {
+                    bail!("the recorded stretch_power is not a positive finite number");
+                }
+                power = p;
+            }
+            let rec_n = m.get(KEY_N).and_then(|v| match v {
+                Value::Int(i) => i32::try_from(*i).ok(),
+                Value::Str(s) => parse_int(s),
+                Value::Float(_) => None,
+            });
+            let nout = match (rec_n, self.n1) {
+                (Some(r), Some(n)) if n != r as i64 => bail!("--n1 contradicts the stretch_n the forward recorded"),
+                (Some(r), _) => r as i64,
+                (None, Some(n)) => n,
+                (None, None) => bail!("--inv on a file with no stretch_ keys needs --n1 to say the count to restore"),
+            };
+            if nout < 2 {
+                bail!("the recorded count leaves nothing to sample");
+            }
+            let nout = nout as usize;
+            let map = Map { log, power };
+            // the grid to restore: as typed when recorded, else derived from
+            // the mapped ends of the stretched axis and snapped
+            let (t0, td) = match m.get(KEY_O).and_then(Value::as_f64) {
+                Some(t0) => match m.get(KEY_D).and_then(Value::as_f64) {
+                    Some(td) => (t0, td),
+                    None => bail!("the header records stretch_o1 without stretch_d1"),
+                },
+                None => {
+                    let s1 = o + (nin - 1) as f64 * d;
+                    let t0 = snap(map.inv(o));
+                    (t0, snap((map.inv(s1) - t0) / (nout - 1) as f64))
+                }
+            };
+            if !t0.is_finite() || td.is_nan() || td <= 0.0 || !td.is_finite() {
+                bail!("the grid to restore has no finite origin and positive finite interval");
+            }
+            let at = (0..nout).map(|j| (map.fwd(t0 + j as f64 * td) - o) / d).collect();
+            let label = m.get(KEY_LABEL).map(Value::to_string);
+            let unit = m.get(KEY_UNIT).map(Value::to_string);
+            out.remove_prefix("stretch_");
+            out.axes[0].n = nout;
+            out.axes[0].o = t0;
+            out.axes[0].d = td;
+            out.axes[0].label = label;
+            out.axes[0].unit = unit;
+            (nout, at)
+        };
+        debug_assert_eq!(nout, out.axes[0].n);
+        Ok((out, Stretch { nin, at }))
+    }
+}
+
+impl Stretch {
+    /// Samples a trace has on the way in.
+    pub fn nin(&self) -> usize {
+        self.nin
+    }
+
+    /// Samples a trace has on the way out.
+    pub fn nout(&self) -> usize {
+        self.at.len()
+    }
+
+    /// Every trace of `v` resampled into `out` by linear interpolation at
+    /// its fractional indices, clamped to the trace, in double; a float
+    /// sample takes the result narrowed once.
+    pub fn apply<T: Real>(&self, v: &[T], out: &mut [T]) {
+        let n = self.nin;
+        for (src, dst) in v.chunks_exact(n).zip(out.chunks_exact_mut(self.at.len())) {
+            for (o, &p) in dst.iter_mut().zip(&self.at) {
+                // as C clamps: a NaN index stays NaN, and reads as 0
+                let p = if p < 0.0 { 0.0 } else { p };
+                let p = if p > (n - 1) as f64 { (n - 1) as f64 } else { p };
+                let k = (p as usize).min(n - 2);
+                let f = p - k as f64;
+                let (a, b): (f64, f64) = (src[k].as_(), src[k + 1].as_());
+                *o = T::of_f64((1.0 - f) * a + f * b);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Axis;
+
+    fn ramp_meta(n: usize, d: f64, o: f64) -> Meta {
+        let mut a = Axis::new(n, d, o);
+        a.label = Some("Time".into());
+        a.unit = Some("s".into());
+        Meta { axes: vec![a, Axis::new(2, 1.0, 0.0)], ..Meta::default() }
+    }
+
+    #[test]
+    fn the_ramp_t_on_t_1_to_4_under_t_squared() {
+        let (m, s) = StretchArgs::default().plan(&ramp_meta(4, 1.0, 1.0)).unwrap();
+        let ax = &m.axes[0];
+        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()), (4, 1.0, 5.0, Some("Time^2"), None));
+        let x = [1.0f32, 2.0, 3.0, 4.0, 1.0, 2.0, 3.0, 4.0];
+        let mut out = [0.0f32; 8];
+        s.apply(&x, &mut out);
+        assert_eq!(out[..4], [1.0, 6.0f64.sqrt() as f32, 11.0f64.sqrt() as f32, 4.0]);
+        assert_eq!(m.get(KEY_RULE), Some(&Value::from("pow")));
+        assert_eq!(m.get(KEY_N), Some(&Value::Int(4)));
+    }
+
+    #[test]
+    fn the_inverse_restores_the_axis_as_recorded() {
+        let (mid, _) = StretchArgs { rule: Some(Rule::Log), ..Default::default() }.plan(&ramp_meta(48, 0.004, 0.1)).unwrap();
+        let (back, s) = StretchArgs { inverse: true, ..Default::default() }.plan(&mid).unwrap();
+        let ax = &back.axes[0];
+        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()), (48, 0.1, 0.004, Some("Time"), Some("s")));
+        assert!(back.keys.iter().all(|kv| !kv.key.starts_with("stretch_")));
+        assert_eq!(s.nout(), 48);
+        let e = |a: StretchArgs| a.plan(&mid).unwrap_err().message().to_string();
+        assert_eq!(e(StretchArgs { inverse: true, rule: Some(Rule::Pow), ..Default::default() }), "--rule contradicts the stretch_rule the forward recorded");
+        assert_eq!(e(StretchArgs { inverse: true, n1: Some(7), ..Default::default() }), "--n1 contradicts the stretch_n the forward recorded");
+    }
+
+    #[test]
+    fn refusals() {
+        let e = |a: StretchArgs| a.validate().unwrap_err().message().to_string();
+        assert_eq!(e(StretchArgs { power: Some(f64::INFINITY), ..Default::default() }), "--power=inf is not finite");
+        assert_eq!(e(StretchArgs { rule: Some(Rule::Log), power: Some(2.0), ..Default::default() }), "--power means nothing under --rule=log");
+        assert_eq!(e(StretchArgs { power: Some(0.0), ..Default::default() }), "--power must be positive");
+        let p = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
+        assert_eq!(p(StretchArgs { rule: Some(Rule::Log), ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--rule=log needs an axis that starts after t=0");
+        assert_eq!(p(StretchArgs { inverse: true, ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--inv on a file with no stretch_ keys needs --n1 to say the count to restore");
+        assert_eq!(p(StretchArgs::default(), &ramp_meta(1, 1.0, 0.0)), "axis 1 needs at least two samples to interpolate between");
+    }
+}
