@@ -682,7 +682,7 @@ flowres:
 flowslurm:
 	@$(PYTHON) -B tests/flow/test_slurm.py
 
-## a task on another host (issue #550, ADR 0078) against a stand-in
+## a task on another host (issue #550, ADR 0081) against a stand-in
 ## for ssh and the real rsync; the tool tasks need the tools.
 flowremote: tools
 	@$(PYTHON) -B tests/flow/test_remote.py --build $(BUILD)

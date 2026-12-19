@@ -11,7 +11,7 @@
 # Provenance: original work.
 '''
 a task on another host, against a stand-in for ssh (issue #550, ADR
-0078).
+0081).
 
 No second machine: `ssh` is a script first on PATH that runs the
 command it is given here, in a directory taken as the host's home,

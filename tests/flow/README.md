@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-18 22:32 MST
+Updated 2026-12-19 08:34 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -63,7 +63,7 @@ the same way as without (issue #207, 2026-12-02 23:12 MST; amended
 | `test_pipeline.py` | the pipeline DSL (PLAN sect. 6.3) at the engine level |
 | `test_recovery.py` | `gb orphans` and `gb lineage` through the built launcher (ADR 0013) |
 | `test_repro.py` | `gb repro` through the built launcher: a rerun in a scratch tree, held to the sidecars (ADR 0021) |
-| `test_remote.py` | a task on another host (ADR 0078) against a stand-in for ssh and the real rsync: inputs out, outputs back, the key a run here would take, failures, refusals, `gb status`, `gb cancel` and a driver killed outright; with `--build`, tools and a pipeline on a host with and without them |
+| `test_remote.py` | a task on another host (ADR 0081) against a stand-in for ssh and the real rsync: inputs out, outputs back, the key a run here would take, failures, refusals, `gb status`, `gb cancel` and a driver killed outright; with `--build`, tools and a pipeline on a host with and without them |
 | `bench.py` | the planning-time budgets, printed and asserted |
 
 Nothing in `spec.py` or `scenarios.py` imports an engine. The same

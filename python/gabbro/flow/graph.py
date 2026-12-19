@@ -953,7 +953,7 @@ class Resources:
     the environment may override.
 
     host names another machine the task runs on, reached by ssh
-    (issue #550, ADR 0078): a Host the flow registered with f.host(),
+    (issue #550, ADR 0081): a Host the flow registered with f.host(),
     or an ssh destination taken as it is. like every field here it
     moves the work and not the bytes, so it never enters the key;
     the sidecar names where the task ran.'''
@@ -1000,7 +1000,7 @@ class Resources:
 @dataclass
 class Host:
     '''another machine a flow's tasks run on, reached by ssh (issue
-    #550, ADR 0078): the name Resources(host=) gives, and how to
+    #550, ADR 0081): the name Resources(host=) gives, and how to
     reach and use the machine. registered with f.host(); a host a
     task names and the flow never registered is Host(name=that name),
     the defaults below. none of it enters a task key.

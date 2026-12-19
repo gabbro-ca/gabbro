@@ -10,7 +10,7 @@
 # Provenance: original work.
 '''
 the half of a task on another host that runs on that host (issue #550,
-ADR 0078).
+ADR 0081).
 
 The engine copies this file into the task's directory on the host,
 beside task.json (what to run), the task's inputs under work/ and

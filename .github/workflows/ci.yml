@@ -731,7 +731,7 @@ jobs:
       - name: orphans and lineage answer without a flow file
         run: python3 -B tests/flow/test_recovery.py --build build-make
 
-      ## a task on another host (issue #550, ADR 0078), against a
+      ## a task on another host (issue #550, ADR 0081), against a
       ## stand-in for ssh and the real rsync: inputs out, outputs back,
       ## the key of a run here, failures, refusals, status and cancel.
       - name: a task runs on another host by ssh

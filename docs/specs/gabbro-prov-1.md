@@ -1,6 +1,6 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
-Updated 2026-12-18 22:34 MST
+Updated 2026-12-19 08:34 MST
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
@@ -81,7 +81,7 @@ sidecar predates them) in place and touches nothing else.
 ## A task on another host (added 2026-12-18 22:34 MST)
 
 A task whose `Resources` name a host runs there by ssh (issue #550,
-ADR 0078). Its sidecar is the engine's as for any task, written here
+ADR 0081). Its sidecar is the engine's as for any task, written here
 once the output is back, with `host` the host's own name (as
 `socket.gethostname()` gives it there) and one optional key more:
 

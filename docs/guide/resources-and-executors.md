@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-12-18 22:33 MST
+Updated 2026-12-19 08:34 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -403,7 +403,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' bash pipeline.sh
 A task can run on another machine reached by ssh: a workstation whose
 GPU a wave-equation code needs, say, which has no SLURM to submit to.
 Its `Resources` name the host, and the flow says how to reach it with
-`f.host` (issue #550, ADR 0078). The values are the flow's, read here
+`f.host` (issue #550, ADR 0081). The values are the flow's, read here
 from its own JSON file as any value of a flow is:
 
 ```python

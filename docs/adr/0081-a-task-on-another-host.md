@@ -1,7 +1,7 @@
-# ADR 0078: A task runs on another host by ssh, inside the engine, and the host is lineage, not identity
+# ADR 0081: A task runs on another host by ssh, inside the engine, and the host is lineage, not identity
 
 **Status:** proposed
-**Date:** 2026-12-18 22:34 MST (proposed)
+**Date:** 2026-12-18 22:34 MST (proposed as 0078), 2026-12-19 08:34 MST (renumbered 0081, since 0078 to 0080 are taken by other pull requests)
 **Deciders:** aaronjgirard
 **Related:** issue #550 and the maintainer's ruling on it of
 2026-12-18 22:05 MST (in the engine, not in a recipe for python
@@ -10,7 +10,7 @@ reporting verbs), ADR 0019 (hash while writing), ADR 0020 (the local
 budget), `docs/specs/gabbro-prov-1.md`,
 `docs/guide/resources-and-executors.md`
 
-Updated 2026-12-18 22:34 MST
+Updated 2026-12-19 08:34 MST
 
 ## Context
 

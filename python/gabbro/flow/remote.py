@@ -9,7 +9,7 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 '''
-a task on another host, reached by ssh (issue #550, ADR 0078).
+a task on another host, reached by ssh (issue #550, ADR 0081).
 
 A task whose Resources name a host (`Resources(host='gpu')`, a Host the
 flow registered with f.host(), or an ssh destination as it is) runs
