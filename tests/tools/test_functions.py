@@ -227,6 +227,41 @@ def rewritten(name, res, path, work, store):
           f'{out.read_bytes()[:200]!r} vs {Path(path).read_bytes()[:200]!r}')
 
 
+def delay_times(build, work):
+    '''delaytime, a function from its first commit: the picks in, the model and two side outputs by name,
+    against its command line.'''
+    import numpy as np
+    from gabbro.io import rsf, store
+    from gabbro.passive import delaytime
+
+    xs, xr = np.meshgrid(5.0 + 40.0 * np.arange(6), 10.0 * np.arange(25), indexing='ij')
+    far    = np.abs(xr - xs) >= 40.0
+    xs, xr = xs[far], xr[far]
+    t      = 0.02 + 0.00001 * (xs + xr) + np.abs(xr - xs) / 2100.0
+    src    = 'dtf_p.rsf'
+    with rsf.create(src, [rsf.Axis(3, 1, 0, None, None), rsf.Axis(t.size, 1, 0, 'Pick', None)], dtype='float32',
+                    pack=True) as w:
+        w.array[:] = np.stack([xs, xr, t], axis=1).astype('=f4')
+    names = ['out'] + list(delaytime.OUTPUTS)
+    outs  = {n: f'dtf_{n}.rsf' for n in names}
+    kw    = dict(v0=2000.0, v1=700.0, ddel=20.0, dslo=60.0, niter=3)
+    p = shell(build, 'delaytime', 'v0=2000', 'v1=700', 'ddel=20', 'dslo=60', 'niter=3',
+              *[f'{n}={f}' for n, f in outs.items() if n != 'out'], src, outs['out'])
+    check('delaytime: the command line runs', p.returncode == 0, p.stderr)
+    res, printed, heard = hear('delaytime', delaytime.run, src, **kw)
+    check('delaytime: run() returns every output by name, out first', list(res) == names, str(list(res)))
+    for n in names:
+        same_as_file(f'delaytime, {n}', res[n], outs[n], rsf, np)
+        rewritten(f'delaytime, {n}', res[n], outs[n], work, store)
+    check('delaytime: run() prints nothing and reports the command line\'s stderr line',
+          printed == '' and [f'delaytime: {x}' for x in heard] == p.stderr.splitlines(), f'{printed!r} {heard} {p.stderr!r}')
+    got = refused(delaytime.run, src)
+    p   = shell(build, 'delaytime', src, 'dtf_bad.rsf')
+    check('delaytime refuses a call without v0= as ToolError in the command line\'s words, printing nothing',
+          got is not None and got[0] == 'delaytime' and got[2] == '' and p.returncode == 1
+          and p.stderr == f'delaytime: {got[1]}\n' and not Path('dtf_bad.rsf').exists(), f'{got} {p.returncode} {p.stderr!r}')
+
+
 def volumes(build, work):
     '''volgrid, a function from its first commit: a field of a joint
     inversion's cells, its layer tops and a DEM in, the volume and two
@@ -830,6 +865,7 @@ def main():
               f'{got} {p.returncode} {p.stderr!r}')
     gates(build, work)
     volumes(build, work)
+    delay_times(build, work)
 
     location(build, work)
     source_location(build, work, rsf, store, np)
@@ -2024,6 +2060,7 @@ NOSUCH = 'nosuch.rsf'
 MISSING = {
     'backproject': ['recs=nosuch.rsf', 'vels=1', 'flo=1', 'fhi=2', 'vlo=1', 'dx=1', NOSUCH, 'out.rsf'],
     'convert'    : ['from=rsf', 'to=segy', NOSUCH, 'out.sgy'],
+    'delaytime'  : ['v0=2000', NOSUCH, 'out.rsf'],
     'datavec'    : ['eik=nosuch.rsf', 'eikscat=nosuch.rsf', 'eikhits=nosuch.rsf',
                     'recs=nosuch.rsf', 'out.rsf'],
     'ddreloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],

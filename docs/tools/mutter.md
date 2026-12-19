@@ -3,11 +3,12 @@
 
 # gbmutter
 
-Mute above or below a linear time-offset line.
+Mute above or below a linear time-offset line, or a time given per trace.
 
 ```sh
 gbmutter t0=... slope=... [tlen=0] [inner=n] [x=offsets.rsf] in.rsf out.rsf
 gbmutter t0=0.1 v0=1500 < gather.rsf > muted.rsf
+gbmutter tmute=times.rsf tlen=0.02 taper=cosine in.rsf out.rsf
 ```
 
 The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1
@@ -15,8 +16,9 @@ coordinate and x the axis-2 coordinate; v0= is the same line said
 as a velocity, slope = 1/v0, and the two spellings do not mix.
 The default zeroes every sample before the line (an outer mute; a
 sample exactly on it is kept), inner=y zeroes every sample after
-it. tlen= widens the cut into a linear taper over that much of
-the time axis, from zero on the line to one tlen past it. A call
+it. tlen= widens the cut into a taper over that much of the
+time axis, from zero on the line to one tlen past it, linear
+unless taper= says otherwise. A call
 that names no line (neither t0=, slope=, nor v0=) is refused, as
 is an input without an axis 2 to carry offsets, and so is a t0=,
 x0=, slope=, v0=, or tlen= that is nan or inf. The whole input
@@ -42,12 +44,26 @@ a nan or inf; without x= the tool runs as it did. Changed
 2026-12-14 15:41 MST (issue #285, ruled by the maintainer
 2026-12-06): no file of offsets was taken.
 
+A mute that follows picks, first breaks say, is no line: tmute=
+names a float or double file of one mute time per trace, in
+axis-1 units, which takes the place of the line for that trace,
+so the outer and inner mutes and tlen= work on it as on the line.
+It holds a time for every trace of the input (n2 n3 ...), or n2
+of them, used again for every gather along the higher axes; any
+other count is refused, naming both, as is a nan or inf time. It
+does not mix with the line: t0=, slope=, v0=, x0= or x= beside it
+is refused. taper=cosine shapes the taper as
+0.5 (1 - cos(pi u)), u running from zero on the line to one tlen
+past it, where the default taper=linear is u itself; without
+tlen= there is no taper to shape, and one line on stderr says so.
+
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
 | `in.rsf` | one | float or double | a gather, time on axis 1 and offset on axis 2; stdin when no file is named |
 | `x=offsets.rsf` | one or none | float or double | one offset per trace, n2 of them, in place of o2 and d2 |
+| `tmute=times.rsf` | one or none | float or double | one mute time per trace, in axis-1 units, for every trace of the input or n2 of them, in place of the line |
 
 ## Parameters
 
@@ -57,9 +73,11 @@ a nan or inf; without x= the tool runs as it did. Changed
 | `slope=` | float | 0 | the line's slope in time per offset unit; v0= says the same as a velocity |
 | `v0=` | float | none | the line's slope as a velocity, slope = 1/v0; not with slope= |
 | `x0=` | float | 0 | the offset the line is centred on, in axis-2 units; the line uses &#124;x - x0&#124; |
-| `tlen=` | float | 0 | linear taper length past the line, in axis-1 units; 0 cuts sharp |
+| `tlen=` | float | 0 | taper length past the line, in axis-1 units, shaped by taper=; 0 cuts sharp |
 | `inner=` | bool | false | zero after the line instead of before it |
 | `x=` | string, file in | `-` | a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused |
+| `tmute=` | string, file in | `-` | a float or double file of one mute time per trace, in axis-1 units, in place of the line: every trace's time (n2 n3 ...), or n2 used for every gather; another count is refused, and so are t0=, slope=, v0=, x0= and x= beside it |
+| `taper=` | enum | linear | the shape of the tlen= taper: linear rises as u, cosine as 0.5 (1 - cos(pi u)), u from zero on the line to one tlen past it |
 
 ## Examples
 
@@ -75,6 +93,44 @@ prints:
 
 ```
 0:             1            1            1            1            0
+```
+
+**A time per trace: the first trace muted before t = 1, the second before t = 2**
+
+```sh
+gbspike n1=4 n2=2 d1=1 o1=0 | gbmath result=1+x2 |
+    gbwindow n1=1 > tm.rsf
+gbspike n1=4 n2=2 d1=1 o1=0 | gbmutter tmute=tm.rsf | gbdisfil
+```
+
+prints:
+
+```
+0:             0            1            1            1            0
+```
+
+**A cosine taper over two samples past the line rises 0, 0.5, 1**
+
+```sh
+gbspike n1=5 d1=1 o1=0 n2=1 | gbmutter t0=1 tlen=2 taper=cosine | gbdisfil
+```
+
+prints:
+
+```
+0:             0            0          0.5            1            1
+```
+
+**A mute time file beside a mute line is refused**
+
+```sh
+gbspike n1=4 n2=2 > tm.rsf; gbspike n1=4 n2=2 | gbmutter tmute=tm.rsf t0=1
+```
+
+refuses with:
+
+```
+mutter: a mute time file and a mute line do not mix; give tmute= alone, or t0=, slope=, v0=, x0=, x= without it
 ```
 
 **A mute with no line is refused**
