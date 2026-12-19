@@ -3304,6 +3304,29 @@ check "and stamps the history under the new name" "1" \
 refuses "dispersion refuses side= and offsets= together" \
     "dispersion: offsets= is given twice, as fold and as causal (side= is another name for it); say it once" \
     "$WORK/disp_two.rsf" dispersion vmin=1 vmax=2 nv=2 side=fold offsets=causal
+# a volume of gathers is a panel per gather in one call (#551): x= a
+# row of offsets per gather, the second gather at twice the first's
+# offsets, so its moveout aligns at c = 2 (cos(pi/8) at c = 1).
+"$GB"math n1=2 n2=2 d1=1 d2=1 result="x1*(x2+1)" > "$WORK/disp_xrows.rsf"
+"$GB"spike n1=8 n2=2 n3=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 > "$WORK/disp_vol.rsf"
+check "dispersion takes a volume, a row of offsets per gather" \
+    "   0:             1   0.98078525    0.9238795            1" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 x="$WORK/disp_xrows.rsf" < "$WORK/disp_vol.rsf" | "$GB"disfil)"
+# a nan offset leaves its trace out: the middle trace's spike, off the
+# moveout, does not enter the panel.
+"$GB"math n1=3 d1=1 result="x1/2*(x1-1)/(x1-1)" > "$WORK/disp_xnan.rsf"
+"$GB"spike n1=8 n2=3 nsp=3 k1=1,4,2 k2=1,2,3 d1=1 d2=1 > "$WORK/disp_three.rsf"
+check "dispersion leaves out a trace whose offset is nan" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 x="$WORK/disp_xnan.rsf" < "$WORK/disp_three.rsf" | "$GB"disfil)"
+"$GB"spike n1=3 d1=1 > "$WORK/disp_x3.rsf"
+refuses "dispersion refuses an x= that is neither one row nor a row per gather" \
+    "dispersion: x= holds 3 offsets for 2 gathers of 2 traces; give 2, one row for every gather, or 4, a row per gather" \
+    "$WORK/disp_vol.rsf" dispersion vmin=1 vmax=2 nv=2 x="$WORK/disp_x3.rsf"
+"$GB"math n1=3 d1=1 result="x1/(2-x1)" > "$WORK/disp_xinf.rsf"
+refuses "dispersion refuses an infinite offset" \
+    "dispersion: x= gives trace 2 an infinite offset; a nan offset leaves a trace out" \
+    "$WORK/disp_three.rsf" dispersion vmin=1 vmax=2 nv=2 x="$WORK/disp_xinf.rsf"
 
 # ---- fbpick ---------------------------------------------------------
 check "fbpick picks a step between 0.100 and 0.102 s at 0.102 s" \
