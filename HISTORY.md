@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6f181169` (2026-12-19) Merge main into zarr-zero-axis: main at 48dfa83d (#557, #567, #549, #548, #547, #546, #575); HISTORY keeps both sides, the branch's entries first
 - `cd11808c` (2026-12-19) zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back
 - `b8bc293e` (2026-12-19) Merge das-node-picks-none-empty: examples: das_node_picks completes, with tables of no rows, on a record or catalogue with no event (none=empty) (#575)
 - `740efe2a` (2026-12-19) examples: das_node_picks, the detection route's stalta and pickphase take none=empty, so a record of noise alone gives no events, not a stopped run
