@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e647b8ab` (2026-12-18) Merge main into geometry: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `528a42fd` (2026-12-18) geometry: the page names the optional extra without the project's name, and its refusal example needs no pyproj
+- `91836d47` (2026-12-18) geometry: station and source coordinates from a CSV table, a fitted line, distances, and the SEG-Y header table filled
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)

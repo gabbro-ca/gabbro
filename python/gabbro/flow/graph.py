@@ -358,6 +358,7 @@ PYTHON_SEAM = {
     'datavec':     'passive.datavec',
     'ddreloc':     'passive.ddreloc',
     'elevslice':   'passive.elevslice',
+    'geometry':    'geometry',
     'graph':       'plot.cli',
     'grey':        'plot.cli',
     'hypoloc':     'passive.hypoloc',
