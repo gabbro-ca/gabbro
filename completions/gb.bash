@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter firstmotion ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco delaytime detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter firstmotion ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -37,6 +37,7 @@ _gb_params() {
     ddreloc) echo "ttp= tts= vpvs= ground= hypo= maxsep= maxngh= minlnk= niter= cut= iterc6= iterc4= c6= c4= wcon= damp= mindt= densemax= madfloor= below= maxstep= h= air= boot= pairhypo= pairs= pairsout=" ;;
     deburst) echo "domain= pct= thresh= clip= back= rect= ratio= niter= tol=" ;;
     deco) echo "nf= gap= eps= ensemble=" ;;
+    delaytime) echo "v0= v1= ddel= dslo= lamd= lams= niter= huber= x0= x1= resout= slowout=" ;;
     detrend) echo "type= knot= smooth= npass= conv= taper= subtract= trendout= mem=" ;;
     dip) echo "rect1= rect2= niter= p0= pmax=" ;;
     disfil) echo "number= count=" ;;
@@ -213,6 +214,7 @@ complete -o nospace -o filenames -F _gb_complete gbdd
 complete -o nospace -o filenames -F _gb_complete gbddreloc
 complete -o nospace -o filenames -F _gb_complete gbdeburst
 complete -o nospace -o filenames -F _gb_complete gbdeco
+complete -o nospace -o filenames -F _gb_complete gbdelaytime
 complete -o nospace -o filenames -F _gb_complete gbdetrend
 complete -o nospace -o filenames -F _gb_complete gbdip
 complete -o nospace -o filenames -F _gb_complete gbdisfil
