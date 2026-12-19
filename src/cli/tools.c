@@ -6723,7 +6723,7 @@ static const gb_example examples_rotate[] = {
 };
 
 static const gb_param params_scale[] = {
-    { "dscale", "float", "1", "multiply every value by this", NULL, NULL },
+    { "dscale", "float", "1",   "multiply every value by this", NULL, NULL },
     { "rscale", "float", "1",
       "same as dscale, in the older spelling", NULL, NULL },
     { "axis",   "int",   "0",
@@ -6731,6 +6731,10 @@ static const gb_param params_scale[] = {
       "each spanning axes 1 through axis, and every block is "
       "divided by its own largest magnitude (axis=1 normalizes each "
       "trace, axis=2 each panel); 0 normalizes nothing", NULL, NULL },
+    { "norm",   "enum",  "max",
+      "what a block is divided by under axis=: max its largest "
+      "magnitude, l2 the square root of its sum of squares; refused "
+      "with axis=0", "max,l2", NULL },
 };
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
@@ -6739,10 +6743,17 @@ static const char desc_scale[] =
     "double data; run dd first for anything else. The output keeps\n"
     "the input's type, and a double input is scaled or normalized in\n"
     "double. A constant streams block by block; a normalization holds\n"
-    "a few blocks at a time, never the whole input.\n";
+    "a few blocks at a time, never the whole input.\n"
+    "\n"
+    "A normalization divides each block by its largest magnitude, or\n"
+    "under norm=l2 by its euclidean norm, the square root of the sum\n"
+    "of its squares, summed in double: each trace then has unit\n"
+    "energy, as a normalized cross-correlation compares traces.\n"
+    "norm= with axis=0 names no block and is refused.\n";
 static const char *const usage_scale[] = {
     "" GB_CLI_PREFIX "scale dscale=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "scale axis=2 < in.rsf > out.rsf",
+    "" GB_CLI_PREFIX "scale axis=1 norm=l2 in.rsf out.rsf",
 };
 static const gb_input inputs_scale[] = {
     { "in.rsf", "one", "float or double",
@@ -6756,6 +6767,14 @@ static const gb_example examples_scale[] = {
     { "Normalize each trace by its own peak",
       "" GB_CLI_PREFIX "spike n1=3 k1=2 mag=4 | " GB_CLI_PREFIX "scale axis=1 | " GB_CLI_PREFIX "disfil",
       "0:             0            1            0", 0,
+      NULL, NULL },
+    { "Normalize each trace to unit energy: 3 and 4 become 0.6 and 0.8",
+      "" GB_CLI_PREFIX "spike n1=3 nsp=2 k1=1,3 mag=3,4 | " GB_CLI_PREFIX "scale axis=1 norm=l2 | " GB_CLI_PREFIX "disfil",
+      "0:           0.6            0          0.8", 0,
+      NULL, NULL },
+    { "norm= with no block to normalize is refused",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "scale norm=l2",
+      "scale: norm= says how to normalize, and with axis=0 there is no block to normalize; give axis= too", 1,
       NULL, NULL },
 };
 

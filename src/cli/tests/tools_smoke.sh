@@ -1363,6 +1363,12 @@ check "scale axis=1 normalizes per trace" \
     "$("$GB"scale axis=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "scale axis=2 normalizes the pane" "0.16666667" \
     "$("$GB"scale axis=2 < "$WORK/a.rsf" | "$GB"attr want=min)"
+# norm=l2: 3 and 4 on one trace are divided by 5.
+check "scale axis=1 norm=l2 divides by the trace's euclidean norm" \
+    "   0:           0.6            0          0.8" \
+    "$("$GB"spike n1=3 nsp=2 k1=1,3 mag=3,4 | "$GB"scale axis=1 norm=l2 | "$GB"disfil)"
+refuses "scale refuses norm= with axis=0" "scale: norm= says how to normalize" \
+    "$WORK/a.rsf" scale norm=l2
 check "scale refuses a constant and a normalization together" "1" \
     "$("$GB"scale dscale=2 axis=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "scale rejects an axis the input lacks" "1" \

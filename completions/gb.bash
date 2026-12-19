@@ -89,7 +89,7 @@ _gb_params() {
     resamp) echo "d1= o1= n1=" ;;
     reverse) echo "which= opt=" ;;
     rotate) echo "rot1= rot2= rot3= rot4= rot5= rot6= rot7= rot8= rot9=" ;;
-    scale) echo "dscale= rscale= axis=" ;;
+    scale) echo "dscale= rscale= axis= norm=" ;;
     segment) echo "len= hop=" ;;
     slant) echo "p0= dp= np= inv= x0= dx= nx= x=" ;;
     smooth) echo "rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9= repeat= mem=" ;;
@@ -158,6 +158,7 @@ _gb_choices() {
     raytomo:epsmode) echo "epsmode=lcurve epsmode=fixed epsmode=coverage" ;;
     raytomo:corner) echo "corner=triangle corner=curvature" ;;
     refrhead:side) echo "side=pos side=neg" ;;
+    scale:norm) echo "norm=max norm=l2" ;;
     sort:order) echo "order=desc order=asc" ;;
     srclocate:sign) echo "sign=1 sign=-1 sign=both" ;;
     stack:op) echo "op=mean op=sum op=rms op=min op=max op=prod op=median op=argmax op=argmin" ;;

@@ -1718,6 +1718,70 @@ def test_scale(build, work):
           p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
 
 
+## ---- scale norm=l2 ------------------------------------------------
+## each block divided by the square root of its own sum of squares,
+## against numpy on float and double, a zero block kept zero, and the
+## refusal of norm= with no block.
+
+def test_scale_l2(build, work):
+    rng = np.random.default_rng(20261218)
+    arr = rng.standard_normal((3, 4, 6)).astype('=f4')
+    arr[1, 2] = 0.0
+    axes = [rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(4, 2.0, 10.0, None, None),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    src = work / 'scl_in.rsf'
+    write_input(src, arr, axes)
+    out = work / 'scl_out.rsf'
+    a8  = arr.astype('=f8')
+
+    def l2ref(a, ax):
+        nrm = np.sqrt(np.sum(a * a, axis=ax, keepdims=True))
+        return np.where(nrm > 0, a / np.where(nrm > 0, nrm, 1.0), 0.0)
+
+    for axis, ref in [(1, l2ref(a8, 2)), (2, l2ref(a8, (1, 2))),
+                      (3, l2ref(a8, (0, 1, 2)))]:
+        p = run(build, 'scale', f'axis={axis}', 'norm=l2', src, out=out)
+        check(f'scale axis={axis} norm=l2 runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'scale axis={axis} norm=l2 matches numpy',
+              got.shape == ref.shape and np.allclose(got, ref, rtol=1e-6, atol=1e-9),
+              f'max diff {np.max(np.abs(got - ref))}')
+    p = run(build, 'scale', 'axis=1', 'norm=l2', src, out=out)
+    if p.returncode == 0:
+        got = read_output(out).astype('=f8')
+        e   = np.sum(got * got, axis=2)
+        check('scale axis=1 norm=l2 leaves each live trace at unit energy '
+              'and the zero trace at zero',
+              np.allclose(np.delete(e.ravel(), 6), 1.0, atol=1e-6) and e[1, 2] == 0.0,
+              repr(e))
+    p = run(build, 'scale', 'axis=1', 'norm=max', src, out=out)
+    ref = a8 / np.max(np.abs(a8), axis=2, keepdims=True).clip(1e-300)
+    check('scale axis=1 norm=max is the peak normalization',
+          p.returncode == 0 and np.allclose(read_output(out), ref, rtol=1e-6, atol=1e-9),
+          p.stderr)
+
+    ## double in, double out, summed and divided in double
+    a64  = fine64(rng, (3, 4, 6))
+    src8 = work / 'scl_in64.rsf'
+    write_double(src8, a64, axes)
+    out8 = work / 'scl_out64.rsf'
+    p = run(build, 'scale', 'axis=1', 'norm=l2', src8, out=out8)
+    check('scale axis=1 norm=l2 on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out8)
+        ref = l2ref(a64, 2)
+        check(f'scale axis=1 norm=l2 on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    p = run(build, 'scale', 'norm=l2', src, out=work / 'scl_refused.rsf')
+    check('scale refuses norm= with axis=0',
+          p.returncode != 0 and 'norm= says how to normalize' in p.stderr, p.stderr)
+
+
 ## ---- add -----------------------------------------------------------
 
 def test_add(build, work):
@@ -21466,6 +21530,7 @@ def main():
         test_derived_origins(build, work)
         test_put(build, work)
         test_scale(build, work)
+        test_scale_l2(build, work)
         test_add(build, work)
         test_cat_named_input(build, work)
         test_add_named_input(build, work)
