@@ -19,6 +19,7 @@ use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
+use crate::kernels::quantile::{Notes, Quantile};
 use crate::kernels::smooth::smooth;
 use crate::kernels::spray::{repeat_groups, Spray};
 use crate::kernels::stack::{Acc, Stack};
@@ -693,6 +694,45 @@ impl TraceRun for StackRun {
             (AccOf::F32(a), Block::F32(v)) => Block::F32(self.traces(a, first, &v)),
             (AccOf::F64(a), Block::F64(v)) => Block::F64(self.traces(a, first, &v)),
             _ => bail!("stack was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- quantile -----------------------------------------------------------------
+
+struct QuantileSpec {
+    q: Quantile,
+    notes: Notes,
+}
+
+/// `gb quantile`: percentiles of the whole input, every axis flattened;
+/// how many values were not finite is said in `notes`.
+pub fn quantile(q: Quantile, notes: Notes) -> Step {
+    Box::new(QuantileSpec { q, notes })
+}
+
+impl StepSpec for QuantileSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("quantile", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to rank");
+        }
+        let run = QuantileRun { q: self.q.clone(), notes: self.notes.clone() };
+        Ok(Started { meta: self.q.meta(), dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct QuantileRun {
+    q: Quantile,
+    notes: Notes,
+}
+
+impl WholeRun for QuantileRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(mut v) => Block::F32(self.q.of(&mut v, &self.notes)?),
+            Block::F64(mut v) => Block::F64(self.q.of(&mut v, &self.notes)?),
+            _ => bail!("quantile was handed samples of the wrong type"),
         })
     }
 }

@@ -11,6 +11,7 @@ pub mod clip;
 pub mod cut;
 pub mod fft1;
 pub mod pad;
+pub mod quantile;
 pub mod smooth;
 pub mod spray;
 pub mod stack;

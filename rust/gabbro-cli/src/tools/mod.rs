@@ -16,6 +16,7 @@ pub mod clip;
 pub mod cut;
 pub mod fft1;
 pub mod pad;
+pub mod quantile;
 pub mod smooth;
 pub mod spray;
 pub mod stack;
@@ -91,6 +92,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<cut::Args>(),
     tool::<fft1::Args>(),
     tool::<pad::Args>(),
+    tool::<quantile::Args>(),
     tool::<smooth::Args>(),
     tool::<spray::Args>(),
     tool::<stack::Args>(),

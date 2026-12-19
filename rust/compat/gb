@@ -19,11 +19,12 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true
 FLAGS = {
     ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',
     ('bandpass', 'pad'): '--pad', ('window', 'squeeze'): None,
+    ('quantile', 'abs'): '--abs',
 }
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
