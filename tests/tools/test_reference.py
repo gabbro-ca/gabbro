@@ -20310,6 +20310,110 @@ def test_pickphase(build, work):
               'record\'s mseed_ids, so its first motions would be read at the wrong stations\n', fm.stderr)
 
 
+def ne_record(work, rng):
+    '''five stations at 0.01 s from o1 = 90 s, an onset at 130 s on
+    three of them: no event at coin=4'''
+    src = work / 'ne_three.rsf'
+    rec = pk_record(rng, [40.0, 40.1, 40.2, [], []], 20.0, 8000, 0.01)
+    write_input(src, rec.astype('=f4'), pk_axes(8000, 0.01, 5, o1=90.0))
+    return src
+
+
+def test_stalta_none_empty(build, work):
+    '''T13 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
+    under none=empty each of the three ways stalta finds no event writes
+    the events and trigout= with no rows and exits 0, its one line on
+    stderr saying so, and the same run without it is refused in that
+    line alone.'''
+    rng   = np.random.default_rng(20261219)
+    src   = ne_record(work, rng)
+    noise = work / 'ne_noise.rsf'
+    write_input(noise, rng.standard_normal((4, 1200)).astype('=f4'), pk_axes(1200, 0.01, 4))
+    ev, tr = work / 'ne_ev.rsf', work / 'ne_trig.rsf'
+    tail   = '; none=empty, so the events and trigout= are written with no rows\n'
+
+    for what, args, rec_, line in (
+            ('no trace reaches on=', ['sta=0.2', 'lta=3', 'on=6', 'coin=4', 'win=1'], noise,
+             'stalta: no event: the ratio reached on=6 on no trace'),
+            ('three stations of coin=4', ['sta=0.2', 'lta=4', 'coin=4', 'win=1'], src,
+             'stalta: no event: at most 3 stations began a trigger within win=1, fewer than coin=4'),
+            ('a sigmas= that raises coin= past the traces', ['sta=0.2', 'lta=4', 'coin=4', 'win=1',
+             'sigmas=100'], src, 'stalta: sigmas=100 raises coin= to ')):
+        for f in (ev, tr):
+            f.unlink(missing_ok=True)
+        q = run(build, 'stalta', *args, f'trigout={tr}', rec_, out=ev)
+        check(f'stalta T13 {what}: refused in its one line, no table written',
+              q.returncode == 1 and q.stderr.startswith(line) and q.stderr.count('\n') == 1
+              and not ev.exists() and not tr.exists(), q.stderr)
+        p = run(build, 'stalta', *args, 'none=empty', f'trigout={tr}', rec_, out=ev)
+        check(f'stalta T13 {what}: none=empty exits 0, the same line ending in what is written',
+              p.returncode == 0 and p.stderr == q.stderr[:-1] + tail, p.stderr)
+        if p.returncode == 0:
+            e, t = rsf.RsfFile(ev), rsf.RsfFile(tr)
+            check(f'stalta T13 {what}: the events n1 = 3 and trigout= n1 = 4, double, of no rows',
+                  e.shape == (0, 3) and t.shape == (0, 4) and read_output(ev).size == 0
+                  and e.data_format == t.data_format == 'native_double'
+                  and e.header['stalta_columns'] == 'start,end,stations', f'{e.shape} {t.shape}')
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', 'none=empty', src, out=ev)
+    check('stalta T13 without trigout= the line names the events alone',
+          p.returncode == 0 and p.stderr.endswith('; none=empty, so the events are written with no rows\n'),
+          p.stderr)
+
+
+def test_pickphase_none_empty(build, work):
+    '''A10 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
+    under none=empty pickphase on stalta's table of no rows, and on one
+    event of three picks, writes the picks and eventsout= with no rows
+    and exits 0, its one line on stderr saying so, and the same run
+    without it is refused in that line alone; firstmotion and hypoloc
+    refuse pickphase's tables of no rows in one line each.'''
+    src    = ne_record(work, np.random.default_rng(20261219))
+    ev, tr = work / 'ne_ev.rsf', work / 'ne_trig.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', 'none=empty', f'trigout={tr}', src,
+            out=ev)
+    check('pickphase A10 stalta none=empty writes the trigger table of no rows', p.returncode == 0, p.stderr)
+    three = work / 'ne_trig3.rsf'
+    write_double(three, np.array([(0, s, 130.05, 131.0) for s in range(3)], '=f8'),
+                 [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(3, 1.0, 0.0, None, None)])
+    picks, evo = work / 'ne_picks.rsf', work / 'ne_pev.rsf'
+    for what, trig, n in (('stalta\'s table of no rows', tr, 0), ('one event of three picks', three, 3)):
+        for f in (picks, evo):
+            f.unlink(missing_ok=True)
+        q = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', f'eventsout={evo}', src,
+                out=picks)
+        check(f'pickphase A10 {what}: refused in its one line, nothing written',
+              q.returncode == 1 and q.stderr.startswith('pickphase: no event has four picks at three stations')
+              and f': {n} triggers,' in q.stderr and q.stderr.count('\n') == 1
+              and not picks.exists() and not evo.exists(), q.stderr)
+        p = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', 'none=empty',
+                f'eventsout={evo}', src, out=picks)
+        check(f'pickphase A10 {what}: none=empty exits 0, the same line ending in what is written',
+              p.returncode == 0 and p.stderr == q.stderr[:-1]
+              + '; none=empty, so the picks and eventsout= are written with no rows\n', p.stderr)
+        if p.returncode == 0:
+            k, e = rsf.RsfFile(picks), rsf.RsfFile(evo)
+            check(f'pickphase A10 {what}: the picks n1 = 5, float as the record, and eventsout= n1 = 3, '
+                  'double, of no rows', k.shape == (0, 5) and e.shape == (0, 3) and read_output(picks).size == 0
+                  and k.data_format == 'native_float' and e.data_format == 'native_double'
+                  and k.header['pickphase_columns'] == 'event,station,phase,time,unc', f'{k.shape} {e.shape}')
+
+    ## the readers of the picks refuse a table of no rows, in one line
+    p = run(build, 'firstmotion', 'up=1', f'picks={picks}', f'events={evo}', src, out=work / 'ne_fm.rsf')
+    check('pickphase A10 firstmotion refuses events of no rows in one line',
+          p.returncode == 1 and p.stderr == 'firstmotion: events= holds no rows, so there is no pick to label '
+          '(pickphase none=empty writes it so for a record with no event)\n', p.stderr)
+    tt0, tt, vel, hyp = (work / f'ne_{n}.rsf' for n in ('tt0', 'tt', 'vel', 'hyp'))
+    run(build, 'spike', 'n1=3', 'n2=4', 'n3=5', 'd1=10', 'd2=10', 'd3=10', 'mag=0', out=tt0)
+    run(build, 'math', 'result=0.1', tt0, out=tt)
+    run(build, 'math', 'result=1000', tt0, out=vel)
+    run(build, 'spike', 'n1=4', 'n2=1', 'mag=0', out=hyp)
+    p = run(build, 'hypoloc', f'ttp={tt}', 'vpvs=1.7', f'ground={vel}', f'hypo={hyp}', 'h=5', picks,
+            out=work / 'ne_loc.rsf')
+    check('pickphase A10 hypoloc refuses picks of no rows in one line',
+          p.returncode == 1 and p.stderr == 'hypoloc: the picks hold no rows, so there is no event to locate '
+          '(pickphase none=empty writes them so for a record with no event)\n', p.stderr)
+
+
 def test_pickphase_hypoloc(build, work):
     '''E1: the chain end to end. Three events at known places and origin
     times under the eight stations of eq_located_setup (3000 m/s), each
@@ -21285,8 +21389,10 @@ def main():
         test_locpairs(build, work)
         test_stalta(build, work)
         test_stalta_sigmas(build, work)
+        test_stalta_none_empty(build, work)
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
+        test_pickphase_none_empty(build, work)
         test_firstmotion(build, work)
         test_firstmotion_record(build, work)
         test_firstmotion_rules(build, work)

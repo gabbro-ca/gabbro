@@ -76,7 +76,7 @@ _gb_params() {
     pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= minlam= minlam2= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= kernel= tier= xstep= nstep= maxiter= minpicks= block= qout= qfloor= repick= tierout= pairout= zcout=" ;;
     pickheatmap) echo "pairs= curves= ref= recs= fmin= fmax= nf= cmin= cmax= nc= fwidth= cheight= vmin= vmax= priorup= priordn= hwup= hwdn= slopetol= refwt= reflo= refhi= p95wt= niter= pick= ireal= seed= spacing= kernel= pairout= qout= refout=" ;;
     pickpanel) echo "f0= corr= qmin= nfac= vmin= vmax= qout= refout= method= lam= dlmax= ngap= gpen= bias= bfac= bmin= cfac= prom= edge= hwmax= ridge= hwout= gapout=" ;;
-    pickphase) echo "trig= method= before= after= unc= eventsout=" ;;
+    pickphase) echo "trig= method= before= after= unc= none= eventsout=" ;;
     psd) echo "taper=" ;;
     put) echo "" ;;
     pwd) echo "p= dip=" ;;
@@ -98,7 +98,7 @@ _gb_params() {
     spray) echo "axis= n= d= o= label= unit=" ;;
     srclocate) echo "recs= dx= dy= margin= vmin= vmax= nv= amin= smin= nsub= seed= sign= refx= refy= vout= bestout=" ;;
     stack) echo "axis= op= count=" ;;
-    stalta) echo "sta= lta= on= off= coin= sigmas= win= trigout= ratioout=" ;;
+    stalta) echo "sta= lta= on= off= coin= sigmas= win= none= trigout= ratioout=" ;;
     stretch) echo "rule= power= n1= inv=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;
@@ -148,6 +148,7 @@ _gb_choices() {
     pickheatmap:kernel) echo "kernel=j0 kernel=dj1 kernel=j1" ;;
     pickpanel:method) echo "method=guided method=ridge" ;;
     pickphase:method) echo "method=aic" ;;
+    pickphase:none) echo "none=refuse none=empty" ;;
     psd:taper) echo "taper=hann taper=none" ;;
     rayleigh:kind) echo "kind=phase kind=group kind=ellipticity kind=hvpeak" ;;
     rayleigh:solver) echo "solver=kernel solver=fe" ;;
@@ -159,6 +160,7 @@ _gb_choices() {
     srclocate:sign) echo "sign=1 sign=-1 sign=both" ;;
     stack:op) echo "op=mean op=sum op=rms op=min op=max op=prod op=median op=argmax op=argmin" ;;
     stack:count) echo "count=all count=live" ;;
+    stalta:none) echo "none=refuse none=empty" ;;
     stretch:rule) echo "rule=pow rule=log" ;;
     taper:type) echo "type=hann type=linear" ;;
     threshold:mode) echo "mode=hard mode=soft" ;;

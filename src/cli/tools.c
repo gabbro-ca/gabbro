@@ -5620,6 +5620,11 @@ static const gb_param params_pickphase[] = {
     { "unc",       "float",  "0.05",
       "the uncertainty written for every pick, s; positive and "
       "finite. hypoloc weighs a pick by one over it", NULL, NULL },
+    { "none",      "enum",   "refuse",
+      "a run with no event of four picks at three stations: refuse, "
+      "exit 1 and write nothing; empty, write the picks and "
+      "eventsout= with no rows (n2 = 0) and exit 0, the line on "
+      "stderr saying so", "refuse,empty", NULL },
     { "eventsout", "string", NULL,
       "where to write the events written: double, n1 = 3 (the "
       "event's index in stalta's tables, its start on axis 1, its "
@@ -5675,7 +5680,12 @@ static const char desc_pickphase[] =
     "labels to. A trigger table that is not n1 = 4, holds a\n"
     "value that is nan or inf, an event or station that is not a whole\n"
     "number, or a station beyond the traces of the record is refused,\n"
-    "and so is a run that writes no event. One trace is held at a time.\n";
+    "and so is a run that writes no event, unless none=empty: then the\n"
+    "line ends by saying so, the picks and eventsout= are written with no\n"
+    "rows (n2 = 0), and the run exits 0, so that a flow over many records\n"
+    "goes on past a quiet one. A trigger table of no rows, as stalta\n"
+    "none=empty writes it, is a run with no event. One trace is held at a\n"
+    "time.\n";
 static const char *const usage_pickphase[] = {
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf [method=aic] [before=1] [after=0.5] [unc=0.05] [eventsout=ev.rsf] in.rsf picks.rsf",
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf hp.rsf picks.rsf",
@@ -7265,6 +7275,11 @@ static const gb_param params_stalta[] = {
       "longest moveout of the first arrival across the array; a "
       "trigger that begins within it of an event's first trigger "
       "belongs to no other event", NULL, NULL },
+    { "none",     "enum",   "refuse",
+      "a record with no event: refuse, exit 1 and write no table "
+      "but ratioout=; empty, write the events and trigout= with no "
+      "rows (n2 = 0) and exit 0, the line on stderr saying so, so "
+      "that a flow over many records goes on past a quiet one", "refuse,empty", NULL },
     { "trigout",  "string", NULL,
       "where to write the triggers of the events, the table "
       "pickphase reads: double, n1 = 4 (event, station, begin, end "
@@ -7334,7 +7349,7 @@ static const char desc_stalta[] =
     "record_mseed_ids, which pickphase holds the record it picks to. ratioout=\n"
     "writes the ratio itself, the input's shape and type, and is written\n"
     "in full before a refusal, so it outlives a run that finds no event.\n"
-    "A record with no event is refused, in one line that says how many stations began a\n"
+    "A record with no event is refused unless none=empty, in one line that says how many stations began a\n"
     "trigger within win= at most; so is a sample that is nan or inf,\n"
     "named with its trace and time. One trace is held at a time; the\n"
     "triggers are held until the end.\n";
