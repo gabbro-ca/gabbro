@@ -130,7 +130,7 @@ gbspike n1=4 n2=2 > tm.rsf; gbspike n1=4 n2=2 | gbmutter tmute=tm.rsf t0=1
 refuses with:
 
 ```
-mutter: a mute time file and a mute line do not mix
+mutter: a mute time file and a mute line do not mix; give tmute= alone, or t0=, slope=, v0=, x0=, x= without it
 ```
 
 **A mute with no line is refused**

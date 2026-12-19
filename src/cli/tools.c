@@ -4379,7 +4379,7 @@ static const gb_example examples_mutter[] = {
       NULL, NULL },
     { "A mute time file beside a mute line is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=2 > tm.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 | " GB_CLI_PREFIX "mutter tmute=tm.rsf t0=1",
-      "mutter: a mute time file and a mute line do not mix", 1,
+      "mutter: a mute time file and a mute line do not mix; give tmute= alone, or t0=, slope=, v0=, x0=, x= without it", 1,
       NULL, NULL },
     { "A mute with no line is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "mutter",

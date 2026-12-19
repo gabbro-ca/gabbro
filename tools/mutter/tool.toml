@@ -111,7 +111,7 @@ expect  = "0:             0            0          0.5            1            1"
 [[example]]
 title   = "A mute time file beside a mute line is refused"
 cmd     = "{gb}spike n1=4 n2=2 > tm.rsf; {gb}spike n1=4 n2=2 | {gb}mutter tmute=tm.rsf t0=1"
-expect  = "mutter: a mute time file and a mute line do not mix"
+expect  = "mutter: a mute time file and a mute line do not mix; give tmute= alone, or t0=, slope=, v0=, x0=, x= without it"
 refuses = true
 
 [[example]]
