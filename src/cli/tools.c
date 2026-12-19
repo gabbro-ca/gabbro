@@ -1661,7 +1661,8 @@ static const char desc_delaytime[] =
     "0; delaytime_columns), n2 = the nodes at their positions. resout=\n"
     "writes every pick's residual, slowout= the slowness on its own grid.\n"
     "One line on stderr gives the counts, the rms residual and the picks\n"
-    "down-weighted. The delay is the time half of the static each station\n"
+    "down-weighted. A double table of picks gives double outputs, a float\n"
+    "one float. The delay is the time half of the static each station\n"
     "takes; the statics follow from it and a datum. numpy only.\n";
 static const char *const usage_delaytime[] = {
     "" GB_CLI_PREFIX "delaytime v0=... [v1=...] [ddel=10 dslo=50] [lamd=3 lams=300] [niter=6 huber=0.004] [x0=... x1=...] [resout=r.rsf] [slowout=s.rsf] picks.rsf model.rsf",

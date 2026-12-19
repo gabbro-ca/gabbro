@@ -137,6 +137,7 @@ def run(picks, *, ddel=10.0, dslo=50.0, lamd=3.0, lams=300.0, v0=None, v1=None, 
         fail('v1=, the velocity above the refractor, is positive')
     f = store.as_store(picks)
     a = np.asarray(f.array, '=f8').reshape(-1, f.axes[0].n)
+    kind = '=f8' if np.dtype(f.dtype).itemsize == 8 else '=f4'          # double in, double out (issue #195)
     if f.axes[0].n not in (3, 4):
         fail(f'the picks are n1 = 4 (xs, xr, distance, time) or 3 (xs, xr, time), not n1 = {f.axes[0].n}')
     xs, xr = a[:, 0], a[:, 1]
@@ -167,11 +168,11 @@ def run(picks, *, ddel=10.0, dslo=50.0, lamd=3.0, lams=300.0, v0=None, v1=None, 
     line = cliargs.stamp_call(PROG, call, [picks])
     out  = np.stack([dl, v2, dep], axis=1)
     keys = {'delaytime_columns': '"delay,v2,depth"'}
-    return {'out':     store.MemoryStore(out.astype('=f4'), [rsf.Axis(3, 1, 0, 'Column', None),
+    return {'out':     store.MemoryStore(out.astype(kind), [rsf.Axis(3, 1, 0, 'Column', None),
                                                              rsf.Axis(dgrid.size, ddel, float(dgrid[0]), 'Distance', 'm')],
                                          header=keys, history=[line]),
-            'resout':  store.MemoryStore(res.astype('=f4'), [rsf.Axis(res.size, 1, 0, 'Pick', None)], history=[line]),
-            'slowout': store.MemoryStore(sl.astype('=f4'), [rsf.Axis(sgrid.size, dslo, float(sgrid[0]), 'Distance', 'm')],
+            'resout':  store.MemoryStore(res.astype(kind), [rsf.Axis(res.size, 1, 0, 'Pick', None)], history=[line]),
+            'slowout': store.MemoryStore(sl.astype(kind), [rsf.Axis(sgrid.size, dslo, float(sgrid[0]), 'Distance', 'm')],
                                          history=[line])}
 
 

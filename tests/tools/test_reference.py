@@ -19014,6 +19014,16 @@ def test_delaytime(build, work):
     check('delaytime T2 the delays and V2 equal the page\'s system solved in numpy, Huber passes and all',
           got is not None and np.allclose(got[:, 0], m[:nd], rtol=0, atol=1e-6)
           and np.allclose(got[:, 1], 1 / (ref_interp(dg, sgr) @ m[nd:]), rtol=1e-5), pr.stderr)
+    write_double(work / 'dt_p2d.rsf', pk2, [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    prd = run(build, 'delaytime', 'v0=2000', 'x0=0', 'x1=590', 'niter=6', f'slowout={work / "dt_s2d.rsf"}', work / 'dt_p2d.rsf',
+              out=work / 'dt_m2d.rsf')
+    ok = prd.returncode == 0
+    if ok:
+        md = rsf.RsfFile(work / 'dt_m2d.rsf')
+        dd = dtm.invert(pk2[:, 0], pk2[:, 1], pk2[:, 2], pk2[:, 3], dg, sgr, 3.0, 300.0, 1 / 2000.0, 6, 0.004)[0]
+        ok = (md.data_format == 'native_double' and out_format(work / 'dt_s2d.rsf') == 'native_double'
+              and np.array_equal(np.asarray(md.array).reshape(-1, 3)[:, 0], dd))
+    check('delaytime T2 a double table gives double outputs, the delays to the last bit of the solve', ok, prd.stderr)
     check('delaytime T2 the 20 picks 30 ms late do not pull the delays: within 0.4 ms of the true ones',
           got is not None and np.abs(got[:, 0] - dly(xg)).max() < 4e-4, '' if got is None else f'{np.abs(got[:, 0] - dly(xg)).max()}')
     ## T3: the refusals

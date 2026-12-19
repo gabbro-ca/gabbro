@@ -47,7 +47,8 @@ above the refractor, its depth D V1 V2 / sqrt(V2^2 - V1^2) [m], else
 0; delaytime_columns), n2 = the nodes at their positions. resout=
 writes every pick's residual, slowout= the slowness on its own grid.
 One line on stderr gives the counts, the rms residual and the picks
-down-weighted. The delay is the time half of the static each station
+down-weighted. A double table of picks gives double outputs, a float
+one float. The delay is the time half of the static each station
 takes; the statics follow from it and a datum. numpy only.
 """
 
