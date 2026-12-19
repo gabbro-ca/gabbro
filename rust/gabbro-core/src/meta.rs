@@ -99,6 +99,12 @@ impl Kv {
     }
 }
 
+/// The most axes a cube may have, numpy's own limit, so any cube can
+/// reach Python as an array. RSF holds fewer (`rsf::MAX_DIM`); a store
+/// holds this many. A tool that makes axes, as `transp` does past the
+/// last, refuses to go beyond it.
+pub const MAX_AXES: usize = 64;
+
 /// The axes (axis 1 first), the free header keys in order, and
 /// the history lines of a hypercube: its header without the format and
 /// where the samples are.

@@ -77,6 +77,9 @@ impl Plane {
         if a == 0 || b == 0 || a == b {
             bail!("axes {a} and {b} are not two distinct axes (counted from 1)");
         }
+        if a.max(b) > crate::MAX_AXES {
+            bail!("axis {} is past the {} axes a cube may have", a.max(b), crate::MAX_AXES);
+        }
         Ok(Plane { lo: a.min(b), hi: a.max(b) })
     }
 
@@ -113,7 +116,8 @@ impl std::str::FromStr for Plane {
             None => None,
         };
         match axes {
-            Some((a, b)) => Plane::new(a, b).map_err(|_| crate::Error::new(format!("plane {s} is not two distinct axes"))),
+            Some((a, b)) if a == 0 || b == 0 || a == b => bail!("plane {s} is not two distinct axes"),
+            Some((a, b)) => Plane::new(a, b),
             None => bail!("plane {s} is not two axes: two digits (13) or two numbers (1,12)"),
         }
     }
@@ -522,5 +526,15 @@ mod tests {
     #[test]
     fn empty_cube() {
         assert!(transp(&[], 4, &[0, 5], pl(1, 2)).is_empty());
+    }
+
+    #[test]
+    fn a_plane_past_the_most_axes_a_cube_may_have_is_refused() {
+        assert!(Plane::new(1, crate::MAX_AXES).is_ok());
+        for p in [format!("1,{}", crate::MAX_AXES + 1), format!("1,{}", usize::MAX)] {
+            let e = p.parse::<Plane>().unwrap_err().to_string();
+            assert!(e.contains(&format!("past the {} axes", crate::MAX_AXES)), "{p}: {e}");
+        }
+        assert!("1,1".parse::<Plane>().unwrap_err().to_string().contains("not two distinct axes"));
     }
 }

@@ -25,13 +25,9 @@
 use std::num::NonZeroUsize;
 
 use std::f64::consts::PI;
-use std::sync::Arc;
-
 use rayon::prelude::*;
-use realfft::num_complex::Complex;
-use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
-use crate::kernels::fft1::good_size;
+use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
 use crate::{bail, Real, Result};
 
 /// The filter asked for. A corner that is None passes everything on its
@@ -120,17 +116,8 @@ fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
 /// any number of traces.
 pub struct BandpassPlan {
     n1: usize,
-    nfft: usize,
     h: Vec<f64>,
-    fwd: Arc<dyn RealToComplex<f64>>,
-    inv: Arc<dyn ComplexToReal<f64>>,
-}
-
-/// One thread's scratch: the padded trace, its spectrum, and the FFT's.
-struct Scratch {
-    x: Vec<f64>,
-    c: Vec<Complex<f64>>,
-    s: Vec<Complex<f64>>,
+    fft: RealFft,
 }
 
 impl BandpassPlan {
@@ -164,45 +151,24 @@ impl BandpassPlan {
         let h = (0..nfft / 2 + 1)
             .map(|k| response(k as f64 / (nfft as f64 * d1), params))
             .collect();
-        let mut planner = RealFftPlanner::<f64>::new();
-        let fwd = planner.plan_fft_forward(nfft);
-        let inv = planner.plan_fft_inverse(nfft);
-        Ok(BandpassPlan { n1, nfft, h, fwd, inv })
+        Ok(BandpassPlan { n1, h, fft: RealFft::new(nfft) })
     }
 
     /// The transform length: n1, or the padded length.
     pub fn nfft(&self) -> usize {
-        self.nfft
+        self.fft.len()
     }
 
-    fn scratch(&self) -> Scratch {
-        let s = self.fwd.get_scratch_len().max(self.inv.get_scratch_len());
-        Scratch {
-            x: vec![0.0; self.nfft],
-            c: vec![Complex::new(0.0, 0.0); self.nfft / 2 + 1],
-            s: vec![Complex::new(0.0, 0.0); s],
-        }
-    }
-
-    fn trace<T: Real>(&self, t: &mut [T], w: &mut Scratch) {
-        let n1 = self.n1;
-        for (x, &v) in w.x[..n1].iter_mut().zip(t.iter()) {
-            *x = v.as_();
-        }
-        w.x[n1..].fill(0.0);
-        // lengths are the plan's own, so neither transform can fail
-        self.fwd.process_with_scratch(&mut w.x, &mut w.c, &mut w.s).expect("forward transform");
-        for (c, &h) in w.c.iter_mut().zip(&self.h) {
+    fn trace<T: Real>(&self, t: &mut [T], w: &mut RealScratch) {
+        self.fft.load(w, t);
+        self.fft.forward(w);
+        for (c, &h) in w.spec.iter_mut().zip(&self.h) {
             *c = Complex::new(c.re * h, c.im * h);
         }
-        // the half-complex form has no imaginary part at 0 or Nyquist
-        w.c[0].im = 0.0;
-        if self.nfft.is_multiple_of(2) {
-            w.c[self.nfft / 2].im = 0.0;
-        }
-        self.inv.process_with_scratch(&mut w.c, &mut w.x, &mut w.s).expect("inverse transform");
-        let scale = 1.0 / self.nfft as f64;
-        for (v, &x) in t.iter_mut().zip(&w.x[..n1]) {
+        // the inverse drops the imaginary parts at 0 and Nyquist
+        self.fft.inverse(w);
+        let scale = 1.0 / self.nfft() as f64;
+        for (v, &x) in t.iter_mut().zip(&w.real[..self.n1]) {
             *v = T::of_f64(x * scale);
         }
     }
@@ -214,7 +180,7 @@ impl BandpassPlan {
         if !data.len().is_multiple_of(self.n1) {
             bail!("{} samples are not a whole number of traces of {}", data.len(), self.n1);
         }
-        data.par_chunks_mut(self.n1).for_each_init(|| self.scratch(), |w, t| self.trace(t, w));
+        data.par_chunks_mut(self.n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
         Ok(())
     }
 }

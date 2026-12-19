@@ -597,10 +597,8 @@ dependencies = [
 name = "gabbro-cli"
 version = "0.1.0"
 dependencies = [
- "bytemuck",
  "clap",
  "gabbro-core",
- "num-complex",
 ]
 
 [[package]]
@@ -618,6 +616,7 @@ dependencies = [
  "num-traits",
  "rayon",
  "realfft",
+ "rustfft",
  "same-file",
  "serde_json",
  "sysinfo",
