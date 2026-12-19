@@ -360,11 +360,21 @@ def t_refusals(root, env, home):
     check('refuse: an action that cannot be sent',
           p.returncode == 1 and 'cannot be sent to host gpu' in p.stderr,
           p.stderr)
-    d = flowdir(root, 'flowfile')
-    p = gb(d, dict(env, GB_TEST_HOST='gpu', GB_TEST_WHAT='flowfile'), 'run')
-    check('refuse: an action of the flow file on a host without gabbro',
-          p.returncode == 1 and 'python module gabbro' in p.stderr
-          and 'defined in the flow file' in p.stderr, p.stderr)
+    ## the host's python is a new venv of this one, without gabbro: where
+    ## gabbro is installed in this python (ci's floor job), an unset
+    ## PYTHONPATH does not hide it
+    nogb = root / 'nogabbro'
+    v = subprocess.run([sys.executable, '-m', 'venv', '--without-pip',
+                        str(nogb)], capture_output=True, text=True)
+    if v.returncode != 0:
+        print('  (the host without gabbro is skipped: no venv here)')
+    else:
+        d = flowdir(root, 'flowfile')
+        p = gb(d, dict(env, GB_TEST_HOST='gpu', GB_TEST_WHAT='flowfile',
+                       GB_TEST_PY=str(nogb / 'bin' / 'python')), 'run')
+        check('refuse: an action of the flow file on a host without gabbro',
+              p.returncode == 1 and 'python module gabbro' in p.stderr
+              and 'defined in the flow file' in p.stderr, p.stderr)
     for k in leftovers(home):
         shutil.rmtree(home / 'gbr' / k)
     d = flowdir(root, 'far')
