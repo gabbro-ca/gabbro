@@ -33,6 +33,7 @@ int gb_tool_dd         (int argc, char **argv);
 int gb_tool_ddreloc    (int argc, char **argv);
 int gb_tool_deburst    (int argc, char **argv);
 int gb_tool_deco       (int argc, char **argv);
+int gb_tool_delaytime  (int argc, char **argv);
 int gb_tool_detrend    (int argc, char **argv);
 int gb_tool_dip        (int argc, char **argv);
 int gb_tool_disfil     (int argc, char **argv);
