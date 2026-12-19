@@ -22,6 +22,7 @@ use crate::kernels::noise::{Draws, Noise};
 use crate::kernels::reverse::{flips, reverse_meta, Reverse};
 use crate::kernels::scale::{multiply, normalize, Scale};
 use crate::kernels::smooth::smooth;
+use crate::kernels::sort::{sort, Order};
 use crate::kernels::threshold::Threshold;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
@@ -676,6 +677,49 @@ impl TraceRun for NoiseRun {
             _ => bail!("noise was handed samples of the wrong type"),
         }
         Ok(b)
+    }
+}
+
+// ---- sort ---------------------------------------------------------------------
+
+struct SortSpec {
+    order: Order,
+    absolute: bool,
+}
+
+/// `gb sort`: every value of the input sorted as one sequence (their
+/// magnitudes when `absolute`), refilling the same shape; the whole cube
+/// at once.
+pub fn sort_step(order: Order, absolute: bool) -> Step {
+    Box::new(SortSpec { order, absolute })
+}
+
+impl StepSpec for SortSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("sort", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to sort");
+        }
+        let run = SortRun { order: self.order, absolute: self.absolute };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct SortRun {
+    order: Order,
+    absolute: bool,
+}
+
+impl RealOp for SortRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        sort(v, self.order, self.absolute);
+        Ok(())
+    }
+}
+
+impl WholeRun for SortRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("sort", self)
     }
 }
 

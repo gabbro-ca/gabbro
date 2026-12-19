@@ -15,5 +15,6 @@ pub mod noise;
 pub mod reverse;
 pub mod scale;
 pub mod smooth;
+pub mod sort;
 pub mod threshold;
 pub mod transp;

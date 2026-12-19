@@ -20,6 +20,7 @@ pub mod noise;
 pub mod reverse;
 pub mod scale;
 pub mod smooth;
+pub mod sort;
 pub mod threshold;
 pub mod transp;
 pub mod window;
@@ -97,6 +98,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<reverse::Args>(),
     tool::<scale::Args>(),
     tool::<smooth::Args>(),
+    tool::<sort::Args>(),
     tool::<threshold::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),
