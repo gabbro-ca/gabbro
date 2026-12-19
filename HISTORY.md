@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `82e2db3b` (2026-12-18) Merge main into a-mutter-times: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `6072b1ee` (2026-12-18) mutter: the refusal example of tmute= beside a line expects its whole stderr line
+- `740ae991` (2026-12-18) mutter: tmute= mutes each trace at its own time from a file, and taper=cosine shapes the taper
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)

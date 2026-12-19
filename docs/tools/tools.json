@@ -2609,8 +2609,8 @@
   {
    "name": "mutter",
    "binary": "gbmutter",
-   "summary": "Mute above or below a linear time-offset line.",
-   "description": "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\ncoordinate and x the axis-2 coordinate; v0= is the same line said\nas a velocity, slope = 1/v0, and the two spellings do not mix.\nThe default zeroes every sample before the line (an outer mute; a\nsample exactly on it is kept), inner=y zeroes every sample after\nit. tlen= widens the cut into a linear taper over that much of\nthe time axis, from zero on the line to one tlen past it. A call\nthat names no line (neither t0=, slope=, nor v0=) is refused, as\nis an input without an axis 2 to carry offsets, and so is a t0=,\nx0=, slope=, v0=, or tlen= that is nan or inf. The whole input\nis held in memory. Float or double data; run dd first for\nanything else. The weights are double either way, and the output\nkeeps the input's type: double in, double out.\n\nWhen axis 2 is still the trace number of a SEG-Y or SU read\n(label2=\"Trace\" and no unit2, as convert leaves it), the tool\nsays so in one line on stderr and runs on it as it is, o2 and d2\ntaken for the offsets; put o2= d2= label2=Offset unit2= sets the\noffsets first, or x= gives them, and then nothing is said.\n\nOffsets that are not a regular spread come from x=, a float or\ndouble file of one offset per trace, n2 of them in trace order,\nas headermath expr=offset writes them from a header table: they\nreplace o2 + j d2, the offset the tool otherwise gives trace j,\nfor every gather of the input, and o2 and d2 are then not read.\nThe output header is the input's, as without x=; x0= is still an\noffset, the centre of the line. A file that holds other than n2\noffsets is refused, naming both counts, and so is one that holds\na nan or inf; without x= the tool runs as it did. Changed\n2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n2026-12-06): no file of offsets was taken.\n",
+   "summary": "Mute above or below a linear time-offset line, or a time given per trace.",
+   "description": "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\ncoordinate and x the axis-2 coordinate; v0= is the same line said\nas a velocity, slope = 1/v0, and the two spellings do not mix.\nThe default zeroes every sample before the line (an outer mute; a\nsample exactly on it is kept), inner=y zeroes every sample after\nit. tlen= widens the cut into a taper over that much of the\ntime axis, from zero on the line to one tlen past it, linear\nunless taper= says otherwise. A call\nthat names no line (neither t0=, slope=, nor v0=) is refused, as\nis an input without an axis 2 to carry offsets, and so is a t0=,\nx0=, slope=, v0=, or tlen= that is nan or inf. The whole input\nis held in memory. Float or double data; run dd first for\nanything else. The weights are double either way, and the output\nkeeps the input's type: double in, double out.\n\nWhen axis 2 is still the trace number of a SEG-Y or SU read\n(label2=\"Trace\" and no unit2, as convert leaves it), the tool\nsays so in one line on stderr and runs on it as it is, o2 and d2\ntaken for the offsets; put o2= d2= label2=Offset unit2= sets the\noffsets first, or x= gives them, and then nothing is said.\n\nOffsets that are not a regular spread come from x=, a float or\ndouble file of one offset per trace, n2 of them in trace order,\nas headermath expr=offset writes them from a header table: they\nreplace o2 + j d2, the offset the tool otherwise gives trace j,\nfor every gather of the input, and o2 and d2 are then not read.\nThe output header is the input's, as without x=; x0= is still an\noffset, the centre of the line. A file that holds other than n2\noffsets is refused, naming both counts, and so is one that holds\na nan or inf; without x= the tool runs as it did. Changed\n2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n2026-12-06): no file of offsets was taken.\n\nA mute that follows picks, first breaks say, is no line: tmute=\nnames a float or double file of one mute time per trace, in\naxis-1 units, which takes the place of the line for that trace,\nso the outer and inner mutes and tlen= work on it as on the line.\nIt holds a time for every trace of the input (n2 n3 ...), or n2\nof them, used again for every gather along the higher axes; any\nother count is refused, naming both, as is a nan or inf time. It\ndoes not mix with the line: t0=, slope=, v0=, x0= or x= beside it\nis refused. taper=cosine shapes the taper as\n0.5 (1 - cos(pi u)), u running from zero on the line to one tlen\npast it, where the default taper=linear is u itself; without\ntlen= there is no taper to shape, and one line on stderr says so.\n",
    "params": [
     {
      "name": "t0",
@@ -2640,6 +2640,15 @@
      "name": "x",
      "type": "string",
      "file": "in"
+    },
+    {
+     "name": "tmute",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "taper",
+     "type": "enum"
     }
    ],
    "page": "mutter.md"

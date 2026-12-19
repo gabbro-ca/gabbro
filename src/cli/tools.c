@@ -4288,13 +4288,22 @@ static const gb_param params_mutter[] = {
       "the offset the line is centred on, in axis-2 units; the line "
       "uses |x - x0|", NULL, NULL },
     { "tlen",  "float",  "0",
-      "linear taper length past the line, in axis-1 units; 0 cuts "
-      "sharp", NULL, NULL },
+      "taper length past the line, in axis-1 units, shaped by "
+      "taper=; 0 cuts sharp", NULL, NULL },
     { "inner", "bool",   "false",
       "zero after the line instead of before it", NULL, NULL },
     { "x",     "string", NULL,
       "a float or double file of one offset per trace, in place of "
       "o2 + j d2; a count other than n2 is refused", NULL, "in" },
+    { "tmute", "string", NULL,
+      "a float or double file of one mute time per trace, in axis-1 "
+      "units, in place of the line: every trace's time (n2 n3 ...), "
+      "or n2 used for every gather; another count is refused, and "
+      "so are t0=, slope=, v0=, x0= and x= beside it", NULL, "in" },
+    { "taper", "enum",   "linear",
+      "the shape of the tlen= taper: linear rises as u, cosine as "
+      "0.5 (1 - cos(pi u)), u from zero on the line to one tlen "
+      "past it", "linear,cosine", NULL },
 };
 static const char desc_mutter[] =
     "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\n"
@@ -4302,8 +4311,9 @@ static const char desc_mutter[] =
     "as a velocity, slope = 1/v0, and the two spellings do not mix.\n"
     "The default zeroes every sample before the line (an outer mute; a\n"
     "sample exactly on it is kept), inner=y zeroes every sample after\n"
-    "it. tlen= widens the cut into a linear taper over that much of\n"
-    "the time axis, from zero on the line to one tlen past it. A call\n"
+    "it. tlen= widens the cut into a taper over that much of the\n"
+    "time axis, from zero on the line to one tlen past it, linear\n"
+    "unless taper= says otherwise. A call\n"
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
     "is an input without an axis 2 to carry offsets, and so is a t0=,\n"
     "x0=, slope=, v0=, or tlen= that is nan or inf. The whole input\n"
@@ -4327,21 +4337,49 @@ static const char desc_mutter[] =
     "offsets is refused, naming both counts, and so is one that holds\n"
     "a nan or inf; without x= the tool runs as it did. Changed\n"
     "2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n"
-    "2026-12-06): no file of offsets was taken.\n";
+    "2026-12-06): no file of offsets was taken.\n"
+    "\n"
+    "A mute that follows picks, first breaks say, is no line: tmute=\n"
+    "names a float or double file of one mute time per trace, in\n"
+    "axis-1 units, which takes the place of the line for that trace,\n"
+    "so the outer and inner mutes and tlen= work on it as on the line.\n"
+    "It holds a time for every trace of the input (n2 n3 ...), or n2\n"
+    "of them, used again for every gather along the higher axes; any\n"
+    "other count is refused, naming both, as is a nan or inf time. It\n"
+    "does not mix with the line: t0=, slope=, v0=, x0= or x= beside it\n"
+    "is refused. taper=cosine shapes the taper as\n"
+    "0.5 (1 - cos(pi u)), u running from zero on the line to one tlen\n"
+    "past it, where the default taper=linear is u itself; without\n"
+    "tlen= there is no taper to shape, and one line on stderr says so.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] [x=offsets.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
+    "" GB_CLI_PREFIX "mutter tmute=times.rsf tlen=0.02 taper=cosine in.rsf out.rsf",
 };
 static const gb_input inputs_mutter[] = {
     { "in.rsf", "one", "float or double",
       "a gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
     { "x=offsets.rsf", "one or none", "float or double",
       "one offset per trace, n2 of them, in place of o2 and d2" },
+    { "tmute=times.rsf", "one or none", "float or double",
+      "one mute time per trace, in axis-1 units, for every trace of the input or n2 of them, in place of the line" },
 };
 static const gb_example examples_mutter[] = {
     { "The line t = x on a constant gather of ones",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 | " GB_CLI_PREFIX "mutter t0=0 slope=1 | " GB_CLI_PREFIX "disfil",
       "0:             1            1            1            1            0", 0,
+      NULL, NULL },
+    { "A time per trace: the first trace muted before t = 1, the second before t = 2",
+      "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 o1=0 | " GB_CLI_PREFIX "math result=1+x2 |\n    " GB_CLI_PREFIX "window n1=1 > tm.rsf\n" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 o1=0 | " GB_CLI_PREFIX "mutter tmute=tm.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             0            1            1            1            0", 0,
+      NULL, NULL },
+    { "A cosine taper over two samples past the line rises 0, 0.5, 1",
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 o1=0 n2=1 | " GB_CLI_PREFIX "mutter t0=1 tlen=2 taper=cosine | " GB_CLI_PREFIX "disfil",
+      "0:             0            0          0.5            1            1", 0,
+      NULL, NULL },
+    { "A mute time file beside a mute line is refused",
+      "" GB_CLI_PREFIX "spike n1=4 n2=2 > tm.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 | " GB_CLI_PREFIX "mutter tmute=tm.rsf t0=1",
+      "mutter: a mute time file and a mute line do not mix; give tmute= alone, or t0=, slope=, v0=, x0=, x= without it", 1,
       NULL, NULL },
     { "A mute with no line is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "mutter",
@@ -8772,7 +8810,7 @@ const gb_tool gb_tools[] = {
       inputs_membrane, NP(inputs_membrane),
       examples_membrane, NP(examples_membrane),
       refs_membrane, NP(refs_membrane), 0, gb_tool_membrane, NULL },
-    { "mutter",     "Mute above or below a linear time-offset line.",
+    { "mutter",     "Mute above or below a linear time-offset line, or a time given per trace.",
       desc_mutter, usage_mutter, NP(usage_mutter),
       params_mutter, NP(params_mutter),
       inputs_mutter, NP(inputs_mutter),
