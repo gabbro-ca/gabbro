@@ -1,6 +1,6 @@
 # Dependency policy
 
-Updated 2026-12-18 10:35 MST
+Updated 2026-12-18 23:45 MST
 
 Every new dependency requires an entry in this file with its SPDX
 identifier and a one-line justification. GPL, AGPL, and LGPL are
@@ -74,6 +74,7 @@ is taken under the permissive one.
 | clap 4                 | MIT OR Apache-2.0         | the command line of every tool (`gabbro-cli`), and the step parser the python bindings share |
 | rayon 1                | MIT OR Apache-2.0         | the kernels' threads              |
 | realfft 3              | MIT                       | real FFTs over rustfft (MIT OR Apache-2.0), in place of PocketFFT |
+| rustfft 6              | MIT OR Apache-2.0         | complex FFTs, for the tools that transform complex traces (`kernels::fft`); realfft already brings it |
 | zarrs 0.23             | MIT OR Apache-2.0         | the Zarr v3 store, with the `filesystem` and `zstd` features |
 | arrow-array, arrow-buffer, arrow-ipc, arrow-schema 60 | Apache-2.0 (arrow-array: Apache-2.0 AND MIT) | the Arrow IPC stream on pipes |
 | serde_json 1           | MIT OR Apache-2.0         | a store's attributes and a stream's metadata, where the header goes as JSON |
