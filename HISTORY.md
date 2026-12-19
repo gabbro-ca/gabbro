@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ead32e47` (2026-12-18) examples: das_node_picks, check.py runs the flow on records of one's own
 - `39b68058` (2026-12-18) examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#538 review)
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
