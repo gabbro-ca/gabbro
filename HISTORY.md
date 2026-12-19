@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cd11808c` (2026-12-19) zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back
 - `5b1dba0f` (2026-12-19) Merge empty-pick-tables: pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended) (#571)
 - `58b41b7f` (2026-12-19) Merge main into empty-pick-tables: main at 36daa04b (#556, #568); HISTORY keeps both sides, the branch's entries first
 - `cb1d6a03` (2026-12-19) pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended)
