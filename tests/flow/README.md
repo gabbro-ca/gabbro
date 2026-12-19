@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-12-14 15:29 MST
+Updated 2026-12-18 22:32 MST
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -21,6 +21,7 @@ python3 tests/flow/test_real_tool.py --build build-make      # engine drives rea
 python3 tests/flow/test_cli.py       --build build-make      # the verbs through gb
 python3 tests/flow/test_pipeline.py  --build build-make      # the pipeline DSL
 python3 tests/flow/test_recovery.py  --build build-make      # gb orphans, gb lineage
+python3 tests/flow/test_remote.py    --build build-make      # a task on another host
 ```
 
 Stdlib only. No pytest, no engine import at the top level, so it runs
@@ -29,11 +30,12 @@ pytest tests: `pytest tests/flow` collects nothing by design, and the
 `conftest.py` here says so (one skipped module) rather than reporting
 an empty green run; `make check` runs every suite the project gates
 on, the flow suites through `make scenarios` to `make flowbench`.
-Every runner in this folder but `bench.py`, `test_resources.py` and
-`test_slurm.py` takes `--workdir`, a directory the run keeps. Without
-it each makes a fresh directory under the temp root (`TMPDIR`), as
-`bench.py` always does, and removes it when the suite passes; when a
-check fails, the run leaves it for inspection and names it.
+Every runner in this folder but `bench.py`, `test_resources.py`,
+`test_slurm.py` and `test_remote.py` takes `--workdir`, a directory
+the run keeps. Without it each makes a fresh directory under the temp
+root (`TMPDIR`), as `bench.py` and `test_remote.py` always do, and
+removes it when the suite passes; when a check fails, the run leaves
+it for inspection and names it.
 `test_resources.py` and `test_slurm.py` make theirs the same way but
 remove it when they end, passed or failed. The directory the tools
 write their binaries to (`GB_DATAPATH`), where a suite makes one, is
@@ -61,6 +63,7 @@ the same way as without (issue #207, 2026-12-02 23:12 MST; amended
 | `test_pipeline.py` | the pipeline DSL (PLAN sect. 6.3) at the engine level |
 | `test_recovery.py` | `gb orphans` and `gb lineage` through the built launcher (ADR 0013) |
 | `test_repro.py` | `gb repro` through the built launcher: a rerun in a scratch tree, held to the sidecars (ADR 0021) |
+| `test_remote.py` | a task on another host (ADR 0078) against a stand-in for ssh and the real rsync: inputs out, outputs back, the key a run here would take, failures, refusals, `gb status`, `gb cancel` and a driver killed outright; with `--build`, tools and a pipeline on a host with and without them |
 | `bench.py` | the planning-time budgets, printed and asserted |
 
 Nothing in `spec.py` or `scenarios.py` imports an engine. The same
