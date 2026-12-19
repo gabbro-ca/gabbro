@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/fft1/main.c; the transform is the realfft crate
-// in place of the vendored PocketFFT.
+// Provenance: port of tools/fft1/main.c; the transform is kernels::fft's,
+// the realfft crate in place of the vendored PocketFFT.
 
 //! Traces are contiguous slices, axis 1 fastest: trace `t`
 //! of a real input is `input[t * n1..(t + 1) * n1]`, and of a half
@@ -21,11 +21,10 @@
 //! C tool's arithmetic, step for step. The sign is the negative exponent
 //! forward, `X[f] = sum_t x[t] exp(-2 pi i f t / n)`, as numpy.fft.
 
-use std::sync::Arc;
-
 use rayon::prelude::*;
-pub use realfft::num_complex::Complex;
-use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
+
+pub use super::fft::{good_size, half_len, Complex};
+use super::fft::RealFft;
 
 use crate::axis::snap;
 use crate::meta::Value;
@@ -210,99 +209,47 @@ pub fn scale(norm: Norm, inverse: bool, nfft: usize) -> f64 {
     }
 }
 
-/// The next even length at or above `n` with no prime factor beyond 31 (1
-/// stays 1). Those lengths transform about as fast as powers of two with
-/// realfft, where any other even length is about 3x slower and an odd one
-/// slower again.
-pub fn good_size(n: usize) -> usize {
-    if n <= 1 {
-        return 1;
-    }
-    let mut n = n + n % 2;
-    loop {
-        let mut m = n;
-        for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
-            while m.is_multiple_of(p) {
-                m /= p;
-            }
-        }
-        if m == 1 {
-            return n;
-        }
-        n += 2;
-    }
-}
-
 /// The length `--opt` pads `n` to: [`good_size`].
 pub fn opt_len(n: usize) -> Result<usize> {
     Ok(good_size(n))
 }
 
-/// The bins of a half spectrum of a real length `nfft`.
-pub fn half_len(nfft: usize) -> usize {
-    nfft / 2 + 1
-}
-
-/// Both plans of one length, made once and shared by every thread.
+/// Both transforms of one length, made once and shared by every thread.
 pub struct Fft1Plan {
-    nfft: usize,
-    r2c: Arc<dyn RealToComplex<f64>>,
-    c2r: Arc<dyn ComplexToReal<f64>>,
-}
-
-/// One thread's working rows.
-struct Scratch {
-    real: Vec<f64>,
-    spec: Vec<Complex<f64>>,
-    work: Vec<Complex<f64>>,
+    fft: RealFft,
 }
 
 impl Fft1Plan {
     pub fn new(nfft: usize) -> Fft1Plan {
-        assert!(nfft >= 1, "a transform has at least one sample");
-        let mut planner = RealFftPlanner::<f64>::new();
-        Fft1Plan { nfft, r2c: planner.plan_fft_forward(nfft), c2r: planner.plan_fft_inverse(nfft) }
+        Fft1Plan { fft: RealFft::new(nfft) }
     }
 
     pub fn nfft(&self) -> usize {
-        self.nfft
+        self.fft.len()
     }
 
     /// Traces per block for a streaming caller with `n1`-sample real
     /// traces and `ntr` in all: a few megabytes, at least a few traces
     /// per thread, never more than there are.
     pub fn block_traces(&self, n1: usize, ntr: usize) -> usize {
-        let row = self.nfft.max(n1).max(half_len(self.nfft));
+        let row = self.nfft().max(n1).max(half_len(self.nfft()));
         ((1usize << 22) / row).max(4 * rayon::current_num_threads()).min(ntr)
-    }
-
-    fn scratch(&self) -> Scratch {
-        Scratch {
-            real: vec![0.0; self.nfft],
-            spec: vec![Complex::new(0.0, 0.0); half_len(self.nfft)],
-            work: vec![Complex::new(0.0, 0.0); self.r2c.get_scratch_len().max(self.c2r.get_scratch_len())],
-        }
     }
 
     /// Forward, in parallel over traces: each `n1`-sample trace of
     /// `input` is zero-padded to `nfft` and its half spectrum written to
     /// the matching `nfft/2+1` bins of `out`. Wants `n1 <= nfft`.
     pub fn forward_into<T: Real>(&self, input: &[T], n1: usize, out: &mut [Complex<T>], norm: Norm) {
-        let (nfft, nc) = (self.nfft, half_len(self.nfft));
+        let (nfft, nc) = (self.nfft(), self.fft.bins());
         assert!(n1 >= 1 && n1 <= nfft, "fft1 pads, it never cuts");
         assert_eq!(input.len() % n1, 0);
         assert_eq!(out.len(), input.len() / n1 * nc);
         let s = scale(norm, false, nfft);
         input.par_chunks(n1).zip(out.par_chunks_mut(nc)).for_each_init(
-            || self.scratch(),
+            || self.fft.scratch(),
             |w, (src, dst)| {
-                for (h, &x) in w.real.iter_mut().zip(src) {
-                    *h = x.as_();
-                }
-                w.real[n1..].fill(0.0);
-                self.r2c
-                    .process_with_scratch(&mut w.real, &mut w.spec, &mut w.work)
-                    .expect("buffers sized by the plan");
+                self.fft.load(w, src);
+                self.fft.forward(w);
                 for (o, c) in dst.iter_mut().zip(&w.spec) {
                     *o = Complex::new(T::of_f64(c.re * s), T::of_f64(c.im * s));
                 }
@@ -315,23 +262,17 @@ impl Fft1Plan {
     /// imaginary parts of the zero bin and (for even `nfft`) the Nyquist
     /// bin are ignored, since a real trace has none.
     pub fn inverse_into<T: Real>(&self, input: &[Complex<T>], out: &mut [T], norm: Norm) {
-        let (nfft, nc) = (self.nfft, half_len(self.nfft));
+        let (nfft, nc) = (self.nfft(), self.fft.bins());
         assert_eq!(input.len() % nc, 0);
         assert_eq!(out.len(), input.len() / nc * nfft);
         let s = scale(norm, true, nfft);
         input.par_chunks(nc).zip(out.par_chunks_mut(nfft)).for_each_init(
-            || self.scratch(),
+            || self.fft.scratch(),
             |w, (src, dst)| {
                 for (c, x) in w.spec.iter_mut().zip(src) {
                     *c = Complex::new(x.re.as_(), x.im.as_());
                 }
-                w.spec[0].im = 0.0;
-                if nfft % 2 == 0 {
-                    w.spec[nc - 1].im = 0.0;
-                }
-                self.c2r
-                    .process_with_scratch(&mut w.spec, &mut w.real, &mut w.work)
-                    .expect("buffers sized by the plan, edge bins real");
+                self.fft.inverse(w);
                 for (o, &h) in dst.iter_mut().zip(&w.real) {
                     *o = T::of_f64(h * s);
                 }

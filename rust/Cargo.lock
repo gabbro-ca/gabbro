@@ -616,6 +616,7 @@ dependencies = [
  "num-traits",
  "rayon",
  "realfft",
+ "rustfft",
  "same-file",
  "serde_json",
  "sysinfo",
