@@ -928,7 +928,10 @@ def main():
           'missing' in p.stdout and str(purge / 'a.rsf') in p.stdout
           and str(purge / 'sub' / 'b.rsf') in p.stdout
           and '2 split header(s)' in p.stdout, p.stdout)
-    check('--headers ignores the packed file', 'c.rsf' not in p.stdout,
+    ## the listing names headers and binaries under the temp folder, whose
+    ## path may hold any word, so the packed file is looked for past it
+    check('--headers ignores the packed file',
+          'c.rsf' not in p.stdout.replace(tempfile.gettempdir(), ''),
           p.stdout)
     p = run('orphans', '--headers', str(purge), '--json', expect=1,
             env=bare)

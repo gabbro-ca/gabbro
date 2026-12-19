@@ -878,10 +878,13 @@ def purged_raw_data(gb, env):
                           f'exit {p.returncode}: {p.stderr.strip()} '
                           f'{sorted(made())}')
                 p = gb_in('status')
+                ## a line names the binary under the work directory, whose
+                ## path may hold any word, so the word is looked for past it
                 check(f'trust={trust!r}: gb status still reports, and '
                       f'nothing is recorded as failed',
                       p.returncode == 0 and 'stale' in p.stdout
-                      and 'failed' not in p.stdout and p.stderr == note,
+                      and 'failed' not in p.stdout.replace(str(work), '')
+                      and p.stderr == note,
                       f'exit {p.returncode}: {p.stdout}{p.stderr}')
                 p = gb_in('why', 'sm-0')
                 check(f'trust={trust!r}: and so does gb why',

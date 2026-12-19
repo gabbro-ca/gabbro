@@ -11105,11 +11105,13 @@ def test_pickdisp(build, work):
             pd_pairs(refk, pts[keep], dbl)
             pn, gn = pd_go(refn)
             pk, gk = pd_go(refk)
+            ## the count names ref= under the work folder, whose path may hold
+            ## any word, so a warning is looked for past the folder
             check(f'pickdisp leaves {what} of a {kind} ref= out and counts it on stderr: every '
                   'output holds the bytes of the same reference without the point',
                   pn.returncode == 0 and pk.returncode == 0 and rc_same(gn, gk)
                   and f'pickdisp: ref={refn}: 1 of its 3 points are not finite and left out'
-                  in pn.stderr.splitlines() and 'Warning' not in pn.stderr,
+                  in pn.stderr.splitlines() and 'Warning' not in pn.stderr.replace(str(work), ''),
                   pn.stderr[-300:] + pk.stderr[-300:])
             if 'first point' in what:
                 got = None if gn is None else gn['out']
@@ -12919,9 +12921,12 @@ def test_srcloc_unreadable(build, work):
             ('out= is under a plain file', 'pairasym',   [f'recs={rp}', *pa, vp, plain / 't.rsf'], plain.name)):
         p    = run(build, tool, *args)
         said = p.stderr.strip().splitlines()
+        ## the line names a file under the work folder, whose path may hold
+        ## any word, so a traceback is looked for past the folder
         check(f'{tool} S12 {tag}: one line in the tool\'s name that names it, and no traceback',
               p.returncode != 0 and len(said) == 1 and said[0].startswith(f'{tool}: ')
-              and name in said[0] and 'Traceback' not in p.stderr, p.stderr[-400:])
+              and name in said[0] and 'Traceback' not in p.stderr.replace(str(work), ''),
+              p.stderr[-400:])
     for tool, args in (('pairasym', [f'recs={rp}', *pa, vp, out]),
                        ('backproject', [f'recs={rp}', *bp, vp, out]),
                        ('srclocate', [f'recs={rp}', *sl, tp, out])):
@@ -13024,8 +13029,11 @@ def sl_refused(p, tool, *said):
     '''one line on stderr in the tool's name holding every piece of said,
     a status that is not zero, and no traceback.'''
     line = p.stderr.strip().splitlines()
+    ## the line names files under the temp folder, whose path may hold any
+    ## word, so a traceback is looked for past the folder
     return (p.returncode != 0 and len(line) == 1 and line[0].startswith(f'{tool}: ')
-            and all(s in line[0] for s in said) and 'Traceback' not in p.stderr)
+            and all(s in line[0] for s in said)
+            and 'Traceback' not in p.stderr.replace(tempfile.gettempdir(), ''))
 
 
 def test_srcloc_recs_shape(build, work):
@@ -13097,9 +13105,12 @@ def test_srcloc_recs_shape(build, work):
         p    = run(build, 'pickdisp', f'recs={rec}', f'ref={ref}', *pd, src, out=cv)
         name = rec if key == 'recs' else ref
         last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+        ## the line names a file under the work folder, whose path may hold
+        ## any word, so a traceback is looked for past the folder
         check(f'pickdisp S15 {key}= of n1 = 3 is refused in a line naming the file and n1',
               p.returncode != 0 and last.startswith('pickdisp: ') and f'{key}={name}' in last
-              and 'n1=3' in last and 'Traceback' not in p.stderr, p.stderr[-400:])
+              and 'n1=3' in last and 'Traceback' not in p.stderr.replace(str(work), ''),
+              p.stderr[-400:])
     p0 = run(build, 'pickdisp', f'recs={prec}', f'ref={pref}', *pd, src, out=cv0)
     p1 = run(build, 'pickdisp', f'recs={pd1}', f'ref={pref}', *pd, src, out=cv)
     check('pickdisp S15 [control] recs= of one axis is read as pairs in order, to the bit',
@@ -13111,7 +13122,8 @@ def test_srcloc_recs_shape(build, work):
     last = p2.stderr.strip().splitlines()[-1] if p2.stderr.strip() else ''
     check('pickdisp S15 ref= of one axis of an even count is refused in a line naming the file',
           p2.returncode != 0 and last.startswith('pickdisp: ') and f'ref={pf1}' in last
-          and 'one axis of 4 values' in last and 'Traceback' not in p2.stderr, p2.stderr[-400:])
+          and 'one axis of 4 values' in last
+          and 'Traceback' not in p2.stderr.replace(str(work), ''), p2.stderr[-400:])
 
 
 def test_srcloc_nonfinite_recs(build, work):
