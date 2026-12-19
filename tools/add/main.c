@@ -52,10 +52,13 @@ int gb_tool_add(int argc, char **argv)
     gb_file    *out = NULL;
     float      *buf = NULL;
     double     *acc = NULL;
+    double     *aci = NULL;     /* the imaginary part, when any input is complex */
+    gb_complex *cbuf = NULL;
     double      sc[MAXIN], ad[MAXIN];
+    int         isc[MAXIN];     /* input i is complex */
     const char *mode;
     int         nin = 0;
-    int         i, ax, nd, op;
+    int         i, ax, nd, op, cplx = 0;
     int64_t     left;
     int         rc = 0;
 
@@ -111,20 +114,23 @@ int gb_tool_add(int argc, char **argv)
         if (in[i] == NULL) { rc = gbcli_fail("add", &e); goto done; }
     }
 
-    /* one shape, one grid, and a float format across the board,
-     * checked before the output exists: inputs of one shape whose
-     * origins or intervals differ sample different points (the first
-     * review of 2026-09-25, 3.12). */
+    /* one shape, one grid, and a float or complex format across the
+     * board, checked before the output exists: inputs of one shape
+     * whose origins or intervals differ sample different points (the
+     * first review of 2026-09-25, 3.12). a real input joins a complex
+     * one as its real part (issue #535). */
     nd = gb_ndim(in[0]);
     for (i = 1; i < nin; i++)
         if (gb_ndim(in[i]) > nd) nd = gb_ndim(in[i]);
     for (i = 0; i < nin; i++) {
         gb_format fmt = gb_format_get(in[i]);
 
+        isc[i] = fmt == GB_NATIVE_COMPLEX;
+        cplx  |= isc[i];
         if (fmt != GB_NATIVE_FLOAT && fmt != GB_XDR_FLOAT &&
-            fmt != GB_ASCII_FLOAT) {
-            gb_refuse_type("add", in[i], GB_CPLX_INSTEAD,
-                           "input %d is not float data", i + 1);
+            fmt != GB_ASCII_FLOAT && !isc[i]) {
+            gb_refuse_type("add", in[i], NULL,
+                           "input %d is not float or complex data", i + 1);
             rc = 1;
             goto done;
         }
@@ -159,14 +165,19 @@ int gb_tool_add(int argc, char **argv)
         rc = gbcli_fail("add", &e);
         goto done;
     }
-    if (gb_copy_meta(in[0], out, &e) != 0) {
+    if (gb_copy_meta(in[0], out, &e) != 0 ||
+        (cplx && gb_format_set(out, GB_NATIVE_COMPLEX, &e) != 0)) {
         rc = gbcli_fail("add", &e);
         goto done;
     }
 
     buf = malloc(CHUNK * sizeof *buf);
     acc = malloc(CHUNK * sizeof *acc);
-    if (buf == NULL || acc == NULL) {
+    if (cplx) {
+        aci  = malloc(CHUNK * sizeof *aci);
+        cbuf = malloc(CHUNK * sizeof *cbuf);
+    }
+    if (buf == NULL || acc == NULL || (cplx && (aci == NULL || cbuf == NULL))) {
         fprintf(stderr, "add: out of memory\n");
         rc = 1;
         goto done;
@@ -179,26 +190,56 @@ int gb_tool_add(int argc, char **argv)
         int64_t k;
 
         for (i = 0; i < nin; i++) {
-            got = gb_read_floats(in[i], buf, want, &e);
+            got = isc[i] ? gb_read_complex(in[i], cbuf, want, &e)
+                         : gb_read_floats(in[i], buf, want, &e);
             if (got < 0) { rc = gbcli_fail("add", &e); goto done; }
             if ((size_t)got < want) {
                 fprintf(stderr, "add: input %d ended early\n", i + 1);
                 rc = 1;
                 goto done;
             }
-            for (k = 0; k < (int64_t)want; k++) {
-                double v = sc[i] * ((double)buf[k] + ad[i]);
+            if (!cplx)
+                for (k = 0; k < (int64_t)want; k++) {
+                    double v = sc[i] * ((double)buf[k] + ad[i]);
 
-                if (i == 0)          acc[k]  = v;
-                else if (op == 0)    acc[k] += v;
-                else if (op == 1)    acc[k] *= v;
-                else                 acc[k] /= v;
-            }
+                    if (i == 0)          acc[k]  = v;
+                    else if (op == 0)    acc[k] += v;
+                    else if (op == 1)    acc[k] *= v;
+                    else                 acc[k] /= v;
+                }
+            else
+                /* complex arithmetic in double, a real input with no
+                 * imaginary part; add= shifts the real part */
+                for (k = 0; k < (int64_t)want; k++) {
+                    double vr = sc[i] * ((isc[i] ? (double)cbuf[k].re : (double)buf[k]) + ad[i]);
+                    double vi = isc[i] ? sc[i] * (double)cbuf[k].im : 0.0;
+                    double ar = acc[k], ai = aci[k], den;
+
+                    if (i == 0)       { acc[k] = vr;              aci[k] = vi; }
+                    else if (op == 0) { acc[k] = ar + vr;         aci[k] = ai + vi; }
+                    else if (op == 1) { acc[k] = ar * vr - ai * vi; aci[k] = ar * vi + ai * vr; }
+                    else {
+                        den    = vr * vr + vi * vi;
+                        acc[k] = (ar * vr + ai * vi) / den;
+                        aci[k] = (ai * vr - ar * vi) / den;
+                    }
+                }
         }
-        for (k = 0; k < (int64_t)want; k++) buf[k] = (float)acc[k];
-        if (gb_write_floats(out, buf, want, &e) < 0) {
-            rc = gbcli_fail("add", &e);
-            goto done;
+        if (!cplx) {
+            for (k = 0; k < (int64_t)want; k++) buf[k] = (float)acc[k];
+            if (gb_write_floats(out, buf, want, &e) < 0) {
+                rc = gbcli_fail("add", &e);
+                goto done;
+            }
+        } else {
+            for (k = 0; k < (int64_t)want; k++) {
+                cbuf[k].re = (float)acc[k];
+                cbuf[k].im = (float)aci[k];
+            }
+            if (gb_write_complex(out, cbuf, want, &e) < 0) {
+                rc = gbcli_fail("add", &e);
+                goto done;
+            }
         }
         left -= (int64_t)want;
     }
@@ -206,6 +247,8 @@ int gb_tool_add(int argc, char **argv)
 done:
     free(buf);
     free(acc);
+    free(aci);
+    free(cbuf);
     for (i = 0; i < nin; i++) if (in[i] != NULL) gb_close(in[i], &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("add", &e);
