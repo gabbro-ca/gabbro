@@ -29,6 +29,8 @@ fft1 (float data only): a native_int file still gets "run dd first"
 fft1 (float data only): a complex file is refused with the truth, never "run dd first"
 bandpass (float or double data only): a native_int file still gets "run dd first"
 bandpass (float or double data only): a complex file is refused with the truth, never "run dd first"
+clip (float or double data only): a native_int file still gets "run dd first"
+clip (float or double data only): a complex file is refused with the truth, never "run dd first"
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double

@@ -14,6 +14,7 @@ use num_complex::Complex;
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
+use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
@@ -362,6 +363,51 @@ impl WholeRun for TranspRun {
         let mut out = b.zeroed_like();
         Plan::new(&self.counts, self.plane).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
         Ok(out)
+    }
+}
+
+// ---- the tools of one real input, sample by sample -----------------------------
+
+/// The refusal of a tool that works on real samples alone.
+fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
+    if Precision::of(dtype).is_none() {
+        bail!("{tool} works on real samples (float or double), and this input is {}", dtype.name());
+    }
+    Ok(())
+}
+
+// ---- clip ---------------------------------------------------------------------
+
+struct ClipSpec(Clip);
+
+/// `gb clip`: every sample held to a range, on one side or both.
+pub fn clip(c: Clip) -> Result<Step> {
+    c.validate()?;
+    Ok(Box::new(ClipSpec(c)))
+}
+
+impl StepSpec for ClipSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("clip", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to clip");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ClipRun(self.0))) })
+    }
+}
+
+struct ClipRun(Clip);
+
+impl RealOp for ClipRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v);
+        Ok(())
+    }
+}
+
+impl TraceRun for ClipRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("clip", self)
     }
 }
 
