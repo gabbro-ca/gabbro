@@ -1849,7 +1849,8 @@ on the standard input is not read, and one line on stderr says
 so. The output is the standard output or -o; positionals are
 all inputs, and a file -i (input=) names is read first, before
 them. Each input streams block by block; nothing is held
-whole.</p>
+whole. Every input is open at once, so their number is bounded
+only by the open-file limit (ulimit -n).</p>
 <p>Joined along an axis that carries an absolute time, epoch<i> of
 the RSF spec, each input must start where the one before ends, to
 half a sample: the output keeps the first's epoch and o, so an
@@ -1942,7 +1943,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>af06ac3e3d8e</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>687847c6ceac</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
