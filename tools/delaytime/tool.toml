@@ -1,0 +1,142 @@
+# the delaytime tool: A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+
+name    = "delaytime"
+summary = "A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares."
+
+usage = [
+    "{gb}delaytime v0=... [v1=...] [ddel=10 dslo=50] [lamd=3 lams=300] [niter=6 huber=0.004] [x0=... x1=...] [resout=r.rsf] [slowout=s.rsf] picks.rsf model.rsf",
+    "{gb}delaytime v0=2000 v1=700 ddel=10 dslo=50 picks.rsf model.rsf",
+]
+
+description = """
+The near-surface model of refraction statics (issue #520, step 2)
+from head-wave picks along a line. The input holds one pick per index
+of axis 2: n1 = 4, the source's and the receiver's positions along the
+line (metres), the true distance between them, and the time
+(seconds); or n1 = 3 with the distance taken as the difference of the
+positions. A pick with no time or no distance above zero is left out
+and counted on stderr.
+
+Every pick is t = D(xs) + D(xr) + the integral of the refractor's
+slowness S from xs to xr, scaled by the true distance over the
+distance along the line, the least-squares form of the plus-minus
+method (Hagedoorn, 1959; Palmer, 1986; Lawton, 1989). D, the delay
+time, is linear between nodes ddel= metres apart and S between nodes
+dslo= metres apart, each held at its ends, both grids spanning x0= to
+x1= (default the picks' positions). The system adds lamd= times the
+second differences of D and lams= times those of S, and S damped
+toward 1/v0= by 1e-3 lams=; it is solved by least squares niter=
+times, each pass reweighting the picks by Huber's weights of width
+huber= seconds (1 within it, sqrt(huber / |r|) beyond), so a stray
+pick does not pull the fit.
+
+The output is the model on the delay grid, n1 = 3 (delay [s], the
+refractor's velocity V2 = 1/S there [m/s], and with v1=, the velocity
+above the refractor, its depth D V1 V2 / sqrt(V2^2 - V1^2) [m], else
+0; delaytime_columns), n2 = the nodes at their positions. resout=
+writes every pick's residual, slowout= the slowness on its own grid.
+One line on stderr gives the counts, the rms residual and the picks
+down-weighted. The delay is the time half of the static each station
+takes; the statics follow from it and a datum. numpy only.
+"""
+
+references = [
+    "Hagedoorn, J. G., 1959, The plus-minus method of interpreting seismic refraction sections: Geophysical Prospecting, 7, 158-182, doi:10.1111/j.1365-2478.1959.tb01460.x.",
+    "Palmer, D., 1986, Refraction Seismics: The Lateral Resolution of Structure and Seismic Velocity: Geophysical Press, ISBN 0-946631-07-9.",
+    "Lawton, D. C., 1989, Computation of refraction static corrections using first-break traveltime differences: Geophysics, 54, 1289-1296, doi:10.1190/1.1442588.",
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+]
+
+[[input]]
+name   = "picks.rsf"
+count  = "one"
+format = "float or double, n1 = 4 or 3"
+doc    = "the head-wave picks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; named, never stdin"
+
+[[example]]
+title   = "The refractor's velocity must be given, the slowness is damped toward it"
+cmd     = '''
+{gb}spike n1=4 n2=5 > p.rsf
+{gb}delaytime p.rsf m.rsf'''
+expect  = "delaytime: v0= must be given"
+refuses = true
+
+[[param]]
+name = "v0"
+type = "float"
+doc  = "the refractor velocity the slowness is damped toward, m/s; must be given"
+
+[[param]]
+name = "v1"
+type = "float"
+doc  = "the velocity above the refractor, m/s, for its depth; not given: depth 0"
+
+[[param]]
+name    = "ddel"
+type    = "float"
+default = "10"
+doc     = "the delay grid's step, metres"
+
+[[param]]
+name    = "dslo"
+type    = "float"
+default = "50"
+doc     = "the slowness grid's step, metres"
+
+[[param]]
+name    = "lamd"
+type    = "float"
+default = "3"
+doc     = "the weight of the delays' second differences"
+
+[[param]]
+name    = "lams"
+type    = "float"
+default = "300"
+doc     = "the weight of the slowness's second differences, metres"
+
+[[param]]
+name    = "niter"
+type    = "int"
+default = "6"
+doc     = "the passes of the Huber reweighting"
+
+[[param]]
+name    = "huber"
+type    = "float"
+default = "0.004"
+doc     = "the width of Huber's weights, seconds"
+
+[[param]]
+name    = "x0"
+type    = "float"
+default = "the least position"
+doc     = "the grids' first position, metres"
+
+[[param]]
+name    = "x1"
+type    = "float"
+default = "the greatest position"
+doc     = "the grids' last position, metres"
+
+[[param]]
+name = "resout"
+type = "string"
+file = "out"
+doc  = "where to write every pick's residual, seconds"
+
+[[param]]
+name = "slowout"
+type = "string"
+file = "out"
+doc  = "where to write the slowness on its own grid, s/m"

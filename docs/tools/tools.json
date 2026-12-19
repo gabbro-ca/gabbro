@@ -949,6 +949,65 @@
    "page": "deco.md"
   },
   {
+   "name": "delaytime",
+   "binary": "gbdelaytime",
+   "summary": "A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares.",
+   "description": "The near-surface model of refraction statics (issue #520, step 2)\nfrom head-wave picks along a line. The input holds one pick per index\nof axis 2: n1 = 4, the source's and the receiver's positions along the\nline (metres), the true distance between them, and the time\n(seconds); or n1 = 3 with the distance taken as the difference of the\npositions. A pick with no time or no distance above zero is left out\nand counted on stderr.\n\nEvery pick is t = D(xs) + D(xr) + the integral of the refractor's\nslowness S from xs to xr, scaled by the true distance over the\ndistance along the line, the least-squares form of the plus-minus\nmethod (Hagedoorn, 1959; Palmer, 1986; Lawton, 1989). D, the delay\ntime, is linear between nodes ddel= metres apart and S between nodes\ndslo= metres apart, each held at its ends, both grids spanning x0= to\nx1= (default the picks' positions). The system adds lamd= times the\nsecond differences of D and lams= times those of S, and S damped\ntoward 1/v0= by 1e-3 lams=; it is solved by least squares niter=\ntimes, each pass reweighting the picks by Huber's weights of width\nhuber= seconds (1 within it, sqrt(huber / |r|) beyond), so a stray\npick does not pull the fit.\n\nThe output is the model on the delay grid, n1 = 3 (delay [s], the\nrefractor's velocity V2 = 1/S there [m/s], and with v1=, the velocity\nabove the refractor, its depth D V1 V2 / sqrt(V2^2 - V1^2) [m], else\n0; delaytime_columns), n2 = the nodes at their positions. resout=\nwrites every pick's residual, slowout= the slowness on its own grid.\nOne line on stderr gives the counts, the rms residual and the picks\ndown-weighted. The delay is the time half of the static each station\ntakes; the statics follow from it and a datum. numpy only.\n",
+   "params": [
+    {
+     "name": "v0",
+     "type": "float"
+    },
+    {
+     "name": "v1",
+     "type": "float"
+    },
+    {
+     "name": "ddel",
+     "type": "float"
+    },
+    {
+     "name": "dslo",
+     "type": "float"
+    },
+    {
+     "name": "lamd",
+     "type": "float"
+    },
+    {
+     "name": "lams",
+     "type": "float"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "huber",
+     "type": "float"
+    },
+    {
+     "name": "x0",
+     "type": "float"
+    },
+    {
+     "name": "x1",
+     "type": "float"
+    },
+    {
+     "name": "resout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "slowout",
+     "type": "string",
+     "file": "out"
+    }
+   ],
+   "page": "delaytime.md"
+  },
+  {
    "name": "detrend",
    "binary": "gbdetrend",
    "summary": "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",

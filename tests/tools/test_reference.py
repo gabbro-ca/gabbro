@@ -18950,6 +18950,83 @@ def test_vsgate(build, work):
         check(f'vsgate G3 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
 
 
+## ---- delaytime: a refractor's delays and velocity from head-wave picks (#520) ----
+
+def test_delaytime(build, work):
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import delaytime as dtm                     # noqa: E402
+    rng = np.random.default_rng(20261218)
+    ## a line of 60 receivers every 10 m and 16 sources every 40 m along it, a refractor at 2200 m/s under a
+    ## delay rising linearly from 10 to 25 ms: with second differences blind to a straight line and the
+    ## slowness damped toward its own value, the model comes back exactly
+    xr = 10.0 * np.arange(60)
+    xs = 5.0 + 40.0 * np.arange(15)
+    S, R = np.meshgrid(xs, xr, indexing='ij')
+    far  = np.abs(R - S) >= 60.0
+    S, R = S[far], R[far]
+    dly  = lambda x: 0.010 + 0.015 * x / 590.0
+    t    = dly(S) + dly(R) + np.abs(R - S) / 2200.0
+    pk   = np.stack([S, R, np.abs(R - S), t], axis=1)
+    write_input(work / 'dt_p.rsf', pk.astype('=f4'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    out = work / 'dt_m.rsf'
+    pr  = run(build, 'delaytime', 'v0=2200', 'v1=800', 'ddel=10', 'dslo=50', 'x0=0', 'x1=590',
+              f'resout={work / "dt_r.rsf"}', work / 'dt_p.rsf', out=out)
+    got = read_output(out).astype('=f8').reshape(-1, 3) if pr.returncode == 0 else None
+    xg  = 10.0 * np.arange(60)
+    check('delaytime T1 a linear delay and a constant refractor come back: delays within 0.02 ms, V2 within 0.5 m/s',
+          got is not None and got.shape == (60, 3) and np.allclose(got[:, 0], dly(xg), atol=2e-5)
+          and np.allclose(got[:, 1], 2200.0, atol=0.5), pr.stderr if got is None else f'{np.abs(got[:, 0] - dly(xg)).max()}')
+    if got is not None:
+        want = dly(xg) * 800 * 2200 / np.sqrt(2200 ** 2 - 800 ** 2)
+        check('delaytime T1 the depth is D V1 V2 / sqrt(V2^2 - V1^2)', np.allclose(got[:, 2], want, rtol=1e-3))
+        r = read_output(work / 'dt_r.rsf')
+        check('delaytime T1 the residuals of exact picks are below 0.02 ms', np.abs(r).max() < 2e-5, f'{np.abs(r).max()}')
+    ## T2: the page's system in numpy, on rough picks with outliers: the same model to float precision
+    tn = t + 0.0005 * rng.standard_normal(t.size)
+    tn[rng.choice(t.size, 20, replace=False)] += 0.03
+    pk2 = np.stack([S, R, np.abs(R - S) * 1.01, tn], axis=1)
+    write_input(work / 'dt_p2.rsf', pk2.astype('=f4'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    pr  = run(build, 'delaytime', 'v0=2000', 'x0=0', 'x1=590', 'niter=6', work / 'dt_p2.rsf', out=work / 'dt_m2.rsf')
+    got = read_output(work / 'dt_m2.rsf').astype('=f8').reshape(-1, 3) if pr.returncode == 0 else None
+    p32 = pk2.astype('=f4').astype('=f8')
+    dg, sgr = dtm.grid_of(0.0, 590.0, 10.0), dtm.grid_of(0.0, 590.0, 50.0)
+    nd, ns = dg.size, sgr.size
+
+    def ref_interp(xq, grid):
+        out = np.zeros((xq.size, grid.size))
+        for k, x in enumerate(np.clip(xq, grid[0], grid[-1])):
+            i = min(max(int(np.searchsorted(grid, x)) - 1, 0), grid.size - 2)
+            w = (x - grid[i]) / (grid[i + 1] - grid[i])
+            out[k, i], out[k, i + 1] = 1 - w, w
+        return out
+    a = np.hstack([ref_interp(p32[:, 0], dg) + ref_interp(p32[:, 1], dg),
+                   np.array([ref_interp(np.linspace(a0, a1, 200), sgr).mean(0) * abs(a1 - a0)
+                             for a0, a1 in p32[:, :2]]) * (p32[:, 2] / np.maximum(np.abs(p32[:, 1] - p32[:, 0]), 1e-3))[:, None]])
+    d2 = lambda n: np.diff(np.eye(n), 2, axis=0)
+    reg = np.vstack([np.hstack([3.0 * d2(nd), np.zeros((nd - 2, ns))]), np.hstack([np.zeros((ns - 2, nd)), 300.0 * d2(ns)]),
+                     np.hstack([np.zeros((ns, nd)), 0.3 * np.eye(ns)])])
+    rhs = np.concatenate([np.zeros(nd + ns - 4), np.full(ns, 0.3 / 2000.0)])
+    w = np.ones(len(t))
+    for _ in range(6):
+        m = np.linalg.lstsq(np.vstack([a * w[:, None], reg]), np.concatenate([p32[:, 3] * w, rhs]), rcond=None)[0]
+        r = p32[:, 3] - a @ m
+        w = np.where(np.abs(r) <= 0.004, 1.0, np.sqrt(0.004 / np.abs(r)))
+    check('delaytime T2 the delays and V2 equal the page\'s system solved in numpy, Huber passes and all',
+          got is not None and np.allclose(got[:, 0], m[:nd], rtol=0, atol=1e-6)
+          and np.allclose(got[:, 1], 1 / (ref_interp(dg, sgr) @ m[nd:]), rtol=1e-5), pr.stderr)
+    check('delaytime T2 the 20 picks 30 ms late do not pull the delays: within 0.4 ms of the true ones',
+          got is not None and np.abs(got[:, 0] - dly(xg)).max() < 4e-4, '' if got is None else f'{np.abs(got[:, 0] - dly(xg)).max()}')
+    ## T3: the refusals
+    for what, args, word in [('no v0=', [], 'v0= must be given'), ('a step of 0', ['v0=2000', 'ddel=0'], 'are positive'),
+                             ('picks of n1 = 5', ['v0=2000'], 'n1 = 4 (xs, xr, distance, time) or 3')]:
+        src = work / ('dt_p5.rsf' if 'n1 = 5' in what else 'dt_p.rsf')
+        if 'n1 = 5' in what:
+            write_input(src, np.ones((7, 5), '=f4'), [rsf.Axis(5, 1, 0, None, None), rsf.Axis(7, 1, 0, None, None)])
+        bad = work / 'dt_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'delaytime', *args, src, out=bad)
+        check(f'delaytime T3 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
 ## ---- volgrid: a field of the cells gridded and hung from the ground (docs/specs/joint-vs-v1.md sect. 4)
 
 def test_volgrid(build, work):
@@ -21182,6 +21259,7 @@ def main():
         test_rayleigh(build, work)
         test_jointvs(build, work)
         test_vsgate(build, work)
+        test_delaytime(build, work)
         test_volgrid(build, work)
         test_datavec(build, work)
         test_refrhead(build, work)
