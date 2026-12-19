@@ -9822,6 +9822,7 @@ def test_threads(build, work):
         ('fft1',      ['inv=y'], spec),
         ('winselect', ['keep=50'], csrc),
         ('psd',       [], src),
+        ('dispersion', ['vmin=100', 'vmax=900', 'nv=17', 'fmin=5', 'fmax=60'], csrc),
     ]
     for tool, args, inp in cases:
         label = ' '.join([tool] + args)
@@ -10355,6 +10356,204 @@ def test_dispersion(build, work):
           'below the double run\'s by the gather',
           peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
           f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
+
+def test_dispersion_volume(build, work):
+    '''issue #551: a volume of gathers (time, trace, gather) in one call,
+    a panel per gather out, and x= a row of offsets per gather (n1 =
+    traces, n2 = gathers) or one row for every gather. Each panel is
+    the panel of its gather windowed out and transformed alone, bit for
+    bit, in float and double; a nan offset leaves its trace out, so a
+    gather of fewer traces gives the panel of the shorter gather; the
+    bytes do not depend on the thread count.'''
+    rng = np.random.default_rng(551)
+    n1, n2, ng, dt = 256, 10, 5, 0.004
+    t   = np.arange(n1) * dt
+    xs  = np.sort(rng.uniform(5.0, 150.0, (ng, n2)), axis=1)     # [m]
+    vol = np.empty((ng, n2, n1))
+    for g in range(ng):
+        c = 250.0 + 40.0 * g                                     # [m/s]
+        for j in range(n2):
+            a = (np.pi * 20.0 * (t - 0.1 - xs[g, j] / c)) ** 2
+            vol[g, j] = (1.0 - 2.0 * a) * np.exp(-a)
+    vol += 0.05 * rng.standard_normal(vol.shape)
+    vol[3, 6] = 0.0                                              # a dead trace
+    grid = ['vmin=150', 'vmax=600', 'nv=46', 'fmin=5', 'fmax=45', 'pad=512']
+    tax  = rsf.Axis(n1, dt, 0.0, 'Time', 's')
+    vax  = [tax, rsf.Axis(n2, 1.0, 0.0, 'Trace', None),
+            rsf.Axis(ng, 25.0, 50.0, 'Shot', 'm')]
+    xax  = [rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm'),
+            rsf.Axis(ng, 1.0, 0.0, 'Gather', None)]
+
+    def alone(wr, src, xrow, tag, extra=()):
+        '''the panel of one gather, from a call of its own'''
+        xg = work / f'dvol_xg_{tag}.rsf'
+        po = work / f'dvol_p1_{tag}.rsf'
+        wr(xg, xrow, [rsf.Axis(xrow.size, 1.0, 0.0, 'Offset', 'm')])
+        p = run(build, 'dispersion', *grid, *extra, f'x={xg}', src, out=po)
+        if p.returncode != 0:
+            return None, p.stderr
+        return read_output(po), rsf.RsfFile(po).header.get('dispersion_live')
+
+    for dbl in (False, True):
+        tag = 'double' if dbl else 'float'
+        wr  = write_double if dbl else write_input
+        vf  = work / f'dvol_{tag}.rsf'
+        xf  = work / f'dvol_x_{tag}.rsf'
+        out = work / f'dvol_out_{tag}.rsf'
+        wr(vf, vol, vax)
+        wr(xf, xs, xax)
+        p = run(build, 'dispersion', *grid, f'x={xf}', vf, out=out)
+        check(f'dispersion #551 a {tag} volume runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        o   = rsf.RsfFile(out)
+        a3  = o.axes[2]
+        check(f'dispersion #551 {tag}: a panel per gather, on an axis 3 '
+              f'that keeps the input\'s',
+              got.shape[:2] == (ng, 46) and out_format(out) == out_format(vf)
+              and (a3.n, a3.d, a3.o, a3.label, a3.unit)
+              == (ng, 25.0, 50.0, 'Shot', 'm'),
+              f'{got.shape} {out_format(out)} {a3!r}')
+        same, lives, why = True, [], ''
+        for g in range(ng):
+            gf = work / f'dvol_g_{tag}.rsf'
+            q  = run(build, 'window', f'f3={g}', 'n3=1', vf, out=gf)
+            one, live = alone(wr, gf, xs[g], tag) if q.returncode == 0 \
+                else (None, q.stderr)
+            if one is None:
+                same, why = False, live
+                break
+            same = same and one.tobytes() == got[g].tobytes()
+            lives.append(int(float(live)))
+        check(f'dispersion #551 {tag}: each panel is its gather windowed '
+              f'out and transformed alone, bit for bit', same, why)
+        check(f'dispersion #551 {tag}: dispersion_live is the fewest over '
+              f'the gathers (the dead trace\'s gather)',
+              len(lives) == ng
+              and int(float(o.header['dispersion_live'])) == min(lives) == n2 - 1,
+              f'{o.header.get("dispersion_live")} {lives}')
+
+        ## one row of x= serves every gather, as the same row given per
+        ## gather does
+        x1, xr = work / f'dvol_x1_{tag}.rsf', work / f'dvol_xr_{tag}.rsf'
+        wr(x1, xs[2], [rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm')])
+        wr(xr, np.tile(xs[2], (ng, 1)), xax)
+        o1, o2 = work / f'dvol_o1_{tag}.rsf', work / f'dvol_o2_{tag}.rsf'
+        pa = run(build, 'dispersion', *grid, f'x={x1}', vf, out=o1)
+        pb = run(build, 'dispersion', *grid, f'x={xr}', vf, out=o2)
+        check(f'dispersion #551 {tag}: one row of x= is that row given for '
+              f'every gather, bit for bit',
+              pa.returncode == 0 and pb.returncode == 0
+              and read_output(o1).tobytes() == read_output(o2).tobytes(),
+              pa.stderr + pb.stderr)
+
+        ## a nan offset leaves its trace out: the gather's panel is the
+        ## panel of the gather without it, and the other gathers' are
+        ## unchanged
+        xn = xs.copy()
+        xn[1, [0, 5, 9]] = np.nan
+        xn[4, 2] = np.nan
+        xnf, on = work / f'dvol_xn_{tag}.rsf', work / f'dvol_on_{tag}.rsf'
+        wr(xnf, xn, xax)
+        p = run(build, 'dispersion', *grid, f'x={xnf}', vf, out=on)
+        check(f'dispersion #551 {tag}: nan offsets run', p.returncode == 0,
+              p.stderr)
+        if p.returncode == 0:
+            gn   = read_output(on)
+            ok   = all(gn[g].tobytes() == got[g].tobytes() for g in (0, 2, 3))
+            why  = ''
+            for g in (1, 4):
+                k  = np.nonzero(~np.isnan(xn[g]))[0]
+                gs = work / f'dvol_gs_{tag}.rsf'
+                wr(gs, vol[g][k], [tax, rsf.Axis(k.size, 1.0, 0.0, 'Trace', None)])
+                one, live = alone(wr, gs, xn[g][k], tag)
+                if one is None:
+                    ok, why = False, live
+                    break
+                ok = ok and one.tobytes() == gn[g].tobytes()
+            check(f'dispersion #551 {tag}: a gather with nan offsets gives '
+                  f'the panel of the shorter gather, bit for bit, the others '
+                  f'unchanged', ok, why)
+
+        ## one two-sided row for every gather under offsets=causal: each
+        ## gather's panel is its own call's
+        x2 = xs[0].copy()
+        x2[:4] = -x2[:4]
+        x2f, o3 = work / f'dvol_x2_{tag}.rsf', work / f'dvol_o3_{tag}.rsf'
+        wr(x2f, x2, [rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm')])
+        p  = run(build, 'dispersion', *grid, 'offsets=causal', f'x={x2f}', vf,
+                 out=o3)
+        ok = p.returncode == 0
+        if ok:
+            g3 = read_output(o3)
+            for g in (0, ng - 1):
+                gf = work / f'dvol_g_{tag}.rsf'
+                run(build, 'window', f'f3={g}', 'n3=1', vf, out=gf)
+                one, _ = alone(wr, gf, x2, tag, ('offsets=causal',))
+                ok = ok and one is not None and one.tobytes() == g3[g].tobytes()
+        check(f'dispersion #551 {tag}: offsets=causal on a volume is each '
+              f'gather\'s own call, bit for bit', ok, p.stderr)
+
+        ## the bytes at one and at three threads
+        if _has_openmp(build):
+            outs = []
+            for nthr in (1, 3):
+                ot  = work / f'dvol_thr_{tag}_{nthr}.rsf'
+                env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR,
+                           OMP_NUM_THREADS=str(nthr))
+                q = subprocess.run([str(build / 'gb'), 'dispersion', *grid,
+                                    f'x={xf}', str(vf), str(ot), 'pack=y'],
+                                   capture_output=True, text=True, env=env)
+                outs.append(ot.read_bytes() if q.returncode == 0 else None)
+            check(f'dispersion #551 {tag}: the same bytes at 1 and 3 threads',
+                  outs[0] is not None and outs[0] == outs[1])
+        else:
+            skip(f'dispersion #551 {tag}: the same bytes at 1 and 3 threads',
+                 'the build has no openmp')
+
+    ## the refusals name what is wrong, and the gather when x= holds a
+    ## row per gather
+    vf  = work / 'dvol_float.rsf'
+    bad = work / 'dvol_bad.rsf'
+    out = work / 'dvol_ref.rsf'
+    write_input(bad, np.arange(7.0), [rsf.Axis(7, 1.0, 0.0, 'Offset', 'm')])
+    p = run(build, 'dispersion', *grid, f'x={bad}', vf, out=out)
+    check('dispersion #551 refuses an x= that is neither one row nor a row '
+          'per gather',
+          p.returncode != 0 and p.stderr.strip() ==
+          'dispersion: x= holds 7 offsets for 5 gathers of 10 traces; give '
+          '10, one row for every gather, or 50, a row per gather', p.stderr)
+    cases = []
+    xi = xs.copy()
+    xi[2, 3] = np.inf
+    cases.append(('an infinite offset', xi,
+                  'dispersion: gather 2: x= gives trace 3 an infinite offset; '
+                  'a nan offset leaves a trace out'))
+    xo = xs.copy()
+    xo[0, 1:] = np.nan
+    cases.append(('a gather left one trace by its nan offsets', xo,
+                  'dispersion: gather 0: x= leaves 1 trace with an offset, a '
+                  'nan leaving its trace out; the transform needs at least two'))
+    xt = xs.copy()
+    xt[3, :2] = -xt[3, :2]
+    cases.append(('a two-sided gather without offsets=', xt,
+                  'dispersion: gather 3: the offsets carry both signs, so '
+                  'offsets= must be given: fold images both branches by |x|, '
+                  'causal keeps the positive offsets, acausal the negative'))
+    xd = xs.copy()
+    xd[1, 0] = np.nan
+    xd[1, 2] = xd[1, 7] = 40.0
+    cases.append(('two traces at one offset, named by their place in the '
+                  'gather', xd,
+                  'dispersion: gather 1: traces 2 and 7 are at the same '
+                  'offset 40'))
+    for name, xx, msg in cases:
+        write_input(bad, xx, xax)
+        p = run(build, 'dispersion', *grid, f'x={bad}', vf, out=out)
+        check(f'dispersion #551 refuses {name}',
+              p.returncode != 0 and p.stderr.strip() == msg, p.stderr)
 
 
 def beamsteer_ref(win, d, xy, x0, pmax, npnt, flo=None, fhi=None):
@@ -21145,6 +21344,7 @@ def main():
         test_dispersion(build, work)
         test_dispersion_side(build, work)
         test_dispersion_axis2(build, work)
+        test_dispersion_volume(build, work)
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_pickdisp_kernel(build, work)
