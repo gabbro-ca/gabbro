@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `740efe2a` (2026-12-19) examples: das_node_picks, the detection route's stalta and pickphase take none=empty, so a record of noise alone gives no events, not a stopped run
+- `8b725b8b` (2026-12-19) Merge main into das-node-picks-none-empty: main at 1c73144d (#571); HISTORY keeps both sides, the branch's entries first
+- `5b1f22bd` (2026-12-19) examples: das_node_picks, the catalogue route's pickphase takes none=empty, so a catalogue of events off the record gives no picks, not a stopped run
 - `d5bc0c89` (2026-12-19) Merge a-dispersion-volume: dispersion: a volume of gathers in one call, a panel per gather, and x= a row of offsets per gather (#557)
 - `51f95941` (2026-12-19) Merge main into a-dispersion-volume: main at b218df62 (#568, #556, #571, #546, #547, #548, #549, #567); HISTORY keeps both sides, the branch's entries first
 - `2455eb1f` (2026-12-18) dispersion: a volume of gathers in one call, a panel per gather, x= a row of offsets per gather
