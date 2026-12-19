@@ -21,6 +21,7 @@ use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Pl
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
 use crate::kernels::quantile::{Notes, Quantile};
+use crate::kernels::rotate::Rotate;
 use crate::kernels::smooth::smooth;
 use crate::kernels::spray::{repeat_groups, Spray};
 use crate::kernels::stack::{Acc, Stack};
@@ -808,6 +809,33 @@ struct HistogramRun {
 impl WholeRun for HistogramRun {
     fn run(&self, b: Block) -> Result<Block> {
         histogram_counts(&self.h, &b, &self.r, &self.notes)
+    }
+}
+
+// ---- rotate -------------------------------------------------------------------
+
+struct RotateSpec(Vec<Option<i64>>);
+
+/// `gb rotate`: each axis turned cyclically by `rot` samples (axis 1
+/// first, signed), on samples of any type; the whole cube at once.
+pub fn rotate(rot: Vec<Option<i64>>) -> Step {
+    Box::new(RotateSpec(rot))
+}
+
+impl StepSpec for RotateSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let r = Rotate::new(m, &self.0)?;
+        Ok(Started { meta: r.meta(m), dtype, run: Run::Whole(Box::new(RotateRun(r))) })
+    }
+}
+
+struct RotateRun(Rotate);
+
+impl WholeRun for RotateRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let mut out = b.zeroed_like();
+        self.0.apply(b.bytes(), b.esize(), out.bytes_mut());
+        Ok(out)
     }
 }
 

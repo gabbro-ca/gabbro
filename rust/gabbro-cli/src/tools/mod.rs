@@ -18,6 +18,7 @@ pub mod fft1;
 pub mod histogram;
 pub mod pad;
 pub mod quantile;
+pub mod rotate;
 pub mod smooth;
 pub mod spray;
 pub mod stack;
@@ -95,6 +96,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<histogram::Args>(),
     tool::<pad::Args>(),
     tool::<quantile::Args>(),
+    tool::<rotate::Args>(),
     tool::<smooth::Args>(),
     tool::<spray::Args>(),
     tool::<stack::Args>(),
