@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d6505cf8` (2026-12-19) Merge main into a-scale-l2: main at 24e45f5a (#568, #556, #571, #546, #547); HISTORY keeps both sides, the branch's entries first
 - `256beb6b` (2026-12-18) Merge main into a-scale-l2: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `9ac39af1` (2026-12-18) docs: the data model page's recorded scale parameters hold norm=max
 - `1c91adee` (2026-12-18) scale: the refusal example of norm= with axis=0 expects its whole stderr line
