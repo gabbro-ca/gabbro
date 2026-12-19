@@ -1236,6 +1236,8 @@ check "smooth returns at once on a rect far wider than the axis" "0 1" \
 # two copies of the fixture: totals and orders are arithmetic.
 check "cat stacks on a new axis" "12" \
     "$("$GB"cat "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"attr want=total)"
+check "cat joins more than 64 inputs" "420" \
+    "$("$GB"cat $(i=0; while [ $i -lt 70 ]; do printf '%s ' "$WORK/a.rsf"; i=$((i + 1)); done) | "$GB"attr want=total)"
 check "cat new axis is defined" \
     "    n3=2           d3=1           o3=0          " \
     "$("$GB"cat "$WORK/a.rsf" "$WORK/a.rsf" > "$WORK/cc.rsf" \

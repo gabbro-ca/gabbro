@@ -1026,6 +1026,36 @@ def test_cat(build, work):
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## any number of inputs: 300 one-trace files (more than the 64 cat
+    ## took before) join in order onto a new axis and along axis 2; 70
+    ## of them that name their trace in mseed_ids join along axis 2
+    ## with the names joined in order
+    many = rng.standard_normal((300, 6)).astype('=f4')
+    names, named = [], []
+    for i in range(300):
+        for lst, keys in ((names, None), (named, {'mseed_ids': f'XX.S{i:03d}..HHZ'})):
+            if keys and i >= 70:
+                continue
+            f = work / f"cat_many_{'n' if keys else 'p'}{i:03d}.rsf"
+            with rsf.create(f, axes=[rsf.Axis(6, 0.004, 0.0, 'Time', 's'),
+                                     rsf.Axis(1, 1.0, 0.0, 'Trace', None)], keys=keys, pack=True) as w:
+                w.array[:] = many[i].reshape(w.array.shape)
+            lst.append(f)
+    for args, files, ref, what in [([], names, many[:, None, :], '300 inputs on a new axis'),
+                                   (['axis=2'], names, many, '300 inputs along axis 2'),
+                                   (['axis=2'], named, many[:70], '70 named inputs along axis 2')]:
+        out = work / 'cat_many_out.rsf'
+        p = run(build, 'cat', *args, *files, '-o', out)
+        check(f'cat joins {what}', p.returncode == 0, p.stderr[-400:])
+        if p.returncode == 0:
+            got = read_output(out)
+            check(f'cat of {what} equals numpy',
+                  got.shape == ref.shape and np.array_equal(got, ref), f'shape {got.shape} vs {ref.shape}')
+            if files is named:
+                ids = rsf.open(out).header.get('mseed_ids', '')
+                check('cat of 70 named inputs joins their mseed_ids in order',
+                      ids == ','.join(f'XX.S{i:03d}..HHZ' for i in range(70)), ids[:80])
+
     ## the axes not joined (issue #152): a d that differs is refused in
     ## one line naming the axis and both values; an o that differs is
     ## joined and said in one line, which keeps windows cut from one
