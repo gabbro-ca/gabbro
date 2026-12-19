@@ -2124,7 +2124,7 @@
 
 
 <h1 id="tutorial-5-make-a-result-reproducible">Tutorial 5: make a result reproducible<a class="headerlink" href="#tutorial-5-make-a-result-reproducible" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-15 21:52 MST</p>
+<p>Updated 2026-12-18 17:25 MST</p>
 <p>In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
 <code>gb repro</code> reruns the flow apart from the original and compares every
@@ -2247,8 +2247,8 @@ tool_id        window|bandpass
 tool_hash      None
 params         {}
 stages         window@0.2.0.dev0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
-stages         bandpass@0.2.0.dev0  build-2b398d93888e6d6666a067706efc5a22  5 params
-               {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'}
+stages         bandpass@0.2.0.dev0  build-2b398d93888e6d6666a067706efc5a22  7 params
+               {'design': 'cascade', 'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n', 'passes': '1'}
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
 env            {}
@@ -2268,7 +2268,7 @@ changes with each release of the tools, and the digest of a file
 made on another kind of processor can differ in its last bits
 (<code>docs/guide/provenance.md</code>). The names and the parameters are the
 part to compare.</p>
-<!-- expect: {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'} -->
+<!-- expect: {'design': 'cascade', 'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n', 'passes': '1'} -->
 <!-- expect: engine_version 4 -->
 <!-- expect: 46 params -->
 
@@ -2596,7 +2596,7 @@ agree, with a note on each tool task that its <code>tool_hash</code> moved
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>1c73144d104b</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>d29e6cf032a8</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

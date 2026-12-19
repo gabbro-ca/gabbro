@@ -1845,6 +1845,7 @@
 <p>Zero-phase Butterworth bandpass along axis 1.</p>
 <div class="language-sh highlight"><pre><span></span><code>gbbandpass<span class="w"> </span><span class="nv">flo</span><span class="o">=</span>...<span class="w"> </span><span class="nv">fhi</span><span class="o">=</span>...<span class="w"> </span><span class="o">[</span><span class="nv">pad</span><span class="o">=</span>n<span class="o">]</span><span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
 gbbandpass<span class="w"> </span><span class="nv">fhi</span><span class="o">=</span><span class="m">60</span><span class="w"> </span><span class="o">[</span><span class="nv">nhi</span><span class="o">=</span><span class="m">4</span><span class="o">]</span><span class="w"> </span>&lt;<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>&gt;<span class="w"> </span>out.rsf
+gbbandpass<span class="w"> </span><span class="nv">design</span><span class="o">=</span>band<span class="w"> </span><span class="nv">flo</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">fhi</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="nv">passes</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">pad</span><span class="o">=</span>y<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
 </code></pre></div>
 <p>Each trace's spectrum is scaled by a Butterworth amplitude
 response and transformed back, so the filter is zero phase and
@@ -1856,6 +1857,18 @@ where the response is 1/sqrt(2). nlo= and nhi= are the orders,
 4 unless said, and steeper is closer to a wall. A call with
 neither corner, a corner at or past the Nyquist 1/(2 d1), or
 flo at or above fhi is refused.</p>
+<p>design=band takes the analog Butterworth band-pass instead of the
+two cuts in series: the low-pass of order n carried to the band by
+s -&gt; (s^2 + w0^2)/(s B), w0^2 the product and B the difference of
+the corners. Its response is |H| = 1/sqrt(1 + x^(2 n)), x =
+(f^2 - flo fhi)/(f (fhi - flo)): one at the centre sqrt(flo fhi),
+1/sqrt(2) at both corners, and closer to a wall than the cascade
+of the same order in a narrow band. It needs both corners and one
+order (nlo= and nhi= the same, or one of them). passes= applies the
+response that many times, |H|^passes: passes=2 is the response of
+a recursive filter run forward and backward, whose corners are at
+one half. The response is a function of frequency alone, never of
+d1, so traces sampled at 4 ms and at 0.4 ms get the same filter.</p>
 <p>The response multiplies the trace's own discrete spectrum, which
 is a circular convolution in time: the trace's end wraps onto its
 start. That is not a corner case. Under the chain's own flo=0.5 a
@@ -1867,7 +1880,8 @@ effective length L and trims back, so the product is the linear
 convolution. L is the time the slowest corner's envelope,
 exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the
 magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real
-axis), and at least n for an odd nlo=, whose |f|^n kink at zero
+axis; under design=band, the band's poles nearest it), and at
+least n when nlo= times passes= is odd, whose |f|^m kink at zero
 frequency leaves a tail falling only as a power of t. The linear
 convolution of a trace that starts or ends away from zero still has
 an edge transient from that truncation; detrend or taper first for
@@ -1936,6 +1950,18 @@ input's type: double in, double out.</p>
 <td>false</td>
 <td>zero-pad each trace to a fast length at least n plus the filter's effective length and trim back: the linear convolution, where the default is circular</td>
 </tr>
+<tr>
+<td><code>design=</code></td>
+<td>enum</td>
+<td>cascade</td>
+<td>cascade: the low cut and the high cut in series; band: the analog Butterworth band-pass of one order, carried from the low-pass by s -&gt; (s^2 + w0^2)/(s B), which needs both corners</td>
+</tr>
+<tr>
+<td><code>passes=</code></td>
+<td>int</td>
+<td>1</td>
+<td>how many times the response is applied, &#124;H&#124;^passes; 2 is a recursive filter run forward and backward, its corners at one half</td>
+</tr>
 </tbody>
 </table>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -1948,6 +1974,15 @@ gbdisfil
 </code></pre></div>
 <p>prints:</p>
 <div class="language-text highlight"><pre><span></span><code>0:    0.70710677            0  -0.70710677            0   0.70710677
+</code></pre></div>
+<p><strong>Under design=band passes=2 a cosine at a corner keeps one half</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbmath<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">12</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">result</span><span class="o">=</span><span class="s2">"cos(2*pi*x1/4)"</span><span class="w"> </span><span class="p">|</span>
+gbbandpass<span class="w"> </span><span class="nv">design</span><span class="o">=</span>band<span class="w"> </span><span class="nv">flo</span><span class="o">=</span><span class="m">0</span>.25<span class="w"> </span><span class="nv">fhi</span><span class="o">=</span><span class="m">0</span>.4444444444444444<span class="w"> </span><span class="nv">passes</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span>
+gbthreshold<span class="w"> </span><span class="nv">value</span><span class="o">=</span>1e-6<span class="w"> </span><span class="p">|</span>
+gbdisfil
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0:           0.5            0         -0.5            0          0.5
 </code></pre></div>
 <p><strong>A filter with no corner is refused</strong></p>
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbbandpass
@@ -1973,7 +2008,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>1c73144d104b</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>d29e6cf032a8</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
