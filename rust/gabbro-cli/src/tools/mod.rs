@@ -13,8 +13,16 @@ use crate::cli;
 pub mod bandpass;
 pub mod chain;
 pub mod clip;
+pub mod cut;
 pub mod fft1;
+pub mod histogram;
+pub mod pad;
+pub mod quantile;
+pub mod resamp;
+pub mod rotate;
 pub mod smooth;
+pub mod spray;
+pub mod stack;
 pub mod transp;
 pub mod window;
 
@@ -84,8 +92,16 @@ pub const TOOLS: &[Tool] = &[
     Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
+    tool::<cut::Args>(),
     tool::<fft1::Args>(),
+    tool::<histogram::Args>(),
+    tool::<pad::Args>(),
+    tool::<quantile::Args>(),
+    tool::<resamp::Args>(),
+    tool::<rotate::Args>(),
     tool::<smooth::Args>(),
+    tool::<spray::Args>(),
+    tool::<stack::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),
 ];

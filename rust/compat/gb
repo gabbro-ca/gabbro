@@ -19,16 +19,20 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true
 FLAGS = {
     ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',
     ('bandpass', 'pad'): '--pad', ('window', 'squeeze'): None,
+    ('quantile', 'abs'): '--abs',
 }
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
 ## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
-AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.compile(r'^(rect)([1-9])$')}
+AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.compile(r'^(rect)([1-9])$'),
+             'cut': re.compile(r'^(n|f|j|min|max)([1-9])$'),
+             'pad': re.compile(r'^(beg(?=[1-9]$)|end(?=[1-9]$)|n(?=[1-9]out$))([1-9])(?:out)?$'),
+             'rotate': re.compile(r'^(rot)([1-9])$')}
 
 
 def translate(tool, args):
