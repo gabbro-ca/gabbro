@@ -13,9 +13,11 @@ use num_complex::Complex;
 
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
+use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::put::{key_ok, Put};
 use crate::kernels::smooth::smooth;
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
@@ -431,6 +433,49 @@ struct CpRun;
 impl TraceRun for CpRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         Ok(b)
+    }
+}
+
+impl WholeRun for CpRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(b)
+    }
+}
+
+// ---- put ----------------------------------------------------------------------
+
+struct PutSpec(Put);
+
+/// The checks of `gb put` before any input: each value one plain header
+/// line (no newline, no binary separator, no double quote, no backslash
+/// before another or at the end), then the keys' own.
+pub fn put_check(p: &Put) -> Result<()> {
+    for (key, val) in &p.keys {
+        let Some(val) = val else { continue };
+        if key_ok(key) && !value_ok(val) {
+            bail!("--{key} holds a newline or the binary separator; a value is one line");
+        }
+        if key_ok(key) && !value_plain(val) {
+            bail!("--{key} holds a double quote, or a backslash before another or at its end; a value carries neither");
+        }
+    }
+    p.validate()
+}
+
+/// `gb put`: header keys bound, the samples as they are. A reshape that
+/// changes axis 1 changes what a trace is, so the step takes the whole
+/// cube then (gb put itself streams).
+pub fn put(p: Put) -> Result<Step> {
+    put_check(&p)?;
+    Ok(Box::new(PutSpec(p)))
+}
+
+impl StepSpec for PutSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let meta = self.0.apply(m)?;
+        let same_traces = meta.axes.first().map(|a| a.n) == m.axes.first().map(|a| a.n);
+        let run = if same_traces { Run::Trace(Box::new(CpRun)) } else { Run::Whole(Box::new(CpRun)) };
+        Ok(Started { meta, dtype, run })
     }
 }
 
