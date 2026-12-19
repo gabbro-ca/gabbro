@@ -398,6 +398,37 @@ def make_events(inputs, output, params):
                                 len(s), f'{med:.2f}', snr_class(med, q['good'], q['bad']) if s else ''])
 
 
+def shown_windows(cat, ep, o1, d1, nt, shown):
+    '''
+    The part of each catalogued event's window that is on the record.
+
+    Args:
+        cat     (list): the catalogue's rows
+        ep      (datetime64): the record's epoch1
+        o1      (float): [s] the record's first time
+        d1      (float): [s] the record's sampling
+        nt      (int): the record's samples
+        shown   (list): [s] the window's start and end after each origin
+
+    Returns:
+        (list): for each event with any of its window on the record,
+                its row, its origin [s on the record], its first and one
+                past its last sample, and the top and bottom edges of
+                its samples [s after the origin], half a sample beyond
+                the first and last
+    '''
+    import numpy as np
+    a, b = shown
+    on   = []
+    for ev in cat:
+        t0 = (np.datetime64(ev['origin_utc'].rstrip('Z'), 'ns') - ep) / np.timedelta64(1, 's')
+        i0 = min(max(0, int(round((t0 + a - o1) / d1))), nt)
+        i1 = min(max(0, int(round((t0 + b - o1) / d1))), nt)
+        if i1 > i0:
+            on.append((ev, t0, i0, i1, o1 + (i0 - 0.5) * d1 - t0, o1 + (i1 - 0.5) * d1 - t0))
+    return on
+
+
 def draw_events(inputs, output, params):
     '''
     Draw each catalogued event on the fibre, from its origin on, with
@@ -418,29 +449,16 @@ def draw_events(inputs, output, params):
     from matplotlib.figure import Figure
     ep, o1, d1, ntr = record_info(inputs[0])
     x   = np.asarray(gabbro.open(inputs[0]).array, dtype=np.float32).reshape(ntr, -1)
-    nt  = x.shape[1]
     pk  = read_rows(inputs[1])
-    cat = read_rows(inputs[2])
-    a, b = params['shown']
-    on  = []
-    for ev in cat:
-        t0 = (np.datetime64(ev['origin_utc'].rstrip('Z'), 'ns') - ep) / np.timedelta64(1, 's')
-        i0 = min(max(0, int(round((t0 + a - o1) / d1))), nt)
-        i1 = min(max(0, int(round((t0 + b - o1) / d1))), nt)
-        if i1 > i0:
-            on.append((ev, t0, i0, i1))
+    on  = shown_windows(read_rows(inputs[2]), ep, o1, d1, x.shape[1], params['shown'])
     fig = Figure(figsize=(3.2 * max(1, len(on)), 4.5))
     if not on:
         ax = fig.add_subplot(1, 1, 1)
         ax.text(0.5, 0.5, 'no catalogued event on the record', ha='center', va='center')
         ax.set_axis_off()
-    for k, (ev, t0, i0, i1) in enumerate(on):
+    for k, (ev, t0, i0, i1, top, bot) in enumerate(on):
         win = x[:, i0:i1]
         clip = np.quantile(np.abs(win), 0.99) or 1.0
-        ## [s] after the origin: the window's edges, half a sample
-        ## beyond its first and last samples
-        top = o1 + (i0 - 0.5) * d1 - t0
-        bot = o1 + (i1 - 0.5) * d1 - t0
         ax  = fig.add_subplot(1, len(on), k + 1)
         ax.imshow(win.T, aspect='auto', cmap='gray', vmin=-clip, vmax=clip,
                   extent=[-0.5, ntr - 0.5, bot, top])

@@ -1,6 +1,6 @@
 # P and S picks with an SNR class, on a downhole fibre and 3C nodes
 
-Updated 2026-12-18 22:35 MST
+Updated 2026-12-18 22:59 MST
 
 We pick P and S on a DAS record and a 3C node array, and give every
 pick the SNR around it and a class, good, nominal or bad. The class
@@ -226,6 +226,10 @@ detection: 4 events, starting at 4.006, 8.161, 13.470, 18.570 s
 detection, ev_g: 55 first arrivals, median +0.5 samples from its P
 detection, ev_n: 56 first arrivals, median +0.8 samples from its S
 detection, ev_b: 38 first arrivals, median -1.5 samples from its S
+own records, shot1 alone on a fibre at 10 m: exit 0, picked [('das', 'P')], S not picked
+own records, events before, after and at the start: exit 0, drawn shot1, ev_g, ev_early, ev_early from -0.01025 s
+own records, the catalogue edited: detected, das_pwin, das_p, das_swin, das_s, picks, events, draw would run
+own records, o1=1 and epoch1 1 s earlier: exit 0, 370 of 370 picks at the same utc, 370 on the synthetic
 ok
 ```
 
@@ -246,6 +250,17 @@ ok
   catalogue route, and a detected event's first arrival is held to
   its predicted P or to its moveout across the fibre before it is
   called a P.
+- **The flow runs on records of one's own.** From the synthetic's
+  fibre and tables, `check.py` makes four directories for
+  `DAS_NODE_DATA` and runs the flow in each, about 4 s in all. A shot
+  alone on a fibre at 10 m, where no S window reaches four traces, is
+  picked for its P, with a line saying the S is not. Events before,
+  after and at the start of the record run through, and the figure
+  draws the three on the record, the one at the start from its first
+  sample, 0.01 s before its origin. An edit of an origin time in the
+  catalogue reruns its windows, picks, tables and figure. A record
+  with `o1=1` and `epoch1` a second earlier puts every pick at the
+  same UTC.
 
 ## The figure
 
