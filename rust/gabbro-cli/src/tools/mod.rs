@@ -19,6 +19,7 @@ pub mod mask;
 pub mod noise;
 pub mod reverse;
 pub mod scale;
+pub mod segment;
 pub mod smooth;
 pub mod sort;
 pub mod threshold;
@@ -97,6 +98,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<noise::Args>(),
     tool::<reverse::Args>(),
     tool::<scale::Args>(),
+    tool::<segment::Args>(),
     tool::<smooth::Args>(),
     tool::<sort::Args>(),
     tool::<threshold::Args>(),

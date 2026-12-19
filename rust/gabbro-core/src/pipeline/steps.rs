@@ -21,6 +21,7 @@ use crate::kernels::mask::Mask;
 use crate::kernels::noise::{Draws, Noise};
 use crate::kernels::reverse::{flips, reverse_meta, Reverse};
 use crate::kernels::scale::{multiply, normalize, Scale};
+use crate::kernels::segment::Segment;
 use crate::kernels::smooth::smooth;
 use crate::kernels::sort::{sort, Order};
 use crate::kernels::threshold::Threshold;
@@ -720,6 +721,46 @@ impl RealOp for SortRun {
 impl WholeRun for SortRun {
     fn run(&self, b: Block) -> Result<Block> {
         b.apply_real("sort", self)
+    }
+}
+
+// ---- segment ------------------------------------------------------------------
+
+struct SegmentSpec(Segment);
+
+/// `gb segment`: every trace cut into segments on a new axis 2, any
+/// sample type, trace by trace (gb segment itself writes each trace's
+/// segments as it cuts them, so an overlapping cut is never held whole).
+pub fn segment(s: Segment) -> Step {
+    Box::new(SegmentSpec(s))
+}
+
+impl StepSpec for SegmentSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let nd = m.axes.len();
+        if nd >= crate::io::rsf::MAX_DIM {
+            bail!("the input has {nd} axes, no room for the segment axis");
+        }
+        let meta = self.0.meta(m)?;
+        let n1 = m.axes.first().map_or(1, |a| a.n);
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(SegmentRun { seg: self.0, n1 })) })
+    }
+}
+
+struct SegmentRun {
+    seg: Segment,
+    n1: usize,
+}
+
+impl GatherOp for SegmentRun {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        self.seg.apply(v, self.n1, unit)
+    }
+}
+
+impl TraceRun for SegmentRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
     }
 }
 

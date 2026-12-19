@@ -14,6 +14,7 @@ pub mod mask;
 pub mod noise;
 pub mod reverse;
 pub mod scale;
+pub mod segment;
 pub mod smooth;
 pub mod sort;
 pub mod threshold;
