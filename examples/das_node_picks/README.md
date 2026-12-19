@@ -1,6 +1,6 @@
 # P and S picks with an SNR class, on a downhole fibre and 3C nodes
 
-Updated 2026-12-19 11:16 MST
+Updated 2026-12-19 11:36 MST
 
 We pick P and S on a DAS record and a 3C node array, and give every
 pick the SNR around it and a class, good, nominal or bad. The class
@@ -58,14 +58,17 @@ one trace a node for the S, the length of (N, E): `gbmath
 east=geo_e.rsf result="sqrt(input*input+east*east)" geo_n.rsf`.
 
 **2. Detection.** `gbstalta sta=0.01 lta=2 on=4 off=1.5 coin=15
-win=0.3 sigmas=5 trigout=das_trig.rsf`: a short average of 10 ms, a
-few periods of the band; `on=4` on the squared samples, a ratio of 2
-in amplitude; 15 channels, about 8 depths of the fold, since each
-depth has a channel on the way down and one on the way back up. A
-`win=` of 0.3 s, longer than the array's S less P time (0.29 s at
-1860 m), keeps each event's S inside its event. `gbpickphase
-before=0.05 after=0.03` then picks the first arrival of each event
-on the high-passed record (`detected.csv`).
+win=0.3 sigmas=5 none=empty trigout=das_trig.rsf`: a short average of
+10 ms, a few periods of the band; `on=4` on the squared samples, a
+ratio of 2 in amplitude; 15 channels, about 8 depths of the fold,
+since each depth has a channel on the way down and one on the way
+back up. A `win=` of 0.3 s, longer than the array's S less P time
+(0.29 s at 1860 m), keeps each event's S inside its event.
+`gbpickphase before=0.05 after=0.03 none=empty` then picks the first
+arrival of each event on the high-passed record (`detected.csv`). A
+record where `stalta` finds no event, or where no event detected
+keeps four picks at three stations, gives tables of no rows
+(`none=empty`), and the run goes on.
 
 **3. The catalogue route.** A python action writes, for each
 catalogued event and each trace, a trigger at the predicted P (or S)
@@ -233,6 +236,7 @@ own records, shot1 alone on a fibre at 10 m: exit 0, picked [('das', 'P')], S no
 own records, events before, after and at the start: exit 0, drawn shot1, ev_g, ev_early, ev_early from -0.01025 s
 own records, the catalogue edited: detected, das_pwin, das_p, das_swin, das_s, picks, events, draw would run
 own records, one event after the record: exit 0, 0 picks, 2 phases written with no rows
+own records, noise alone: exit 0, 0 detected, 0 picked, tables of no rows from stalta (1) and pickphase (3)
 own records, o1=1 and epoch1 1 s earlier: exit 0, 370 of 370 picks at the same utc, 370 on the synthetic
 ok
 ```
@@ -255,8 +259,8 @@ ok
   its predicted P or to its moveout across the fibre before it is
   called a P.
 - **The flow runs on records of one's own.** From the synthetic's
-  fibre and tables, `check.py` makes five directories for
-  `DAS_NODE_DATA` and runs the flow in each, about 5 s in all. A shot
+  fibre and tables, `check.py` makes six directories for
+  `DAS_NODE_DATA` and runs the flow in each, under 10 s in all. A shot
   alone on a fibre at 10 m, where no S window reaches four traces, is
   picked for its P, with a line saying the S is not. Events before,
   after and at the start of the record run through, and the figure
@@ -264,7 +268,8 @@ ok
   sample, 0.01 s before its origin. An edit of an origin time in the
   catalogue reruns its windows, picks, tables and figure. A catalogue
   of one event after the record runs through with no picks, its P and
-  S written with no rows. A record with `o1=1` and `epoch1` a second
+  S written with no rows, and a record of noise alone with nothing
+  detected or picked. A record with `o1=1` and `epoch1` a second
   earlier puts every pick at the same UTC.
 
 ## The figure

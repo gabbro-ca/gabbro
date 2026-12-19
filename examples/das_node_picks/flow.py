@@ -571,11 +571,15 @@ def build(f):
     das_band = f.run('das_band.rsf', inputs=[src['das']], pipeline=[T.bandpass(**c['das_band'])])
     das_hp   = f.run('das_hp.rsf', inputs=[src['das']], pipeline=[T.bandpass(**c['das_hp'])])
 
-    ## detection on the fibre: stalta's events, the first arrival of each
+    ## detection on the fibre: stalta's events, the first arrival of each;
+    ## a record where stalta finds no event, or no event keeps four picks
+    ## at three stations, is written with no rows (none=empty), and the
+    ## run goes on
     f.run('das_events.rsf', inputs=[das_band],
-          pipeline=[T.stalta(**c['stalta'], trigout='das_trig.rsf')])
+          pipeline=[T.stalta(**c['stalta'], trigout='das_trig.rsf', none='empty')])
     f.run('das_first.rsf', inputs=[das_hp, 'das_trig.rsf'],
-          pipeline=[T.pickphase(**c['pick_a'], trig='das_trig.rsf', eventsout='das_first_ev.rsf')])
+          pipeline=[T.pickphase(**c['pick_a'], trig='das_trig.rsf', eventsout='das_first_ev.rsf',
+                                none='empty')])
     det = f.add(Task(name='detected', tool='py', output='detected.csv',
                      inputs=[src['catalog'], das_band.output, 'das_first.rsf', 'das_first_ev.rsf'],
                      params={'sets': [['das', 'P']], 'snr': c['snr'], 'detected': True},
