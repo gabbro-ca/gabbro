@@ -132,7 +132,7 @@ for k in ('schema', 'target', 'task', 'tool', 'tool_id', 'tool_hash',
           'params'):
     print(f'{k:15s}{prov[k]}')
 for s in prov['stages']:
-    print(f"{'stages':15s}{s['tool_id']:16s}{s['tool_hash']}  "
+    print(f"{'stages':15s}{s['tool_id']:21s}{s['tool_hash']}  "
           f"{len(s['params'])} params")
 print(f"{'':15s}{prov['stages'][1]['params']}")
 for k in ('inputs', 'output_hash', 'env', 'engine_version', 'key',
@@ -149,8 +149,8 @@ tool           window|bandpass
 tool_id        window|bandpass
 tool_hash      None
 params         {}
-stages         window@0.1.0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
-stages         bandpass@0.1.0  build-2b398d93888e6d6666a067706efc5a22  7 params
+stages         window@0.2.0.dev0    build-9ca7e36e83dfbfa8264d5c4f48051fcb  46 params
+stages         bandpass@0.2.0.dev0  build-2b398d93888e6d6666a067706efc5a22  7 params
                {'design': 'cascade', 'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n', 'passes': '1'}
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
@@ -471,9 +471,10 @@ That takes three things:
   parameter with its defaults, and every input and output by digest.
 - **The exact core version** that built the tools. The sidecars hold
   the build's digest, which proves a mismatch but cannot say which
-  source to build. Between releases `gb --version` prints the last
-  release's number for every build, so the version to cite is the
-  commit the tools were built from, by its tag where it has one:
+  source to build. Between releases `gb --version` prints the next
+  release's number with `.dev0` on the end, the same for every build
+  of main, so the version to cite is the commit the tools were built
+  from, by its tag where it has one:
 
 <!-- run -->
 ```sh
@@ -483,10 +484,10 @@ git -C "$CHECKOUT" describe --tags --always
 
 <!-- output -->
 ```text
-gb 0.1.0
+gb 0.2.0.dev0
 pin-2026-09-26-8-gfb901a2
 ```
-<!-- expect: gb 0.1.0 -->
+<!-- expect: gb 0.2.0.dev0 -->
 
 Tools built from a tree with uncommitted changes have no commit to
 cite, and `git describe --dirty` says so by adding `-dirty`.

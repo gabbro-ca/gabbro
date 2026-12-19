@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-12-06 00:48 MST
+Updated 2026-12-15 21:52 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -104,8 +104,12 @@ moved by hand: change the version there, let ci run, and merge.
 `.github/workflows/release.yml` does the mechanics; the steps around
 it are:
 
-1. Bump the version in `src/libgb/include/gb/version.h`. The version
-   check names any copy left behind.
+1. Write the release's number into the tree,
+   `python3 scripts/set_version.py X.Y.Z` (main carries X.Y.Z.dev0
+   until then, `docs/versioning.md` sect. 1), then
+   `python3 scripts/codegen.py`, and set `date-released` in
+   `CITATION.cff` to the day. The version check names any copy left
+   behind.
 2. Write the tag's entry under HISTORY.md's Releases section, from the
    merged pull requests' Changelog bullets: Added, Changed,
    Deprecated, Removed, Fixed, Security, each with its pull request
@@ -118,8 +122,17 @@ it are:
 4. Watch **Actions**, workflow **release**, through its five jobs.
 5. Check that PyPI shows the version, the GitHub release carries the
    wheel, the sdist, the bill of materials and the sums, and Zenodo
-   has minted the DOI.
+   has minted the DOI. Then set `version` in `_variables.yml` of
+   `gabbro-ca/gabbro.ca` to it: the front page's version line and its
+   clone lines read it.
 6. Merge conda-forge's bot pull request on the feedstock.
+7. Move main on, in a pull request of its own:
+   `python3 scripts/set_version.py X.Y+1.0.dev0`, then
+   `python3 scripts/codegen.py`. Until it is merged a build of main
+   prints the release's number.
+
+PyPI and the stable manual change only at a tag, so a release as soon
+as a fix matters to users is what brings it to them.
 
 A published tag is never moved or deleted: PyPI never takes a file
 name twice, so a bad release is followed by a new patch number.
