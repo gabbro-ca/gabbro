@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `24af2193` (2026-12-19) Merge main into a-cat-many: main at af06ac3e (#568, #556, #571, #546, #547, #548); HISTORY keeps both sides, the branch's entries first
 - `117b50aa` (2026-12-18) Merge main into a-cat-many: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first
 - `1e84066e` (2026-12-18) cat: any number of inputs, where 64 was the most
 - `faca1ce1` (2026-12-19) Merge a-scale-l2: scale: norm=l2 divides each block by its euclidean norm (#548)
