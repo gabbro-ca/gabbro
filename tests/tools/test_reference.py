@@ -5206,6 +5206,20 @@ def bandpass_ref_h(f, flo=None, fhi=None, nlo=4, nhi=4):
     return h
 
 
+def bandpass_band_poles(f, flo, fhi, n):
+    '''|H| of the analog butterworth band-pass of order n on the
+    frequencies f, from its poles and zeros: each low-pass pole q
+    gives the two roots of s^2 - q b s + f0^2, the n zeros are at
+    zero, the gain is b^n (b = fhi - flo, f0^2 = flo fhi).'''
+    b, f02 = fhi - flo, flo * fhi
+    q   = np.exp(1j * (np.pi / 2 + np.pi * (2 * np.arange(n) + 1) / (2 * n)))
+    rt  = np.sqrt(q * q * b * b - 4 * f02 + 0j)
+    pol = np.concatenate([(q * b + rt) / 2, (q * b - rt) / 2])
+    s   = 1j * np.asarray(f, float)
+    h   = b ** n * s ** n / np.prod(s[:, None] - pol[None, :], axis=1)
+    return np.abs(h)
+
+
 def bin_tone_case(build, work, tool, cases):
     '''the 2026-09-26 review's F02: a cosine on bin k of a 512-sample
     trace at 4 ms is periodic in the window, so circular and linear
@@ -5407,6 +5421,61 @@ def test_bandpass(build, work):
          lambda f: 1 / np.sqrt(1 + (10 / f) ** 4) / np.sqrt(1 + (f / 60) ** 16))])
     check('bandpass F02 bin tones come out at the analytic response',
           worst < 1e-6, f'max deviation {worst:.2e}')
+
+    ## design=band against the analog band-pass built from its poles and
+    ## zeros, not from the description's closed form: the order-n
+    ## low-pass poles q carried by s -> (s^2 + f0^2)/(s b) solve
+    ## s^2 - q b s + f0^2 = 0, the n zeros go to s = 0 and the gain is
+    ## b^n. a spike at zero through the circular product is the
+    ## response's own inverse transform, so its spectrum is |H|^passes
+    ## on the trace's bins, at 4 ms and at 0.4 ms alike
+    for d, n in ((0.004, 1024), (0.0004, 8192)):
+        spk = np.zeros((1, n), '=f4')
+        spk[0, 0] = 1.0
+        src = work / 'bp_band_spike.rsf'
+        write_input(src, spk, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                               rsf.Axis(1, 1.0, 0.0, None, None)])
+        for args, (flo, fhi, order, passes) in [
+            (['design=band', 'flo=3', 'fhi=8', 'passes=2'],      (3.0, 8.0, 4, 2)),
+            (['design=band', 'flo=3', 'fhi=5', 'nhi=3'],         (3.0, 5.0, 3, 1)),
+            (['design=band', 'flo=2', 'fhi=30', 'nlo=6', 'nhi=6'], (2.0, 30.0, 6, 1)),
+        ]:
+            out = work / 'bp_band_out.rsf'
+            p = run(build, 'bandpass', *args, src, out=out)
+            check(f'bandpass {" ".join(args)} at d1={d:g} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            f   = np.fft.rfftfreq(n, d)
+            ref = bandpass_band_poles(f, flo, fhi, order) ** passes
+            got = np.fft.rfft(read_output(out).reshape(-1).astype('=f8'))
+            err = np.abs(got - ref).max()
+            check(f'bandpass {" ".join(args)} at d1={d:g} is the analog band-pass from its poles',
+                  err < 2e-6, f'max deviation {err:.2e}')
+
+    ## passes=2 is the response applied twice: one call against two
+    out1 = work / 'bp_pass2.rsf'
+    out2 = work / 'bp_pass1.rsf'
+    out3 = work / 'bp_pass11.rsf'
+    p = run(build, 'bandpass', 'flo=10', 'fhi=60', 'passes=2', src8, out=out1)
+    q = run(build, 'bandpass', 'flo=10', 'fhi=60', src8, out=out2)
+    r = run(build, 'bandpass', 'flo=10', 'fhi=60', out2, out=out3) if q.returncode == 0 else q
+    if p.returncode == 0 and r.returncode == 0:
+        a, b = read_output(out1), read_output(out3)
+        check('bandpass passes=2 equals two passes of the filter',
+              np.allclose(a, b, rtol=DTOL, atol=DTOL), f'max diff {np.abs(a - b).max():.2e}')
+    else:
+        check('bandpass passes=2 and the two-pass control run', False, p.stderr + r.stderr)
+
+    ## pad=y under design=band: the band's slowest pole sets L (0.29 Hz
+    ## for 3 to 5 Hz, order 4: 1873 samples at 4 ms), and the drifting
+    ## trace comes out as the linear convolution to 1e-5 of its peak
+    dr, rms, lin, got_pad, got_circ = drift_case(
+        build, work, 'bandpass', ['design=band', 'flo=3', 'fhi=5', 'passes=2'],
+        lambda f: bandpass_band_poles(f, 3.0, 5.0, 4) ** 2)
+    if got_pad is not None:
+        check('bandpass design=band pad=y is the linear convolution on a drifting trace',
+              np.abs(got_pad - lin).max() <= 1e-5 * np.abs(lin).max(),
+              f'max diff {np.abs(got_pad - lin).max() / np.abs(lin).max():.2e} of the peak')
 
 
 ## ---- filter --------------------------------------------------------
@@ -19073,6 +19142,93 @@ def test_vsgate(build, work):
         check(f'vsgate G3 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
 
 
+## ---- delaytime: a refractor's delays and velocity from head-wave picks (#520) ----
+
+def test_delaytime(build, work):
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import delaytime as dtm                     # noqa: E402
+    rng = np.random.default_rng(20261218)
+    ## a line of 60 receivers every 10 m and 16 sources every 40 m along it, a refractor at 2200 m/s under a
+    ## delay rising linearly from 10 to 25 ms: with second differences blind to a straight line and the
+    ## slowness damped toward its own value, the model comes back exactly
+    xr = 10.0 * np.arange(60)
+    xs = 5.0 + 40.0 * np.arange(15)
+    S, R = np.meshgrid(xs, xr, indexing='ij')
+    far  = np.abs(R - S) >= 60.0
+    S, R = S[far], R[far]
+    dly  = lambda x: 0.010 + 0.015 * x / 590.0
+    t    = dly(S) + dly(R) + np.abs(R - S) / 2200.0
+    pk   = np.stack([S, R, np.abs(R - S), t], axis=1)
+    write_input(work / 'dt_p.rsf', pk.astype('=f4'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    out = work / 'dt_m.rsf'
+    pr  = run(build, 'delaytime', 'v0=2200', 'v1=800', 'ddel=10', 'dslo=50', 'x0=0', 'x1=590',
+              f'resout={work / "dt_r.rsf"}', work / 'dt_p.rsf', out=out)
+    got = read_output(out).astype('=f8').reshape(-1, 3) if pr.returncode == 0 else None
+    xg  = 10.0 * np.arange(60)
+    check('delaytime T1 a linear delay and a constant refractor come back: delays within 0.02 ms, V2 within 0.5 m/s',
+          got is not None and got.shape == (60, 3) and np.allclose(got[:, 0], dly(xg), atol=2e-5)
+          and np.allclose(got[:, 1], 2200.0, atol=0.5), pr.stderr if got is None else f'{np.abs(got[:, 0] - dly(xg)).max()}')
+    if got is not None:
+        want = dly(xg) * 800 * 2200 / np.sqrt(2200 ** 2 - 800 ** 2)
+        check('delaytime T1 the depth is D V1 V2 / sqrt(V2^2 - V1^2)', np.allclose(got[:, 2], want, rtol=1e-3))
+        r = read_output(work / 'dt_r.rsf')
+        check('delaytime T1 the residuals of exact picks are below 0.02 ms', np.abs(r).max() < 2e-5, f'{np.abs(r).max()}')
+    ## T2: the page's system in numpy, on rough picks with outliers: the same model to float precision
+    tn = t + 0.0005 * rng.standard_normal(t.size)
+    tn[rng.choice(t.size, 20, replace=False)] += 0.03
+    pk2 = np.stack([S, R, np.abs(R - S) * 1.01, tn], axis=1)
+    write_input(work / 'dt_p2.rsf', pk2.astype('=f4'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    pr  = run(build, 'delaytime', 'v0=2000', 'x0=0', 'x1=590', 'niter=6', work / 'dt_p2.rsf', out=work / 'dt_m2.rsf')
+    got = read_output(work / 'dt_m2.rsf').astype('=f8').reshape(-1, 3) if pr.returncode == 0 else None
+    p32 = pk2.astype('=f4').astype('=f8')
+    dg, sgr = dtm.grid_of(0.0, 590.0, 10.0), dtm.grid_of(0.0, 590.0, 50.0)
+    nd, ns = dg.size, sgr.size
+
+    def ref_interp(xq, grid):
+        out = np.zeros((xq.size, grid.size))
+        for k, x in enumerate(np.clip(xq, grid[0], grid[-1])):
+            i = min(max(int(np.searchsorted(grid, x)) - 1, 0), grid.size - 2)
+            w = (x - grid[i]) / (grid[i + 1] - grid[i])
+            out[k, i], out[k, i + 1] = 1 - w, w
+        return out
+    a = np.hstack([ref_interp(p32[:, 0], dg) + ref_interp(p32[:, 1], dg),
+                   np.array([ref_interp(np.linspace(a0, a1, 200), sgr).mean(0) * abs(a1 - a0)
+                             for a0, a1 in p32[:, :2]]) * (p32[:, 2] / np.maximum(np.abs(p32[:, 1] - p32[:, 0]), 1e-3))[:, None]])
+    d2 = lambda n: np.diff(np.eye(n), 2, axis=0)
+    reg = np.vstack([np.hstack([3.0 * d2(nd), np.zeros((nd - 2, ns))]), np.hstack([np.zeros((ns - 2, nd)), 300.0 * d2(ns)]),
+                     np.hstack([np.zeros((ns, nd)), 0.3 * np.eye(ns)])])
+    rhs = np.concatenate([np.zeros(nd + ns - 4), np.full(ns, 0.3 / 2000.0)])
+    w = np.ones(len(t))
+    for _ in range(6):
+        m = np.linalg.lstsq(np.vstack([a * w[:, None], reg]), np.concatenate([p32[:, 3] * w, rhs]), rcond=None)[0]
+        r = p32[:, 3] - a @ m
+        w = np.where(np.abs(r) <= 0.004, 1.0, np.sqrt(0.004 / np.abs(r)))
+    check('delaytime T2 the delays and V2 equal the page\'s system solved in numpy, Huber passes and all',
+          got is not None and np.allclose(got[:, 0], m[:nd], rtol=0, atol=1e-6)
+          and np.allclose(got[:, 1], 1 / (ref_interp(dg, sgr) @ m[nd:]), rtol=1e-5), pr.stderr)
+    write_double(work / 'dt_p2d.rsf', pk2, [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    prd = run(build, 'delaytime', 'v0=2000', 'x0=0', 'x1=590', 'niter=6', f'slowout={work / "dt_s2d.rsf"}', work / 'dt_p2d.rsf',
+              out=work / 'dt_m2d.rsf')
+    ok = prd.returncode == 0
+    if ok:
+        md = rsf.RsfFile(work / 'dt_m2d.rsf')
+        dd = dtm.invert(pk2[:, 0], pk2[:, 1], pk2[:, 2], pk2[:, 3], dg, sgr, 3.0, 300.0, 1 / 2000.0, 6, 0.004)[0]
+        ok = (md.data_format == 'native_double' and out_format(work / 'dt_s2d.rsf') == 'native_double'
+              and np.array_equal(np.asarray(md.array).reshape(-1, 3)[:, 0], dd))
+    check('delaytime T2 a double table gives double outputs, the delays to the last bit of the solve', ok, prd.stderr)
+    check('delaytime T2 the 20 picks 30 ms late do not pull the delays: within 0.4 ms of the true ones',
+          got is not None and np.abs(got[:, 0] - dly(xg)).max() < 4e-4, '' if got is None else f'{np.abs(got[:, 0] - dly(xg)).max()}')
+    ## T3: the refusals
+    for what, args, word in [('no v0=', [], 'v0= must be given'), ('a step of 0', ['v0=2000', 'ddel=0'], 'are positive'),
+                             ('picks of n1 = 5', ['v0=2000'], 'n1 = 4 (xs, xr, distance, time) or 3')]:
+        src = work / ('dt_p5.rsf' if 'n1 = 5' in what else 'dt_p.rsf')
+        if 'n1 = 5' in what:
+            write_input(src, np.ones((7, 5), '=f4'), [rsf.Axis(5, 1, 0, None, None), rsf.Axis(7, 1, 0, None, None)])
+        bad = work / 'dt_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'delaytime', *args, src, out=bad)
+        check(f'delaytime T3 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
 ## ---- volgrid: a field of the cells gridded and hung from the ground (docs/specs/joint-vs-v1.md sect. 4)
 
 def test_volgrid(build, work):
@@ -20346,6 +20502,110 @@ def test_pickphase(build, work):
               'record\'s mseed_ids, so its first motions would be read at the wrong stations\n', fm.stderr)
 
 
+def ne_record(work, rng):
+    '''five stations at 0.01 s from o1 = 90 s, an onset at 130 s on
+    three of them: no event at coin=4'''
+    src = work / 'ne_three.rsf'
+    rec = pk_record(rng, [40.0, 40.1, 40.2, [], []], 20.0, 8000, 0.01)
+    write_input(src, rec.astype('=f4'), pk_axes(8000, 0.01, 5, o1=90.0))
+    return src
+
+
+def test_stalta_none_empty(build, work):
+    '''T13 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
+    under none=empty each of the three ways stalta finds no event writes
+    the events and trigout= with no rows and exits 0, its one line on
+    stderr saying so, and the same run without it is refused in that
+    line alone.'''
+    rng   = np.random.default_rng(20261219)
+    src   = ne_record(work, rng)
+    noise = work / 'ne_noise.rsf'
+    write_input(noise, rng.standard_normal((4, 1200)).astype('=f4'), pk_axes(1200, 0.01, 4))
+    ev, tr = work / 'ne_ev.rsf', work / 'ne_trig.rsf'
+    tail   = '; none=empty, so the events and trigout= are written with no rows\n'
+
+    for what, args, rec_, line in (
+            ('no trace reaches on=', ['sta=0.2', 'lta=3', 'on=6', 'coin=4', 'win=1'], noise,
+             'stalta: no event: the ratio reached on=6 on no trace'),
+            ('three stations of coin=4', ['sta=0.2', 'lta=4', 'coin=4', 'win=1'], src,
+             'stalta: no event: at most 3 stations began a trigger within win=1, fewer than coin=4'),
+            ('a sigmas= that raises coin= past the traces', ['sta=0.2', 'lta=4', 'coin=4', 'win=1',
+             'sigmas=100'], src, 'stalta: sigmas=100 raises coin= to ')):
+        for f in (ev, tr):
+            f.unlink(missing_ok=True)
+        q = run(build, 'stalta', *args, f'trigout={tr}', rec_, out=ev)
+        check(f'stalta T13 {what}: refused in its one line, no table written',
+              q.returncode == 1 and q.stderr.startswith(line) and q.stderr.count('\n') == 1
+              and not ev.exists() and not tr.exists(), q.stderr)
+        p = run(build, 'stalta', *args, 'none=empty', f'trigout={tr}', rec_, out=ev)
+        check(f'stalta T13 {what}: none=empty exits 0, the same line ending in what is written',
+              p.returncode == 0 and p.stderr == q.stderr[:-1] + tail, p.stderr)
+        if p.returncode == 0:
+            e, t = rsf.RsfFile(ev), rsf.RsfFile(tr)
+            check(f'stalta T13 {what}: the events n1 = 3 and trigout= n1 = 4, double, of no rows',
+                  e.shape == (0, 3) and t.shape == (0, 4) and read_output(ev).size == 0
+                  and e.data_format == t.data_format == 'native_double'
+                  and e.header['stalta_columns'] == 'start,end,stations', f'{e.shape} {t.shape}')
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', 'none=empty', src, out=ev)
+    check('stalta T13 without trigout= the line names the events alone',
+          p.returncode == 0 and p.stderr.endswith('; none=empty, so the events are written with no rows\n'),
+          p.stderr)
+
+
+def test_pickphase_none_empty(build, work):
+    '''A10 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
+    under none=empty pickphase on stalta's table of no rows, and on one
+    event of three picks, writes the picks and eventsout= with no rows
+    and exits 0, its one line on stderr saying so, and the same run
+    without it is refused in that line alone; firstmotion and hypoloc
+    refuse pickphase's tables of no rows in one line each.'''
+    src    = ne_record(work, np.random.default_rng(20261219))
+    ev, tr = work / 'ne_ev.rsf', work / 'ne_trig.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', 'none=empty', f'trigout={tr}', src,
+            out=ev)
+    check('pickphase A10 stalta none=empty writes the trigger table of no rows', p.returncode == 0, p.stderr)
+    three = work / 'ne_trig3.rsf'
+    write_double(three, np.array([(0, s, 130.05, 131.0) for s in range(3)], '=f8'),
+                 [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(3, 1.0, 0.0, None, None)])
+    picks, evo = work / 'ne_picks.rsf', work / 'ne_pev.rsf'
+    for what, trig, n in (('stalta\'s table of no rows', tr, 0), ('one event of three picks', three, 3)):
+        for f in (picks, evo):
+            f.unlink(missing_ok=True)
+        q = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', f'eventsout={evo}', src,
+                out=picks)
+        check(f'pickphase A10 {what}: refused in its one line, nothing written',
+              q.returncode == 1 and q.stderr.startswith('pickphase: no event has four picks at three stations')
+              and f': {n} triggers,' in q.stderr and q.stderr.count('\n') == 1
+              and not picks.exists() and not evo.exists(), q.stderr)
+        p = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', 'none=empty',
+                f'eventsout={evo}', src, out=picks)
+        check(f'pickphase A10 {what}: none=empty exits 0, the same line ending in what is written',
+              p.returncode == 0 and p.stderr == q.stderr[:-1]
+              + '; none=empty, so the picks and eventsout= are written with no rows\n', p.stderr)
+        if p.returncode == 0:
+            k, e = rsf.RsfFile(picks), rsf.RsfFile(evo)
+            check(f'pickphase A10 {what}: the picks n1 = 5, float as the record, and eventsout= n1 = 3, '
+                  'double, of no rows', k.shape == (0, 5) and e.shape == (0, 3) and read_output(picks).size == 0
+                  and k.data_format == 'native_float' and e.data_format == 'native_double'
+                  and k.header['pickphase_columns'] == 'event,station,phase,time,unc', f'{k.shape} {e.shape}')
+
+    ## the readers of the picks refuse a table of no rows, in one line
+    p = run(build, 'firstmotion', 'up=1', f'picks={picks}', f'events={evo}', src, out=work / 'ne_fm.rsf')
+    check('pickphase A10 firstmotion refuses events of no rows in one line',
+          p.returncode == 1 and p.stderr == 'firstmotion: events= holds no rows, so there is no pick to label '
+          '(pickphase none=empty writes it so for a record with no event)\n', p.stderr)
+    tt0, tt, vel, hyp = (work / f'ne_{n}.rsf' for n in ('tt0', 'tt', 'vel', 'hyp'))
+    run(build, 'spike', 'n1=3', 'n2=4', 'n3=5', 'd1=10', 'd2=10', 'd3=10', 'mag=0', out=tt0)
+    run(build, 'math', 'result=0.1', tt0, out=tt)
+    run(build, 'math', 'result=1000', tt0, out=vel)
+    run(build, 'spike', 'n1=4', 'n2=1', 'mag=0', out=hyp)
+    p = run(build, 'hypoloc', f'ttp={tt}', 'vpvs=1.7', f'ground={vel}', f'hypo={hyp}', 'h=5', picks,
+            out=work / 'ne_loc.rsf')
+    check('pickphase A10 hypoloc refuses picks of no rows in one line',
+          p.returncode == 1 and p.stderr == 'hypoloc: the picks hold no rows, so there is no event to locate '
+          '(pickphase none=empty writes them so for a record with no event)\n', p.stderr)
+
+
 def test_pickphase_hypoloc(build, work):
     '''E1: the chain end to end. Three events at known places and origin
     times under the eight stations of eq_located_setup (3000 m/s), each
@@ -21306,6 +21566,7 @@ def main():
         test_rayleigh(build, work)
         test_jointvs(build, work)
         test_vsgate(build, work)
+        test_delaytime(build, work)
         test_volgrid(build, work)
         test_datavec(build, work)
         test_refrhead(build, work)
@@ -21321,8 +21582,10 @@ def main():
         test_locpairs(build, work)
         test_stalta(build, work)
         test_stalta_sigmas(build, work)
+        test_stalta_none_empty(build, work)
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
+        test_pickphase_none_empty(build, work)
         test_firstmotion(build, work)
         test_firstmotion_record(build, work)
         test_firstmotion_rules(build, work)

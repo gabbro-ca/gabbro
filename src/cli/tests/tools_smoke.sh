@@ -2815,6 +2815,18 @@ check "bandpass refuses a corner past Nyquist" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"bandpass fhi=0.6 > /dev/null 2>&1; echo $?)"
 check "bandpass refuses an empty band" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"bandpass flo=0.3 fhi=0.2 > /dev/null 2>&1; echo $?)"
+# design=band: a cosine at the centre sqrt(flo fhi) = 1/3 passes
+# whole; one corner alone, or two orders that differ, are refused,
+# and so is passes=0.
+check "bandpass design=band passes the centre whole" \
+    "   0:             1         -0.5         -0.5            1         -0.5" \
+    "$("$GB"math n1=12 d1=1 result='cos(2*pi*x1/3)' | "$GB"bandpass design=band flo=0.25 fhi=0.4444444444444444 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+refuses "bandpass design=band refuses one corner" "bandpass: design=band needs both corners, flo= and fhi=" \
+    "$WORK/a.rsf" bandpass design=band fhi=0.3
+refuses "bandpass design=band refuses two orders" "bandpass: design=band has one order: give nlo= and nhi= the same, or one of them" \
+    "$WORK/a.rsf" bandpass design=band flo=0.1 fhi=0.3 nlo=2 nhi=3
+refuses "bandpass refuses passes=0" "bandpass: passes= counts the times the response is applied; at least 1" \
+    "$WORK/a.rsf" bandpass fhi=0.3 passes=0
 
 # ---- filter --------------------------------------------------------
 # the cosine at f = 0.25: a ramp response through one there leaves

@@ -932,10 +932,14 @@ class RsfWriter:
                            f'most {MAX_DIM} (n1..n{MAX_DIM}), and a reader '
                            f'ignores the rest')
 
+        ## an axis of zero samples is a file of no samples, as the C
+        ## writer writes one and both readers read it (rsf-v1.md, issue
+        ## #159): a table of no rows, which a tool writes for a run that
+        ## found nothing when asked to
         for i, a in enumerate(self.axes, start=1):
-            if a.n <= 0:
-                raise RsfError(f'axis {i} has n={a.n}; every axis needs '
-                               f'at least one sample')
+            if a.n < 0:
+                raise RsfError(f'axis {i} has n={a.n}; an axis holds '
+                               f'zero samples or more')
         ## an axis key in keys= is not written beside the one of axes=,
         ## and the caller is told of each whose value was not the one
         ## written (issue #441); a plain warning, as the reader gives
@@ -1051,8 +1055,9 @@ class RsfWriter:
                 off = f.tell()
             with builtins.open(self.path, 'r+b') as f:
                 f.truncate(off + nbytes)
-            self._array = np.memmap(self.path, dtype=self.dtype, mode='r+',
-                                    offset=off, shape=self.shape)
+            self._array = (np.memmap(self.path, dtype=self.dtype, mode='r+',
+                                     offset=off, shape=self.shape) if nbytes
+                           else np.zeros(self.shape, dtype=self.dtype))
         else:
             self._array = self._map_binary(nbytes)
 
@@ -1119,6 +1124,8 @@ class RsfWriter:
                            f"{exc.strerror}") from None
         with os.fdopen(fd, 'r+b') as f:
             f.truncate(nbytes)
+            if not nbytes:
+                return np.zeros(self.shape, dtype=self.dtype)
             arr = np.memmap(f, dtype=self.dtype, mode='r+',
                             shape=self.shape)
         ## a map made on a descriptor carries no name; the one made on
@@ -1225,7 +1232,7 @@ class RsfWriter:
                 except OSError as exc:
                     raise RsfError(f"cannot write '{self.path}': "
                                    f"{exc.strerror}") from None
-            elif not self.held:
+            elif not self.held and isinstance(arr, np.memmap):
                 arr.flush()
 
     def _release(self):

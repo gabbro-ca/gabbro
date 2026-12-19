@@ -134,6 +134,22 @@ Newest entries appear at the top of each section.
 - `82e2db3b` (2026-12-18) Merge main into a-mutter-times: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `6072b1ee` (2026-12-18) mutter: the refusal example of tmute= beside a line expects its whole stderr line
 - `740ae991` (2026-12-18) mutter: tmute= mutes each trace at its own time from a file, and taper=cosine shapes the taper
+- `63be992b` (2026-12-19) Merge a-bandpass-band: bandpass: design=band, the analog Butterworth band-pass, and passes=, the response applied that many times (#546)
+- `e70a8f86` (2026-12-19) Merge main into a-bandpass-band: main at 1c73144d (#568, #556, #571); HISTORY keeps both sides, the branch's entries first
+- `9122db7d` (2026-12-18) Merge main into a-bandpass-band: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first; tutorial 5 lists the bandpass stage at main's version with the branch's design and passes, and keeps the later Updated line
+- `225dfe13` (2026-12-18) bandpass: design=band, the analog Butterworth band-pass, and passes=, the response applied that many times
+- `5b1dba0f` (2026-12-19) Merge empty-pick-tables: pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended) (#571)
+- `58b41b7f` (2026-12-19) Merge main into empty-pick-tables: main at 36daa04b (#556, #568); HISTORY keeps both sides, the branch's entries first
+- `cb1d6a03` (2026-12-19) pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended)
+- `313a9c11` (2026-12-19) Merge das-node-picks-review: examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#556)
+- `77baefc9` (2026-12-19) Merge delaytime: delaytime: a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares (part of #520) (#568)
+- `ead32e47` (2026-12-18) examples: das_node_picks, check.py runs the flow on records of one's own
+- `39b68058` (2026-12-18) examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#538 review)
+- `286fee8b` (2026-12-18) Merge main into delaytime: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `ac5fc83c` (2026-12-18) delaytime: a double table of picks gives double outputs, so the delays keep the solve's last bit (a float32 delay of 0.01 s rounds by 1e-9)
+- `8528b9dd` (2026-12-18) delaytime: each grid is np.arange's nodes from the multiple of its step at or below x0= while below x1= plus a step, as the program it ports builds them
+- `ab44958e` (2026-12-18) delaytime: the shim's comment names the module without the project's name
+- `f2fdf218` (2026-12-18) delaytime: a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares (part of #520)
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
