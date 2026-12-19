@@ -1861,7 +1861,7 @@
 
 
 <h1 id="p-and-s-picks-with-an-snr-class-on-a-downhole-fibre-and-3c-nodes">P and S picks with an SNR class, on a downhole fibre and 3C nodes<a class="headerlink" href="#p-and-s-picks-with-an-snr-class-on-a-downhole-fibre-and-3c-nodes" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-18 11:47 MST</p>
+<p>Updated 2026-12-18 22:59 MST</p>
 <p>We pick P and S on a DAS record and a 3C node array, and give every
 pick the SNR around it and a class, good, nominal or bad. The class
 says how far a pick can be trusted. Catalogued events (a mine
@@ -1923,7 +1923,11 @@ from <code>before=</code> ahead of it to <code>after=</code> past it (0.03 s for
 for S). The P is picked on the fibre and the node Z, the S on the
 fibre and the node horizontals. A trace whose predicted S less P is
 under 0.05 s, the S search's reach, gets no S window, so that window
-never holds the P: the shot's near channels.</p>
+never holds the P: the shot's near channels. A record and phase where
+no event has a window on four traces or more, the fewest <code>gbpickphase</code>
+keeps an event with, is not picked, and <code>gb plan</code> and <code>gb run</code> say so
+in a line: a catalogue of a surface shot alone gives no S on a short
+fibre.</p>
 <p><strong>4. The SNR and the class.</strong> For each pick, the rms of the band over
 the 30 ms from the pick over the rms of the 50 ms ending 5 ms before
 it. Good at 5 or more, bad below 2, nominal between. For an S pick
@@ -1946,7 +1950,7 @@ fibre with its picks.</p>
 <tbody>
 <tr>
 <td><code>das.rsf</code></td>
-<td>the fibre, time in s on axis 1, a channel per trace, <code>epoch1</code> the UTC of the first sample</td>
+<td>the fibre, time in s on axis 1, a channel per trace, <code>epoch1</code> the UTC of axis 1's zero (the first sample is at <code>epoch1</code> plus <code>o1</code>)</td>
 <td>yes</td>
 </tr>
 <tr>
@@ -1974,12 +1978,15 @@ fibre with its picks.</p>
 <p>Positions are metres with z down, or longitude and latitude, made
 metres east and north of the first DAS channel. A DAS patch read with
 another package becomes <code>das.rsf</code> through <code>gabbro.create</code>, the samples
-transposed so that time runs along axis 1 and the patch's start
-written as <code>epoch1</code>. Node records in miniSEED go through
-<code>gbconvert from=mseed channel=*Z</code> (and the two horizontals), which
-puts nodes on one record only when they share a start, a sample
-interval and a length, and names any that does not. <code>check.py</code> has
-no truth to hold real picks to, and says so.</p>
+transposed so that time runs along axis 1, <code>o1=0</code> and the patch's
+start written as <code>epoch1</code>. The records are hashed once, on the first
+run; the csv tables on every <code>gb plan</code> and <code>gb run</code>, so an edit of the
+catalogue or the receivers reruns what reads them. A record replaced
+under the same name needs <code>gb run --verify=hash</code>. Node records in
+miniSEED go through <code>gbconvert from=mseed channel=*Z</code> (and the two
+horizontals), which puts nodes on one record only when they share a
+start, a sample interval and a length, and names any that does not.
+<code>check.py</code> has no truth to hold real picks to, and says so.</p>
 <p>The tools' lines from <code>gb run</code>:</p>
 <div class="language-text highlight"><pre><span></span><code>das_events: stalta: 56 traces, 247 triggers, 4 events of 15 stations or more within win=0.3 (174 triggers in them), 0.0 s
 das_events: stalta: coin=15 of coin=15 and sigmas=5: 247 trigger starts give 3.37 within win=0.3 by chance
@@ -2080,6 +2087,10 @@ detection: 4 events, starting at 4.006, 8.161, 13.470, 18.570 s
 detection, ev_g: 55 first arrivals, median +0.5 samples from its P
 detection, ev_n: 56 first arrivals, median +0.8 samples from its S
 detection, ev_b: 38 first arrivals, median -1.5 samples from its S
+own records, shot1 alone on a fibre at 10 m: exit 0, picked [('das', 'P')], S not picked
+own records, events before, after and at the start: exit 0, drawn shot1, ev_g, ev_early, ev_early from -0.01025 s
+own records, the catalogue edited: detected, das_pwin, das_p, das_swin, das_s, picks, events, draw would run
+own records, o1=1 and epoch1 1 s earlier: exit 0, 370 of 370 picks at the same utc, 370 on the synthetic
 ok
 </code></pre></div>
 <ul>
@@ -2100,13 +2111,26 @@ ok
   catalogue route, and a detected event's first arrival is held to
   its predicted P or to its moveout across the fibre before it is
   called a P.</li>
+<li><strong>The flow runs on records of one's own.</strong> From the synthetic's
+  fibre and tables, <code>check.py</code> makes four directories for
+  <code>DAS_NODE_DATA</code> and runs the flow in each, about 4 s in all. A shot
+  alone on a fibre at 10 m, where no S window reaches four traces, is
+  picked for its P, with a line saying the S is not. Events before,
+  after and at the start of the record run through, and the figure
+  draws the three on the record, the one at the start from its first
+  sample, 0.01 s before its origin. An edit of an origin time in the
+  catalogue reruns its windows, picks, tables and figure. A record
+  with <code>o1=1</code> and <code>epoch1</code> a second earlier puts every pick at the
+  same UTC.</li>
 </ul>
 <h2 id="the-figure">The figure<a class="headerlink" href="#the-figure" title="Permanent link">&para;</a></h2>
 <p><code>events.png</code>: each source on the fibre from 0.05 s before its origin
 to 0.75 s after it, the band in grey, the P picks in blue and the S
-picks in red, each panel titled with its classes. The good and
-nominal picks lie on the arrivals; the bad ones scatter. The figure
-is written by the flow and is not kept in the repository.</p>
+picks in red, each panel titled with its classes. A window is cut to
+the record, and an event with none of its window on the record is
+left out. The good and nominal picks lie on the arrivals; the bad
+ones scatter. The figure is written by the flow and is not kept in
+the repository.</p>
 
 
 
@@ -2120,7 +2144,7 @@ is written by the flow and is not kept in the repository.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>532af4d86117</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>36daa04b59e3</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
