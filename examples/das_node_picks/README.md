@@ -1,6 +1,6 @@
 # P and S picks with an SNR class, on a downhole fibre and 3C nodes
 
-Updated 2026-12-18 11:47 MST
+Updated 2026-12-18 22:59 MST
 
 We pick P and S on a DAS record and a 3C node array, and give every
 pick the SNR around it and a class, good, nominal or bad. The class
@@ -74,7 +74,11 @@ from `before=` ahead of it to `after=` past it (0.03 s for P, 0.05 s
 for S). The P is picked on the fibre and the node Z, the S on the
 fibre and the node horizontals. A trace whose predicted S less P is
 under 0.05 s, the S search's reach, gets no S window, so that window
-never holds the P: the shot's near channels.
+never holds the P: the shot's near channels. A record and phase where
+no event has a window on four traces or more, the fewest `gbpickphase`
+keeps an event with, is not picked, and `gb plan` and `gb run` say so
+in a line: a catalogue of a surface shot alone gives no S on a short
+fibre.
 
 **4. The SNR and the class.** For each pick, the rms of the band over
 the 30 ms from the pick over the rms of the 50 ms ending 5 ms before
@@ -92,7 +96,7 @@ Set `DAS_NODE_DATA` to a directory holding these, and run `gb run`:
 
 | file | what | needed |
 | --- | --- | --- |
-| `das.rsf` | the fibre, time in s on axis 1, a channel per trace, `epoch1` the UTC of the first sample | yes |
+| `das.rsf` | the fibre, time in s on axis 1, a channel per trace, `epoch1` the UTC of axis 1's zero (the first sample is at `epoch1` plus `o1`) | yes |
 | `catalog.csv` | `id, kind, origin_utc` and `x, y, z` or `lon, lat, depth`, and `mag` | yes |
 | `das_receivers.csv` | `trace` and `x, y, z` or `lon, lat, depth` (or `elev`), in trace order | yes |
 | `geo_z.rsf`, `geo_n.rsf`, `geo_e.rsf` | the nodes over the same window, a node per trace, `epoch1` | all four node files, or none |
@@ -101,12 +105,15 @@ Set `DAS_NODE_DATA` to a directory holding these, and run `gb run`:
 Positions are metres with z down, or longitude and latitude, made
 metres east and north of the first DAS channel. A DAS patch read with
 another package becomes `das.rsf` through `gabbro.create`, the samples
-transposed so that time runs along axis 1 and the patch's start
-written as `epoch1`. Node records in miniSEED go through
-`gbconvert from=mseed channel=*Z` (and the two horizontals), which
-puts nodes on one record only when they share a start, a sample
-interval and a length, and names any that does not. `check.py` has
-no truth to hold real picks to, and says so.
+transposed so that time runs along axis 1, `o1=0` and the patch's
+start written as `epoch1`. The records are hashed once, on the first
+run; the csv tables on every `gb plan` and `gb run`, so an edit of the
+catalogue or the receivers reruns what reads them. A record replaced
+under the same name needs `gb run --verify=hash`. Node records in
+miniSEED go through `gbconvert from=mseed channel=*Z` (and the two
+horizontals), which puts nodes on one record only when they share a
+start, a sample interval and a length, and names any that does not.
+`check.py` has no truth to hold real picks to, and says so.
 
 The tools' lines from `gb run`:
 
@@ -219,6 +226,10 @@ detection: 4 events, starting at 4.006, 8.161, 13.470, 18.570 s
 detection, ev_g: 55 first arrivals, median +0.5 samples from its P
 detection, ev_n: 56 first arrivals, median +0.8 samples from its S
 detection, ev_b: 38 first arrivals, median -1.5 samples from its S
+own records, shot1 alone on a fibre at 10 m: exit 0, picked [('das', 'P')], S not picked
+own records, events before, after and at the start: exit 0, drawn shot1, ev_g, ev_early, ev_early from -0.01025 s
+own records, the catalogue edited: detected, das_pwin, das_p, das_swin, das_s, picks, events, draw would run
+own records, o1=1 and epoch1 1 s earlier: exit 0, 370 of 370 picks at the same utc, 370 on the synthetic
 ok
 ```
 
@@ -239,11 +250,24 @@ ok
   catalogue route, and a detected event's first arrival is held to
   its predicted P or to its moveout across the fibre before it is
   called a P.
+- **The flow runs on records of one's own.** From the synthetic's
+  fibre and tables, `check.py` makes four directories for
+  `DAS_NODE_DATA` and runs the flow in each, about 4 s in all. A shot
+  alone on a fibre at 10 m, where no S window reaches four traces, is
+  picked for its P, with a line saying the S is not. Events before,
+  after and at the start of the record run through, and the figure
+  draws the three on the record, the one at the start from its first
+  sample, 0.01 s before its origin. An edit of an origin time in the
+  catalogue reruns its windows, picks, tables and figure. A record
+  with `o1=1` and `epoch1` a second earlier puts every pick at the
+  same UTC.
 
 ## The figure
 
 `events.png`: each source on the fibre from 0.05 s before its origin
 to 0.75 s after it, the band in grey, the P picks in blue and the S
-picks in red, each panel titled with its classes. The good and
-nominal picks lie on the arrivals; the bad ones scatter. The figure
-is written by the flow and is not kept in the repository.
+picks in red, each panel titled with its classes. A window is cut to
+the record, and an event with none of its window on the record is
+left out. The good and nominal picks lie on the arrivals; the bad
+ones scatter. The figure is written by the flow and is not kept in
+the repository.

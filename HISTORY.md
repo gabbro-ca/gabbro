@@ -132,6 +132,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `77baefc9` (2026-12-19) Merge delaytime: delaytime: a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares (part of #520) (#568)
+- `ead32e47` (2026-12-18) examples: das_node_picks, check.py runs the flow on records of one's own
+- `39b68058` (2026-12-18) examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#538 review)
 - `286fee8b` (2026-12-18) Merge main into delaytime: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `ac5fc83c` (2026-12-18) delaytime: a double table of picks gives double outputs, so the delays keep the solve's last bit (a float32 delay of 0.01 s rounds by 1e-9)
 - `8528b9dd` (2026-12-18) delaytime: each grid is np.arange's nodes from the multiple of its step at or below x0= while below x1= plus a step, as the program it ports builds them
