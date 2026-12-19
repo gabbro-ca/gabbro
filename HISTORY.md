@@ -131,6 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `87e91fa8` (2026-12-19) Merge main into a-mutter-times: main at d29e6cf0 (#568, #556, #571, #546); HISTORY keeps both sides, the branch's entries first
+- `82e2db3b` (2026-12-18) Merge main into a-mutter-times: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `6072b1ee` (2026-12-18) mutter: the refusal example of tmute= beside a line expects its whole stderr line
+- `740ae991` (2026-12-18) mutter: tmute= mutes each trace at its own time from a file, and taper=cosine shapes the taper
 - `63be992b` (2026-12-19) Merge a-bandpass-band: bandpass: design=band, the analog Butterworth band-pass, and passes=, the response applied that many times (#546)
 - `e70a8f86` (2026-12-19) Merge main into a-bandpass-band: main at 1c73144d (#568, #556, #571); HISTORY keeps both sides, the branch's entries first
 - `9122db7d` (2026-12-18) Merge main into a-bandpass-band: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first; tutorial 5 lists the bandpass stage at main's version with the branch's design and passes, and keeps the later Updated line

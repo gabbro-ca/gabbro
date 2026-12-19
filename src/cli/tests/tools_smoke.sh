@@ -2534,6 +2534,20 @@ refuses "mutter refuses t0=nan" "mutter: t0=nan is not finite" \
     "$WORK/a.rsf" mutter t0=nan
 refuses "mutter refuses v0=inf" "mutter: v0=inf is not finite" \
     "$WORK/a.rsf" mutter v0=inf
+# tmute= in place of the line: trace 1 muted before t = 1, trace 2
+# before t = 2, each time a sample of a file of one time per trace.
+"$GB"spike n1=4 n2=2 d1=1 o1=0 | "$GB"math result=1+x2 | "$GB"window n1=1 \
+    > "$WORK/mtt.rsf"
+check "mutter tmute= mutes each trace at its own time" \
+    "   0:             0            1            1            1            0" \
+    "$("$GB"spike n1=4 n2=2 d1=1 o1=0 | "$GB"mutter tmute="$WORK/mtt.rsf" | "$GB"disfil | sed -n 1p)"
+# taper=cosine over tlen=2 past t = 1: u = 0 0 0.5 1 1, so 0 0 0.5 1 1.
+check "mutter taper=cosine is 0.5 (1 - cos(pi u)) past the line" \
+    "   0:             0            0          0.5            1            1" \
+    "$("$GB"spike n1=5 d1=1 o1=0 n2=1 | "$GB"mutter t0=1 tlen=2 taper=cosine | "$GB"disfil)"
+refuses "mutter refuses tmute= beside a mute line" \
+    "mutter: a mute time file and a mute line do not mix" \
+    "$WORK/a.rsf" mutter tmute="$WORK/mtt.rsf" t0=1
 
 # ---- resamp --------------------------------------------------------
 # the ramp 0 1 2 at half the interval: linear interpolation fills

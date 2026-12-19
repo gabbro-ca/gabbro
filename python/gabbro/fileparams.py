@@ -157,7 +157,8 @@ FILE_PARAMS = {
         'srcs': 'in',
     },
     'mutter': {
-        'x': 'in',
+        'x':     'in',
+        'tmute': 'in',
     },
     'nmo': {
         'vel': 'in',

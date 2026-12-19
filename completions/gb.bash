@@ -65,7 +65,7 @@ _gb_params() {
     mask) echo "min= max=" ;;
     math) echo "result= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
     membrane) echo "recs= srcs= ppw= hmax= margin= xc= yc= half= pmlwl= pmlmin= rpml= leaf= chunk= nproc=" ;;
-    mutter) echo "t0= slope= v0= x0= tlen= inner= x=" ;;
+    mutter) echo "t0= slope= v0= x0= tlen= inner= x= tmute= taper=" ;;
     nmo) echo "v= vel= str= x=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
     noisecorr) echo "srcs= seed= pow1= pow2= f1= f2= nstack= seedph= ntaper= maxlag= dt= chunk=" ;;
@@ -141,6 +141,7 @@ _gb_choices() {
     jointvs:ladder) echo "ladder=alt ladder=grid" ;;
     jointvs:flat) echo "flat=keep flat=corner" ;;
     jointvs:halffloor) echo "halffloor=none halffloor=above halffloor=max" ;;
+    mutter:taper) echo "taper=linear taper=cosine" ;;
     noise:type) echo "type=normal type=uniform" ;;
     pickdisp:kernel) echo "kernel=j0 kernel=dj1" ;;
     pickdisp:tier) echo "tier=auto tier=1 tier=2" ;;
