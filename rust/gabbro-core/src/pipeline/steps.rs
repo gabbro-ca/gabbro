@@ -19,6 +19,7 @@ use crate::kernels::clip::Clip;
 use crate::kernels::dix::{self, Dix};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
+use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
@@ -602,6 +603,45 @@ impl WholeRun for AgcRun {
             Block::F32(v) => Block::F32(self.0.whole(&v)?),
             Block::F64(v) => Block::F64(self.0.whole(&v)?),
             _ => bail!("agc was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- stretch ------------------------------------------------------------------
+
+struct StretchSpec(StretchArgs);
+
+/// `gb stretch`: axis 1 resampled onto s = t^power or log t, or back.
+pub fn stretch(args: StretchArgs) -> Result<Step> {
+    args.validate()?;
+    Ok(Box::new(StretchSpec(args)))
+}
+
+impl StepSpec for StretchSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("stretch", dtype)?;
+        let (meta, plan) = self.0.plan(m)?;
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(StretchRun(plan))) })
+    }
+}
+
+struct StretchRun(Stretch);
+
+impl TraceRun for StretchRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let (nin, nout) = (self.0.nin(), self.0.nout());
+        Ok(match b {
+            Block::F32(v) => {
+                let mut out = vec![0.0f32; v.len() / nin * nout];
+                self.0.apply(&v, &mut out);
+                Block::F32(out)
+            }
+            Block::F64(v) => {
+                let mut out = vec![0.0f64; v.len() / nin * nout];
+                self.0.apply(&v, &mut out);
+                Block::F64(out)
+            }
+            _ => bail!("stretch was handed samples of the wrong type"),
         })
     }
 }
