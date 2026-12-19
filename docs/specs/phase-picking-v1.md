@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-18 17:44 MST
+Updated 2026-12-19 08:33 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -246,7 +246,8 @@ times and the papers' parameters are seconds; a record without `unit1`
 is read as seconds.
 
 **`stalta`**: `sta=` (0.5), `lta=` (10), `on=` (4), `off=` (1.5),
-`coin=` (4), `win=` (2), `sigmas=` (off), `trigout=`, `ratioout=`.
+`coin=` (4), `win=` (2), `sigmas=` (off), `none=` (`refuse`),
+`trigout=`, `ratioout=`.
 Output: the events,
 double, n1 = 3 (the start of the window, its end, the stations in
 it), n2 = events, the header key `stalta_columns=start,end,stations`.
@@ -267,10 +268,14 @@ its length in samples (no trigger could begin); a sample that is nan
 or inf, named with its trace and time; and a record with no event,
 saying how many stations began a trigger within `win=` at most (or
 that no trace reached `on=`). `ratioout=` is written in full before
-that last refusal.
+that last refusal. With `none=empty` a record with no event, and a
+`sigmas=` that raises `coin=` above the traces, is no error: the same
+line ends by saying so, the events and `trigout=` are written with no
+rows (n2 = 0), and the run exits 0 (D4).
 
 **`pickphase`**: `trig=` (must be given), `method=` (`aic`, the only
-one), `before=` (1), `after=` (0.5), `unc=` (0.05 s), `eventsout=`.
+one), `before=` (1), `after=` (0.5), `unc=` (0.05 s), `none=`
+(`refuse`), `eventsout=`.
 Output: the picks, n1 = 5 (event, station, phase 0, the time in
 seconds after the event's start, `unc=`), n2 = picks, by event, float
 for a float record and double for a double one,
@@ -286,7 +291,10 @@ of 0 or more, or a station that is not a trace of the record, the row
 named; a `before=` or `after=` that spans fewer than
 three samples; a `unc=` that is not positive and finite; a sample
 that is nan or inf inside a window it searches; and a run that writes
-no event.
+no event. With `none=empty` a run that writes no event is no error:
+the same line ends by saying so, the picks and `eventsout=` are
+written with no rows (n2 = 0), and the run exits 0 (D4). A `trig=` of
+no rows, as `stalta none=empty` writes it, is a run with no event.
 
 **Absolute times.** A record that binds `epoch1`, the UTC time of the
 zero of axis 1 (`rsf-v1.md`, `epoch<i>`; `gbconvert from=mseed` writes
@@ -457,6 +465,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | T10 | six stations, an event at 30 s whose coda ($\tau_d$ = 6 s) keeps every trigger on past 34 s under `lta=20`, and a second event at 34 s: two events of six, each trigger of the second 0 to 0.2 s after its onset, and pickphase's picks of it within 4 samples; the first event's start, stations, triggers and picks those of the record without the second, its window ending on the sample before the second's start; the coda alone, one trigger a station | exact; 0.2 s; 4 samples |
 | T11 | one trace and one trigger: the summary line reads "1 trace" and "1 trigger", and so does its count of the triggers in the events; two traces read "2 traces" | exact |
 | T12 | forty stations of unit noise with bursts of their own at random times, about ten trigger starts a second in all, and one event on every station at 60 s (`sta=0.2 lta=5 win=1`): at `coin=6` the chance coincidences are events and no table carries `stalta_coin=`; with `sigmas=5`, `stalta_coin=` on both tables is $\lceil m + 5\sqrt{m}\rceil$ of the run's own trigger count, the line says it, and the event at 60 s is the only one; a larger `coin=` is kept; `sigmas=` of 0, $-1$, nan, inf, and one that raises `coin=` past the traces, refused | exact; one line each |
+| T13 | each way to no event (no trace reaches `on=`, three stations of `coin=4`, a `sigmas=` that raises `coin=` past the traces) with `none=empty`: exit 0, the line of the refusal ending in what is written, the events and `trigout=` double with no rows; without it, refused in that line and no table | exact |
 | A1 | each pick is the least of the AIC of its window with each variance taken directly in numpy | $10^{-9}$ of the least value |
 | A2 | eight stations, SNR 20, 8 and 5: picks against the onsets | within 2, 4 and 10 samples; 8, 8 and 6 picked at least |
 | A3 | an event of three triggers is left out, the others numbered from 0, `eventsout=` names them | exact |
@@ -466,6 +475,7 @@ before it. The signal to noise ratio is $A$ over the noise's deviation.
 | A7 | the record and `trig=` against each other: axis 1 not in seconds refused by both tools, the unit named; `stalta` carries the record's `mseed_ids` into both tables as `record_mseed_ids`; `pickphase` takes a `trig=` of the record itself and says nothing more, refuses one whose `record_epoch1` is another instant than the record's `epoch1` or whose station order differs, the values named, takes one instant written with other digits (`.120` and `.12`), and says on stderr when only one of the two carries a key | one line each |
 | A8 | the chain of sect. 1 (issue #500): a causal arrival as a geophone records it (a one-sided ground pulse through a 10 Hz geophone), eight traces at each strength of 10, 30, 100, 300 and 1000 times the noise, $d_1$ = 2 ms, on white noise and with noise below 1 Hz ten times the white added; `stalta` on `bandpass flo=20 fhi=100`, `pickphase before=0.3 after=0.15` on `bandpass flo=2`: each strength's median pick, and every pick from 30 on; the controls, the band's picks of the strongest and the weakest picks on the record as recorded under the low noise | within 2 samples, six of eight picked at least; 10 samples early or more; more than 2 samples away |
 | A9 | the picks and `eventsout=` carry the record's `mseed_ids` as `record_mseed_ids`, as they are, and a record without it gives neither the key; the chain `stalta`, `pickphase`, `firstmotion` on a record with `mseed_ids` prints each tool's summary alone, no "not checked" line; `firstmotion` refuses either of `pickphase`'s tables made on another station order, with its line | exact; one line each |
+| A10 | `stalta`'s `trig=` of no rows, and one event of three picks, with `none=empty`: exit 0, the line of the refusal ending in what is written, the picks float as the record and `eventsout=` double, with no rows; without it, refused in that line and nothing written; `firstmotion` and `hypoloc` refuse the tables of no rows | exact; one line each |
 | E1 | the chain end to end (below) | 60 m, 15 ms |
 
 Measured over 20 seeds of A2's records (8 stations, 160 onsets for
@@ -560,7 +570,13 @@ paper are the issue's validation, with steps 3 to 5.
 - **D4, no event is refused.** Ruled by the maintainer 2026-12-13, as
   built. A record with no event is refused, as `winselect` refuses
   keeping nothing, since an empty table cannot be written; `ratioout=`
-  is written first.
+  is written first. Amended by the maintainer's ruling of 2026-12-19:
+  both writers write a table of no rows (`rsf-v1.md`), and `none=empty`
+  on either tool writes its tables so for a run with no event and
+  exits 0, its line on stderr saying so, so that a flow over many
+  records goes on past a quiet one. The
+  refusal stays the default, so a chain to `hypoloc` is unchanged;
+  `hypoloc` and `firstmotion` refuse a table of no rows in one line.
 - **D5, the events written.** Ruled by the maintainer 2026-12-13, as
   built. `pickphase` writes only the events `hypoloc` locates (four
   picks at three stations), numbered again, with `eventsout=` to map

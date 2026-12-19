@@ -63,6 +63,10 @@ FILE_PARAMS = {
         'pairs':    'in',
         'pairsout': 'out',
     },
+    'delaytime': {
+        'resout':  'out',
+        'slowout': 'out',
+    },
     'detrend': {
         'trendout': 'out',
     },
@@ -157,7 +161,8 @@ FILE_PARAMS = {
         'srcs': 'in',
     },
     'mutter': {
-        'x': 'in',
+        'x':     'in',
+        'tmute': 'in',
     },
     'nmo': {
         'vel': 'in',
