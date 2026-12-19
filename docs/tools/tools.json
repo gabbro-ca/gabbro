@@ -957,6 +957,65 @@
    "page": "deco.md"
   },
   {
+   "name": "delaytime",
+   "binary": "gbdelaytime",
+   "summary": "A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares.",
+   "description": "The near-surface model of refraction statics (issue #520, step 2)\nfrom head-wave picks along a line. The input holds one pick per index\nof axis 2: n1 = 4, the source's and the receiver's positions along the\nline (metres), the true distance between them, and the time\n(seconds); or n1 = 3 with the distance taken as the difference of the\npositions. A pick with no time or no distance above zero is left out\nand counted on stderr.\n\nEvery pick is t = D(xs) + D(xr) + the integral of the refractor's\nslowness S from xs to xr, scaled by the true distance over the\ndistance along the line, the least-squares form of the plus-minus\nmethod (Hagedoorn, 1959; Palmer, 1986; Lawton, 1989). D, the delay\ntime, is linear between nodes ddel= metres apart and S between nodes\ndslo= metres apart, each held at its ends, each grid from the multiple\nof its step at or below x0= and on while below x1= plus a step\n(default the picks' least and greatest positions). The system adds lamd= times the\nsecond differences of D and lams= times those of S, and S damped\ntoward 1/v0= by 1e-3 lams=; it is solved by least squares niter=\ntimes, each pass reweighting the picks by Huber's weights of width\nhuber= seconds (1 within it, sqrt(huber / |r|) beyond), so a stray\npick does not pull the fit.\n\nThe output is the model on the delay grid, n1 = 3 (delay [s], the\nrefractor's velocity V2 = 1/S there [m/s], and with v1=, the velocity\nabove the refractor, its depth D V1 V2 / sqrt(V2^2 - V1^2) [m], else\n0; delaytime_columns), n2 = the nodes at their positions. resout=\nwrites every pick's residual, slowout= the slowness on its own grid.\nOne line on stderr gives the counts, the rms residual and the picks\ndown-weighted. A double table of picks gives double outputs, a float\none float. The delay is the time half of the static each station\ntakes; the statics follow from it and a datum. numpy only.\n",
+   "params": [
+    {
+     "name": "v0",
+     "type": "float"
+    },
+    {
+     "name": "v1",
+     "type": "float"
+    },
+    {
+     "name": "ddel",
+     "type": "float"
+    },
+    {
+     "name": "dslo",
+     "type": "float"
+    },
+    {
+     "name": "lamd",
+     "type": "float"
+    },
+    {
+     "name": "lams",
+     "type": "float"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "huber",
+     "type": "float"
+    },
+    {
+     "name": "x0",
+     "type": "float"
+    },
+    {
+     "name": "x1",
+     "type": "float"
+    },
+    {
+     "name": "resout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "slowout",
+     "type": "string",
+     "file": "out"
+    }
+   ],
+   "page": "delaytime.md"
+  },
+  {
    "name": "detrend",
    "binary": "gbdetrend",
    "summary": "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",
@@ -3430,7 +3489,7 @@
    "name": "pickphase",
    "binary": "gbpickphase",
    "summary": "P onsets by the AIC of each trace around its STA/LTA trigger, written as the picks hypoloc reads.",
-   "description": "The second step of the classic picker\n(docs/specs/phase-picking-v1.md): the P onset of each trigger of\nstalta's trigout= table, picked on the record the triggers were found\non. The spec's chain finds them on a band and picks the record\nhigh-passed a decade below its low corner (sect. 1, issue #500): on\nbandpass's zero-phase band an arrival is spread ahead of its onset\nand the AIC picks early, the more the stronger the arrival, and on\nthe record as recorded noise below the band can draw the AIC from a\nweak onset. The input is that record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, nothing beyond. Where\nboth say, trig= is held to the record: a record_epoch1 that names\nanother instant than the record's epoch1, or a record_mseed_ids\n(stalta copies the record's mseed_ids) in another order than the\nrecord's mseed_ids, is refused, the values named, since a trigger\ntable of another record or station order gives wrong picks; where\nonly one says, a line on stderr says it is not checked. For each trigger, method=aic takes the samples from before=\nahead of the time the trigger began to after= past it, clipped at\nthe ends of the trace, and splits them at every sample k into the k\nbefore it and the rest: the Akaike information criterion of the\nsplit (Maeda 1985; Sleeman and van Eck 1999) is k times the log of\nthe variance of the first part plus the count of the rest less one\ntimes the log of the variance of the rest, and the onset is the\nfirst sample of the rest at the split where the criterion is least,\neach part holding two samples or more. A least value on the first\nor the last split searched is no pick: the onset lies outside the\nwindow, or there is none; nor is a window of fewer than seven\nsamples or one with no variance. Each pick's uncertainty is unc=,\nthe same for every pick. An event is written when it has four picks\nat three stations or more, what hypoloc locates from; the events\nare numbered again from 0 in their order, and eventsout= says which\nevent of stalta's tables each one is. The output is the picks, n1 =\n5 (event, station, phase 0 for P, the time in seconds after the\nevent's start, unc=), n2 = picks, by event: float for a float\nrecord and double for a double one. An event's start is the time\nits first trigger began, column 1 of stalta's events, so the origin\nshift hypoloc solves for is the origin time less that start; a\ntime measured from a start keeps the small numbers float holds to\nthe sample. eventsout= writes, double, n1 = 3 (the event's index in\nstalta's tables, its start on axis 1 of the record, its picks),\nn2 = events written. A record that binds epoch1, the UTC time of the\nzero of its axis 1, gives the picks and eventsout= its value as\nrecord_epoch1, a key bound to no axis, and the picks' times stay\nrelative: a pick's absolute time is that instant plus its event's\nstart plus its time. Its mseed_ids, the channels of axis 2 in order,\ngo to both as record_mseed_ids, which firstmotion holds the record it\nlabels to. A trigger table that is not n1 = 4, holds a\nvalue that is nan or inf, an event or station that is not a whole\nnumber, or a station beyond the traces of the record is refused,\nand so is a run that writes no event. One trace is held at a time.\n",
+   "description": "The second step of the classic picker\n(docs/specs/phase-picking-v1.md): the P onset of each trigger of\nstalta's trigout= table, picked on the record the triggers were found\non. The spec's chain finds them on a band and picks the record\nhigh-passed a decade below its low corner (sect. 1, issue #500): on\nbandpass's zero-phase band an arrival is spread ahead of its onset\nand the AIC picks early, the more the stronger the arrival, and on\nthe record as recorded noise below the band can draw the AIC from a\nweak onset. The input is that record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, nothing beyond. Where\nboth say, trig= is held to the record: a record_epoch1 that names\nanother instant than the record's epoch1, or a record_mseed_ids\n(stalta copies the record's mseed_ids) in another order than the\nrecord's mseed_ids, is refused, the values named, since a trigger\ntable of another record or station order gives wrong picks; where\nonly one says, a line on stderr says it is not checked. For each trigger, method=aic takes the samples from before=\nahead of the time the trigger began to after= past it, clipped at\nthe ends of the trace, and splits them at every sample k into the k\nbefore it and the rest: the Akaike information criterion of the\nsplit (Maeda 1985; Sleeman and van Eck 1999) is k times the log of\nthe variance of the first part plus the count of the rest less one\ntimes the log of the variance of the rest, and the onset is the\nfirst sample of the rest at the split where the criterion is least,\neach part holding two samples or more. A least value on the first\nor the last split searched is no pick: the onset lies outside the\nwindow, or there is none; nor is a window of fewer than seven\nsamples or one with no variance. Each pick's uncertainty is unc=,\nthe same for every pick. An event is written when it has four picks\nat three stations or more, what hypoloc locates from; the events\nare numbered again from 0 in their order, and eventsout= says which\nevent of stalta's tables each one is. The output is the picks, n1 =\n5 (event, station, phase 0 for P, the time in seconds after the\nevent's start, unc=), n2 = picks, by event: float for a float\nrecord and double for a double one. An event's start is the time\nits first trigger began, column 1 of stalta's events, so the origin\nshift hypoloc solves for is the origin time less that start; a\ntime measured from a start keeps the small numbers float holds to\nthe sample. eventsout= writes, double, n1 = 3 (the event's index in\nstalta's tables, its start on axis 1 of the record, its picks),\nn2 = events written. A record that binds epoch1, the UTC time of the\nzero of its axis 1, gives the picks and eventsout= its value as\nrecord_epoch1, a key bound to no axis, and the picks' times stay\nrelative: a pick's absolute time is that instant plus its event's\nstart plus its time. Its mseed_ids, the channels of axis 2 in order,\ngo to both as record_mseed_ids, which firstmotion holds the record it\nlabels to. A trigger table that is not n1 = 4, holds a\nvalue that is nan or inf, an event or station that is not a whole\nnumber, or a station beyond the traces of the record is refused,\nand so is a run that writes no event, unless none=empty: then the\nline ends by saying so, the picks and eventsout= are written with no\nrows (n2 = 0), and the run exits 0, so that a flow over many records\ngoes on past a quiet one. A trigger table of no rows, as stalta\nnone=empty writes it, is a run with no event. One trace is held at a\ntime.\n",
    "params": [
     {
      "name": "trig",
@@ -3452,6 +3511,10 @@
     {
      "name": "unc",
      "type": "float"
+    },
+    {
+     "name": "none",
+     "type": "enum"
     },
     {
      "name": "eventsout",
@@ -4479,7 +4542,7 @@
    "name": "stalta",
    "binary": "gbstalta",
    "summary": "Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations.",
-   "description": "The first step of the classic picker\n(docs/specs/phase-picking-v1.md): it finds the events that\npickphase then picks. The input is a continuous record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, in the\norder of the stations of ttfield's stations= table, so that a\ntrace's index is the station index of the picks hypoloc reads; an\naxis beyond 2 with more than one index is refused. Run bandpass\nfirst: the trigger sees whatever band it is given. pickphase then\npicks the record high-passed below that band, not the band itself\n(docs/specs/phase-picking-v1.md sect. 1). On each trace\nthe characteristic function is the square of the samples, and the\nshort-term and long-term averages are recursive (Allen 1978;\nWithers et al. 1998): each sample moves the short one by its\ndifference from it over the sta= length in samples, and the long\none over the lta= length, both starting at the mean square of the\nfirst lta= of the trace. Their ratio turns a trigger on where it\nreaches on= and off where it falls below off=; no trigger begins\nwithin the first lta= of a trace, while the long average settles,\nand one still on at the end of the trace ends there. Once the ratio\nof a trigger has fallen below on=, a sample where the short average\nreaches on= times its own value sta= before ends the trigger and\nbegins a new one, so a later event inside a long trigger, in the coda\nof a large one, has a trigger of its own; a coda that decays never\nsplits. A gap, a run of\nsta= or more of samples that are exactly zero, as a gap filled with\nzeros is, starts both averages again at the first sample after it,\nas at the start of the trace: a trigger still on ends on the gap's\nlast sample, and no trigger begins within lta= after it. An event is\ndeclared where the triggers of coin= stations or more begin within\nwin= of the first of them, counted in whole samples (k samples after\nit are within when k d1 is win= or less): its window runs from that first trigger\nto where fewer than coin= of its stations remain triggered, the\ncoin=-th latest end of their triggers and not before the last of\nthem begins, and each station enters it with its first trigger in\nwin=. A trigger that outlasts the window is cut at its end, so one\nstation's long trigger, a noise burst or a coda, does not hide a\nlater event at the others. A trigger that begins within the win= of\nan event belongs to no other event, so an S wave that begins within\nit declares no second one; one that begins after it does, inside the\nwindow too, until an association step tells them apart, and the\nwindow before then ends on the sample before the later event begins.\nsigmas= raises coin= above what chance gives within win= (see\nsigmas= below); the tables then carry the coin= used as stalta_coin=.\nThe output is the events, double whatever the input, n1 = 3 (the\nstart of the window and its end, in the unit of axis 1 on that\naxis, and the stations in it), n2 = events: a record a day long at\na few hundred samples a second has times float cannot hold to the\nsample. trigout= writes the triggers of the events, the table\npickphase reads, double, n1 = 4 (event, station, the time the\ntrigger began and the time it ended or its window did, on axis 1),\nn2 = triggers, by event and then by time. A record that binds epoch1,\nthe UTC time of the zero of its axis 1 (gbconvert from=mseed writes\nit), gives both tables its value as record_epoch1, a key bound to no\naxis: a time of the tables is that instant plus the time. Its\nmseed_ids, the channels of axis 2 in order, go to both tables as\nrecord_mseed_ids, which pickphase holds the record it picks to. ratioout=\nwrites the ratio itself, the input's shape and type, and is written\nin full before a refusal, so it outlives a run that finds no event.\nA record with no event is refused, in one line that says how many stations began a\ntrigger within win= at most; so is a sample that is nan or inf,\nnamed with its trace and time. One trace is held at a time; the\ntriggers are held until the end.\n",
+   "description": "The first step of the classic picker\n(docs/specs/phase-picking-v1.md): it finds the events that\npickphase then picks. The input is a continuous record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, in the\norder of the stations of ttfield's stations= table, so that a\ntrace's index is the station index of the picks hypoloc reads; an\naxis beyond 2 with more than one index is refused. Run bandpass\nfirst: the trigger sees whatever band it is given. pickphase then\npicks the record high-passed below that band, not the band itself\n(docs/specs/phase-picking-v1.md sect. 1). On each trace\nthe characteristic function is the square of the samples, and the\nshort-term and long-term averages are recursive (Allen 1978;\nWithers et al. 1998): each sample moves the short one by its\ndifference from it over the sta= length in samples, and the long\none over the lta= length, both starting at the mean square of the\nfirst lta= of the trace. Their ratio turns a trigger on where it\nreaches on= and off where it falls below off=; no trigger begins\nwithin the first lta= of a trace, while the long average settles,\nand one still on at the end of the trace ends there. Once the ratio\nof a trigger has fallen below on=, a sample where the short average\nreaches on= times its own value sta= before ends the trigger and\nbegins a new one, so a later event inside a long trigger, in the coda\nof a large one, has a trigger of its own; a coda that decays never\nsplits. A gap, a run of\nsta= or more of samples that are exactly zero, as a gap filled with\nzeros is, starts both averages again at the first sample after it,\nas at the start of the trace: a trigger still on ends on the gap's\nlast sample, and no trigger begins within lta= after it. An event is\ndeclared where the triggers of coin= stations or more begin within\nwin= of the first of them, counted in whole samples (k samples after\nit are within when k d1 is win= or less): its window runs from that first trigger\nto where fewer than coin= of its stations remain triggered, the\ncoin=-th latest end of their triggers and not before the last of\nthem begins, and each station enters it with its first trigger in\nwin=. A trigger that outlasts the window is cut at its end, so one\nstation's long trigger, a noise burst or a coda, does not hide a\nlater event at the others. A trigger that begins within the win= of\nan event belongs to no other event, so an S wave that begins within\nit declares no second one; one that begins after it does, inside the\nwindow too, until an association step tells them apart, and the\nwindow before then ends on the sample before the later event begins.\nsigmas= raises coin= above what chance gives within win= (see\nsigmas= below); the tables then carry the coin= used as stalta_coin=.\nThe output is the events, double whatever the input, n1 = 3 (the\nstart of the window and its end, in the unit of axis 1 on that\naxis, and the stations in it), n2 = events: a record a day long at\na few hundred samples a second has times float cannot hold to the\nsample. trigout= writes the triggers of the events, the table\npickphase reads, double, n1 = 4 (event, station, the time the\ntrigger began and the time it ended or its window did, on axis 1),\nn2 = triggers, by event and then by time. A record that binds epoch1,\nthe UTC time of the zero of its axis 1 (gbconvert from=mseed writes\nit), gives both tables its value as record_epoch1, a key bound to no\naxis: a time of the tables is that instant plus the time. Its\nmseed_ids, the channels of axis 2 in order, go to both tables as\nrecord_mseed_ids, which pickphase holds the record it picks to. ratioout=\nwrites the ratio itself, the input's shape and type, and is written\nin full before a refusal, so it outlives a run that finds no event.\nA record with no event is refused unless none=empty, in one line that says how many stations began a\ntrigger within win= at most; so is a sample that is nan or inf,\nnamed with its trace and time. One trace is held at a time; the\ntriggers are held until the end.\n",
    "params": [
     {
      "name": "sta",
@@ -4508,6 +4571,10 @@
     {
      "name": "win",
      "type": "float"
+    },
+    {
+     "name": "none",
+     "type": "enum"
     },
     {
      "name": "trigout",

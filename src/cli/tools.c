@@ -1632,6 +1632,87 @@ static const char *const refs_deco[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall, chap. 6-7 (the Toeplitz recursion).",
 };
 
+static const gb_param params_delaytime[] = {
+    { "v0",      "float",  NULL,
+      "the refractor velocity the slowness is damped toward, m/s; "
+      "must be given", NULL, NULL },
+    { "v1",      "float",  NULL,
+      "the velocity above the refractor, m/s, for its depth; not "
+      "given: depth 0", NULL, NULL },
+    { "ddel",    "float",  "10",
+      "the delay grid's step, metres", NULL, NULL },
+    { "dslo",    "float",  "50",
+      "the slowness grid's step, metres", NULL, NULL },
+    { "lamd",    "float",  "3",
+      "the weight of the delays' second differences", NULL, NULL },
+    { "lams",    "float",  "300",
+      "the weight of the slowness's second differences, metres", NULL, NULL },
+    { "niter",   "int",    "6",
+      "the passes of the Huber reweighting", NULL, NULL },
+    { "huber",   "float",  "0.004",
+      "the width of Huber's weights, seconds", NULL, NULL },
+    { "x0",      "float",  "the least position",
+      "the grids' first position, metres", NULL, NULL },
+    { "x1",      "float",  "the greatest position",
+      "the grids' last position, metres", NULL, NULL },
+    { "resout",  "string", NULL,
+      "where to write every pick's residual, seconds", NULL, "out" },
+    { "slowout", "string", NULL,
+      "where to write the slowness on its own grid, s/m", NULL, "out" },
+};
+static const char desc_delaytime[] =
+    "The near-surface model of refraction statics (issue #520, step 2)\n"
+    "from head-wave picks along a line. The input holds one pick per index\n"
+    "of axis 2: n1 = 4, the source's and the receiver's positions along the\n"
+    "line (metres), the true distance between them, and the time\n"
+    "(seconds); or n1 = 3 with the distance taken as the difference of the\n"
+    "positions. A pick with no time or no distance above zero is left out\n"
+    "and counted on stderr.\n"
+    "\n"
+    "Every pick is t = D(xs) + D(xr) + the integral of the refractor's\n"
+    "slowness S from xs to xr, scaled by the true distance over the\n"
+    "distance along the line, the least-squares form of the plus-minus\n"
+    "method (Hagedoorn, 1959; Palmer, 1986; Lawton, 1989). D, the delay\n"
+    "time, is linear between nodes ddel= metres apart and S between nodes\n"
+    "dslo= metres apart, each held at its ends, each grid from the multiple\n"
+    "of its step at or below x0= and on while below x1= plus a step\n"
+    "(default the picks' least and greatest positions). The system adds lamd= times the\n"
+    "second differences of D and lams= times those of S, and S damped\n"
+    "toward 1/v0= by 1e-3 lams=; it is solved by least squares niter=\n"
+    "times, each pass reweighting the picks by Huber's weights of width\n"
+    "huber= seconds (1 within it, sqrt(huber / |r|) beyond), so a stray\n"
+    "pick does not pull the fit.\n"
+    "\n"
+    "The output is the model on the delay grid, n1 = 3 (delay [s], the\n"
+    "refractor's velocity V2 = 1/S there [m/s], and with v1=, the velocity\n"
+    "above the refractor, its depth D V1 V2 / sqrt(V2^2 - V1^2) [m], else\n"
+    "0; delaytime_columns), n2 = the nodes at their positions. resout=\n"
+    "writes every pick's residual, slowout= the slowness on its own grid.\n"
+    "One line on stderr gives the counts, the rms residual and the picks\n"
+    "down-weighted. A double table of picks gives double outputs, a float\n"
+    "one float. The delay is the time half of the static each station\n"
+    "takes; the statics follow from it and a datum. numpy only.\n";
+static const char *const usage_delaytime[] = {
+    "" GB_CLI_PREFIX "delaytime v0=... [v1=...] [ddel=10 dslo=50] [lamd=3 lams=300] [niter=6 huber=0.004] [x0=... x1=...] [resout=r.rsf] [slowout=s.rsf] picks.rsf model.rsf",
+    "" GB_CLI_PREFIX "delaytime v0=2000 v1=700 ddel=10 dslo=50 picks.rsf model.rsf",
+};
+static const gb_input inputs_delaytime[] = {
+    { "picks.rsf", "one", "float or double, n1 = 4 or 3",
+      "the head-wave picks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; named, never stdin" },
+};
+static const gb_example examples_delaytime[] = {
+    { "The refractor's velocity must be given, the slowness is damped toward it",
+      "" GB_CLI_PREFIX "spike n1=4 n2=5 > p.rsf\n" GB_CLI_PREFIX "delaytime p.rsf m.rsf",
+      "delaytime: v0= must be given", 1,
+      NULL, NULL },
+};
+static const char *const refs_delaytime[] = {
+    "Hagedoorn, J. G., 1959, The plus-minus method of interpreting seismic refraction sections: Geophysical Prospecting, 7, 158-182, doi:10.1111/j.1365-2478.1959.tb01460.x.",
+    "Palmer, D., 1986, Refraction Seismics: The Lateral Resolution of Structure and Seismic Velocity: Geophysical Press, ISBN 0-946631-07-9.",
+    "Lawton, D. C., 1989, Computation of refraction static corrections using first-break traveltime differences: Geophysics, 54, 1289-1296, doi:10.1190/1.1442588.",
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+};
+
 static const gb_param params_detrend[] = {
     { "type",     "enum",   "spline",
       "spline draws the natural cubic spline through smoothed "
@@ -5567,6 +5648,11 @@ static const gb_param params_pickphase[] = {
     { "unc",       "float",  "0.05",
       "the uncertainty written for every pick, s; positive and "
       "finite. hypoloc weighs a pick by one over it", NULL, NULL },
+    { "none",      "enum",   "refuse",
+      "a run with no event of four picks at three stations: refuse, "
+      "exit 1 and write nothing; empty, write the picks and "
+      "eventsout= with no rows (n2 = 0) and exit 0, the line on "
+      "stderr saying so", "refuse,empty", NULL },
     { "eventsout", "string", NULL,
       "where to write the events written: double, n1 = 3 (the "
       "event's index in stalta's tables, its start on axis 1, its "
@@ -5622,7 +5708,12 @@ static const char desc_pickphase[] =
     "labels to. A trigger table that is not n1 = 4, holds a\n"
     "value that is nan or inf, an event or station that is not a whole\n"
     "number, or a station beyond the traces of the record is refused,\n"
-    "and so is a run that writes no event. One trace is held at a time.\n";
+    "and so is a run that writes no event, unless none=empty: then the\n"
+    "line ends by saying so, the picks and eventsout= are written with no\n"
+    "rows (n2 = 0), and the run exits 0, so that a flow over many records\n"
+    "goes on past a quiet one. A trigger table of no rows, as stalta\n"
+    "none=empty writes it, is a run with no event. One trace is held at a\n"
+    "time.\n";
 static const char *const usage_pickphase[] = {
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf [method=aic] [before=1] [after=0.5] [unc=0.05] [eventsout=ev.rsf] in.rsf picks.rsf",
     "" GB_CLI_PREFIX "pickphase trig=trig.rsf before=0.5 after=0.3 eventsout=ev.rsf hp.rsf picks.rsf",
@@ -7212,6 +7303,11 @@ static const gb_param params_stalta[] = {
       "longest moveout of the first arrival across the array; a "
       "trigger that begins within it of an event's first trigger "
       "belongs to no other event", NULL, NULL },
+    { "none",     "enum",   "refuse",
+      "a record with no event: refuse, exit 1 and write no table "
+      "but ratioout=; empty, write the events and trigout= with no "
+      "rows (n2 = 0) and exit 0, the line on stderr saying so, so "
+      "that a flow over many records goes on past a quiet one", "refuse,empty", NULL },
     { "trigout",  "string", NULL,
       "where to write the triggers of the events, the table "
       "pickphase reads: double, n1 = 4 (event, station, begin, end "
@@ -7281,7 +7377,7 @@ static const char desc_stalta[] =
     "record_mseed_ids, which pickphase holds the record it picks to. ratioout=\n"
     "writes the ratio itself, the input's shape and type, and is written\n"
     "in full before a refusal, so it outlives a run that finds no event.\n"
-    "A record with no event is refused, in one line that says how many stations began a\n"
+    "A record with no event is refused unless none=empty, in one line that says how many stations began a\n"
     "trigger within win= at most; so is a sample that is nan or inf,\n"
     "named with its trace and time. One trace is held at a time; the\n"
     "triggers are held until the end.\n";
@@ -8638,6 +8734,12 @@ const gb_tool gb_tools[] = {
       inputs_deco, NP(inputs_deco),
       examples_deco, NP(examples_deco),
       refs_deco, NP(refs_deco), 0, gb_tool_deco, NULL },
+    { "delaytime",  "A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares.",
+      desc_delaytime, usage_delaytime, NP(usage_delaytime),
+      params_delaytime, NP(params_delaytime),
+      inputs_delaytime, NP(inputs_delaytime),
+      examples_delaytime, NP(examples_delaytime),
+      refs_delaytime, NP(refs_delaytime), 0, gb_tool_delaytime, NULL },
     { "detrend",    "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",
       desc_detrend, usage_detrend, NP(usage_detrend),
       params_detrend, NP(params_detrend),
