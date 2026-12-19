@@ -17,6 +17,7 @@ pub mod clip;
 pub mod cp;
 pub mod disfil;
 pub mod fft1;
+pub mod r#in;
 pub mod put;
 pub mod smooth;
 pub mod spike;
@@ -94,6 +95,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<cp::Args>(),
     tool::<disfil::Args>(),
     tool::<fft1::Args>(),
+    tool::<r#in::Args>(),
     tool::<put::Args>(),
     tool::<smooth::Args>(),
     tool::<spike::Args>(),

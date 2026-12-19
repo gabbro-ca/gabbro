@@ -11,6 +11,7 @@ pub mod bandpass;
 pub mod clip;
 pub mod disfil;
 pub mod fft1;
+pub mod r#in;
 pub mod put;
 pub mod smooth;
 pub mod spike;

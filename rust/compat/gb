@@ -19,16 +19,16 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true
 FLAGS = {
     ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',
     ('bandpass', 'pad'): '--pad', ('window', 'squeeze'): None,
-    ('attr', 'json'): '--json',
+    ('attr', 'json'): '--json', ('in', 'json'): '--json',
 }
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included
-REPORTS = {'disfil', 'attr'}
+REPORTS = {'disfil', 'attr', 'in'}
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
 ## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
@@ -124,6 +124,12 @@ def main():
     ## the registry's own description of a tool stays the C one's
     if argv and argv[0] in PORTED and '--describe' not in argv:
         tool = argv[0]
+        ## the rust in describes RSF files alone: a store's report is the
+        ## python side's (io.info), which the C in runs, so a call that
+        ## names a zarr store goes to C whole
+        if tool == 'in' and any(os.path.isfile(os.path.join(a, 'zarr.json'))
+                                for a in files_by_name(argv[1:], True)):
+            os.execv(C, [C] + argv)
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
         args = translate(tool, files_by_name(argv[1:], tool in REPORTS))
