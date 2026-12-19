@@ -17,6 +17,7 @@ pub mod cp;
 pub mod fft1;
 pub mod put;
 pub mod smooth;
+pub mod spike;
 pub mod transp;
 pub mod window;
 
@@ -90,6 +91,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<fft1::Args>(),
     tool::<put::Args>(),
     tool::<smooth::Args>(),
+    tool::<spike::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),
 ];

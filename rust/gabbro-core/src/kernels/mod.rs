@@ -11,4 +11,5 @@ pub mod clip;
 pub mod fft1;
 pub mod put;
 pub mod smooth;
+pub mod spike;
 pub mod transp;

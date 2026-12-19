@@ -20,6 +20,7 @@ smooth a b output=o runs, writes the bytes of the plain call, and says in one li
 smooth a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
 smooth -i x other last writes last as before, and other is not made
 smooth -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+spike out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
 
 # the type refusals are checked against C's wording, which names fewer
 # types than the port's tools take
