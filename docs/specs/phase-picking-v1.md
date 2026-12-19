@@ -1,6 +1,6 @@
 # The classic phase picker, detection and P picks: spec, v1
 
-Updated 2026-12-17 12:03 MST
+Updated 2026-12-18 17:44 MST
 
 Status: accepted 2026-12-13 about 22:15 MST, D1 to D7 ruled as built
 (sect. 7); proposed earlier that day, issue #403. The maintainer ruled
@@ -575,6 +575,24 @@ paper are the issue's validation, with steps 3 to 5.
   and 3).
 - **D7, the uncertainty.** Ruled by the maintainer 2026-12-13, as built.
   It is one value for every pick, `unc=`, until step 4.
+
+## 7a. First breaks of a gather: `fbpick`
+
+*Added 2026-12-18 17:44 MST, issues #520 (step 1) and #403, decided on the
+maintainer's rules.* An active gather's first arrival moves out with
+offset, so `pickphase`, which picks about one trigger per event, does
+not fit it. `fbpick` picks each trace in a window about a guide (the
+moveout $t_0 + |x| / v$ or a time per trace), by the AIC of step 2
+above with the split from 2 to $n - 3$ and the variances floored at
+$10^{-30}$, and then refines against a pilot of the neighbouring
+traces of the same side by cross-correlation; its manual
+(`docs/tools/fbpick.md`) states each rule, and the reference test holds
+it to a numpy statement of the same rules. It is a core tool: picking
+first breaks is not only active work (a virtual-source gather has
+them too), so it does not wait on where #520's near-surface and
+statics tools go. Rounding to a sample is to the nearest, half to
+even. A stack of gathers moved to a common moveout, which a weak
+arrival needs, is made before it.
 
 ## 8. Provenance
 

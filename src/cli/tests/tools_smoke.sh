@@ -3271,6 +3271,14 @@ refuses "dispersion refuses side= and offsets= together" \
     "dispersion: offsets= is given twice, as fold and as causal (side= is another name for it); say it once" \
     "$WORK/disp_two.rsf" dispersion vmin=1 vmax=2 nv=2 side=fold offsets=causal
 
+# ---- fbpick ---------------------------------------------------------
+check "fbpick picks a step between 0.100 and 0.102 s at 0.102 s" \
+    "   0:         0.102        0.102" \
+    "$("$GB"math n1=100 n2=2 d1=0.002 d2=10 o2=100 result='0.5+0.5*tanh((x1-0.101)/0.0001)' |
+       "$GB"fbpick v=1000 niter=0 pre=0.05 post=0.05 | "$GB"window n1=1 | "$GB"disfil)"
+check "fbpick refuses a call with no guide" "1" \
+    "$("$GB"spike n1=100 n2=2 | "$GB"fbpick > /dev/null 2>&1; echo $?)"
+
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \
     "   0:             2            2            2" \

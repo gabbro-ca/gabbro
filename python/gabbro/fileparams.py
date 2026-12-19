@@ -89,6 +89,10 @@ FILE_PARAMS = {
     'eventmask': {
         'maskout': 'out',
     },
+    'fbpick': {
+        'x':     'in',
+        'guide': 'in',
+    },
     'firstmotion': {
         'picks':  'in',
         'events': 'in',

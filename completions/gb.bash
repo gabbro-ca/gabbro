@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter firstmotion ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fbpick fft1 fft3 filter firstmotion ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -46,6 +46,7 @@ _gb_params() {
     elevslice) echo "th= zs= at=" ;;
     envelope) echo "hilbert=" ;;
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;
+    fbpick) echo "v= t0= x= guide= xmin= xmax= pre= post= niter= nmed= gmed= rpre= rpost= cpre= cpost= maxlag= ccmin= snrmin= snrwin= gap=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
     filter) echo "f= a= pad=" ;;
@@ -220,6 +221,7 @@ complete -o nospace -o filenames -F _gb_complete gbeikonal
 complete -o nospace -o filenames -F _gb_complete gbelevslice
 complete -o nospace -o filenames -F _gb_complete gbenvelope
 complete -o nospace -o filenames -F _gb_complete gbeventmask
+complete -o nospace -o filenames -F _gb_complete gbfbpick
 complete -o nospace -o filenames -F _gb_complete gbfft1
 complete -o nospace -o filenames -F _gb_complete gbfft3
 complete -o nospace -o filenames -F _gb_complete gbfilter

@@ -59,6 +59,7 @@ os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 atexit.register(tidy, GB_DATAPATH_DIR)
 
 import numpy as np
+from fractions import Fraction
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -16849,6 +16850,166 @@ def test_pickheatmap(build, work):
           rh is not None and np.allclose(rh, 900.0 - 100.0 * (tfrq - 0.4), atol=1e-2), p.stderr)
 
 
+## ---- fbpick: first breaks of a gather -----------------------------------
+
+def fb_aic(w):
+    '''the AIC onset of each row of w, the split from 2 to n - 3 (the page's rule)'''
+    n  = w.shape[1]
+    k  = np.arange(2, n - 2)
+    c1 = np.cumsum(w, axis=1)
+    c2 = np.cumsum(w ** 2, axis=1)
+    s1, s2 = c1[:, k - 1], c2[:, k - 1]
+    v1 = s2 / k - (s1 / k) ** 2
+    v2 = (c2[:, -1:] - s2) / (n - k) - ((c1[:, -1:] - s1) / (n - k)) ** 2
+    a  = k * np.log(np.maximum(v1, 1e-30)) + (n - k - 1) * np.log(np.maximum(v2, 1e-30))
+    return k[np.argmin(a, axis=1)]
+
+
+def fb_windows(tr, i0, nw):
+    '''rows of tr from i0 for nw samples, zero beyond the trace'''
+    idx = i0[:, None] + np.arange(nw)[None, :]
+    ok  = (idx >= 0) & (idx < tr.shape[1])
+    w   = np.zeros(idx.shape)
+    r   = np.repeat(np.arange(tr.shape[0])[:, None], nw, 1)
+    w[ok] = tr[r[ok], idx[ok]]
+    return w
+
+
+def fb_median(t, side, size):
+    '''the page's running median along each side, rank size // 2, ends held, gaps interpolated by trace'''
+    med = np.full(t.size, np.nan)
+    for sd in (-1, 1):
+        m = np.nonzero((side == sd) & np.isfinite(t))[0]
+        if m.size < 3:
+            continue
+        sz = min(size, m.size)
+        h  = sz // 2
+        q  = np.clip(np.arange(m.size)[:, None] - h + np.arange(sz)[None, :], 0, m.size - 1)
+        med[m] = np.sort(t[m][q], axis=1)[:, h]
+        ## np.interp's slope (x - x0) + y0, rounded once as a fused multiply-add, as the page does
+        for i in np.nonzero((side == sd) & ~np.isfinite(t))[0]:
+            lo, hi = m[m < i], m[m > i]
+            if not lo.size or not hi.size:
+                med[i] = med[hi[0]] if hi.size else med[lo[-1]]
+                continue
+            lo, hi = lo[-1], hi[0]
+            s = (med[hi] - med[lo]) / (hi - lo)
+            med[i] = float(Fraction(s) * Fraction(int(i - lo)) + Fraction(med[lo]))
+    return med
+
+
+def fb_rms(tr, i0, nw):
+    return np.sqrt(np.mean(fb_windows(tr, i0, nw) ** 2, 1))
+
+
+def fb_reference(tr, dt, x, v, t0, pre, post, niter, nmed=11, gmed=5, rpre=0.04, rpost=0.06, cpre=0.01, cpost=0.03,
+                 maxlag=0.01, ccmin=0.6, snrmin=2.0, snrwin=0.02, gap=0.02):
+    '''the page's picks in numpy, the time axis from 0: (time, cc, snr) per trace, zero where none is kept'''
+    n, nsnr = tr.shape[0], int(round(snrwin / dt))
+    tc   = t0 + np.abs(x) / v
+    side = np.sign(x)
+    nw   = int(round((pre + post) / dt))
+    i0   = np.round((tc - pre) / dt).astype(int)
+    ip   = i0 + fb_aic(fb_windows(tr, i0, nw))
+    s1   = fb_rms(tr, ip, nsnr) / (fb_rms(tr, i0 - nsnr, nsnr) + 1e-30)
+    t1   = ip * dt
+    out  = np.zeros((n, 3))
+    if niter == 0:
+        k = s1 >= snrmin
+        out[k, 0], out[k, 2] = t1[k], s1[k]
+        return out
+    t1[s1 < snrmin] = np.nan
+    gd = fb_median(t1, side, nmed)
+    gd = np.where(np.isfinite(gd), gd, tc)
+    nw, nl, half = int(round((rpre + rpost) / dt)), int(round(maxlag / dt)), nmed // 2
+    for _ in range(niter):
+        i0 = np.round((gd - rpre) / dt).astype(int)
+        w  = fb_windows(tr, i0, nw)
+        w /= np.sqrt(np.mean(w ** 2, axis=1, keepdims=True)) + 1e-30
+        pk, cc = np.full(n, np.nan), np.zeros(n)
+        for i in range(n):
+            nb  = [j for j in range(max(0, i - half), min(n, i + half + 1)) if side[j] == side[i]]
+            pil = w[nb].mean(0)
+            on  = fb_aic(pil[None, :])[0]
+            a0, a1 = max(on - int(cpre / dt), nl), min(on + int(cpost / dt), nw - nl)
+            if a1 - a0 < 8:
+                continue
+            p = pil[a0:a1]
+            best, lag = -2.0, 0
+            for l in range(-nl, nl + 1):
+                q = w[i, a0 + l:a1 + l]
+                c = np.dot(p, q) / (np.linalg.norm(p) * np.linalg.norm(q) + 1e-30)
+                if c > best:
+                    best, lag = c, l
+            pk[i], cc[i] = (i0[i] + on + lag) * dt, best
+        j    = np.round(np.nan_to_num(pk) / dt).astype(int)
+        snr  = fb_rms(tr, j, nsnr) / (fb_rms(tr, j - int(gap / dt) - nsnr, nsnr) + 1e-30)
+        good = np.isfinite(pk) & (cc >= ccmin) & (snr >= snrmin)
+        gd   = fb_median(np.where(good, pk, np.nan), side, gmed)
+        gd   = np.where(np.isfinite(gd), gd, tc)
+    out[good, 0], out[good, 1], out[good, 2] = pk[good], cc[good], snr[good]
+    return out
+
+
+def test_fbpick(build, work):
+    rng = np.random.default_rng(20261218)
+    ## F1, F2: a shot gather of 96 traces 10 m apart from -475 to 475 m, a first arrival at 2500 m/s from 0.02 s
+    ## with up to 2 ms of statics, a 30 Hz damped sine from each onset, noise at an rms of 0.1 of its peak
+    nt, dt = 500, 0.001
+    x  = -475.0 + 10.0 * np.arange(96)
+    tt = 0.02 + np.abs(x) / 2500.0 + rng.uniform(-0.002, 0.002, 96)
+    t  = dt * np.arange(nt)
+    s  = t[None, :] - tt[:, None]
+    g  = np.where(s >= 0, np.sin(2 * np.pi * 30 * s) * np.exp(-s / 0.03), 0.0) + 0.1 * rng.standard_normal((96, nt))
+    ax = [rsf.Axis(nt, dt, 0.0, 'Time', 's'), rsf.Axis(96, 10, -475, 'Offset', 'm')]
+    for double in (False, True):
+        src = work / f'fb_g{int(double)}.rsf'
+        (write_double if double else write_input)(src, g.astype('=f8' if double else '=f4'), ax)
+        gg  = g.astype('=f8' if double else '=f4').astype('=f8')
+        kind = 'double' if double else 'float'
+        for niter in (0, 2):
+            out  = work / f'fb_p{int(double)}{niter}.rsf'
+            pr   = run(build, 'fbpick', 'v=2500', 't0=0.02', 'pre=0.03', 'post=0.03', f'niter={niter}', src, out=out)
+            got  = read_output(out).astype('=f8').reshape(96, 3) if pr.returncode == 0 else None
+            want = fb_reference(gg, dt, x, 2500.0, 0.02, 0.03, 0.03, niter)
+            tol  = 1e-12 if double else 1e-6
+            check(f'fbpick F1 the picks, correlations and SNRs equal the page\'s rules in numpy ({kind}, niter={niter})',
+                  got is not None and np.array_equal(got[:, 0] > 0, want[:, 0] > 0)
+                  and np.allclose(got, want, rtol=tol, atol=tol), pr.stderr if got is None else
+                  f'{np.nonzero(np.abs(got - want).max(1) > tol)[0]}')
+            if got is not None:
+                kept = got[:, 0] > 0
+                near = np.mean(np.abs(got[:, 0] - tt) <= 0.002 + 1e-9)      # of all the traces
+                if niter == 0:
+                    first = near
+                else:
+                    check(f'fbpick F2 against the pilot ({kind}): 95 percent of the traces picked, 85 percent within 2 ms '
+                          'of the true onset, more than the first window\'s onsets alone', kept.mean() >= 0.95
+                          and near >= 0.85 and near > first, f'{kept.mean():.2f} picked, {near:.2f} within 2 ms, {first:.2f} before')
+    ## F3: x= and guide= in place of the axis and the moveout give the same picks; xmin= and xmax= leave traces out
+    write_input(work / 'fb_x.rsf', x.astype('=f4'), [rsf.Axis(96, 1, 0, None, None)])
+    write_input(work / 'fb_gd.rsf', (0.02 + np.abs(x) / 2500.0).astype('=f4'), [rsf.Axis(96, 1, 0, None, None)])
+    write_input(work / 'fb_g2.rsf', g.astype('=f4'), [rsf.Axis(nt, dt, 0.0, 'Time', 's'), rsf.Axis(96, 1, 0, 'Trace', None)])
+    a = run(build, 'fbpick', 'v=2500', 't0=0.02', 'pre=0.03', 'post=0.03', work / 'fb_g0.rsf', out=work / 'fb_a.rsf')
+    b = run(build, 'fbpick', f'x={work / "fb_x.rsf"}', f'guide={work / "fb_gd.rsf"}', 'pre=0.03', 'post=0.03',
+            work / 'fb_g2.rsf', out=work / 'fb_b.rsf')
+    check('fbpick F3 x= and guide= give the picks the axis and the moveout give',
+          a.returncode == 0 and b.returncode == 0
+          and np.array_equal(read_output(work / 'fb_a.rsf'), read_output(work / 'fb_b.rsf')), a.stderr + b.stderr)
+    c = run(build, 'fbpick', 'v=2500', 't0=0.02', 'pre=0.03', 'post=0.03', 'niter=0', 'xmin=100', 'xmax=300',
+            work / 'fb_g0.rsf', out=work / 'fb_c.rsf')
+    got = read_output(work / 'fb_c.rsf').reshape(96, 3) if c.returncode == 0 else None
+    check('fbpick F3 xmin=100 xmax=300: no pick outside those offsets',
+          got is not None and not np.any(got[(np.abs(x) < 100) | (np.abs(x) > 300), 0]), c.stderr)
+    ## F4: the refusals, each naming what was wrong, with nothing written
+    for what, args, word in [('no guide', [], 'v= (the first arrival\'s apparent velocity) must be given'),
+                             ('a negative window', ['v=2500', 'pre=-1'], 'are not negative'),
+                             ('nmed=0', ['v=2500', 'nmed=0'], 'nmed= and gmed= are counts of traces')]:
+        bad = work / 'fb_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'fbpick', *args, work / 'fb_g0.rsf', out=bad)
+        check(f'fbpick F4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
 ## ---- pickpanel method=ridge ------------------------------------------
 ## the continuity-tracked ridge of the Kilauea review (docs/specs/
 ## panel-ridge-v1.md). The reference is sect. 3 of the spec in numpy:
@@ -21168,6 +21329,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
+        test_fbpick(build, work)
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)
         test_pickpanel_nfac(build, work)
