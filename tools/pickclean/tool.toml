@@ -53,9 +53,9 @@ neighbouring picks, and keeps the longest piece, the first of equal
 ones: one mode cannot jump, so the rest is another branch.
 
 Before the slope, before normal=y and before dev=, a curve with fewer
-than nmin= picks is emptied. span=, nlo= and nhi= are counted in whole
-bins of axis 1 (each over the bin width, rounded), the edges included,
-so a pick at the edge is in or out the same on every machine. The rules of 2 follow from the array
+than nmin= picks is emptied. A bin's frequency is o1 + k d1 in double,
+the product and the sum each rounded, so a pick at exactly span=/2 or
+nlo= from another is taken the same way on every machine. The rules of 2 follow from the array
 (dx=, aperture=); the others are judgement, and the panel the curve
 came from is the check on them. Frequency is in the units of axis 1,
 velocity in the curve's, and dx= and aperture= in the velocity's unit

@@ -48,10 +48,9 @@ static int cmp_double(const void *a, const void *b)
 }
 
 /* d ln c / d ln f at each pick by the least-squares line through the
- * picks within hw bins of it, the edge included, nan where fewer than
- * 4 are: a window counted in bins decides a tie the same everywhere */
-static void local_slope(const double *f, const double *c, const size_t *at,
-                        size_t n, long hw, double *s)
+ * picks within span/2 of it, nan where fewer than 4 are */
+static void local_slope(const double *f, const double *c, size_t n,
+                        double span, double *s)
 {
     size_t i, j, m;
     double sx, sy, sxx, sxy, x, y, den;
@@ -60,7 +59,7 @@ static void local_slope(const double *f, const double *c, const size_t *at,
         sx = sy = sxx = sxy = 0.0;
         m  = 0;
         for (j = 0; j < n; j++) {
-            if (labs((long)at[j] - (long)at[i]) > hw) continue;
+            if (fabs(f[j] - f[i]) > 0.5 * span) continue;
             x    = log(f[j]);
             y    = log(c[j]);
             sx  += x;
@@ -101,7 +100,12 @@ static int clean_curve(double *crv, size_t nb, double o1, double d1,
     double up, med, fi;
 
     for (i = 0; i < nb; i++) {
-        fi = o1 + d1 * (double)i;
+        /* o1 + k d1 as two roundings, the product and then the sum,
+         * never one fused multiply-add: a pick at exactly span/2 or
+         * nlo= from another is then in or out the same on every
+         * machine, and as numpy's o + d * arange puts it */
+        fi = d1 * (double)i;
+        fi = o1 + fi;
         if (crv[i] > 0.0 && isfinite(crv[i]) && fi >= r->fmin && fi <= r->fmax && fi > 0.0) {
             f[n]  = fi;
             c[n]  = crv[i];
@@ -113,7 +117,7 @@ static int clean_curve(double *crv, size_t nb, double o1, double d1,
 
     /* the limits: a flat run, the rise of the alias above fturn, the
      * alias and the aperture, the air wave's band */
-    local_slope(f, c, at, n, (long)rint(r->span / (2.0 * d1)), s);
+    local_slope(f, c, n, r->span, s);
     for (i = 0; i < n; i++) keep[i] = !(fabs(s[i]) < r->flat);
     if (r->has_turn)
         for (i = 0; i < n; i++)
@@ -130,17 +134,12 @@ static int clean_curve(double *crv, size_t nb, double o1, double d1,
     n = compact(f, c, at, keep, n);
     if (n < (size_t)r->nmin) { n = 0; goto write; }
 
-    /* normal dispersion: slower than the fastest pick nlo to nhi above,
-     * the band counted in bins */
+    /* normal dispersion: slower than the fastest pick nlo to nhi above */
     if (r->normal) {
-        long blo = (long)rint(r->nlo / d1), bhi = (long)rint(r->nhi / d1), dk;
-
         for (i = 0; i < n; i++) {
             up = 0.0;
-            for (j = 0; j < n; j++) {
-                dk = (long)at[j] - (long)at[i];
-                if (dk >= blo && dk <= bhi && c[j] > up) up = c[j];
-            }
+            for (j = 0; j < n; j++)
+                if (f[j] >= f[i] + r->nlo && f[j] <= f[i] + r->nhi && c[j] > up) up = c[j];
             keep[i] = !(up > 0.0 && c[i] < (1.0 - r->ntol) * up);
         }
         n = compact(f, c, at, keep, n);
@@ -148,13 +147,12 @@ static int clean_curve(double *crv, size_t nb, double o1, double d1,
     }
 
     /* outliers off the running median of span, an odd count of picks
-     * at the median step, at least 3, the ends held; span and the step
-     * counted in bins */
+     * at the median step, at least 3, the ends held */
     if (r->dev > 0.0 && n >= 2) {
-        for (i = 0; i + 1 < n; i++) s[i] = (double)(at[i + 1] - at[i]);
+        for (i = 0; i + 1 < n; i++) s[i] = f[i + 1] - f[i];
         qsort(s, n - 1, sizeof *s, cmp_double);
         med = (n - 1) % 2 ? s[(n - 1) / 2] : 0.5 * (s[(n - 1) / 2 - 1] + s[(n - 1) / 2]);
-        win = (size_t)(rint(r->span / d1) / med) | 1u;
+        win = (size_t)(r->span / (med > 1e-3 ? med : 1e-3)) | 1u;
         if (win < 3) win = 3;
         if (win > *wcap) {
             double *g = realloc(*w, win * sizeof *g);

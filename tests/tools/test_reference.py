@@ -16852,7 +16852,7 @@ def test_pickheatmap(build, work):
 ## ---- pickclean: a picked dispersion curve cleaned (issue #537) ----------
 
 def pc_reference(f, crv, p):
-    '''the rules of pickclean's page in numpy, one curve: the kept velocities, zero elsewhere; the windows in bins'''
+    '''the rules of pickclean's page in numpy, one curve: the kept velocities, zero elsewhere'''
     out = np.zeros_like(crv)
     m   = (crv > 0) & np.isfinite(crv) & (f >= p.get('fmin', -np.inf)) & (f <= p.get('fmax', np.inf)) & (f > 0)
     at  = np.nonzero(m)[0]
@@ -16861,10 +16861,9 @@ def pc_reference(f, crv, p):
     if ff.size < nmin:
         return out
     span = p['span']
-    d1   = f[1] - f[0]
     s = np.full(ff.size, np.nan)
     for i in range(ff.size):
-        w = np.abs(at - at[i]) <= np.rint(span / (2 * d1))
+        w = np.abs(ff - ff[i]) <= 0.5 * span
         if w.sum() >= 4:
             s[i] = np.polyfit(np.log(ff[w]), np.log(cc[w]), 1)[0]
     keep = ~(np.abs(s) < p.get('flat', 0.0))
@@ -16883,14 +16882,13 @@ def pc_reference(f, crv, p):
         return out
     if p.get('normal'):
         lo, hi, tol = p.get('nlo', span), p.get('nhi', 3 * span), p.get('ntol', 0.03)
-        blo, bhi = np.rint(lo / d1), np.rint(hi / d1)
-        up = np.array([np.max(cc[(at - k >= blo) & (at - k <= bhi)], initial=0.0) for k in at])
+        up = np.array([np.max(cc[(ff >= x + lo) & (ff <= x + hi)], initial=0.0) for x in ff])
         ok = ~((up > 0) & (cc < (1.0 - tol) * up))
         ff, cc, at = ff[ok], cc[ok], at[ok]
         if ff.size < nmin:
             return out
     if p.get('dev', 0) > 0 and ff.size >= 2:
-        win = max(3, int(np.rint(span / d1) / np.median(np.diff(at))) | 1)
+        win = max(3, int(span / max(np.median(np.diff(ff)), 1e-3)) | 1)
         h   = win // 2
         idx = np.clip(np.arange(ff.size)[:, None] + np.arange(-h, h + 1)[None, :], 0, ff.size - 1)
         med = np.median(cc[idx], axis=1)
