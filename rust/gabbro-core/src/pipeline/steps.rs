@@ -411,6 +411,29 @@ impl TraceRun for ClipRun {
     }
 }
 
+// ---- cp -----------------------------------------------------------------------
+
+struct CpSpec;
+
+/// `gb cp`: the samples as they are, any type, under the same header.
+pub fn cp() -> Step {
+    Box::new(CpSpec)
+}
+
+impl StepSpec for CpSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(CpRun)) })
+    }
+}
+
+struct CpRun;
+
+impl TraceRun for CpRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
