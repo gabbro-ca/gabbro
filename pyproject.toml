@@ -72,6 +72,9 @@ plot = ["matplotlib>=3.5"]
 ## the membrane simulator's sparse LU (ADR 0074); only
 ## passive/membrane.py imports it, so the core works without it.
 sim = ["scipy>=1.10"]
+## projections of station tables between EPSG systems; only
+## geometry.py imports it, and only when epsg= is given.
+geo = ["pyproj>=3.4"]
 ## the website build (PLAN sect. 7.6, `make site`); never a runtime
 ## dependency. mkdocs stays below 2.0, which drops the plugin and theme
 ## systems the site is built on.

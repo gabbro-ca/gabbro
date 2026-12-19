@@ -3078,6 +3078,110 @@ static const char *const refs_gain[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (programmed gain).",
 };
 
+static const gb_param params_geometry[] = {
+    { "src",     "string", NULL,
+      "the sources' CSV table, the same columns as the stations'", NULL, "in" },
+    { "cols",    "string", "the first four columns",
+      "the columns of name, x, y and z, comma-separated, as the "
+      "header row names them", NULL, NULL },
+    { "epsg",    "int",    NULL,
+      "the EPSG code of the tables' coordinates; needs pyproj "
+      "(gabbro[geo]); not given: metres as they stand", NULL, NULL },
+    { "to",      "int",    "epsg=",
+      "the projected EPSG code to measure in, metres", NULL, NULL },
+    { "fit",     "enum",   "line",
+      "line: the least-squares line through the stations; ends: the "
+      "first station to the last", "line,ends", NULL },
+    { "dist",    "enum",   "2d",
+      "the source-station distance: 2d horizontal, 3d with the "
+      "elevations", "2d,3d", NULL },
+    { "srcout",  "string", NULL,
+      "where to write the sources' table, as the stations'", NULL, "out" },
+    { "distout", "string", NULL,
+      "where to write the distance from each source to each "
+      "station, n1 = stations, n2 = sources", NULL, "out" },
+    { "hdr",     "string", NULL,
+      "the trace header table to fill, from convert from=segy; "
+      "read, and written filled to hdrout=", NULL, "in" },
+    { "skey",    "string", NULL,
+      "the header row holding each trace's source name (ep, fldr)", NULL, NULL },
+    { "rkey",    "string", NULL,
+      "the header row holding each trace's station name (tracf, "
+      "cdp)", NULL, NULL },
+    { "hdrout",  "string", NULL,
+      "where to write the filled header table", NULL, "out" },
+    { "scalco",  "int",    "-100",
+      "the SEG-Y coordinate scalar written to sx, sy, gx, gy: "
+      "negative divides, positive multiplies", NULL, NULL },
+    { "scalel",  "int",    "-100",
+      "the SEG-Y elevation scalar written to selev, gelev", NULL, NULL },
+};
+static const char desc_geometry[] =
+    "The geometry of a survey line: the stations' coordinates from a CSV\n"
+    "table, a line fitted through them,\n"
+    "each station's distance along and across it, the same for the\n"
+    "sources, the distance from every source to every station, and the\n"
+    "trace header table of a SEG-Y read filled with all of it.\n"
+    "\n"
+    "A table is CSV with a header row: a column of names and columns of\n"
+    "x, y and z (elevation, metres), named by cols= or, by default, the\n"
+    "first four columns in that order. With epsg= the coordinates are in\n"
+    "that EPSG coordinate reference system (4326 for longitude and\n"
+    "latitude, a national grid, a UTM zone) and are projected into to=\n"
+    "(default epsg= itself, which must then be projected, in metres)\n"
+    "through pyproj, the optional extra gabbro[geo]; without epsg= they\n"
+    "are metres in a projected frame as they stand, and nothing beyond\n"
+    "numpy is needed. A geographic to= is refused, since distances are in\n"
+    "metres.\n"
+    "\n"
+    "fit=line takes the least-squares line through the stations (the\n"
+    "principal axis of their positions), fit=ends the line from the first\n"
+    "station to the last. s, the distance along the line, runs from the\n"
+    "first station's foot toward the last station; n, the distance\n"
+    "across it, is positive to the left. One line on stderr gives the\n"
+    "stations, the line's length and the station farthest off it.\n"
+    "\n"
+    "The output is a table of n1 = 6 rows (x, y, z, s, n, id; key1 to\n"
+    "key6 name them, as headermath reads them) and a column per station,\n"
+    "double; id is the name where it is a number, else the row. The\n"
+    "line's origin and direction ride as line_x0, line_y0, line_ux,\n"
+    "line_uy, and the system as epsg. srcout= writes the sources' table\n"
+    "in the same frame; distout= the distance from each source to each\n"
+    "station, n1 = stations and n2 = sources, horizontal (dist=2d) or\n"
+    "with the elevations (dist=3d).\n"
+    "\n"
+    "hdr= names a header table of convert from=segy (a row per key, a\n"
+    "column per trace); skey= and rkey= name its rows that hold each\n"
+    "trace's source and station names, which must be numbers in the\n"
+    "tables. hdrout= writes it with sx, sy, gx and gy under the scalar\n"
+    "scalco=, selev and gelev under scalel= (negative divides: -100\n"
+    "keeps centimetres), offset the distance, signed by the station's\n"
+    "side of the source along the line, and counit 1; every other row is\n"
+    "kept. A trace whose source or station is not in a table is refused\n"
+    "with the count and the first one.\n";
+static const char *const usage_geometry[] = {
+    "" GB_CLI_PREFIX "geometry [src=sources.csv] [cols=name,x,y,z] [epsg=... [to=...]] [fit=line] [dist=2d] [srcout=s.rsf] [distout=d.rsf] [hdr=hdr.rsf skey=ep rkey=tracf hdrout=h.rsf [scalco=-100] [scalel=-100]] stations.csv stations.rsf",
+    "" GB_CLI_PREFIX "geometry src=shots.csv epsg=4326 to=32635 distout=dist.rsf nodes.csv nodes.rsf",
+};
+static const gb_input inputs_geometry[] = {
+    { "stations.csv", "one", "CSV with a header row",
+      "the stations: a name and x, y and z columns, named by cols= or the first four; named, never stdin" },
+    { "src=sources.csv", "one or none", "CSV with a header row",
+      "the sources, the same columns as the stations" },
+    { "hdr=hdr.rsf", "one or none", "int, a header table of convert from=segy",
+      "the trace header table to fill, a row per key named key<k>, a column per trace" },
+};
+static const gb_example examples_geometry[] = {
+    { "Three stations, the middle one 2 m off the line from the first to the last: n across it",
+      "printf 'name,x,y,z\\n1,0,0,10\\n2,5,2,11\\n3,10,0,12\\n' > st.csv\n" GB_CLI_PREFIX "geometry fit=ends st.csv st.rsf &&\n" GB_CLI_PREFIX "window f1=4 n1=1 st.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             0            2            0", 0,
+      NULL, NULL },
+    { "A geographic system to measure in is refused",
+      "printf 'name,lon,lat,z\\n1,25.0,45.0,10\\n2,25.01,45.0,11\\n' > ll.csv\n" GB_CLI_PREFIX "geometry epsg=4326 to=4326 ll.csv ll.rsf",
+      "geometry: EPSG:4326 (WGS 84) is geographic, in degrees; give to= a projected system in metres, a UTM zone or the national grid (the manual section \"Coordinates in another reference system\")", 1,
+      NULL, NULL },
+};
+
 static const gb_param params_graph[] = {
     { "out",      "string", NULL,
       "the picture file; the extension picks the format (.png, "
@@ -8700,6 +8804,12 @@ const gb_tool gb_tools[] = {
       inputs_gain, NP(inputs_gain),
       examples_gain, NP(examples_gain),
       refs_gain, NP(refs_gain), 0, gb_tool_gain, NULL },
+    { "geometry",   "Station and source coordinates from a table, a line fitted through the stations, and the distances between them.",
+      desc_geometry, usage_geometry, NP(usage_geometry),
+      params_geometry, NP(params_geometry),
+      inputs_geometry, NP(inputs_geometry),
+      examples_geometry, NP(examples_geometry),
+      NULL, 0, 0, gb_tool_geometry, NULL },
     { "graph",      "Draw values against the axis-1 coordinate.",
       desc_graph, usage_graph, NP(usage_graph),
       params_graph, NP(params_graph),

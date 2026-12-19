@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-16 23:41 MST
+Updated 2026-12-18 17:16 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -375,6 +375,44 @@ gbheadermath expr=offset far-hdr.rsf | gbdisfil
 ```text
    0:           400          300          200          100
 ```
+
+### Station and source coordinates from a table
+
+*Added 2026-12-18 17:16 MST.* A survey's positions often come as a table
+beside the records, not in their headers. `gbgeometry` reads a CSV
+table of stations (and with `src=` one of sources), each row a name
+and x, y and z, fits a line through the stations, and writes each
+point's distance along and across it, the distance from every source
+to every station (`distout=`), and, given the header table of the
+read (`hdr=`) and the rows that name each trace's source and station
+(`skey=`, `rkey=`), the table with `sx`, `sy`, `gx`, `gy`, `selev`,
+`gelev` and `offset` filled (`hdrout=`):
+
+```sh
+gbgeometry src=shots.csv distout=dist.rsf \
+    hdr=hdr.rsf skey=ep rkey=tracf hdrout=hdr_geom.rsf nodes.csv nodes.rsf
+```
+
+### Coordinates in another reference system
+
+Without `epsg=`, `gbgeometry` takes the tables' x and y as metres in a
+projected frame (a UTM zone, a national grid) as they stand, and needs
+nothing beyond numpy. With `epsg=` it reads them in that EPSG system,
+4326 for longitude and latitude among them, and projects them into
+`to=`, which must be a projected system in metres, since every
+distance it writes is in metres; `to=` defaults to `epsg=` itself.
+The projection is pyproj's, an optional extra of the package:
+
+```sh
+python3 -m pip install "gabbro[geo]"
+gbgeometry epsg=4326 to=32635 nodes_lonlat.csv nodes.rsf
+```
+
+The EPSG code of a projected system is in the survey's report or the
+spreadsheet's metadata; epsg.io finds one by name or by place, and the
+UTM zone of a longitude $\lambda$ (degrees east) is
+$\lfloor (\lambda + 180) / 6 \rfloor + 1$, EPSG 326 followed by the
+zone in two digits north of the equator and 327 south of it.
 
 ## The same read inside a flow
 

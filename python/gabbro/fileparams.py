@@ -105,6 +105,13 @@ FILE_PARAMS = {
         'nstkout':   'out',
         'pairout':   'out',
     },
+    'geometry': {
+        'src':     'in',
+        'srcout':  'out',
+        'distout': 'out',
+        'hdr':     'in',
+        'hdrout':  'out',
+    },
     'graph': {
         'out':      'out',
         'points':   'in',

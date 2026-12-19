@@ -40,6 +40,7 @@
 | [gbfirstmotion](firstmotion.md) | Blast labels for picked events by the first motion of each P pick, up or down. |
 | [gbftan](ftan.md) | Group and phase velocity of every station pair by frequency-time analysis. |
 | [gbgain](gain.md) | Programmed gain along axis 1: t-power, exponential, and amplitude power. |
+| [gbgeometry](geometry.md) | Station and source coordinates from a table, a line fitted through the stations, and the distances between them. |
 | [gbgraph](graph.md) | Draw values against the axis-1 coordinate. |
 | [gbgrey](grey.md) | Draw a hypercube as a grey-scale image. |
 | [gbheadermath](headermath.md) | Evaluate an expression over a table of trace headers. |
