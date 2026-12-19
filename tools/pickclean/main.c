@@ -22,6 +22,13 @@
 
 #define PROG "pickclean"
 
+/* no multiply and add may fuse, so arm64 and x86-64 builds give the
+ * same bits: clang on arm64 fuses them by default, and gcc does not
+ * without an fma target */
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#endif
+
 /* the rules of one call, in the curve's units: frequency on axis 1,
  * phase velocity as the value */
 typedef struct {
