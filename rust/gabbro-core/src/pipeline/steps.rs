@@ -16,6 +16,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::agc::Agc;
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
+use crate::kernels::deco::Deco;
 use crate::kernels::dix::{self, Dix};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
@@ -643,6 +644,81 @@ impl TraceRun for StretchRun {
             }
             _ => bail!("stretch was handed samples of the wrong type"),
         })
+    }
+}
+
+// ---- deco ---------------------------------------------------------------------
+
+struct DecoSpec {
+    deco: Deco,
+    ensemble: bool,
+}
+
+/// `gb deco`: a prediction-error filter of `nf` taps at prediction
+/// distance `gap`, prewhitened by `eps`, designed per trace or, with
+/// `ensemble`, once from every trace (which needs the whole cube).
+pub fn deco(nf: Option<i64>, gap: i64, eps: f64, ensemble: bool) -> Result<Step> {
+    let Some(nf) = nf else { bail!("no --nf says how many taps the filter has") };
+    if nf < 1 {
+        bail!("--nf={nf} must be positive");
+    }
+    if gap < 1 {
+        bail!("--gap={gap} must be at least 1");
+    }
+    if eps < 0.0 {
+        bail!("--eps={} must not be negative", dix::num(eps));
+    }
+    let deco = Deco { nf: nf as usize, gap: gap as usize, eps };
+    Ok(Box::new(DecoSpec { deco, ensemble }))
+}
+
+impl StepSpec for DecoSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("deco", dtype)?;
+        let Deco { nf, gap, .. } = self.deco;
+        let nin = m.axes.first().map_or(1, |a| a.n);
+        let nlag = nf as u128 + gap as u128;
+        if m.axes.is_empty() || (nin as u128) < nlag {
+            bail!("--nf={nf} with --gap={gap} needs {nlag} lags of autocorrelation, and the traces hold only {nin} samples");
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to deconvolve");
+        }
+        let run = DecoRun { deco: self.deco, n1: nin };
+        let run = if self.ensemble { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
+        Ok(Started { meta: m.clone(), dtype, run })
+    }
+}
+
+struct DecoRun {
+    deco: Deco,
+    n1: usize,
+}
+
+/// The filters over one block of traces, whose first is `first` among
+/// all of them, or with `ensemble` one filter over the whole cube.
+struct DecoBlock<'a> {
+    run: &'a DecoRun,
+    first: usize,
+    ensemble: bool,
+}
+
+impl RealOp for DecoBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        let DecoRun { deco, n1 } = self.run;
+        if self.ensemble { deco.ensemble(v, *n1) } else { deco.traces(v, *n1, self.first) }
+    }
+}
+
+impl TraceRun for DecoRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("deco", &DecoBlock { run: self, first, ensemble: false })
+    }
+}
+
+impl WholeRun for DecoRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("deco", &DecoBlock { run: self, first: 0, ensemble: true })
     }
 }
 
