@@ -131,6 +131,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `286fee8b` (2026-12-18) Merge main into delaytime: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `ac5fc83c` (2026-12-18) delaytime: a double table of picks gives double outputs, so the delays keep the solve's last bit (a float32 delay of 0.01 s rounds by 1e-9)
+- `8528b9dd` (2026-12-18) delaytime: each grid is np.arange's nodes from the multiple of its step at or below x0= while below x1= plus a step, as the program it ports builds them
+- `ab44958e` (2026-12-18) delaytime: the shim's comment names the module without the project's name
+- `f2fdf218` (2026-12-18) delaytime: a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares (part of #520)
 - `6bc57a4d` (2026-12-18) Merge dev-version: version: main carries 0.2.0.dev0 between releases, and the install pages clone the latest release (#516)
 - `1ab6cdd5` (2026-12-18) version: cmake names and heads the modulefile by the whole GB_VERSION, .dev0 included, as make does, so the two installs lay down the same tree (#516)
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
