@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-11-05 21:26 MST
+Updated 2026-12-05 14:11 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -27,15 +27,23 @@ holds:
   where the SEG-Y formats the RSF conversion refuses go.
 - **The metadata** is one attribute named after the project, a
   mapping with:
-  - `store`: the integer 1, this document's version.
+  - `store`: the integer 2, this document's version (see the
+    note on version 1 below).
   - `axes`: a list, axis 1 first (RSF order), one entry per axis:
-    `{"d": "0.004", "o": "0", "label": "Time", "unit": "s"}`.
+    `{"d": 0.004, "o": 0, "label": "Time", "unit": "s"}`.
     `n` is not repeated; the shape carries it (reversed). The
-    numbers `d` and `o` are **decimal strings** in the positional,
-    shortest-round-trip form of ADR 0006, never exponent notation,
-    exact to read back; `label` and `unit` are strings or absent.
-  - `keys`: a mapping of the free header keys, values as the
-    strings the RSF header grammar binds (`{"segy_lino": "41"}`).
+    numbers `d` and `o` are **JSON numbers**, written so they read
+    back as the same double (shortest round trip; exponent form is
+    fine in JSON). NaN and the infinities, which JSON has no number
+    for, are the strings `"NaN"`, `"Infinity"` and `"-Infinity"`, as
+    zarr writes a fill value. `label` and `unit` are strings or
+    absent.
+  - `keys`: a mapping of the free header keys, each value a JSON
+    number or a string: a number a tool set is a number
+    (`{"fft1_n": 500}`), and text is a string (`{"segy_lino": "41"}`).
+    A key read from an RSF header is text, so it stays a string. A
+    non-finite float is written as for `d` and `o`, and reads back as
+    that string.
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
 - **Chunking and compression** are the store's own business, set at
@@ -48,11 +56,17 @@ A Zarr array without the project attribute is readable (its shape
 is a fact); every axis then defaults to `d=1`, `o=0`, no label, as
 an RSF header with bare `n` keys would.
 
+Version 1 (2026-09-07 to 2026-12-05) wrote `d` and `o` as
+positional decimal strings (ADR 0006) and every key as a string. A
+reader still takes a version 1 store: an axis number may be a
+decimal string, and those keys read as text.
+
 ## Round trip
 
 RSF to ChunkStore to RSF preserves everything the RSF file states:
-values bit for bit (same element type), axes exactly (the decimal
-strings are shortest-round-trip), free keys byte for byte, and the
+values bit for bit (same element type), axes exactly (the numbers
+are shortest-round-trip), free keys byte for byte (an RSF key is
+text, so it goes through as a string), and the
 `# ` history lines, to which each conversion appends its own stamp.
 The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
@@ -100,7 +114,8 @@ apply a default to data.
   grid are absent (the round-trip section above).
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
-  strings, whose `history` is not a list of lines, or whose `axes`
+  numbers and strings (or an integer past a signed 64-bit one),
+  whose `history` is not a list of lines, or whose `axes`
   entries do not parse. A foreign store is a refusal, never a
   traceback.
 

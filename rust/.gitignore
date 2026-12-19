@@ -1,0 +1,6 @@
+## cargo's build tree and the wheels maturin writes.
+##
+## SPDX-License-Identifier: Apache-2.0
+## SPDX-FileCopyrightText: 2026 The gabbro authors
+target/
+wheels/

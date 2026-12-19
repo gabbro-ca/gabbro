@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+# a test adapter, not part of the product: the C tools' command line in front
+# of the rust gb, so the existing suites run unchanged against a mixed build.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+`gb <tool> key=value ...` as tests/tools/test_reference.py calls it. A tool
+the rust spike has ported runs the rust `gb <tool> --key=value ...`; every
+other tool runs the C `gb` unchanged. GB_RUST and GB_C name the binaries.
+'''
+import os
+import re
+import stat
+import sys
+
+RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                              '..', 'target', 'release', 'gb'))
+C = os.environ.get('GB_C', 'gb-c')
+
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp'}
+## C bools that are flags in the rust cli: (tool, key) -> flag when true
+FLAGS = {
+    ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',
+    ('bandpass', 'pad'): '--pad', ('window', 'squeeze'): None,
+}
+TRUE = {'y', 'yes', 'true', '1'}
+KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
+## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
+AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.compile(r'^(rect)([1-9])$')}
+
+
+def translate(tool, args):
+    out = []
+    for a in args:
+        m = KEY.match(a)
+        if not m:
+            out.append(a)
+            continue
+        key, val = m.groups()
+        on = val.lower() in TRUE
+        if key == 'pack':
+            pass                    # packed is the rust default
+        elif key == 'out':
+            out.append(f'--out={val}')
+        elif key == 'binary':
+            out.append('--rsf-reldatapath' if val == 'beside' else f'--binary={val}')
+        elif key == 'verbose':
+            if on:
+                out.append('--verbose')
+        elif (tool, key) in FLAGS:
+            flag = FLAGS[(tool, key)]
+            if tool == 'window' and key == 'squeeze':
+                if not on:
+                    out.append('--no-squeeze')
+            elif on:
+                out.append(flag)
+        elif tool in AXIS_KEYS and AXIS_KEYS[tool].match(key):
+            name, ax = AXIS_KEYS[tool].match(key).groups()
+            out.append(f'--{name}={ax}={val}')
+        else:
+            out.append(f'--{key}={val}')
+    return out
+
+
+def files_by_name(argv):
+    '''the C grammar's files named by option: -i x or input=x is the
+    input, ahead of the positionals, and -o x, output=x or out=x the
+    output. a positional naming that output again is the same file, not
+    another one'''
+    inp, out, rest = None, None, []
+    it = iter(argv)
+    for a in it:
+        if a in ('-i', '-o'):
+            v = next(it, None)
+            if v is None:
+                rest.append(a)
+            elif a == '-i':
+                inp = v
+            else:
+                out = v
+        elif a.startswith('input='):
+            inp = a[len('input='):]
+        elif a.startswith(('output=', 'out=')):
+            out = a.split('=', 1)[1]
+        else:
+            rest.append(a)
+    if out is not None:
+        rest = [a for a in rest if a != out]
+    if inp is not None:
+        rest = [inp] + rest
+    if out is not None:
+        rest.append(f'out={out}')
+    return rest
+
+
+def named_output(args):
+    '''does the call name its output (every ported tool reads one input):
+    --out, a second positional, or a redirect to a file?'''
+    if any(a.startswith('--out=') for a in args):
+        return True
+    files = [a for a in args if not a.startswith('-')]
+    if len(files) >= 2:
+        return True
+    try:
+        return stat.S_ISREG(os.fstat(1).st_mode)
+    except OSError:
+        return False
+
+
+def main():
+    argv = sys.argv[1:]
+    ## called by a tool's own name (gbspike), as the C build links them
+    name = os.path.basename(sys.argv[0])
+    if name.startswith('gb') and name != 'gb':
+        argv = [name[2:]] + argv
+    ## the registry's own description of a tool stays the C one's
+    if argv and argv[0] in PORTED and '--describe' not in argv:
+        tool = argv[0]
+        ## the C tools write RSF to any name and any pipe, and the ones
+        ## downstream read nothing else
+        args = translate(tool, files_by_name(argv[1:]))
+        ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
+        ## here: a named output splits under it, and a pipe stays packed
+        root = os.environ.get('GB_DATAPATH')
+        packed = any(a.lower() in {f'pack={t}' for t in TRUE} for a in argv[1:])
+        laid = any(a.startswith('--rsf-') for a in args)
+        if root and not packed and not laid and named_output(args):
+            args.append(f'--rsf-absdatapath={root}')
+        os.execv(RUST, [RUST, tool] + args + ['--format=rsf'])
+    os.execv(C, [C] + argv)
+
+
+if __name__ == '__main__':
+    main()

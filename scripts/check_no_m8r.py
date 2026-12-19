@@ -71,6 +71,13 @@ allow_identifiers = {
     'rsf_io':               'the outside reader crosscheck loads, named by its author',
     'rsf_io_ref':           'the module name crosscheck gives that reader',
     'rsf_reader_prototype': 'the phase 0 prototype, scripts/rsf_reader_prototype.py',
+    'rsf_reldatapath':      "gb's --rsf-reldatapath output option, named by Joe Capriotti",
+    'rsf_absdatapath':      "gb's --rsf-absdatapath output option, named by Joe Capriotti",
+    'rsf_datapaths':        "gb's roundtrip tests: the scratch folder of those options",
+    'rsf_datapath_splits_under_the_directory_it_names':
+                            "gb's roundtrip tests: a test of those options",
+    'rsf_datapaths_are_only_for_rsf_and_named_outputs':
+                            "gb's roundtrip tests: a test of those options",
     'sfs':                  'SEG-Y rev 1 trace header: sweep frequency at start',
     'sfe':                  'SEG-Y rev 1 trace header: sweep frequency at end',
     'sflow':                'test_map.py: the flow of the stat tier',

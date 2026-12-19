@@ -1,0 +1,89 @@
+// the registry: every tool's clap command and its entry point.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: original work.
+
+use clap::{ArgMatches, Command, CommandFactory, FromArgMatches};
+use gabbro_core::pipeline::Step;
+use gabbro_core::Result;
+
+use crate::cli;
+
+pub mod bandpass;
+pub mod chain;
+pub mod fft1;
+pub mod smooth;
+pub mod transp;
+pub mod window;
+
+/// A tool's parsed arguments, and what it does with them: one shape for
+/// every tool, where the C tools each had a main of their own.
+pub trait ToolArgs: CommandFactory + FromArgMatches {
+    /// The tool's name, as `gb <name>` and in its messages.
+    const NAME: &'static str;
+
+    /// The options every tool takes (files, formats, verbose).
+    fn common(&self) -> &cli::Common;
+
+    /// The tool's `--mem`, if it takes one, in gigabytes.
+    fn mem(&self) -> Option<f64> {
+        None
+    }
+
+    /// The tool as a pipeline step; its own checks happen here, before
+    /// any input is opened.
+    fn step(&self) -> Result<Step>;
+
+    /// The tool run on its files: by default its step as a pipeline of
+    /// one. `m` is what these arguments were parsed from, for the order
+    /// the history line gives the options in.
+    fn run(&self, m: &ArgMatches) -> Result<()> {
+        cli::run_step(Self::NAME, m, self.common(), self.mem(), self.step()?)
+    }
+}
+
+fn run_of<T: ToolArgs>(m: &ArgMatches) -> Result<()> {
+    cli::parse::<T>(m)?.run(m)
+}
+
+fn step_of<T: ToolArgs>(m: &ArgMatches) -> Result<Step> {
+    cli::parse::<T>(m)?.step()
+}
+
+/// The registry's entry for a tool with `ToolArgs`.
+const fn tool<T: ToolArgs>() -> Tool {
+    Tool { name: T::NAME, command: T::command, run: run_of::<T>, step: Some(step_of::<T>) }
+}
+
+pub struct Tool {
+    pub name: &'static str,
+    pub command: fn() -> Command,
+    pub run: fn(&ArgMatches) -> Result<()>,
+    /// The tool as a pipeline step, for `gb chain` and the python bindings.
+    pub step: Option<fn(&ArgMatches) -> Result<Step>>,
+}
+
+impl Tool {
+    /// The tool's command line. Every long option that takes a value takes
+    /// it after an `=` (`--rect=1=5`, `--out=x.rsf`), never as the next
+    /// word, as the C tools' `key=value` has it. A short one (`-o x.rsf`)
+    /// takes either.
+    pub fn cli(&self) -> Command {
+        (self.command)().mut_args(|a| if a.get_long().is_some() && a.get_action().takes_values() { a.require_equals(true) } else { a })
+    }
+}
+
+/// The tool registered as `name`.
+pub fn find(name: &str) -> Option<&'static Tool> {
+    TOOLS.iter().find(|t| t.name == name)
+}
+
+pub const TOOLS: &[Tool] = &[
+    Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
+    tool::<bandpass::Args>(),
+    tool::<fft1::Args>(),
+    tool::<smooth::Args>(),
+    tool::<transp::Args>(),
+    tool::<window::Args>(),
+];

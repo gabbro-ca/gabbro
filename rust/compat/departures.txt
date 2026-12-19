@@ -1,0 +1,53 @@
+# the reference suite's checks that fail against the mixed build on
+# purpose (rust/compat/check_reference.py reads this). one check name a
+# line, as the suite prints it after FAIL. a line that starts with "? "
+# names a check that may pass or fail, and either is fine. a line that
+# starts "@<platform> " (as @linux-aarch64) counts on that platform alone.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+# C reads one input and leaves a second file out with a note, where the
+# port refuses the call and names the file too many
+window a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+window -i x other last writes last as before, and other is not made
+window -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth -i x other last writes last as before, and other is not made
+smooth -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+
+# the type refusals are checked against C's wording, which names fewer
+# types than the port's tools take
+smooth (float or double data only): a native_int file still gets "run dd first"
+smooth (float or double data only): a complex file is refused with the truth, never "run dd first"
+fft1 (float data only): a native_int file still gets "run dd first"
+fft1 (float data only): a complex file is refused with the truth, never "run dd first"
+bandpass (float or double data only): a native_int file still gets "run dd first"
+bandpass (float or double data only): a complex file is refused with the truth, never "run dd first"
+
+# smooth along axis 1 streams in the port, so a small mem= has nothing
+# to refuse, for float or double
+smooth mem=9.4e-5 refuses the 108 kB input in one line that says to raise mem=
+the refusal gives the two sizes with no exponent (review U14), the need rounded up: mem=1.32e-4 below is what it names
+the refusal left nothing behind
+smooth mem=1.32e-4 refuses the same input as double, 216 kB, in one line that names 0.000232 GB
+
+# C holds a fixed block of traces, the port sizes its blocks in bytes,
+# so a float run and a double run peak about the same, and which one is
+# higher is chance (it passed on linux x86-64 and failed on arm64 and
+# macos)
+? bandpass holds a float input as float: on one thread its peak memory is below the double run's by a float block
+
+# not the port's: pairasym (a python tool) against its numpy evaluation
+# on linux arm64. S9's traces are exactly even about zero lag, so the
+# peaks at +0.5 s and -0.5 s tie, and which one wins comes down to the
+# last bit of numpy's arithmetic, which arm64 rounds differently (the
+# peak lag column is off by 1.0 and 1.05 s, the asymmetry by 2e-16).
+# none of the other ci legs is arm64 linux to see it
+@linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag on a sample
+@linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag half-way between two samples
