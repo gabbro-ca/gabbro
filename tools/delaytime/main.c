@@ -13,7 +13,7 @@
 #include "tools.h"
 
 /* the least squares live in the python package
- * (python/gabbro/passive/delaytime.py); this shim validates the call
+ * (its module passive.delaytime); this shim validates the call
  * against the registry and execs it. */
 int gb_tool_delaytime(int argc, char **argv)
 {
