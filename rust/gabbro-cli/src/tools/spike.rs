@@ -5,7 +5,7 @@
 // Provenance: port of tools/spike/main.c.
 
 use clap::ArgMatches;
-use gabbro_core::io::Sink;
+use gabbro_core::io::{Block, Sink};
 use gabbro_core::kernels::spike::Spike;
 use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Dtype, Result};
@@ -93,10 +93,10 @@ impl ToolArgs for Args {
             eprintln!("spike: {note}");
         }
         out.start(&meta, Dtype::F32)?;
-        let mut trace = vec![0f32; meta.axes[0].n];
         for t in 0..plan.traces() {
+            let mut trace = vec![0f32; meta.axes[0].n];
             plan.trace(t, &mut trace);
-            out.write(bytemuck::cast_slice(&trace))?;
+            out.write_block(Block::F32(trace))?;
         }
         out.finish()
     }

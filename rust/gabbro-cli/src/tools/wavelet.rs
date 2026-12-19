@@ -5,7 +5,7 @@
 // Provenance: port of tools/wavelet/main.c.
 
 use clap::ArgMatches;
-use gabbro_core::io::Sink;
+use gabbro_core::io::{Block, Sink};
 use gabbro_core::kernels::wavelet::Wavelet;
 use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Dtype, Result};
@@ -88,7 +88,7 @@ impl ToolArgs for Args {
             eprintln!("wavelet: {note}");
         }
         out.start(&meta, Dtype::F32)?;
-        out.write(bytemuck::cast_slice(&data))?;
+        out.write_block(Block::F32(data))?;
         out.finish()
     }
 }
