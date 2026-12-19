@@ -21,12 +21,14 @@ use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Pl
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
 use crate::kernels::quantile::{Notes, Quantile};
+use crate::kernels::resamp::{Grid, Resamp};
 use crate::kernels::rotate::Rotate;
 use crate::kernels::smooth::smooth;
 use crate::kernels::spray::{repeat_groups, Spray};
 use crate::kernels::stack::{Acc, Stack};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
+use crate::axis::Axis;
 use crate::meta::Meta;
 use crate::{bail, Error, Real, Result};
 
@@ -836,6 +838,57 @@ impl WholeRun for RotateRun {
         let mut out = b.zeroed_like();
         self.0.apply(b.bytes(), b.esize(), out.bytes_mut());
         Ok(out)
+    }
+}
+
+// ---- resamp -------------------------------------------------------------------
+
+struct ResampSpec {
+    r: Resamp,
+    notes: Notes,
+}
+
+/// `gb resamp`: axis 1 of every trace interpolated onto a new grid; a
+/// grid coarser than the input is said in `notes`.
+pub fn resamp(r: Resamp, notes: Notes) -> Result<Step> {
+    r.check()?;
+    Ok(Box::new(ResampSpec { r, notes }))
+}
+
+impl StepSpec for ResampSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("resamp", dtype)?;
+        let Some(a) = m.axes.first() else { bail!("axis 1 needs at least two samples to interpolate between") };
+        let g = self.r.grid(a, &self.notes)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to resample");
+        }
+        let mut meta = m.clone();
+        meta.axes[0] = Axis { n: g.n, d: g.dnew, o: g.onew, ..a.clone() };
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(ResampRun(g))) })
+    }
+}
+
+struct ResampRun(Grid);
+
+impl ResampRun {
+    fn traces<T: Real>(&self, v: &[T]) -> Vec<T> {
+        let g = &self.0;
+        let mut out = vec![T::zero(); v.len() / g.nin * g.n];
+        for (tr, o) in v.chunks_exact(g.nin).zip(out.chunks_exact_mut(g.n)) {
+            g.trace(tr, o);
+        }
+        out
+    }
+}
+
+impl TraceRun for ResampRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.traces(&v)),
+            Block::F64(v) => Block::F64(self.traces(&v)),
+            _ => bail!("resamp was handed samples of the wrong type"),
+        })
     }
 }
 

@@ -9,11 +9,12 @@
 # Provenance: original work.
 
 # a refusal names the option the way the rust command line spells it
-# (--rows, --inv, flo, --clip, --pct, --min) where C's says rows=, inv=y,
-# flo=, clip=, pct= and min=
+# (--rows, --inv, flo, --clip, --pct, --min, --n1) where C's says rows=,
+# inv=y, flo=, clip=, pct=, min= and n1=
 window: A name no key holds is refused
 fft1: The inverse wants a spectrum, and says so
 bandpass: A filter with no corner is refused
 clip: The two grammars do not mix
 quantile: A percentile past 100 is refused
 histogram: An empty range is refused
+resamp: A grid past the end of the data is refused

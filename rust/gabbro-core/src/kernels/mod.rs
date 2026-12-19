@@ -13,6 +13,7 @@ pub mod fft1;
 pub mod histogram;
 pub mod pad;
 pub mod quantile;
+pub mod resamp;
 pub mod rotate;
 pub mod smooth;
 pub mod spray;
