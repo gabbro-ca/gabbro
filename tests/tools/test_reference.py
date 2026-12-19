@@ -16925,8 +16925,8 @@ def test_pickclean(build, work):
     rough = c0 * np.exp(0.04 * rng.standard_normal((12, 113)) + np.linspace(0, 0.3, 12)[:, None] * (f > 20))
     rough[rng.uniform(size=rough.shape) < 0.15] = 0.0
     rough[3, 40:48] = 340.0
-    P = dict(fmin=2.5, fmax=29.0, dx=10, alias=1.15, aperture=250, lfac=1.0, fturn=18, rise=0.05, flat=0.1, span=1.0,
-             airmin=318, airmax=365, airfmin=6, airfmax=14, normal=True, ntol=0.03, dev=0.08, jump=0.12, nmin=5)
+    P = dict(fmin=2.5, fmax=29.0, dx=8, alias=1.2, aperture=240, lfac=1.0, fturn=18, rise=0.05, flat=0.09, span=1.0,
+             airmin=322, airmax=358, airfmin=6, airfmax=14, normal=True, ntol=0.03, dev=0.1, jump=0.15, nmin=5)
     for double in (False, True):
         pr, got = clean(f'c1_{int(double)}', rough, P, double)
         src  = rough.astype('=f8' if double else '=f4').astype('=f8')
@@ -16953,14 +16953,14 @@ def test_pickclean(build, work):
     a[(f >= 8) & (f <= 12)] = 340.0
     strays.append(('the air wave\'s flat run by flat=, below the mode\'s own flattening', a, (f >= 8) & (f <= 12),
                    dict(flat=0.1, span=1.0, fmax=20)))
-    strays.append(('the air wave\'s band', a, (f >= 8) & (f <= 12), dict(airmin=318, airmax=365, airfmin=8, airfmax=14)))
+    strays.append(('the air wave\'s band', a, (f >= 8) & (f <= 12), dict(airmin=322, airmax=358, airfmin=8, airfmax=14)))
     a = c0.copy()
     a[f >= 24] = 1.6 * c0[f >= 24]
-    strays.append(('a change of branch, by jump=', a, f >= 24, dict(jump=0.12)))
+    strays.append(('a change of branch, by jump=', a, f >= 24, dict(jump=0.15)))
     a = c0.copy()
     a[50] *= 1.3
     a[80] *= 0.75
-    strays.append(('two outliers off the running median', a, np.isin(np.arange(113), [50, 80]), dict(dev=0.08, span=1.0)))
+    strays.append(('two outliers off the running median', a, np.isin(np.arange(113), [50, 80]), dict(dev=0.1, span=1.0)))
     a = c0.copy()
     a[30] = 0.85 * c0[30]
     strays.append(('a pick slower than the picks above it', a, np.arange(113) == 30, dict(normal=True, span=1.0)))
@@ -16988,7 +16988,7 @@ def test_pickclean(build, work):
     write_input(work / 'pc_pan.rsf', pan.astype('=f4'), fax + [rsf.Axis(181, 5, 100, 'Velocity', 'm/s')])
     pr = run(build, 'pickpanel', 'method=ridge', 'f0=5', work / 'pc_pan.rsf', out=work / 'pc_ridge.rsf')
     ridge = read_output(work / 'pc_ridge.rsf').ravel() if pr.returncode == 0 else None
-    pr2 = run(build, 'pickclean', 'fturn=18', 'span=1', 'airmin=318', 'airmax=365', 'airfmin=8', 'airfmax=14',
+    pr2 = run(build, 'pickclean', 'fturn=18', 'span=1', 'airmin=322', 'airmax=358', 'airfmin=8', 'airfmax=14',
               work / 'pc_ridge.rsf', out=work / 'pc_clean.rsf')
     got = read_output(work / 'pc_clean.rsf').ravel() if pr2.returncode == 0 else None
     kept = None if got is None else got > 0
