@@ -581,7 +581,10 @@ def build(f):
                      params={'sets': [['das', 'P']], 'snr': c['snr'], 'detected': True},
                      action=make_table))
 
-    ## the catalogue route: p and s searched around their predicted times
+    ## the catalogue route: p and s searched around their predicted times;
+    ## a phase where no event keeps four picks at three stations, as for
+    ## a catalogue of events off the record, is written with no picks
+    ## (none=empty), and the run goes on to the tables and the figure
     recs = [('das', src['das'], das_hp.output, das_hp.output, src['das_rx'])]
     if nodes:
         geo_h = f.run('geo_h.rsf', inputs=[src['geo_n'], src['geo_e']],
@@ -606,7 +609,8 @@ def build(f):
                              action=make_windows))
             evo = f'{rec}_{ph}ev.rsf'
             pks = f.run(f'{rec}_{ph}.rsf', inputs=[hp, win.output],
-                        pipeline=[T.pickphase(**c[f'pick_{ph}'], trig=win.output, eventsout=evo)])
+                        pipeline=[T.pickphase(**c[f'pick_{ph}'], trig=win.output, eventsout=evo,
+                                              none='empty')])
             sets.append([rec, ph.upper()])
             ins += [band, pks.output, evo]
     tab = f.add(Task(name='picks', tool='py', output='picks.csv', inputs=ins,

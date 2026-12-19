@@ -1,6 +1,6 @@
 # P and S picks with an SNR class, on a downhole fibre and 3C nodes
 
-Updated 2026-12-18 22:59 MST
+Updated 2026-12-19 11:16 MST
 
 We pick P and S on a DAS record and a 3C node array, and give every
 pick the SNR around it and a class, good, nominal or bad. The class
@@ -78,7 +78,10 @@ never holds the P: the shot's near channels. A record and phase where
 no event has a window on four traces or more, the fewest `gbpickphase`
 keeps an event with, is not picked, and `gb plan` and `gb run` say so
 in a line: a catalogue of a surface shot alone gives no S on a short
-fibre.
+fibre. A phase picked where no event keeps four picks at three
+stations, as for a catalogue of events off the record, is written
+with no picks (`gbpickphase none=empty`), and the run goes on to the
+tables and the figure.
 
 **4. The SNR and the class.** For each pick, the rms of the band over
 the 30 ms from the pick over the rms of the 50 ms ending 5 ms before
@@ -229,6 +232,7 @@ detection, ev_b: 38 first arrivals, median -1.5 samples from its S
 own records, shot1 alone on a fibre at 10 m: exit 0, picked [('das', 'P')], S not picked
 own records, events before, after and at the start: exit 0, drawn shot1, ev_g, ev_early, ev_early from -0.01025 s
 own records, the catalogue edited: detected, das_pwin, das_p, das_swin, das_s, picks, events, draw would run
+own records, one event after the record: exit 0, 0 picks, 2 phases written with no rows
 own records, o1=1 and epoch1 1 s earlier: exit 0, 370 of 370 picks at the same utc, 370 on the synthetic
 ok
 ```
@@ -251,16 +255,17 @@ ok
   its predicted P or to its moveout across the fibre before it is
   called a P.
 - **The flow runs on records of one's own.** From the synthetic's
-  fibre and tables, `check.py` makes four directories for
-  `DAS_NODE_DATA` and runs the flow in each, about 4 s in all. A shot
+  fibre and tables, `check.py` makes five directories for
+  `DAS_NODE_DATA` and runs the flow in each, about 5 s in all. A shot
   alone on a fibre at 10 m, where no S window reaches four traces, is
   picked for its P, with a line saying the S is not. Events before,
   after and at the start of the record run through, and the figure
   draws the three on the record, the one at the start from its first
   sample, 0.01 s before its origin. An edit of an origin time in the
-  catalogue reruns its windows, picks, tables and figure. A record
-  with `o1=1` and `epoch1` a second earlier puts every pick at the
-  same UTC.
+  catalogue reruns its windows, picks, tables and figure. A catalogue
+  of one event after the record runs through with no picks, its P and
+  S written with no rows. A record with `o1=1` and `epoch1` a second
+  earlier puts every pick at the same UTC.
 
 ## The figure
 
