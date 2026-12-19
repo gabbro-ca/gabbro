@@ -33,5 +33,3 @@ path = "src/bin/gb.rs"
 [dependencies]
 gabbro-core = { workspace = true }
 clap        = { workspace = true }
-bytemuck    = { workspace = true }
-num-complex = { workspace = true }
