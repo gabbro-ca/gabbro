@@ -132,6 +132,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `5b1f22bd` (2026-12-19) examples: das_node_picks, the catalogue route's pickphase takes none=empty, so a catalogue of events off the record gives no picks, not a stopped run
+- `5b1dba0f` (2026-12-19) Merge empty-pick-tables: pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended) (#571)
 - `58b41b7f` (2026-12-19) Merge main into empty-pick-tables: main at 36daa04b (#556, #568); HISTORY keeps both sides, the branch's entries first
 - `cb1d6a03` (2026-12-19) pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended)
 - `313a9c11` (2026-12-19) Merge das-node-picks-review: examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#556)
