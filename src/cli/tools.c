@@ -2437,6 +2437,119 @@ static const char *const refs_eventmask[] = {
     "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6.",
 };
 
+static const gb_param params_fbpick[] = {
+    { "v",      "float",  NULL,
+      "the first arrival's apparent velocity of the guide t0 + |x| "
+      "/ v; must be given unless guide= is", NULL, NULL },
+    { "t0",     "float",  "0",
+      "the guide's intercept, seconds", NULL, NULL },
+    { "x",      "string", NULL,
+      "a float or double file of one offset per trace, in place of "
+      "o2 + j d2", NULL, "in" },
+    { "guide",  "string", NULL,
+      "a float or double file of one guide time per trace, seconds, "
+      "in place of t0 + |x| / v", NULL, "in" },
+    { "xmin",   "float",  "0",
+      "the least |offset| picked", NULL, NULL },
+    { "xmax",   "float",  "no limit",
+      "the greatest |offset| picked", NULL, NULL },
+    { "pre",    "float",  "0.05",
+      "the first window starts this long before the guide, seconds", NULL, NULL },
+    { "post",   "float",  "0.1",
+      "and ends this long after it, seconds", NULL, NULL },
+    { "niter",  "int",    "2",
+      "the passes against a pilot; 0 keeps the first window's AIC "
+      "onsets", NULL, NULL },
+    { "nmed",   "int",    "11",
+      "the traces of the first guide's running median and of a "
+      "pilot", NULL, NULL },
+    { "gmed",   "int",    "5",
+      "the traces of the running median that makes each next guide", NULL, NULL },
+    { "rpre",   "float",  "0.04",
+      "a pass's window starts this long before the guide, seconds", NULL, NULL },
+    { "rpost",  "float",  "0.06",
+      "and ends this long after it, seconds", NULL, NULL },
+    { "cpre",   "float",  "0.01",
+      "the correlation's window starts this long before the pilot's "
+      "onset, seconds", NULL, NULL },
+    { "cpost",  "float",  "0.03",
+      "and ends this long after it, seconds", NULL, NULL },
+    { "maxlag", "float",  "0.01",
+      "the largest lag of a trace against its pilot, seconds", NULL, NULL },
+    { "ccmin",  "float",  "0.6",
+      "the least correlation with the pilot a kept pick has", NULL, NULL },
+    { "snrmin", "float",  "2",
+      "the least SNR a kept pick has, a ratio of rms amplitudes", NULL, NULL },
+    { "snrwin", "float",  "0.02",
+      "the length of the SNR's windows, seconds", NULL, NULL },
+    { "gap",    "float",  "0.02",
+      "a pass's SNR measures the noise ending this long before the "
+      "pick, seconds", NULL, NULL },
+};
+static const char desc_fbpick[] =
+    "The first break of each trace of a gather: time on axis 1 (seconds),\n"
+    "a trace per index of axis 2 at the offset o2 + j d2 or the one x=\n"
+    "gives; every index beyond axis 2 is another gather, picked on its\n"
+    "own. Traces whose |offset| is outside xmin= to xmax= are not picked\n"
+    "and take no part.\n"
+    "\n"
+    "1. The guide: t0 + |x| / v, the first arrival's moveout, or the time\n"
+    "guide= gives for each trace. Each trace's onset is the AIC split of\n"
+    "its samples from the guide less pre= to the guide plus post= (Maeda,\n"
+    "1985; the least k ln var(x_0..x_{k-1}) + (n - k - 1) ln\n"
+    "var(x_k..x_{n-1}) over the splits from 2 to n - 3), and its SNR the\n"
+    "rms of snrwin= seconds from the onset over that of snrwin= before the\n"
+    "window. With niter=0 these are the picks, kept where the SNR is at\n"
+    "least snrmin=.\n"
+    "\n"
+    "2. Otherwise the onsets with that SNR, smoothed by a running median\n"
+    "of nmed= traces along each side of the source (the sign of the\n"
+    "offset), are the guide, and niter= times over: each trace's window\n"
+    "from rpre= before the guide to rpost= after it, scaled to unit rms;\n"
+    "the pilot of a trace, the mean of those windows of the nmed= traces\n"
+    "about it on its side; the pilot's AIC onset; and the trace's lag\n"
+    "within maxlag= of the pilot by normalised cross-correlation over cpre=\n"
+    "before to cpost= after that onset. The pick is the guide's window\n"
+    "start plus the pilot's onset plus the lag, kept where the correlation\n"
+    "is at least ccmin= and the SNR (the rms after the pick over that of\n"
+    "snrwin= ending gap= before it) at least snrmin=; the kept picks,\n"
+    "smoothed by a running median of gmed= traces, are the next guide. A\n"
+    "running median holds its ends, and a trace of no pick takes its\n"
+    "side's medians interpolated by trace.\n"
+    "\n"
+    "The output is a table of n1 = 3 (time, the correlation, the SNR;\n"
+    "fbpick_columns) per trace, zero where no pick is kept, the axes\n"
+    "beyond 1 the input's. A weak arrival is picked better on a stack of\n"
+    "gathers shifted to a common moveout than on one shot alone. Float or\n"
+    "double data; the output keeps the type. One gather is held at a\n"
+    "time.\n";
+static const char *const usage_fbpick[] = {
+    "" GB_CLI_PREFIX "fbpick v=... [t0=0] [x=off.rsf | guide=g.rsf] [xmin=0 xmax=...] [pre=0.05 post=0.1] [niter=2 nmed=11 gmed=5 rpre=0.04 rpost=0.06 cpre=0.01 cpost=0.03 maxlag=0.01 ccmin=0.6] [snrmin=2 snrwin=0.02 gap=0.02] gather.rsf picks.rsf",
+    "" GB_CLI_PREFIX "fbpick v=2500 t0=0.02 x=dist.rsf xmin=60 shot.rsf fb.rsf",
+};
+static const gb_input inputs_fbpick[] = {
+    { "in.rsf", "one", "float or double",
+      "the gathers, time on axis 1, traces on axis 2; stdin when no file is named" },
+    { "x=off.rsf", "one or none", "float or double, one value per trace",
+      "the offset of each trace, in place of o2 + j d2" },
+    { "guide=g.rsf", "one or none", "float or double, one value per trace",
+      "the guide's time of each trace, in place of t0 + |x| / v" },
+};
+static const gb_example examples_fbpick[] = {
+    { "A step between 0.100 and 0.102 s on traces at 100 and 110 m: the onset is the sample at 0.102 s",
+      "" GB_CLI_PREFIX "math n1=100 n2=2 d1=0.002 d2=10 o2=100 \\\n    result=\"0.5+0.5*tanh((x1-0.101)/0.0001)\" |\n" GB_CLI_PREFIX "fbpick v=1000 niter=0 pre=0.05 post=0.05 |\n" GB_CLI_PREFIX "window n1=1 |\n" GB_CLI_PREFIX "disfil",
+      "0:         0.102        0.102", 0,
+      NULL, NULL },
+    { "The guide needs a velocity or a file",
+      "" GB_CLI_PREFIX "spike n1=100 n2=2 | " GB_CLI_PREFIX "fbpick",
+      "fbpick: the guide is t0 + |x| / v, so v= (the first arrival's apparent velocity) must be given and positive, or guide= must name a file of one time per trace", 1,
+      NULL, NULL },
+};
+static const char *const refs_fbpick[] = {
+    "Maeda, N., 1985, A method for reading and checking phase times in autoprocessing system of seismic wave data: Zisin, 38, 365-379, doi:10.4294/zisin1948.38.3_365.",
+    "Sleeman, R., and van Eck, T., 1999, Robust automatic P-phase picking: an on-line implementation in the analysis of broadband seismogram recordings: Physics of the Earth and Planetary Interiors, 113, 265-275, doi:10.1016/S0031-9201(99)00007-2.",
+};
+
 static const gb_param params_fft1[] = {
     { "inv",  "bool", "false",
       "inverse: complex half spectrum in, real trace out", NULL, NULL },
@@ -8664,6 +8777,12 @@ const gb_tool gb_tools[] = {
       inputs_eventmask, NP(inputs_eventmask),
       examples_eventmask, NP(examples_eventmask),
       refs_eventmask, NP(refs_eventmask), 0, gb_tool_eventmask, NULL },
+    { "fbpick",     "First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces.",
+      desc_fbpick, usage_fbpick, NP(usage_fbpick),
+      params_fbpick, NP(params_fbpick),
+      inputs_fbpick, NP(inputs_fbpick),
+      examples_fbpick, NP(examples_fbpick),
+      refs_fbpick, NP(refs_fbpick), 0, gb_tool_fbpick, NULL },
     { "fft1",       "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
       desc_fft1, usage_fft1, NP(usage_fft1),
       params_fft1, NP(params_fft1),
