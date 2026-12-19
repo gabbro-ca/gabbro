@@ -16851,18 +16851,19 @@ def test_pickheatmap(build, work):
 
 ## ---- matchfilter: the Wiener matching filter between two gathers ------
 
-def mf_reference(d, g, dt, eps, fmin, fmax, j0, j1, ntap, norm):
+def mf_reference(d, g, dt, eps, fmin, fmax, j0, j1, ntap, norm, nf=None):
     '''the page's filter in numpy: d, g (traces, n1); the lags j0 to j1 in samples, tapered; and W'''
     n1 = d.shape[-1]
-    nf = 2 * n1
-    while True:
-        m = nf
-        for p in (2, 3, 5, 7, 11):
-            while m % p == 0:
-                m //= p
-        if m == 1:
-            break
-        nf += 1
+    if nf is None:
+        nf = 2 * n1
+        while True:
+            m = nf
+            for p in (2, 3, 5, 7, 11):
+                while m % p == 0:
+                    m //= p
+            if m == 1:
+                break
+            nf += 1
     keep = (np.linalg.norm(d, axis=1) > 0) & (np.linalg.norm(g, axis=1) > 0)
     d, g = d[keep], g[keep]
     if norm:
@@ -16916,6 +16917,15 @@ def test_matchfilter(build, work):
                 f1 = rsf.RsfFile(work / f'mf_m1_{int(double)}{int(norm)}.rsf')
                 check('matchfilter M1 the output\'s axis 1 is the lag from tmin=',
                       f1.axes[0].n == 151 and abs(f1.axes[0].o + 0.2) < 1e-12 and f1.axes[0].d == dt)
+    ## M1: nfft= pads to the length given (a power of two here), and one under twice n1 less one is refused
+    pr, got = mf('m1n', d, g, 'eps=0.05', 'fmin=10', 'fmax=60', 'tmin=-0.2', 'tmax=0.4', 'nfft=512', 'norm=y', double=True, spec=True)
+    want, W = mf_reference(d, g, dt, 0.05, 10.0, 60.0, -50, 100, 0, True, nf=512)
+    Wg = np.array(rsf.RsfFile(work / 'mf_m1n_W.rsf').array).ravel() if got is not None else None
+    check('matchfilter M1 nfft=512: the filter and W of a transform of 512',
+          got is not None and np.allclose(got, want, rtol=0, atol=1e-12 * np.abs(want).max()) and Wg.size == 257
+          and np.allclose(Wg, W, rtol=0, atol=1e-5 * np.abs(W).max()), pr.stderr)
+    pr, _ = mf('m1b', d, g, 'nfft=398', double=True)
+    check('matchfilter M1 nfft= under twice n1 less one is refused', pr.returncode == 1 and 'at least 399' in pr.stderr, pr.stderr)
     ## M2: a known wavelet back: 12 traces of sparse reflectivity from 0.2 s, each convolved with a 25 Hz Ricker
     ## centred at a lag of 0.03 s; the filter is that wavelet, acausal part and all
     g = np.zeros((ntr, nt))

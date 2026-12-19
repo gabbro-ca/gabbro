@@ -162,6 +162,15 @@ int gb_tool_matchfilter(int argc, char **argv)
 
     nf = n1 > INT_MAX / 2 ? -1 : good_size(2 * n1);
     if (nf < 0) { rc = refuse("a trace too long to transform"); goto done; }
+    if (gbcli_has(&a, "nfft")) {
+        nf = gbcli_int(&a, "nfft", nf);
+        if (nf < 2 * n1 - 1) {
+            fprintf(stderr, PROG ": nfft= is the padded length of the transform, at least %d (twice the trace's %d "
+                    "samples less one), so that no lag wraps\n", 2 * n1 - 1, n1);
+            rc = 1;
+            goto done;
+        }
+    }
     nc    = nf / 2 + 1;
     df    = 1.0 / ((double)nf * ax1.d);
     eps   = gbcli_float(&a, "eps", 0.01);

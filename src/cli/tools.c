@@ -4049,6 +4049,8 @@ static const gb_param params_matchfilter[] = {
     { "taper",   "float",  "0",
       "the length of the cosine taper at each end of the lags "
       "written, seconds", NULL, NULL },
+    { "nfft",    "int",    "the first length of factors 2 to 11 at or above 2 n1",
+      "the padded length of the transform, at least 2 n1 - 1", NULL, NULL },
     { "norm",    "bool",   "n",
       "divide each trace of both gathers by its L2 norm first", NULL, NULL },
     { "specout", "string", NULL,
@@ -4071,9 +4073,10 @@ static const char desc_matchfilter[] =
     "receiver's coupling; a pair with a trace of no samples is left out.\n"
     "\n"
     "Both gathers have time on axis 1 and the same samples (n1, d1, o1)\n"
-    "and traces; each trace is padded with zeros to at least twice its\n"
-    "length before the transform, so lags up to the trace's length either\n"
-    "way do not wrap. The output is w at the lags from tmin= to tmax=\n"
+    "and traces; each trace is padded with zeros to nfft= samples before\n"
+    "the transform, by default the first length of no prime factor beyond\n"
+    "11 at or above twice the trace's, and never under twice it less one,\n"
+    "so lags up to the trace's length either way do not wrap. The output is w at the lags from tmin= to tmax=\n"
     "(default the whole of that range), time on axis 1 as a lag (o1 at\n"
     "tmin=, positive when the input is later than green=), one trace; a\n"
     "cosine of taper= seconds tapers each end. specout= writes W, complex,\n"
@@ -4081,7 +4084,7 @@ static const char desc_matchfilter[] =
     "peak normalisation of the wavelet is a call of bandpass or scale\n"
     "after it. Float or double data; the output keeps the input's type.\n";
 static const char *const usage_matchfilter[] = {
-    "" GB_CLI_PREFIX "matchfilter green=g.rsf [eps=0.01] [fmin=... fmax=...] [tmin=... tmax=...] [taper=0] [norm=n] [specout=W.rsf] recorded.rsf wavelet.rsf",
+    "" GB_CLI_PREFIX "matchfilter green=g.rsf [eps=0.01] [fmin=... fmax=...] [tmin=... tmax=...] [taper=0] [norm=n] [nfft=...] [specout=W.rsf] recorded.rsf wavelet.rsf",
     "" GB_CLI_PREFIX "matchfilter green=green.rsf norm=y eps=0.1 fmin=3 fmax=12 tmin=-0.1 tmax=0.4 taper=0.05 near.rsf wavelet.rsf",
 };
 static const gb_input inputs_matchfilter[] = {
