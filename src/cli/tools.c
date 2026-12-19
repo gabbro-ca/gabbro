@@ -6617,7 +6617,7 @@ static const gb_example examples_scale[] = {
       NULL, NULL },
     { "norm= with no block to normalize is refused",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "scale norm=l2",
-      "scale: norm= says how to normalize", 1,
+      "scale: norm= says how to normalize, and with axis=0 there is no block to normalize; give axis= too", 1,
       NULL, NULL },
 };
 

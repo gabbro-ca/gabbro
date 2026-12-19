@@ -59,7 +59,7 @@ expect  = "0:           0.6            0          0.8"
 [[example]]
 title   = "norm= with no block to normalize is refused"
 cmd     = "{gb}spike n1=3 | {gb}scale norm=l2"
-expect  = "scale: norm= says how to normalize"
+expect  = "scale: norm= says how to normalize, and with axis=0 there is no block to normalize; give axis= too"
 refuses = true
 
 [[param]]

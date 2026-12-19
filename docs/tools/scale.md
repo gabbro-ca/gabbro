@@ -89,7 +89,7 @@ gbspike n1=3 | gbscale norm=l2
 refuses with:
 
 ```
-scale: norm= says how to normalize
+scale: norm= says how to normalize, and with axis=0 there is no block to normalize; give axis= too
 ```
 
 Every tool also takes the universal options (`gbscale --help` lists them); `gbscale --describe` emits this whole reference as json, `gb doc scale` prints it.
