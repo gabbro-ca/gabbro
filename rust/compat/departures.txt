@@ -36,6 +36,10 @@ taper (float or double data only): a complex file is refused with the truth, nev
 agc (float or double data only): a native_int file still gets "run dd first"
 agc (float or double data only): a complex file is refused with the truth, never "run dd first"
 
+# a refusal names the option the way the rust command line spells it
+# (--p0) where C's says p0=
+dip refuses p0=1e39, past the whole trace
+
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
 smooth mem=9.4e-5 refuses the 108 kB input in one line that says to raise mem=

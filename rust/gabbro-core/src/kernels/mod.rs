@@ -10,6 +10,7 @@ pub mod agc;
 pub mod bandpass;
 pub mod clip;
 pub mod deco;
+pub mod dip;
 pub mod dix;
 pub mod fft1;
 pub mod smooth;

@@ -15,6 +15,7 @@ pub mod bandpass;
 pub mod chain;
 pub mod clip;
 pub mod deco;
+pub mod dip;
 pub mod dix;
 pub mod fft1;
 pub mod smooth;
@@ -91,6 +92,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
     tool::<deco::Args>(),
+    tool::<dip::Args>(),
     tool::<dix::Args>(),
     tool::<fft1::Args>(),
     tool::<smooth::Args>(),

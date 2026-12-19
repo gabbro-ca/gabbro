@@ -17,6 +17,7 @@ use crate::kernels::agc::Agc;
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::deco::Deco;
+use crate::kernels::dip::Dip;
 use crate::kernels::dix::{self, Dix};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
@@ -719,6 +720,92 @@ impl TraceRun for DecoRun {
 impl WholeRun for DecoRun {
     fn run(&self, b: Block) -> Result<Block> {
         b.apply_real("deco", &DecoBlock { run: self, first: 0, ensemble: true })
+    }
+}
+
+// ---- dip ----------------------------------------------------------------------
+
+struct DipSpec {
+    rect1: usize,
+    rect2: usize,
+    niter: usize,
+    p0: f64,
+    pmax: f64,
+}
+
+/// `gb dip`: the local slope of every sample, in samples per trace, of
+/// each panel of axes 1 and 2: `niter` smoothed Gauss-Newton passes from
+/// `p0` over boxes and triangles of half-widths `rect1 - 1` and `rect2 -
+/// 1`, held to |p| <= `pmax`. Each panel is the whole of its passes, so
+/// the step holds the whole cube, as the C tool does.
+pub fn dip(rect1: i64, rect2: i64, niter: i64, p0: f64, pmax: f64) -> Result<Step> {
+    if rect1 < 1 || rect2 < 1 {
+        bail!("--rect1 and --rect2 must be positive");
+    }
+    if niter < 1 {
+        bail!("--niter must be at least 1");
+    }
+    for (key, v) in [("p0", p0), ("pmax", pmax)] {
+        if !v.is_finite() {
+            bail!("--{key}={} is not finite", dix::num(v));
+        }
+    }
+    if pmax <= 0.0 {
+        bail!("--pmax must be positive");
+    }
+    if p0.abs() > pmax {
+        bail!("--p0={} starts outside |p| <= --pmax={}", dix::num(p0), dix::num(pmax));
+    }
+    Ok(Box::new(DipSpec { rect1: rect1 as usize, rect2: rect2 as usize, niter: niter as usize, p0, pmax }))
+}
+
+impl StepSpec for DipSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("dip", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to estimate across");
+        }
+        let (n1, n2) = (m.axes[0].n, m.axes[1].n);
+        if n1 < 3 {
+            bail!("axis 1 needs at least three samples for the three-point shift");
+        }
+        if n2 < 2 {
+            bail!("axis 2 needs at least two traces to predict between");
+        }
+        // a slope past n1-1 samples per trace steps past the whole trace
+        // and reads nothing of it
+        if self.p0.abs() > (n1 - 1) as f64 {
+            bail!(
+                "--p0={} steps past the whole trace; |p0| must be at most n1-1 = {} samples per trace",
+                dix::num(self.p0),
+                n1 - 1
+            );
+        }
+        let (b1, b2) = (2 * self.rect1 as u128 - 1, 2 * self.rect2 as u128 - 1);
+        if b1 > n1 as u128 || b2 > n2 as u128 {
+            bail!(
+                "--rect1={} --rect2={} puts a {b1} by {b2} box on a panel of {n1} by {n2}",
+                self.rect1,
+                self.rect2
+            );
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to estimate from");
+        }
+        let run = Dip::new(n1, n2, self.rect1, self.rect2, self.niter, self.p0, self.pmax);
+        Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(DipRun(run))) })
+    }
+}
+
+struct DipRun(Dip);
+
+impl WholeRun for DipRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.field(&v)),
+            Block::F64(v) => Block::F64(self.0.field(&v)),
+            _ => bail!("dip was handed samples of the wrong type"),
+        })
     }
 }
 
