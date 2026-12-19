@@ -1934,7 +1934,7 @@
 
 
 <h1 id="reproducible-examples">Reproducible examples<a class="headerlink" href="#reproducible-examples" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-17 12:04 MST</p>
+<p>Updated 2026-12-18 11:47 MST</p>
 <p>Each directory here is a flow that makes its own small synthetic
 data (all but one, <code>quarry_blast</code>, which reads a real record kept
 outside the repository), runs in a few seconds, and carries a <code>check.py</code> that holds its
@@ -2024,6 +2024,12 @@ under <code>gb repro</code>.</p>
 <td>an explosion and a strike-slip under an 80-station array, from a SEG-Y field file to a label for each, a blast or not, by the first motions of its P picks, and a place</td>
 <td>convert, put, bandpass, stalta, pickphase, firstmotion, math, ttfield, hypoloc, window, wiggle</td>
 <td>side outputs read by later tasks (<code>trigout=</code>, <code>eventsout=</code>, <code>polout=</code>), python actions writing rsf files and drawing pngs</td>
+</tr>
+<tr>
+<td><a href="das_node_picks/">das_node_picks</a></td>
+<td>P and S picks on a fibre down a hole and back up and on 3C nodes, each with the SNR around it and a class (good, nominal, bad) that says how far it can be trusted; detection taking the S for a weak P; the same flow on real records from a directory</td>
+<td>bandpass, math, stalta, pickphase</td>
+<td>side outputs read by later tasks, python actions writing trigger tables, csv tables and a png, <code>f.fetch</code> of real records when an environment variable is set</td>
 </tr>
 <tr>
 <td><a href="quarry_blast/">quarry_blast</a></td>
@@ -2155,7 +2161,7 @@ study and belongs elsewhere.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>eaa8cf4d2987</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>2d6c5ee705ed</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
