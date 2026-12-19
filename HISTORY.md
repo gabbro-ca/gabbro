@@ -132,6 +132,38 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `cd11808c` (2026-12-19) zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back
+- `b8bc293e` (2026-12-19) Merge das-node-picks-none-empty: examples: das_node_picks completes, with tables of no rows, on a record or catalogue with no event (none=empty) (#575)
+- `740efe2a` (2026-12-19) examples: das_node_picks, the detection route's stalta and pickphase take none=empty, so a record of noise alone gives no events, not a stopped run
+- `8b725b8b` (2026-12-19) Merge main into das-node-picks-none-empty: main at 1c73144d (#571); HISTORY keeps both sides, the branch's entries first
+- `5b1f22bd` (2026-12-19) examples: das_node_picks, the catalogue route's pickphase takes none=empty, so a catalogue of events off the record gives no picks, not a stopped run
+- `d5bc0c89` (2026-12-19) Merge a-dispersion-volume: dispersion: a volume of gathers in one call, a panel per gather, and x= a row of offsets per gather (#557)
+- `51f95941` (2026-12-19) Merge main into a-dispersion-volume: main at b218df62 (#568, #556, #571, #546, #547, #548, #549, #567); HISTORY keeps both sides, the branch's entries first
+- `2455eb1f` (2026-12-18) dispersion: a volume of gathers in one call, a panel per gather, x= a row of offsets per gather
+- `ac0494be` (2026-12-19) Merge fbpick: fbpick: first breaks of a gather, AIC onsets about a guide refined against a pilot of neighbouring traces (part of #520 and #403) (#567)
+- `20795727` (2026-12-19) Merge main into fbpick: main at 687847c6 (#546, #547, #548, #549, #556, #568, #571); HISTORY keeps both sides, the branch's entries first
+- `3564feb3` (2026-12-18) Merge main into fbpick: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `1c0b3d89` (2026-12-18) fbpick: a guide between picks interpolated as np.interp rounds it, slope (x - x0) + y0 in one fused multiply-add
+- `67c371b6` (2026-12-18) fbpick: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `017a616c` (2026-12-18) fbpick: first breaks of a gather, AIC onsets about a guide refined against a pilot of neighbouring traces (part of #520 and #403)
+- `26e7ff74` (2026-12-19) Merge a-cat-many: cat: any number of inputs, where 64 was the most (#549)
+- `24af2193` (2026-12-19) Merge main into a-cat-many: main at af06ac3e (#568, #556, #571, #546, #547, #548); HISTORY keeps both sides, the branch's entries first
+- `117b50aa` (2026-12-18) Merge main into a-cat-many: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first
+- `1e84066e` (2026-12-18) cat: any number of inputs, where 64 was the most
+- `faca1ce1` (2026-12-19) Merge a-scale-l2: scale: norm=l2 divides each block by its euclidean norm (#548)
+- `d6505cf8` (2026-12-19) Merge main into a-scale-l2: main at 24e45f5a (#568, #556, #571, #546, #547); HISTORY keeps both sides, the branch's entries first
+- `256beb6b` (2026-12-18) Merge main into a-scale-l2: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `9ac39af1` (2026-12-18) docs: the data model page's recorded scale parameters hold norm=max
+- `1c91adee` (2026-12-18) scale: the refusal example of norm= with axis=0 expects its whole stderr line
+- `ed3031a2` (2026-12-18) scale: norm=l2 divides each block by its euclidean norm
+- `c415e473` (2026-12-19) Merge a-mutter-times: mutter: tmute= mutes each trace at its own time from a file, and taper=cosine shapes the taper (#547)
+- `87e91fa8` (2026-12-19) Merge main into a-mutter-times: main at d29e6cf0 (#568, #556, #571, #546); HISTORY keeps both sides, the branch's entries first
+- `82e2db3b` (2026-12-18) Merge main into a-mutter-times: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `6072b1ee` (2026-12-18) mutter: the refusal example of tmute= beside a line expects its whole stderr line
+- `740ae991` (2026-12-18) mutter: tmute= mutes each trace at its own time from a file, and taper=cosine shapes the taper
+- `63be992b` (2026-12-19) Merge a-bandpass-band: bandpass: design=band, the analog Butterworth band-pass, and passes=, the response applied that many times (#546)
+- `e70a8f86` (2026-12-19) Merge main into a-bandpass-band: main at 1c73144d (#568, #556, #571); HISTORY keeps both sides, the branch's entries first
+- `9122db7d` (2026-12-18) Merge main into a-bandpass-band: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entry first; tutorial 5 lists the bandpass stage at main's version with the branch's design and passes, and keeps the later Updated line
+- `225dfe13` (2026-12-18) bandpass: design=band, the analog Butterworth band-pass, and passes=, the response applied that many times
 - `5b1dba0f` (2026-12-19) Merge empty-pick-tables: pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended) (#571)
 - `58b41b7f` (2026-12-19) Merge main into empty-pick-tables: main at 36daa04b (#556, #568); HISTORY keeps both sides, the branch's entries first
 - `cb1d6a03` (2026-12-19) pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended)

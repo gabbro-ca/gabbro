@@ -8,6 +8,7 @@ Zero-phase Butterworth bandpass along axis 1.
 ```sh
 gbbandpass flo=... fhi=... [pad=n] in.rsf out.rsf
 gbbandpass fhi=60 [nhi=4] < in.rsf > out.rsf
+gbbandpass design=band flo=3 fhi=8 passes=2 pad=y in.rsf out.rsf
 ```
 
 Each trace's spectrum is scaled by a Butterworth amplitude
@@ -21,6 +22,19 @@ where the response is 1/sqrt(2). nlo= and nhi= are the orders,
 neither corner, a corner at or past the Nyquist 1/(2 d1), or
 flo at or above fhi is refused.
 
+design=band takes the analog Butterworth band-pass instead of the
+two cuts in series: the low-pass of order n carried to the band by
+s -> (s^2 + w0^2)/(s B), w0^2 the product and B the difference of
+the corners. Its response is |H| = 1/sqrt(1 + x^(2 n)), x =
+(f^2 - flo fhi)/(f (fhi - flo)): one at the centre sqrt(flo fhi),
+1/sqrt(2) at both corners, and closer to a wall than the cascade
+of the same order in a narrow band. It needs both corners and one
+order (nlo= and nhi= the same, or one of them). passes= applies the
+response that many times, |H|^passes: passes=2 is the response of
+a recursive filter run forward and backward, whose corners are at
+one half. The response is a function of frequency alone, never of
+d1, so traces sampled at 4 ms and at 0.4 ms get the same filter.
+
 The response multiplies the trace's own discrete spectrum, which
 is a circular convolution in time: the trace's end wraps onto its
 start. That is not a corner case. Under the chain's own flo=0.5 a
@@ -32,7 +46,8 @@ effective length L and trims back, so the product is the linear
 convolution. L is the time the slowest corner's envelope,
 exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the
 magnitude's nearest singularities lie fc sin(pi/(2 n)) off the real
-axis), and at least n for an odd nlo=, whose |f|^n kink at zero
+axis; under design=band, the band's poles nearest it), and at
+least n when nlo= times passes= is odd, whose |f|^m kink at zero
 frequency leaves a tail falling only as a power of t. The linear
 convolution of a trace that starts or ends away from zero still has
 an edge transient from that truncation; detrend or taper first for
@@ -57,6 +72,8 @@ input's type: double in, double out.
 | `nlo=` | int | 4 | order of the low cut; steeper is closer to a wall |
 | `nhi=` | int | 4 | order of the high cut |
 | `pad=` | bool | false | zero-pad each trace to a fast length at least n plus the filter's effective length and trim back: the linear convolution, where the default is circular |
+| `design=` | enum | cascade | cascade: the low cut and the high cut in series; band: the analog Butterworth band-pass of one order, carried from the low-pass by s -> (s^2 + w0^2)/(s B), which needs both corners |
+| `passes=` | int | 1 | how many times the response is applied, &#124;H&#124;^passes; 2 is a recursive filter run forward and backward, its corners at one half |
 
 ## Examples
 
@@ -75,6 +92,21 @@ prints:
 
 ```
 0:    0.70710677            0  -0.70710677            0   0.70710677
+```
+
+**Under design=band passes=2 a cosine at a corner keeps one half**
+
+```sh
+gbmath n1=12 d1=1 result="cos(2*pi*x1/4)" |
+gbbandpass design=band flo=0.25 fhi=0.4444444444444444 passes=2 |
+gbthreshold value=1e-6 |
+gbdisfil
+```
+
+prints:
+
+```
+0:           0.5            0         -0.5            0          0.5
 ```
 
 **A filter with no corner is refused**

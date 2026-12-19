@@ -93,6 +93,10 @@ FILE_PARAMS = {
     'eventmask': {
         'maskout': 'out',
     },
+    'fbpick': {
+        'x':     'in',
+        'guide': 'in',
+    },
     'firstmotion': {
         'picks':  'in',
         'events': 'in',
@@ -157,7 +161,8 @@ FILE_PARAMS = {
         'srcs': 'in',
     },
     'mutter': {
-        'x': 'in',
+        'x':     'in',
+        'tmute': 'in',
     },
     'nmo': {
         'vel': 'in',

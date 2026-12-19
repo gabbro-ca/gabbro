@@ -35,6 +35,7 @@
 | [gbelevslice](elevslice.md) | A column model hung from its surface, read at elevations. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbeventmask](eventmask.md) | Zero the loudest fraction of each window, judged by the stacked envelope. |
+| [gbfbpick](fbpick.md) | First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |
@@ -53,7 +54,7 @@
 | [gbmask](mask.md) | One where a value is inside the bounds, zero outside. |
 | [gbmath](math.md) | Evaluate an expression over data and coordinates. |
 | [gbmembrane](membrane.md) | Green's functions of the 2D membrane wave equation on local phase-velocity maps. |
-| [gbmutter](mutter.md) | Mute above or below a linear time-offset line. |
+| [gbmutter](mutter.md) | Mute above or below a linear time-offset line, or a time given per trace. |
 | [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbnoisecorr](noisecorr.md) | The correlation volume of a synthetic noise field from membrane Green's functions. |
