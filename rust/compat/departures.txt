@@ -20,6 +20,15 @@ smooth a b output=o runs, writes the bytes of the plain call, and says in one li
 smooth a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
 smooth -i x other last writes last as before, and other is not made
 smooth -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+scale -i x other last writes last as before, and other is not made
+scale -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+
+# the setup page quotes C scale's note for a positional no input reads,
+# which the port refuses instead
+docs/guide/setup-details.md gives the call of a positional no input reads and the line scale prints for it
 
 # the type refusals are checked against C's wording, which names fewer
 # types than the port's tools take
@@ -33,9 +42,13 @@ clip (float or double data only): a native_int file still gets "run dd first"
 clip (float or double data only): a complex file is refused with the truth, never "run dd first"
 stack (float or double data only): a native_int file still gets "run dd first"
 stack (float or double data only): a complex file is refused with the truth, never "run dd first"
+scale (float or double data only): a native_int file still gets "run dd first"
+scale (float or double data only): a complex file is refused with the truth, never "run dd first"
+gain (float or double data only): a native_int file still gets "run dd first"
+gain (float or double data only): a complex file is refused with the truth, never "run dd first"
 
 # a refusal names the option the way the rust command line spells it
-# (--count, --op) where C's says count= and op=
+# (--count where C's says count=)
 stack refuses count=live with op=argmax, in one line
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing

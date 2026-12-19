@@ -31,6 +31,14 @@ use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::axis::Axis;
 use crate::meta::Meta;
 use crate::{bail, Error, Real, Result};
+use crate::kernels::gain::Gain;
+use crate::kernels::mask::Mask;
+use crate::kernels::noise::{Draws, Noise};
+use crate::kernels::reverse::{flips, reverse_meta, Reverse};
+use crate::kernels::scale::{multiply, normalize, Scale};
+use crate::kernels::segment::Segment;
+use crate::kernels::sort::{sort, Order};
+use crate::kernels::threshold::Threshold;
 
 // ---- bandpass -----------------------------------------------------------------
 
@@ -889,6 +897,352 @@ impl TraceRun for ResampRun {
             Block::F64(v) => Block::F64(self.traces(&v)),
             _ => bail!("resamp was handed samples of the wrong type"),
         })
+    }
+}
+
+
+// ---- threshold ----------------------------------------------------------------
+
+struct ThresholdSpec(Threshold);
+
+/// `gb threshold`: the samples with |x| below a value zeroed, the rest
+/// kept (hard) or shrunk toward zero by it (soft).
+pub fn threshold(t: Threshold) -> Result<Step> {
+    t.validate()?;
+    Ok(Box::new(ThresholdSpec(t)))
+}
+
+impl StepSpec for ThresholdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("threshold", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to threshold");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ThresholdRun(self.0))) })
+    }
+}
+
+struct ThresholdRun(Threshold);
+
+impl RealOp for ThresholdRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v);
+        Ok(())
+    }
+}
+
+impl TraceRun for ThresholdRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("threshold", self)
+    }
+}
+
+// ---- scale --------------------------------------------------------------------
+
+struct ScaleSpec(Scale);
+
+/// `gb scale`: every sample times a constant, or each block of axes 1
+/// through `axis` divided by its own peak. A constant and a block of one
+/// trace work trace by trace; a block of several needs the whole cube
+/// here (gb scale itself streams a few blocks at a time instead).
+pub fn scale(s: Scale) -> Step {
+    Box::new(ScaleSpec(s))
+}
+
+/// Samples in one block of a normalization along axes 1..=axis, once
+/// the input has passed [`scale`]'s checks.
+pub fn scale_block(m: &Meta, axis: NonZeroUsize) -> usize {
+    m.axes.iter().take(axis.get()).map(|a| a.n).product()
+}
+
+impl StepSpec for ScaleSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("scale", dtype)?;
+        let run = match self.0 {
+            Scale::Factor(f) => Run::Trace(Box::new(ScaleRun::Factor(f))),
+            Scale::Normalize(axis) => {
+                let nd = m.axes.len();
+                if axis.get() > nd {
+                    bail!("--axis={axis} outside the input's {nd}");
+                }
+                if let Some(k) = m.axes.iter().take(axis.get()).position(|a| a.n == 0) {
+                    bail!("axis {} is empty, so there is no block to normalize", k + 1);
+                }
+                let run = ScaleRun::Normalize(scale_block(m, axis));
+                if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) }
+            }
+        };
+        Ok(Started { meta: m.clone(), dtype, run })
+    }
+}
+
+/// A scale started: the constant, or the samples in one block.
+pub enum ScaleRun {
+    Factor(f64),
+    Normalize(usize),
+}
+
+impl RealOp for ScaleRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        match *self {
+            ScaleRun::Factor(f) => multiply(v, f),
+            ScaleRun::Normalize(block) => normalize(v, block),
+        }
+        Ok(())
+    }
+}
+
+impl TraceRun for ScaleRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("scale", self)
+    }
+}
+
+impl WholeRun for ScaleRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("scale", self)
+    }
+}
+
+// ---- gain ---------------------------------------------------------------------
+
+struct GainSpec(Gain);
+
+/// `gb gain`: each sample times t^tpow exp(epow t), then raised to gpow
+/// with its sign kept, trace by trace.
+pub fn gain(g: Gain) -> Result<Step> {
+    g.validate()?;
+    Ok(Box::new(GainSpec(g)))
+}
+
+impl StepSpec for GainSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("gain", dtype)?;
+        let Some(ax1) = m.axes.first().filter(|a| a.n >= 1) else {
+            bail!("the input has no axis 1 to gain along");
+        };
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to gain");
+        }
+        let run = GainRun { gain: self.0, fac: self.0.factors(ax1) };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+struct GainRun {
+    gain: Gain,
+    fac: Vec<f64>,
+}
+
+impl RealOp for GainRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.gain.apply(&self.fac, v);
+        Ok(())
+    }
+}
+
+impl TraceRun for GainRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("gain", self)
+    }
+}
+
+// ---- mask ---------------------------------------------------------------------
+
+struct MaskSpec(Mask);
+
+/// `gb mask`: an int32 one where a sample is inside the bounds and zero
+/// outside, trace by trace.
+pub fn mask(k: Mask) -> Result<Step> {
+    k.validate()?;
+    Ok(Box::new(MaskSpec(k)))
+}
+
+impl StepSpec for MaskSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("mask", dtype)?;
+        Ok(Started { meta: m.clone(), dtype: Dtype::I32, run: Run::Trace(Box::new(MaskRun(self.0))) })
+    }
+}
+
+struct MaskRun(Mask);
+
+impl TraceRun for MaskRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let ones = match &b {
+            Block::F32(v) => self.0.apply(v),
+            Block::F64(v) => self.0.apply(v),
+            _ => bail!("mask was handed samples of the wrong type"),
+        };
+        Ok(Block::Raw { esize: 4, bytes: ones.iter().flat_map(|k| k.to_ne_bytes()).collect() })
+    }
+}
+
+// ---- reverse ------------------------------------------------------------------
+
+struct ReverseSpec {
+    which: usize,
+    opt: bool,
+}
+
+/// `gb reverse`: the axes the bitmask `which` names flipped (1 is axis 1,
+/// 2 is axis 2, 3 both), any sample type; with `opt` the coordinates
+/// follow. Axis 1 alone flips trace by trace; any other axis needs the
+/// whole cube.
+pub fn reverse(which: usize, opt: bool) -> Step {
+    Box::new(ReverseSpec { which, opt })
+}
+
+impl StepSpec for ReverseSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let flip = flips(self.which, m.axes.len())?;
+        let counts = m.counts();
+        if counts.is_empty() || counts.iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to flip");
+        }
+        let meta = reverse_meta(m, &flip, self.opt);
+        let whole = flip.iter().skip(1).any(|f| *f);
+        let run = ReverseRun(Reverse { counts, flip });
+        let run = if whole { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
+        Ok(Started { meta, dtype, run })
+    }
+}
+
+struct ReverseRun(Reverse);
+
+impl GatherOp for ReverseRun {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        self.0.apply(v, unit)
+    }
+}
+
+impl TraceRun for ReverseRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
+    }
+}
+
+impl WholeRun for ReverseRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
+    }
+}
+
+// ---- noise --------------------------------------------------------------------
+
+struct NoiseSpec(Noise);
+
+/// `gb noise`: seeded noise added to every sample or put in its place,
+/// drawn in the samples' order, trace by trace.
+pub fn noise(k: Noise) -> Result<Step> {
+    k.validate()?;
+    Ok(Box::new(NoiseSpec(k)))
+}
+
+impl StepSpec for NoiseSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("noise", dtype)?;
+        let run = NoiseRun(std::sync::Mutex::new(Draws::new(self.0)));
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// The generator, carried from one block to the next: the draws follow
+/// the samples' order, as the pipeline hands the blocks over.
+struct NoiseRun(std::sync::Mutex<Draws>);
+
+impl TraceRun for NoiseRun {
+    fn block(&self, _first: usize, mut b: Block) -> Result<Block> {
+        let mut draws = self.0.lock().map_err(|_| Error::new("noise's generator was poisoned"))?;
+        match &mut b {
+            Block::F32(v) => draws.apply(v),
+            Block::F64(v) => draws.apply(v),
+            _ => bail!("noise was handed samples of the wrong type"),
+        }
+        Ok(b)
+    }
+}
+
+// ---- sort ---------------------------------------------------------------------
+
+struct SortSpec {
+    order: Order,
+    absolute: bool,
+}
+
+/// `gb sort`: every value of the input sorted as one sequence (their
+/// magnitudes when `absolute`), refilling the same shape; the whole cube
+/// at once.
+pub fn sort_step(order: Order, absolute: bool) -> Step {
+    Box::new(SortSpec { order, absolute })
+}
+
+impl StepSpec for SortSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("sort", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to sort");
+        }
+        let run = SortRun { order: self.order, absolute: self.absolute };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct SortRun {
+    order: Order,
+    absolute: bool,
+}
+
+impl RealOp for SortRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        sort(v, self.order, self.absolute);
+        Ok(())
+    }
+}
+
+impl WholeRun for SortRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("sort", self)
+    }
+}
+
+// ---- segment ------------------------------------------------------------------
+
+struct SegmentSpec(Segment);
+
+/// `gb segment`: every trace cut into segments on a new axis 2, any
+/// sample type, trace by trace (gb segment itself writes each trace's
+/// segments as it cuts them, so an overlapping cut is never held whole).
+pub fn segment(s: Segment) -> Step {
+    Box::new(SegmentSpec(s))
+}
+
+impl StepSpec for SegmentSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let nd = m.axes.len();
+        if nd >= crate::io::rsf::MAX_DIM {
+            bail!("the input has {nd} axes, no room for the segment axis");
+        }
+        let meta = self.0.meta(m)?;
+        let n1 = m.axes.first().map_or(1, |a| a.n);
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(SegmentRun { seg: self.0, n1 })) })
+    }
+}
+
+struct SegmentRun {
+    seg: Segment,
+    n1: usize,
+}
+
+impl GatherOp for SegmentRun {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        self.seg.apply(v, self.n1, unit)
+    }
+}
+
+impl TraceRun for SegmentRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
     }
 }
 

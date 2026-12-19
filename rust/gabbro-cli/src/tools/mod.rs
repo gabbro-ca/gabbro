@@ -15,14 +15,22 @@ pub mod chain;
 pub mod clip;
 pub mod cut;
 pub mod fft1;
+pub mod gain;
 pub mod histogram;
+pub mod mask;
+pub mod noise;
 pub mod pad;
 pub mod quantile;
 pub mod resamp;
+pub mod reverse;
 pub mod rotate;
+pub mod scale;
+pub mod segment;
 pub mod smooth;
+pub mod sort;
 pub mod spray;
 pub mod stack;
+pub mod threshold;
 pub mod transp;
 pub mod window;
 
@@ -94,14 +102,22 @@ pub const TOOLS: &[Tool] = &[
     tool::<clip::Args>(),
     tool::<cut::Args>(),
     tool::<fft1::Args>(),
+    tool::<gain::Args>(),
     tool::<histogram::Args>(),
+    tool::<mask::Args>(),
+    tool::<noise::Args>(),
     tool::<pad::Args>(),
     tool::<quantile::Args>(),
     tool::<resamp::Args>(),
+    tool::<reverse::Args>(),
     tool::<rotate::Args>(),
+    tool::<scale::Args>(),
+    tool::<segment::Args>(),
     tool::<smooth::Args>(),
+    tool::<sort::Args>(),
     tool::<spray::Args>(),
     tool::<stack::Args>(),
+    tool::<threshold::Args>(),
     tool::<transp::Args>(),
     tool::<window::Args>(),
 ];
