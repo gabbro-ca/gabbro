@@ -18,6 +18,7 @@ use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::gain::Gain;
 use crate::kernels::mask::Mask;
+use crate::kernels::noise::{Draws, Noise};
 use crate::kernels::reverse::{flips, reverse_meta, Reverse};
 use crate::kernels::scale::{multiply, normalize, Scale};
 use crate::kernels::smooth::smooth;
@@ -640,6 +641,41 @@ impl TraceRun for ReverseRun {
 impl WholeRun for ReverseRun {
     fn run(&self, b: Block) -> Result<Block> {
         Ok(b.gather(self))
+    }
+}
+
+// ---- noise --------------------------------------------------------------------
+
+struct NoiseSpec(Noise);
+
+/// `gb noise`: seeded noise added to every sample or put in its place,
+/// drawn in the samples' order, trace by trace.
+pub fn noise(k: Noise) -> Result<Step> {
+    k.validate()?;
+    Ok(Box::new(NoiseSpec(k)))
+}
+
+impl StepSpec for NoiseSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("noise", dtype)?;
+        let run = NoiseRun(std::sync::Mutex::new(Draws::new(self.0)));
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// The generator, carried from one block to the next: the draws follow
+/// the samples' order, as the pipeline hands the blocks over.
+struct NoiseRun(std::sync::Mutex<Draws>);
+
+impl TraceRun for NoiseRun {
+    fn block(&self, _first: usize, mut b: Block) -> Result<Block> {
+        let mut draws = self.0.lock().map_err(|_| Error::new("noise's generator was poisoned"))?;
+        match &mut b {
+            Block::F32(v) => draws.apply(v),
+            Block::F64(v) => draws.apply(v),
+            _ => bail!("noise was handed samples of the wrong type"),
+        }
+        Ok(b)
     }
 }
 
