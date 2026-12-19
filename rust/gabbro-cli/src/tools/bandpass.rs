@@ -4,12 +4,14 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/bandpass/main.c.
 
-use clap::ArgMatches;
+use std::num::NonZeroUsize;
+
 use gabbro_core::kernels::bandpass::Bandpass;
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::Result;
 
 use crate::cli;
+use crate::tools::ToolArgs;
 
 /// Zero-phase Butterworth bandpass along axis 1
 #[derive(clap::Parser)]
@@ -34,11 +36,11 @@ pub struct Args {
     #[arg(long)]
     pub fhi: Option<f64>,
     /// order of the low cut; steeper is closer to a wall [default: 4]
-    #[arg(long, value_parser = cli::count(1))]
-    pub nlo: Option<usize>,
+    #[arg(long, value_parser = cli::count)]
+    pub nlo: Option<NonZeroUsize>,
     /// order of the high cut [default: 4]
-    #[arg(long, value_parser = cli::count(1))]
-    pub nhi: Option<usize>,
+    #[arg(long, value_parser = cli::count)]
+    pub nhi: Option<NonZeroUsize>,
     /// zero-pad each trace past the filter's effective length and trim back: the linear convolution
     #[arg(long)]
     pub pad: bool,
@@ -46,24 +48,17 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-fn order(v: Option<usize>) -> Result<usize> {
-    match v {
-        None => Ok(4),
-        Some(v) if v >= 1 => Ok(v),
-        Some(_) => bail!("--nlo and --nhi are orders; at least 1"),
-    }
-}
-
-/// The step this call makes; the filter's own checks happen here, before
-/// any input is opened.
-pub fn step(m: &ArgMatches) -> Result<Step> {
-    let a: Args = cli::parse(m)?;
-    steps::bandpass(Bandpass { flo: a.flo, fhi: a.fhi, nlo: order(a.nlo)?, nhi: order(a.nhi)?, pad: a.pad })
-}
-
 /// Traces stream through block by block; the output keeps the input's
 /// type (double stays double).
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let a: Args = cli::parse(m)?;
-    cli::run_step("bandpass", m, &a.common, None, step(m)?)
+impl ToolArgs for Args {
+    const NAME: &'static str = "bandpass";
+
+    fn common(&self) -> &cli::Common {
+        &self.common
+    }
+
+    fn step(&self) -> Result<Step> {
+        let (nlo, nhi) = (self.nlo.unwrap_or(Bandpass::ORDER), self.nhi.unwrap_or(Bandpass::ORDER));
+        steps::bandpass(Bandpass { flo: self.flo, fhi: self.fhi, nlo, nhi, pad: self.pad })
+    }
 }

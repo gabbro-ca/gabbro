@@ -21,7 +21,7 @@ use same_file::Handle;
 use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int};
 use crate::io::dtype::{Dtype, Precision};
-use crate::io::stream::{home_dir, is_stdin, resolve, same_file, std_is_file, stream_path, Std};
+use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
 use crate::meta::{Kv, Meta, Value};
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
@@ -436,89 +436,123 @@ fn nonfinite(v: f64) -> String {
 
 // ---- the header ----------------------------------------------------------
 
-/// A header's bindings, its history lines, and its samples' element type
-/// and encoding.
+/// An RSF header, typed: its axes, its free keys, its history lines, its
+/// samples' element type and encoding, and where the samples are (`in=`).
+/// The key=value text is parsed into this once, as it is read
+/// ([`Header::read`]), and written from it ([`Header::compose`]); nothing
+/// else looks up a key by its spelling.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Header {
-    pub dict: Dict,
+    pub axes: Vec<Axis>,
+    pub keys: Vec<Kv>,
     pub history: Vec<String>,
     pub dtype: Dtype,
     pub encoding: Encoding,
+    /// Where the samples are: `stdin` when they follow the header in the
+    /// same stream, else a path.
+    pub data_in: Option<String>,
+    /// The d<i> and o<i> that were not numbers, as (key, token), for
+    /// [`Header::number_notes`].
+    not_numbers: Vec<(String, String)>,
 }
 
 impl Default for Header {
     fn default() -> Self {
-        let mut h = Header { dict: Dict::new(), history: Vec::new(), dtype: Dtype::F32, encoding: Encoding::Native };
-        h.set_dtype(Dtype::F32).expect("float has a data_format");
-        h
+        Header {
+            axes: Vec::new(),
+            keys: Vec::new(),
+            history: Vec::new(),
+            dtype: Dtype::F32,
+            encoding: Encoding::Native,
+            data_in: None,
+            not_numbers: Vec::new(),
+        }
     }
 }
 
 impl Header {
-    /// The keys that are not the axes, the format or `in=`, in order:
-    /// what a tool carries from input to output.
-    pub fn keys(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.dict.iter().filter(|kv| !is_reserved(&kv.key)).map(|kv| (kv.key.as_str(), kv.val.as_str()))
-    }
-
-    /// The highest axis with a count bound.
-    pub fn ndim(&self) -> usize {
-        (1..=MAX_DIM)
-            .filter(|i| {
-                self.dict
-                    .get(&format!("n{i}"))
-                    .and_then(parse_int)
-                    .map(|n| n >= 0)
-                    .unwrap_or(false)
-            })
-            .max()
-            .unwrap_or(0)
-    }
-
-    /// Axis `i` (1-based); an axis inside ndim with no binding is one sample.
-    pub fn axis(&self, i: usize) -> Axis {
-        let mut ax = Axis::default();
-        // a negative count is refused by guard when the header is read
-        if let Some(n) = self.dict.get(&format!("n{i}")).and_then(parse_int).and_then(|n| usize::try_from(n).ok()) {
-            ax.n = n;
-        }
-        if let Some(d) = self.dict.get(&format!("d{i}")).and_then(parse_double) {
-            ax.d = d;
-        }
-        if let Some(o) = self.dict.get(&format!("o{i}")).and_then(parse_double) {
-            ax.o = o;
-        }
-        ax.label = self.dict.get(&format!("label{i}")).map(str::to_string);
-        ax.unit = self.dict.get(&format!("unit{i}")).map(str::to_string);
-        ax
-    }
-
-    pub fn axes(&self) -> Vec<Axis> {
-        (1..=self.ndim()).map(|i| self.axis(i)).collect()
-    }
-
-    /// What to say of each d<i> or o<i> that is not a number (a decimal
-    /// comma, a unit glued on), which [`axis`](Self::axis) reads as its
-    /// default all the same: the file, the key, its token, the default.
-    pub fn number_notes(&self, file: &str) -> Vec<String> {
-        let mut notes = Vec::new();
-        for i in 1..=self.ndim() {
-            for (stem, dflt) in [("d", "1"), ("o", "0")] {
-                let key = format!("{stem}{i}");
-                if let Some(tok) = self.dict.get(&key).filter(|v| parse_double(v).is_none()) {
-                    notes.push(format!(
-                        "note: '{file}' has {key}={tok}, which is not a number, so it reads as the default, \
-                         {key}={dflt}; a number is written like 0.004 or 4e-3, with no comma and no unit"
-                    ));
+    /// Parse header text and make the checks every reader makes once
+    /// (rsf-v1, hostile headers): each count an int at least 0, a shape
+    /// whose element and byte counts fit int64, and an esize that agrees
+    /// with the data_format.
+    pub fn read(text: &[u8]) -> Result<Header> {
+        let mut dict = Dict::new();
+        let history = parse(&mut dict, text)?;
+        let (dtype, encoding) = match dict.get("data_format") {
+            Some(f) => data_format(f)?,
+            None => (Dtype::F32, Encoding::Native),
+        };
+        let mut ndim = 0;
+        for i in 1..=MAX_DIM {
+            if let Some(v) = dict.get(&format!("n{i}")) {
+                match parse_int(v) {
+                    None => bail!("axis {i} has n={v}, not a count"),
+                    Some(n) if n < 0 => bail!("axis {i} has n={n}"),
+                    _ => ndim = i,
                 }
             }
         }
-        notes
+        let mut not_numbers = Vec::new();
+        let mut axes = Vec::with_capacity(ndim);
+        for i in 1..=ndim {
+            // an axis inside ndim with no binding is one sample
+            let mut ax = Axis::default();
+            if let Some(n) = dict.get(&format!("n{i}")).and_then(parse_int).and_then(|n| usize::try_from(n).ok()) {
+                ax.n = n;
+            }
+            for (stem, at) in [("d", &mut ax.d), ("o", &mut ax.o)] {
+                let key = format!("{stem}{i}");
+                if let Some(tok) = dict.get(&key) {
+                    match parse_double(tok) {
+                        Some(v) => *at = v,
+                        None => not_numbers.push((key, tok.to_string())),
+                    }
+                }
+            }
+            ax.label = dict.get(&format!("label{i}")).map(str::to_string);
+            ax.unit = dict.get(&format!("unit{i}")).map(str::to_string);
+            axes.push(ax);
+        }
+        // axis keys past the last axis (a stray d3= with no n3=) are dropped
+        let keys = dict.iter().filter(|kv| !is_reserved(&kv.key)).map(|kv| Kv::new(kv.key.as_str(), kv.val.as_str())).collect();
+        let h = Header { axes, keys, history, dtype, encoding, data_in: dict.get("in").map(str::to_string), not_numbers };
+        let Some(size) = h.size() else { bail!("the product of n1..n{} overflows int64", h.ndim()) };
+        if encoding != Encoding::Ascii {
+            if let Some(n) = dict.get("esize").and_then(parse_int)
+                && n as usize != h.esize() {
+                    bail!("esize={n} disagrees with {}", dict.get("data_format").unwrap_or("native_float"));
+                }
+            if size.checked_mul(h.esize() as i64).is_none() {
+                bail!("the byte count of the shape overflows int64");
+            }
+        }
+        Ok(h)
+    }
+
+    /// The number of axes.
+    pub fn ndim(&self) -> usize {
+        self.axes.len()
+    }
+
+    /// What to say of each d<i> or o<i> that is not a number (a decimal
+    /// comma, a unit glued on), which is read as its default all the
+    /// same: the file, the key, its token, the default.
+    pub fn number_notes(&self, file: &str) -> Vec<String> {
+        self.not_numbers
+            .iter()
+            .map(|(key, tok)| {
+                let dflt = if key.starts_with('d') { "1" } else { "0" };
+                format!(
+                    "note: '{file}' has {key}={tok}, which is not a number, so it reads as the default, \
+                     {key}={dflt}; a number is written like 0.004 or 4e-3, with no comma and no unit"
+                )
+            })
+            .collect()
     }
 
     /// Elements in the file, or None when the product overflows.
     pub fn size(&self) -> Option<i64> {
-        self.axes().iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
+        self.axes.iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
     }
 
     /// Bytes per element in a native or xdr binary.
@@ -526,86 +560,18 @@ impl Header {
         self.dtype.size()
     }
 
-    fn set_axis(&mut self, i: usize, ax: &Axis) -> Result<()> {
-        if !(1..=MAX_DIM).contains(&i) {
-            bail!("axis {i} outside 1..{MAX_DIM}");
-        }
-        // the header's count is the C tools' int
-        if ax.n > i32::MAX as usize {
-            bail!("axis {i} has {} samples, past the {} a header holds", ax.n, i32::MAX);
-        }
-        for s in [&ax.label, &ax.unit].into_iter().flatten() {
-            if !value_ok(s) {
-                bail!("the label or unit of axis {i} holds a newline or the binary separator");
-            }
-        }
-        self.dict.set(&format!("n{i}"), &ax.n.to_string(), false);
-        self.dict.set(&format!("d{i}"), &fmt_double(ax.d), false);
-        self.dict.set(&format!("o{i}"), &fmt_double(ax.o), false);
-        for (stem, v) in [("label", &ax.label), ("unit", &ax.unit)] {
-            let key = format!("{stem}{i}");
-            match v {
-                Some(s) => self.dict.set(&key, s, true),
-                None => {
-                    self.dict.remove(&key);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Drop axis `i` and every axis key above it.
-    fn truncate_axes(&mut self, nd: usize) {
-        for i in nd + 1..=MAX_DIM {
-            for stem in AXIS_KEYS {
-                self.dict.remove(&format!("{stem}{i}"));
-            }
-        }
-    }
-
     /// Native samples of `dtype`, refused when RSF has no name for it.
     pub fn set_dtype(&mut self, dtype: Dtype) -> Result<()> {
-        let Some(name) = native_name(dtype) else { bail!("RSF has no data_format for {dtype} samples") };
+        if native_name(dtype).is_none() {
+            bail!("RSF has no data_format for {dtype} samples");
+        }
         (self.dtype, self.encoding) = (dtype, Encoding::Native);
-        self.dict.set("data_format", name, true);
-        self.dict.set("esize", &dtype.size().to_string(), false);
-        Ok(())
-    }
-
-    fn put_string(&mut self, key: &str, val: &str) -> Result<()> {
-        if !value_ok(val) {
-            bail!("the value of '{key}' holds a newline or the binary separator");
-        }
-        self.dict.set(key, val, true);
-        Ok(())
-    }
-
-    /// The checks every reader makes once, at open (rsf-v1, hostile headers).
-    pub(crate) fn guard(&self) -> Result<()> {
-        for i in 1..=MAX_DIM {
-            if let Some(v) = self.dict.get(&format!("n{i}")) {
-                match parse_int(v) {
-                    None => bail!("axis {i} has n={v}, not a count"),
-                    Some(n) if n < 0 => bail!("axis {i} has n={n}"),
-                    _ => {}
-                }
-            }
-        }
-        let Some(size) = self.size() else { bail!("the product of n1..n{} overflows int64", self.ndim()) };
-        if self.encoding != Encoding::Ascii {
-            if let Some(n) = self.dict.get("esize").and_then(parse_int)
-                && n as usize != self.esize() {
-                    bail!("esize={n} disagrees with {}", self.dict.get("data_format").unwrap_or("native_float"));
-                }
-            if size.checked_mul(self.esize() as i64).is_none() {
-                bail!("the byte count of the shape overflows int64");
-            }
-        }
         Ok(())
     }
 
     /// The header text as a writer emits it: history, free keys, then
-    /// the shape keys, esize, data_format and in, which win.
+    /// the axes' keys, esize, data_format and in. A writer's header is
+    /// always native.
     pub(crate) fn compose(&self, stamp: Option<&str>) -> Vec<u8> {
         let mut b = Vec::with_capacity(512);
         for line in self.history.iter().map(String::as_str).chain(stamp) {
@@ -626,52 +592,72 @@ impl Header {
             }
             b.push(b'\n');
         };
-        for item in self.dict.iter().filter(|kv| !is_reserved(&kv.key)) {
-            kv(&mut b, &item.key, &item.val, item.quoted);
-        }
-        let key_line = |b: &mut Vec<u8>, key: &str| {
-            if let Some(v) = self.dict.get(key) {
-                kv(b, key, v, self.dict.quoted(key));
-            }
-        };
-        for i in 1..=self.ndim() {
-            for stem in AXIS_KEYS {
-                key_line(&mut b, &format!("{stem}{i}"));
+        for k in &self.keys {
+            match &k.val {
+                Value::Str(s) => kv(&mut b, &k.key, s, true),
+                Value::Int(i) => kv(&mut b, &k.key, &i.to_string(), false),
+                Value::Float(f) => kv(&mut b, &k.key, &fmt_double(*f), false),
             }
         }
-        for key in ["esize", "data_format", "in"] {
-            key_line(&mut b, key);
+        for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
+            kv(&mut b, &format!("n{i}"), &ax.n.to_string(), false);
+            kv(&mut b, &format!("d{i}"), &fmt_double(ax.d), false);
+            kv(&mut b, &format!("o{i}"), &fmt_double(ax.o), false);
+            for (stem, v) in [("label", &ax.label), ("unit", &ax.unit)] {
+                if let Some(s) = v {
+                    kv(&mut b, &format!("{stem}{i}"), s, true);
+                }
+            }
+        }
+        kv(&mut b, "esize", &self.esize().to_string(), false);
+        kv(&mut b, "data_format", native_name(self.dtype).unwrap_or("native_float"), true);
+        if let Some(v) = &self.data_in {
+            kv(&mut b, "in", v, true);
         }
         b
     }
-}
 
-impl Header {
     /// The format-free part of this header: its axes, its free keys (as
-    /// text) and its history. Axis keys past the last axis (a stray `d3=`
-    /// with no `n3=`) are dropped.
+    /// text) and its history.
     pub fn meta(&self) -> Meta {
-        Meta { axes: self.axes(), keys: self.keys().map(|(k, v)| Kv::new(k, v)).collect(), history: self.history.clone() }
+        Meta { axes: self.axes.clone(), keys: self.keys.clone(), history: self.history.clone() }
     }
 
-    /// Write `m`'s axes, keys and history into this (fresh output) header:
-    /// text quoted, and a number bare, an integer as its digits and a float
-    /// as the shortest positional token that reads back.
+    /// Take `m`'s axes, keys and history into this (fresh output) header,
+    /// refused where RSF cannot hold them: more than nine axes, a count
+    /// past the C tools' int, a free key with an axis key's name, or a
+    /// label, unit, text value or history line holding a newline or the
+    /// binary separator. Text is written quoted, and a number bare, an
+    /// integer as its digits and a float as the shortest positional token
+    /// that reads back.
     pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
-        for (i, ax) in m.axes.iter().enumerate() {
-            self.set_axis(i + 1, ax)?;
+        if m.axes.len() > MAX_DIM {
+            bail!("axis {} outside 1..{MAX_DIM}", m.axes.len());
         }
-        self.truncate_axes(m.axes.len());
-        for kv in &m.keys {
-            match &kv.val {
-                Value::Str(s) => self.put_string(&kv.key, s)?,
-                Value::Int(i) => self.dict.set(&kv.key, &i.to_string(), false),
-                Value::Float(f) => self.dict.set(&kv.key, &fmt_double(*f), false),
+        for (i, ax) in m.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
+            if ax.n > i32::MAX as usize {
+                bail!("axis {i} has {} samples, past the {} a header holds", ax.n, i32::MAX);
             }
+            if [&ax.label, &ax.unit].into_iter().flatten().any(|s| !value_ok(s)) {
+                bail!("the label or unit of axis {i} holds a newline or the binary separator");
+            }
+        }
+        for kv in &m.keys {
+            if let Value::Str(s) = &kv.val
+                && !value_ok(s) {
+                    bail!("the value of '{}' holds a newline or the binary separator", kv.key);
+                }
         }
         for line in &m.history {
             if !value_ok(line) {
                 bail!("a history line is one line, without the binary separator");
+            }
+        }
+        self.axes = m.axes.clone();
+        for kv in &m.keys {
+            match self.keys.iter_mut().find(|k| k.key == kv.key) {
+                Some(k) => k.val = kv.val.clone(),
+                None => self.keys.push(kv.clone()),
             }
         }
         self.history.extend(m.history.iter().cloned());
@@ -885,14 +871,7 @@ impl RsfIn {
         if let Some(nul) = text.iter().position(|&c| c == 0) {
             bail!("header holds a NUL byte at offset {nul}");
         }
-        let mut header = Header::default();
-        header.dict = Dict::new();
-        header.history = parse(&mut header.dict, &text)?;
-        (header.dtype, header.encoding) = match header.dict.get("data_format") {
-            Some(f) => data_format(f)?,
-            None => (Dtype::F32, Encoding::Native),
-        };
-        header.guard()?;
+        let header = Header::read(&text)?;
         if header.ndim() == 0 {
             if text.is_empty() && rest.is_none() {
                 bail!("'{name}' is empty (0 bytes); an output redirected onto its input is the usual cause");
@@ -929,7 +908,7 @@ impl RsfIn {
                 Source::Stream(Box::new(io::Cursor::new(rest).chain(tail)))
             }
             None => {
-                let in_val = header.dict.get("in").ok_or_else(|| Error::new("header has no in= key"))?;
+                let in_val = header.data_in.as_deref().ok_or_else(|| Error::new("header has no in= key"))?;
                 if in_val == "stdin" {
                     bail!("in=stdin but the stream holds no binary separator");
                 }
@@ -1183,6 +1162,7 @@ impl RsfOut {
                     (Some(Target { path: r, made: true }), binary, stream(io::stdout()))
                 }
                 None => {
+                    refuse_terminal()?;
                     if matches!(layout, Layout::Relative(_) | Layout::Absolute(_)) {
                         bail!("a pipe has no name to place a binary file by; name the output, or leave it packed");
                     }
@@ -1224,7 +1204,7 @@ impl RsfOut {
             Binary::Packed => "stdin",
             Binary::File { in_val, .. } => in_val,
         };
-        self.header.dict.set("in", in_val, true);
+        self.header.data_in = Some(in_val.to_string());
         if self.header.ndim() == 0 {
             bail!("no axes set");
         }
@@ -1426,6 +1406,22 @@ mod tests {
     /// computes in one pass.
     fn has_binding_by_scan(s: &[u8]) -> bool {
         (0..s.len()).any(|j| token_at(s, j) != 0)
+    }
+
+    #[test]
+    fn a_header_is_read_into_its_types_once() {
+        let text = b"# made\nn1=4\nd1=0.5\no1=2,5\nlabel1=\"t\"\nn2=3\nd3=7\nfoo=\"bar\"\ndata_format=\"native_double\"\nin=\"x@\"\n";
+        let h = Header::read(text).unwrap();
+        assert_eq!(h.ndim(), 2);
+        assert_eq!((h.axes[0].n, h.axes[0].d, h.axes[0].o, h.axes[0].label.as_deref()), (4, 0.5, 0.0, Some("t")));
+        assert_eq!((h.axes[1].n, h.axes[1].d), (3, 1.0));
+        assert_eq!(h.keys, vec![Kv::new("foo", "bar")]);
+        assert_eq!((h.dtype, h.data_in.as_deref(), h.history.len()), (Dtype::F64, Some("x@"), 1));
+        let notes = h.number_notes("f.rsf");
+        assert!(notes.len() == 1 && notes[0].contains("o1=2,5") && notes[0].contains("o1=0;"), "{notes:?}");
+        for bad in [&b"n1=-2\n"[..], b"n1=x\n", b"n1=4\nesize=8\n", b"n1=2147483647\nn2=2147483647\nn3=2147483647\n"] {
+            assert!(Header::read(bad).is_err(), "{}", String::from_utf8_lossy(bad));
+        }
     }
 
     #[test]

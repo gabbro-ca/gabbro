@@ -330,7 +330,7 @@ def test_errors_raise_the_exception_for_their_kind(work):
         gr.open("no-such-file.rsf")             # a file that failed
     with pytest.raises(ValueError, match="d1="):
         gr.fft1(Cube(np.zeros((3, 4), "f4"), (Axis(4, 0.0), Axis(3))))  # an input the tool refuses
-    with pytest.raises(ValueError, match="plane=11"):
+    with pytest.raises(ValueError, match="plane 11 is not two distinct axes"):
         gr.transp(np.zeros((2, 3)), plane=11)
 
 

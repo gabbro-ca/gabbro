@@ -22,6 +22,8 @@
 //! pocketfft), so f32 results agree with the C tool to rounding, not bit
 //! for bit.
 
+use std::num::NonZeroUsize;
+
 use std::f64::consts::PI;
 use std::sync::Arc;
 
@@ -40,23 +42,26 @@ pub struct Bandpass {
     pub flo: Option<f64>,
     /// High corner, in cycles per axis-1 unit: cut above it.
     pub fhi: Option<f64>,
-    /// Order of the low cut, at least 1 (the C default is 4).
-    pub nlo: usize,
-    /// Order of the high cut, at least 1 (the C default is 4).
-    pub nhi: usize,
+    /// Order of the low cut (the C default is 4).
+    pub nlo: NonZeroUsize,
+    /// Order of the high cut (the C default is 4).
+    pub nhi: NonZeroUsize,
     /// Zero-pad for the linear convolution instead of the circular one.
     pub pad: bool,
 }
 
 impl Default for Bandpass {
     fn default() -> Self {
-        Bandpass { flo: None, fhi: None, nlo: 4, nhi: 4, pad: false }
+        Bandpass { flo: None, fhi: None, nlo: Self::ORDER, nhi: Self::ORDER, pad: false }
     }
 }
 
 impl Bandpass {
+    /// The order of either cut when none is given.
+    pub const ORDER: NonZeroUsize = NonZeroUsize::new(4).unwrap();
+
     /// The checks that need no data: a corner given, corners positive,
-    /// orders at least 1, and a band that is not empty.
+    /// and a band that is not empty (an order is at least 1 by its type).
     pub fn validate(&self) -> Result<()> {
         if self.flo.is_none() && self.fhi.is_none() {
             bail!("no flo or fhi names a corner");
@@ -69,9 +74,6 @@ impl Bandpass {
             && (f.is_nan() || f <= 0.0) {
                 bail!("fhi must be a positive frequency");
             }
-        if self.nlo < 1 || self.nhi < 1 {
-            bail!("nlo and nhi are orders; at least 1");
-        }
         if let (Some(lo), Some(hi)) = (self.flo, self.fhi)
             && lo >= hi {
                 bail!("flo={lo} is at or above fhi={hi}, an empty band");
@@ -85,10 +87,10 @@ impl Bandpass {
 fn response(f: f64, p: &Bandpass) -> f64 {
     let mut h = 1.0;
     if let Some(flo) = p.flo {
-        h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * p.nlo as f64)).sqrt() } else { 0.0 };
+        h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * p.nlo.get() as f64)).sqrt() } else { 0.0 };
     }
     if let Some(fhi) = p.fhi {
-        h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * p.nhi as f64)).sqrt();
+        h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * p.nhi.get() as f64)).sqrt();
     }
     h
 }
@@ -99,15 +101,15 @@ fn response(f: f64, p: &Bandpass) -> f64 {
 fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
     let mut rate = f64::INFINITY;
     if let Some(flo) = p.flo {
-        rate = flo * (PI / (2.0 * p.nlo as f64)).sin();
+        rate = flo * (PI / (2.0 * p.nlo.get() as f64)).sin();
     }
     if let Some(fhi) = p.fhi
-        && fhi * (PI / (2.0 * p.nhi as f64)).sin() < rate
+        && fhi * (PI / (2.0 * p.nhi.get() as f64)).sin() < rate
     {
-        rate = fhi * (PI / (2.0 * p.nhi as f64)).sin();
+        rate = fhi * (PI / (2.0 * p.nhi.get() as f64)).sin();
     }
     let mut len = ((1e6f64).ln() / (2.0 * PI * rate * d)).ceil();
-    if p.flo.is_some() && !p.nlo.is_multiple_of(2) && len < n as f64 {
+    if p.flo.is_some() && !p.nlo.get().is_multiple_of(2) && len < n as f64 {
         len = n as f64;
     }
     len
@@ -275,7 +277,6 @@ mod tests {
         assert!(p(None, None).validate().is_err());
         assert!(p(Some(-1.0), None).validate().is_err());
         assert!(p(Some(0.3), Some(0.2)).validate().is_err());
-        assert!(Bandpass { nlo: 0, ..p(Some(0.1), None) }.validate().is_err());
         assert!(BandpassPlan::new(8, 1.0, &p(None, Some(0.5))).is_err()); // Nyquist
         assert!(BandpassPlan::new(1, 1.0, &p(None, Some(0.2))).is_err());
         assert!(BandpassPlan::new(8, 0.0, &p(None, Some(0.2))).is_err());

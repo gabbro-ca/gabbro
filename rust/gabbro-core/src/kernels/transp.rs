@@ -40,12 +40,11 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// The plan for swapping axes `a` and `b` (1-based, either order) of
-    /// `shape` (axis 1 first). Axes past the end of `shape` count as one
-    /// sample, so swapping 1 and 3 of a 2-D shape is legal.
-    pub fn new(shape: &[usize], a: usize, b: usize) -> Plan {
-        assert!(a >= 1 && b >= 1 && a != b, "transp: axes {a} and {b} are not two distinct axes");
-        let (a, b) = if a < b { (a, b) } else { (b, a) };
+    /// The plan for the swap `plane` of `shape` (axis 1 first). Axes past
+    /// the end of `shape` count as one sample, so swapping 1 and 3 of a
+    /// 2-D shape is legal.
+    pub fn new(shape: &[usize], plane: Plane) -> Plan {
+        let (a, b) = (plane.lo(), plane.hi());
         let n = |ax: usize| shape.get(ax - 1).copied().unwrap_or(1);
         let prod = |r: std::ops::Range<usize>| r.map(n).product::<usize>();
         Plan { run: prod(1..a), na: n(a), mid: prod(a + 1..b), nb: n(b), outer: prod(b + 1..shape.len().max(b) + 1) }
@@ -61,29 +60,87 @@ impl Plan {
     }
 }
 
-/// The two axes a `plane` names, as two digits (13 swaps axes 1 and 3),
-/// smaller first.
-pub fn parse_plane(plane: usize) -> crate::Result<(usize, usize)> {
-    let (a, b) = (plane / 10, plane % 10);
-    // the C tools' plane= names each axis with one digit
-    let axis = 1..=9;
-    if !(10..=99).contains(&plane) || !axis.contains(&a) || !axis.contains(&b) || a == b {
-        bail!("plane={plane} is not two distinct axes");
-    }
-    Ok((a.min(b), a.max(b)))
+/// Two distinct axes to swap (1-based), held smaller first, so a swap of
+/// 3 and 1 is the swap of 1 and 3.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Plane {
+    lo: usize,
+    hi: usize,
 }
 
-/// The header after swapping axes `a` and `b` (1-based): they trade
-/// places whole, and an axis past the last is a unit one.
+impl Plane {
+    /// Axes 1 and 2, the swap `transp` makes when none is named.
+    pub const DEFAULT: Plane = Plane { lo: 1, hi: 2 };
+
+    /// The swap of axes `a` and `b`, in either order.
+    pub fn new(a: usize, b: usize) -> crate::Result<Plane> {
+        if a == 0 || b == 0 || a == b {
+            bail!("axes {a} and {b} are not two distinct axes (counted from 1)");
+        }
+        Ok(Plane { lo: a.min(b), hi: a.max(b) })
+    }
+
+    /// The smaller axis.
+    pub fn lo(self) -> usize {
+        self.lo
+    }
+
+    /// The larger axis.
+    pub fn hi(self) -> usize {
+        self.hi
+    }
+}
+
+impl Default for Plane {
+    fn default() -> Self {
+        Plane::DEFAULT
+    }
+}
+
+/// `13` (two digits, as the C tools' plane= has it) or `1,12` (any two
+/// axes, past the ninth too).
+impl std::str::FromStr for Plane {
+    type Err = crate::Error;
+
+    fn from_str(s: &str) -> crate::Result<Plane> {
+        let s = s.trim();
+        let axes = match s.split_once(',') {
+            Some((a, b)) => a.trim().parse().ok().zip(b.trim().parse().ok()),
+            None if s.len() == 2 && s.bytes().all(|c| c.is_ascii_digit()) => {
+                let d = s.as_bytes();
+                Some((usize::from(d[0] - b'0'), usize::from(d[1] - b'0')))
+            }
+            None => None,
+        };
+        match axes {
+            Some((a, b)) => Plane::new(a, b).map_err(|_| crate::Error::new(format!("plane {s} is not two distinct axes"))),
+            None => bail!("plane {s} is not two axes: two digits (13) or two numbers (1,12)"),
+        }
+    }
+}
+
+impl std::fmt::Display for Plane {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.hi <= 9 {
+            write!(f, "{}{}", self.lo, self.hi)
+        } else {
+            write!(f, "{},{}", self.lo, self.hi)
+        }
+    }
+}
+
+/// The header after the swap `plane`: the two axes trade places whole,
+/// and an axis past the last is a unit one.
 /// The row names `key1..keyN` go when the swap moves axis 1, whose rows
 /// they name.
-pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
+pub fn transp_meta(m: &Meta, plane: Plane) -> Meta {
+    let (a, b) = (plane.lo(), plane.hi());
     let mut out = m.clone();
-    if a.min(b) == 1 && m.has_row_names() {
+    if a == 1 && m.has_row_names() {
         out.rename_rows(&[]);
     }
     let nd = out.axes.len();
-    out.axes.extend((nd..a.max(b)).map(|_| Axis::default()));
+    out.axes.extend((nd..b).map(|_| Axis::default()));
     out.axes.swap(a - 1, b - 1);
     // keys bound to an axis by number go with it (issue #367)
     let mut to: Vec<usize> = (1..=out.axes.len()).collect();
@@ -92,12 +149,12 @@ pub fn transp_meta(m: &Meta, a: usize, b: usize) -> Meta {
     out
 }
 
-/// Swap axes `a` and `b` (1-based, axis 1 fastest) of `src`,
-/// a cube of `esize`-byte elements with counts `shape`. The whole output
+/// The swap `plane` (axis 1 fastest) of `src`, a cube of `esize`-byte
+/// elements with counts `shape`. The whole output
 /// is returned; see [`Plan::transpose_chunked`] to stream it instead.
-pub fn transp(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {
+pub fn transp(src: &[u8], esize: usize, shape: &[usize], plane: Plane) -> Vec<u8> {
     let mut out = vec![0u8; src.len()];
-    Plan::new(shape, a, b).transpose_into(src, &mut out, esize);
+    Plan::new(shape, plane).transpose_into(src, &mut out, esize);
     out
 }
 
@@ -323,6 +380,10 @@ fn fill_bytes(src: &[u8], u: usize, p: &Plan, s: Span, dst: &mut [u8]) {
 mod tests {
     use super::*;
 
+    fn pl(a: usize, b: usize) -> Plane {
+        Plane::new(a, b).unwrap()
+    }
+
     /// The definition, one element at a time, any esize.
     fn naive(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {
         let nd = shape.len().max(a).max(b);
@@ -350,29 +411,44 @@ mod tests {
     }
 
     #[test]
+    fn a_plane_is_two_distinct_axes_in_either_order() {
+        let p = |s: &str| s.parse::<Plane>().map(|p| (p.lo(), p.hi()));
+        assert_eq!(p("13").unwrap(), (1, 3));
+        assert_eq!(p("31").unwrap(), (1, 3));
+        assert_eq!(p("1,12").unwrap(), (1, 12));
+        assert_eq!(p(" 12 , 1 ").unwrap(), (1, 12));
+        for bad in ["11", "10", "1", "123", "1,1", "0,2", "a3", "", "1,x", "-1,2"] {
+            assert!(p(bad).is_err(), "{bad}");
+        }
+        assert_eq!(Plane::default(), Plane::new(2, 1).unwrap());
+        assert_eq!(Plane::new(3, 1).unwrap().to_string(), "13");
+        assert_eq!(Plane::new(1, 12).unwrap().to_string(), "1,12");
+    }
+
+    #[test]
     fn axis_keys_follow_the_swap() {
         let mut m = Meta { axes: vec![Axis::default(); 2], ..Meta::default() };
         m.set("epoch1", "t").unwrap();
         m.set("coord_lat_axis", "2").unwrap();
-        let out = transp_meta(&m, 2, 3);
+        let out = transp_meta(&m, pl(2, 3));
         assert_eq!(out.get("epoch1").and_then(|v| v.as_str()), Some("t"));
         assert_eq!(out.get("coord_lat_axis").and_then(|v| v.as_str()), Some("3"));
     }
 
     #[test]
     fn plan_counts() {
-        assert_eq!(Plan::new(&[2, 3, 4, 5], 2, 4), Plan { run: 2, na: 3, mid: 4, nb: 5, outer: 1 });
-        assert_eq!(Plan::new(&[2, 3], 3, 1), Plan { run: 1, na: 2, mid: 3, nb: 1, outer: 1 });
-        assert_eq!(Plan::new(&[2, 3, 4], 1, 2), Plan { run: 1, na: 2, mid: 1, nb: 3, outer: 4 });
+        assert_eq!(Plan::new(&[2, 3, 4, 5], pl(2, 4)), Plan { run: 2, na: 3, mid: 4, nb: 5, outer: 1 });
+        assert_eq!(Plan::new(&[2, 3], pl(3, 1)), Plan { run: 1, na: 2, mid: 3, nb: 1, outer: 1 });
+        assert_eq!(Plan::new(&[2, 3, 4], pl(1, 2)), Plan { run: 1, na: 2, mid: 1, nb: 3, outer: 4 });
     }
 
     #[test]
     fn small_by_hand() {
         // n1=2 n2=3, esize 1: rows [0 1] [2 3] [4 5] -> [0 2 4] [1 3 5]
         let src: Vec<u8> = (0..6).collect();
-        assert_eq!(transp(&src, 1, &[2, 3], 1, 2), vec![0, 2, 4, 1, 3, 5]);
+        assert_eq!(transp(&src, 1, &[2, 3], pl(1, 2)), vec![0, 2, 4, 1, 3, 5]);
         // plane 13 of a 2-D file: the data do not move
-        assert_eq!(transp(&src, 1, &[2, 3], 1, 3), vec![0, 2, 4, 1, 3, 5]);
+        assert_eq!(transp(&src, 1, &[2, 3], pl(1, 3)), vec![0, 2, 4, 1, 3, 5]);
     }
 
     #[test]
@@ -394,12 +470,12 @@ mod tests {
                 for a in 1..=shape.len() + 1 {
                     for b in a + 1..=shape.len() + 1 {
                         let want = naive(&src, esize, shape, a, b);
-                        assert_eq!(transp(&src, esize, shape, a, b), want, "{shape:?} esize {esize} {a}{b}");
-                        assert_eq!(transp(&src, esize, shape, b, a), want);
+                        assert_eq!(transp(&src, esize, shape, pl(a, b)), want, "{shape:?} esize {esize} {a}{b}");
+                        assert_eq!(transp(&src, esize, shape, pl(b, a)), want);
                         for chunk in [1, 5, 64, 1000, 1 << 30] {
                             let mut got = Vec::new();
-                            Plan::new(shape, a, b).transpose_chunked(&src, esize, chunk, |c| {
-                                assert!(c.len() <= chunk.max(esize * Plan::new(shape, a, b).run));
+                            Plan::new(shape, pl(a, b)).transpose_chunked(&src, esize, chunk, |c| {
+                                assert!(c.len() <= chunk.max(esize * Plan::new(shape, pl(a, b)).run));
                                 got.extend_from_slice(c);
                                 Ok::<(), ()>(())
                             })
@@ -419,9 +495,9 @@ mod tests {
             let src = data(len);
             for (a, b) in [(1, 2), (1, 3), (2, 3)] {
                 let want = naive(&src, esize, shape, a, b);
-                assert_eq!(transp(&src, esize, shape, a, b), want, "{shape:?} {a}{b}");
+                assert_eq!(transp(&src, esize, shape, pl(a, b)), want, "{shape:?} {a}{b}");
                 let mut got = Vec::new();
-                Plan::new(shape, a, b).transpose_chunked(&src, esize, 100_000, |c| {
+                Plan::new(shape, pl(a, b)).transpose_chunked(&src, esize, 100_000, |c| {
                     got.extend_from_slice(c);
                     Ok::<(), ()>(())
                 })
@@ -435,7 +511,7 @@ mod tests {
     fn sink_error_stops() {
         let src = data(64);
         let mut calls = 0;
-        let r = Plan::new(&[8, 8], 1, 2).transpose_chunked(&src, 1, 8, |_| {
+        let r = Plan::new(&[8, 8], pl(1, 2)).transpose_chunked(&src, 1, 8, |_| {
             calls += 1;
             Err("full")
         });
@@ -445,6 +521,6 @@ mod tests {
 
     #[test]
     fn empty_cube() {
-        assert!(transp(&[], 4, &[0, 5], 1, 2).is_empty());
+        assert!(transp(&[], 4, &[0, 5], pl(1, 2)).is_empty());
     }
 }

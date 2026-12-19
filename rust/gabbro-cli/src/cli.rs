@@ -6,6 +6,7 @@
 // Provenance: original work, after gbcli_input, gbcli_output and gbcli_stamp
 // in src/cli/gbcli.c.
 
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
 use clap::parser::ValueSource;
@@ -145,10 +146,20 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
     Ok((ax, v))
 }
 
-/// clap's value parser for a count: at least `min`, so a negative one says
-/// the range it is outside instead of that a digit is invalid.
-pub fn count(min: i64) -> clap::builder::RangedI64ValueParser<usize> {
-    clap::builder::RangedI64ValueParser::new().range(min..)
+/// clap's value parser for a count, which is at least 1: the type says so
+/// from here on, so nothing past the command line checks for a zero.
+pub fn count(s: &str) -> std::result::Result<NonZeroUsize, String> {
+    let n: i128 = s.trim().parse().map_err(|_| format!("'{s}' is not a count"))?;
+    usize::try_from(n)
+        .ok()
+        .and_then(NonZeroUsize::new)
+        .ok_or_else(|| format!("{n} is not a count; it must be at least 1"))
+}
+
+/// A per-axis count, `AXIS=N` (window's `--n=1=256`): clap's value parser.
+pub fn axis_count(s: &str) -> std::result::Result<(usize, NonZeroUsize), String> {
+    let (ax, v) = axis_value::<String>(s)?;
+    Ok((ax, count(&v).map_err(|e| format!("{e} (axis {ax})"))?))
 }
 
 /// Per-axis values as one entry per axis (None where not given),
@@ -236,12 +247,12 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline:
     for note in inp.notes() {
         eprintln!("{reader}: {note}");
     }
-    let (out_meta, out_dtype) = pipeline.header(&inp.meta(), inp.dtype())?;
-    let mut out = common.writer(output.as_deref(), &out_meta, out_dtype, &inp.files())?;
+    let plan = pipeline.plan(&inp.meta(), inp.dtype())?;
+    let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
     if let Some(note) = out.note() {
         eprintln!("{tool}: {note}");
     }
-    pipeline::run_files(&pipeline, &mut inp, &mut out)?;
+    pipeline::run_files(plan, &mut inp, &mut out)?;
     out.finish()
 }
 

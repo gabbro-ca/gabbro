@@ -274,15 +274,16 @@ fn run<'py>(
             match &out {
                 Some(o) => {
                     // every refusal before the output exists, and never the input itself
-                    let (out_meta, out_dtype) = p.header(&inp.meta(), inp.dtype())?;
-                    let mut sink = Writer::create(Some(o), &out_meta, out_dtype, layout, &inp.files())?;
-                    run_files(&p, &mut inp, &mut sink)?;
+                    let plan = p.plan(&inp.meta(), inp.dtype())?;
+                    let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &inp.files())?;
+                    run_files(plan, &mut inp, &mut sink)?;
                     sink.finish()?;
                     Ok(Collect::default())
                 }
                 None => {
                     let mut sink = Collect::default();
-                    run_files(&p, &mut inp, &mut sink)?;
+                    let plan = p.plan(&inp.meta(), inp.dtype())?;
+                    run_files(plan, &mut inp, &mut sink)?;
                     Ok(sink)
                 }
             }
@@ -320,9 +321,9 @@ fn run<'py>(
         let result = py.detach(|| -> Result<Collect> {
             match &out {
                 Some(o) => {
-                    let (out_meta, out_dtype) = p.header(&meta, s.dtype)?;
-                    let mut sink = Writer::create(Some(o), &out_meta, out_dtype, layout, &inputs)?;
-                    p.run(&meta, s.dtype, &mut *s.source, &mut sink)?;
+                    let plan = p.plan(&meta, s.dtype)?;
+                    let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &inputs)?;
+                    plan.run(&mut *s.source, &mut sink)?;
                     s.source.end()?;
                     sink.finish()?;
                     Ok(Collect::default())
@@ -355,9 +356,9 @@ fn run<'py>(
         match &out {
             Some(o) => {
                 // every refusal before the output exists, and never a file the data is mapped from
-                let (out_meta, out_dtype) = p.header(&meta, dtype)?;
-                let mut sink = Writer::create(Some(o), &out_meta, out_dtype, layout, &mapped)?;
-                p.run(&meta, dtype, &mut source, &mut sink)?;
+                let plan = p.plan(&meta, dtype)?;
+                let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &mapped)?;
+                plan.run(&mut source, &mut sink)?;
                 sink.finish()?;
                 Ok(Collect::default())
             }

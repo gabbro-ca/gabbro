@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use same_file::Handle;
 
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
-use super::stream::{same_file, std_is_file, stream_path, Std};
+use super::stream::{refuse_terminal, same_file, std_is_file, stream_path, Std};
 use super::zarr::{ZarrIn, ZarrOut};
 use super::rsf::check_writable;
 use super::{Block, Dtype, RsfIn, Layout, RsfOut, Sink, Source};
@@ -228,6 +228,7 @@ impl Writer {
                 Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, f)), Some(p))))
             }
             (Container::Arrow, None) => {
+                refuse_terminal()?;
                 if let Some(r) = Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
                     refuse_input(&r)?;
                 }

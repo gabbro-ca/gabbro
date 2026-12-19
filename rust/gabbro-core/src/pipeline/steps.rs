@@ -7,6 +7,8 @@
 // Provenance: the checks and messages of tools/{bandpass,fft1,window,
 // smooth,transp}/main.c, as the gb tools carried them.
 
+use std::num::NonZeroUsize;
+
 use num_complex::Complex;
 
 use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
@@ -14,7 +16,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::smooth::smooth;
-use crate::kernels::transp::{transp_meta, Plan};
+use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::meta::Meta;
 use crate::{bail, Error, Real, Result};
@@ -66,10 +68,10 @@ impl TraceRun for BandpassRun {
 pub enum Fft1 {
     /// Traces to half spectra, each trace zero-padded to `n1` (the
     /// input's length by default), rounded up to a fast length with `opt`.
-    Forward { n1: Option<usize>, opt: bool },
+    Forward { n1: Option<NonZeroUsize>, opt: bool },
     /// Half spectra back to traces of `n1` samples (by default the length
     /// the forward recorded).
-    Inverse { n1: Option<usize> },
+    Inverse { n1: Option<NonZeroUsize> },
 }
 
 struct Fft1Spec {
@@ -102,7 +104,7 @@ impl StepSpec for Fft1Spec {
         }
         let (nfft, meta) = match self.dir {
             Fft1::Forward { n1, opt } => {
-                let mut nfft = n1.unwrap_or(nin);
+                let mut nfft = n1.map_or(nin, NonZeroUsize::get);
                 if nfft < nin {
                     bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
                 }
@@ -113,7 +115,7 @@ impl StepSpec for Fft1Spec {
             }
             // the forward recorded the axis it replaced, so the round trip
             // gives back the typed values; a spectrum from elsewhere is derived
-            Fft1::Inverse { n1 } => inverse_meta(m, n1)?,
+            Fft1::Inverse { n1 } => inverse_meta(m, n1.map(NonZeroUsize::get))?,
         };
         if m.counts().iter().skip(1).product::<usize>() < 1 {
             bail!("the input holds no traces");
@@ -255,16 +257,16 @@ impl TraceRun for WindowRun {
 // ---- smooth -------------------------------------------------------------------
 
 struct SmoothSpec {
-    rect: Vec<Option<usize>>,
-    repeat: usize,
+    rect: Vec<Option<NonZeroUsize>>,
+    repeat: NonZeroUsize,
     along_1: bool,
 }
 
 /// `gb smooth`: triangle smoothing of radius `rect[i]` along axis i+1
 /// (None where not asked). Along axis 1 alone it works trace by trace;
 /// along a slower axis it needs the whole cube.
-pub fn smooth_step(rect: Vec<Option<usize>>, repeat: usize) -> Step {
-    let along_1 = rect.iter().skip(1).all(|r| r.unwrap_or(1) <= 1);
+pub fn smooth_step(rect: Vec<Option<NonZeroUsize>>, repeat: NonZeroUsize) -> Step {
+    let along_1 = rect.iter().skip(1).all(|r| r.is_none_or(|r| r.get() == 1));
     Box::new(SmoothSpec { rect, repeat, along_1 })
 }
 
@@ -284,7 +286,7 @@ impl StepSpec for SmoothSpec {
         if counts.iter().product::<usize>() == 0 {
             bail!("the input holds nothing to smooth");
         }
-        let rect: Vec<usize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(1)).collect();
+        let rect: Vec<NonZeroUsize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(NonZeroUsize::MIN)).collect();
         let run = SmoothRun { counts, rect, repeat: self.repeat };
         let run = if self.along_1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) };
         Ok(Started { meta: m.clone(), dtype, run })
@@ -293,15 +295,15 @@ impl StepSpec for SmoothSpec {
 
 struct SmoothRun {
     counts: Vec<usize>,
-    rect: Vec<usize>,
-    repeat: usize,
+    rect: Vec<NonZeroUsize>,
+    repeat: NonZeroUsize,
 }
 
 /// Smoothing of samples laid out as `shape` (axis 1 first).
 struct SmoothOp<'a> {
     shape: &'a [usize],
-    rect: &'a [usize],
-    repeat: usize,
+    rect: &'a [NonZeroUsize],
+    repeat: NonZeroUsize,
 }
 
 impl RealOp for SmoothOp<'_> {
@@ -315,7 +317,7 @@ impl TraceRun for SmoothRun {
         // along axis 1 only: this block's traces as a cube of two axes
         let n1 = self.counts[0].max(1);
         let shape = [n1, b.len() / n1];
-        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &[self.rect[0], 1], repeat: self.repeat })
+        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &[self.rect[0], NonZeroUsize::MIN], repeat: self.repeat })
     }
 }
 
@@ -328,34 +330,28 @@ impl WholeRun for SmoothRun {
 // ---- transp -------------------------------------------------------------------
 
 struct TranspSpec {
-    a: usize,
-    b: usize,
+    plane: Plane,
 }
 
-/// `gb transp`: swap axes `a` and `b` (1-based, in either order); the
-/// whole cube at once.
-pub fn transp_step(a: usize, b: usize) -> Result<Step> {
-    if a == b || a == 0 || b == 0 {
-        bail!("plane={a}{b} is not two distinct axes");
-    }
-    Ok(Box::new(TranspSpec { a: a.min(b), b: a.max(b) }))
+/// `gb transp`: the swap `plane`; the whole cube at once.
+pub fn transp_step(plane: Plane) -> Step {
+    Box::new(TranspSpec { plane })
 }
 
 impl StepSpec for TranspSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let mut counts = m.counts();
-        counts.resize(counts.len().max(self.b), 1);
+        counts.resize(counts.len().max(self.plane.hi()), 1);
         if counts.iter().product::<usize>() == 0 || dtype.size() == 0 {
             bail!("the input holds nothing to move");
         }
-        let run = TranspRun { a: self.a, b: self.b, counts };
-        Ok(Started { meta: transp_meta(m, self.a, self.b), dtype, run: Run::Whole(Box::new(run)) })
+        let run = TranspRun { plane: self.plane, counts };
+        Ok(Started { meta: transp_meta(m, self.plane), dtype, run: Run::Whole(Box::new(run)) })
     }
 }
 
 struct TranspRun {
-    a: usize,
-    b: usize,
+    plane: Plane,
     counts: Vec<usize>,
 }
 
@@ -364,7 +360,7 @@ impl WholeRun for TranspRun {
         // straight into a typed output, so the cube is held twice (in and
         // out), not three times
         let mut out = b.zeroed_like();
-        Plan::new(&self.counts, self.a, self.b).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
+        Plan::new(&self.counts, self.plane).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
         Ok(out)
     }
 }

@@ -4,12 +4,14 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/window/main.c.
 
-use clap::ArgMatches;
+use std::num::NonZeroUsize;
+
 use gabbro_core::kernels::window::AxisSel;
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
 
 use crate::cli;
+use crate::tools::ToolArgs;
 
 /// Keep a window of each axis: first sample, stride, and count, or a coordinate range
 #[derive(clap::Parser)]
@@ -27,14 +29,14 @@ use crate::cli;
 )]
 pub struct Args {
     /// samples to keep on an axis
-    #[arg(long, value_name = "AXIS=N", value_parser = cli::axis_value::<usize>)]
-    pub n: Vec<(usize, usize)>,
+    #[arg(long, value_name = "AXIS=N", value_parser = cli::axis_count)]
+    pub n: Vec<(usize, NonZeroUsize)>,
     /// first sample on an axis, 0-based; negative counts from the end
     #[arg(long, value_name = "AXIS=F", value_parser = cli::axis_value::<isize>)]
     pub f: Vec<(usize, isize)>,
     /// stride on an axis
-    #[arg(long, value_name = "AXIS=J", value_parser = cli::axis_value::<usize>)]
-    pub j: Vec<(usize, usize)>,
+    #[arg(long, value_name = "AXIS=J", value_parser = cli::axis_count)]
+    pub j: Vec<(usize, NonZeroUsize)>,
     /// smallest coordinate to keep on an axis
     #[arg(long, value_name = "AXIS=X", value_parser = cli::axis_value::<f64>)]
     pub min: Vec<(usize, f64)>,
@@ -57,21 +59,23 @@ fn at<T: Copy>(v: &[Option<T>], k: usize) -> Option<T> {
     v.get(k).copied().flatten()
 }
 
-pub fn step(m: &ArgMatches) -> Result<Step> {
-    let a: Args = cli::parse(m)?;
-    if a.rows.as_ref().is_some_and(Vec::is_empty) {
-        bail!("--rows names nothing");
-    }
-    let (n, f, j) = (cli::by_axis("n", &a.n)?, cli::by_axis("f", &a.f)?, cli::by_axis("j", &a.j)?);
-    let (min, max) = (cli::by_axis("min", &a.min)?, cli::by_axis("max", &a.max)?);
-    let axes = [n.len(), f.len(), j.len(), min.len(), max.len()].into_iter().max().unwrap_or(0);
-    let sels = (0..axes).map(|k| AxisSel { f: at(&f, k), j: at(&j, k), n: at(&n, k), min: at(&min, k), max: at(&max, k) }).collect();
-    Ok(steps::window(sels, a.rows, !a.no_squeeze))
-}
-
 /// Trace by trace, in a block at a time: a file input is memory-mapped
 /// and a pipe streamed, so neither is held whole.
-pub fn run(m: &ArgMatches) -> Result<()> {
-    let a: Args = cli::parse(m)?;
-    cli::run_step("window", m, &a.common, None, step(m)?)
+impl ToolArgs for Args {
+    const NAME: &'static str = "window";
+
+    fn common(&self) -> &cli::Common {
+        &self.common
+    }
+
+    fn step(&self) -> Result<Step> {
+        if self.rows.as_ref().is_some_and(Vec::is_empty) {
+            bail!("--rows names nothing");
+        }
+        let (n, f, j) = (cli::by_axis("n", &self.n)?, cli::by_axis("f", &self.f)?, cli::by_axis("j", &self.j)?);
+        let (min, max) = (cli::by_axis("min", &self.min)?, cli::by_axis("max", &self.max)?);
+        let axes = [n.len(), f.len(), j.len(), min.len(), max.len()].into_iter().max().unwrap_or(0);
+        let sels = (0..axes).map(|k| AxisSel { f: at(&f, k), j: at(&j, k), n: at(&n, k), min: at(&min, k), max: at(&max, k) }).collect();
+        Ok(steps::window(sels, self.rows.clone(), !self.no_squeeze))
+    }
 }

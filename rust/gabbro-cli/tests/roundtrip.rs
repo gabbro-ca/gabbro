@@ -324,6 +324,23 @@ fn transp_drops_stray_axis_keys_and_swaps_in_a_unit_axis() {
 }
 
 #[test]
+fn a_plane_names_two_axes_in_either_order() {
+    let dir = workdir("plane");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for (p, out) in [("--plane=13", "a.rsf"), ("--plane=31", "b.rsf"), ("--plane=1,3", "c.rsf")] {
+        ok(gb(&dir, &["transp", p, "in.rsf", out]).output().unwrap());
+    }
+    let read = |p: &str| read_rsf(&dir.join(p)).2;
+    assert!(read("a.rsf") == read("b.rsf") && read("a.rsf") == read("c.rsf"));
+    for bad in ["--plane=11", "--plane=10", "--plane=123", "--plane=1,1", "--plane=x"] {
+        let o = gb(&dir, &["transp", bad, "in.rsf", "o.rsf"]).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && !dir.join("o.rsf").exists(), "{bad}");
+        assert!(err.contains("is not two"), "{bad}: {err}");
+    }
+}
+
+#[test]
 fn refuses_an_output_whose_binary_is_the_input() {
     // the input's binary sits beside it as y.rsf@; writing y.rsf beside
     // would truncate the binary still being read
@@ -627,6 +644,28 @@ fn a_file_too_many_is_named_and_refused() {
 }
 
 #[test]
+fn a_count_of_zero_is_refused_where_it_is_given() {
+    // counts are NonZeroUsize from the command line on, so the refusal is
+    // clap's, before any file is opened, and names the value
+    let dir = workdir("zero_count");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for args in [
+        &["window", "--n=1=0", "in.rsf", "o.rsf"][..],
+        &["window", "--j=2=0", "in.rsf", "o.rsf"],
+        &["smooth", "--rect=1=0", "in.rsf", "o.rsf"],
+        &["smooth", "--repeat=0", "in.rsf", "o.rsf"],
+        &["bandpass", "--flo=1", "--nlo=0", "in.rsf", "o.rsf"],
+        &["fft1", "--n1=0", "in.rsf", "o.rsf"],
+        &["smooth", "--repeat=-2", "in.rsf", "o.rsf"],
+    ] {
+        let o = gb(&dir, args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && !dir.join("o.rsf").exists(), "{args:?}");
+        assert!(err.contains("is not a count; it must be at least 1"), "{args:?}: {err}");
+    }
+}
+
+#[test]
 fn an_option_takes_its_value_after_an_equals_sign() {
     let dir = workdir("equals");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
@@ -827,4 +866,51 @@ fn an_arrow_input_named_stdin_is_still_an_input() {
     let e = String::from_utf8_lossy(&o.stderr);
     assert!(!o.status.success() && e.contains("also an input"), "{e}");
     assert_eq!(fs::read(dir.join("stdin")).unwrap(), stream, "the input is untouched");
+}
+
+/// gb in `dir` as `gb(dir, ..)` runs it, but with its standard streams on
+/// a terminal, through the system's `script`: what the terminal showed
+/// (stdout and stderr both) and whether gb succeeded.
+#[cfg(unix)]
+fn on_a_terminal(dir: &Path, args: &[&str]) -> (bool, Vec<u8>) {
+    let mut c = Command::new("script");
+    if cfg!(target_os = "macos") {
+        c.args(["-q", "/dev/null", GB]).args(args);
+    } else {
+        let line = std::iter::once(GB).chain(args.iter().copied()).collect::<Vec<_>>().join(" ");
+        c.args(["-qec", &line, "/dev/null"]);
+    }
+    let o = c
+        .current_dir(dir)
+        .env("GB_DATAPATH", dir.join("dp"))
+        .env("HOME", dir.join("home"))
+        .env("XDG_CACHE_HOME", dir.join("cache"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    (o.status.success(), o.stdout)
+}
+
+#[cfg(unix)]
+#[test]
+fn format_rsf_to_a_terminal_is_refused() {
+    let dir = workdir("tty-rsf");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let (ok, shown) = on_a_terminal(&dir, &["transp", "--format=rsf", "in.rsf"]);
+    let shown_text = String::from_utf8_lossy(&shown);
+    assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
+    assert!(!shown_text.contains("n1="), "no header should reach a terminal:\n{shown_text}");
+    assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn arrow_to_a_terminal_is_refused() {
+    let dir = workdir("tty-arrow");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let (ok, shown) = on_a_terminal(&dir, &["transp", "in.rsf"]);
+    let shown_text = String::from_utf8_lossy(&shown);
+    assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
+    assert!(!shown_text.contains("ARROW1"), "no arrow stream should reach a terminal:\n{shown_text}");
+    assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
 }
