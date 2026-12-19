@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `58b41b7f` (2026-12-19) Merge main into empty-pick-tables: main at 36daa04b (#556, #568); HISTORY keeps both sides, the branch's entries first
 - `cb1d6a03` (2026-12-19) pickphase, stalta: none=empty writes a run with no event as tables of no rows (D4 amended)
 - `313a9c11` (2026-12-19) Merge das-node-picks-review: examples: das_node_picks, a phase with too few windows, events off the record, edited tables and epoch1 (#556)
 - `77baefc9` (2026-12-19) Merge delaytime: delaytime: a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares (part of #520) (#568)
