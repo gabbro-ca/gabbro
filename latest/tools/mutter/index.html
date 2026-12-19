@@ -1842,17 +1842,19 @@
      do not edit; change the tool.toml and regenerate. -->
 
 <h1 id="gbmutter">gbmutter<a class="headerlink" href="#gbmutter" title="Permanent link">&para;</a></h1>
-<p>Mute above or below a linear time-offset line.</p>
+<p>Mute above or below a linear time-offset line, or a time given per trace.</p>
 <div class="language-sh highlight"><pre><span></span><code>gbmutter<span class="w"> </span><span class="nv">t0</span><span class="o">=</span>...<span class="w"> </span><span class="nv">slope</span><span class="o">=</span>...<span class="w"> </span><span class="o">[</span><span class="nv">tlen</span><span class="o">=</span><span class="m">0</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">inner</span><span class="o">=</span>n<span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="nv">x</span><span class="o">=</span>offsets.rsf<span class="o">]</span><span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
 gbmutter<span class="w"> </span><span class="nv">t0</span><span class="o">=</span><span class="m">0</span>.1<span class="w"> </span><span class="nv">v0</span><span class="o">=</span><span class="m">1500</span><span class="w"> </span>&lt;<span class="w"> </span>gather.rsf<span class="w"> </span>&gt;<span class="w"> </span>muted.rsf
+gbmutter<span class="w"> </span><span class="nv">tmute</span><span class="o">=</span>times.rsf<span class="w"> </span><span class="nv">tlen</span><span class="o">=</span><span class="m">0</span>.02<span class="w"> </span><span class="nv">taper</span><span class="o">=</span>cosine<span class="w"> </span><span class="k">in</span>.rsf<span class="w"> </span>out.rsf
 </code></pre></div>
 <p>The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1
 coordinate and x the axis-2 coordinate; v0= is the same line said
 as a velocity, slope = 1/v0, and the two spellings do not mix.
 The default zeroes every sample before the line (an outer mute; a
 sample exactly on it is kept), inner=y zeroes every sample after
-it. tlen= widens the cut into a linear taper over that much of
-the time axis, from zero on the line to one tlen past it. A call
+it. tlen= widens the cut into a taper over that much of the
+time axis, from zero on the line to one tlen past it, linear
+unless taper= says otherwise. A call
 that names no line (neither t0=, slope=, nor v0=) is refused, as
 is an input without an axis 2 to carry offsets, and so is a t0=,
 x0=, slope=, v0=, or tlen= that is nan or inf. The whole input
@@ -1875,6 +1877,18 @@ offsets is refused, naming both counts, and so is one that holds
 a nan or inf; without x= the tool runs as it did. Changed
 2026-12-14 15:41 MST (issue #285, ruled by the maintainer
 2026-12-06): no file of offsets was taken.</p>
+<p>A mute that follows picks, first breaks say, is no line: tmute=
+names a float or double file of one mute time per trace, in
+axis-1 units, which takes the place of the line for that trace,
+so the outer and inner mutes and tlen= work on it as on the line.
+It holds a time for every trace of the input (n2 n3 ...), or n2
+of them, used again for every gather along the higher axes; any
+other count is refused, naming both, as is a nan or inf time. It
+does not mix with the line: t0=, slope=, v0=, x0= or x= beside it
+is refused. taper=cosine shapes the taper as
+0.5 (1 - cos(pi u)), u running from zero on the line to one tlen
+past it, where the default taper=linear is u itself; without
+tlen= there is no taper to shape, and one line on stderr says so.</p>
 <h2 id="inputs">Inputs<a class="headerlink" href="#inputs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1897,6 +1911,12 @@ a nan or inf; without x= the tool runs as it did. Changed
 <td>one or none</td>
 <td>float or double</td>
 <td>one offset per trace, n2 of them, in place of o2 and d2</td>
+</tr>
+<tr>
+<td><code>tmute=times.rsf</code></td>
+<td>one or none</td>
+<td>float or double</td>
+<td>one mute time per trace, in axis-1 units, for every trace of the input or n2 of them, in place of the line</td>
 </tr>
 </tbody>
 </table>
@@ -1939,7 +1959,7 @@ a nan or inf; without x= the tool runs as it did. Changed
 <td><code>tlen=</code></td>
 <td>float</td>
 <td>0</td>
-<td>linear taper length past the line, in axis-1 units; 0 cuts sharp</td>
+<td>taper length past the line, in axis-1 units, shaped by taper=; 0 cuts sharp</td>
 </tr>
 <tr>
 <td><code>inner=</code></td>
@@ -1953,6 +1973,18 @@ a nan or inf; without x= the tool runs as it did. Changed
 <td><code>-</code></td>
 <td>a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused</td>
 </tr>
+<tr>
+<td><code>tmute=</code></td>
+<td>string, file in</td>
+<td><code>-</code></td>
+<td>a float or double file of one mute time per trace, in axis-1 units, in place of the line: every trace's time (n2 n3 ...), or n2 used for every gather; another count is refused, and so are t0=, slope=, v0=, x0= and x= beside it</td>
+</tr>
+<tr>
+<td><code>taper=</code></td>
+<td>enum</td>
+<td>linear</td>
+<td>the shape of the tlen= taper: linear rises as u, cosine as 0.5 (1 - cos(pi u)), u from zero on the line to one tlen past it</td>
+</tr>
 </tbody>
 </table>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -1962,6 +1994,26 @@ a nan or inf; without x= the tool runs as it did. Changed
 </code></pre></div>
 <p>prints:</p>
 <div class="language-text highlight"><pre><span></span><code>0:             1            1            1            1            0
+</code></pre></div>
+<p><strong>A time per trace: the first trace muted before t = 1, the second before t = 2</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">o1</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbmath<span class="w"> </span><span class="nv">result</span><span class="o">=</span><span class="m">1</span>+x2<span class="w"> </span><span class="p">|</span>
+<span class="w">    </span>gbwindow<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>&gt;<span class="w"> </span>tm.rsf
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">o1</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbmutter<span class="w"> </span><span class="nv">tmute</span><span class="o">=</span>tm.rsf<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0:             0            1            1            1            0
+</code></pre></div>
+<p><strong>A cosine taper over two samples past the line rises 0, 0.5, 1</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">o1</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbmutter<span class="w"> </span><span class="nv">t0</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">tlen</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">taper</span><span class="o">=</span>cosine<span class="w"> </span><span class="p">|</span><span class="w"> </span>gbdisfil
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0:             0            0          0.5            1            1
+</code></pre></div>
+<p><strong>A mute time file beside a mute line is refused</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>tm.rsf<span class="p">;</span><span class="w"> </span>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbmutter<span class="w"> </span><span class="nv">tmute</span><span class="o">=</span>tm.rsf<span class="w"> </span><span class="nv">t0</span><span class="o">=</span><span class="m">1</span>
+</code></pre></div>
+<p>refuses with:</p>
+<div class="language-text highlight"><pre><span></span><code>mutter: a mute time file and a mute line do not mix; give tmute= alone, or t0=, slope=, v0=, x0=, x= without it
 </code></pre></div>
 <p><strong>A mute with no line is refused</strong></p>
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbmutter
@@ -1987,7 +2039,7 @@ a nan or inf; without x= the tool runs as it did. Changed
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>d29e6cf032a8</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>24e45f5a995c</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
