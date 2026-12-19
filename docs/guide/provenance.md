@@ -128,7 +128,7 @@ for name in ('out/stack.rsf', 'out/count.txt'):
 <!-- output -->
 ```text
 winselect winselect None {}
-winselect@0.1.0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh']
+winselect@0.2.0.dev0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh']
 input  True
 output True
 tool   True
@@ -136,7 +136,7 @@ out/stack.rsf stack None d2d97ae09444d11f5fd0299a5578c01b+b7d022a22a475bc8670b75
 out/count.txt py py-9c6779cc6ddb12dbb5fed2196e9c3f08 4f88650504508f7b5b3cf3fa4cb3e37d
 ```
 <!-- expect: winselect winselect None {} -->
-<!-- expect: winselect@0.1.0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh'] -->
+<!-- expect: winselect@0.2.0.dev0 ['keep', 'keepout', 'lta', 'mem', 'stat', 'thresh'] -->
 <!-- expect: input  True -->
 <!-- expect: output True -->
 <!-- expect: tool   True -->
@@ -176,10 +176,10 @@ mv ../aside/*.prov.json out/
 
 <!-- expect -->
 ```text
-# math 0.1.0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
-# noise 0.1.0 seed:3 var:0.1 < -
-# winselect 0.1.0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
-# stack 0.1.0 axis:3 < out/kept.rsf
+# math 0.2.0.dev0 n1:100 n2:4 n3:8 d3:1 result:(1+x3)*sin(0.3*x1+x2)
+# noise 0.2.0.dev0 seed:3 var:0.1 < -
+# winselect 0.2.0.dev0 keep:50 keepout:out/kept-index.rsf < data/windows.rsf
+# stack 0.2.0.dev0 axis:3 < out/kept.rsf
 data/windows.rsf  math|noise           header history, no sidecar
 out/kept.rsf      winselect            sidecar: task kept
 out/stack.rsf     math|noise|winselect|stack header history, no sidecar
