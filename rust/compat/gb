@@ -19,16 +19,31 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp'}
-## C bools that are flags in the rust cli: (tool, key) -> flag when true
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in'}
+## C bools that are flags in the rust cli: (tool, key) -> flag when true,
+## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
     ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',
     ('bandpass', 'pad'): '--pad', ('window', 'squeeze'): None,
+    ('quantile', 'abs'): '--abs',
+    ('reverse', 'opt'): None, ('noise', 'rep'): '--rep', ('sort', 'absolute'): None,
+    ('dix', 'inv'): '--inv',
+    ('taper', 'beg'): None, ('taper', 'end'): None,
+    ('stretch', 'inv'): '--inv', ('deco', 'ensemble'): '--ensemble',
+    ('attr', 'json'): '--json', ('in', 'json'): '--json',
 }
+## the tools that write a report, not RSF: every positional is an input,
+## the file named as the output again among them included
+REPORTS = {'disfil', 'attr', 'in'}
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
 ## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
-AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.compile(r'^(rect)([1-9])$')}
+AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.compile(r'^(rect)([1-9])$'),
+             'cut': re.compile(r'^(n|f|j|min|max)([1-9])$'),
+             'pad': re.compile(r'^(beg(?=[1-9]$)|end(?=[1-9]$)|n(?=[1-9]out$))([1-9])(?:out)?$'),
+             'rotate': re.compile(r'^(rot)([1-9])$'),
+             'taper': re.compile(r'^(len)([1-9])$'), 'agc': re.compile(r'^(rect)([1-9])$'),
+             'spike': re.compile(r'^(n|d|o|label|unit|k)([1-9])$')}
 
 
 def translate(tool, args):
@@ -51,9 +66,9 @@ def translate(tool, args):
                 out.append('--verbose')
         elif (tool, key) in FLAGS:
             flag = FLAGS[(tool, key)]
-            if tool == 'window' and key == 'squeeze':
+            if flag is None:
                 if not on:
-                    out.append('--no-squeeze')
+                    out.append(f'--no-{key}')
             elif on:
                 out.append(flag)
         elif tool in AXIS_KEYS and AXIS_KEYS[tool].match(key):
@@ -64,29 +79,30 @@ def translate(tool, args):
     return out
 
 
-def files_by_name(argv):
-    '''the C grammar's files named by option: -i x or input=x is the
-    input, ahead of the positionals, and -o x, output=x or out=x the
-    output. a positional naming that output again is the same file, not
-    another one'''
+def files_by_name(argv, report=False):
+    '''the C grammar's files named by option: -i x, --input x or input=x
+    is the input, ahead of the positionals, and -o x, --output x,
+    output=x or out=x the output. a positional naming that output again
+    is the same file, not another one, unless the tool writes a report,
+    whose positionals are all inputs'''
     inp, out, rest = None, None, []
     it = iter(argv)
     for a in it:
-        if a in ('-i', '-o'):
+        if a in ('-i', '-o', '--input', '--output'):
             v = next(it, None)
             if v is None:
                 rest.append(a)
-            elif a == '-i':
+            elif a in ('-i', '--input'):
                 inp = v
             else:
                 out = v
-        elif a.startswith('input='):
-            inp = a[len('input='):]
-        elif a.startswith(('output=', 'out=')):
+        elif a.startswith(('input=', '--input=')):
+            inp = a.split('=', 1)[1]
+        elif a.startswith(('output=', 'out=', '--output=')):
             out = a.split('=', 1)[1]
         else:
             rest.append(a)
-    if out is not None:
+    if out is not None and not report:
         rest = [a for a in rest if a != out]
     if inp is not None:
         rest = [inp] + rest
@@ -118,9 +134,15 @@ def main():
     ## the registry's own description of a tool stays the C one's
     if argv and argv[0] in PORTED and '--describe' not in argv:
         tool = argv[0]
+        ## the rust in describes RSF files alone: a store's report is the
+        ## python side's (io.info), which the C in runs, so a call that
+        ## names a zarr store goes to C whole
+        if tool == 'in' and any(os.path.isfile(os.path.join(a, 'zarr.json'))
+                                for a in files_by_name(argv[1:], True)):
+            os.execv(C, [C] + argv)
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
-        args = translate(tool, files_by_name(argv[1:]))
+        args = translate(tool, files_by_name(argv[1:], tool in REPORTS))
         ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
         ## here: a named output splits under it, and a pipe stays packed
         root = os.environ.get('GB_DATAPATH')
