@@ -12,7 +12,10 @@
 ## (ruled 2026-10-09); the repository variable SITE_DEPLOY set to
 ## "true" turns it on. then main deploys "latest" and a v* tag deploys
 ## its version as "stable", with mike, to the gh-pages branch, and a
-## page says "last verified" only when ci passed on that commit.
+## page says "last verified" only when ci passed on that commit. the
+## root of the host opens on "stable", the manual of the release pip
+## installs; "latest", main's, is there for whoever asks for it (the
+## maintainer, 2026-12-15).
 
 name: site
 
@@ -184,7 +187,7 @@ jobs:
             NO_MKDOCS_2_WARNING=1 mike deploy --push --alias-type copy --update-aliases "${GITHUB_REF_NAME#v}" stable
           else
             NO_MKDOCS_2_WARNING=1 mike deploy --push --alias-type copy --update-aliases dev latest
-            NO_MKDOCS_2_WARNING=1 mike set-default --push latest
+            NO_MKDOCS_2_WARNING=1 mike set-default --push stable
           fi
 
       ## github pages answers a missing address with /404.html at the

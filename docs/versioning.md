@@ -1,6 +1,6 @@
 # Versioning
 
-Updated 2026-12-07 01:10 MST
+Updated 2026-12-15 21:52 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. gabbro follows Semantic
@@ -25,8 +25,26 @@ header `<gb/version.h>` (`src/libgb/include/gb/version.h`), beside
 C program compares at compile time; `CMakeLists.txt` and
 `python/gabbro/__init__.py` carry copies, and
 `scripts/check_version.py` fails ci when a copy or one of the three
-numbers drifts. `gb --version` and `gabbro.__version__` print it. The
-cmake build makes a shared `libgb` beside the static one, and its
+numbers drifts. `gb --version` and `gabbro.__version__` print it.
+
+Between releases the main branch carries the next release's number
+with `.dev0` on the end: 0.2.0.dev0 once 0.1.0 is tagged, with
+`GB_VERSION_MINOR` 2 and cmake's copy 0.2.0, since cmake takes
+numbers only. pip orders 0.2.0.dev0 before 0.2.0, a build of main
+never prints a release's number, and the flow's warning tells a tool
+of main from a package of a release. Every build of main prints the
+same dev number, so a result made with one cites the commit, and the
+sidecars' build digests tell two builds apart. A dev version carries
+none of this page's promises; they begin at the release.
+`CITATION.cff` and the clone lines of `docs/install.md` and
+`docs/index.md` name the latest release meanwhile, the one a reader
+can get and cite, and `scripts/check_version.py` holds them to it.
+`scripts/set_version.py` writes every copy: the release's number
+before its tag, the next dev number after it (`docs/maintaining.md`,
+Each release). *Ruled by the maintainer on 2026-12-15, after main
+had printed 0.1.0 for 338 commits past the tag.*
+
+The cmake build makes a shared `libgb` beside the static one, and its
 soname carries the major, as `src/libgb/CMakeLists.txt` sets it;
 `cmake --install` places it, `make install` does not.
 

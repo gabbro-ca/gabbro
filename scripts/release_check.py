@@ -15,7 +15,9 @@ release_check: what a tag must be before the release workflow builds it.
 
 A release tag is vMAJOR.MINOR.PATCH and names the version the tree
 already carries (scripts/check_version.py holds the copies to
-src/libgb/include/gb/version.h); the tagged commit is on main; no
+src/libgb/include/gb/version.h), so a tree between releases, whose
+version ends in .devN, is refused until scripts/set_version.py writes
+the release into it; the tagged commit is on main; no
 CLAUDE.md is in the tree (PLAN.md phase 10); and HISTORY.md's
 Releases section has the tag's entry, whose text is the release's
 notes (docs/versioning.md sect. 6 puts deprecations there).
@@ -33,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_version                                    # noqa: E402
+import set_version                                      # noqa: E402
 
 repo_root = Path(__file__).resolve().parent.parent
 
@@ -76,9 +79,15 @@ def check(root, tag, main_ref='origin/main', git=True):
     bad = []
     if not TAG.match(tag):
         bad.append(f'{tag}: a release tag is vMAJOR.MINOR.PATCH')
-    got  = check_version.versions(root)
-    have = got[check_version.SOURCE]
-    if any(v != have for v in got.values()):
+    got   = check_version.versions(root)
+    have  = got[check_version.SOURCE]
+    parts = check_version.split(have)
+    if parts and parts[1]:
+        base = '.'.join(map(str, parts[0]))
+        bad.append(f'the tree carries {have}, a version between releases; '
+                   f'scripts/set_version.py {base} writes the release '
+                   f'first (docs/maintaining.md, Each release)')
+    elif any(v != have for v in got.values()):
         bad.append(f'the version copies disagree: {got}')
     if tag != f'v{have}':
         bad.append(f'{tag} names a version the tree does not carry: '
@@ -101,11 +110,16 @@ def self_test():
     '''a copy of the tree, released as the version it carries, passes
     on a fake entry, and each defect is caught on its own.'''
     work = Path(tempfile.mkdtemp(prefix='gb-release-'))
-    rels = list(check_version.SOURCES) + ['HISTORY.md', 'meta/project.toml']
+    rels = list(check_version.COPIES) + ['HISTORY.md', 'meta/project.toml']
     for rel in rels:
         (work / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(repo_root / rel, work / rel)
-    ver  = check_version.versions(work)[check_version.SOURCE]
+    ## the copy is released as the tree's next release, when the tree
+    ## is between releases, and as itself when it is one
+    nums, dev = check_version.split(check_version.versions(work)[check_version.SOURCE])
+    ver  = '.'.join(map(str, nums))
+    dver = f'{nums[0]}.{nums[1] + 1}.0.dev0'
+    set_version.write(work, ver)
     tag  = f'v{ver}'
     hist = work / 'HISTORY.md'
     text = hist.read_text()
@@ -124,6 +138,9 @@ def self_test():
     (work / 'CLAUDE.md').unlink()
     hist.write_text(text.replace(f'- {tag} (', '- v0.0.9 ('))
     results['entry'] = check(work, tag, git=False)
+    hist.write_text(text)
+    set_version.write(work, dver)
+    results['dev']   = check(work, f'v{dver.rsplit(".", 1)[0]}', git=False)
     shutil.rmtree(work, ignore_errors=True)
 
     ok = (results['clean'] == []
@@ -133,11 +150,13 @@ def self_test():
           and len(results['other']) == 2
           and len(results['claude']) == 1
           and len(results['entry']) == 1
+          and len(results['dev']) == 3
+          and 'between releases' in results['dev'][0]
           and on_main(repo_root, 'HEAD') == 1)
     if ok:
         print('ok: self-test: a tag of the carried version passes; a bad '
-              'form, another version, a CLAUDE.md and a missing entry each '
-              'fail, and the notes read whole.')
+              'form, another version, a CLAUDE.md, a missing entry and a '
+              'tree between releases each fail, and the notes read whole.')
         return 0
     print(f'self-test failed: {results}', file=sys.stderr)
     return 1

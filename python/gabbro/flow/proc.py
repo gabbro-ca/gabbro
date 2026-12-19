@@ -164,7 +164,7 @@ def _say_version(binary, name, version):
     _VERSIONS_SAID.add(version)
     print(f'warning: the tools are version {version} ({binary}) and the '
           f'python package is {__version__}; install both from one '
-          f'release', file=sys.stderr)
+          f'release, or build both from one checkout', file=sys.stderr)
 
 
 def describe(binary):
