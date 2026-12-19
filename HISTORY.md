@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9ac39af1` (2026-12-18) docs: the data model page's recorded scale parameters hold norm=max
 - `1c91adee` (2026-12-18) scale: the refusal example of norm= with axis=0 expects its whole stderr line
 - `ed3031a2` (2026-12-18) scale: norm=l2 divides each block by its euclidean norm
 - `0bbfb2da` (2026-12-18) Merge das-node-picks: examples: das_node_picks, P and S picks with an SNR class on a downhole fibre and 3C nodes (#538)
