@@ -2343,6 +2343,53 @@
    "page": "mask.md"
   },
   {
+   "name": "matchfilter",
+   "binary": "gbmatchfilter",
+   "summary": "The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces.",
+   "description": "The one filter w that takes every trace of the modelled gather\ngreen= to the matching trace of the input, a recorded gather, in the\nleast-squares sense with damping: in frequency,\n\nW(f) = sum_i conj(G_i) D_i / (sum_i |G_i|^2 + eps <sum_i |G_i|^2>),\n\nthe sums over the trace pairs and <> the mean over the frequencies\nfrom fmin= to fmax= (default the whole spectrum), so eps= is a\nfraction of the green's functions' power in the band where they are\ntrusted. With the green's functions of a band-limited impulse, w is\nthe source wavelet the recorded traces carry (Wiener, 1949; Yilmaz,\n2001, the shaping filter). norm=y divides each trace of both gathers\nby its own L2 norm first, which takes out source strength and each\nreceiver's coupling; a pair with a trace of no samples is left out.\n\nBoth gathers have time on axis 1 and the same samples (n1, d1, o1)\nand traces; each trace is padded with zeros to at least twice its\nlength before the transform, so lags up to the trace's length either\nway do not wrap. The output is w at the lags from tmin= to tmax=\n(default the whole of that range), time on axis 1 as a lag (o1 at\ntmin=, positive when the input is later than green=), one trace; a\ncosine of taper= seconds tapers each end. specout= writes W, complex,\nfrequency from 0 at the padded transform's step. A band-pass or a\npeak normalisation of the wavelet is a call of bandpass or scale\nafter it. Float or double data; the output keeps the input's type.\n",
+   "params": [
+    {
+     "name": "green",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "eps",
+     "type": "float"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "tmin",
+     "type": "float"
+    },
+    {
+     "name": "tmax",
+     "type": "float"
+    },
+    {
+     "name": "taper",
+     "type": "float"
+    },
+    {
+     "name": "norm",
+     "type": "bool"
+    },
+    {
+     "name": "specout",
+     "type": "string",
+     "file": "out"
+    }
+   ],
+   "page": "matchfilter.md"
+  },
+  {
    "name": "math",
    "binary": "gbmath",
    "summary": "Evaluate an expression over data and coordinates.",
