@@ -19,11 +19,13 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'threshold', 'scale', 'gain', 'mask'}
-## C bools that are flags in the rust cli: (tool, key) -> flag when true
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'threshold', 'scale', 'gain', 'mask', 'reverse'}
+## C bools that are flags in the rust cli: (tool, key) -> flag when true,
+## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
     ('fft1', 'inv'): '--inv', ('fft1', 'opt'): '--opt',
     ('bandpass', 'pad'): '--pad', ('window', 'squeeze'): None,
+    ('reverse', 'opt'): None,
 }
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
@@ -51,9 +53,9 @@ def translate(tool, args):
                 out.append('--verbose')
         elif (tool, key) in FLAGS:
             flag = FLAGS[(tool, key)]
-            if tool == 'window' and key == 'squeeze':
+            if flag is None:
                 if not on:
-                    out.append('--no-squeeze')
+                    out.append(f'--no-{key}')
             elif on:
                 out.append(flag)
         elif tool in AXIS_KEYS and AXIS_KEYS[tool].match(key):

@@ -18,6 +18,7 @@ use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::gain::Gain;
 use crate::kernels::mask::Mask;
+use crate::kernels::reverse::{flips, reverse_meta, Reverse};
 use crate::kernels::scale::{multiply, normalize, Scale};
 use crate::kernels::smooth::smooth;
 use crate::kernels::threshold::Threshold;
@@ -589,6 +590,56 @@ impl TraceRun for MaskRun {
             _ => bail!("mask was handed samples of the wrong type"),
         };
         Ok(Block::Raw { esize: 4, bytes: ones.iter().flat_map(|k| k.to_ne_bytes()).collect() })
+    }
+}
+
+// ---- reverse ------------------------------------------------------------------
+
+struct ReverseSpec {
+    which: usize,
+    opt: bool,
+}
+
+/// `gb reverse`: the axes the bitmask `which` names flipped (1 is axis 1,
+/// 2 is axis 2, 3 both), any sample type; with `opt` the coordinates
+/// follow. Axis 1 alone flips trace by trace; any other axis needs the
+/// whole cube.
+pub fn reverse(which: usize, opt: bool) -> Step {
+    Box::new(ReverseSpec { which, opt })
+}
+
+impl StepSpec for ReverseSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let flip = flips(self.which, m.axes.len())?;
+        let counts = m.counts();
+        if counts.is_empty() || counts.iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to flip");
+        }
+        let meta = reverse_meta(m, &flip, self.opt);
+        let whole = flip.iter().skip(1).any(|f| *f);
+        let run = ReverseRun(Reverse { counts, flip });
+        let run = if whole { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
+        Ok(Started { meta, dtype, run })
+    }
+}
+
+struct ReverseRun(Reverse);
+
+impl GatherOp for ReverseRun {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        self.0.apply(v, unit)
+    }
+}
+
+impl TraceRun for ReverseRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
+    }
+}
+
+impl WholeRun for ReverseRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
     }
 }
 

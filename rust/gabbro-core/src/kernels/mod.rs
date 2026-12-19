@@ -11,6 +11,7 @@ pub mod clip;
 pub mod fft1;
 pub mod gain;
 pub mod mask;
+pub mod reverse;
 pub mod scale;
 pub mod smooth;
 pub mod threshold;
