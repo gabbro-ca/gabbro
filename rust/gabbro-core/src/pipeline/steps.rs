@@ -17,6 +17,7 @@ use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::gain::Gain;
+use crate::kernels::mask::Mask;
 use crate::kernels::scale::{multiply, normalize, Scale};
 use crate::kernels::smooth::smooth;
 use crate::kernels::threshold::Threshold;
@@ -557,6 +558,37 @@ impl RealOp for GainRun {
 impl TraceRun for GainRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("gain", self)
+    }
+}
+
+// ---- mask ---------------------------------------------------------------------
+
+struct MaskSpec(Mask);
+
+/// `gb mask`: an int32 one where a sample is inside the bounds and zero
+/// outside, trace by trace.
+pub fn mask(k: Mask) -> Result<Step> {
+    k.validate()?;
+    Ok(Box::new(MaskSpec(k)))
+}
+
+impl StepSpec for MaskSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("mask", dtype)?;
+        Ok(Started { meta: m.clone(), dtype: Dtype::I32, run: Run::Trace(Box::new(MaskRun(self.0))) })
+    }
+}
+
+struct MaskRun(Mask);
+
+impl TraceRun for MaskRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let ones = match &b {
+            Block::F32(v) => self.0.apply(v),
+            Block::F64(v) => self.0.apply(v),
+            _ => bail!("mask was handed samples of the wrong type"),
+        };
+        Ok(Block::Raw { esize: 4, bytes: ones.iter().flat_map(|k| k.to_ne_bytes()).collect() })
     }
 }
 
