@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `761b2d1d` (2026-12-19) Merge main into segy-wrap: main at f5f92f73 (#546, #547, #548, #549, #556, #557, #558, #560, #562, #564, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `f3a56b1f` (2026-12-18) Merge main into segy-wrap: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `49ecf0f8` (2026-12-18) convert: a SEG-Y count that wrapped at 16 bits agrees with the length, so rev 2 files stating it only in xhns read
 - `9ecec0cb` (2026-12-19) Merge a-example-line: examples: line_masw, a synthetic 2D line from SEG-Y to a Vs section by roll-along MASW and on to FWI-ready data (#560)
