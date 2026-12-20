@@ -17564,6 +17564,113 @@ def test_pickheatmap(build, work):
           rh is not None and np.allclose(rh, 900.0 - 100.0 * (tfrq - 0.4), atol=1e-2), p.stderr)
 
 
+## ---- matchfilter: the Wiener matching filter between two gathers ------
+
+def mf_reference(d, g, dt, eps, fmin, fmax, j0, j1, ntap, norm, nf=None):
+    '''the page's filter in numpy: d, g (traces, n1); the lags j0 to j1 in samples, tapered; and W'''
+    n1 = d.shape[-1]
+    if nf is None:
+        nf = 2 * n1
+        while True:
+            m = nf
+            for p in (2, 3, 5, 7, 11):
+                while m % p == 0:
+                    m //= p
+            if m == 1:
+                break
+            nf += 1
+    keep = (np.linalg.norm(d, axis=1) > 0) & (np.linalg.norm(g, axis=1) > 0)
+    d, g = d[keep], g[keep]
+    if norm:
+        d = d / np.linalg.norm(d, axis=1, keepdims=True)
+        g = g / np.linalg.norm(g, axis=1, keepdims=True)
+    D, G = np.fft.rfft(d, nf, axis=1), np.fft.rfft(g, nf, axis=1)
+    f    = np.arange(nf // 2 + 1) / (nf * dt)
+    den  = np.sum(np.abs(G) ** 2, 0)
+    band = (f >= fmin) & (f <= fmax)
+    W    = np.sum(np.conj(G) * D, 0) / (den + eps * den[band].mean())
+    wt   = np.fft.irfft(W, nf)
+    w    = wt[np.arange(j0, j1 + 1) % nf]
+    if ntap:
+        tap = 0.5 - 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
+        w[:ntap] *= tap
+        w[w.size - ntap:] *= tap[::-1]
+    return w, W
+
+
+def test_matchfilter(build, work):
+    rng = np.random.default_rng(20261218)
+    nt, dt, ntr = 200, 0.004, 12
+    ax  = [rsf.Axis(nt, dt, 0.0, 'Time', 's'), rsf.Axis(ntr, 1, 0, 'Trace', None)]
+
+    def mf(tag, d, g, *args, double=False, spec=False):
+        fd, fg, out = work / f'mf_{tag}_d.rsf', work / f'mf_{tag}_g.rsf', work / f'mf_{tag}.rsf'
+        (write_double if double else write_input)(fd, d.astype('=f8' if double else '=f4'), ax)
+        (write_double if double else write_input)(fg, g.astype('=f8' if double else '=f4'), ax)
+        sp = [f'specout={work / f"mf_{tag}_W.rsf"}'] if spec else []
+        pr = run(build, 'matchfilter', f'green={fg}', *args, *sp, fd, out=out)
+        return pr, (read_output(out).astype('=f8').ravel() if pr.returncode == 0 else None)
+
+    ## M1: the page's formula in numpy on random gathers with a dead trace, every option, float and double
+    d = rng.standard_normal((ntr, nt))
+    g = rng.standard_normal((ntr, nt))
+    d[4] = 0.0
+    for double in (False, True):
+        dd, gg = (d, g) if double else (d.astype('=f4').astype('=f8'), g.astype('=f4').astype('=f8'))
+        for norm in (False, True):
+            args = ['eps=0.05', 'fmin=10', 'fmax=60', 'tmin=-0.2', 'tmax=0.4', 'taper=0.02', f'norm={"y" if norm else "n"}']
+            pr, got = mf(f'm1_{int(double)}{int(norm)}', d, g, *args, double=double, spec=True)
+            want, W = mf_reference(dd, gg, dt, 0.05, 10.0, 60.0, -50, 100, 5, norm)
+            tol = 1e-12 if double else 1e-5
+            check(f'matchfilter M1 the filter equals the page\'s formula in numpy ({"double" if double else "float"}, '
+                  f'norm={"y" if norm else "n"})',
+                  got is not None and got.size == 151 and np.allclose(got, want, rtol=0, atol=tol * np.abs(want).max()), pr.stderr)
+            if got is not None:
+                Wg = np.array(rsf.RsfFile(work / f'mf_m1_{int(double)}{int(norm)}_W.rsf').array).ravel()
+                check(f'matchfilter M1 specout= is W ({"double" if double else "float"}, norm={"y" if norm else "n"})',
+                      Wg.size == W.size and np.allclose(Wg, W, rtol=0, atol=1e-5 * np.abs(W).max()))
+                f1 = rsf.RsfFile(work / f'mf_m1_{int(double)}{int(norm)}.rsf')
+                check('matchfilter M1 the output\'s axis 1 is the lag from tmin=',
+                      f1.axes[0].n == 151 and abs(f1.axes[0].o + 0.2) < 1e-12 and f1.axes[0].d == dt)
+    ## M1: nfft= pads to the length given (a power of two here), and one under twice n1 less one is refused
+    pr, got = mf('m1n', d, g, 'eps=0.05', 'fmin=10', 'fmax=60', 'tmin=-0.2', 'tmax=0.4', 'nfft=512', 'norm=y', double=True, spec=True)
+    want, W = mf_reference(d, g, dt, 0.05, 10.0, 60.0, -50, 100, 0, True, nf=512)
+    Wg = np.array(rsf.RsfFile(work / 'mf_m1n_W.rsf').array).ravel() if got is not None else None
+    check('matchfilter M1 nfft=512: the filter and W of a transform of 512',
+          got is not None and np.allclose(got, want, rtol=0, atol=1e-12 * np.abs(want).max()) and Wg.size == 257
+          and np.allclose(Wg, W, rtol=0, atol=1e-5 * np.abs(W).max()), pr.stderr)
+    pr, _ = mf('m1b', d, g, 'nfft=398', double=True)
+    check('matchfilter M1 nfft= under twice n1 less one is refused', pr.returncode == 1 and 'at least 399' in pr.stderr, pr.stderr)
+    ## M2: a known wavelet back: 12 traces of sparse reflectivity from 0.2 s, each convolved with a 25 Hz Ricker
+    ## centred at a lag of 0.03 s; the filter is that wavelet, acausal part and all
+    g = np.zeros((ntr, nt))
+    for i in range(ntr):
+        k = rng.choice(np.arange(50, 140), 15, replace=False)
+        g[i, k] = rng.standard_normal(15)
+    lag  = np.arange(-50, 51) * dt
+    arg  = (np.pi * 25.0 * (lag - 0.03)) ** 2
+    wtru = (1 - 2 * arg) * np.exp(-arg)
+    d    = np.array([np.convolve(gi, wtru)[50:50 + nt] for gi in g])
+    pr, got = mf('m2', d, g, 'eps=1e-6', 'tmin=-0.2', 'tmax=0.2', double=True)
+    check('matchfilter M2 a 25 Hz Ricker at a lag of 0.03 s comes back from the gathers it made, within 1e-4 of its peak',
+          got is not None and np.allclose(got, wtru, atol=1e-4), f'{pr.stderr} {None if got is None else np.abs(got - wtru).max()}')
+    ## M3: norm=y takes out each trace's own scale: the filter of gathers scaled trace by trace is the same
+    sc = rng.uniform(0.1, 10.0, (2, ntr, 1))
+    _, a = mf('m3a', d, g, 'norm=y', 'eps=0.01', double=True)
+    _, b = mf('m3b', d * sc[0], g * sc[1], 'norm=y', 'eps=0.01', double=True)
+    check('matchfilter M3 norm=y: the filter of gathers scaled trace by trace is the same',
+          a is not None and b is not None and np.allclose(a, b, atol=1e-10 * np.abs(a).max()))
+    ## M4: the refusals, each naming what was wrong, with nothing written
+    for what, args, word in [('a negative eps=', ['eps=-1'], 'eps= is not negative'),
+                             ('tmin= above tmax=', ['tmin=0.1', 'tmax=0'], 'tmin= at or below tmax='),
+                             ('a lag beyond the traces', ['tmax=1'], 'within the 0.796 s each way'),
+                             ('an empty band', ['fmin=50', 'fmax=40'], 'fmin= from 0 and below fmax=')]:
+        bad = work / 'mf_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'matchfilter', f'green={work / "mf_m2_g.rsf"}', *args, work / 'mf_m2_d.rsf', out=bad)
+        check(f'matchfilter M4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
+
 ## ---- pickclean: a picked dispersion curve cleaned (issue #537) ----------
 
 def pc_reference(f, crv, p):
@@ -22410,6 +22517,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
+        test_matchfilter(build, work)
         test_pickclean(build, work)
         test_timeshift(build, work)
         test_fbpick(build, work)

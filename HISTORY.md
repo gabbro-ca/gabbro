@@ -131,6 +131,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3897f942` (2026-12-19) Merge main into matchfilter: main at 78365e02 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #562, #564, #565, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `05e2cf6d` (2026-12-18) Merge main into matchfilter: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `97e58abc` (2026-12-18) matchfilter: nfft= sets the padded length of the transform (at least 2 n1 - 1), so a power of two or another program's length can be matched
+- `17dbb0ea` (2026-12-18) matchfilter: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `0f919d97` (2026-12-18) matchfilter: the Wiener matching filter between a recorded and a modelled gather, a source wavelet
 - `56942bdf` (2026-12-19) Merge a-flow-host: flow: a task runs on another host by ssh, Resources(host=), inside the engine; the host is lineage and never the key (#559)
 - `082b56a2` (2026-12-19) Merge main into a-flow-host: main at d141def5 (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578, #576, #558, #562, #560, #565); HISTORY keeps both sides, the branch's entries first; tests/flow/README.md keeps both sides' rows and the later Updated line
 - `3e5ba366` (2026-12-19) flow: test_remote's host without gabbro is a new venv, since ci's floor job installs gabbro into the python the test runs (#550)

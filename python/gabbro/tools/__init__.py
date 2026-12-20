@@ -2925,6 +2925,63 @@ def mask(
     })
 
 
+def matchfilter(
+    *,
+    green=None,
+    eps=None,
+    fmin=None,
+    fmax=None,
+    tmin=None,
+    tmax=None,
+    taper=None,
+    nfft=None,
+    norm=None,
+    specout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces. see docs/tools/matchfilter.md.'''
+    return _pack('matchfilter', {
+        'green': green,
+        'eps': eps,
+        'fmin': fmin,
+        'fmax': fmax,
+        'tmin': tmin,
+        'tmax': tmax,
+        'taper': taper,
+        'nfft': nfft,
+        'norm': norm,
+        'specout': specout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'green': 'string',
+        'eps': 'float',
+        'fmin': 'float',
+        'fmax': 'float',
+        'tmin': 'float',
+        'tmax': 'float',
+        'taper': 'float',
+        'nfft': 'int',
+        'norm': 'bool',
+        'specout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
 def math(
     *,
     result=None,

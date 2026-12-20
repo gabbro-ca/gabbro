@@ -3360,6 +3360,14 @@ check "pickclean drops picks of 200 m/s above 10 Hz for receivers 10 m apart" \
 check "pickclean refuses nmin=0" "1" \
     "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean nmin=0 > /dev/null 2>&1; echo $?)"
 
+# ---- matchfilter ----------------------------------------------------
+check "matchfilter of a spike and the spike two samples later is a spike at lag 2" \
+    "   0:             0            0            1            0" \
+    "$("$GB"spike n1=8 k1=3 > "$WORK/mf_g.rsf"; "$GB"spike n1=8 k1=5 > "$WORK/mf_d.rsf";
+       "$GB"matchfilter green="$WORK/mf_g.rsf" eps=0 tmin=0 tmax=0.012 "$WORK/mf_d.rsf" | "$GB"disfil)"
+check "matchfilter refuses a negative eps=" "1" \
+    "$("$GB"matchfilter green="$WORK/mf_g.rsf" eps=-1 "$WORK/mf_d.rsf" > /dev/null 2>&1; echo $?)"
+
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \
     "   0:             2            2            2" \
