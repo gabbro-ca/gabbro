@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b04655e0` (2026-12-19) Merge timeshift: timeshift: each trace shifted in time by its own amount from a table (part of #520) (#576)
 - `c898fca4` (2026-12-19) Merge main into timeshift: main at 88caf90e (#546, #547, #548, #549, #556, #557, #564, #567, #568, #571, #575, #578); HISTORY keeps both sides, the branch's entries first
 - `cec774f3` (2026-12-19) timeshift: each trace shifted in time by its own amount from a table, whole samples moved exactly and fractions by the shift theorem or linearly (part of #520)
 - `84a7664c` (2026-12-19) Merge zarr-zero-axis: zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back (#578)
