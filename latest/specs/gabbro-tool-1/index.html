@@ -1803,7 +1803,7 @@
 
 
 <h1 id="the-tool-schema-gabbrotool1">The tool schema: <code>gabbro.tool/1</code><a class="headerlink" href="#the-tool-schema-gabbrotool1" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-14 00:22 MST</p>
+<p>Updated 2026-12-18 22:02 MST</p>
 <p>The json a tool emits for <code>--describe</code>, and that <code>gb doc</code>, <code>--help</code>,
 the manuals, the python wrappers, and the flow engine's plan-time
 validation all read from the same registry. Normative: a consumer
@@ -1903,9 +1903,16 @@ remove or retype one, without bumping the version.</p>
   value of an <code>in</code> parameter is refused, as one that is a positional
   input is, and the value of an <code>out</code> parameter may be no input, not
   the output, not the file on standard input and not the value of
-  another <code>out</code> parameter of the call (two names of a file that does
-  not exist yet are one file when they are spelled alike, since only
-  a file that exists can be told by where its name leads). In a <code>tool.toml</code> it
+  another <code>out</code> parameter of the call. Files are compared, not
+  names: two names of files that exist are one file when they lead to
+  one regular file (a link, a hard link, or a name the file system
+  finds without regard to case), and two names of a file that does
+  not exist yet are one file when they are one name in one directory,
+  or alike but for the case of their ASCII letters in a directory
+  that does not tell case apart (macOS's own disks, Windows, FAT, a
+  casefolded ext4 directory). Whether a directory tells case apart is
+  read from its first entry whose name has a letter, or from its own
+  name in its parent, and nothing is written to find out. In a <code>tool.toml</code> it
   is the key <code>file = "in"</code> or <code>file = "out"</code> of the <code>[[param]]</code>;
   <code>scripts/codegen.py</code> refuses any other value, and the key on a
   parameter of another type. An alias reports the <code>file</code> of the
@@ -1944,7 +1951,7 @@ author writes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>7bece0991d45</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>385ca84dafa9</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
