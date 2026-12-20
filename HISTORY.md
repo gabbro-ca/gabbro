@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6c0237a6` (2026-12-20) Merge main into bridge-tmp-path: main at a1595c46 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #563, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `d131c017` (2026-12-19) tests: the words a tool's message must not hold are looked for past the temp folder's path, in the mseed, flow cli, recovery, repro, slurm and reference suites, so a TMPDIR whose path holds such a word fails none of them
+- `79a1cee1` (2026-12-19) tests: the words a note must not hold are looked for past the file's path it begins with, in the bridge's control of a NaN logw in a real array and in crosscheck's two checks of axis keys in keys=, so a temporary folder whose path holds "complex" or "label1" fails neither
 - `95f98e6d` (2026-12-20) Merge add-complex: add: complex data, so an f-k filter is built from gabbro tools (closes #535) (#563)
 - `f0702c93` (2026-12-20) Merge main into add-complex: main at 832239c5 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `561337be` (2026-12-18) Merge main into add-complex: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
