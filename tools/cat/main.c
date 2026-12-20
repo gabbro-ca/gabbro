@@ -180,31 +180,36 @@ static int same_names(gb_file **in, int nin, int axis)
  * and a wrong name is worse than none. the joined list (the caller
  * frees it), or NULL with *drop 1 when the key is left behind and 0
  * when no input has one; *drop -1 when memory ran out. */
+/* input i's mseed_ids, or NULL when it has none */
+static const char *ids_of(gb_file *f)
+{
+    const char *v;
+
+    return gb_get_string(f, "mseed_ids", &v) ? v : NULL;
+}
+
 static char *joined_ids(gb_file **in, int nin, int *drop)
 {
-    const char *v[64];
     size_t      len = 0;
     char       *ids, *at;
     int         i, has = 0;
 
     *drop = 0;
-    for (i = 0; i < nin; i++) {
-        if (!gb_get_string(in[i], "mseed_ids", &v[i])) v[i] = NULL;
-        has += v[i] != NULL;
-    }
+    for (i = 0; i < nin; i++) has += ids_of(in[i]) != NULL;
     if (has == 0) return NULL;
     for (i = 0; i < nin; i++) {
-        int n2    = gb_ndim(in[i]) >= 2 ? gb_axis_get(in[i], 2).n : 1;
-        int names = 0;
+        const char *v     = ids_of(in[i]);
+        int         n2    = gb_ndim(in[i]) >= 2 ? gb_axis_get(in[i], 2).n : 1;
+        int         names = 0;
 
-        if (v[i] != NULL && v[i][0] != '\0') {
+        if (v != NULL && v[0] != '\0') {
             const char *c;
 
             names = 1;
-            for (c = v[i]; *c; c++) names += *c == ',';
+            for (c = v; *c; c++) names += *c == ',';
         }
-        if (v[i] == NULL || names != n2) {
-            if (v[i] == NULL)
+        if (v == NULL || names != n2) {
+            if (v == NULL)
                 fprintf(stderr, "cat: input %d has no mseed_ids, so the "
                         "output, whose traces are every input's, names none "
                         "of them; give it its mseed_ids with put\n", i + 1);
@@ -216,7 +221,7 @@ static char *joined_ids(gb_file **in, int nin, int *drop)
             *drop = 1;
             return NULL;
         }
-        len += strlen(v[i]) + 1;
+        len += strlen(v) + 1;
     }
     ids = malloc(len);
     if (ids == NULL) {
@@ -226,9 +231,10 @@ static char *joined_ids(gb_file **in, int nin, int *drop)
     }
     at = ids;
     for (i = 0; i < nin; i++) {
-        size_t l = strlen(v[i]);
+        const char *v = ids_of(in[i]);
+        size_t      l = strlen(v);
 
-        memcpy(at, v[i], l);
+        memcpy(at, v, l);
         at += l;
         *at++ = i + 1 < nin ? ',' : '\0';
     }
@@ -239,7 +245,7 @@ int gb_tool_cat(int argc, char **argv)
 {
     gb_args        a;
     gb_error       e;
-    gb_file       *in[64] = { NULL };
+    gb_file      **in  = NULL;
     gb_file       *out = NULL;
     unsigned char *buf = NULL;
     int            nin = 0;
@@ -279,16 +285,19 @@ int gb_tool_cat(int argc, char **argv)
 
     gbcli_stdin_unread(&a, "cat");
     nin = gbcli_ninput(&a);
-    if (nin > (int)(sizeof in / sizeof in[0])) {
-        fprintf(stderr, "cat: more than %d inputs\n",
-                (int)(sizeof in / sizeof in[0]));
-        gbcli_free(&a);
-        return 1;
-    }
     if (nin < 1) {
         fprintf(stderr, "cat: nothing to concatenate\n");
         gbcli_free(&a);
         return 1;
+    }
+    /* every input is open at once, as many as the command names: the
+     * open-file limit (ulimit -n) is the only bound */
+    in = calloc((size_t)nin, sizeof *in);
+    if (in == NULL) {
+        fprintf(stderr, "cat: out of memory\n");
+        nin = 0;
+        rc  = 1;
+        goto done;
     }
     for (i = 0; i < nin; i++) {
         in[i] = gb_open_read(gbcli_input(&a, i), &e);
@@ -487,6 +496,7 @@ done:
     free(buf);
     free(ids);
     for (i = 0; i < nin; i++) if (in[i] != NULL) gb_close(in[i], &e);
+    free(in);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("cat", &e);
     gbcli_free(&a);
