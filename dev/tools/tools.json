@@ -1850,6 +1850,76 @@
    "page": "gain.md"
   },
   {
+   "name": "geometry",
+   "binary": "gbgeometry",
+   "summary": "Station and source coordinates from a table, a line fitted through the stations, and the distances between them.",
+   "description": "The geometry of a survey line: the stations' coordinates from a CSV\ntable, a line fitted through them,\neach station's distance along and across it, the same for the\nsources, the distance from every source to every station, and the\ntrace header table of a SEG-Y read filled with all of it.\n\nA table is CSV with a header row: a column of names and columns of\nx, y and z (elevation, metres), named by cols= or, by default, the\nfirst four columns in that order. With epsg= the coordinates are in\nthat EPSG coordinate reference system (4326 for longitude and\nlatitude, a national grid, a UTM zone) and are projected into to=\n(default epsg= itself, which must then be projected, in metres)\nthrough pyproj, the package's optional extra geo; without epsg= they\nare metres in a projected frame as they stand, and nothing beyond\nnumpy is needed. A geographic to= is refused, since distances are in\nmetres.\n\nfit=line takes the least-squares line through the stations (the\nprincipal axis of their positions), fit=ends the line from the first\nstation to the last. s, the distance along the line, runs from the\nfirst station's foot toward the last station; n, the distance\nacross it, is positive to the left. One line on stderr gives the\nstations, the line's length and the station farthest off it.\n\nThe output is a table of n1 = 6 rows (x, y, z, s, n, id; key1 to\nkey6 name them, as headermath reads them) and a column per station,\ndouble; id is the name where it is a number, else the row. The\nline's origin and direction ride as line_x0, line_y0, line_ux,\nline_uy, and the system as epsg. srcout= writes the sources' table\nin the same frame; distout= the distance from each source to each\nstation, n1 = stations and n2 = sources, horizontal (dist=2d) or\nwith the elevations (dist=3d).\n\nhdr= names a header table of convert from=segy (a row per key, a\ncolumn per trace); skey= and rkey= name its rows that hold each\ntrace's source and station names, which must be numbers in the\ntables. hdrout= writes it with sx, sy, gx and gy under the scalar\nscalco=, selev and gelev under scalel= (negative divides: -100\nkeeps centimetres), offset the distance, signed by the station's\nside of the source along the line, and counit 1; every other row is\nkept. A trace whose source or station is not in a table is refused\nwith the count and the first one.\n",
+   "params": [
+    {
+     "name": "src",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "cols",
+     "type": "string"
+    },
+    {
+     "name": "epsg",
+     "type": "int"
+    },
+    {
+     "name": "to",
+     "type": "int"
+    },
+    {
+     "name": "fit",
+     "type": "enum"
+    },
+    {
+     "name": "dist",
+     "type": "enum"
+    },
+    {
+     "name": "srcout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "distout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "hdr",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "skey",
+     "type": "string"
+    },
+    {
+     "name": "rkey",
+     "type": "string"
+    },
+    {
+     "name": "hdrout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "scalco",
+     "type": "int"
+    },
+    {
+     "name": "scalel",
+     "type": "int"
+    }
+   ],
+   "page": "geometry.md"
+  },
+  {
    "name": "graph",
    "binary": "gbgraph",
    "summary": "Draw values against the axis-1 coordinate.",

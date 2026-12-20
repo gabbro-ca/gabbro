@@ -860,6 +860,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#station-and-source-coordinates-from-a-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Station and source coordinates from a table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coordinates-in-another-reference-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coordinates in another reference system
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2123,6 +2145,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#station-and-source-coordinates-from-a-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Station and source coordinates from a table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coordinates-in-another-reference-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coordinates in another reference system
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2584,6 +2628,35 @@ offsets up to 400 m, the farthest first:</p>
 <!-- expect -->
 <div class="language-text highlight"><pre><span></span><code>   0:           400          300          200          100
 </code></pre></div>
+<h3 id="station-and-source-coordinates-from-a-table">Station and source coordinates from a table<a class="headerlink" href="#station-and-source-coordinates-from-a-table" title="Permanent link">&para;</a></h3>
+<p><em>Added 2026-12-18 17:16 MST.</em> A survey's positions often come as a table
+beside the records, not in their headers. <code>gbgeometry</code> reads a CSV
+table of stations (and with <code>src=</code> one of sources), each row a name
+and x, y and z, fits a line through the stations, and writes each
+point's distance along and across it, the distance from every source
+to every station (<code>distout=</code>), and, given the header table of the
+read (<code>hdr=</code>) and the rows that name each trace's source and station
+(<code>skey=</code>, <code>rkey=</code>), the table with <code>sx</code>, <code>sy</code>, <code>gx</code>, <code>gy</code>, <code>selev</code>,
+<code>gelev</code> and <code>offset</code> filled (<code>hdrout=</code>):</p>
+<div class="language-sh highlight"><pre><span></span><code>gbgeometry<span class="w"> </span><span class="nv">src</span><span class="o">=</span>shots.csv<span class="w"> </span><span class="nv">distout</span><span class="o">=</span>dist.rsf<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">hdr</span><span class="o">=</span>hdr.rsf<span class="w"> </span><span class="nv">skey</span><span class="o">=</span>ep<span class="w"> </span><span class="nv">rkey</span><span class="o">=</span>tracf<span class="w"> </span><span class="nv">hdrout</span><span class="o">=</span>hdr_geom.rsf<span class="w"> </span>nodes.csv<span class="w"> </span>nodes.rsf
+</code></pre></div>
+<h3 id="coordinates-in-another-reference-system">Coordinates in another reference system<a class="headerlink" href="#coordinates-in-another-reference-system" title="Permanent link">&para;</a></h3>
+<p>Without <code>epsg=</code>, <code>gbgeometry</code> takes the tables' x and y as metres in a
+projected frame (a UTM zone, a national grid) as they stand, and needs
+nothing beyond numpy. With <code>epsg=</code> it reads them in that EPSG system,
+4326 for longitude and latitude among them, and projects them into
+<code>to=</code>, which must be a projected system in metres, since every
+distance it writes is in metres; <code>to=</code> defaults to <code>epsg=</code> itself.
+The projection is pyproj's, an optional extra of the package:</p>
+<div class="language-sh highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"gabbro[geo]"</span>
+gbgeometry<span class="w"> </span><span class="nv">epsg</span><span class="o">=</span><span class="m">4326</span><span class="w"> </span><span class="nv">to</span><span class="o">=</span><span class="m">32635</span><span class="w"> </span>nodes_lonlat.csv<span class="w"> </span>nodes.rsf
+</code></pre></div>
+<p>The EPSG code of a projected system is in the survey's report or the
+spreadsheet's metadata; epsg.io finds one by name or by place, and the
+UTM zone of a longitude <span class="arithmatex">\(\lambda\)</span> (degrees east) is
+<span class="arithmatex">\(\lfloor (\lambda + 180) / 6 \rfloor + 1\)</span>, EPSG 326 followed by the
+zone in two digits north of the equator and 327 south of it.</p>
 <h2 id="the-same-read-inside-a-flow">The same read inside a flow<a class="headerlink" href="#the-same-read-inside-a-flow" title="Permanent link">&para;</a></h2>
 <p>In a flow the read is a task, and so is everything that uses its two
 files. We give the flow a directory of its own and save this there as
@@ -2942,7 +3015,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>48dfa83d0676</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>8f54a017440a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
