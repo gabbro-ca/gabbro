@@ -35,3 +35,4 @@ mutter: A mute time file beside a mute line is refused
 mutter: A mute with no line is refused
 slant: A stack with no slope axis is refused
 velan: A scan with no velocity axis is refused
+pwd: A destructor with no dip is refused

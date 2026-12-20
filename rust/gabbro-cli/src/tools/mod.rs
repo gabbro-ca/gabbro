@@ -32,6 +32,7 @@ pub mod nmo;
 pub mod noise;
 pub mod pad;
 pub mod put;
+pub mod pwd;
 pub mod quantile;
 pub mod r#in;
 pub mod resamp;
@@ -138,6 +139,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<noise::Args>(),
     tool::<pad::Args>(),
     tool::<put::Args>(),
+    tool::<pwd::Args>(),
     tool::<quantile::Args>(),
     tool::<r#in::Args>(),
     tool::<resamp::Args>(),
