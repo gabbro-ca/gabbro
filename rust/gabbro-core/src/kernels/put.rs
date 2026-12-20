@@ -45,15 +45,13 @@ fn axis_key(k: &str) -> Option<(&str, usize)> {
 }
 
 /// A value as the header is to carry it: an integer when the whole text
-/// reads as one (a sign and leading blanks allowed), else a number when
-/// it reads as one, else the text.
+/// reads as one that an int64 holds (a sign and leading blanks allowed),
+/// else a number when it reads as one (so an integer past int64 is kept
+/// as the nearest double, not cut to the end of the range), else the text.
 pub fn typed(v: &str) -> Value {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
-    let body = t.strip_prefix(['+', '-']).unwrap_or(t);
-    if !body.is_empty() && body.bytes().all(|b| b.is_ascii_digit()) {
-        // past the range of an int64 it holds at the end of the range
-        let neg = t.starts_with('-');
-        return Value::Int(t.parse().unwrap_or(if neg { i64::MIN } else { i64::MAX }));
+    if let Ok(i) = t.parse::<i64>() {
+        return Value::Int(i);
     }
     match t.parse::<f64>() {
         Ok(x) => Value::Float(x),
@@ -189,7 +187,8 @@ mod tests {
     fn values_are_typed_as_the_header_carries_them() {
         assert_eq!(typed("7"), Value::Int(7));
         assert_eq!(typed(" +7"), Value::Int(7));
-        assert_eq!(typed("99999999999999999999"), Value::Int(i64::MAX));
+        assert_eq!(typed("99999999999999999999"), Value::Float(1e20));
+        assert_eq!(typed("-9223372036854775808"), Value::Int(i64::MIN));
         assert_eq!(typed("1e3"), Value::Float(1000.0));
         assert_eq!(typed("7 "), Value::Str("7 ".into()));
         assert_eq!(typed("field"), Value::Str("field".into()));
