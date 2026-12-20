@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d876da0c` (2026-12-19) Merge main into a-example-line: main at 19788403 (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578, #576, #558, #562); HISTORY keeps both sides, the branch's entries first
+- `6a734910` (2026-12-18) examples: line_masw, a synthetic 2D line from SEG-Y to a Vs section by roll-along MASW and on to FWI-ready data
 - `ada193a3` (2026-12-19) Merge pickclean: pickclean: a picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps (closes #537) (#562)
 - `437cdbc0` (2026-12-19) Merge main into pickclean: main at 84dcdafa (#546, #547, #548, #549, #556, #557, #558, #564, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `6eeaf19a` (2026-12-18) Merge main into pickclean: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
