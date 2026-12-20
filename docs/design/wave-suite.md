@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-20 11:07 MST
+Updated 2026-12-20 11:22 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -118,6 +118,10 @@ shows nothing that asks for one. `e3dtopo/` is the one family a
 specification would be written of, and only if the maintainer wants
 the 3-D or the topography engine to follow the group's. The audit's
 last section has it under what waits on him.
+
+**The maintainer's word of 2026-12-20 (added 2026-12-20 11:22 MST): item 4 can go
+forward.** No specification of `e3dtopo/` was asked for. For item 5
+it is not yet said.
 
 Also new at `b355e42` and not phase 11: seven dispersion and gather
 programs in `yidan/`, and a licence and a notice in `m8r_specfem2d/`.

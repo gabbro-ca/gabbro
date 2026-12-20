@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-12-20 11:07 MST.**
+**Updated 2026-12-20 11:22 MST.**
 
 **The tree this audit describes is pinned at commit
 `b355e4251475cbd7b4e3c1da8ce10082e70059f1`, branch `main`, dated
@@ -2738,16 +2738,46 @@ virtual-source data, 2393 lines, committed by yidanding28
   it is from the f-k polydip work that Madeleine Pels is writing.
   The three links therefore get no rows of their own; what they
   point at goes with the polydip rows (Pels and others 2027, issue
-  #104).
+  #104). Later the same day: "just wait a bit".
 - **The re-pin at the tree's head**: yes, and it is this section.
+
+Added 2026-12-20 11:22 MST, his answers to this section and the one above:
+
+- **Item 4 of ADR 0070 can go forward.** No specification of
+  `e3dtopo/` was asked for.
+- **The 19 files with the University of Texas at Austin notice.**
+  Those under `agirard/` (9) and `cwp_gpu/` (2) he wrote himself, at
+  UWA and at CSM, and they may be brought in. Those under `yidan/`
+  (3) are based on his and may be brought in too. Those under
+  `jshragge/` (2) and `utils/` (2) need Jeffrey Shragge's consent.
+  `kalmuteri/Mpadnp2.c` he did not name. What the notice itself
+  means for them he has not decided: "I still don't know the UT
+  Austin decision."
+- **`yikang/`** needs Jeffrey Shragge's consent as well.
+- **`hsethi/mfd`**: he wrote to its author that day. No answer is
+  on record yet.
+- **`yidan/`**: already discussed with its author.
+
+Noted by the reader beside his answer on the 19, and not a ruling:
+two of the files under `agirard/`, `deburst.c` and `icai1.c` (40 and
+54 lines, the same two under `yidan/`), are helper files with a
+generated header beside each, not programs, and carry the 2004
+notice alone. The rows that hold the `yidan/` copies shut are not
+changed here; they wait for his decision on the notice.
 
 ### Waiting on the maintainer
 
-1. **`e3dtopo/`**: whether the 3-D engine or the topography engine of
-   `gabbro-wave` is to behave as this family does. If so it is the
-   family a reader's specification is written of (ADR 0069): the
-   papers its headers cite give the operators, not the group's
-   conventions. Its author's consent is not on record.
-2. **`hsethi/mfd`**: as in the section above.
+1. **`e3dtopo/`**: ~~whether the 3-D engine or the topography engine of
+   `gabbro-wave` is to behave as this family does.~~ **ANSWERED
+   2026-12-20 for item 4**, which goes forward without a
+   specification. For item 5, the topography line, it is not yet
+   said. If it is to follow this family, this is the family a
+   reader's specification is written of (ADR 0069): the papers its
+   headers cite give the operators, not the group's conventions. Its
+   author's consent is not on record.
+2. **`hsethi/mfd`**: its author's answer.
 3. **The 19 files with the University of Texas at Austin notice**:
-   what each is. Until he says, they stay shut to every role.
+   what the notice means for them, and `kalmuteri/Mpadnp2.c`. Until
+   he says, the rows above stand.
+4. **Jeffrey Shragge's consent**, for the four files of `jshragge/`
+   and `utils/` among the 19, and for `yikang/`.
