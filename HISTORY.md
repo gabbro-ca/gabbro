@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `84a7664c` (2026-12-19) Merge zarr-zero-axis: zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back (#578)
 - `6f181169` (2026-12-19) Merge main into zarr-zero-axis: main at 48dfa83d (#557, #567, #549, #548, #547, #546, #575); HISTORY keeps both sides, the branch's entries first
 - `cd11808c` (2026-12-19) zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back
 - `16ae6104` (2026-12-19) Merge geometry: geometry: station and source coordinates from a CSV table, a fitted line, distances, and the SEG-Y header table filled (#564)
