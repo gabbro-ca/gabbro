@@ -704,16 +704,17 @@ def test_carried_table(tmp_path):
 TRACE_NS = segy.TRACE_NAMES['ns'] - 1     # the ns row of the table
 
 
-def build_long(path, ns, ntraces, rev2=False, trace_ns=65535, quiet=None):
+def build_long(path, ns, ntraces, rev2=False, trace_ns=65535, quiet=None, hns=None):
     '''a big-endian IEEE file (format 5, 2 ms) whose traces hold ns
     samples, sample k of trace i being k + 1e6 i; the binary header's
     count (3221-3222) is ns clipped at 65535, as a rev 0 or rev 1
     writer leaves it, and every trace header's (115-116) trace_ns.
     rev2 adds the extended count (3269-3272) and revision 2.0; quiet
-    zeroes the samples from quiet[0] up to quiet[1].'''
+    zeroes the samples from quiet[0] up to quiet[1]; hns, when given,
+    is the binary header's count instead.'''
     reel = bytearray(400)
     reel[16:18] = struct.pack('>H', 2000)
-    reel[20:22] = struct.pack('>H', min(ns, 65535))
+    reel[20:22] = struct.pack('>H', min(ns, 65535) if hns is None else hns)
     reel[24:26] = struct.pack('>H', 5)
     if rev2:
         reel[68:72] = struct.pack('>I', ns)
@@ -809,6 +810,42 @@ def test_long_traces(tmp_path):
           f'{g.reel["endian"]}, settled by {g.endian_from}')
 
 
+def test_wrapped_counts(tmp_path):
+    '''a writer that keeps the low 16 bits of a longer count wraps it
+    (70000 reads as 4464) where one of rev 0 or rev 1 clips it at
+    65535: under rev 2's extended count the wrapped trace rows agree
+    with it, ns= gives the length of a rev 1 file whose counts wrapped,
+    each read says where the wrapped count was, and a count that is
+    neither the length, nor clipped, nor wrapped is still refused.'''
+    want = np.arange(70000)[None, :] + 1e6 * np.arange(2)[:, None]
+    low  = 70000 % 65536
+
+    rev2 = tmp_path / 'wrap_rev2.sgy'
+    build_long(rev2, 70000, 2, rev2=True, trace_ns=low, hns=low)
+    f = segy.open(rev2)
+    check(f.ns == 70000 and np.array_equal(f.data, want)
+          and int(f.headers[1, TRACE_NS]) == low
+          and f.wrapped == ('the trace headers state', low),
+          f'rev2 with xhns and wrapped rows: ns {f.ns}, wrapped {f.wrapped}')
+
+    rev1 = tmp_path / 'wrap_rev1.sgy'
+    build_long(rev1, 70000, 2, trace_ns=low, hns=low)
+    refuses(lambda: segy.open(rev1), 'a wrapped count with no ns=',
+            'a 16-bit count kept only the low bits of their length, which '
+            'ns= gives')
+    f = segy.open(rev1, ns=70000)
+    check(f.ns == 70000 and np.array_equal(f.data, want)
+          and f.wrapped == ('the reel header states', low),
+          f'rev1 wrapped with ns=70000: ns {f.ns}, wrapped {f.wrapped}')
+    refuses(lambda: segy.open(rev1, ns=70001), 'a count neither clipped '
+            'nor wrapped', f'states {low} samples a trace and ns= gives 70001')
+
+    clip = tmp_path / 'clip_rev2.sgy'
+    build_long(clip, 70000, 2, rev2=True)
+    f = segy.open(clip)
+    check(f.headers is not None and f.wrapped is None, 'a clipped count is said to be wrapped')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
         tmp_path = Path(td)
@@ -829,6 +866,7 @@ def main():
         test_unsigned_8_byte(tmp_path)
         test_carried_table(tmp_path)
         test_long_traces(tmp_path)
+        test_wrapped_counts(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

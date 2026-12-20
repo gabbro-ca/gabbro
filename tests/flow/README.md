@@ -290,6 +290,15 @@ an unlucky filesystem or a hostile user would:
   what python and the standard library leave in a class's namespace
   and a module's (abc, enum, dataclass, NamedTuple, protocol,
   property, slots) is keyed alike in every process, and recorded.
+- **a49, a50** a builtin name and a module of the environment (issue
+  #552). **a49** an action that loads the builtins `str` and `max`
+  beside a module under a site-packages directory whose
+  `__getattr__` warns, as numpy 2 does on `np.str`: the walk asks
+  a module of the environment for no builtin name, so the plan
+  warns nothing, `gb why` still names the module's file, and the
+  task runs and stays up to date. **a50** the other side: a module
+  of the flow's own code is asked for every name, so its helper
+  `max` is followed and editing it rebuilds.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which

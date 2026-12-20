@@ -1,0 +1,216 @@
+# the fbpick tool: First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+
+name    = "fbpick"
+summary = "First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces."
+
+usage = [
+    "{gb}fbpick v=... [t0=0] [x=off.rsf | guide=g.rsf] [xmin=0 xmax=...] [pre=0.05 post=0.1] [niter=2 nmed=11 gmed=5 rpre=0.04 rpost=0.06 cpre=0.01 cpost=0.03 maxlag=0.01 ccmin=0.6] [snrmin=2 snrwin=0.02 gap=0.02] gather.rsf picks.rsf",
+    "{gb}fbpick v=2500 t0=0.02 x=dist.rsf xmin=60 shot.rsf fb.rsf",
+]
+
+description = """
+The first break of each trace of a gather: time on axis 1 (seconds),
+a trace per index of axis 2 at the offset o2 + j d2 or the one x=
+gives; every index beyond axis 2 is another gather, picked on its
+own. Traces whose |offset| is outside xmin= to xmax= are not picked
+and take no part.
+
+1. The guide: t0 + |x| / v, the first arrival's moveout, or the time
+guide= gives for each trace. Each trace's onset is the AIC split of
+its samples from the guide less pre= to the guide plus post= (Maeda,
+1985; the least k ln var(x_0..x_{k-1}) + (n - k - 1) ln
+var(x_k..x_{n-1}) over the splits from 2 to n - 3), and its SNR the
+rms of snrwin= seconds from the onset over that of snrwin= before the
+window. With niter=0 these are the picks, kept where the SNR is at
+least snrmin=.
+
+2. Otherwise the onsets with that SNR, smoothed by a running median
+of nmed= traces along each side of the source (the sign of the
+offset), are the guide, and niter= times over: each trace's window
+from rpre= before the guide to rpost= after it, scaled to unit rms;
+the pilot of a trace, the mean of those windows of the nmed= traces
+about it on its side; the pilot's AIC onset; and the trace's lag
+within maxlag= of the pilot by normalised cross-correlation over cpre=
+before to cpost= after that onset. The pick is the guide's window
+start plus the pilot's onset plus the lag, kept where the correlation
+is at least ccmin= and the SNR (the rms after the pick over that of
+snrwin= ending gap= before it) at least snrmin=; the kept picks,
+smoothed by a running median of gmed= traces, are the next guide. A
+running median holds its ends, and a trace of no pick takes its
+side's medians interpolated by trace.
+
+The output is a table of n1 = 3 (time, the correlation, the SNR;
+fbpick_columns) per trace, zero where no pick is kept, the axes
+beyond 1 the input's. A weak arrival is picked better on a stack of
+gathers shifted to a common moveout than on one shot alone. Float or
+double data; the output keeps the type. One gather is held at a
+time.
+"""
+
+references = [
+    "Maeda, N., 1985, A method for reading and checking phase times in autoprocessing system of seismic wave data: Zisin, 38, 365-379, doi:10.4294/zisin1948.38.3_365.",
+    "Sleeman, R., and van Eck, T., 1999, Robust automatic P-phase picking: an on-line implementation in the analysis of broadband seismogram recordings: Physics of the Earth and Planetary Interiors, 113, 265-275, doi:10.1016/S0031-9201(99)00007-2.",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the gathers, time on axis 1, traces on axis 2; stdin when no file is named"
+
+[[input]]
+name   = "x=off.rsf"
+count  = "one or none"
+format = "float or double, one value per trace"
+doc    = "the offset of each trace, in place of o2 + j d2"
+
+[[input]]
+name   = "guide=g.rsf"
+count  = "one or none"
+format = "float or double, one value per trace"
+doc    = "the guide's time of each trace, in place of t0 + |x| / v"
+
+[[example]]
+title   = "A step between 0.100 and 0.102 s on traces at 100 and 110 m: the onset is the sample at 0.102 s"
+cmd     = '''
+{gb}math n1=100 n2=2 d1=0.002 d2=10 o2=100 \
+    result="0.5+0.5*tanh((x1-0.101)/0.0001)" |
+{gb}fbpick v=1000 niter=0 pre=0.05 post=0.05 |
+{gb}window n1=1 |
+{gb}disfil'''
+expect  = "0:         0.102        0.102"
+
+[[example]]
+title   = "The guide needs a velocity or a file"
+cmd     = "{gb}spike n1=100 n2=2 | {gb}fbpick"
+expect  = "fbpick: the guide is t0 + |x| / v, so v= (the first arrival's apparent velocity) must be given and positive, or guide= must name a file of one time per trace"
+refuses = true
+
+[[param]]
+name = "v"
+type = "float"
+doc  = "the first arrival's apparent velocity of the guide t0 + |x| / v; must be given unless guide= is"
+
+[[param]]
+name    = "t0"
+type    = "float"
+default = "0"
+doc     = "the guide's intercept, seconds"
+
+[[param]]
+name = "x"
+type = "string"
+file = "in"
+doc  = "a float or double file of one offset per trace, in place of o2 + j d2"
+
+[[param]]
+name = "guide"
+type = "string"
+file = "in"
+doc  = "a float or double file of one guide time per trace, seconds, in place of t0 + |x| / v"
+
+[[param]]
+name    = "xmin"
+type    = "float"
+default = "0"
+doc     = "the least |offset| picked"
+
+[[param]]
+name    = "xmax"
+type    = "float"
+default = "no limit"
+doc     = "the greatest |offset| picked"
+
+[[param]]
+name    = "pre"
+type    = "float"
+default = "0.05"
+doc     = "the first window starts this long before the guide, seconds"
+
+[[param]]
+name    = "post"
+type    = "float"
+default = "0.1"
+doc     = "and ends this long after it, seconds"
+
+[[param]]
+name    = "niter"
+type    = "int"
+default = "2"
+doc     = "the passes against a pilot; 0 keeps the first window's AIC onsets"
+
+[[param]]
+name    = "nmed"
+type    = "int"
+default = "11"
+doc     = "the traces of the first guide's running median and of a pilot"
+
+[[param]]
+name    = "gmed"
+type    = "int"
+default = "5"
+doc     = "the traces of the running median that makes each next guide"
+
+[[param]]
+name    = "rpre"
+type    = "float"
+default = "0.04"
+doc     = "a pass's window starts this long before the guide, seconds"
+
+[[param]]
+name    = "rpost"
+type    = "float"
+default = "0.06"
+doc     = "and ends this long after it, seconds"
+
+[[param]]
+name    = "cpre"
+type    = "float"
+default = "0.01"
+doc     = "the correlation's window starts this long before the pilot's onset, seconds"
+
+[[param]]
+name    = "cpost"
+type    = "float"
+default = "0.03"
+doc     = "and ends this long after it, seconds"
+
+[[param]]
+name    = "maxlag"
+type    = "float"
+default = "0.01"
+doc     = "the largest lag of a trace against its pilot, seconds"
+
+[[param]]
+name    = "ccmin"
+type    = "float"
+default = "0.6"
+doc     = "the least correlation with the pilot a kept pick has"
+
+[[param]]
+name    = "snrmin"
+type    = "float"
+default = "2"
+doc     = "the least SNR a kept pick has, a ratio of rms amplitudes"
+
+[[param]]
+name    = "snrwin"
+type    = "float"
+default = "0.02"
+doc     = "the length of the SNR's windows, seconds"
+
+[[param]]
+name    = "gap"
+type    = "float"
+default = "0.02"
+doc     = "a pass's SNR measures the noise ending this long before the pick, seconds"
