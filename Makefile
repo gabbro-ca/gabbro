@@ -300,7 +300,7 @@ PRUNE_LINKS = for l in $(1)/$(CLI_PREFIX)?*; do \
     case " $(2) " in *" $$n "*) ;; *) rm -f "$$l" && echo "removed $$l";; esac; \
 done
 
-.PHONY: FORCE all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam checkdefaults manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean checkwidth checkpython
+.PHONY: FORCE all test check sweeptmp asan coverage ompcheck corpus tools install uninstall checkinstall crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers functions device examples exampleflows checkdocs checkcite checkseam checkdefaults manual headers checkheaders checklink checkvendor linkrepro benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowremote flowmap flowrecover flowrepro flowtoolhash flowbench tutorials site checksite clean checkwidth checkpython
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -387,8 +387,8 @@ test: all
 ## nothing in them has changed for TMP_HOURS (#389).
 SUITES = reference fixtures wrappers functions device examples properties crosscheck \
          golden plot segy bridge interchange reviews scenarios realtool adversarial \
-         flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench \
-         tutorials exampleflows
+         flowcli flowpipe flowres flowslurm flowremote flowmap flowrecover flowrepro \
+         flowbench tutorials exampleflows
 $(SUITES): sweeptmp
 
 sweeptmp:
@@ -401,9 +401,9 @@ sweeptmp:
 ## say so and skip out loud when it is absent.
 check: test reference fixtures wrappers functions device examples properties crosscheck \
        golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
-       flowres flowslurm flowmap flowrecover flowrepro flowtoolhash flowbench tutorials \
-       exampleflows checkcite checkseam checkdefaults checkinstall checkwidth checkpython \
-       linkrepro
+       flowres flowslurm flowremote flowmap flowrecover flowrepro flowtoolhash flowbench \
+       tutorials exampleflows checkcite checkseam checkdefaults checkinstall checkwidth \
+       checkpython linkrepro
 	@echo "check: every suite passed"
 
 asan:
@@ -681,6 +681,11 @@ flowres:
 ## and no tools needed.
 flowslurm:
 	@$(PYTHON) -B tests/flow/test_slurm.py
+
+## a task on another host (issue #550, ADR 0081) against a stand-in
+## for ssh and the real rsync; the tool tasks need the tools.
+flowremote: tools
+	@$(PYTHON) -B tests/flow/test_remote.py --build $(BUILD)
 
 ## f.map, f.fetch, and the trust story, PLAN sect. 6.3 to 6.5.
 flowmap: tools
