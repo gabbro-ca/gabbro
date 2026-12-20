@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `76cf7bd0` (2026-12-20) docs: the audit re-pinned at 3678185 with the rows of what moved, the third part of ADR 0070's step 0
 - `718352cb` (2026-12-20) Merge d6-arraybeam-key: docs: surface-wave D6 says arraybeam writes its convention keys (#572)
 - `5221bb39` (2026-12-19) docs: surface-wave D6 says arraybeam writes its convention keys
 - `875bf8cf` (2026-12-20) Merge adr-active: adr: 0080, the family gains gabbro-active for active-source processing, and reserve_pypi_names lists it (#574)
