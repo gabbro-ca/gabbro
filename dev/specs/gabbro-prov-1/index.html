@@ -1352,6 +1352,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-task-on-another-host-added-2026-12-18-2234-mst" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A task on another host (added 2026-12-18 22:34 MST)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#gb-repro-added-2026-09-26-0816-mdt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1940,6 +1951,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-task-on-another-host-added-2026-12-18-2234-mst" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A task on another host (added 2026-12-18 22:34 MST)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#gb-repro-added-2026-09-26-0816-mdt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1980,7 +2002,7 @@
 
 
 <h1 id="the-provenance-sidecar-schema-gabbroprov1">The provenance sidecar schema: <code>gabbro.prov/1</code><a class="headerlink" href="#the-provenance-sidecar-schema-gabbroprov1" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-14 15:29 MST</p>
+<p>Updated 2026-12-19 08:34 MST</p>
 <p>Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (<code>gabbro.flow.graph</code>) is
 the writer, <code>gb status</code> amends (phase 4, below), and the schema is
@@ -2140,6 +2162,30 @@ absent one as unknown:</p>
 <p><code>gb status</code> is the first consumer, and the only writer besides the
 engine: it amends <code>max_rss_mb</code> (and <code>slurm_job</code>, <code>host</code> when a
 sidecar predates them) in place and touches nothing else.</p>
+<h2 id="a-task-on-another-host-added-2026-12-18-2234-mst">A task on another host (added 2026-12-18 22:34 MST)<a class="headerlink" href="#a-task-on-another-host-added-2026-12-18-2234-mst" title="Permanent link">&para;</a></h2>
+<p>A task whose <code>Resources</code> name a host runs there by ssh (issue #550,
+ADR 0081). Its sidecar is the engine's as for any task, written here
+once the output is back, with <code>host</code> the host's own name (as
+<code>socket.gethostname()</code> gives it there) and one optional key more:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>type</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote</code></td>
+<td>object</td>
+<td>the run on the host: <code>ssh</code> (the destination the engine reached it by), <code>name</code> (the <code>Host</code>'s name in the flow), <code>platform</code>, <code>python</code> and <code>executable</code> (the interpreter that ran the task there), <code>gpus</code> (each card <code>nvidia-smi</code> names, <code>"name, driver"</code>; empty without one), and for a python action <code>packages</code> (each package of the environment it imported, by its version, or null when none is known), for a tool's task <code>tools</code> (each program by name: its <code>path</code> on the host and, from its <code>--describe</code>, <code>tool_id</code>, <code>build_hash</code> and <code>version</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>key</code>, <code>tool_hash</code> and the rest are those of the run as this machine
+keys it: the task key does not depend on where the task ran. <code>gb
+repro</code> does not compare <code>remote</code>.</p>
 <h2 id="gb-repro-added-2026-09-26-0816-mdt">gb repro (added 2026-09-26 08:16 MDT)<a class="headerlink" href="#gb-repro-added-2026-09-26-0816-mdt" title="Permanent link">&para;</a></h2>
 <p><code>gb repro</code> (ADR 0021) is a consumer and never a writer of the
 sidecars beside a flow's outputs. It reads the sidecars of the
@@ -2148,8 +2194,8 @@ flow in a scratch tree, and compares each fresh sidecar with the
 recorded one: by <code>output_hash</code>, then by <code>key</code> and the keys that make
 it up (<code>tool_id</code>, <code>tool_hash</code>, <code>params</code>, <code>stages</code>, <code>inputs</code>, <code>env</code>,
 <code>engine_version</code>). The fresh sidecars are the engine's own, written
-only inside the scratch tree. <code>host</code>, <code>started</code>, <code>elapsed_s</code>, and the
-phase 4 fields are not compared.</p>
+only inside the scratch tree. <code>host</code>, <code>started</code>, <code>elapsed_s</code>, the
+phase 4 fields and <code>remote</code> are not compared.</p>
 <h2 id="rules-for-growth">Rules for growth<a class="headerlink" href="#rules-for-growth" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Adding a key is allowed within <code>gabbro.prov/1</code>; consumers must
@@ -2199,7 +2245,7 @@ phase 4 fields are not compared.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>d141def52079</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>78365e022734</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

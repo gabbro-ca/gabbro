@@ -2416,6 +2416,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#gabbro.flow.Flow.host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        host
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Flow.host_of" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        host_of
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#gabbro.flow.Flow.add" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2713,6 +2735,45 @@
     <span class="md-ellipsis">
       
         stated
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Host">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Host--550-adr-0081-the-name-resourceshost-gives-and-how-to" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        550, ADR 0081): the name Resources(host=) gives, and how to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Host.dest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        dest
       
     </span>
   </a>
@@ -5140,6 +5201,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#gabbro.flow.Flow.host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        host
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Flow.host_of" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        host_of
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#gabbro.flow.Flow.add" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5437,6 +5520,45 @@
     <span class="md-ellipsis">
       
         stated
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Host">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Host--550-adr-0081-the-name-resourceshost-gives-and-how-to" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        550, ADR 0081): the name Resources(host=) gives, and how to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.flow.Host.dest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        dest
       
     </span>
   </a>
@@ -5854,7 +5976,7 @@
 
 
 <h1 id="the-python-api">The Python API<a class="headerlink" href="#the-python-api" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-05 21:38 MST</p>
+<p>Updated 2026-12-18 22:34 MST</p>
 <p>Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
 Worked recipes for these names are in
@@ -16756,6 +16878,45 @@ when they are up to date, which gb run's targets and --force set).</p>
 <div class="doc doc-object doc-function">
 
 
+<h5 id="gabbro.flow.Flow.host" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">host</span><span class="p">(</span><span class="n">info</span><span class="p">)</span></code>
+
+<a href="#gabbro.flow.Flow.host" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>register a machine tasks may run on (issue #550): a task
+whose Resources name it runs there by ssh. returns the Host.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="gabbro.flow.Flow.host_of" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">host_of</span><span class="p">(</span><span class="n">task</span><span class="p">)</span></code>
+
+<a href="#gabbro.flow.Flow.host_of" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>the Host a task runs on, or None for this machine: the one
+registered under the name its Resources give, else a Host of
+that name, reached as an ssh destination with the defaults.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h5 id="gabbro.flow.Flow.add" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">add</span><span class="p">(</span><span class="n">task</span><span class="p">)</span></code>
 
@@ -17476,6 +17637,11 @@ the tail of a run and for a tool that scales across the node.</p>
 sbatch a stated value rides the command line, which beats the
 site's SBATCH_* environment, while a default is an #SBATCH line
 the environment may override.</p>
+<p>host names another machine the task runs on, reached by ssh
+(issue #550, ADR 0081): a Host the flow registered with f.host(),
+or an ssh destination taken as it is. like every field here it
+moves the work and not the bytes, so it never enters the key;
+the sidecar names where the task ran.</p>
 
 
 
@@ -17539,6 +17705,168 @@ when this was made, and any whose value is not the default
     </div>
 
 </div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h4 id="gabbro.flow.Host" class="doc doc-heading">
+              <code class="highlight language-python"><span class="n">Host</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ssh</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">workdir</span><span class="o">=</span><span class="s1">'.gabbro-remote'</span><span class="p">,</span> <span class="n">python</span><span class="o">=</span><span class="s1">'python3'</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">jobs</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#gabbro.flow.Host" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>another machine a flow's tasks run on, reached by ssh (issue</p>
+<h5 id="gabbro.flow.Host--550-adr-0081-the-name-resourceshost-gives-and-how-to">550, ADR 0081): the name Resources(host=) gives, and how to<a class="headerlink" href="#gabbro.flow.Host--550-adr-0081-the-name-resourceshost-gives-and-how-to" title="Permanent link">&para;</a></h5>
+<p>reach and use the machine. registered with f.host(); a host a
+task names and the flow never registered is Host(name=that name),
+the defaults below. none of it enters a task key.</p>
+
+
+<p><span class="doc-section-title">Attributes:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td><code><span title="gabbro.flow.Host.name">name</span></code></td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>what Resources(host=) names.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="gabbro.flow.Host.ssh">ssh</span></code></td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the ssh destination (a name of ~/.ssh/config, or
+user@machine); None takes name.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="gabbro.flow.Host.workdir">workdir</span></code></td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the directory on the host under which each
+task gets one of its own, relative to the host's home
+unless absolute.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="gabbro.flow.Host.python">python</span></code></td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the interpreter on the host that starts a task
+there and runs a python action; it needs the standard
+library only, and what the action imports.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="gabbro.flow.Host.path">path</span></code></td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>directories put in front of the host's PATH for a
+tool's task, where gabbro's tools are; None leaves PATH.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="gabbro.flow.Host.jobs">jobs</span></code></td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>how many of the flow's tasks run on the host at
+once.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h5 id="gabbro.flow.Host.dest" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">dest</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#gabbro.flow.Host.dest" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>the ssh destination.</p>
+
+    </div>
+
+</div>
+
+
+
 
 
 
@@ -18063,7 +18391,9 @@ cli_path.</p>
         <p>run one task; for a pipeline whose output was hashed as
 it was written, {'output_hash': digest} for the engine to
 record (ADR 0019), else None and the engine reads the
-output back.</p>
+output back. a task whose Resources name a host runs there
+(issue #550, remote.py), and the facts of that run come back
+for the sidecar.</p>
 
 
     </div>
@@ -18162,7 +18492,9 @@ probed from the machine when not stated
     <div class="doc doc-contents ">
 
         <p>run one task: what ProcExecutor.run returns for a tool's
-task, None for a python action.</p>
+task, None for a python action; a task of either kind whose
+Resources name a host runs there (issue #550), and the facts
+of that run come back for the sidecar.</p>
 
 
     </div>
@@ -18433,7 +18765,7 @@ axes, as a map). returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>d141def52079</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>78365e022734</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
