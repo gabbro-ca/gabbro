@@ -17232,6 +17232,126 @@ def hm_within(a, tru):
     return float(np.mean(np.abs(a[m] - t[m]) / t[m] < 0.05)) if m.any() else 0.0
 
 
+## ---- timeshift: each trace shifted in time by its own amount (issue #520) ----
+
+def ts_good(n):
+    '''the smallest n' >= n whose factors are 2, 3, 5, 7 and 11, as timeshift pads'''
+    while True:
+        m = n
+        for q in (2, 3, 5, 7, 11):
+            while m % q == 0:
+                m //= q
+        if m == 1:
+            return n
+        n += 1
+
+
+def ts_reference(x, k, interp='fft', tol=1e-9, tail=32):
+    '''timeshift's page in numpy: the trace x moved k samples later, zero beyond its ends'''
+    n = x.size
+    m = int(np.rint(k))
+    f = k - m
+    t = np.arange(n) - m
+    if abs(f) <= tol:
+        return np.where((t >= 0) & (t < n), x[np.clip(t, 0, n - 1)], 0.0)
+    if interp == 'linear':
+        return np.interp(t - f, np.arange(-1, n + 1), np.r_[0.0, x, 0.0], left=0.0, right=0.0)
+    nf  = ts_good(n + 2 * tail)
+    buf = np.zeros(nf)
+    buf[:n] = x
+    X  = np.fft.rfft(buf)
+    X *= np.exp(-2j * np.pi * np.arange(X.size) * f / nf)
+    if nf % 2 == 0:
+        X[-1] = np.fft.rfft(buf)[-1].real * np.cos(np.pi * f)
+    b = np.fft.irfft(X, nf)
+    return np.where((t >= 0) & (t < n + tail), b[np.clip(t, 0, nf - 1)],
+                    np.where((t < 0) & (t >= -tail), b[np.clip(t + nf, 0, nf - 1)], 0.0))
+
+
+def ricker(t, f0, t0):
+    '''the Ricker wavelet of peak frequency f0 [Hz] centred at t0 [s]'''
+    a = (np.pi * f0 * (t - t0)) ** 2
+    return (1.0 - 2.0 * a) * np.exp(-a)
+
+
+def test_timeshift(build, work):
+    rng = np.random.default_rng(20261219)
+    d1  = 0.002                                                         # [s]
+    n1  = 256
+
+    def shift(tag, x, sh, *args, double=False, sdouble=None):
+        '''timeshift on the traces x (ntr, n1) by the shifts sh [s]: the process and the output'''
+        src, tab, out = work / f'ts_{tag}.rsf', work / f'ts_{tag}_s.rsf', work / f'ts_{tag}_o.rsf'
+        sd = double if sdouble is None else sdouble
+        (write_double if double else write_input)(src, x.astype('=f8' if double else '=f4'),
+                                                  [rsf.Axis(n1, d1, 0.0, 'Time', 's'), rsf.Axis(x.shape[0], 1, 0, 'Trace', '')])
+        (write_double if sd else write_input)(tab, np.asarray(sh, '=f8' if sd else '=f4'), [rsf.Axis(len(sh), 1, 0, 'Trace', '')])
+        pr = run(build, 'timeshift', f'shifts={tab}', *args, src, out=out)
+        return pr, (read_output(out).reshape(x.shape) if pr.returncode == 0 else None), out
+
+    ## T1: whole shifts move the samples exactly, a float table of 0.006 s among them
+    x  = rng.standard_normal((6, n1))
+    ks = [0, 3, -2, 255, 300, -7]
+    for double in (False, True):
+        sh = [k * d1 for k in ks]
+        pr, got, out = shift(f't1_{int(double)}', x, sh, double=double)
+        src = x.astype('=f8' if double else '=f4').astype('=f8')
+        want = np.array([ts_reference(src[i], ks[i]) for i in range(6)])
+        kind = 'double' if double else 'float'
+        check(f'timeshift T1 whole shifts of {kind} traces move the samples exactly, zero beyond the ends',
+              got is not None and np.array_equal(got, want.astype(got.dtype)), pr.stderr)
+        check(f'timeshift T1 the {kind} output is {kind}',
+              got is not None and out_format(out) == ('native_double' if double else 'native_float'), out_format(out) if got is not None else pr.stderr)
+        check('timeshift T1 a trace shifted past its ends is said, once', 'note: 1 of 6 traces are shifted past their ends' in pr.stderr, pr.stderr)
+
+    ## T2: interp=fft shifts a band-limited trace exactly: a Ricker of 10 Hz against its shifted self
+    t   = d1 * np.arange(n1)
+    sh  = [0.0173, -0.0391, 0.00111, 0.0005]
+    x   = np.array([ricker(t, 10.0, 0.25)] * 4)
+    pr, got, _ = shift('t2', x, sh, double=True)
+    want = np.array([ricker(t, 10.0, 0.25 + s) for s in sh])
+    check('timeshift T2 interp=fft moves a 10 Hz Ricker by fractions of a sample to within 1e-9 of its peak',
+          got is not None and np.max(np.abs(got - want)) < 1e-9, f'{pr.stderr} {None if got is None else np.max(np.abs(got - want))}')
+    pr2, back, _ = shift('t2b', got if got is not None else x, [-s for s in sh], double=True)
+    check('timeshift T2 a shift and its negative give the trace back to within 1e-9',
+          back is not None and np.max(np.abs(back - x)) < 1e-9, pr2.stderr)
+
+    ## T3 and T4: both interpolators on rough traces, against the page in numpy, float and double
+    x  = rng.standard_normal((5, n1))
+    sh = list(d1 * np.array([0.37, -1.5, 12.81, -0.02, 40.5]))
+    for interp in ('fft', 'linear'):
+        for double in (False, True):
+            pr, got, _ = shift(f'{interp}_{int(double)}', x, sh, f'interp={interp}', double=double)
+            src  = x.astype('=f8' if double else '=f4').astype('=f8')
+            tabs = np.asarray(sh, '=f8' if double else '=f4').astype('=f8')
+            want = np.array([ts_reference(src[i], tabs[i] / d1, interp) for i in range(5)])
+            kind = 'double' if double else 'float'
+            check(f'timeshift interp={interp} on rough {kind} traces equals the page in numpy',
+                  got is not None and np.allclose(got, want, rtol=0, atol=DTOL * 100 if double else 2e-6),
+                  f'{pr.stderr} {None if got is None else np.max(np.abs(got - want))}')
+
+    ## T5: scale= makes a table of milliseconds the same shifts as one of seconds
+    x = rng.standard_normal((3, n1))
+    _, a_s, _  = shift('t5s', x, [0.0123, -0.004, 0.1], double=True)
+    _, a_ms, _ = shift('t5ms', x, [12.3, -4.0, 100.0], 'scale=0.001', double=True)
+    check('timeshift T5 scale=0.001 on milliseconds equals the shifts in seconds',
+          a_s is not None and a_ms is not None and np.allclose(a_s, a_ms, rtol=0, atol=1e-12))
+
+    ## T6: the refusals, before anything is written
+    x = rng.standard_normal((3, n1))
+    pr, got, out = shift('t6a', x, [0.01, 0.02])
+    check('timeshift T6 a table of two shifts for three traces is refused in one sentence, nothing written',
+          pr.returncode == 1 and pr.stderr == 'timeshift: shifts= holds 2 values and the input 3 traces: one shift for each trace\n'
+          and not out.exists(), pr.stderr)
+    pr, got, out = shift('t6b', x, [0.01, np.nan, 0.02])
+    check('timeshift T6 a shift that is not finite is refused naming the trace, nothing written',
+          pr.returncode == 1 and 'the shift of trace 1 is not finite' in pr.stderr and not out.exists(), pr.stderr)
+    src = work / 'ts_t6a.rsf'
+    pr  = run(build, 'timeshift', src, out=work / 'ts_t6c_o.rsf')
+    check('timeshift T6 a call with no shifts= is refused', pr.returncode == 1 and 'shifts=' in pr.stderr
+          and not (work / 'ts_t6c_o.rsf').exists(), pr.stderr)
+
+
 def test_pickheatmap(build, work):
     paths, dist, dots, curves, p6 = hm_synth(work, 's')
     P = dict(HM_A)
@@ -22118,6 +22238,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
+        test_timeshift(build, work)
         test_fbpick(build, work)
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)

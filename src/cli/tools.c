@@ -7857,6 +7857,81 @@ static const char *const refs_threshold[] = {
     "Donoho, D. L., 1995, De-noising by soft-thresholding: IEEE Transactions on Information Theory, 41, 613-627.",
 };
 
+static const gb_param params_timeshift[] = {
+    { "shifts", "string", NULL,
+      "the shifts, one for each trace in the input's order, float "
+      "or double, in axis-1 units times scale=; must be given", NULL, "in" },
+    { "scale",  "float",  "1",
+      "the factor every shift is multiplied by: 0.001 for a table "
+      "in milliseconds, -1 to take a shift off rather than put it "
+      "on", NULL, NULL },
+    { "interp", "enum",   "fft",
+      "how a shift that is not a whole number of samples is made: "
+      "fft by the shift theorem, exact for a band-limited trace; "
+      "linear between neighbouring samples", "fft,linear", NULL },
+};
+static const char desc_timeshift[] =
+    "Each trace moves along axis 1 by its own shift s, read from\n"
+    "shifts=, one value for each trace of the input in the input's order\n"
+    "(any shape whose size is the number of traces), in axis-1 units\n"
+    "times scale=: what lies at time t in the input lies at t + s in the\n"
+    "output, so a positive shift delays the trace. Samples moved in from\n"
+    "beyond a trace's ends are zero, and samples moved past them are\n"
+    "dropped. The traces keep their axes, and the shifts are not written\n"
+    "anywhere: the table that gave them is the record.\n"
+    "\n"
+    "A shift of a whole number of samples moves the samples, exactly: to\n"
+    "within 1e-9 of a sample, and for a float table four of float's units\n"
+    "in the last place of the shift more, since a float holds 0.008 as\n"
+    "0.00800000038. Any other shift is interpolated, by interp=:\n"
+    "\n"
+    "- fft (the default): the trace, padded with 32 zeros at each end\n"
+    "  and to a length the transform takes fast, has its spectrum\n"
+    "  multiplied by exp(-i 2 pi f s), the shift theorem, so a trace whose\n"
+    "  band is below Nyquist and which is zero at its ends is shifted\n"
+    "  exactly, to the rounding of double arithmetic; a trace cut off at\n"
+    "  an end rings there, as any band-limited interpolation does.\n"
+    "- linear: between the two samples around each output time, with\n"
+    "  zero beyond the ends; cheap and local, and a low-pass filter\n"
+    "  whose loss grows toward Nyquist and is largest at half a sample.\n"
+    "\n"
+    "A table of shifts comes from wherever the statics were computed, or\n"
+    "from a header table by headermath, for example output=\"tstat\" with\n"
+    "scale=-0.001 to apply a static stored in milliseconds as a\n"
+    "correction. A shift that is not finite is refused naming the trace,\n"
+    "and so is a table whose size is not the number of traces, before\n"
+    "anything is written. Float or double data; run dd first for\n"
+    "anything else. The arithmetic is double either way, and the output\n"
+    "keeps the input's type: double in, double out.\n";
+static const char *const usage_timeshift[] = {
+    "" GB_CLI_PREFIX "timeshift shifts=s.rsf [scale=1] [interp=fft] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "timeshift shifts=statics.rsf scale=-0.001 < gather.rsf > out.rsf",
+};
+static const gb_input inputs_timeshift[] = {
+    { "in.rsf", "one", "float or double",
+      "the traces along axis 1, any number along the axes above; stdin when no file is named. axis 1 needs a positive d1" },
+    { "shifts=s.rsf", "one", "float or double, one value for each trace",
+      "the shift of each trace in the input's order, in axis-1 units times scale=; any shape whose size is the number of traces" },
+};
+static const gb_example examples_timeshift[] = {
+    { "A spike two samples later",
+      "" GB_CLI_PREFIX "spike n1=8 k1=3 > a.rsf\n" GB_CLI_PREFIX "math n1=1 result=0.008 > s.rsf\n" GB_CLI_PREFIX "timeshift shifts=s.rsf a.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            1", 0,
+      NULL, NULL },
+    { "Half a sample, linear: the spike shared by two samples",
+      "" GB_CLI_PREFIX "spike n1=6 d1=0.25 k1=3 > a.rsf\n" GB_CLI_PREFIX "math n1=1 result=0.125 > s.rsf\n" GB_CLI_PREFIX "timeshift shifts=s.rsf interp=linear a.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             0            0          0.5          0.5            0", 0,
+      NULL, NULL },
+    { "One shift for each trace, or the call is refused",
+      "" GB_CLI_PREFIX "spike n1=8 n2=3 > a.rsf\n" GB_CLI_PREFIX "math n1=2 result=0.004 > s.rsf\n" GB_CLI_PREFIX "timeshift shifts=s.rsf a.rsf",
+      "timeshift: shifts= holds 2 values and the input 3 traces: one shift for each trace", 1,
+      NULL, NULL },
+};
+static const char *const refs_timeshift[] = {
+    "Bracewell, R. N., 2000, The Fourier transform and its applications, 3rd ed.: McGraw-Hill (the shift theorem behind interp=fft).",
+    "Shannon, C. E., 1949, Communication in the presence of noise: Proceedings of the IRE, 37, 10-21, doi:10.1109/JRPROC.1949.232969 (the band-limited signal interp=fft shifts exactly).",
+};
+
 static const gb_param params_transp[] = {
     { "plane", "int",   "12",
       "the two axes to swap, as two digits, e.g. 13", NULL, NULL },
@@ -9420,6 +9495,12 @@ const gb_tool gb_tools[] = {
       inputs_threshold, NP(inputs_threshold),
       examples_threshold, NP(examples_threshold),
       refs_threshold, NP(refs_threshold), 0, gb_tool_threshold, NULL },
+    { "timeshift",  "Shift each trace in time by its own amount, read from a table.",
+      desc_timeshift, usage_timeshift, NP(usage_timeshift),
+      params_timeshift, NP(params_timeshift),
+      inputs_timeshift, NP(inputs_timeshift),
+      examples_timeshift, NP(examples_timeshift),
+      refs_timeshift, NP(refs_timeshift), 0, gb_tool_timeshift, NULL },
     { "transp",     "Swap two axes of a hypercube.",
       desc_transp, usage_transp, NP(usage_transp),
       params_transp, NP(params_transp),
