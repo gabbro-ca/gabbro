@@ -1934,7 +1934,7 @@
 
 
 <h1 id="reproducible-examples">Reproducible examples<a class="headerlink" href="#reproducible-examples" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-18 11:47 MST</p>
+<p>Updated 2026-12-18 22:33 MST</p>
 <p>Each directory here is a flow that makes its own small synthetic
 data (all but one, <code>quarry_blast</code>, which reads a real record kept
 outside the repository), runs in a few seconds, and carries a <code>check.py</code> that holds its
@@ -2030,6 +2030,12 @@ under <code>gb repro</code>.</p>
 <td>P and S picks on a fibre down a hole and back up and on 3C nodes, each with the SNR around it and a class (good, nominal, bad) that says how far it can be trusted; detection taking the S for a weak P; the same flow on real records from a directory</td>
 <td>bandpass, math, stalta, pickphase</td>
 <td>side outputs read by later tasks, python actions writing trigger tables, csv tables and a png, <code>f.fetch</code> of real records when an environment variable is set</td>
+</tr>
+<tr>
+<td><a href="line_masw/">line_masw</a></td>
+<td>a synthetic 2D line of shots and nodes from SEG-Y to a Vs section by roll-along MASW, held to the model's phase velocities and its time-averaged Vs, and on to an FWI start model and shots prepared for the misfit</td>
+<td>rayleigh, convert, put, window, reverse, dispersion, cat, stack, pickpanel, jointvs, smooth, math, convolve, bandpass, mutter, scale, wavelet, grey, wiggle, graph</td>
+<td>pipelines (a spread cut and transformed in one pipe), side outputs read by later tasks (<code>topout=</code>, <code>predout=</code>), python actions writing rsf files and drawing a png</td>
 </tr>
 <tr>
 <td><a href="quarry_blast/">quarry_blast</a></td>
@@ -2161,7 +2167,7 @@ study and belongs elsewhere.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>19788403d009</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>f5f92f73a31a</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

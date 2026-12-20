@@ -1,0 +1,2288 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.gabbro.ca/dev/examples/line_masw/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../theme/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>A 2D line of shots and nodes, from SEG-Y to a Vs section and FWI-ready data - gabbro</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../theme/site.css">
+    
+      <link rel="stylesheet" href="../../theme/palette.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#a-2d-line-of-shots-and-nodes-from-seg-y-to-a-vs-section-and-fwi-ready-data" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="https://gabbro.ca" title="gabbro" class="md-header__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            gabbro
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              A 2D line of shots and nodes, from SEG-Y to a Vs section and FWI-ready data
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="dark"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="dark" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="light"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="light" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="https://gabbro.ca" title="gabbro" class="md-nav__button md-logo" aria-label="gabbro" data-md-component="logo">
+      
+  <img src="../../theme/logo.png" alt="logo">
+
+    </a>
+    gabbro
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gabbro-ca/gabbro" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gabbro-ca/gabbro
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01-read-and-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 1: read an RSF file in python and plot it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02-first-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 2: run your first flow locally
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03-same-flow-on-slurm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 3: run the same flow on SLURM without changing it
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04-first-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 4: write your first tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05-reproducible-result/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial 5: make a result reproducible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/looking-at-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Looking at data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formats: what is read and written, and bringing in data of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/axis-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axis ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/python-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python: a cookbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rebuild-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The rebuild model and gb why
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/resources-and-executors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and executors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance and gb repro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/writing-a-tool/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a tool of our own
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/setup-details/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where binaries go, and other details of the setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool layer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/rsf-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RSF v1 (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-tool-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The tool schema: gabbro.tool/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/gabbro-prov-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The provenance sidecar schema: gabbro.prov/1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/segy-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SEG-Y header convention (specification, in progress)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/chunkstore-v1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ChunkStore v1: the hypercube on Zarr v3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrating
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/from-madagascar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coming from Madagascar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrating/build-file-to-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From an SConstruct to a flow.py, side by side
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../m8r-differences/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where the tools differ from their Madagascar counterparts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../help/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help and citing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../clean-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean-room contribution policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintaining/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintaining
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist: 0.1.0, the first public release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#run-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-line-and-its-shots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The line and its shots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The flow
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The flow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#steps-that-change-when-their-pull-requests-are-merged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Steps that change when their pull requests are merged
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-checkpy-asserts-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What check.py asserts, and why
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-figures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The figures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+                  
+
+
+
+<h1 id="a-2d-line-of-shots-and-nodes-from-seg-y-to-a-vs-section-and-fwi-ready-data">A 2D line of shots and nodes, from SEG-Y to a Vs section and FWI-ready data<a class="headerlink" href="#a-2d-line-of-shots-and-nodes-from-seg-y-to-a-vs-section-and-fwi-ready-data" title="Permanent link">&para;</a></h1>
+<p>Updated 2026-12-18 22:39 MST</p>
+<p>We take a synthetic 2D line, 15 shots recorded by 60 nodes, from its
+SEG-Y file to a shear-velocity section by roll-along MASW, and on to
+the inputs of a full-waveform inversion (FWI): a start model on the
+inversion's grid, a source wavelet, and the shots prepared for the
+misfit. The shots are made from a known model, so every stage can be
+held to the truth: the picked phase velocities, the Vs section, and
+what the preparation does to the shots.</p>
+<h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
+<p>From this directory, with <code>gb</code> and the tools on <code>PATH</code> (the
+<a href="../">index</a> says how from a source checkout):</p>
+<div class="language-sh highlight"><pre><span></span><code>gb<span class="w"> </span>plan<span class="w"> </span>--tree<span class="w">      </span><span class="c1"># what would run, and why</span>
+gb<span class="w"> </span>run<span class="w">              </span><span class="c1"># make every output</span>
+python3<span class="w"> </span>check.py<span class="w">    </span><span class="c1"># hold the outputs to the claims below</span>
+gb<span class="w"> </span>repro<span class="w">            </span><span class="c1"># rerun apart and compare every output bit for bit</span>
+</code></pre></div>
+<p>Every number the example depends on is in the <code>CFG</code> dictionary at the
+top of <code>flow.py</code>; <code>check.py</code> reads its known answers from there too.</p>
+<h2 id="the-line-and-its-shots">The line and its shots<a class="headerlink" href="#the-line-and-its-shots" title="Permanent link">&para;</a></h2>
+<p>The nodes are 2 m apart from <span class="arithmatex">\(x = 0\)</span> to 118 m, the shots 8 m apart
+from <span class="arithmatex">\(x = 1\)</span> to 113 m, between nodes. A soft layer of Vs 160 m/s
+thickens linearly from 2 m at <span class="arithmatex">\(x = 0\)</span> to 5 m at the line's end, over
+a layer of 300 m/s down to 12 m and a half space of 500 m/s; Vp/Vs is
+2 throughout and the density Gardner's.</p>
+<p><code>rayleigh</code> computes the fundamental mode's phase velocity
+<span class="arithmatex">\(c(f, x)\)</span> of the model's column every 4 m, at 49 frequencies from 2
+to 50 Hz. A python action makes the shots from it, one mode and
+nothing else: each trace's spectrum is</p>
+<div class="arithmatex">\[U(f) = \frac{S(f)}{\sqrt{r}} \exp\left(-2\pi i f \left|\int_{x_s}^{x_r} \frac{dx}{c(f, x)}\right|\right),\]</div>
+<p><span class="arithmatex">\(S\)</span> a Ricker of 15 Hz peaked at 0.08 s, tapered to zero below 2 Hz
+and above 50 Hz, <span class="arithmatex">\(r\)</span> the offset (at least 1 m), the slowness
+interpolated linearly between the columns and integrated along the
+line. That is the local-mode approximation: right for a model that
+changes slowly over a wavelength, as this one does. White noise of 5%
+of the median trace rms is added with a fixed seed. The shots go to
+SEG-Y (<code>convert</code>, IEEE floats) and the flow reads them from there.</p>
+<h2 id="the-flow">The flow<a class="headerlink" href="#the-flow" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>SEG-Y in.</strong> <code>convert</code> reads the file into one trace per column;
+   <code>put</code> gives the cube the line's geometry, nodes along axis 2 and
+   shots along axis 3, in metres.</li>
+<li><strong>Spreads and panels.</strong> On each side of each shot, the 24 nodes from
+   the first at least 3 m away, outward: <code>window</code> cuts them, <code>reverse</code>
+   turns the low side outward, <code>put</code> sets the offsets, and <code>dispersion</code>
+   makes the phase-shift panel (Park, Miller and Xia 1998), all in one
+   pipe, so the spreads never reach the disk. 18 spreads fit on the
+   line, two per cell.</li>
+<li><strong>Cells.</strong> The spreads are binned by their centres into nine cells
+   8 m apart; each cell's panels are averaged (<code>cat</code>, <code>stack</code>).</li>
+<li><strong>Picks.</strong> <code>pickpanel method=ridge</code> tracks the fundamental mode
+   through each cell's panel between 6 and 35 Hz. A python action
+   bins the ridge into the table <code>jointvs</code> reads, the median pick in
+   every 2 Hz, each a Rayleigh phase velocity with a relative sigma
+   of 2%.</li>
+<li><strong>Vs section.</strong> <code>jointvs</code> inverts every cell at once, ten layers of
+   1 to 3 m over a half space at 15.5 m, the lateral and vertical
+   weights fixed at 1, the cells spread over four cpus (the same result
+   at any count). Vp/Vs is held near the model's 2 by its bounds
+   (1.99 to 2.01) and a strong pull to it: the example gives the
+   inversion the ratio, not the Vp structure, which would hand it the
+   model's interfaces.</li>
+<li><strong>Start model.</strong> A python action reads each cell's layers at the
+   grid's depths (0.5 m) and interpolates ln Vs linearly between the
+   cells; <code>smooth</code> smooths it, <code>math</code> makes Vp from the ratio and the
+   density by Gardner's rule.</li>
+<li><strong>FWI shots and source.</strong> <code>window</code> cuts the shots to 0.8 s. The
+   line-source correction convolves each trace with <span class="arithmatex">\(1/\sqrt{t}\)</span>
+   integrated over each sample (Forbriger and others 2014), the kernel
+   made by <code>math</code> and applied by <code>convolve</code>. <code>bandpass</code> takes both the
+   shots and the source, a <code>wavelet</code> Ricker at the propagator's
+   0.2 ms, to 5 to 25 Hz: an analog response, so the same filter at
+   both intervals. Each shot is muted ahead of the line
+   <span class="arithmatex">\(t = 0.02 + |x - x_s|/600\)</span> s with a 30 ms taper (<code>window</code>,
+   <code>mutter</code>, then <code>cat</code>), and each trace scaled to a peak of one
+   (<code>scale</code>).</li>
+<li><strong>Figures.</strong> <code>grey</code>, <code>wiggle</code> and <code>graph</code> draw a shot as recorded
+   and as prepared, a spread, the section on the grid and the
+   wavelet; a python action draws a cell's panel with its picks.</li>
+</ol>
+<p>The FWI itself, a wave-equation inversion that wants a GPU, is not a
+gabbro tool; the example stops at its inputs. It also leaves out what
+a field line would add: noise-correlation gathers of the same nodes,
+first breaks and a Vp section from them, and the cleaning of picks
+that stray.</p>
+<h3 id="steps-that-change-when-their-pull-requests-are-merged">Steps that change when their pull requests are merged<a class="headerlink" href="#steps-that-change-when-their-pull-requests-are-merged" title="Permanent link">&para;</a></h3>
+<p>The example uses the tools as they are on main. These steps have a
+better tool in review, and change when it is merged:</p>
+<ul>
+<li>the band (#546): <code>bandpass design=band passes=2</code>, the analog
+  Butterworth band-pass run forward and backward, as many inversion
+  codes filter, where main's band is a low cut and a high cut in
+  series;</li>
+<li>the mute (#547): one <code>mutter tmute=</code> call with a file of mute times
+  per trace (from first-break picks, say) and a cosine taper, in place
+  of the fifteen calls with one line each;</li>
+<li>the scaling (#548): <code>scale norm=l2</code>, each trace divided by its
+  euclidean norm, as a normalized cross-correlation misfit compares
+  traces;</li>
+<li>a line of more than 64 shots joined in one <code>cat</code> (#549);</li>
+<li>the start model on the grid by <code>volgrid</code> (#536) in place of the
+  python action, once it grids cells on one line;</li>
+<li>the first breaks and a Vp section by delay times (#520), giving
+  <code>jointvs</code> a Vp to hold in place of a ratio, and the cleaning of the
+  picks (#537).</li>
+</ul>
+<p><code>gb plan --tree</code> on a fresh copy:</p>
+<div class="language-text highlight"><pre><span></span><code>model                                                                  run  this task has not run before
+`-- truth                                                              run  upstream model will rebuild
+    |-- synthetic                                                      run  upstream truth will rebuild
+    |   `-- segy                                                       run  upstream synthetic will rebuild
+    |       `-- read                                                   run  upstream segy will rebuild
+    |           `-- shots                                              run  upstream read will rebuild
+    |               |-- panel-00                                       run  upstream shots will rebuild
+    |               |   `-- cell-0                                     run  upstream panel-00 and panel-06 will rebuild
+    |               |       `-- panels                                 run  upstream cell-0, cell-1, cell-2, cell-3, cell-4, cell-5, cell-6, cell-7 and cell-8 will rebuild
+    |               |           |-- picks                              run  upstream panels will rebuild
+    |               |           |   |-- table                          run  upstream picks will rebuild
+    |               |           |   |   `-- jointvs                    run  upstream table, start and cells will rebuild
+    |               |           |   |       `-- grid                   run  upstream jointvs will rebuild
+    |               |           |   |           |-- start-vs           run  upstream grid will rebuild
+    |               |           |   |           |   `-- start-vp       run  upstream start-vs will rebuild
+    |               |           |   |           |       `-- start-rho  run  upstream start-vp will rebuild
+    |               |           |   |           `-- fig-section        run  upstream grid will rebuild
+    |               |           |   `-- fig-panel                      run  upstream panels, picks and truth will rebuild
+    |               |           `-- fig-panel                          ...  shown above
+    |               |-- panel-01                                       run  upstream shots will rebuild
+    |               |   `-- cell-1                                     run  upstream panel-01 and panel-08 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-02                                       run  upstream shots will rebuild
+    |               |   `-- cell-2                                     run  upstream panel-02 and panel-10 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-03                                       run  upstream shots will rebuild
+    |               |   `-- cell-3                                     run  upstream panel-03 and panel-12 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-04                                       run  upstream shots will rebuild
+    |               |   `-- cell-4                                     run  upstream panel-04 and panel-13 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-05                                       run  upstream shots will rebuild
+    |               |   `-- cell-5                                     run  upstream panel-05 and panel-14 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-06                                       run  upstream shots will rebuild
+    |               |   `-- cell-0                                     ...  shown above
+    |               |-- panel-07                                       run  upstream shots will rebuild
+    |               |   `-- cell-6                                     run  upstream panel-07 and panel-15 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-08                                       run  upstream shots will rebuild
+    |               |   `-- cell-1                                     ...  shown above
+    |               |-- panel-09                                       run  upstream shots will rebuild
+    |               |   `-- cell-7                                     run  upstream panel-09 and panel-16 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-10                                       run  upstream shots will rebuild
+    |               |   `-- cell-2                                     ...  shown above
+    |               |-- panel-11                                       run  upstream shots will rebuild
+    |               |   `-- cell-8                                     run  upstream panel-11 and panel-17 will rebuild
+    |               |       `-- panels                                 ...  shown above
+    |               |-- panel-12                                       run  upstream shots will rebuild
+    |               |   `-- cell-3                                     ...  shown above
+    |               |-- panel-13                                       run  upstream shots will rebuild
+    |               |   `-- cell-4                                     ...  shown above
+    |               |-- panel-14                                       run  upstream shots will rebuild
+    |               |   `-- cell-5                                     ...  shown above
+    |               |-- panel-15                                       run  upstream shots will rebuild
+    |               |   `-- cell-6                                     ...  shown above
+    |               |-- panel-16                                       run  upstream shots will rebuild
+    |               |   `-- cell-7                                     ...  shown above
+    |               |-- panel-17                                       run  upstream shots will rebuild
+    |               |   `-- cell-8                                     ...  shown above
+    |               |-- fwi-shots                                      run  upstream shots will rebuild
+    |               |   `-- line-source                                run  upstream fwi-shots and kernel will rebuild
+    |               |       `-- band                                   run  upstream line-source will rebuild
+    |               |           |-- mute-00                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       run  upstream mute-00, mute-01, mute-02, mute-03, mute-04, mute-05, mute-06, mute-07, mute-08, mute-09, mute-10, mute-11, mute-12, mute-13 and mute-14 will rebuild
+    |               |           |       `-- shown-prepared             run  upstream prepared will rebuild
+    |               |           |           `-- fig-prepared           run  upstream shown-prepared will rebuild
+    |               |           |-- mute-01                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-02                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-03                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-04                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-05                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-06                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-07                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-08                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-09                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-10                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-11                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-12                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           |-- mute-13                            run  upstream band will rebuild
+    |               |           |   `-- prepared                       ...  shown above
+    |               |           `-- mute-14                            run  upstream band will rebuild
+    |               |               `-- prepared                       ...  shown above
+    |               |-- shown-record                                   run  upstream shots will rebuild
+    |               |   `-- fig-record                                 run  upstream shown-record will rebuild
+    |               `-- shown-spread                                   run  upstream shots will rebuild
+    |                   `-- fig-spread                                 run  upstream shown-spread will rebuild
+    `-- fig-panel                                                      ...  shown above
+start                                                                  run  this task has not run before
+`-- jointvs                                                            ...  shown above
+cells                                                                  run  this task has not run before
+`-- jointvs                                                            ...  shown above
+kernel                                                                 run  this task has not run before
+`-- line-source                                                        ...  shown above
+ricker                                                                 run  this task has not run before
+|-- ricker-band                                                        run  upstream ricker will rebuild
+|   `-- wavelets                                                       run  upstream ricker and ricker-band will rebuild
+|       `-- fig-wavelet                                                run  upstream wavelets will rebuild
+`-- wavelets                                                           ...  shown above
+75 of 75 task(s) would run
+</code></pre></div>
+<h2 id="what-checkpy-asserts-and-why">What check.py asserts, and why<a class="headerlink" href="#what-checkpy-asserts-and-why" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code>ok   SEG-Y read: 460800 samples, identical to those written: True
+ok   cell 0 picks: 94 from 12.2 to 34.9 Hz, error max 0.46% (at most 1.0), median 0.12% (at most 0.3)
+ok   cell 1 picks: 94 from 12.2 to 34.9 Hz, error max 0.34% (at most 1.0), median 0.12% (at most 0.3)
+ok   cell 2 picks: 94 from 12.2 to 34.9 Hz, error max 0.33% (at most 1.0), median 0.13% (at most 0.3)
+ok   cell 3 picks: 95 from 12.0 to 34.9 Hz, error max 0.34% (at most 1.0), median 0.12% (at most 0.3)
+ok   cell 4 picks: 95 from 12.0 to 34.9 Hz, error max 0.37% (at most 1.0), median 0.12% (at most 0.3)
+ok   cell 5 picks: 95 from 12.0 to 34.9 Hz, error max 0.36% (at most 1.0), median 0.15% (at most 0.3)
+ok   cell 6 picks: 96 from 11.7 to 34.9 Hz, error max 0.40% (at most 1.0), median 0.12% (at most 0.3)
+ok   cell 7 picks: 96 from 11.7 to 34.9 Hz, error max 0.33% (at most 1.0), median 0.16% (at most 0.3)
+ok   cell 8 picks: 97 from 11.5 to 34.9 Hz, error max 0.37% (at most 1.0), median 0.14% (at most 0.3)
+ok   the section fits the table: 108 rows, |ln data - ln prediction| at most 0.42% (at most 1.0)
+ok   cell 0 at 25 m, Vs over the top 5 m: 197.1 m/s, true 205.3: -4.00% (at most 6.0)
+ok   cell 0 at 25 m, Vs over the top 10 m: 241.3 m/s, true 243.8: -1.03% (at most 2.0)
+ok   cell 1 at 33 m, Vs over the top 5 m: 193.6 m/s, true 200.4: -3.42% (at most 6.0)
+ok   cell 1 at 33 m, Vs over the top 10 m: 238.4 m/s, true 240.3: -0.78% (at most 2.0)
+ok   cell 2 at 41 m, Vs over the top 5 m: 190.1 m/s, true 195.8: -2.93% (at most 6.0)
+ok   cell 2 at 41 m, Vs over the top 10 m: 235.5 m/s, true 236.9: -0.62% (at most 2.0)
+ok   cell 3 at 49 m, Vs over the top 5 m: 187.4 m/s, true 191.3: -2.07% (at most 6.0)
+ok   cell 3 at 49 m, Vs over the top 10 m: 232.6 m/s, true 233.6: -0.42% (at most 2.0)
+ok   cell 4 at 57 m, Vs over the top 5 m: 184.1 m/s, true 187.1: -1.62% (at most 6.0)
+ok   cell 4 at 57 m, Vs over the top 10 m: 229.6 m/s, true 230.5: -0.39% (at most 2.0)
+ok   cell 5 at 65 m, Vs over the top 5 m: 181.9 m/s, true 183.0: -0.62% (at most 6.0)
+ok   cell 5 at 65 m, Vs over the top 10 m: 227.1 m/s, true 227.3: -0.11% (at most 2.0)
+ok   cell 6 at 73 m, Vs over the top 5 m: 178.3 m/s, true 179.1: -0.48% (at most 6.0)
+ok   cell 6 at 73 m, Vs over the top 10 m: 223.6 m/s, true 224.3: -0.31% (at most 2.0)
+ok   cell 7 at 81 m, Vs over the top 5 m: 176.4 m/s, true 175.4: +0.55% (at most 6.0)
+ok   cell 7 at 81 m, Vs over the top 10 m: 221.0 m/s, true 221.4: -0.16% (at most 2.0)
+ok   cell 8 at 89 m, Vs over the top 5 m: 173.5 m/s, true 171.8: +0.96% (at most 6.0)
+ok   cell 8 at 89 m, Vs over the top 10 m: 217.8 m/s, true 218.5: -0.29% (at most 2.0)
+ok   the soft layer thickens along the line: Vs over the top 10 m falls from 241.3 to 217.8 m/s cell by cell: True
+ok   the start model keeps the section: its smoothing moves the 10 m average by at most 0.92% at the cells (at most 2.0)
+ok   Vp and density of the start model: Vp/Vs 2.0 to 0.0e+00, Gardner density to 4.7e-08 (at most 1e-06)
+ok   the mute: 0 nonzero samples ahead of the line t0 + |x - xs|/v0 in 15 shots
+ok   a peak of one per trace: 900 traces, peaks from 1.0000000 to 1.0000000
+ok   the band: 0.071% of the energy below 2.5 Hz or above 50 Hz (at most 0.5)
+ok   the line-source kernel: its running sum times dt is 2 sqrt(t + dt/2), the integral of 1/sqrt(t), to 1.8e-08 (at most 1e-06)
+all claims hold
+</code></pre></div>
+<ul>
+<li><strong>The SEG-Y read gives back the shots written.</strong> IEEE floats go to
+  SEG-Y and back exactly, so every sample must be equal; the claim
+  sees a read that loses or reorders traces.</li>
+<li><strong>Each pick is the phase velocity the cell's spreads see.</strong> The
+  phase-shift transform finds the slowness whose linear moveout best
+  matches the phases across the spread, with no common phase of its
+  own, so what it measures is the slope of a line fitted to the true
+  delay <span class="arithmatex">\(\tau(x)\)</span> over the spread's offsets: the true slowness
+  averaged along the spread. <code>check.py</code> computes that slope from the
+  same true <span class="arithmatex">\(c(f, x)\)</span> the shots were made with, averages the cell's
+  spreads, and holds every pick within 1% of it and the median within
+  0.3%, over at least 15 to 30 Hz in every cell. The picks are within
+  0.46% (median 0.16% or less). The column at the cell's centre is no
+  answer here: it differs from what the spreads see by up to 2.05% (at
+  23 Hz in the first cell), the spreads spanning 46 m of a model that
+  changes along them. The velocity axis is 1 m/s fine; at 2 m/s the
+  picks were within 0.75%, the half step being 0.7% of the slowest
+  velocities.</li>
+<li><strong>The section fits the table.</strong> The prediction of every row is
+  within 1% of the pick (0.42% at worst), so the misfit is no larger
+  than the picks' own error.</li>
+<li><strong>The section holds the true Vs where the data reach.</strong> The claim
+  is on the time-averaged Vs, depth over the vertical S time, over the
+  top 5 m (within 6%) and 10 m (within 2%) at each cell's centre. The
+  value of a single layer is not what surface waves resolve: the
+  section spreads each interface's contrast over two or three layers,
+  up to 16% off the model in the layers about the soft layer's base,
+  while the time to a depth is what the phase velocities hold. The top
+  5 m is the looser claim because the picks stop at 35 Hz, below the
+  spatial alias of the slowest mode on 2 m nodes,
+  <span class="arithmatex">\(c/(2\Delta x) = 37\)</span> Hz: the shortest wavelength in the first cell,
+  4.7 m, does not resolve its 2.6 m soft layer, and the section
+  spreads the layer down (4.0% low there, under 1% where the layer is
+  3.6 m or thicker). The lowest picks, near 12 Hz and 290 m/s, have
+  wavelengths of 24 m and sense to about 10 m, so the claims stop
+  there: from 12.5 m, about the top of the half space at 12 m, the
+  section is 8% to 24% under the model and nothing is claimed.</li>
+<li><strong>The soft layer thickens along the line.</strong> The 10 m average falls
+  from every cell to the next, as the model's does (243.8 to
+  218.5 m/s); the section's falls from 241.3 to 217.8.</li>
+<li><strong>The start model keeps the section.</strong> Its smoothing moves the 10 m
+  average by less than 2% at the cells (0.92%); Vp is exactly twice
+  Vs and the density Gardner's to float rounding.</li>
+<li><strong>The FWI's shots.</strong> No sample ahead of the mute line is left
+  nonzero; every trace's peak is one; less than 0.5% of the energy is
+  below half the low corner or above twice the high one (0.071%); and
+  the line-source kernel is <span class="arithmatex">\(1/\sqrt{t}\)</span> integrated over each sample,
+  its running sum times <span class="arithmatex">\(\Delta t\)</span> being <span class="arithmatex">\(2\sqrt{t + \Delta t/2}\)</span>.</li>
+</ul>
+<p>We ran the flow and <code>check.py</code> with five noise seeds (1, 2, 3, 4,
+11); every claim held, the worst pick 0.51% off, the worst 5 m
+average 4.05% and the worst 10 m average 1.03%. A soft layer of 4 m
+at the line's end in <code>CFG</code>, in place of 5 m, fails 18 claims after a
+run of the 5 m model, and a mute line 20 ms later fails the mute
+claim.</p>
+<h2 id="the-figures">The figures<a class="headerlink" href="#the-figures" title="Permanent link">&para;</a></h2>
+<p>The flow writes six figures beside this page: <code>fig-record.png</code>, a shot
+as recorded; <code>fig-prepared.png</code>, the same shot prepared for the FWI;
+<code>fig-spread.png</code>, the first spread in wiggles; <code>fig-section.png</code>, the
+Vs section on the FWI's grid before smoothing, the soft layer
+thickening to the right; <code>fig-wavelet.png</code>, the Ricker and its band;
+and <code>fig-panel.png</code>, the middle cell's panel with its picks and the
+true phase velocity of the cell's centre.</p>
+<p><img alt="fig-panel.png" src="fig-panel.png" /></p>
+<p>The figures are not kept in the repository: <code>gb run</code> draws them beside
+this page, and the project site shows the ones drawn from the commit
+the site was built from.</p>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Forbriger, T., Groos, L., and Schäfer, M., 2014, Line-source
+  simulation for shallow-seismic data. Part 1: theoretical background:
+  Geophysical Journal International, 198, 1387-1404,
+  doi:10.1093/gji/ggu199.</li>
+<li>Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974,
+  Formation velocity and density: the diagnostic basics for
+  stratigraphic traps: Geophysics, 39, 770-780, doi:10.1190/1.1440465.</li>
+<li>Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion
+  curves of surface waves on multi-channel record: SEG Technical
+  Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+  <p class="gb-stamp">Last verified against commit <code>f5f92f73a31a</code>: ci passed every check on it before this page was built.</p>
+
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../theme/tool-index.js"></script>
+      
+        <script src="../../theme/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
