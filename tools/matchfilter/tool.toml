@@ -1,0 +1,143 @@
+# the matchfilter tool: The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+
+name    = "matchfilter"
+summary = "The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces."
+
+usage = [
+    "{gb}matchfilter green=g.rsf [eps=0.01] [fmin=... fmax=...] [tmin=... tmax=...] [taper=0] [norm=n] [nfft=...] [specout=W.rsf] recorded.rsf wavelet.rsf",
+    "{gb}matchfilter green=green.rsf norm=y eps=0.1 fmin=3 fmax=12 tmin=-0.1 tmax=0.4 taper=0.05 near.rsf wavelet.rsf",
+]
+
+description = """
+The one filter w that takes every trace of the modelled gather
+green= to the matching trace of the input, a recorded gather, in the
+least-squares sense with damping: in frequency,
+
+W(f) = sum_i conj(G_i) D_i / (sum_i |G_i|^2 + eps <sum_i |G_i|^2>),
+
+the sums over the trace pairs and <> the mean over the frequencies
+from fmin= to fmax= (default the whole spectrum), so eps= is a
+fraction of the green's functions' power in the band where they are
+trusted. With the green's functions of a band-limited impulse, w is
+the source wavelet the recorded traces carry (Wiener, 1949; Yilmaz,
+2001, the shaping filter). norm=y divides each trace of both gathers
+by its own L2 norm first, which takes out source strength and each
+receiver's coupling; a pair with a trace of no samples is left out.
+
+Both gathers have time on axis 1 and the same samples (n1, d1, o1)
+and traces; each trace is padded with zeros to nfft= samples before
+the transform, by default the first length of no prime factor beyond
+11 at or above twice the trace's, and never under twice it less one,
+so lags up to the trace's length either way do not wrap. The output is w at the lags from tmin= to tmax=
+(default the whole of that range), time on axis 1 as a lag (o1 at
+tmin=, positive when the input is later than green=), one trace; a
+cosine of taper= seconds tapers each end. specout= writes W, complex,
+frequency from 0 at the padded transform's step. A band-pass or a
+peak normalisation of the wavelet is a call of bandpass or scale
+after it. Float or double data; the output keeps the input's type.
+"""
+
+references = [
+    "Wiener, N., 1949, Extrapolation, Interpolation, and Smoothing of Stationary Time Series: MIT Press, doi:10.7551/mitpress/2946.001.0001.",
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, doi:10.1190/1.9781560801580.",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float or double"
+doc    = "the recorded gather, time on axis 1; stdin when no file is named"
+
+[[input]]
+name   = "green=g.rsf"
+count  = "one"
+format = "float or double, the input's shape"
+doc    = "the modelled gather the filter takes to the input, the same samples and traces"
+
+[[example]]
+title   = "A trace and the same trace two samples later: the filter is a spike at a lag of two samples"
+cmd     = '''
+{gb}spike n1=8 k1=3 > g.rsf
+{gb}spike n1=8 k1=5 > d.rsf
+{gb}matchfilter green=g.rsf eps=0 tmin=0 tmax=0.012 d.rsf |
+{gb}disfil'''
+expect  = "0:             0            0            1            0"
+
+[[example]]
+title   = "The modelled gather must have the input's samples"
+cmd     = '''
+{gb}spike n1=8 > g.rsf
+{gb}spike n1=9 > d.rsf
+{gb}matchfilter green=g.rsf d.rsf'''
+expect  = "matchfilter: green= must have the input's time axis and traces: it has n1=8 d1=0.004 o1=0 and 8 samples, the input n1=9 d1=0.004 o1=0 and 9"
+refuses = true
+
+[[param]]
+name = "green"
+type = "string"
+file = "in"
+doc  = "the modelled gather the filter takes to the input, its samples and traces; must be given"
+
+[[param]]
+name    = "eps"
+type    = "float"
+default = "0.01"
+doc     = "the damping, a fraction of the mean power of the green's functions from fmin= to fmax="
+
+[[param]]
+name    = "fmin"
+type    = "float"
+default = "0"
+doc     = "the lowest frequency of the band whose mean power eps= scales"
+
+[[param]]
+name    = "fmax"
+type    = "float"
+default = "the last frequency"
+doc     = "the highest frequency of that band"
+
+[[param]]
+name    = "tmin"
+type    = "float"
+default = "minus the trace's length"
+doc     = "the first lag written, seconds"
+
+[[param]]
+name    = "tmax"
+type    = "float"
+default = "the trace's length"
+doc     = "the last lag written, seconds"
+
+[[param]]
+name    = "taper"
+type    = "float"
+default = "0"
+doc     = "the length of the cosine taper at each end of the lags written, seconds"
+
+[[param]]
+name    = "nfft"
+type    = "int"
+default = "the first length of factors 2 to 11 at or above 2 n1"
+doc     = "the padded length of the transform, at least 2 n1 - 1"
+
+[[param]]
+name    = "norm"
+type    = "bool"
+default = "n"
+doc     = "divide each trace of both gathers by its L2 norm first"
+
+[[param]]
+name = "specout"
+type = "string"
+file = "out"
+doc  = "where to write W, complex, frequency from 0"

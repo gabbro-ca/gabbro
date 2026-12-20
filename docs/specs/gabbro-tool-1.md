@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-14 00:22 MST
+Updated 2026-12-18 22:02 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -103,9 +103,16 @@ remove or retype one, without bumping the version.
   value of an `in` parameter is refused, as one that is a positional
   input is, and the value of an `out` parameter may be no input, not
   the output, not the file on standard input and not the value of
-  another `out` parameter of the call (two names of a file that does
-  not exist yet are one file when they are spelled alike, since only
-  a file that exists can be told by where its name leads). In a `tool.toml` it
+  another `out` parameter of the call. Files are compared, not
+  names: two names of files that exist are one file when they lead to
+  one regular file (a link, a hard link, or a name the file system
+  finds without regard to case), and two names of a file that does
+  not exist yet are one file when they are one name in one directory,
+  or alike but for the case of their ASCII letters in a directory
+  that does not tell case apart (macOS's own disks, Windows, FAT, a
+  casefolded ext4 directory). Whether a directory tells case apart is
+  read from its first entry whose name has a letter, or from its own
+  name in its parent, and nothing is written to find out. In a `tool.toml` it
   is the key `file = "in"` or `file = "out"` of the `[[param]]`;
   `scripts/codegen.py` refuses any other value, and the key on a
   parameter of another type. An alias reports the `file` of the

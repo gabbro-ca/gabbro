@@ -52,6 +52,7 @@ ENDIAN_TAG = 16909060           # hex 01020304, reel bytes 3297-3300
 ENDIAN_REV = 67305985           # hex 04030201: the file is byte-reversed
 ENDIAN_PAIR = (33620995, 50594050)   # pair-swapped forms; refused
 NS_CLIP    = 65535              # the most a 16-bit sample count holds
+NS_WRAP    = 65536              # a count kept in 16 bits by its low bits alone wraps here
 
 ## the trace header table of the spec, one row per defined field:
 ## (name, first byte inside the 240-byte header, 1-based, width).
@@ -434,6 +435,9 @@ class SegyFile:
     def __init__(self, path, endian=None, ns=None):
         self.path = Path(path)
         self.ns_given = ns
+        ## where a count of 16 bits held the low bits of a longer
+        ## length, and what it said: (where, count), or None
+        self.wrapped = None
         ## opened before it is measured: a folder, or a file we may
         ## not read, is refused as that and not as a short file (#395)
         with builtins.open(self.path, 'rb') as fh:
@@ -602,8 +606,12 @@ class SegyFile:
                     or given <= 0:
                 raise SegyError(f'ns= takes a positive whole number of '
                                 f'samples, not {given!r}')
+            wrap = given > NS_CLIP and ns == given % NS_WRAP
+            if wrap and ns != given:
+                self.wrapped = (f'{where} states', ns)
             if ns > 0 and ns != given and not (ns == NS_CLIP
-                                               and given > NS_CLIP):
+                                               and given > NS_CLIP) \
+                    and not wrap:
                 raise SegyError(
                     f'{self.path}: {where} states {ns} samples a trace '
                     f'and ns= gives {given}; ns= is for traces longer '
@@ -642,7 +650,11 @@ class SegyFile:
                 f'{self.path}: {body} bytes of traces is not a whole '
                 f'number of {block}-byte trace records ({ns} samples of '
                 f'{self.esize} bytes each); the file is truncated, or '
-                f'its traces vary in length, which RSF cannot hold')
+                f'its traces vary in length, which RSF cannot hold, or '
+                f'they are longer than 65535 samples and a 16-bit count '
+                f'kept only the low bits of their length, which ns= '
+                f'gives; "Sample counts above 65535" in the SEG-Y header '
+                f'convention says how to find it')
         self.ntraces = body // block
         stated = self.reel['ntraces'] if self.rev2 else 0
         if stated and stated != self.ntraces:
@@ -664,9 +676,16 @@ class SegyFile:
     def _check_ns(self, ns_col, first=0):
         '''the ns rows of the traces from first on against the layout.'''
         ## a row of 65535 is a clipped count, and agrees with any
-        ## length above it (spec, sample counts above 65535)
+        ## length above it; a row of the length's low 16 bits is a
+        ## wrapped one, and agrees with it (spec, sample counts above
+        ## 65535)
         clip = NS_CLIP if self.ns > NS_CLIP else self.ns
-        varying = (ns_col != 0) & (ns_col != self.ns) & (ns_col != clip)
+        wrap = self.ns % NS_WRAP if self.ns > NS_CLIP else self.ns
+        varying = (ns_col != 0) & (ns_col != self.ns) & (ns_col != clip) \
+            & (ns_col != wrap)
+        if self.ns > NS_CLIP and self.wrapped is None \
+                and (ns_col == wrap).any():
+            self.wrapped = ('the trace headers state', wrap)
         if varying.any():
             t = first + int(np.flatnonzero(varying)[0])
             raise SegyError(

@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-12-17 10:46 MST
+Updated 2026-12-18 17:24 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -488,6 +488,11 @@ trace's `ns` row. A count of 65535 may be clipped, so:
 
 - an `ns` row of 65535 agrees with any length above 65535, as one of
   0 does, since 16 bits cannot say more;
+- a count (`hns` or an `ns` row) equal to the low 16 bits of a length
+  above 65535, the length modulo 65536, agrees with it too: some
+  writers wrap a longer count where rev 0 and rev 1 writers clip it
+  (70,000 samples stated as 4,464). The read says so in one line
+  on stderr, naming where the wrapped count was and the length read;
 - `ns=` (the converter's parameter) gives the length a file cannot
   state. A stated count of 65535 or 0 agrees with it; any other count
   that differs is the file's own statement, and the read is refused,
@@ -518,6 +523,14 @@ length and `hns` and the `ns` rows are 0, the way the writer states a
 count that does not fit 16 bits, so it reads back with nothing given;
 the 65535 of the original is not kept, so that round trip is not
 byte-identical.
+
+(Added 2026-12-18 17:24 MST: a rev 2 file stating its length in `xhns`
+whose 16-bit counts held the length's low bits, not 65535, was
+refused as traces of varying length, and a rev 1 file of the same
+counts refused the `ns=` that gave the length. A wrapped count now
+agrees with the length, and the refusal of a file that is not whole
+records of its stated count names `ns=` as the way to give a longer
+length.)
 
 (Added 2026-12-15 22:23 MST, issue #502: a file of traces longer than 65535 samples,
 its counts clipped, was refused as "truncated, or its traces vary in

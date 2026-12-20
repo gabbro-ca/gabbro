@@ -160,14 +160,43 @@ def sample(fmt, shape):
 
 ## ---- direction 1: the C tools write, python reads -----------------------
 
-def zero_axis_refused(work):
-    '''a writer must not produce a header for an empty file.'''
+def zero_axis_written(build, work):
+    '''an axis of zero samples is written, a file of no samples, as the
+    C writer writes one (no_samples_read_empty): a table of no rows,
+    which pickphase none=empty writes for a record with no event. each
+    layout reads back, in python and C, as an empty array of its shape
+    and type; a negative n is still refused.'''
+    dp  = work / 'zero-dp'
+    was = os.environ.get('GB_DATAPATH')
+    os.environ['GB_DATAPATH'] = str(dp)
     try:
-        rsf.create(work / 'zero.rsf', axes=[0, 4], pack=True)
-        check('a zero-length axis is refused', False, 'no error')
+        for how, kw in (('packed', {'pack': True}), ('split', {}),
+                        ('beside', {'binary': 'beside'})):
+            path = work / f'zero_{how}.rsf'
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+                    with rsf.create(path, axes=[5, 0], data_format='native_double', **kw) as w:
+                        w.array[:] = np.empty((0, 5))
+                a   = rsf.open(path).array
+                got = (a.shape, a.dtype.str)
+            except Exception as exc:
+                got = f'{type(exc).__name__}: {exc}'
+            check(f'a {how} file of no samples is written and read back', got == ((0, 5), np.dtype('=f8').str),
+                  str(got))
+            rc, out_, err = run(build, 'in', '--json', str(path))
+            check(f'C reads the {how} file of no samples', rc == 0
+                  and json.loads(out_)['elements'] == 0, err.strip())
+    finally:
+        if was is None:
+            os.environ.pop('GB_DATAPATH', None)
+        else:
+            os.environ['GB_DATAPATH'] = was
+    try:
+        rsf.create(work / 'zero.rsf', axes=[rsf.Axis(-1, 1.0, 0.0), 4], pack=True)
+        check('[control] a negative n is refused', False, 'no error')
     except rsf.RsfError as exc:
-        check('a zero-length axis is refused', 'at least one sample' in str(exc),
-              str(exc))
+        check('[control] a negative n is refused', 'zero samples or more' in str(exc), str(exc))
 
 
 def failed_block_discarded(work):
@@ -652,9 +681,12 @@ def an_axis_key_in_keys(work):
     said, lines = made('issue.rsf', (500,), {'d1': 0.004, 'o1': 0.5,
                                              'label1': 'time', 'n1': 7})
     pairs = [('d1=0.004', 'd1=1'), ('o1=0.5', 'o1=0'), ('n1=7', 'n1=500')]
+    ## a warning begins with the file's path, which may hold any word, so
+    ## a key it must not name is looked for past the path
     check('d1, o1 and n1 in keys=: one warning names each, the value '
           'given and the value written',
-          len(said) == 1 and '\n' not in said[0] and 'label1' not in said[0]
+          len(said) == 1 and '\n' not in said[0]
+          and 'label1' not in said[0].removeprefix(f"{here / 'issue.rsf'}: ")
           and said[0].startswith(f"{here / 'issue.rsf'}: keys= gives ")
           and all(g in said[0].split('so the header has')[0]
                   and w in said[0].split('so the header has')[-1]
@@ -675,8 +707,9 @@ def an_axis_key_in_keys(work):
           'unit1 and a d1 that say what the axis says: not a word, and '
           'written once',
           len(said) == 1 and 'label1="Depth"' in said[0]
-          and 'label1="Time"' in said[0] and 'unit1=' not in said[0]
-          and 'd1=' not in said[0]
+          and 'label1="Time"' in said[0]
+          and 'unit1=' not in said[0].removeprefix(f"{here / 'label.rsf'}: ")
+          and 'd1=' not in said[0].removeprefix(f"{here / 'label.rsf'}: ")
           and lines == ['unit2="m"', 'n1=4', 'd1=0.004', 'o1=0.5',
                         'label1="Time"', 'unit1="s"', 'n2=3', 'd2=1', 'o2=0',
                         'esize=4', 'data_format="native_float"',
@@ -2062,7 +2095,7 @@ def main():
 
     print('== C writes, python reads ==')
     c_writes_python_reads(args.build, work)
-    zero_axis_refused(work)
+    zero_axis_written(args.build, work)
     failed_block_discarded(work)
     create_onto_its_reader(work)
     packed_open_reads_the_header(work)
