@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco delaytime detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fbpick fft1 fft3 filter firstmotion ftan gain geometry graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold timeshift transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco delaytime detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fbpick fft1 fft3 filter firstmotion ftan gain geometry graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickclean pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold timeshift transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -75,6 +75,7 @@ _gb_params() {
     offgather) echo "recs= doff= maxoff= maxgap= minfold= norm= foldout= stackout=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
     pairasym) echo "recs= block= flo= fhi= vlo= vhi= taper= dmin= dmax= guard= nnoise=" ;;
+    pickclean) echo "fmin= fmax= dx= alias= aperture= lfac= fturn= rise= flat= span= airmin= airmax= airfmin= airfmax= normal= ntol= nlo= nhi= dev= jump= nmin=" ;;
     pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= minlam= minlam2= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= kernel= tier= xstep= nstep= maxiter= minpicks= block= qout= qfloor= repick= tierout= pairout= zcout=" ;;
     pickheatmap) echo "pairs= curves= ref= recs= fmin= fmax= nf= cmin= cmax= nc= fwidth= cheight= vmin= vmax= priorup= priordn= hwup= hwdn= slopetol= refwt= reflo= refhi= p95wt= niter= pick= ireal= seed= spacing= kernel= pairout= qout= refout=" ;;
     pickpanel) echo "f0= corr= qmin= nfac= vmin= vmax= qout= refout= method= lam= dlmax= ngap= gpen= bias= bfac= bmin= cfac= prom= edge= hwmax= ridge= hwout= gapout=" ;;
@@ -261,6 +262,7 @@ complete -o nospace -o filenames -F _gb_complete gbnoisesrc
 complete -o nospace -o filenames -F _gb_complete gboffgather
 complete -o nospace -o filenames -F _gb_complete gbpad
 complete -o nospace -o filenames -F _gb_complete gbpairasym
+complete -o nospace -o filenames -F _gb_complete gbpickclean
 complete -o nospace -o filenames -F _gb_complete gbpickdisp
 complete -o nospace -o filenames -F _gb_complete gbpickheatmap
 complete -o nospace -o filenames -F _gb_complete gbpickpanel

@@ -63,6 +63,7 @@
 | [gboffgather](offgather.md) | Correlations from master-indexed to receiver-indexed common-offset gathers, with fold. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
 | [gbpairasym](pairasym.md) | Causal against acausal energy, peak lag and apparent velocity of every station pair. |
+| [gbpickclean](pickclean.md) | A picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps. |
 | [gbpickdisp](pickdisp.md) | Two-station phase-velocity curves from a correlation volume. |
 | [gbpickheatmap](pickheatmap.md) | A phase-velocity curve per pair from its zero-crossing dots, by a heatmap. |
 | [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum, or a tracked ridge. |

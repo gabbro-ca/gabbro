@@ -3348,6 +3348,18 @@ check "fbpick picks a step between 0.100 and 0.102 s at 0.102 s" \
 check "fbpick refuses a call with no guide" "1" \
     "$("$GB"spike n1=100 n2=2 | "$GB"fbpick > /dev/null 2>&1; echo $?)"
 
+# ---- pickclean ------------------------------------------------------
+check "pickclean keeps the longer piece of a curve that jumps" \
+    "   0:           300          300          300          300          300
+   5:           300            0            0            0            0" \
+    "$("$GB"math n1=10 o1=1 d1=1 result='300+105*floor(x1/7)' | "$GB"pickclean jump=0.2 | "$GB"disfil)"
+check "pickclean drops picks of 200 m/s above 10 Hz for receivers 10 m apart" \
+    "   0:           200          200          200            0            0
+   5:             0" \
+    "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean dx=10 | "$GB"disfil)"
+check "pickclean refuses nmin=0" "1" \
+    "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean nmin=0 > /dev/null 2>&1; echo $?)"
+
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \
     "   0:             2            2            2" \
