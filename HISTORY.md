@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6ad2946a` (2026-12-20) Merge sibling-seam: seam: a sibling's python-backed tool runs its own package's module, and the engine starts and keys it (part of #520) (#581)
 - `4b1ddae7` (2026-12-20) seam: the comments name no project, as check_hardcoded_name holds
 - `42f53aad` (2026-12-20) remote: a sibling's python-backed tool gets its threads held as the core's do
 - `0e7babe9` (2026-12-20) Merge main into sibling-seam: main at ef6ffb50 (#546 to #578, #572, ADR 0079, 0080, 0081); HISTORY keeps both sides, the branch's entries first
