@@ -8467,8 +8467,8 @@ static const gb_param params_volgrid[] = {
       "field's axes; must be given", NULL, "in" },
     { "dem",     "string", NULL,
       "the ground's elevation in metres on an x, y grid of the "
-      "field's frame, with a finite sample under the grid; must be "
-      "given", NULL, "in" },
+      "field's frame, or a profile of one axis in x (the same at "
+      "every y), with a finite sample under the grid; must be given", NULL, "in" },
     { "x0",      "float",  NULL,
       "the first grid node's x, metres; must be given", NULL, NULL },
     { "y0",      "float",  NULL,
@@ -8478,7 +8478,8 @@ static const gb_param params_volgrid[] = {
     { "nx",      "int",    NULL,
       "the grid's nodes in x; must be given", NULL, NULL },
     { "ny",      "int",    NULL,
-      "the grid's nodes in y; must be given", NULL, NULL },
+      "the grid's nodes in y, 1 for a section along x; must be "
+      "given", NULL, NULL },
     { "ztop",    "float",  "1300",
       "the highest sample of elevation, metres", NULL, NULL },
     { "zbot",    "float",  "-4000",
@@ -8525,6 +8526,10 @@ static const char desc_volgrid[] =
     "grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\n"
     "smoothing rbf= (of the natural log when log=y), a gaussian of sig=\n"
     "metres (edges held), and left empty beyond maskr= of the nearest cell.\n"
+    "Cells on one line, as a 2D profile's are, take the same spline along\n"
+    "the line, and each node reads it at its foot on the line; ny=1 then\n"
+    "gives the (x, elevation) section, and dem= may be a profile of one\n"
+    "axis in x, the same ground at every y.\n"
     "The grid's columns hang from the ground: the DEM after a gaussian of\n"
     "demsig= metres, plus with hang=cells the cells' surface less the DEM\n"
     "there, carried by the spline at rawrbf= (so the columns hang where the\n"
@@ -8545,7 +8550,7 @@ static const gb_input inputs_volgrid[] = {
     { "top=top.rsf", "one", "float",
       "jointvs's layer tops (topout=), elevation in metres, the field's axes" },
     { "dem=dem.rsf", "one", "float",
-      "the ground's elevation in metres on an x, y grid of the field's frame" },
+      "the ground's elevation in metres on an x, y grid of the field's frame, or a profile of one axis in x" },
 };
 static const gb_example examples_volgrid[] = {
     { "The layer tops must be given",

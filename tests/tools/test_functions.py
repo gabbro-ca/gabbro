@@ -397,8 +397,8 @@ def volumes(build, work):
           np.array_equal(held.array, was, equal_nan=True))
     for what, kw, argv in [
             ('no layer tops', dict(dem=dm, **grid), [f'dem={dm}'] + gargs),
-            ('a grid of one node in x', dict(top=tp, dem=dm, **dict(grid, nx=1)),
-             [f'top={tp}', f'dem={dm}'] + gargs[:3] + ['nx=1', 'ny=9']),
+            ('a grid of no node in x', dict(top=tp, dem=dm, **dict(grid, nx=0)),
+             [f'top={tp}', f'dem={dm}'] + gargs[:3] + ['nx=0', 'ny=9']),
             ('a ground it does not have', dict(top=tp, dem=dm, hang='sky', **grid),
              [f'top={tp}', f'dem={dm}'] + gargs + ['hang=sky']),
             ('layer tops of other axes', dict(top=ts, dem=dm, **grid), [f'top={ts}', f'dem={dm}'] + gargs)]:
