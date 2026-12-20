@@ -8,10 +8,12 @@
 // window,smooth,transp}/main.c, as the gb tools carried them.
 
 use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use num_complex::Complex;
 
+use super::side;
 use super::{Block, GatherOp, RealOp, Run, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
@@ -48,6 +50,8 @@ use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
+use crate::kernels::mutter::{self, Mutter, Weight};
+use crate::kernels::spike;
 
 // ---- envelope -----------------------------------------------------------------
 
@@ -1753,6 +1757,116 @@ impl StepSpec for PutSpec {
         let same_traces = meta.axes.first().map(|a| a.n) == m.axes.first().map(|a| a.n);
         let run = if same_traces { Run::Trace(Box::new(CpRun)) } else { Run::Whole(Box::new(CpRun)) };
         Ok(Started { meta, dtype, run })
+    }
+}
+
+// ---- the gather tools ---------------------------------------------------------
+
+/// The line a gather tool says when axis 2 of its input is the trace
+/// number of a SEG-Y or SU read (label2="Trace" and no unit2), whose o2
+/// and d2 it takes for offsets, as gbcli_warn_trace_axis in
+/// src/cli/gbutil.c says it.
+pub fn trace_axis_note(m: &Meta) -> Option<String> {
+    let a = m.axes.get(1)?;
+    if a.label.as_deref() != Some("Trace") || a.unit.as_deref().is_some_and(|u| !u.is_empty()) {
+        return None;
+    }
+    Some(
+        "axis 2 of the input is a trace number (label2=\"Trace\", no unit2), and its o2 and d2 are taken for \
+         the offsets as they are; put the offsets on it first: gbput o2= d2= label2=Offset unit2="
+            .into(),
+    )
+}
+
+// ---- mutter -------------------------------------------------------------------
+
+/// Where a mute's times come from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MuteBy {
+    /// the line t0 + slope |x - x0|, x the offset of each trace: o2 + j
+    /// d2, or the `x` file's
+    Line { t0: f64, slope: f64, x0: f64, x: Option<PathBuf> },
+    /// a file of one time per trace: every trace's, or one gather's
+    Times(PathBuf),
+}
+
+struct MutterSpec {
+    by: MuteBy,
+    w: Weight,
+    notes: Notes,
+}
+
+/// `gb mutter`: each trace zeroed before its mute time (after it with
+/// `inner`), sharp or tapered; a trace-number axis 2 taken for offsets
+/// is said in `notes`.
+pub fn mutter(by: MuteBy, w: Weight, notes: Notes) -> Step {
+    Box::new(MutterSpec { by, w, notes })
+}
+
+/// The mute times of the `tmute` file for `ntr` traces, `n2` to a
+/// gather: a time for each of them, or for each trace of one gather.
+fn mute_times(path: &Path, ntr: usize, n2: usize) -> Result<Vec<f64>> {
+    let t = side::read_real("tmute", path)?.values;
+    if t.len() != ntr && t.len() != n2 {
+        bail!(
+            "--tmute holds {} times; the input has {ntr} traces, {n2} to a gather, and the file must hold one of \
+             those counts",
+            t.len()
+        );
+    }
+    if let Some(k) = t.iter().position(|v| !v.is_finite()) {
+        bail!("--tmute holds {} at trace {}, not a time", spike::num(t[k]), k + 1);
+    }
+    Ok(t)
+}
+
+impl StepSpec for MutterSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("mutter", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to carry offsets");
+        }
+        let total: usize = m.counts().iter().product();
+        if total == 0 {
+            bail!("the input holds nothing to mute");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let times = match &self.by {
+            MuteBy::Line { t0, slope, x0, x } => {
+                let xs = match x {
+                    Some(p) => side::offsets(p, a2.n)?.0,
+                    None => (0..a2.n).map(|j| a2.o + j as f64 * a2.d).collect(),
+                };
+                mutter::line(*t0, *slope, *x0, &xs)
+            }
+            MuteBy::Times(p) => mute_times(p, total / a1.n, a2.n)?,
+        };
+        if matches!(self.by, MuteBy::Line { x: None, .. })
+            && let Some(note) = trace_axis_note(m)
+        {
+            self.notes.say(note);
+        }
+        let run = Mutter { n1: a1.n, o1: a1.o, d1: a1.d, n2: a2.n, times, w: self.w };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(MutterRun(run))) })
+    }
+}
+
+struct MutterRun(Mutter);
+
+/// The mute over one block, whose first trace is `first` among all of
+/// them.
+struct MutterBlock<'a>(&'a Mutter, usize);
+
+impl RealOp for MutterBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, self.1);
+        Ok(())
+    }
+}
+
+impl TraceRun for MutterRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("mutter", &MutterBlock(&self.0, first))
     }
 }
 

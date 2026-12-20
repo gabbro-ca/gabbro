@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'mutter'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -32,7 +32,11 @@ FLAGS = {
     ('stretch', 'inv'): '--inv', ('deco', 'ensemble'): '--ensemble',
     ('attr', 'json'): '--json', ('in', 'json'): '--json',
     ('envelope', 'hilbert'): '--hilbert',
+    ('mutter', 'inner'): '--inner',
 }
+## the files a ported tool reads by key: C's --x a.rsf is --x=a.rsf in
+## rust, whose long options take their values after an =
+SIDE_FILES = {('mutter', 'x'), ('mutter', 'tmute')}
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included
 REPORTS = {'disfil', 'attr', 'in'}
@@ -77,6 +81,18 @@ def translate(tool, args):
             out.append(f'--{name}={ax}={val}')
         else:
             out.append(f'--{key}={val}')
+    return out
+
+
+def side_joined(tool, argv):
+    '''each side file C names as the word after its key, joined to it'''
+    out, it = [], iter(argv)
+    for a in it:
+        if a.startswith('--') and (tool, a[2:]) in SIDE_FILES:
+            v = next(it, None)
+            out.append(a if v is None else f'{a}={v}')
+        else:
+            out.append(a)
     return out
 
 
@@ -132,8 +148,9 @@ def main():
     name = os.path.basename(sys.argv[0])
     if name.startswith('gb') and name != 'gb':
         argv = [name[2:]] + argv
-    ## the registry's own description of a tool stays the C one's
-    if argv and argv[0] in PORTED and '--describe' not in argv:
+    ## the registry's own description of a tool stays the C one's, and so
+    ## does its help, whose first line the suite holds to the C front end's
+    if argv and argv[0] in PORTED and '--describe' not in argv and '--help' not in argv:
         tool = argv[0]
         ## the rust in describes RSF files alone: a store's report is the
         ## python side's (io.info), which the C in runs, so a call that
@@ -143,7 +160,7 @@ def main():
             os.execv(C, [C] + argv)
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
-        args = translate(tool, files_by_name(argv[1:], tool in REPORTS))
+        args = translate(tool, files_by_name(side_joined(tool, argv[1:]), tool in REPORTS))
         ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
         ## here: a named output splits under it, and a pipe stays packed
         root = os.environ.get('GB_DATAPATH')

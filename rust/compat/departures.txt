@@ -65,6 +65,9 @@ disfil refuses a file beside -i in one line, printing and writing nothing
 attr refuses a second file in one line, printing and writing nothing
 attr refuses a second file that is not there in one line, printing and writing nothing
 attr refuses a file beside -i in one line, printing and writing nothing
+mutter refuses an x= of 6 offsets for 7 traces
+mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather
+mutter refuses a nan in tmute=
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double

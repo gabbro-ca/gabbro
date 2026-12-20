@@ -29,3 +29,5 @@ dip: A slope cap below the start is refused
 wavelet: A peak frequency past Nyquist is refused
 disfil: A second file is refused: a listing is of one file
 attr: A second file is refused: a report is of one file
+mutter: A mute time file beside a mute line is refused
+mutter: A mute with no line is refused
