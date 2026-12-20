@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2a84e7cc` (2026-12-20) docs: the audit records the ruling on the University of Texas at Austin notices, and corrects the reader's misreading of it
 - `12dcbcce` (2026-12-20) docs: the audit records the maintainer's answers of 2026-12-20 on the re-pin
 - `7e888123` (2026-12-20) docs: the audit re-pinned again at b355e42, the tree's head, with the rows of e3dtopo/
 - `76cf7bd0` (2026-12-20) docs: the audit re-pinned at 3678185 with the rows of what moved, the third part of ADR 0070's step 0
