@@ -8,15 +8,16 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-12-20 10:36 MST.**
+**Updated 2026-12-20 11:07 MST.**
 
 **The tree this audit describes is pinned at commit
-`367818564a2980653969b8759aebb554314a5eac`, branch `main`, dated
-2026-10-26.** The pin moved there on 2026-12-20 (step 0 of phase 11,
-ADR 0070). A row written before that date was read at the pin of its
-day and is as of that pin; the section "The re-pin at `3678185`" at
-the end of this document names every path of an earlier row that
-moved, and what moved in it. The pin exists because the maintainer is
+`b355e4251475cbd7b4e3c1da8ce10082e70059f1`, branch `main`, dated
+2026-12-03.** The pin moved there on 2026-12-20 in two steps (step 0
+of phase 11, ADR 0070). A row written before that date was read at
+the pin of its day and is as of that pin; the two sections at the end
+of this document, "The re-pin at `3678185`" and "The re-pin at
+`b355e42`", name every path of an earlier row that moved, and what
+moved in it. The pin exists because the maintainer is
 considering a cleanup pass over the tree, and a cleanup would
 otherwise silently invalidate the rows. With the SHA pinned the
 cleanup can happen whenever he likes and the audit stays
@@ -49,7 +50,13 @@ from 1292 files to 1140, most of the difference being generated data
 that stopped being tracked. On the day of the move the checkout of
 `~/CWP_CTEAM` was already 13 commits past the new pin, at `b355e42`
 (2026-12-03); what those commits added is named at the end of that
-section and is not scanned.
+section.
+
+The pin moved again the same day, to
+`b355e4251475cbd7b4e3c1da8ce10082e70059f1`, on the maintainer's word:
+13 commits and 41 paths (23 added, 18 changed), among them a whole
+new directory, `e3dtopo/`. The last section of this document has its
+rows. `b355e42` was the head of `main` at the remote on 2026-12-20.
 
 Two rules govern the order of work, both from `passive-suite.md`
 sect. 1:
@@ -91,9 +98,10 @@ work on Wendian was audited 2026-09-16 and Ahmed Ahmed's
 `m8r_specfem2d/` bridge on 2026-09-24 (each its own section
 below).
 
-**Added 2026-12-20 10:36 MST:** the re-pin at `3678185` has its own section
-at the end of this document, with what it flags and what waits on the
-maintainer. It changes none of the items below.
+**Added 2026-12-20 10:36 MST, changed 2026-12-20 11:07 MST:** the re-pins at
+`3678185` and at `b355e42` have the last two sections of this
+document, with what they flag and what waits on the maintainer. They
+change none of the items below.
 
 **Every one of the seven work streams now has a route.** Settled:
 `cullenyoung/` (phase 11), `hvsr/`, the xcorr line, the QC and
@@ -2630,11 +2638,16 @@ Also gone, and named by no row: `adesh/lib/libzlog.a`,
    the paper to cite. The headers name no paper of his.
 2. **`mamec/`**: the MPL-2.0 package inside `hsethi/mfd` stays
    vendored and unread unless he says otherwise.
-3. **modesep**: whether its source is to be committed, which would
-   give it rows at the next pin.
-4. **The next pin.** See below.
+3. ~~**modesep**: whether its source is to be committed, which would
+   give it rows at the next pin.~~ **ANSWERED 2026-12-20: no**; see
+   the next section.
+4. ~~**The next pin.** See below.~~ **DONE 2026-12-20**; see the next
+   section.
 
 ### Past the pin, not scanned
+
+*Scanned later the same day (2026-12-20 11:07 MST): the next section has the
+rows. What follows is as it was written.*
 
 At `b355e42` (2026-12-03) the tree is 13 commits past `3678185`. By
 name alone: a new directory `e3dtopo/` of 14 files (Jeffrey Shragge,
@@ -2644,3 +2657,97 @@ paths of `m8r_specfem2d/` added or changed; and single changes in
 `claude`, `cwp_gpu`, `kalmuteri`, `utils`, `docs` and the root. The
 rule at the head of this document asks for a re-pin; ADR 0070 names
 `3678185`, so this one stops there.
+
+## The re-pin at `b355e42`, scanned 2026-12-20
+
+Added 2026-12-20 11:07 MST. The maintainer's word of 2026-12-20: re-pin again
+at the tree's head. `b355e42` (2026-12-03) was the head of `main` at
+the remote that day. Same reader session, same method as the section
+above: headers and filenames only, each read with
+`git show b355e42:<path>`; no file body was read.
+
+Between `3678185` and `b355e42`: 13 commits and 41 paths, 23 added,
+18 changed, none deleted. The tree goes from 1140 files to 1163. By
+directory, added / changed: `e3dtopo` 14/0; `m8r_specfem2d` 2/7;
+`yidan` 7/1; `docs` 0/3; the root 0/3; `claude`, `cwp_gpu`,
+`kalmuteri` and `utils` 0/1 each.
+
+### `e3dtopo/`, 14 files, new
+
+By its file names and the first lines of its headers: anisotropic
+elastic propagators in 2-D and 3-D on a fully staggered grid, with
+summation-by-parts operators, a free surface and optional topography,
+on the GPU, and a driver that runs a whole shot survey across the
+cards of a node. **The first 3-D modelling family the audit has
+rows for whose headers say what it is.** Those headers hold the
+method in detail. None of it is repeated here: it belongs in a
+specification, reviewed before a writer sees it (ADR 0069).
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `e3dtopo/Mtensor3d_sbp84_fsg_sbpsat.cu` | 621 | a long description; no copyright line and no licence text | none declared | none named in the file; committed by Jeffrey Shragge (`46c48ff`, 2026-12-03) | **flagged and held** (rule 2: a program over `rsf.h` with no licence text), body unread | none until a route is ruled | none on record for this directory |
+| `e3dtopo/Mtensor2d_sbp84_fsg_sbpsat_fast.cu`, `Mtensor2d_sbp84_survey_gpu.cu`, `Mtensor2d_sbp84_survey_gpu_fast.cu` | 1588 | as above | none declared | as above | **flagged and held** (rule 2), bodies unread | as above | as above |
+| `e3dtopo/tensor3d_sbp84_fsg_sbpsat_kernels.cu`, `tensor3d_sbp84_fsg_sbpsat.cuh`, `tensor2d_sbp84_fsg_sbpsat_fast_kernels.cu`, `tensor2d_sbp84_fsg_sbpsat_fast.cuh` | 8123 | no licence text; "Author: J. Shragge + Claude" in three of the four | none declared; the 2-D kernels call themselves a fork of another file of their home repository | the headers name J. Shragge; unattested | **flagged and held** with the programs | as above | as above |
+| `e3dtopo/material3d.h`, `sbp84_coeffs.h`, `sbp84_recgeom.h`, `e3d_build_sha.h` | 486 | no licence text; two are marked generated | none declared; the coefficient tables name a published operator pair (Mattsson and O'Reilly, 2018) as their source | none named | **flagged and held** with the programs | as above | as above |
+| `e3dtopo/README.md`, `e3dtopo/SConstruct` | n/a | the README: an exported release of a repository of its own, E3DTOPO, at its commit `0cd6188` (v3d-1.0); the build file is the tree's template | n/a | n/a | reference only; do not cross | n/a | n/a |
+
+### The additions to `yidan/`, 7 files
+
+Dispersion and gather programs for ocean-bottom-node and
+virtual-source data, 2393 lines, committed by yidanding28
+(`b355e42`). Not wave modelling. `yidan/` now holds 39 files.
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `yidan/Mdispersion_bp_azim.c`, `Mdispersion_bp_irr.c` | 750 | a GPL block with no copyright line | **declared**: "adapted from Matlab code" of a 2018 paper | none named | **flagged and held**: a third party's code is the parent, under a licence no header states | n/a | n/a |
+| `yidan/Mvsgdispcube.c`, `Mvsgdispselect.c`, `Mvsgrtheta.c` | 859 | none | the first names `Mdispersion_bp_irr.c` as where its kernel comes from | none named | **flagged and held** (rule 2) | n/a | n/a |
+| `yidan/Mvsgsubset.c` | 436 | a GPL block with no copyright line | none declared; it says it is matched to the programs it replaces, which states a behaviour | none named | neither rule flags it; held with the family it belongs to | n/a | n/a |
+| `yidan/Mobnfixmuten2.c` | 348 | "Copyright (c) Colorado School of Mines, 2026", no licence text | none declared | none named | neither rule flags it; no verdict sought | n/a | n/a |
+
+**Nothing here is wanted by phase 11.** Dispersion is ledger item 10.
+
+### `m8r_specfem2d/` and the rest
+
+- `m8r_specfem2d/LICENSE` (the Apache-2.0 text) and `NOTICE`
+  ("m8r_specfem2d, Copyright 2026 Ahmed Ahmed") are new. The rows of
+  the `m8r_specfem2d/` section read "none" in the header column; the
+  package now states its licence itself. Their verdicts stand.
+- Four of its files with rows changed, old lines to new:
+  `m8r/Mspecfem2d.py` 218 to 221, `m8r/rsf_model.py` 115 to 128,
+  `m8r/sem_deck.py` 645 to 783, `selftest.py` 703 to 891. Also
+  changed: its `README.md`, `MANIFEST.md5` and `SConstruct`.
+- None of the rest crosses: `.gitignore`, `CONTRIBUTING.md`,
+  `SConstruct.template`, three files of `docs/`,
+  `utils/Mfkpolydipfilter.md`, and the `SConstruct` of `claude`,
+  `cwp_gpu`, `kalmuteri` and `yidan`.
+
+### Findings
+
+1. **`e3dtopo/` is the group's 3-D engine and its topography line in
+   one family**, and it is new since the last pin. No file of it
+   declares a Madagascar derivation, and no file of it carries a
+   licence. Its home is a repository of its own; the tree holds an
+   exported release.
+2. The counts of the section above do not move: 45 files with the
+   phrase "module from the Madagascar", and the same 19 files with
+   the University of Texas at Austin notice.
+
+### The maintainer's word, 2026-12-20
+
+- **The modesep source is not to be committed**: "I think no", since
+  it is from the f-k polydip work that Madeleine Pels is writing.
+  The three links therefore get no rows of their own; what they
+  point at goes with the polydip rows (Pels and others 2027, issue
+  #104).
+- **The re-pin at the tree's head**: yes, and it is this section.
+
+### Waiting on the maintainer
+
+1. **`e3dtopo/`**: whether the 3-D engine or the topography engine of
+   `gabbro-wave` is to behave as this family does. If so it is the
+   family a reader's specification is written of (ADR 0069): the
+   papers its headers cite give the operators, not the group's
+   conventions. Its author's consent is not on record.
+2. **`hsethi/mfd`**: as in the section above.
+3. **The 19 files with the University of Texas at Austin notice**:
+   what each is. Until he says, they stay shut to every role.

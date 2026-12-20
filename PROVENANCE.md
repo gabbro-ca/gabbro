@@ -19,6 +19,7 @@ Updated 2026-12-14 15:37 MST
 Updated 2026-12-16 23:41 MST
 Updated 2026-12-17 12:11 MST
 Updated 2026-12-20 10:38 MST
+Updated 2026-12-20 11:07 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1939,3 +1940,43 @@ have their line here too.
 - copied?:   no code and no body text. The audit's rows quote licence,
              author and derivation lines of the headers, as its
              earlier rows do.
+
+### docs/design/cwp-cteam-audit.md (the section "The re-pin at `b355e42`"), docs/design/wave-suite.md sect. 2.3
+- source:    the maintainer's `CWP_CTEAM` tree at commit
+             `b355e4251475cbd7b4e3c1da8ce10082e70059f1` (2026-12-03),
+             the head of its `main` on 2026-12-20, read with
+             `git show b355e42:<path>`. Compared with the pin before
+             it by `git diff --name-status 3678185 b355e42` (41
+             paths).
+- consulted: 2026-12-20
+- by:        aaronjgirard, through the same reader session as the
+             entry above (session `ffcdc6b8`), on the maintainer's
+             word of that day to re-pin at the tree's head.
+- what:      headers and filenames only, for the rows of the audit,
+             as in the entry above. The headers of `e3dtopo/` state
+             its method at length; none of it is carried into the
+             audit or the map, and no specification was written.
+- files:     (1) the leading comment block (at most 24 lines) and the
+             keyword lines of the first 150 lines of all 14 files of
+             `e3dtopo/`.
+             (2) the first comment lines and the keyword lines of the
+             first 150 lines of the seven files added to `yidan/`
+             (`Mdispersion_bp_azim.c`, `Mdispersion_bp_irr.c`,
+             `Mobnfixmuten2.c`, `Mvsgdispcube.c`, `Mvsgdispselect.c`,
+             `Mvsgrtheta.c`, `Mvsgsubset.c`).
+             (3) the first 3 lines of `m8r_specfem2d/LICENSE` and the
+             first line of its `NOTICE`.
+             (4) not printed: the keyword lines of the 18 changed
+             files, compared between the pins by a hash.
+             (5) file names only: `git grep -l` at `b355e42` for the
+             phrases of the entry above; `git ls-remote` for the
+             remote's head.
+- past a header: the one line of the RSF library's start-up call in
+             four of the programs added to `yidan/`. In `e3dtopo/`,
+             besides include lines:
+             `Mtensor2d_sbp84_fsg_sbpsat_fast.cu` line 26 (one
+             comment line on its build),
+             `tensor2d_sbp84_fsg_sbpsat_fast_kernels.cu` line 59 (its
+             author line) and `tensor3d_sbp84_fsg_sbpsat_kernels.cu`
+             line 31 (part of the text of one refusal).
+- copied?:   no code and no body text.
