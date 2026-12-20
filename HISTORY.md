@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `875bf8cf` (2026-12-20) Merge adr-active: adr: 0080, the family gains gabbro-active for active-source processing, and reserve_pypi_names lists it (#574)
 - `c0c3e08f` (2026-12-20) Merge main into adr-active: main at cbbb4dd7 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #563, #564, #565, #566, #567, #568, #569, #571, #573, #575, #576, #577, #578); HISTORY keeps both sides, the branch's entries first
 - `84a62510` (2026-12-19) adr: 0080, the family gains gabbro-active for active-source processing, and reserve_pypi_names lists it (the maintainer's rulings of 2026-12-18 and 19)
 - `4818e53b` (2026-12-20) Merge adr-fwi: adr: 0079, gabbro takes on full-waveform inversion, in gabbro-inversion, on gabbro-wave's own engine (#573)
