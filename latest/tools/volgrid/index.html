@@ -1861,6 +1861,10 @@ under the grid is refused). Each finite layer is carried onto the
 grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with
 smoothing rbf= (of the natural log when log=y), a gaussian of sig=
 metres (edges held), and left empty beyond maskr= of the nearest cell.
+Cells on one line, as a 2D profile's are, take the same spline along
+the line, and each node reads it at its foot on the line; ny=1 then
+gives the (x, elevation) section, and dem= may be a profile of one
+axis in x, the same ground at every y.
 The grid's columns hang from the ground: the DEM after a gaussian of
 demsig= metres, plus with hang=cells the cells' surface less the DEM
 there, carried by the spline at rawrbf= (so the columns hang where the
@@ -1898,7 +1902,7 @@ numpy only.</p>
 <td><code>dem=dem.rsf</code></td>
 <td>one</td>
 <td>float</td>
-<td>the ground's elevation in metres on an x, y grid of the field's frame</td>
+<td>the ground's elevation in metres on an x, y grid of the field's frame, or a profile of one axis in x</td>
 </tr>
 </tbody>
 </table>
@@ -1923,7 +1927,7 @@ numpy only.</p>
 <td><code>dem=</code></td>
 <td>string, file in</td>
 <td><code>-</code></td>
-<td>the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given</td>
+<td>the ground's elevation in metres on an x, y grid of the field's frame, or a profile of one axis in x (the same at every y), with a finite sample under the grid; must be given</td>
 </tr>
 <tr>
 <td><code>x0=</code></td>
@@ -1953,7 +1957,7 @@ numpy only.</p>
 <td><code>ny=</code></td>
 <td>int</td>
 <td><code>-</code></td>
-<td>the grid's nodes in y; must be given</td>
+<td>the grid's nodes in y, 1 for a section along x; must be given</td>
 </tr>
 <tr>
 <td><code>ztop=</code></td>
@@ -2057,7 +2061,7 @@ gbvolgrid<span class="w"> </span><span class="nv">dem</span><span class="o">=</s
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>385ca84dafa9</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>832239c5d697</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
