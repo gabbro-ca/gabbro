@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8cf22d1f` (2026-12-20) Merge main into step0-wave-suite: main at fd01ca33 (#582); the branch adds two documents and changes no file of main
+- `2fc19986` (2026-12-20) docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0
 - `e351b845` (2026-12-20) Merge remove-delaytime: delaytime: moved to gabbro-active, with its tests and docs (part of #520) (#582)
 - `6fcd9c1c` (2026-12-20) tests: the seam check reads velbody's module, as delaytime has left the core
 - `9a9d00d1` (2026-12-20) Merge main into remove-delaytime: main at 6c155ce1 (#581); HISTORY keeps both sides, the branch's entries first
