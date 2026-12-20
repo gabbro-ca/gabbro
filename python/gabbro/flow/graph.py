@@ -359,6 +359,7 @@ PYTHON_SEAM = {
     'delaytime':   'passive.delaytime',
     'ddreloc':     'passive.ddreloc',
     'elevslice':   'passive.elevslice',
+    'geometry':    'geometry',
     'graph':       'plot.cli',
     'grey':        'plot.cli',
     'hypoloc':     'passive.hypoloc',

@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco delaytime detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fbpick fft1 fft3 filter firstmotion ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut datavec dd ddreloc deburst deco delaytime detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fbpick fft1 fft3 filter firstmotion ftan gain geometry graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel pickphase psd put pwd pwsmooth quantile rayleigh raytomo recovery refrhead resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stalta stretch taper threshold transp ttfield velan velbody volgrid vsgate wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -54,6 +54,7 @@ _gb_params() {
     firstmotion) echo "picks= events= up= before= after= snr= nmin= frac= polout=" ;;
     ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= noise= nwl= phi0= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
     gain) echo "tpow= epow= gpow=" ;;
+    geometry) echo "src= cols= epsg= to= fit= dist= srcout= distout= hdr= skey= rkey= hdrout= scalco= scalel=" ;;
     graph) echo "out= title= width= height= dpi= points= stations= color= event= cmap=" ;;
     grey) echo "out= clip= cmap= title= width= height= dpi= picks= events= picks2= events2=" ;;
     headermath) echo "expr=" ;;
@@ -137,6 +138,8 @@ _gb_choices() {
     fft1:norm) echo "norm=backward norm=ortho norm=forward" ;;
     fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
     ftan:noise) echo "noise=both noise=after" ;;
+    geometry:fit) echo "fit=line fit=ends" ;;
+    geometry:dist) echo "dist=2d dist=3d" ;;
     jointvs:hang) echo "hang=abs hang=fixed" ;;
     jointvs:startrule) echo "startrule=file startrule=powerlaw" ;;
     jointvs:ladder) echo "ladder=alt ladder=grid" ;;
@@ -235,6 +238,7 @@ complete -o nospace -o filenames -F _gb_complete gbfilter
 complete -o nospace -o filenames -F _gb_complete gbfirstmotion
 complete -o nospace -o filenames -F _gb_complete gbftan
 complete -o nospace -o filenames -F _gb_complete gbgain
+complete -o nospace -o filenames -F _gb_complete gbgeometry
 complete -o nospace -o filenames -F _gb_complete gbgraph
 complete -o nospace -o filenames -F _gb_complete gbgrey
 complete -o nospace -o filenames -F _gb_complete gbheadermath

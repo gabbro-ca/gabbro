@@ -15823,6 +15823,115 @@ def ft_run(build, work, tag, vp, rp, *args, threads=None):
     return p, got
 
 
+## ---- geometry: coordinates from a table, a fitted line, distances, headers --
+
+def test_geometry(build, work):
+    rng = np.random.default_rng(20261218)
+    ## G1: 20 stations every 10 m on a line at 30 degrees from (1000, 2000), 0.5 m off it at random; the least-squares
+    ## line holds s and n to the planted ones within what the scatter can move the line, and fit=ends measures from the
+    ## first station toward the last exactly
+    th  = np.deg2rad(30.0)
+    u   = np.array([np.cos(th), np.sin(th)])
+    v   = np.array([-u[1], u[0]])
+    s0  = 10.0 * np.arange(20)
+    n0  = rng.uniform(-0.5, 0.5, 20)
+    xy  = np.array([1000.0, 2000.0]) + s0[:, None] * u + n0[:, None] * v
+    z   = 300.0 + 0.05 * s0
+    st  = work / 'gm_st.csv'
+    st.write_text('Name,Easting,Northing,Elev\n' + ''.join(f'{k + 1},{float(x)!r},{float(y)!r},{float(zz)!r}\n'
+                                                       for k, ((x, y), zz) in enumerate(zip(xy, z))))
+    pr  = run(build, 'geometry', st, out=work / 'gm_st.rsf')
+    got = read_output(work / 'gm_st.rsf').astype('=f8') if pr.returncode == 0 else None
+    check('geometry G1 the least-squares line: s and n within 0.05 m of the planted ones, x, y, z and id as given',
+          got is not None and got.shape == (20, 6) and np.allclose(got[:, 3] - got[0, 3], s0, atol=0.05)
+          and np.allclose(got[:, 4] - np.mean(got[:, 4]), n0 - np.mean(n0), atol=0.05)
+          and np.allclose(got[:, :2], xy, rtol=0, atol=1e-9) and np.allclose(got[:, 2], z) and np.all(got[:, 5] == 1 + np.arange(20))
+          and got[0, 3] == 0.0, pr.stderr)
+    pr  = run(build, 'geometry', 'fit=ends', st, out=work / 'gm_ends.rsf')
+    got = read_output(work / 'gm_ends.rsf').astype('=f8') if pr.returncode == 0 else None
+    ue  = (xy[-1] - xy[0]) / np.hypot(*(xy[-1] - xy[0]))
+    check('geometry G1 fit=ends: s is the distance along the first-to-last line, n across it, both stations on it',
+          got is not None and np.allclose(got[:, 3], (xy - xy[0]) @ ue, atol=1e-9)
+          and np.allclose(got[:, 4], (xy - xy[0]) @ np.array([-ue[1], ue[0]]), atol=1e-9)
+          and abs(got[0, 4]) < 1e-9 and abs(got[-1, 4]) < 1e-9, pr.stderr)
+    ## G2: two sources; the horizontal and the 3D distances to every station, and the sources' s and n in the stations' frame
+    sr = work / 'gm_sr.csv'
+    sxy = np.array([[995.0, 1990.0, 299.0], [1100.0, 2070.0, 306.0]])
+    sr.write_text('Name,Easting,Northing,Elev\n' + ''.join(f'{k + 7},{float(a)!r},{float(b)!r},{float(c)!r}\n' for k, (a, b, c) in enumerate(sxy)))
+    for dist in ('2d', '3d'):
+        pr = run(build, 'geometry', 'cols=Name,Easting,Northing,Elev', f'src={sr}', f'dist={dist}', f'distout={work / "gm_d.rsf"}',
+                 f'srcout={work / "gm_s.rsf"}', 'fit=ends', st, out=work / 'gm_st2.rsf')
+        d  = read_output(work / 'gm_d.rsf').astype('=f8') if pr.returncode == 0 else None
+        want = np.hypot(xy[None, :, 0] - sxy[:, None, 0], xy[None, :, 1] - sxy[:, None, 1])
+        if dist == '3d':
+            want = np.sqrt(want ** 2 + (z[None, :] - sxy[:, None, 2]) ** 2)
+        check(f'geometry G2 dist={dist}: every source-station distance, n1 = stations, n2 = sources',
+              d is not None and d.shape == (2, 20) and np.allclose(d, want, rtol=1e-12), pr.stderr)
+    sg = read_output(work / 'gm_s.rsf').astype('=f8') if pr.returncode == 0 else None
+    check('geometry G2 srcout=: the sources\' s and n in the stations\' frame, their names as id',
+          sg is not None and np.allclose(sg[:, 3], (sxy[:, :2] - xy[0]) @ ue, atol=1e-9)
+          and np.allclose(sg[:, 4], (sxy[:, :2] - xy[0]) @ np.array([-ue[1], ue[0]]), atol=1e-9)
+          and list(sg[:, 5]) == [7.0, 8.0], pr.stderr)
+    ## G3: the header table of a read of 40 traces (two shots, 20 stations), filled by name: coordinates in centimetres
+    ## under scalco=-100, elevations under scalel=-10, offset the distance signed by the side along the line
+    sgy = work / 'gm.sgy'
+    run(build, 'spike', 'n1=10', 'n2=40', out=work / 'gm_tr.rsf')
+    run(build, 'convert', 'from=rsf', 'to=segy', work / 'gm_tr.rsf', sgy)
+    pr = run(build, 'convert', 'from=segy', 'to=rsf', f'hdr={work / "gm_h.rsf"}', sgy, work / 'gm_tr2.rsf')
+    hp = rsf.RsfFile(work / 'gm_h.rsf')
+    h  = np.array(hp.array).reshape(40, 92).astype('=i8')
+    row = {hp.header[f'key{k + 1}'].strip('"'): k for k in range(92)}
+    h[:, row['ep']]    = np.repeat([7, 8], 20)
+    h[:, row['tracf']] = np.tile(np.arange(1, 21), 2)
+    with rsf.create(work / 'gm_h2.rsf', axes=hp.axes, data_format='native_int',
+                    keys={f'key{k + 1}': hp.header[f'key{k + 1}'] for k in range(92)}) as w:
+        w.array[:] = h.astype('=i4').reshape(w.array.shape)
+    pr = run(build, 'geometry', f'src={sr}', 'fit=ends', f'hdr={work / "gm_h2.rsf"}', 'skey=ep', 'rkey=tracf', 'scalel=-10',
+             f'hdrout={work / "gm_h3.rsf"}', st, out=work / 'gm_st3.rsf')
+    g = np.array(rsf.RsfFile(work / 'gm_h3.rsf').array).reshape(40, 92).astype('=i8') if pr.returncode == 0 else None
+    if g is None:
+        check('geometry G3 fills the header table', False, pr.stderr)
+    else:
+        si, ri = np.repeat([0, 1], 20), np.tile(np.arange(20), 2)
+        hd     = np.hypot(xy[ri, 0] - sxy[si, 0], xy[ri, 1] - sxy[si, 1])
+        side   = np.sign((xy[ri] - sxy[si, :2]) @ ue)
+        check('geometry G3 sx, sy, gx, gy in centimetres, selev and gelev in decimetres, the scalars and counit 1',
+              np.array_equal(g[:, row['sx']], np.rint(100 * sxy[si, 0])) and np.array_equal(g[:, row['sy']], np.rint(100 * sxy[si, 1]))
+              and np.array_equal(g[:, row['gx']], np.rint(100 * xy[ri, 0])) and np.array_equal(g[:, row['gy']], np.rint(100 * xy[ri, 1]))
+              and np.array_equal(g[:, row['selev']], np.rint(10 * sxy[si, 2])) and np.array_equal(g[:, row['gelev']], np.rint(10 * z[ri]))
+              and np.all(g[:, row['scalco']] == -100) and np.all(g[:, row['scalel']] == -10) and np.all(g[:, row['counit']] == 1))
+        check('geometry G3 offset the distance in metres, negative where the station is behind the source along the line',
+              np.array_equal(g[:, row['offset']], np.rint(np.where(side >= 0, 1, -1) * hd)) and np.any(side < 0) and np.any(side > 0))
+        keep = [k for k in range(92) if k not in [row[n] for n in ('sx', 'sy', 'gx', 'gy', 'selev', 'gelev', 'offset', 'scalco',
+                                                                     'scalel', 'counit')]]
+        check('geometry G3 every other row kept as it was', np.array_equal(g[:, keep], h[:, keep]))
+        h[5, row['tracf']] = 99
+        with rsf.create(work / 'gm_h4.rsf', axes=hp.axes, data_format='native_int',
+                        keys={f'key{k + 1}': hp.header[f'key{k + 1}'] for k in range(92)}) as w:
+            w.array[:] = h.astype('=i4').reshape(w.array.shape)
+        pr = run(build, 'geometry', f'src={sr}', f'hdr={work / "gm_h4.rsf"}', 'skey=ep', 'rkey=tracf', f'hdrout={work / "gm_h5.rsf"}',
+                 st, out=work / 'gm_st4.rsf')
+        check('geometry G3 a trace naming a station the table does not hold is refused, with the count and the first',
+              pr.returncode == 1 and '1 of 40 traces name a station (tracf) or a source (ep) the tables do not hold, '
+              'the first trace 6 with tracf=99 and ep=7' in pr.stderr and not (work / 'gm_h5.rsf').exists(), pr.stderr)
+    ## G4: through pyproj, where it imports: a point on the central meridian of UTM zone 13 at 40 degrees north lies at
+    ## easting 500000 m and northing 4427757.22 m (k0 = 0.9996 times the WGS 84 meridian arc of 4429529.03 m)
+    try:
+        import pyproj                                                    # noqa: F401
+    except ImportError:
+        skip('geometry G4 a projection through pyproj', 'pyproj not importable (the optional extra gabbro[geo])')
+    else:
+        ll = work / 'gm_ll.csv'
+        ll.write_text('name,lon,lat,z\n1,-105.0,40.0,1600\n2,-104.99,40.0,1601\n')
+        pr = run(build, 'geometry', 'epsg=4326', 'to=32613', ll, out=work / 'gm_ll.rsf')
+        got = read_output(work / 'gm_ll.rsf').astype('=f8') if pr.returncode == 0 else None
+        check('geometry G4 longitude -105, latitude 40 projects to UTM 13N easting 500000 m and northing 4427757.22 m',
+              got is not None and abs(got[0, 0] - 500000.0) < 0.01 and abs(got[0, 1] - 4427757.22) < 0.05, pr.stderr)
+        pr = run(build, 'geometry', 'epsg=4326', ll, out=work / 'gm_ll2.rsf')
+        check('geometry G4 a geographic system to measure in is refused, naming the manual section',
+              pr.returncode == 1 and 'is geographic, in degrees' in pr.stderr
+              and 'Coordinates in another reference system' in pr.stderr, pr.stderr)
+
 def test_ftan(build, work):
     o1, dt, n1 = -16.0, 0.01, 3201
     win = ['vmin=300', 'vmax=3000']
@@ -22005,6 +22114,7 @@ def main():
         test_srcloc_table_checks(build, work)
         test_srcloc_vels_key(build, work)
         test_srcloc_stdin_relative(build, work)
+        test_geometry(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

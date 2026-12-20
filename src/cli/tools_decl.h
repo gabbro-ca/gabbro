@@ -50,6 +50,7 @@ int gb_tool_filter     (int argc, char **argv);
 int gb_tool_firstmotion(int argc, char **argv);
 int gb_tool_ftan       (int argc, char **argv);
 int gb_tool_gain       (int argc, char **argv);
+int gb_tool_geometry   (int argc, char **argv);
 int gb_tool_graph      (int argc, char **argv);
 int gb_tool_grey       (int argc, char **argv);
 int gb_tool_headermath (int argc, char **argv);

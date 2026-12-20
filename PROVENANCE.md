@@ -634,6 +634,7 @@ have their line here too.
 - `tools/gain/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/graph/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/geometry/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/headermath/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/histogram/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/hypoloc/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py and the MTUQ script reloc_multistart.py, a maintainer's program; Gauss-Newton location after Geiger (1912), Bulletin of Saint Louis University 8:60-71; the biweight after Beaton and Tukey (1974), Technometrics 16(2):147-185, doi:10.1080/00401706.1974.10489171.`; its tool.toml cites Geiger (1912); Beaton and Tukey (1974).
