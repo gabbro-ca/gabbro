@@ -1392,6 +1392,9 @@ pub fn agc(rect: Vec<Option<NonZeroUsize>>, level: f64) -> Step {
 /// input lacks or wider than its axis, no box wider than one sample, and
 /// an empty input.
 pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dtype) -> Result<Agc> {
+    if !level.is_finite() {
+        bail!("--level={} must be finite", dix::num(level));
+    }
     real_only("agc", dtype)?;
     let counts = m.counts();
     let nd = counts.len();
@@ -1504,8 +1507,8 @@ pub fn deco(nf: Option<i64>, gap: i64, eps: f64, ensemble: bool) -> Result<Step>
     if gap < 1 {
         bail!("--gap={gap} must be at least 1");
     }
-    if eps < 0.0 {
-        bail!("--eps={} must not be negative", dix::num(eps));
+    if !(eps >= 0.0 && eps.is_finite()) {
+        bail!("--eps={} must be finite and not negative", dix::num(eps));
     }
     let deco = Deco { nf: nf as usize, gap: gap as usize, eps };
     Ok(Box::new(DecoSpec { deco, ensemble }))
