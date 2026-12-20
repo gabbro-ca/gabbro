@@ -57,6 +57,7 @@ use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
 use crate::kernels::plane::Slope;
 use crate::kernels::pwd::Pwd;
+use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::spike;
 
@@ -2526,6 +2527,70 @@ impl WholeRun for PwdRun {
                 Block::F64(o)
             }
             _ => bail!("pwd was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- pwsmooth -----------------------------------------------------------------
+
+struct PwsmoothSpec {
+    args: SlopeArgs,
+    rect: usize,
+    notes: Notes,
+}
+
+/// `gb pwsmooth`: each sample the triangle-weighted average of its
+/// neighbours along the local plane, `rect` reaching rect-1 traces to
+/// each side, each neighbour moved to the output trace one trace a step
+/// by the explicit form of pwd's shift. Input samples that are not finite
+/// are said in `notes` once the input is read. The whole input is held,
+/// as the C tool holds it.
+pub fn pwsmooth(args: SlopeArgs, rect: i64, notes: Notes) -> Result<Step> {
+    args.check()?;
+    if rect < 2 {
+        bail!("--rect={rect} reaches no neighbour and changes nothing");
+    }
+    Ok(Box::new(PwsmoothSpec { args, rect: rect as usize, notes }))
+}
+
+impl StepSpec for PwsmoothSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("pwsmooth", dtype)?;
+        let (n1, n2, slope, dbl) = self.args.slope(m, ["smooth across", "smooth", "smooth"])?;
+        let out = plane_out(dtype, dbl);
+        let run = PwsmoothRun { kern: Pwsmooth { n1, n2, rect: self.rect, slope }, out, notes: self.notes.clone() };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct PwsmoothRun {
+    kern: Pwsmooth,
+    out: Dtype,
+    notes: Notes,
+}
+
+impl PwsmoothRun {
+    /// `x` smoothed into a new block of type `U`, its samples that are not
+    /// finite said first.
+    fn smooth<T: Real, U: Real>(&self, x: &[T]) -> Vec<U> {
+        let note = pwsmooth::nonfinite_note(x, self.kern.n1);
+        let bad = note.is_some();
+        if let Some(line) = note {
+            self.notes.say(line);
+        }
+        let mut o = vec![U::zero(); x.len()];
+        self.kern.apply(x, &mut o, bad);
+        o
+    }
+}
+
+impl WholeRun for PwsmoothRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match (b, self.out) {
+            (Block::F32(v), Dtype::F32) => Block::F32(self.smooth(&v)),
+            (Block::F32(v), _) => Block::F64(self.smooth(&v)),
+            (Block::F64(v), _) => Block::F64(self.smooth(&v)),
+            _ => bail!("pwsmooth was handed samples of the wrong type"),
         })
     }
 }

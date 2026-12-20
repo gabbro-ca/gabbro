@@ -4,15 +4,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/pwd/plane.h (pw_coef, pw_tap, pw_norm,
-// pw_resid).
+// pw_resid, pw_move) and of the planned move of tools/pwsmooth/main.c
+// (pw_plan, pw_apply).
 
 //! A slope s, in time samples per trace, splits into the whole sample n
 //! nearest it and a fraction f = s - n, |f| <= 1/2. Z^n is a whole-sample
 //! shift and Z^f the ratio B_f(Z) / B_f(1/Z), with the three weights
 //! B_f(Z) = b_-1 / Z + b_0 + b_1 Z. A sample off either end of a trace is
-//! read on the quadratic through the three samples at that end. All
-//! arithmetic is double, whatever the samples' type, in the C header's
-//! order.
+//! read on the quadratic through the three samples at that end. pwd
+//! destroys with the implicit form of the shift, both traces filtered;
+//! pwsmooth moves a trace with the explicit form, a tridiagonal solve.
+//! All arithmetic is double, whatever the samples' type, in the C
+//! header's order.
 
 use crate::Real;
 
@@ -80,6 +83,108 @@ pub fn resid<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s
     rho / norm(f)
 }
 
+/// The first and last rows of a move, which would reach past the trace:
+/// x at c - f, the three-point Lagrange weights at u = -f on the samples
+/// `xm`, `x0` and `xp` at c-1, c and c+1.
+fn lagrange(f: f64, xm: f64, x0: f64, xp: f64) -> f64 {
+    0.5 * f * (f + 1.0) * xm + (1.0 - f) * (1.0 + f) * x0 + 0.5 * f * (f - 1.0) * xp
+}
+
+/// The trace `x` of n1 (at least 3) moved along the slopes `sig`, one a
+/// sample, into `y`: y(i) reads x at i - sig(i), by the explicit form of
+/// the shift, the tridiagonal system sum over k of b_k(f_i) y(i+k) = sum
+/// over k of b_k(f_i) x(i-n_i-k), n_i the whole sample nearest sig(i) and
+/// f_i the rest, its first and last rows the three-point Lagrange read,
+/// solved by the Thomas algorithm. `wk` is work of 4 n1.
+pub fn move_trace(x: &[f64], sig: &[f64], y: &mut [f64], wk: &mut [f64]) {
+    let n1 = x.len();
+    let (lo, rest) = wk[..4 * n1].split_at_mut(n1);
+    let (di, rest) = rest.split_at_mut(n1);
+    let (up, rh) = rest.split_at_mut(n1);
+    for i in 0..n1 {
+        let nf = (sig[i] + 0.5).floor();
+        let f = sig[i] - nf;
+        let c = i as i64 - nf as i64;
+        let (xm, x0, xp) = (tap(x, 0, n1, c - 1), tap(x, 0, n1, c), tap(x, 0, n1, c + 1));
+        if i == 0 || i == n1 - 1 {
+            (lo[i], di[i], up[i]) = (0.0, 1.0, 0.0);
+            rh[i] = lagrange(f, xm, x0, xp);
+            continue;
+        }
+        let b = coef(f);
+        (lo[i], di[i], up[i]) = (b[0], b[1], b[2]);
+        rh[i] = b[0] * xp + b[1] * x0 + b[2] * xm;
+    }
+    up[0] /= di[0];
+    rh[0] /= di[0];
+    for i in 1..n1 {
+        let p = di[i] - lo[i] * up[i - 1];
+        up[i] /= p;
+        rh[i] = (rh[i] - lo[i] * rh[i - 1]) / p;
+    }
+    y[n1 - 1] = rh[n1 - 1];
+    for i in (0..n1 - 1).rev() {
+        y[i] = rh[i] - up[i] * y[i + 1];
+    }
+}
+
+/// The move of `move_trace` for one slope at every sample, as a constant
+/// --p gives: the rows of the system and their elimination depend on the
+/// slope alone, so they are made once, and each trace then pays only its
+/// right-hand side and the two sweeps. The operations are move_trace's,
+/// in its order, so a trace is moved to the same bits.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plan {
+    lo: Vec<f64>,
+    up: Vec<f64>,
+    piv: Vec<f64>,
+    nf: f64,
+    f: f64,
+    b: [f64; 3],
+}
+
+impl Plan {
+    /// The plan of the slope `s` on traces of `n1` (at least 3).
+    pub fn new(s: f64, n1: usize) -> Plan {
+        let nf = (s + 0.5).floor();
+        let f = s - nf;
+        let b = coef(f);
+        let edge = |i: usize| i == 0 || i == n1 - 1;
+        let lo: Vec<f64> = (0..n1).map(|i| if edge(i) { 0.0 } else { b[0] }).collect();
+        let mut piv: Vec<f64> = (0..n1).map(|i| if edge(i) { 1.0 } else { b[1] }).collect();
+        let mut up: Vec<f64> = (0..n1).map(|i| if edge(i) { 0.0 } else { b[2] }).collect();
+        up[0] /= piv[0];
+        for i in 1..n1 {
+            let p = piv[i] - lo[i] * up[i - 1];
+            up[i] /= p;
+            piv[i] = p;
+        }
+        Plan { lo, up, piv, nf, f, b }
+    }
+
+    /// The trace `x` moved into `y`; `rh` is work of n1.
+    pub fn apply(&self, x: &[f64], y: &mut [f64], rh: &mut [f64]) {
+        let n1 = x.len();
+        let [b0, b1, b2] = self.b;
+        for (i, r) in rh[..n1].iter_mut().enumerate() {
+            let c = i as i64 - self.nf as i64;
+            let (xm, x0, xp) = (tap(x, 0, n1, c - 1), tap(x, 0, n1, c), tap(x, 0, n1, c + 1));
+            *r = if i == 0 || i == n1 - 1 { lagrange(self.f, xm, x0, xp) } else { b0 * xp + b1 * x0 + b2 * xm };
+        }
+        rh[0] /= self.piv[0];
+        let mut pr = rh[0];
+        for i in 1..n1 {
+            pr = (rh[i] - self.lo[i] * pr) / self.piv[i];
+            rh[i] = pr;
+        }
+        y[n1 - 1] = pr;
+        for i in (0..n1 - 1).rev() {
+            pr = rh[i] - self.up[i] * pr;
+            y[i] = pr;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -113,6 +218,27 @@ mod tests {
                 let r = resid(&x, 0, n1, n1, i, s);
                 assert!((r - (s - 0.6) / norm(f)).abs() < 1e-6, "s={s} i={i} r={r}");
             }
+        }
+    }
+
+    #[test]
+    fn a_move_reads_a_quadratic_at_its_slope_and_a_plan_gives_the_same_bits() {
+        // y(i) = x(i - s): the move of a quadratic is that quadratic shifted
+        let n1 = 16;
+        let x: Vec<f64> = (0..n1).map(|i| 0.01 * (i * i) as f64 + 0.3 * i as f64).collect();
+        let mut wk = vec![0.0; 4 * n1];
+        let mut rh = vec![0.0; n1];
+        for s in [0.0, 0.3, -0.5, 0.5, 1.2, -2.75] {
+            let sig = vec![s; n1];
+            let mut y = vec![0.0; n1];
+            move_trace(&x, &sig, &mut y, &mut wk);
+            for (i, yi) in y.iter().enumerate() {
+                let u = i as f64 - s;
+                assert!((yi - (0.01 * u * u + 0.3 * u)).abs() < 1e-9, "s={s} i={i}");
+            }
+            let mut z = vec![0.0; n1];
+            Plan::new(s, n1).apply(&x, &mut z, &mut rh);
+            assert_eq!(y, z, "s={s}");
         }
     }
 }

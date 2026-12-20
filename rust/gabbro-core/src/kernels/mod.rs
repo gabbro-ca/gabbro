@@ -28,6 +28,7 @@ pub mod pad;
 pub mod plane;
 pub mod put;
 pub mod pwd;
+pub mod pwsmooth;
 pub mod quantile;
 pub mod r#in;
 pub mod resamp;
