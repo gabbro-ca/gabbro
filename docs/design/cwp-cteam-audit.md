@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-12-20 11:22 MST.**
+**Updated 2026-12-20 11:31 MST.**
 
 **The tree this audit describes is pinned at commit
 `b355e4251475cbd7b4e3c1da8ce10082e70059f1`, branch `main`, dated
@@ -2530,7 +2530,7 @@ Not wave modelling: a deburst family and two xcorr copies.
 
 | file | lines | header | derivation | attested author | verdict | provenance | consent |
 |---|---|---|---|---|---|---|---|
-| `yidan/deburst.c`, `icai1.c`, `Mdeburst_test.c`, and the generated `deburst.h`, `icai1.h` | 209 | "Copyright (C) 2004 University of Texas at Austin", GPL block | Madagascar's own files by their notice; byte for byte the files of the same names in `agirard/` | n/a | **treated as Madagascar source: unread by every role, a reader included** (`CLEANROOM.md` sect. 1; ADR 0069, Scope) | n/a | n/a |
+| `yidan/deburst.c`, `icai1.c`, `Mdeburst_test.c`, and the generated `deburst.h`, `icai1.h` | 209 | "Copyright (C) 2004 University of Texas at Austin", GPL block | Madagascar's own files by their notice; byte for byte the files of the same names in `agirard/` | n/a | ~~treated as Madagascar source: unread by every role~~ **RULED 2026-12-20: the notice is a leftover; based on the maintainer's own files, may be brought in** | n/a | n/a |
 | `yidan/Mdeburstnew.c` (byte for byte `deburstnew.c`), `Mdeburstnew1.c`, `Mdeburstnew2.c`, `Mdeburstnew4.c`, `deburstnew.h` | 1480 | no licence text in the first four; `Mdeburstnew4.c` has CSM 2025 and a GPL block under a one-line description of another program | **declared**: "original split files from ahay.org / Madagascar"; "kept as in original Madagascar deburst" | none named | **flagged and held** (rule 1) | n/a | n/a |
 | `yidan/c/` (eight files) and the top-level `cgstep_new.c` (the same file), `cgstep_new.h`, `deburst_new.c`, `deburst_new.h` | 1067 | no licence text; "Thread-safe (OpenMP) variant of Claerbout CG step"; "Replaces RSF's icai1.c" | **declared**: rewrites of RSF library files | none named | **flagged and held** (rule 1) | n/a | n/a |
 | `yidan/Mdeburstnew3.c`, `Mtdeb.c`, `Mfdeb.c`, `Mtfdeb.c` | 1125 | none | none declared in a header | none named | **flagged and held** (rule 2) | n/a | n/a |
@@ -2564,8 +2564,8 @@ closed on 2026-09-14 by the thesis route (ledger item 9).
 
 | file | lines | header | derivation | attested author | verdict | provenance | consent |
 |---|---|---|---|---|---|---|---|
-| `utils/Mattr_omp.c` | 332 | "Copyright (C) 2004 University of Texas at Austin", "Copyright (C) 2009 Colorado School of Mines", GPL block | by its notice and its own description, a changed copy of a Madagascar program | added by the maintainer's commit `cc069a1` | **flagged; treated as Madagascar source, unread by every role** | n/a | n/a |
-| `utils/Mtransp_tiled.c` (changed; it had no row) | 408 | "Based on sftransp, Copyright (C) 2004 University of Texas at Austin", GPL block | **declared** | none named | **flagged and held** (rule 1), unread by every role | n/a | n/a |
+| `utils/Mattr_omp.c` | 332 | "Copyright (C) 2004 University of Texas at Austin", "Copyright (C) 2009 Colorado School of Mines", GPL block | by its notice and its own description, a changed copy of a Madagascar program | added by the maintainer's commit `cc069a1` | ~~flagged; treated as Madagascar source, unread by every role~~ **RULED 2026-12-20: the notice is a leftover; needs Jeffrey Shragge's consent** | n/a | n/a |
+| `utils/Mtransp_tiled.c` (changed; it had no row) | 408 | "Based on sftransp, Copyright (C) 2004 University of Texas at Austin", GPL block | **declared** | none named | ~~flagged and held (rule 1), unread by every role~~ **RULED 2026-12-20: the notice is a leftover; needs Jeffrey Shragge's consent** | n/a | n/a |
 | `utils/Mfkfftw.c` | 409 | "Copyright (C) 2025", no holder, GPL v2 or later | none declared; it calls itself a one-process replacement for a two-program pipeline, which states a function | added by the maintainer's commit `f4c275c` | neither rule flags it; nothing of it is wanted | n/a | n/a |
 | `utils/Mfkpolydipfilter.c` (changed; it had no row) | 1178 | "Copyright (C) 2025", no holder, GPL v2 or later; "Variant of Mfkdipfilter.c" | a variant of another program of the tree | none named | with the polydip rows (issue #104) | as those rows | as those rows |
 | `agirard/Msegysplitcomp.c` | 285 | CSM 2026, GPL block | none declared | the maintainer's, by directory and commit (`4506ed0`); rule 4 applies on his word | header only; no verdict sought | n/a | n/a |
@@ -2619,7 +2619,8 @@ Also gone, and named by no row: `adesh/lib/libzlog.a`,
    2026-09-14), but ADR 0069 lets a reader open a declared
    derivative and lets no one open Madagascar's source, so until
    the maintainer says what each is, a reader leaves them shut
-   too.
+   too. **RULED 2026-12-20: the notices are leftovers**; the last
+   section of this document has his word on each directory.
 3. **`hsethi/mfd` is the only modelling family the scan adds to the
    inventory**, and it is 2-D. Its C programs carry no header at all,
    which is the `cullenyoung/` shape, so rule 2 holds all sixteen.
@@ -2745,25 +2746,27 @@ Added 2026-12-20 11:22 MST, his answers to this section and the one above:
 
 - **Item 4 of ADR 0070 can go forward.** No specification of
   `e3dtopo/` was asked for.
-- **The 19 files with the University of Texas at Austin notice.**
-  Those under `agirard/` (9) and `cwp_gpu/` (2) he wrote himself, at
-  UWA and at CSM, and they may be brought in. Those under `yidan/`
-  (3) are based on his and may be brought in too. Those under
-  `jshragge/` (2) and `utils/` (2) need Jeffrey Shragge's consent.
-  `kalmuteri/Mpadnp2.c` he did not name. What the notice itself
-  means for them he has not decided: "I still don't know the UT
-  Austin decision."
+- **RULED: the 19 files with the University of Texas at Austin
+  notice.** "All those headers are just leftovers", poor hygiene in
+  the group and not a sign of where a file comes from. Those under
+  `agirard/` (9) and `cwp_gpu/` (2) he wrote himself, at UWA and at
+  CSM, and they may be brought in. Those under `yidan/` (3) are
+  based on his and may be brought in too. Those under `jshragge/`
+  (2) and `utils/` (2) need Jeffrey Shragge's consent.
+  `kalmuteri/Mpadnp2.c` he did not name.
+  *Corrected 2026-12-20 11:31 MST: this entry first read that he had not decided what
+  the notice means. That was the reader's misreading of his answer,
+  which was the decision.*
 - **`yikang/`** needs Jeffrey Shragge's consent as well.
 - **`hsethi/mfd`**: he wrote to its author that day. No answer is
   on record yet.
 - **`yidan/`**: already discussed with its author.
 
-Noted by the reader beside his answer on the 19, and not a ruling:
-two of the files under `agirard/`, `deburst.c` and `icai1.c` (40 and
-54 lines, the same two under `yidan/`), are helper files with a
-generated header beside each, not programs, and carry the 2004
-notice alone. The rows that hold the `yidan/` copies shut are not
-changed here; they wait for his decision on the notice.
+What the ruling changes in the rows of the section above, each
+marked there: the three files of `yidan/` and the two of `utils/`
+are no longer treated as Madagascar source. The ruling covers the
+helper files `deburst.c` and `icai1.c` with the rest; the reader's
+note that first stood here, which set them apart, is withdrawn.
 
 ### Waiting on the maintainer
 
@@ -2776,8 +2779,8 @@ changed here; they wait for his decision on the notice.
    headers cite give the operators, not the group's conventions. Its
    author's consent is not on record.
 2. **`hsethi/mfd`**: its author's answer.
-3. **The 19 files with the University of Texas at Austin notice**:
-   what the notice means for them, and `kalmuteri/Mpadnp2.c`. Until
-   he says, the rows above stand.
+3. ~~**The 19 files with the University of Texas at Austin notice**:
+   what the notice means for them.~~ **RULED 2026-12-20**, above.
+   Left: who answers for `kalmuteri/Mpadnp2.c`.
 4. **Jeffrey Shragge's consent**, for the four files of `jshragge/`
    and `utils/` among the 19, and for `yikang/`.
