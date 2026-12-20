@@ -59,6 +59,8 @@ envelope (float or double data only): a complex file is refused with the truth, 
 stack refuses count=live with op=argmax, in one line
 scale refuses norm= with axis=0
 dip refuses p0=1e39, past the whole trace
+nmo refuses an x= of 6 offsets for 7 traces
+nmo refuses an x= that holds a nan
 disfil refuses a second file in one line, printing and writing nothing
 disfil refuses a second file that is not there in one line, printing and writing nothing
 disfil refuses a file beside -i in one line, printing and writing nothing

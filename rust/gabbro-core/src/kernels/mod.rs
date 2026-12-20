@@ -22,6 +22,7 @@ pub mod gain;
 pub mod histogram;
 pub mod mask;
 pub mod mutter;
+pub mod nmo;
 pub mod noise;
 pub mod pad;
 pub mod put;

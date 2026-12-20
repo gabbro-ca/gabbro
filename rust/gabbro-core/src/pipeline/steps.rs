@@ -50,6 +50,8 @@ use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
+use crate::kernels::nmo::{Moveout, Nmo};
+use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
 use crate::meta::Value;
@@ -2089,6 +2091,177 @@ impl WholeRun for SlantRun {
             Block::F32(v) => Block::F32(self.gathers(&v)),
             Block::F64(v) => Block::F64(self.gathers(&v)),
             _ => bail!("slant was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- nmo ----------------------------------------------------------------------
+
+/// What `gb nmo` is given: one rms velocity (`--v`) or a file of one
+/// trace of them (`--vel`), the offsets of `--x` in place of o2 + j d2,
+/// and the stretch mute (`--str`, 0 for none).
+#[derive(Debug, Clone, Default)]
+pub struct MoveoutArgs {
+    pub v: Option<f64>,
+    pub vel: Option<String>,
+    pub x: Option<PathBuf>,
+    pub stretch: f64,
+}
+
+impl MoveoutArgs {
+    /// The checks before any input: one velocity, a positive one, and a
+    /// stretch mute above 1 or none.
+    fn check(&self) -> Result<()> {
+        match (self.v, &self.vel) {
+            (Some(_), Some(_)) => bail!("--v and --vel say the velocity twice; use one"),
+            (None, None) => bail!("no --v or --vel names a velocity"),
+            _ => {}
+        }
+        if let Some(v) = self.v {
+            if !v.is_finite() {
+                bail!("--v={} is not finite", dix::num(v));
+            }
+            if v.is_nan() || v <= 0.0 {
+                bail!("--v={} is not a velocity", dix::num(v));
+            }
+        }
+        if !self.stretch.is_finite() {
+            bail!("--str={} is not finite", dix::num(self.stretch));
+        }
+        if self.stretch != 0.0 && self.stretch <= 1.0 {
+            bail!("--str={} must be above 1 (0 mutes nothing)", dix::num(self.stretch));
+        }
+        Ok(())
+    }
+
+    /// The moveout of an input whose header is `m`: its axes checked,
+    /// then `--x` and `--vel` read whole, as the C tool reads them after
+    /// opening the input. The flag is whether the velocities were double,
+    /// which makes the output double.
+    fn moveout(&self, m: &Meta) -> Result<(Moveout, bool)> {
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to carry offsets");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let n1 = a1.n;
+        if n1 < 2 {
+            bail!("axis 1 needs at least two samples to interpolate between");
+        }
+        if a1.d.is_nan() || a1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        let mut keys = vec![("d1", a1.d), ("o1", a1.o)];
+        if self.x.is_none() {
+            keys.extend([("d2", a2.d), ("o2", a2.o)]);
+        }
+        for (key, v) in keys {
+            if !v.is_finite() {
+                bail!("{key}={} is not finite", dix::num(v));
+            }
+        }
+        if a1.o.is_nan() || a1.o < 0.0 {
+            bail!(
+                "the time axis starts at o1={}; moveout wants zero-offset time, at or after zero",
+                dix::num(a1.o)
+            );
+        }
+        let x = match &self.x {
+            Some(p) => Some(side::offsets(p, a2.n)?.0),
+            None => None,
+        };
+        let (vel, dbl) = match (&self.vel, self.v) {
+            (Some(path), _) => {
+                // --vel names a file and --v a number; a number given as
+                // --vel is the one slip "cannot open" would not explain
+                if parse_double(path).is_some() {
+                    bail!(
+                        "--vel={path} is a number, and --vel names a velocity file; a constant velocity is \
+                         --v={path}"
+                    );
+                }
+                let s = side::read_real("vel", Path::new(path))?;
+                let one = s.meta.axes.first().is_some_and(|a| {
+                    s.values.len() == a.n && a.n == n1 && a.d == a1.d && a.o == a1.o
+                });
+                if !one {
+                    bail!("--vel must hold a single trace on the input's exact time axis (same n1, d1, o1)");
+                }
+                if let Some(i) = s.values.iter().position(|v| v.is_nan() || *v <= 0.0) {
+                    bail!("--vel holds {} at sample {}, not a velocity", dix::num(s.values[i]), i + 1);
+                }
+                let dbl = s.is_double();
+                (s.values, dbl)
+            }
+            (None, Some(v)) => (vec![v; n1], false),
+            (None, None) => bail!("no --v or --vel names a velocity"),
+        };
+        Ok((Moveout { n1, o1: a1.o, d1: a1.d, vel, n2: a2.n, o2: a2.o, d2: a2.d, x }, dbl))
+    }
+}
+
+struct NmoSpec {
+    args: MoveoutArgs,
+    notes: Notes,
+}
+
+/// `gb nmo`: each gather (axes 1 and 2) corrected for normal moveout,
+/// the whole input at once, as the C tool holds it. The lines the tool
+/// says of its input go to `notes`.
+pub fn nmo(args: MoveoutArgs, notes: Notes) -> Result<Step> {
+    args.check()?;
+    Ok(Box::new(NmoSpec { args, notes }))
+}
+
+impl StepSpec for NmoSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("nmo", dtype)?;
+        let (mo, dbl) = self.args.moveout(m)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to correct");
+        }
+        let trace = if self.args.x.is_none() { trace_axis_note(m) } else { None };
+        // the output is double when the gather or --vel is
+        let out = if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 };
+        let nmo = Nmo { mo, stretch: self.args.stretch };
+        let run = NmoRun { nmo, notes: self.notes.clone(), trace, out };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct NmoRun {
+    nmo: Nmo,
+    notes: Notes,
+    trace: Option<String>,
+    out: Dtype,
+}
+
+impl WholeRun for NmoRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let n = b.len();
+        let mo = &self.nmo.mo;
+        if let Some(line) = &self.trace {
+            self.notes.say(line.clone());
+        }
+        for line in self.nmo.notes(n / (mo.n1 * mo.n2)) {
+            self.notes.say(line);
+        }
+        Ok(match (b, self.out) {
+            (Block::F32(v), Dtype::F32) => {
+                let mut o = vec![0.0f32; n];
+                self.nmo.apply(&v, &mut o);
+                Block::F32(o)
+            }
+            (Block::F32(v), _) => {
+                let mut o = vec![0.0f64; n];
+                self.nmo.apply(&v, &mut o);
+                Block::F64(o)
+            }
+            (Block::F64(v), _) => {
+                let mut o = vec![0.0f64; n];
+                self.nmo.apply(&v, &mut o);
+                Block::F64(o)
+            }
+            _ => bail!("nmo was handed samples of the wrong type"),
         })
     }
 }

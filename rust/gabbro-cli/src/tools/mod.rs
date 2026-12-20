@@ -27,6 +27,7 @@ pub mod gain;
 pub mod histogram;
 pub mod mask;
 pub mod mutter;
+pub mod nmo;
 pub mod noise;
 pub mod pad;
 pub mod put;
@@ -130,6 +131,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<histogram::Args>(),
     tool::<mask::Args>(),
     tool::<mutter::Args>(),
+    tool::<nmo::Args>(),
     tool::<noise::Args>(),
     tool::<pad::Args>(),
     tool::<put::Args>(),
