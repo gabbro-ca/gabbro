@@ -488,8 +488,12 @@ def review(tmp):
                   f'leap: {got[0].notes}')
             rc, err = run('from=mseed', 'to=rsf', str(f),
                           str(tmp / 'leap.rsf'), 'pack=y')
+            ## a line names its file under the temp folder, whose path may
+            ## hold any word, so a word it must not hold is looked for
+            ## past the folder
             check(rc == 0 and 'positive leap second' in err
-                  and 'stray' not in err, f'leap line: rc={rc} {err!r}')
+                  and 'stray' not in err.replace(str(tmp), ''),
+                  f'leap line: rc={rc} {err!r}')
 
     ## a record cut inside its first blockette
     r = rec2(x[:20])
@@ -500,7 +504,8 @@ def review(tmp):
         rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'c.rsf'),
                       'pack=y')
         check(rc == 1 and 'is cut short' in err
-              and 'Traceback' not in err, f'cut {cut}: rc={rc} {err!r}')
+              and 'Traceback' not in err.replace(str(tmp), ''),
+              f'cut {cut}: rc={rc} {err!r}')
 
     ## a text channel beside the data points to channel=
     f = tmp / 'log.mseed'
@@ -630,7 +635,8 @@ def fills(tmp):
                            prev=int(x[199]), seq=2))
     rc, err = run('from=mseed', 'to=rsf', str(f), str(tmp / 'fill3.rsf'),
                   'fill=0', 'pack=y')
-    check(rc == 0 and '50 samples, filled' in err and 'stray' not in err
+    check(rc == 0 and '50 samples, filled' in err
+          and 'stray' not in err.replace(str(tmp), '')
           and rsf.open(tmp / 'fill3.rsf').rsf_shape[0] == 450,
           f'fill of 50.3 samples: rc={rc} {err!r}')
 

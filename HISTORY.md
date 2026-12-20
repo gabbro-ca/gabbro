@@ -133,6 +133,81 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `4cd503c4` (2026-12-19) seam: a sibling's launcher puts its own package first and GB_PYTHONPATH after it, which keeps naming the core's
 - `dcfa6844` (2026-12-19) seam: a sibling's python-backed tool runs its own package's module, names it in --describe, and the engine starts and keys it (part of #520; ADR 0080)
+- `718352cb` (2026-12-20) Merge d6-arraybeam-key: docs: surface-wave D6 says arraybeam writes its convention keys (#572)
+- `5221bb39` (2026-12-19) docs: surface-wave D6 says arraybeam writes its convention keys
+- `875bf8cf` (2026-12-20) Merge adr-active: adr: 0080, the family gains gabbro-active for active-source processing, and reserve_pypi_names lists it (#574)
+- `c0c3e08f` (2026-12-20) Merge main into adr-active: main at cbbb4dd7 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #563, #564, #565, #566, #567, #568, #569, #571, #573, #575, #576, #577, #578); HISTORY keeps both sides, the branch's entries first
+- `84a62510` (2026-12-19) adr: 0080, the family gains gabbro-active for active-source processing, and reserve_pypi_names lists it (the maintainer's rulings of 2026-12-18 and 19)
+- `4818e53b` (2026-12-20) Merge adr-fwi: adr: 0079, gabbro takes on full-waveform inversion, in gabbro-inversion, on gabbro-wave's own engine (#573)
+- `b68e4379` (2026-12-20) Merge main into adr-fwi: main at 98e97150 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #563, #564, #565, #566, #567, #568, #569, #571, #575, #576, #577, #578); HISTORY keeps both sides, the branch's entries first
+- `d2aee2be` (2026-12-19) adr: 0079, gabbro takes on full-waveform inversion, in gabbro-inversion, on gabbro-wave's own engine (the maintainer's rulings of 2026-12-18 and 19)
+- `bc2a02fe` (2026-12-20) Merge bridge-tmp-path: tests: the words a message must not hold are looked for past the temp folder's path, so a TMPDIR whose path holds such a word fails no suite (#577)
+- `6c0237a6` (2026-12-20) Merge main into bridge-tmp-path: main at a1595c46 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #563, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `d131c017` (2026-12-19) tests: the words a tool's message must not hold are looked for past the temp folder's path, in the mseed, flow cli, recovery, repro, slurm and reference suites, so a TMPDIR whose path holds such a word fails none of them
+- `79a1cee1` (2026-12-19) tests: the words a note must not hold are looked for past the file's path it begins with, in the bridge's control of a NaN logw in a real array and in crosscheck's two checks of axis keys in keys=, so a temporary folder whose path holds "complex" or "label1" fails neither
+- `95f98e6d` (2026-12-20) Merge add-complex: add: complex data, so an f-k filter is built from gabbro tools (closes #535) (#563)
+- `f0702c93` (2026-12-20) Merge main into add-complex: main at 832239c5 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `561337be` (2026-12-18) Merge main into add-complex: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `77323e31` (2026-12-18) add: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `a185da5a` (2026-12-18) add: complex data, so an f-k filter is built from gabbro tools (closes #535)
+- `9dfd76e8` (2026-12-20) Merge volgrid-line: volgrid: cells on one line grid along it, and ny=1 gives the section (closes #536) (#561)
+- `1daf2960` (2026-12-19) Merge main into volgrid-line: main at 385ca84d (#546, #547, #548, #549, #556, #557, #558, #559, #560, #562, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `be0c858a` (2026-12-18) Merge main into volgrid-line: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `b6e44bb3` (2026-12-18) volgrid: cells on one line grid along it, and ny=1 gives the section (closes #536)
+- `89d1bc36` (2026-12-19) Merge same-file-case: cli: the same-file rule compares files, not names (closes #553) (#569)
+- `ed8e8905` (2026-12-19) Merge main into same-file-case: main at 7bece099 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #562, #564, #565, #566, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `1253921f` (2026-12-19) tests: test_same_file_case names its files so the m8r gate reads no program in them, and its control where case is told apart gives detrend a knot= so the call runs
+- `e26af279` (2026-12-18) cli: the same-file rule compares files, not names, so names alike but for case are one file where the directory folds case
+- `aefe16a3` (2026-12-19) Merge matchfilter: matchfilter: the Wiener matching filter between a recorded and a modelled gather, a source wavelet (#566)
+- `3897f942` (2026-12-19) Merge main into matchfilter: main at 78365e02 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #562, #564, #565, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `05e2cf6d` (2026-12-18) Merge main into matchfilter: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `97e58abc` (2026-12-18) matchfilter: nfft= sets the padded length of the transform (at least 2 n1 - 1), so a power of two or another program's length can be matched
+- `17dbb0ea` (2026-12-18) matchfilter: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `0f919d97` (2026-12-18) matchfilter: the Wiener matching filter between a recorded and a modelled gather, a source wavelet
+- `56942bdf` (2026-12-19) Merge a-flow-host: flow: a task runs on another host by ssh, Resources(host=), inside the engine; the host is lineage and never the key (#559)
+- `082b56a2` (2026-12-19) Merge main into a-flow-host: main at d141def5 (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578, #576, #558, #562, #560, #565); HISTORY keeps both sides, the branch's entries first; tests/flow/README.md keeps both sides' rows and the later Updated line
+- `3e5ba366` (2026-12-19) flow: test_remote's host without gabbro is a new venv, since ci's floor job installs gabbro into the python the test runs (#550)
+- `85485cff` (2026-12-19) flow: the ADR of a task on another host is 0081, since 0078 to 0080 are taken by other pull requests (#550)
+- `0a95c682` (2026-12-18) flow: a task runs on another host by ssh, Resources(host=), inside the engine; the host is lineage and never the key (#550, ADR 0078)
+- `9cc86144` (2026-12-19) Merge segy-wrap: convert: a SEG-Y count that wrapped at 16 bits agrees with the length, so rev 2 files stating it only in xhns read (#565)
+- `761b2d1d` (2026-12-19) Merge main into segy-wrap: main at f5f92f73 (#546, #547, #548, #549, #556, #557, #558, #560, #562, #564, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `f3a56b1f` (2026-12-18) Merge main into segy-wrap: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `49ecf0f8` (2026-12-18) convert: a SEG-Y count that wrapped at 16 bits agrees with the length, so rev 2 files stating it only in xhns read
+- `9ecec0cb` (2026-12-19) Merge a-example-line: examples: line_masw, a synthetic 2D line from SEG-Y to a Vs section by roll-along MASW and on to FWI-ready data (#560)
+- `d876da0c` (2026-12-19) Merge main into a-example-line: main at 19788403 (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578, #576, #558, #562); HISTORY keeps both sides, the branch's entries first
+- `6a734910` (2026-12-18) examples: line_masw, a synthetic 2D line from SEG-Y to a Vs section by roll-along MASW and on to FWI-ready data
+- `ada193a3` (2026-12-19) Merge pickclean: pickclean: a picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps (closes #537) (#562)
+- `437cdbc0` (2026-12-19) Merge main into pickclean: main at 84dcdafa (#546, #547, #548, #549, #556, #557, #558, #564, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `6eeaf19a` (2026-12-18) Merge main into pickclean: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `fb809408` (2026-12-18) pickclean: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `1a53ba03` (2026-12-18) pickclean: windows in frequency again, each bin's frequency rounded as product then sum, never one fused multiply-add
+- `e00a214a` (2026-12-18) pickclean: the slope's window, the normal-dispersion band and the running median counted in whole bins
+- `81990ac8` (2026-12-18) pickclean: the jump example's step is one a doubled jump= keeps, so the example gate sees the parameter
+- `8a8ee067` (2026-12-18) pickclean: the reference test's thresholds, other synthetic values
+- `315608ef` (2026-12-18) pickclean: a picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps (closes #537)
+- `52cd8cbd` (2026-12-19) Merge a-flow-builtins: flow: the identity walk asks a module of the environment for no builtin name (closes #552) (#558)
+- `ce3bb689` (2026-12-19) Merge main into a-flow-builtins: main at a4defc5e (#576); HISTORY keeps both sides, the branch's entries first
+- `f879c967` (2026-12-19) Merge main into a-flow-builtins: main at 88caf90e (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578); HISTORY keeps both sides, the branch's entries first
+- `e065bdb0` (2026-12-18) flow: the identity walk asks a module of the environment for no builtin name, so an action that loads str beside numpy plans without numpy 2's FutureWarning about np.str (#552)
+- `b04655e0` (2026-12-19) Merge timeshift: timeshift: each trace shifted in time by its own amount from a table (part of #520) (#576)
+- `c898fca4` (2026-12-19) Merge main into timeshift: main at 88caf90e (#546, #547, #548, #549, #556, #557, #564, #567, #568, #571, #575, #578); HISTORY keeps both sides, the branch's entries first
+- `cec774f3` (2026-12-19) timeshift: each trace shifted in time by its own amount from a table, whole samples moved exactly and fractions by the shift theorem or linearly (part of #520)
+- `84a7664c` (2026-12-19) Merge zarr-zero-axis: zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back (#578)
+- `6f181169` (2026-12-19) Merge main into zarr-zero-axis: main at 48dfa83d (#557, #567, #549, #548, #547, #546, #575); HISTORY keeps both sides, the branch's entries first
+- `cd11808c` (2026-12-19) zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back
+- `16ae6104` (2026-12-19) Merge geometry: geometry: station and source coordinates from a CSV table, a fitted line, distances, and the SEG-Y header table filled (#564)
+- `22f7ffcb` (2026-12-19) Merge main into geometry: main at 48dfa83d (#575); HISTORY keeps both sides, the branch's entries first
+- `d46e324b` (2026-12-19) Merge main into geometry: main at b0c4a4e9 (#546, #547, #548, #549, #556, #557, #567, #568, #571); HISTORY keeps both sides, the branch's entries first
+- `e647b8ab` (2026-12-18) Merge main into geometry: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `528a42fd` (2026-12-18) geometry: the page names the optional extra without the project's name, and its refusal example needs no pyproj
+- `91836d47` (2026-12-18) geometry: station and source coordinates from a CSV table, a fitted line, distances, and the SEG-Y header table filled
+- `b8bc293e` (2026-12-19) Merge das-node-picks-none-empty: examples: das_node_picks completes, with tables of no rows, on a record or catalogue with no event (none=empty) (#575)
+- `740efe2a` (2026-12-19) examples: das_node_picks, the detection route's stalta and pickphase take none=empty, so a record of noise alone gives no events, not a stopped run
+- `8b725b8b` (2026-12-19) Merge main into das-node-picks-none-empty: main at 1c73144d (#571); HISTORY keeps both sides, the branch's entries first
+- `5b1f22bd` (2026-12-19) examples: das_node_picks, the catalogue route's pickphase takes none=empty, so a catalogue of events off the record gives no picks, not a stopped run
+- `d5bc0c89` (2026-12-19) Merge a-dispersion-volume: dispersion: a volume of gathers in one call, a panel per gather, and x= a row of offsets per gather (#557)
+- `51f95941` (2026-12-19) Merge main into a-dispersion-volume: main at b218df62 (#568, #556, #571, #546, #547, #548, #549, #567); HISTORY keeps both sides, the branch's entries first
+- `2455eb1f` (2026-12-18) dispersion: a volume of gathers in one call, a panel per gather, x= a row of offsets per gather
 - `ac0494be` (2026-12-19) Merge fbpick: fbpick: first breaks of a gather, AIC onsets about a guide refined against a pilot of neighbouring traces (part of #520 and #403) (#567)
 - `20795727` (2026-12-19) Merge main into fbpick: main at 687847c6 (#546, #547, #548, #549, #556, #568, #571); HISTORY keeps both sides, the branch's entries first
 - `3564feb3` (2026-12-18) Merge main into fbpick: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first

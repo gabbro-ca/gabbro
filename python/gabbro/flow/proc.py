@@ -528,14 +528,17 @@ def command(flow, task):
         one's stdout sent to the output by >, every word quoted where
         a shell would split it, so that typed in the flow's directory
         it writes what the task writes; for a python action, which
-        runs inside gb run, its name.
+        runs inside gb run, its name. a task on another host (issue
+        #550) is led by `on host <name>: `.
     '''
+    host = flow.host_of(task)
+    on   = '' if host is None else f'on host {host.name}: '
     if task.action is not None and not task.pipeline:
         name = keys._name(task.action)
         if name.startswith('gb_flowfile.'):
             name = name[len('gb_flowfile.'):]
-        return f'python action {name}'
-    return ProcExecutor(flow).command(task)
+        return f'{on}python action {name}'
+    return on + ProcExecutor(flow).command(task)
 
 
 def resolve(tool):
@@ -709,7 +712,12 @@ class ProcExecutor:
         '''run one task; for a pipeline whose output was hashed as
         it was written, {'output_hash': digest} for the engine to
         record (ADR 0019), else None and the engine reads the
-        output back.'''
+        output back. a task whose Resources name a host runs there
+        (issue #550, remote.py), and the facts of that run come back
+        for the sidecar.'''
+        if self.flow.host_of(task) is not None:
+            from .remote import RemoteExecutor
+            return RemoteExecutor(self.flow).run(task)
         if task.pipeline:
             return self._run_pipe(task, gpus=gpus, cpus=cpus)
         argv, add = self._start(task)
@@ -951,7 +959,12 @@ class DispatchExecutor:
 
     def run(self, task, gpus=None, cpus=None):
         '''run one task: what ProcExecutor.run returns for a tool's
-        task, None for a python action.'''
+        task, None for a python action; a task of either kind whose
+        Resources name a host runs there (issue #550), and the facts
+        of that run come back for the sidecar.'''
+        if self.flow.host_of(task) is not None:
+            from .remote import RemoteExecutor
+            return RemoteExecutor(self.flow).run(task)
         if task.action is not None and not task.pipeline:
             ## an action runs in-process; the lease has nowhere to
             ## go, and an action that drives a gpu manages its own.

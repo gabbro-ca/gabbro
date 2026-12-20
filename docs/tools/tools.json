@@ -5,7 +5,7 @@
    "name": "add",
    "binary": "gbadd",
    "summary": "Combine files element by element.",
-   "description": "Each input becomes scale*(value+add) and the results are\ncombined in order. Every input must share one shape, one grid\n(the same origin and interval on every axis, since inputs of one\nshape on different grids sample different points), and a float\nformat; a difference is refused by name, and dd converts the\nformat. The standard\ninput joins only where a '-' names it: without one, a pipe or a\nfile on the standard input is not read, and one line on stderr\nsays so. Positionals are all inputs, and a file -i (input=)\nnames is read first, before them. The inputs stream block by\nblock; nothing is held whole.\n",
+   "description": "Each input becomes scale*(value+add) and the results are\ncombined in order. Every input must share one shape, one grid\n(the same origin and interval on every axis, since inputs of one\nshape on different grids sample different points), and a float\nor complex format; a difference is refused by name, and dd\nconverts the format. When any input is complex the arithmetic is\ncomplex, in double, and the output is complex: a real input joins\nas a real part with no imaginary one, and add= shifts the real\npart. So mode=mul applies a real mask or a complex filter to a\nspectrum of fft1 or fft3, and mode=div divides by one; an f-k\nfilter is fft1, fft3, add mode=mul with a mask, and the two\ninverse transforms (issue #535). The standard\ninput joins only where a '-' names it: without one, a pipe or a\nfile on the standard input is not read, and one line on stderr\nsays so. Positionals are all inputs, and a file -i (input=)\nnames is read first, before them. The inputs stream block by\nblock; nothing is held whole.\n",
    "params": [
     {
      "name": "mode",
@@ -1111,7 +1111,7 @@
    "name": "dispersion",
    "binary": "gbdispersion",
    "summary": "A gather to a frequency by phase-velocity panel, the phase-shift transform.",
-   "description": "The phase-shift transform of Park, Miller and Xia (1998), the\npanel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\ninput is a shot or virtual-shot gather, time on axis 1 and traces\nat offsets on axis 2. Time runs from the source, so a gather whose\naxis 1 starts before zero is refused: a two-sided lag gather, as\noffgather writes one, would have its acausal lags taken for\narrivals, so window min1=0 first. The offsets come from o2 and d2\nor from x=, a\nfloat or double file of one offset per trace, so an irregular gather needs\nno resampling. Each trace is transformed along time, its\nspectrum divided by its magnitude (norm=y; norm=n keeps the\namplitudes), multiplied by exp(+i w |x| / c) for every trial phase\nvelocity c, and the traces summed; the panel is the magnitude of\nthat sum over the count of traces summed, one in [0, 1] where a\nmode travels at c under norm=y. That count is, per frequency and\nunder either norm=, the traces whose spectrum is nonzero there,\nsince a dead trace adds nothing to the sum (Park, Miller and Xia\n1998); the fewest at any frequency is written to the output header\nas dispersion_live=, and norm= and fnorm= as dispersion_norm= and\ndispersion_fnorm=. Offsets enter\nby magnitude, so either branch of a virtual-shot gather images the\nsame moveout; where the offsets carry both signs, offsets= says\nwhich to image, fold, causal (positive offsets) or acausal\n(negative), and those names are the offset's sign, not a\ncorrelation's lag branch, which is why a lag axis before zero is\nrefused. side= is an alias of offsets=, its name before\n2026-09-26, kept so a flow that says side= keeps working; giving\nboth is giving one parameter twice. In a\ndirectional noise field the two branches can differ in\namplitude and in apparent moveout, the source distribution\nbeing asymmetric rather than the structure, and the fold\nthen averages two branches that disagree without saying so:\nwindow one branch first where that matters. The velocity\naxis runs from vmin= to vmax= in nv= steps, uniform in\nvelocity. The transform's phase is linear in slowness, not in\nvelocity, and an array resolves slowness uniformly, so a\nvelocity-uniform axis does not sample evenly in the quantity\nthe data can distinguish: from vmin=200 to vmax=3980 in\nnv=316 the step is 6 percent of the velocity at the slow end\nand 0.3 percent at the fast end. Set vmax= near the fastest\nmode of interest rather than far above it. A vmax= well above\nthe modes buys nothing at the top and coarsens the bottom,\nwhere surface waves live and where the resolution is wanted;\nthe frequency axis keeps the FFT bins between fmin= and fmax=,\npad= zero-pads the transform for a finer one. Three limits bound\nthe band that is worth asking for, and two are known before the\ndata are seen: the Nyquist of the time axis, 1/(2 d1); the\nspatial alias of the offsets, c/(2 dx), above which a mode of\nvelocity c is undersampled across the array; and, at the low\nend, roughly c/L for the aperture L, since a wavelength must fit\nacross the array. The third limit is not predictable: coherent\nenergy fades with frequency through attenuation and the source\nspectrum, and on real data that ceiling is usually reached well\nbelow Nyquist. It is free to measure rather than guess, because\nunder norm=y this panel IS a coherence in [0, 1] and the noise\nfloor of an m-trace sum is 1/sqrt(m), m the live count\n(dispersion_live=): the band where the\npanel's maximum clears that floor by a useful margin is the band\nworth picking. fnorm=y divides\neach frequency row by its maximum for display; pick from the\nunnormalised panel. Fewer than two traces, two traces at one\noffset, an empty band, or a missing vmin=, vmax=, or nv= is\nrefused. The tool never gains, mutes, or filters; do that first.\nThe gather is held whole in memory. Float or double data: a\ndouble gather's panel is kept and fnorm= divided in double, a\nfloat one's in float, as always; the output takes the gather's\ntype, not x='s. Run dd first for anything else.\n",
+   "description": "The phase-shift transform of Park, Miller and Xia (1998), the\npanel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\ninput is a shot or virtual-shot gather, time on axis 1 and traces\nat offsets on axis 2. Time runs from the source, so a gather whose\naxis 1 starts before zero is refused: a two-sided lag gather, as\noffgather writes one, would have its acausal lags taken for\narrivals, so window min1=0 first. The offsets come from o2 and d2\nor from x=, a\nfloat or double file of one offset per trace, so an irregular gather needs\nno resampling. A volume (gathers on axis 3 and up) gives a panel\nper gather, in parallel, each the one its gather gives alone, bit\nfor bit; x= then holds a row per gather or one for all, and a nan\noffset leaves its trace out. Each trace is transformed along time, its\nspectrum divided by its magnitude (norm=y; norm=n keeps the\namplitudes), multiplied by exp(+i w |x| / c) for every trial phase\nvelocity c, and the traces summed; the panel is the magnitude of\nthat sum over the count of traces summed, one in [0, 1] where a\nmode travels at c under norm=y. That count is, per frequency and\nunder either norm=, the traces whose spectrum is nonzero there,\nsince a dead trace adds nothing to the sum (Park, Miller and Xia\n1998); the fewest at any frequency (and gather) is written to the\noutput header as dispersion_live=, and norm= and fnorm= as dispersion_norm= and\ndispersion_fnorm=. Offsets enter\nby magnitude, so either branch of a virtual-shot gather images the\nsame moveout; where the offsets carry both signs, offsets= says\nwhich to image, fold, causal (positive offsets) or acausal\n(negative), and those names are the offset's sign, not a\ncorrelation's lag branch, which is why a lag axis before zero is\nrefused. In a\ndirectional noise field the two branches can differ in\namplitude and in apparent moveout, the source distribution\nbeing asymmetric rather than the structure, and the fold\nthen averages two branches that disagree without saying so:\nwindow one branch first where that matters. The velocity\naxis runs from vmin= to vmax= in nv= steps, uniform in\nvelocity. The transform's phase is linear in slowness, not in\nvelocity, and an array resolves slowness uniformly, so a\nvelocity-uniform axis does not sample evenly in the quantity\nthe data can distinguish: from vmin=200 to vmax=3980 in\nnv=316 the step is 6 percent of the velocity at the slow end\nand 0.3 percent at the fast end. Set vmax= near the fastest\nmode of interest rather than far above it. A vmax= well above\nthe modes buys nothing at the top and coarsens the bottom,\nwhere surface waves live and where the resolution is wanted;\nthe frequency axis keeps the FFT bins between fmin= and fmax=,\npad= zero-pads the transform for a finer one. Three limits bound\nthe band that is worth asking for, and two are known before the\ndata are seen: the Nyquist of the time axis, 1/(2 d1); the\nspatial alias of the offsets, c/(2 dx), above which a mode of\nvelocity c is undersampled across the array; and, at the low\nend, roughly c/L for the aperture L, since a wavelength must fit\nacross the array. The third limit is not predictable: coherent\nenergy fades with frequency through attenuation and the source\nspectrum, and on real data that ceiling is usually reached well\nbelow Nyquist. It is free to measure rather than guess, because\nunder norm=y this panel IS a coherence in [0, 1] and the noise\nfloor of an m-trace sum is 1/sqrt(m), m the live count\n(dispersion_live=): the band where the\npanel's maximum clears that floor by a useful margin is the band\nworth picking. fnorm=y divides\neach frequency row by its maximum for display; pick from the\nunnormalised panel. Fewer than two traces, two traces at one\noffset, an empty band, or a missing vmin=, vmax=, or nv= is\nrefused. The tool never gains, mutes, or filters; do that first.\nThe gather, or volume, is held whole in memory. Float or double\ndata: a double gather's panel is kept and fnorm= divided in\ndouble, a float one's in float, as always; the output takes the gather's\ntype, not x='s. Run dd first for anything else.\n",
    "params": [
     {
      "name": "vmin",
@@ -1850,6 +1850,76 @@
    "page": "gain.md"
   },
   {
+   "name": "geometry",
+   "binary": "gbgeometry",
+   "summary": "Station and source coordinates from a table, a line fitted through the stations, and the distances between them.",
+   "description": "The geometry of a survey line: the stations' coordinates from a CSV\ntable, a line fitted through them,\neach station's distance along and across it, the same for the\nsources, the distance from every source to every station, and the\ntrace header table of a SEG-Y read filled with all of it.\n\nA table is CSV with a header row: a column of names and columns of\nx, y and z (elevation, metres), named by cols= or, by default, the\nfirst four columns in that order. With epsg= the coordinates are in\nthat EPSG coordinate reference system (4326 for longitude and\nlatitude, a national grid, a UTM zone) and are projected into to=\n(default epsg= itself, which must then be projected, in metres)\nthrough pyproj, the package's optional extra geo; without epsg= they\nare metres in a projected frame as they stand, and nothing beyond\nnumpy is needed. A geographic to= is refused, since distances are in\nmetres.\n\nfit=line takes the least-squares line through the stations (the\nprincipal axis of their positions), fit=ends the line from the first\nstation to the last. s, the distance along the line, runs from the\nfirst station's foot toward the last station; n, the distance\nacross it, is positive to the left. One line on stderr gives the\nstations, the line's length and the station farthest off it.\n\nThe output is a table of n1 = 6 rows (x, y, z, s, n, id; key1 to\nkey6 name them, as headermath reads them) and a column per station,\ndouble; id is the name where it is a number, else the row. The\nline's origin and direction ride as line_x0, line_y0, line_ux,\nline_uy, and the system as epsg. srcout= writes the sources' table\nin the same frame; distout= the distance from each source to each\nstation, n1 = stations and n2 = sources, horizontal (dist=2d) or\nwith the elevations (dist=3d).\n\nhdr= names a header table of convert from=segy (a row per key, a\ncolumn per trace); skey= and rkey= name its rows that hold each\ntrace's source and station names, which must be numbers in the\ntables. hdrout= writes it with sx, sy, gx and gy under the scalar\nscalco=, selev and gelev under scalel= (negative divides: -100\nkeeps centimetres), offset the distance, signed by the station's\nside of the source along the line, and counit 1; every other row is\nkept. A trace whose source or station is not in a table is refused\nwith the count and the first one.\n",
+   "params": [
+    {
+     "name": "src",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "cols",
+     "type": "string"
+    },
+    {
+     "name": "epsg",
+     "type": "int"
+    },
+    {
+     "name": "to",
+     "type": "int"
+    },
+    {
+     "name": "fit",
+     "type": "enum"
+    },
+    {
+     "name": "dist",
+     "type": "enum"
+    },
+    {
+     "name": "srcout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "distout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "hdr",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "skey",
+     "type": "string"
+    },
+    {
+     "name": "rkey",
+     "type": "string"
+    },
+    {
+     "name": "hdrout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "scalco",
+     "type": "int"
+    },
+    {
+     "name": "scalel",
+     "type": "int"
+    }
+   ],
+   "page": "geometry.md"
+  },
+  {
    "name": "graph",
    "binary": "gbgraph",
    "summary": "Draw values against the axis-1 coordinate.",
@@ -2499,6 +2569,57 @@
     }
    ],
    "page": "mask.md"
+  },
+  {
+   "name": "matchfilter",
+   "binary": "gbmatchfilter",
+   "summary": "The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces.",
+   "description": "The one filter w that takes every trace of the modelled gather\ngreen= to the matching trace of the input, a recorded gather, in the\nleast-squares sense with damping: in frequency,\n\nW(f) = sum_i conj(G_i) D_i / (sum_i |G_i|^2 + eps <sum_i |G_i|^2>),\n\nthe sums over the trace pairs and <> the mean over the frequencies\nfrom fmin= to fmax= (default the whole spectrum), so eps= is a\nfraction of the green's functions' power in the band where they are\ntrusted. With the green's functions of a band-limited impulse, w is\nthe source wavelet the recorded traces carry (Wiener, 1949; Yilmaz,\n2001, the shaping filter). norm=y divides each trace of both gathers\nby its own L2 norm first, which takes out source strength and each\nreceiver's coupling; a pair with a trace of no samples is left out.\n\nBoth gathers have time on axis 1 and the same samples (n1, d1, o1)\nand traces; each trace is padded with zeros to nfft= samples before\nthe transform, by default the first length of no prime factor beyond\n11 at or above twice the trace's, and never under twice it less one,\nso lags up to the trace's length either way do not wrap. The output is w at the lags from tmin= to tmax=\n(default the whole of that range), time on axis 1 as a lag (o1 at\ntmin=, positive when the input is later than green=), one trace; a\ncosine of taper= seconds tapers each end. specout= writes W, complex,\nfrequency from 0 at the padded transform's step. A band-pass or a\npeak normalisation of the wavelet is a call of bandpass or scale\nafter it. Float or double data; the output keeps the input's type.\n",
+   "params": [
+    {
+     "name": "green",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "eps",
+     "type": "float"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "tmin",
+     "type": "float"
+    },
+    {
+     "name": "tmax",
+     "type": "float"
+    },
+    {
+     "name": "taper",
+     "type": "float"
+    },
+    {
+     "name": "nfft",
+     "type": "int"
+    },
+    {
+     "name": "norm",
+     "type": "bool"
+    },
+    {
+     "name": "specout",
+     "type": "string",
+     "file": "out"
+    }
+   ],
+   "page": "matchfilter.md"
   },
   {
    "name": "math",
@@ -3188,6 +3309,99 @@
     }
    ],
    "page": "pairasym.md"
+  },
+  {
+   "name": "pickclean",
+   "binary": "gbpickclean",
+   "summary": "A picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps.",
+   "description": "A dispersion curve cleaned of what a ridge picker strays onto (issue\n#537). The input is a curve as pickpanel writes it: frequency on axis\n1, the phase velocity of each bin as its value, zero where there is\nno pick; every index beyond axis 1 is another curve, cleaned on its\nown. The output has the input's shape, the picks kept, zero\nelsewhere. Every rule is off until its parameter is given, and they\nrun in this order.\n\n1. The band: a pick outside fmin= to fmax= is dropped.\n\n2. The limits, each pick judged against the curve left by the band.\nflat= drops a pick whose slope d ln c / d ln f (a least-squares line\nthrough the picks within span=/2 of it, at least 4) is below flat= in\nmagnitude: the flat run of an air wave, or a flat artifact of a short\nspread. fturn= cuts the curve from the first pick above fturn= whose\nslope is above rise=: the rising line of the spatial alias. dx=, the\nreceiver spacing, drops a pick above alias= times c / (2 dx), the\nalias limit; aperture=, the spread's length, drops a pick whose\nwavelength c / f is longer than lfac= times it. airmin= and airmax=\ndrop the picks in that band of velocity between airfmin= and airfmax=\n(default the whole axis): the air wave, near 340 m/s.\n\n3. normal=y drops a pick slower by more than the fraction ntol= than\nthe fastest pick from nlo= to nhi= above it in frequency, for a site\nwhose fundamental mode is normally dispersive.\n\n4. dev= drops a pick that departs by more than the fraction dev= from\nthe running median of the picks: a window of span= at the median step\nbetween picks, an odd count of at least 3, the ends held.\n\n5. jump= splits the curve where ln c steps by more than jump= between\nneighbouring picks, and keeps the longest piece, the first of equal\nones: one mode cannot jump, so the rest is another branch.\n\nBefore the slope, before normal=y and before dev=, a curve with fewer\nthan nmin= picks is emptied. A bin's frequency is o1 + k d1 in double,\nthe product and the sum each rounded, so a pick at exactly span=/2 or\nnlo= from another is taken the same way on every machine. The rules of 2 follow from the array\n(dx=, aperture=); the others are judgement, and the panel the curve\ncame from is the check on them. Frequency is in the units of axis 1,\nvelocity in the curve's, and dx= and aperture= in the velocity's unit\nof length. Float or double data; the output keeps the type. One curve\nis held at a time.\n",
+   "params": [
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "dx",
+     "type": "float"
+    },
+    {
+     "name": "alias",
+     "type": "float"
+    },
+    {
+     "name": "aperture",
+     "type": "float"
+    },
+    {
+     "name": "lfac",
+     "type": "float"
+    },
+    {
+     "name": "fturn",
+     "type": "float"
+    },
+    {
+     "name": "rise",
+     "type": "float"
+    },
+    {
+     "name": "flat",
+     "type": "float"
+    },
+    {
+     "name": "span",
+     "type": "float"
+    },
+    {
+     "name": "airmin",
+     "type": "float"
+    },
+    {
+     "name": "airmax",
+     "type": "float"
+    },
+    {
+     "name": "airfmin",
+     "type": "float"
+    },
+    {
+     "name": "airfmax",
+     "type": "float"
+    },
+    {
+     "name": "normal",
+     "type": "bool"
+    },
+    {
+     "name": "ntol",
+     "type": "float"
+    },
+    {
+     "name": "nlo",
+     "type": "float"
+    },
+    {
+     "name": "nhi",
+     "type": "float"
+    },
+    {
+     "name": "dev",
+     "type": "float"
+    },
+    {
+     "name": "jump",
+     "type": "float"
+    },
+    {
+     "name": "nmin",
+     "type": "int"
+    }
+   ],
+   "page": "pickclean.md"
   },
   {
    "name": "pickdisp",
@@ -4793,6 +5007,28 @@
    "page": "threshold.md"
   },
   {
+   "name": "timeshift",
+   "binary": "gbtimeshift",
+   "summary": "Shift each trace in time by its own amount, read from a table.",
+   "description": "Each trace moves along axis 1 by its own shift s, read from\nshifts=, one value for each trace of the input in the input's order\n(any shape whose size is the number of traces), in axis-1 units\ntimes scale=: what lies at time t in the input lies at t + s in the\noutput, so a positive shift delays the trace. Samples moved in from\nbeyond a trace's ends are zero, and samples moved past them are\ndropped. The traces keep their axes, and the shifts are not written\nanywhere: the table that gave them is the record.\n\nA shift of a whole number of samples moves the samples, exactly: to\nwithin 1e-9 of a sample, and for a float table four of float's units\nin the last place of the shift more, since a float holds 0.008 as\n0.00800000038. Any other shift is interpolated, by interp=:\n\n- fft (the default): the trace, padded with 32 zeros at each end\n  and to a length the transform takes fast, has its spectrum\n  multiplied by exp(-i 2 pi f s), the shift theorem, so a trace whose\n  band is below Nyquist and which is zero at its ends is shifted\n  exactly, to the rounding of double arithmetic; a trace cut off at\n  an end rings there, as any band-limited interpolation does.\n- linear: between the two samples around each output time, with\n  zero beyond the ends; cheap and local, and a low-pass filter\n  whose loss grows toward Nyquist and is largest at half a sample.\n\nA table of shifts comes from wherever the statics were computed, or\nfrom a header table by headermath, for example output=\"tstat\" with\nscale=-0.001 to apply a static stored in milliseconds as a\ncorrection. A shift that is not finite is refused naming the trace,\nand so is a table whose size is not the number of traces, before\nanything is written. Float or double data; run dd first for\nanything else. The arithmetic is double either way, and the output\nkeeps the input's type: double in, double out.\n",
+   "params": [
+    {
+     "name": "shifts",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "scale",
+     "type": "float"
+    },
+    {
+     "name": "interp",
+     "type": "enum"
+    }
+   ],
+   "page": "timeshift.md"
+  },
+  {
    "name": "transp",
    "binary": "gbtransp",
    "summary": "Swap two axes of a hypercube.",
@@ -4956,7 +5192,7 @@
    "name": "volgrid",
    "binary": "gbvolgrid",
    "summary": "A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation.",
-   "description": "The volumes of a joint shear-velocity inversion on a regular grid\n(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were\nmade for its maps, sections and block medians. The input is a field of\njointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior\ndeviation), a cell holding it where it is finite and above zero; top=\nis jointvs's layer tops (topout=), which give each cell's surface and\nthe layers' depths below it; dem= the ground's elevation in metres on\nan x and y grid of the same frame (nodata= in its header, default\n-9999, filled with the median of the other samples; a node beyond the\nDEM takes its nearest edge; one line on stderr counts the samples\nfilled and one the nodes beyond it, and a DEM with no finite sample\nunder the grid is refused). Each finite layer is carried onto the\ngrid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\nsmoothing rbf= (of the natural log when log=y), a gaussian of sig=\nmetres (edges held), and left empty beyond maskr= of the nearest cell.\nThe grid's columns hang from the ground: the DEM after a gaussian of\ndemsig= metres, plus with hang=cells the cells' surface less the DEM\nthere, carried by the spline at rawrbf= (so the columns hang where the\ninversion hung its cells), with the median depths of the cells' layers\n(the last finite layer reaching the bottom); each sample of elevation\nfrom ztop= to zbot= at dz= takes the layer that holds it, empty above\nthe ground. Output: float, x and y on axes 1 and 2, elevation on axis\n3 (descending), zero where empty; fillout= 1 on a cell's node, 2\ninterpolated, 0 empty; surfout= the ground the columns hang from.\nnumpy only.\n",
+   "description": "The volumes of a joint shear-velocity inversion on a regular grid\n(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were\nmade for its maps, sections and block medians. The input is a field of\njointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior\ndeviation), a cell holding it where it is finite and above zero; top=\nis jointvs's layer tops (topout=), which give each cell's surface and\nthe layers' depths below it; dem= the ground's elevation in metres on\nan x and y grid of the same frame (nodata= in its header, default\n-9999, filled with the median of the other samples; a node beyond the\nDEM takes its nearest edge; one line on stderr counts the samples\nfilled and one the nodes beyond it, and a DEM with no finite sample\nunder the grid is refused). Each finite layer is carried onto the\ngrid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\nsmoothing rbf= (of the natural log when log=y), a gaussian of sig=\nmetres (edges held), and left empty beyond maskr= of the nearest cell.\nCells on one line, as a 2D profile's are, take the same spline along\nthe line, and each node reads it at its foot on the line; ny=1 then\ngives the (x, elevation) section, and dem= may be a profile of one\naxis in x, the same ground at every y.\nThe grid's columns hang from the ground: the DEM after a gaussian of\ndemsig= metres, plus with hang=cells the cells' surface less the DEM\nthere, carried by the spline at rawrbf= (so the columns hang where the\ninversion hung its cells), with the median depths of the cells' layers\n(the last finite layer reaching the bottom); each sample of elevation\nfrom ztop= to zbot= at dz= takes the layer that holds it, empty above\nthe ground. Output: float, x and y on axes 1 and 2, elevation on axis\n3 (descending), zero where empty; fillout= 1 on a cell's node, 2\ninterpolated, 0 empty; surfout= the ground the columns hang from.\nnumpy only.\n",
    "params": [
     {
      "name": "top",

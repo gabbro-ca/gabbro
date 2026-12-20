@@ -2518,6 +2518,18 @@ check "threshold refuses a missing value=" "1" \
 refuses "threshold refuses value=nan" "threshold: value=nan is not finite" \
     "$WORK/a.rsf" threshold value=nan
 
+# ---- timeshift -----------------------------------------------------
+# a spike at sample 2 of five, d1=0.004: 0.008 s later is two samples
+# later, and -4 ms through scale=0.001 is one sample earlier.
+check "timeshift moves a spike 0.008 s, two samples, later" \
+    "   0:             0            0            0            1            0" \
+    "$("$GB"math n1=1 result=0.008 > "$WORK/ts_s.rsf" 2>/dev/null; "$GB"spike n1=5 k1=2 | "$GB"timeshift shifts="$WORK/ts_s.rsf" | "$GB"disfil)"
+check "timeshift scale=0.001 reads a table in milliseconds" \
+    "   0:             0            0            1            0            0" \
+    "$("$GB"math n1=1 result=-4 > "$WORK/ts_m.rsf" 2>/dev/null; "$GB"spike n1=5 k1=4 | "$GB"timeshift shifts="$WORK/ts_m.rsf" scale=0.001 | "$GB"disfil)"
+check "timeshift refuses a call with no shifts=" "1" \
+    "$("$GB"spike n1=5 | "$GB"timeshift > /dev/null 2>&1; echo $?)"
+
 # ---- mutter --------------------------------------------------------
 # t = 0 1 2 3 down, x = 0 1 2 across, all ones: the line t = x kills
 # t < x, and a sample exactly on the line survives.
@@ -3304,6 +3316,29 @@ check "and stamps the history under the new name" "1" \
 refuses "dispersion refuses side= and offsets= together" \
     "dispersion: offsets= is given twice, as fold and as causal (side= is another name for it); say it once" \
     "$WORK/disp_two.rsf" dispersion vmin=1 vmax=2 nv=2 side=fold offsets=causal
+# a volume of gathers is a panel per gather in one call (#551): x= a
+# row of offsets per gather, the second gather at twice the first's
+# offsets, so its moveout aligns at c = 2 (cos(pi/8) at c = 1).
+"$GB"math n1=2 n2=2 d1=1 d2=1 result="x1*(x2+1)" > "$WORK/disp_xrows.rsf"
+"$GB"spike n1=8 n2=2 n3=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 > "$WORK/disp_vol.rsf"
+check "dispersion takes a volume, a row of offsets per gather" \
+    "   0:             1   0.98078525    0.9238795            1" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 x="$WORK/disp_xrows.rsf" < "$WORK/disp_vol.rsf" | "$GB"disfil)"
+# a nan offset leaves its trace out: the middle trace's spike, off the
+# moveout, does not enter the panel.
+"$GB"math n1=3 d1=1 result="x1/2*(x1-1)/(x1-1)" > "$WORK/disp_xnan.rsf"
+"$GB"spike n1=8 n2=3 nsp=3 k1=1,4,2 k2=1,2,3 d1=1 d2=1 > "$WORK/disp_three.rsf"
+check "dispersion leaves out a trace whose offset is nan" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 x="$WORK/disp_xnan.rsf" < "$WORK/disp_three.rsf" | "$GB"disfil)"
+"$GB"spike n1=3 d1=1 > "$WORK/disp_x3.rsf"
+refuses "dispersion refuses an x= that is neither one row nor a row per gather" \
+    "dispersion: x= holds 3 offsets for 2 gathers of 2 traces; give 2, one row for every gather, or 4, a row per gather" \
+    "$WORK/disp_vol.rsf" dispersion vmin=1 vmax=2 nv=2 x="$WORK/disp_x3.rsf"
+"$GB"math n1=3 d1=1 result="x1/(2-x1)" > "$WORK/disp_xinf.rsf"
+refuses "dispersion refuses an infinite offset" \
+    "dispersion: x= gives trace 2 an infinite offset; a nan offset leaves a trace out" \
+    "$WORK/disp_three.rsf" dispersion vmin=1 vmax=2 nv=2 x="$WORK/disp_xinf.rsf"
 
 # ---- fbpick ---------------------------------------------------------
 check "fbpick picks a step between 0.100 and 0.102 s at 0.102 s" \
@@ -3312,6 +3347,26 @@ check "fbpick picks a step between 0.100 and 0.102 s at 0.102 s" \
        "$GB"fbpick v=1000 niter=0 pre=0.05 post=0.05 | "$GB"window n1=1 | "$GB"disfil)"
 check "fbpick refuses a call with no guide" "1" \
     "$("$GB"spike n1=100 n2=2 | "$GB"fbpick > /dev/null 2>&1; echo $?)"
+
+# ---- pickclean ------------------------------------------------------
+check "pickclean keeps the longer piece of a curve that jumps" \
+    "   0:           300          300          300          300          300
+   5:           300            0            0            0            0" \
+    "$("$GB"math n1=10 o1=1 d1=1 result='300+105*floor(x1/7)' | "$GB"pickclean jump=0.2 | "$GB"disfil)"
+check "pickclean drops picks of 200 m/s above 10 Hz for receivers 10 m apart" \
+    "   0:           200          200          200            0            0
+   5:             0" \
+    "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean dx=10 | "$GB"disfil)"
+check "pickclean refuses nmin=0" "1" \
+    "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean nmin=0 > /dev/null 2>&1; echo $?)"
+
+# ---- matchfilter ----------------------------------------------------
+check "matchfilter of a spike and the spike two samples later is a spike at lag 2" \
+    "   0:             0            0            1            0" \
+    "$("$GB"spike n1=8 k1=3 > "$WORK/mf_g.rsf"; "$GB"spike n1=8 k1=5 > "$WORK/mf_d.rsf";
+       "$GB"matchfilter green="$WORK/mf_g.rsf" eps=0 tmin=0 tmax=0.012 "$WORK/mf_d.rsf" | "$GB"disfil)"
+check "matchfilter refuses a negative eps=" "1" \
+    "$("$GB"matchfilter green="$WORK/mf_g.rsf" eps=-1 "$WORK/mf_d.rsf" > /dev/null 2>&1; echo $?)"
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \

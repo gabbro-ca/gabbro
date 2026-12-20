@@ -2276,7 +2276,9 @@ def test_mtuq(tmp, gf):
     check(not ws, f'complex arrays whose imaginary parts are zero: numpy warned {[str(q.message) for q in ws]}')
     said = []
     refine('realw', d95, g3, d3, [0.0, nan, -2.0], log=said.append)()
-    check(len(said) == 1 and 'complex' not in said[0]
+    ## the note begins with the file's path, which may hold any word, so
+    ## the reasons are read past it
+    check(len(said) == 1 and 'complex' not in said[0].removeprefix(f'{od / "refine_lune_realw.npz"}: ')
           and '(a NaN gamma, delta or logw, a logw of +inf, or a position off the lune)' in said[0],
           f'[control] a NaN logw in a real array said {said}')
     ## the index of export_greens and the template of write_par are read

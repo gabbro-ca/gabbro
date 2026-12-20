@@ -415,6 +415,21 @@ def _where():
     return extra
 
 
+def refuse_away(flow, plan):
+    '''refuse a submission that would run a task on another host
+    (Resources.host, issue #550): a job on a compute node cannot be
+    counted on to reach another machine by ssh, nor should it hold
+    its node while a task runs elsewhere. before anything is
+    submitted.'''
+    away = [t.name for t, need, _ in plan
+            if need and flow.host_of(t) is not None]
+    if away:
+        raise SlurmError(f'task(s) {" ".join(away)} run on another host '
+                         f'(Resources.host), which a batch job does not '
+                         f'reach; run them with gb run or gb run --executor '
+                         f'srun, or drop host= to run them as jobs')
+
+
 class SlurmSubmitExecutor:
     '''one sbatch per rebuilding task, then exit. the plan is read
     against the queue as well as the cache: a task whose job from an
@@ -449,6 +464,7 @@ class SlurmSubmitExecutor:
         flow.check_inputs()                      # issue #295
         plan    = flow.plan(verify=verify)
         flow.check_lost(plan)                    # issue #237
+        refuse_away(flow, plan)                  # issue #550
         live    = self._still_queued(workdir, {t.name for t, need, _ in plan
                                                if need})
         jobids  = dict(live)
@@ -617,6 +633,7 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
         flow.check_inputs()                      # issue #295
         plan    = flow.plan(verify=verify)
         flow.check_lost(plan)                    # issue #237
+        refuse_away(flow, plan)                  # issue #550
         rebuild = {t.name for t, need, _ in plan if need}
         live    = self._still_queued(workdir, rebuild)
         jobids  = dict(live)
@@ -742,6 +759,11 @@ class SrunExecutor:
         self._lock    = threading.Lock()
 
     def run(self, task, cpus=None):
+        ## a task on another host runs there from this driver, not as a
+        ## step of the allocation (issue #550)
+        if self.flow.host_of(task) is not None:
+            from .remote import RemoteExecutor
+            return RemoteExecutor(self.flow).run(task)
         res    = self.flow.resources_of(task)
         wd     = Path(self.flow.workdir).absolute()
         logdir = wd / 'logs' / task.name
