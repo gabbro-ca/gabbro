@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ada193a3` (2026-12-19) Merge pickclean: pickclean: a picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps (closes #537) (#562)
 - `437cdbc0` (2026-12-19) Merge main into pickclean: main at 84dcdafa (#546, #547, #548, #549, #556, #557, #558, #564, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `6eeaf19a` (2026-12-18) Merge main into pickclean: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `fb809408` (2026-12-18) pickclean: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
