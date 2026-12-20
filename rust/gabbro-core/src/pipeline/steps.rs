@@ -36,7 +36,7 @@ use crate::kernels::gain::Gain;
 use crate::kernels::mask::Mask;
 use crate::kernels::noise::{Draws, Noise};
 use crate::kernels::reverse::{flips, reverse_meta, Reverse};
-use crate::kernels::scale::{multiply, normalize, Scale};
+use crate::kernels::scale::{multiply, normalize, BlockNorm, Scale};
 use crate::kernels::segment::Segment;
 use crate::kernels::sort::{sort, Order};
 use crate::kernels::threshold::Threshold;
@@ -1007,7 +1007,7 @@ impl StepSpec for ScaleSpec {
         real_only("scale", dtype)?;
         let run = match self.0 {
             Scale::Factor(f) => Run::Trace(Box::new(ScaleRun::Factor(f))),
-            Scale::Normalize(axis) => {
+            Scale::Normalize(axis, norm) => {
                 let nd = m.axes.len();
                 if axis.get() > nd {
                     bail!("--axis={axis} outside the input's {nd}");
@@ -1015,7 +1015,7 @@ impl StepSpec for ScaleSpec {
                 if let Some(k) = m.axes.iter().take(axis.get()).position(|a| a.n == 0) {
                     bail!("axis {} is empty, so there is no block to normalize", k + 1);
                 }
-                let run = ScaleRun::Normalize(scale_block(m, axis));
+                let run = ScaleRun::Normalize(scale_block(m, axis), norm);
                 if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) }
             }
         };
@@ -1026,14 +1026,14 @@ impl StepSpec for ScaleSpec {
 /// A scale started: the constant, or the samples in one block.
 pub enum ScaleRun {
     Factor(f64),
-    Normalize(usize),
+    Normalize(usize, BlockNorm),
 }
 
 impl RealOp for ScaleRun {
     fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
         match *self {
             ScaleRun::Factor(f) => multiply(v, f),
-            ScaleRun::Normalize(block) => normalize(v, block),
+            ScaleRun::Normalize(block, norm) => normalize(v, block, norm),
         }
         Ok(())
     }

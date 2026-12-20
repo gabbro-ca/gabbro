@@ -6,9 +6,10 @@
 
 use std::num::NonZeroUsize;
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
-use gabbro_core::kernels::scale::Scale;
+use gabbro_core::kernels::scale::{BlockNorm, Scale};
 use gabbro_core::pipeline::steps::{self, ScaleRun};
 use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Result};
@@ -29,7 +30,10 @@ const HOLD_BYTES: usize = 64 << 20;
                   --rscale together, which name one parameter. An all-zero block stays zero. Float or double \
                   data; run dd first for anything else. The output keeps the input's type, and a double input is \
                   scaled or normalized in double. A constant streams block by block; a normalization holds a few \
-                  blocks at a time, never the whole input."
+                  blocks at a time, never the whole input. A normalization divides each block by its largest \
+                  magnitude, or under --norm=l2 by its euclidean norm, the square root of the sum of its squares, \
+                  summed in double: each trace then has unit energy, as a normalized cross-correlation compares \
+                  traces. --norm with --axis=0 names no block and is refused."
 )]
 pub struct Args {
     /// multiply every value by this [default: 1]
@@ -43,6 +47,10 @@ pub struct Args {
     /// normalizes nothing [default: 0]
     #[arg(long)]
     pub axis: Option<usize>,
+    /// what a block is divided by under --axis: max its largest magnitude, l2 the square root of its sum of
+    /// squares; refused with --axis=0 [default: max]
+    #[arg(long, value_parser = PossibleValuesParser::new(BlockNorm::NAMES).try_map(|s| s.parse::<BlockNorm>()))]
+    pub norm: Option<BlockNorm>,
     #[command(flatten)]
     pub common: cli::Common,
 }
@@ -54,9 +62,13 @@ impl Args {
             bail!("--dscale and --rscale name one parameter; give one");
         }
         let factor = self.dscale.or(self.rscale);
-        match NonZeroUsize::new(self.axis.unwrap_or(0)) {
+        let axis = NonZeroUsize::new(self.axis.unwrap_or(0));
+        if axis.is_none() && self.norm.is_some() {
+            bail!("--norm says how to normalize, and with --axis=0 there is no block to normalize; give --axis too");
+        }
+        match axis {
             Some(_) if factor.is_some() => bail!("a constant and a normalization together; pick one"),
-            Some(axis) => Ok(Scale::Normalize(axis)),
+            Some(axis) => Ok(Scale::Normalize(axis, self.norm.unwrap_or_default())),
             None => Ok(Scale::Factor(factor.unwrap_or(1.0))),
         }
     }
@@ -79,7 +91,7 @@ impl ToolArgs for Args {
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let op = self.op()?;
         let axis = match op {
-            Scale::Normalize(axis) if axis.get() > 1 => axis,
+            Scale::Normalize(axis, _) if axis.get() > 1 => axis,
             _ => return cli::run_step(Self::NAME, m, &self.common, None, steps::scale(op)),
         };
 
@@ -91,6 +103,10 @@ impl ToolArgs for Args {
         let (meta, dtype) = (inp.meta(), inp.dtype());
         // every refusal the step makes, before the output exists
         let mut out_meta = steps::scale(op).start(&meta, dtype)?.meta;
+        let norm = match op {
+            Scale::Normalize(_, norm) => norm,
+            Scale::Factor(_) => BlockNorm::Max,
+        };
         let block = steps::scale_block(&meta, axis);
         let nblocks = meta.counts().iter().product::<usize>() / block;
         let per = (HOLD_BYTES / (block * dtype.size())).clamp(1, nblocks.max(1));
@@ -105,7 +121,7 @@ impl ToolArgs for Args {
         for done in (0..nblocks).step_by(per) {
             let bytes = &mut buf[..per.min(nblocks - done) * block * dtype.size()];
             inp.read(bytes)?;
-            out.write_block(Block::decode(dtype, bytes).apply_real("scale", &ScaleRun::Normalize(block))?)?;
+            out.write_block(Block::decode(dtype, bytes).apply_real("scale", &ScaleRun::Normalize(block, norm))?)?;
         }
         inp.end()?;
         out.finish()
