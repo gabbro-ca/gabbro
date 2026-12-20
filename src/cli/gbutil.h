@@ -150,8 +150,8 @@ void gbcli_set_argv0(const char *argv0);
 
 /* the python package a python-backed tool's module is in: the core's
  * own (its name, GB_NAME) unless a sibling's launcher names its own
- * package here before any dispatch, as gabbro-active's main() does
- * (the core's ADR 0080; ADR 0046, the amendment of 2026-12-19). the
+ * package here, in its main() before any dispatch (ADR 0080; ADR
+ * 0046, the amendment of 2026-12-19). the
  * flow verbs are the core launcher's alone, which never changes it. */
 extern const char *gbcli_python_package;
 

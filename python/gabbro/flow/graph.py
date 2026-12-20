@@ -456,7 +456,7 @@ def sibling_package(top, binary, env=None):
     as gbutil.c's pkg_pythonpath finds it for a sibling's launcher.
 
     Args:
-        top    (str):  the package, gabbro_active for one
+        top    (str):  the sibling's top-level package
         binary (str):  the tool's binary
         env    (dict): the environment the task runs in
 
