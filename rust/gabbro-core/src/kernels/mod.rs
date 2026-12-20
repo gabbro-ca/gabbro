@@ -32,6 +32,7 @@ pub mod reverse;
 pub mod rotate;
 pub mod scale;
 pub mod segment;
+pub mod slant;
 pub mod smooth;
 pub mod sort;
 pub mod spike;

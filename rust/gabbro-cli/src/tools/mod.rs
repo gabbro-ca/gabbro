@@ -37,6 +37,7 @@ pub mod reverse;
 pub mod rotate;
 pub mod scale;
 pub mod segment;
+pub mod slant;
 pub mod smooth;
 pub mod sort;
 pub mod spike;
@@ -139,6 +140,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<rotate::Args>(),
     tool::<scale::Args>(),
     tool::<segment::Args>(),
+    tool::<slant::Args>(),
     tool::<smooth::Args>(),
     tool::<sort::Args>(),
     tool::<spike::Args>(),

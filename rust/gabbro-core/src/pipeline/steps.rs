@@ -51,6 +51,8 @@ use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
 use crate::kernels::mutter::{self, Mutter, Weight};
+use crate::kernels::slant;
+use crate::meta::Value;
 use crate::kernels::spike;
 
 // ---- envelope -----------------------------------------------------------------
@@ -1867,6 +1869,227 @@ impl RealOp for MutterBlock<'_> {
 impl TraceRun for MutterRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         b.apply_real("mutter", &MutterBlock(&self.0, first))
+    }
+}
+
+// ---- slant --------------------------------------------------------------------
+
+/// What `gb slant` is asked: the forward's slope axis (`p0`, `dp`,
+/// `np`), or with `inv` the adjoint's offset axis where the header does
+/// not record it (`x0`, `dx`, `nx`), and the `x` file of one offset per
+/// trace, the forward's input traces or the adjoint's output ones.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SlantArgs {
+    pub inv: bool,
+    pub p0: Option<f64>,
+    pub dp: Option<f64>,
+    pub np: Option<i32>,
+    pub x0: Option<f64>,
+    pub dx: Option<f64>,
+    pub nx: Option<i32>,
+    pub x: Option<PathBuf>,
+}
+
+struct SlantSpec {
+    a: SlantArgs,
+    notes: Notes,
+}
+
+/// `gb slant`: each gather stacked along lines t = tau + p x to the
+/// slopes asked, or with `inv` each panel spread back along them; an
+/// adjoint without `x` on a panel whose forward took one, and a
+/// trace-number axis 2 the forward takes for offsets, are said in
+/// `notes`.
+pub fn slant(a: SlantArgs, notes: Notes) -> Result<Step> {
+    let slopes = a.p0.is_some() || a.dp.is_some() || a.np.is_some();
+    if !a.inv && !(a.p0.is_some() && a.dp.is_some() && a.np.is_some()) {
+        bail!("--p0, --dp, and --np lay out the slope axis; all three are needed");
+    }
+    if a.inv && slopes {
+        bail!("the slope axis rides in on the input; --p0, --dp, and --np are the forward's");
+    }
+    if !a.inv && (a.x0.is_some() || a.dx.is_some() || a.nx.is_some()) {
+        bail!("--x0, --dx, and --nx are the adjoint's; the forward reads the offsets from the input");
+    }
+    if !a.inv {
+        for (key, v) in [("p0", a.p0), ("dp", a.dp)] {
+            let v = v.unwrap_or(0.0);
+            if !v.is_finite() {
+                bail!("--{key}={} is not finite", spike::num(v));
+            }
+        }
+        if a.dp.unwrap_or(0.0) <= 0.0 || a.np.unwrap_or(0) < 1 {
+            bail!("--dp must be positive and --np at least 1");
+        }
+    }
+    Ok(Box::new(SlantSpec { a, notes }))
+}
+
+/// A header value the stack indexes with: nan or inf is refused.
+fn header_finite(key: &str, v: f64) -> Result<()> {
+    if !v.is_finite() {
+        bail!("{key}={} is not finite", spike::num(v));
+    }
+    Ok(())
+}
+
+/// The value of an option checked against what the forward recorded
+/// under `key`: the record wins, the option fills in where there is
+/// none, and the two may not differ.
+fn recorded<V: Copy + PartialEq>(rec: Option<V>, opt: Option<V>, key: &str, name: &str, none: &str) -> Result<V> {
+    match (rec, opt) {
+        (Some(r), Some(o)) if o != r => bail!("--{name} contradicts the {key} the forward recorded"),
+        (Some(r), _) => Ok(r),
+        (None, Some(o)) => Ok(o),
+        (None, None) => bail!("{none}"),
+    }
+}
+
+impl StepSpec for SlantSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let a = &self.a;
+        real_only("slant", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to stack over");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let (n1, n2) = (a1.n, a2.n);
+        if n1 < 2 {
+            bail!("axis 1 needs at least two samples to share a line between");
+        }
+        if a1.d.is_nan() || a1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        header_finite("d1", a1.d)?;
+        if a.inv || a.x.is_none() {
+            header_finite("d2", a2.d)?;
+            header_finite("o2", a2.o)?;
+        }
+
+        // the offset axis to restore: recorded keys win, options fill in
+        // for a foreign panel, contradictions are refused
+        let (nx, x0, dx) = if a.inv {
+            let key_int = |k: &str| m.get(k).and_then(Value::as_int).and_then(|v| i32::try_from(v).ok());
+            let key_f64 = |k: &str| m.get(k).and_then(Value::as_f64);
+            let none = "--inv on a panel with no slant_ keys needs --x0, --dx, and --nx to say the offsets";
+            let nx = recorded(key_int("slant_n2"), a.nx, "slant_n2", "nx", none)?;
+            let x0 = recorded(key_f64("slant_o2"), a.x0, "slant_o2", "x0", "--inv needs --x0 when the header does not record it")?;
+            let dx = recorded(key_f64("slant_d2"), a.dx, "slant_d2", "dx", "--inv needs --dx when the header does not record it")?;
+            for (key, v) in [("x0", x0), ("dx", dx)] {
+                if !v.is_finite() {
+                    bail!("--{key}={} is not finite", spike::num(v));
+                }
+            }
+            if nx < 1 || dx == 0.0 {
+                bail!("the offset axis to restore is empty");
+            }
+            (nx as usize, x0, dx)
+        } else {
+            (0, 0.0, 0.0)
+        };
+
+        // x gives one offset per trace in place of o2 and d2 (the
+        // forward's input traces) or x0 and dx (the adjoint's output
+        // ones); the forward's slope unit is then over x's unit1
+        let mut xunit = a2.unit.clone();
+        let xoff = match &a.x {
+            Some(p) => {
+                let (v, u) = side::offsets(p, if a.inv { nx } else { n2 })?;
+                xunit = Some(u);
+                Some(v)
+            }
+            None => {
+                if a.inv
+                    && let Some(s) = m.get("slant_x")
+                {
+                    self.notes.say(format!(
+                        "the forward took its offsets from x={s}, and without x= the adjoint spreads to x0 + j dx \
+                         of the axis it restores"
+                    ));
+                }
+                None
+            }
+        };
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to stack");
+        }
+        if !a.inv
+            && a.x.is_none()
+            && let Some(note) = trace_axis_note(m)
+        {
+            self.notes.say(note);
+        }
+
+        let steps = |o: f64, d: f64, n: usize| (0..n).map(|k| o + k as f64 * d).collect::<Vec<f64>>();
+        let mut meta = m.clone();
+        let run = if a.inv {
+            let label = m.get("slant_label2").map(Value::to_string).unwrap_or_else(|| "Offset".into());
+            let unit = m.get("slant_unit2").map(Value::to_string);
+            meta.remove_prefix("slant_");
+            meta.axes[1] = Axis { n: nx, d: dx, o: x0, label: Some(label), unit };
+            let x = xoff.unwrap_or_else(|| steps(x0, dx, nx));
+            SlantRun { inv: true, n1, d1: a1.d, nin: n2, p: steps(a2.o, a2.d, n2), x }
+        } else {
+            let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.unwrap_or(0.0), a.np.unwrap_or(0) as usize);
+            let unit = match (a1.unit.as_deref(), xunit.as_deref()) {
+                (Some(t), Some(x)) if !t.is_empty() && !x.is_empty() => Some(format!("{t}/{x}")),
+                _ => None,
+            };
+            meta.axes[1] = Axis { n: np, d: dp, o: p0, label: Some("Slope".into()), unit };
+            meta.set("slant_n2", n2 as i64)?;
+            meta.set("slant_o2", a2.o)?;
+            meta.set("slant_d2", a2.d)?;
+            if let Some(l) = &a2.label {
+                meta.set("slant_label2", l.as_str())?;
+            }
+            if let Some(u) = &a2.unit {
+                meta.set("slant_unit2", u.as_str())?;
+            }
+            if let Some(p) = &a.x {
+                meta.set("slant_x", p.to_string_lossy().into_owned())?;
+            }
+            let x = xoff.unwrap_or_else(|| steps(a2.o, a2.d, n2));
+            SlantRun { inv: false, n1, d1: a1.d, nin: n2, p: steps(p0, dp, np), x }
+        };
+        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+/// The stack or its adjoint over every gather: `nin` traces of `n1`
+/// samples in, the slopes `p` and the offsets `x`.
+struct SlantRun {
+    inv: bool,
+    n1: usize,
+    d1: f64,
+    nin: usize,
+    p: Vec<f64>,
+    x: Vec<f64>,
+}
+
+impl SlantRun {
+    fn gathers<T: Real>(&self, v: &[T]) -> Vec<T> {
+        use rayon::prelude::*;
+        let nout = if self.inv { self.x.len() } else { self.p.len() };
+        let (gin, gout) = (self.n1 * self.nin, self.n1 * nout);
+        let mut out = vec![T::zero(); v.len() / gin * gout];
+        v.par_chunks(gin).zip(out.par_chunks_mut(gout)).for_each(|(g, o)| {
+            if self.inv {
+                slant::adjoint(g, &self.p, &self.x, self.n1, self.d1, o);
+            } else {
+                slant::forward(g, &self.x, &self.p, self.n1, self.d1, o);
+            }
+        });
+        out
+    }
+}
+
+impl WholeRun for SlantRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.gathers(&v)),
+            Block::F64(v) => Block::F64(self.gathers(&v)),
+            _ => bail!("slant was handed samples of the wrong type"),
+        })
     }
 }
 
