@@ -87,9 +87,10 @@ impl Histogram {
     /// The counts of `v` in the bins of `r`, each spanning [edge, next
     /// edge) and the last closed, as numpy.histogram does. The values
     /// outside the range and the nan ones are dropped, and how many is
-    /// said in `notes`.
-    pub fn count<T: Real>(&self, v: &[T], r: &Range, notes: &Notes) -> Vec<i32> {
-        let mut cnt = vec![0i32; self.nbin];
+    /// said in `notes`. A bin holding more values than an int32 counts is
+    /// refused, where it would otherwise wrap.
+    pub fn count<T: Real>(&self, v: &[T], r: &Range, notes: &Notes) -> Result<Vec<i32>> {
+        let mut cnt = vec![0u64; self.nbin];
         let (mut dropped, mut nan) = (0usize, 0usize);
         for x in v {
             let x: f64 = x.as_();
@@ -110,7 +111,12 @@ impl Histogram {
         if nan > 0 {
             notes.say(format!("{nan} nan values dropped"));
         }
-        cnt
+        cnt.iter()
+            .enumerate()
+            .map(|(k, &c)| {
+                i32::try_from(c).or_else(|_| bail!("bin {} holds {c} values, more than an int32 count holds", k + 1))
+            })
+            .collect()
     }
 }
 
@@ -128,7 +134,7 @@ mod tests {
         let h = hist(2, Some(0.0), Some(4.0));
         let r = h.range_of(&v).unwrap();
         let notes = Notes::default();
-        assert_eq!(h.count(&v, &r, &notes), [2, 3]);
+        assert_eq!(h.count(&v, &r, &notes).unwrap(), [2, 3]);
         assert_eq!(notes.take(), ["1 values outside [0, 4] dropped", "1 nan values dropped"]);
         let m = h.meta(&r, false);
         assert_eq!((m.axes[0].n, m.axes[0].d, m.axes[0].o), (2, 2.0, 1.0));

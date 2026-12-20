@@ -771,8 +771,8 @@ fn histogram_input(m: &Meta, dtype: Dtype) -> Result<()> {
 /// The counts of a real block in the bins of `r`, as int samples.
 fn histogram_counts(h: &Histogram, b: &Block, r: &Range, notes: &Notes) -> Result<Block> {
     let counts = match b {
-        Block::F32(v) => h.count(v, r, notes),
-        Block::F64(v) => h.count(v, r, notes),
+        Block::F32(v) => h.count(v, r, notes)?,
+        Block::F64(v) => h.count(v, r, notes)?,
         _ => bail!("histogram was handed samples of the wrong type"),
     };
     Ok(Block::decode(Dtype::I32, bytemuck::cast_slice(&counts)))
