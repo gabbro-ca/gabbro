@@ -65,18 +65,6 @@ impl Args {
     }
 }
 
-/// A file a side option reads is no output, as a positional input is
-/// not: refused in the sentence of the input's own rule, which the
-/// options every tool takes give when the file is named as an input.
-pub(crate) fn side_clash(output: Option<&Path>, sides: &[Option<&Path>]) -> Result<()> {
-    let Some(out) = output else { return Ok(()) };
-    for side in sides.iter().flatten() {
-        let probe = cli::Common { files: vec![side.to_path_buf()], out: Some(out.to_path_buf()), ..Default::default() };
-        probe.files(1)?;
-    }
-    Ok(())
-}
-
 /// Run `step` (made with the notes it says) as `tool`, the whole input
 /// at once, in the C tools' order: a file a side option reads is refused
 /// as the output when --out or -o names it, before anything is read,
@@ -93,7 +81,7 @@ pub(crate) fn run_whole(
     let (inputs, output) = common.files(1)?;
     let named = common.out.is_some() || common.o.is_some();
     if named {
-        side_clash(output.as_deref(), sides)?;
+        cli::side_clash(output.as_deref(), sides)?;
     }
     let notes = Notes::default();
     let step = step(notes.clone())?;
@@ -118,7 +106,7 @@ pub(crate) fn run_whole(
     }
     let res = done?;
     if !named {
-        side_clash(output.as_deref(), sides)?;
+        cli::side_clash(output.as_deref(), sides)?;
     }
     out_meta.history.push(cli::stamp(tool, m, &inputs));
     let mut out = common.writer(output.as_deref(), &out_meta, out_type, &files)?;

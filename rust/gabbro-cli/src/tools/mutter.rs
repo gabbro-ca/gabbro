@@ -5,7 +5,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/mutter/main.c.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use clap::ArgMatches;
 use gabbro_core::kernels::mutter::{Taper, Weight};
@@ -84,34 +84,6 @@ pub struct Args {
     pub common: cli::Common,
 }
 
-/// Whether two names are one file: the same name, or one file once
-/// links and dots are resolved.
-fn same_file(a: &Path, b: &Path) -> bool {
-    a == b
-        || match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
-            (Ok(x), Ok(y)) => x == y,
-            _ => false,
-        }
-}
-
-/// The refusal of an output that is a file a side option reads
-/// (`--x=a.rsf --out=a.rsf`), made before anything is opened, in the
-/// sentence of an output that is an input, as the C front end makes it
-/// for a parameter whose tool.toml says file = "in".
-pub(crate) fn side_clash(common: &cli::Common, sides: &[Option<&Path>]) -> Result<()> {
-    let (_, output) = common.files(1)?;
-    if let Some(o) = &output
-        && sides.iter().flatten().any(|s| same_file(s, o))
-    {
-        bail!(
-            "output '{}' is also an input; a tool cannot read and overwrite one file. write to another name, \
-             then mv",
-            o.display()
-        );
-    }
-    Ok(())
-}
-
 /// A value the mute computes with: nan or inf is refused.
 fn finite(key: &str, v: f64) -> Result<f64> {
     if !v.is_finite() {
@@ -182,7 +154,8 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        side_clash(&self.common, &[self.x.as_deref(), self.tmute.as_deref()])?;
+        let (_, output) = self.common.files(1)?;
+        cli::side_clash(output.as_deref(), &[self.x.as_deref(), self.tmute.as_deref()])?;
         let (by, w) = self.mute()?;
         let notes = Notes::default();
         run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes)

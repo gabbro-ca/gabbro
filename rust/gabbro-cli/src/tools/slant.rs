@@ -13,7 +13,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
-use crate::tools::mutter::side_clash;
 use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
@@ -112,7 +111,8 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        side_clash(&self.common, &[self.x.as_deref()])?;
+        let (_, output) = self.common.files(1)?;
+        cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         let notes = Notes::default();
         run_noted(Self::NAME, m, &self.common, steps::slant(self.slant(), notes.clone())?, &notes)
     }

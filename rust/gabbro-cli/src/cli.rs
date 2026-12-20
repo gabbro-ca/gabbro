@@ -149,6 +149,18 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
     Ok((ax, v))
 }
 
+/// A file a side option reads is no output, as a positional input is
+/// not: refused in the sentence of the input's own rule, which the
+/// options every tool takes give when the file is named as an input.
+pub fn side_clash(output: Option<&Path>, sides: &[Option<&Path>]) -> Result<()> {
+    let Some(out) = output else { return Ok(()) };
+    for side in sides.iter().flatten() {
+        let probe = Common { files: vec![side.to_path_buf()], out: Some(out.to_path_buf()), ..Default::default() };
+        probe.files(1)?;
+    }
+    Ok(())
+}
+
 /// clap's value parser for a count, which is at least 1: the type says so
 /// from here on, so nothing past the command line checks for a zero.
 pub fn count(s: &str) -> std::result::Result<NonZeroUsize, String> {

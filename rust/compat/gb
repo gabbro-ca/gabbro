@@ -85,14 +85,23 @@ def translate(tool, args):
 
 
 def side_joined(tool, argv):
-    '''each side file C names as the word after its key, joined to it'''
+    '''--key value as --key=value for a side file of SIDE_FILES, as C binds
+    the next word when it is no long option itself'''
     out, it = [], iter(argv)
     for a in it:
-        if a.startswith('--') and (tool, a[2:]) in SIDE_FILES:
-            v = next(it, None)
-            out.append(a if v is None else f'{a}={v}')
-        else:
+        if a == '--':
             out.append(a)
+            out.extend(it)
+            break
+        v = None
+        if a.startswith('--') and '=' not in a and (tool, a[2:]) in SIDE_FILES:
+            v = next(it, None)
+        if v is None:
+            out.append(a)
+        elif v.startswith('--') and len(v) > 2:
+            out += [a, v]
+        else:
+            out.append(f'{a}={v}')
     return out
 
 
@@ -148,9 +157,8 @@ def main():
     name = os.path.basename(sys.argv[0])
     if name.startswith('gb') and name != 'gb':
         argv = [name[2:]] + argv
-    ## the registry's own description of a tool stays the C one's, and so
-    ## does its help, whose first line the suite holds to the C front end's
-    if argv and argv[0] in PORTED and '--describe' not in argv and '--help' not in argv:
+    ## the registry's own description of a tool stays the C one's
+    if argv and argv[0] in PORTED and '--describe' not in argv:
         tool = argv[0]
         ## the rust in describes RSF files alone: a store's report is the
         ## python side's (io.info), which the C in runs, so a call that

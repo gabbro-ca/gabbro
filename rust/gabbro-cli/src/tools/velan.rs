@@ -4,7 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/velan/main.c.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use clap::ArgMatches;
 use gabbro_core::io::Reader;
@@ -72,22 +72,6 @@ impl Args {
         let v = Velan { v0, dv, nv: nv.into(), rect: self.rect.unwrap_or(5).into() };
         steps::velan(v, self.x.clone(), notes)
     }
-
-    /// Refuses an output that is the file --x names (or a link to it), in
-    /// the sentence of an output that is also an input.
-    fn output_is_not_x(&self, output: Option<&Path>) -> Result<()> {
-        let (Some(o), Some(x)) = (output, self.x.as_deref()) else { return Ok(()) };
-        let same = o == x
-            || matches!((std::fs::canonicalize(o), std::fs::canonicalize(x)), (Ok(a), Ok(b)) if a == b);
-        if same {
-            bail!(
-                "output '{}' is also an input; a tool cannot read and overwrite one file. write to another name, \
-                 then mv",
-                o.display()
-            );
-        }
-        Ok(())
-    }
 }
 
 /// The whole input at once, as the C tool holds it; a trace-number axis 2
@@ -109,7 +93,7 @@ impl ToolArgs for Args {
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let (inputs, output) = self.common.files(1)?;
         if self.common.out.is_some() || self.common.o.is_some() {
-            self.output_is_not_x(output.as_deref())?;
+            cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         }
         let notes = Notes::default();
         let step = self.step_with(notes.clone())?;
@@ -120,7 +104,7 @@ impl ToolArgs for Args {
         let mut p = Pipeline::new();
         p.push(Self::NAME, step, cli::stamp(Self::NAME, m, &inputs));
         let plan = p.plan(&inp.meta(), inp.dtype())?;
-        self.output_is_not_x(output.as_deref())?;
+        cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         let mut out = self.common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("velan: {note}");

@@ -96,3 +96,14 @@ smooth mem=1.32e-4 refuses the same input as double, 216 kB, in one line that na
 # none of the other ci legs is arm64 linux to see it
 @linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag on a sample
 @linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag half-way between two samples
+
+# the help is clap's, which opens with the tool's description and not
+# with C's "gb<tool>: " line; the call is still answered at exit 0, with
+# nothing on stderr and the file it names left as it was, which is what
+# these checks hold the help to
+nmo vel=v in out=v --help prints the help
+[control] mutter x=x out=x --help prints the help
+[control] slant x=x out=x --help prints the help
+[control] nmo vel=x out=x --help prints the help
+[control] inmo vel=x out=x --help prints the help
+[control] velan x=x out=x --help prints the help
