@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4818e53b` (2026-12-20) Merge adr-fwi: adr: 0079, gabbro takes on full-waveform inversion, in gabbro-inversion, on gabbro-wave's own engine (#573)
 - `b68e4379` (2026-12-20) Merge main into adr-fwi: main at 98e97150 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #563, #564, #565, #566, #567, #568, #569, #571, #575, #576, #577, #578); HISTORY keeps both sides, the branch's entries first
 - `d2aee2be` (2026-12-19) adr: 0079, gabbro takes on full-waveform inversion, in gabbro-inversion, on gabbro-wave's own engine (the maintainer's rulings of 2026-12-18 and 19)
 - `bc2a02fe` (2026-12-20) Merge bridge-tmp-path: tests: the words a message must not hold are looked for past the temp folder's path, so a TMPDIR whose path holds such a word fails no suite (#577)
