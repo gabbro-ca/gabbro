@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `16ae6104` (2026-12-19) Merge geometry: geometry: station and source coordinates from a CSV table, a fitted line, distances, and the SEG-Y header table filled (#564)
 - `22f7ffcb` (2026-12-19) Merge main into geometry: main at 48dfa83d (#575); HISTORY keeps both sides, the branch's entries first
 - `d46e324b` (2026-12-19) Merge main into geometry: main at b0c4a4e9 (#546, #547, #548, #549, #556, #557, #567, #568, #571); HISTORY keeps both sides, the branch's entries first
 - `e647b8ab` (2026-12-18) Merge main into geometry: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
