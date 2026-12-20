@@ -596,22 +596,66 @@ static const char *find_self(const char *argv0, char *buf, size_t n)
     return argv0;
 }
 
+const char *gbcli_python_package = GB_NAME;
+
+void gbcli_python_module(const char *tail, char *buf, size_t n)
+{
+    snprintf(buf, n, "%s.%s", gbcli_python_package, tail);
+}
+
 /* prepend the package directory to PYTHONPATH so a clean checkout
  * works with nothing installed: $GB_PYTHONPATH wins, else walk up
  * from the binary's real location looking for the package in either
  * layout, <root>/python (a checkout) or <prefix>/lib/<name>/python
  * (make install, cmake --install). quietly does nothing when neither
- * is found; a pip-installed package serves. */
+ * is found; a pip-installed package serves. a sibling's launcher
+ * (gbcli_python_package set) is read below. */
 static void pkg_pythonpath(void)
 {
     static char self[4096];
     static char root[4096];
     static char probe[4400];
-    static char merged[8800];
+    static char sibdir[4400];
+    static char merged[13300];
     const char *pkg = getenv("GB_PYTHONPATH");
     const char *old = getenv("PYTHONPATH");
+    const char *own = gbcli_python_package;
     int         depth;
 
+    /* a sibling's launcher puts its own package first, found in a
+     * checkout of the sibling above its binary, and GB_PYTHONPATH
+     * after it, which names the core's package as it does for the
+     * core's tools; an installed sibling and core need neither. */
+    if (strcmp(own, GB_NAME) != 0) {
+        const char *sib = NULL;
+
+        if (realpath(find_self(g_argv0, self, sizeof self), root) != NULL) {
+            for (depth = 0; depth < 4; depth++) {
+                char *slash = strrchr(root, '/');
+
+                if (slash == NULL || slash == root) break;
+                *slash = '\0';
+                snprintf(probe, sizeof probe, "%s/python/%s/__init__.py",
+                         root, own);
+                if (access(probe, R_OK) == 0) {
+                    snprintf(sibdir, sizeof sibdir, "%s/python", root);
+                    sib = sibdir;
+                    break;
+                }
+            }
+        }
+        if (pkg != NULL && pkg[0] == '\0') pkg = NULL;
+        if (old != NULL && old[0] == '\0') old = NULL;
+        if (sib == NULL && pkg == NULL) return;
+        snprintf(merged, sizeof merged, "%s%s%s%s%s",
+                 sib != NULL ? sib : "",
+                 sib != NULL && pkg != NULL ? ":" : "",
+                 pkg != NULL ? pkg : "",
+                 old != NULL ? ":" : "",
+                 old != NULL ? old : "");
+        setenv("PYTHONPATH", merged, 1);
+        return;
+    }
     if (pkg == NULL || pkg[0] == '\0') {
         pkg = NULL;
         if (realpath(find_self(g_argv0, self, sizeof self), root) != NULL) {
@@ -703,7 +747,7 @@ int gbcli_exec_python(const char *tail, int argc, char **argv)
     int         i;
 
     if (py == NULL || py[0] == '\0') py = "python3";
-    snprintf(module, sizeof module, "%s.%s", GB_NAME, tail);
+    gbcli_python_module(tail, module, sizeof module);
 
     pargs = malloc(((size_t)argc + 6) * sizeof *pargs);
     if (pargs == NULL) {

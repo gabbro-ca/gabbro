@@ -70,9 +70,9 @@ from pathlib import Path
 
 from . import keys
 from .cache import digester, rsf_binary
-from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
-                    max_positional_inputs, names_its_output,
-                    positional_inputs, run_action, seam_package)
+from .graph import (PYTHON_SEAM, ToolInfo, max_positional_inputs,
+                    names_its_output, positional_inputs, run_action,
+                    seam_of, seam_package, sibling_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
 ## of src/cli/gbutil.c, line for line (scripts/check_seam.py holds the
@@ -212,7 +212,8 @@ def describe(binary):
                     device=d.get('device'),
                     max_inputs=max_positional_inputs(d.get('inputs')),
                     named_output=names_its_output(d.get('inputs')),
-                    build_hash=d.get('build_hash') or None)
+                    build_hash=d.get('build_hash') or None,
+                    python=d.get('python') or None)
 
 
 def detect_gpus():
@@ -458,14 +459,26 @@ def seam_start(tool, info, env):
         it started python: where its tools live and what they are
         called (GB_BIN, GB_PREFIX), its version for the history line
         (GB_TOOL_VERSION), and the package it serves first on
-        PYTHONPATH, which is the package the task key hashes.
+        PYTHONPATH, which is the package the task key hashes. a
+        sibling's tool (the module its --describe names is in another
+        package; ADR 0046, the amendment of 2026-12-19) has its own
+        package found as its launcher finds it, and the core's after
+        it, the one this engine imports and keys.
     '''
-    name = info.name if info.name in PYTHON_SEAM else tool
-    if name not in PYTHON_SEAM or name in SEAM_BINARY:
+    seam = seam_of(tool, info)
+    if seam is None:
         return None
+    module, named, top = seam
+    if top == __package__.split('.')[0]:
+        name = info.name if info.name in PYTHON_SEAM else tool
+        pkgs = [str(seam_package(info.binary, env))]
+    else:
+        name = info.name or tool
+        _, head = sibling_package(top, info.binary, env)
+        pkgs = [str(d) for d in head] + [str(seam_package(None, env))]
     py   = env.get('GB_PYTHON') or sys.executable
-    head = [py, '-B', '-c', PY_BOOT, f'{__package__.split(".")[0]}.{PYTHON_SEAM[name]}']
-    if name in SEAM_NAMED:
+    head = [py, '-B', '-c', PY_BOOT, module]
+    if named:
         head.append(name)
     add = {'GB_TOOL': name}
     if info.binary:
@@ -477,9 +490,8 @@ def seam_start(tool, info, env):
     version = (info.tool_id or '').partition('@')[2]
     if version:
         add['GB_TOOL_VERSION'] = version
-    pkg = str(seam_package(info.binary, env))
     old = env.get('PYTHONPATH')
-    add['PYTHONPATH'] = f'{pkg}:{old}' if old else pkg
+    add['PYTHONPATH'] = ':'.join(pkgs + ([old] if old else []))
     return head, add
 
 

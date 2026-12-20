@@ -53,7 +53,7 @@ import threading
 import time
 from pathlib import Path
 
-from .graph import ActionError, PYTHON_SEAM, in_environment
+from .graph import ActionError, in_environment, seam_of
 from .proc import BLAS_VARS, PY_THREADS, ProcError, ProcExecutor
 
 RUNNER  = Path(__file__).with_name('remote_runner.py')
@@ -292,7 +292,9 @@ class RemoteExecutor:
         ## each program by its name, found on the host's PATH
         spec['stages']    = [[os.path.basename(str(a[0]))]
                              + [str(x) for x in a[1:]] for a in argvs]
-        spec['stage_env'] = [dict(PY_THREADS) if t in PYTHON_SEAM else {}
+        ## a python-backed tool's threads held to the task's, a
+        ## sibling's among them (its --describe names its module)
+        spec['stage_env'] = [dict(PY_THREADS) if seam_of(t, self.flow._tool_named(t)) else {}
                              for t in tools]
         return spec, blobs, []
 
