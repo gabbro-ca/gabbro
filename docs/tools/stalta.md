@@ -70,7 +70,7 @@ mseed_ids, the channels of axis 2 in order, go to both tables as
 record_mseed_ids, which pickphase holds the record it picks to. ratioout=
 writes the ratio itself, the input's shape and type, and is written
 in full before a refusal, so it outlives a run that finds no event.
-A record with no event is refused, in one line that says how many stations began a
+A record with no event is refused unless none=empty, in one line that says how many stations began a
 trigger within win= at most; so is a sample that is nan or inf,
 named with its trace and time. One trace is held at a time; the
 triggers are held until the end.
@@ -92,6 +92,7 @@ triggers are held until the end.
 | `coin=` | int | 4 | the stations whose triggers must begin within win= for an event; at least 1 and at most the traces. four picks at three stations are what hypoloc locates from |
 | `sigmas=` | float | off | raise coin= above chance: to ceil(m + sigmas sqrt(m)) when that is larger, m the trigger starts of every trace per second they may begin in (after the first lta=) times win=, the count chance gives within win= taken as a Poisson count; positive and finite; the tables carry the coin= used as stalta_coin= |
 | `win=` | float | 2 | the coincidence window, in the unit of axis 1: at least the longest moveout of the first arrival across the array; a trigger that begins within it of an event's first trigger belongs to no other event |
+| `none=` | enum | refuse | a record with no event: refuse, exit 1 and write no table but ratioout=; empty, write the events and trigout= with no rows (n2 = 0) and exit 0, the line on stderr saying so, so that a flow over many records goes on past a quiet one |
 | `trigout=` | string, file out | `-` | where to write the triggers of the events, the table pickphase reads: double, n1 = 4 (event, station, begin, end on axis 1, an end cut at the end of the event's window), n2 = triggers |
 | `ratioout=` | string, file out | `-` | where to write the ratio of the short and the long average, the input's shape and type; written in full before a refusal |
 

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -174,10 +174,13 @@ class ChunkWriter:
         self.axes = tuple(
             a if isinstance(a, Axis) else Axis(*a) if isinstance(a, tuple)
             else Axis(n=int(a)) for a in axes)
+        ## an axis of zero samples is a store of no samples, as an
+        ## rsf file of one is (rsf-v1.md): a table of no rows, which
+        ## pickphase none=empty writes, converts and comes back
         for i, a in enumerate(self.axes, start=1):
-            if a.n <= 0:
-                raise RsfError(f'axis {i} has n={a.n}; every axis '
-                               f'needs at least one sample')
+            if a.n < 0:
+                raise RsfError(f'axis {i} has n={a.n}; an axis holds '
+                               f'zero samples or more')
         shape = tuple(a.n for a in reversed(self.axes))
         if chunks is not None:
             if len(chunks) != len(shape):
@@ -186,8 +189,9 @@ class ChunkWriter:
             if any(c <= 0 for c in chunks):
                 raise RsfError('a chunk of zero samples is no chunk')
             ## chunk= arrives in RSF axis order; zarr wants storage
-            ## order, and a chunk larger than the axis is clipped.
-            chunks = tuple(min(c, n) for c, n in
+            ## order, and a chunk larger than the axis is clipped, to
+            ## one sample on an axis of none (zarr takes no chunk of 0).
+            chunks = tuple(min(c, max(n, 1)) for c, n in
                            zip(reversed(chunks), shape))
         ## a fresh store replaces a previous one whole, but a path
         ## that exists and is not a zarr array is somebody's data.
