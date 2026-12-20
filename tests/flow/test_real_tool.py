@@ -248,16 +248,16 @@ def sibling_seam_checks(work, build):
     it, with the core's package after it; the task is keyed on both
     packages, so an edit to the sibling's module rebuilds what it
     wrote. the sibling's tool here bears the name of a tool of the
-    core's table, as delaytime does while it moves, and its module,
-    not the table's, is the one run. the launcher's own report of
-    the module is held first.'''
+    core's table, as a tool does while it moves to a sibling, and
+    its module, not the table's, is the one run. the launcher's own
+    report of the module is held first.'''
     def py_of(name):
         return describe(Path(build) / f'gb{name}').python
     check('a python-backed tool names its module and its name rule',
-          py_of('delaytime') == {'module': 'gabbro.passive.delaytime', 'named': False}
+          py_of('velbody') == {'module': 'gabbro.passive.velbody', 'named': False}
           and py_of('grey') == {'module': 'gabbro.plot.cli', 'named': True}
           and py_of('window') is None,
-          f'{py_of("delaytime")}, {py_of("grey")}, {py_of("window")}')
+          f'{py_of("velbody")}, {py_of("grey")}, {py_of("window")}')
     sib  = work / 'sib'
     pkg  = sib / 'python' / 'fakesib'
     pkg.mkdir(parents=True)
