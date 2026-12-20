@@ -49,6 +49,7 @@ pub mod stretch;
 pub mod taper;
 pub mod threshold;
 pub mod transp;
+pub mod velan;
 pub mod wavelet;
 pub mod window;
 
@@ -154,6 +155,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<taper::Args>(),
     tool::<threshold::Args>(),
     tool::<transp::Args>(),
+    tool::<velan::Args>(),
     tool::<wavelet::Args>(),
     tool::<window::Args>(),
 ];

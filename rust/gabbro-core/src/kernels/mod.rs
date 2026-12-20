@@ -43,4 +43,5 @@ pub mod stretch;
 pub mod taper;
 pub mod threshold;
 pub mod transp;
+pub mod velan;
 pub mod wavelet;

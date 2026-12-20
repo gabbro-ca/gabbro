@@ -73,6 +73,7 @@ mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather
 mutter refuses a nan in tmute=
 slant refuses an x= of 6 offsets for 7 traces
 slant inv=y refuses an x= whose count is not the traces it restores
+velan refuses an x= of 6 offsets for 7 traces
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double

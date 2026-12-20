@@ -1,0 +1,283 @@
+// velan: the semblance velocity panel of a CMP gather.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: port of tools/velan/main.c, and gbcli_warn_trace_axis in
+// src/cli/gbutil.c.
+
+use crate::axis::Axis;
+use crate::kernels::quantile::num;
+use crate::{bail, Real, Result};
+
+/// The velocity axis of a scan, `nv` trial velocities from `v0` in steps
+/// of `dv`, and its window, `2 rect - 1` samples around each time.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Velan {
+    pub v0: f64,
+    pub dv: f64,
+    pub nv: i64,
+    pub rect: i64,
+}
+
+impl Velan {
+    /// Refuses a velocity that is not finite, a velocity axis that is not
+    /// positive or holds no velocity, and a window of no samples.
+    pub fn validate(&self) -> Result<()> {
+        for (key, v) in [("v0", self.v0), ("dv", self.dv)] {
+            if !v.is_finite() {
+                bail!("--{key}={} is not finite", num(v));
+            }
+        }
+        // both are finite here, so not positive is at or below zero
+        if self.v0 <= 0.0 || self.dv <= 0.0 || self.nv < 1 {
+            bail!("--v0 and --dv must be positive and --nv at least 1");
+        }
+        if self.rect < 1 {
+            bail!("--rect={} must be positive", self.rect);
+        }
+        Ok(())
+    }
+
+    /// Axis 2 of the panel: the velocities, labeled Velocity, in the
+    /// offsets' unit over the time unit when both are named, and with no
+    /// unit otherwise.
+    pub fn axis(&self, xunit: Option<&str>, tunit: Option<&str>) -> Axis {
+        let unit = match (xunit, tunit) {
+            (Some(x), Some(t)) if !x.is_empty() && !t.is_empty() => Some(format!("{x}/{t}")),
+            _ => None,
+        };
+        Axis { n: self.nv as usize, d: self.dv, o: self.v0, label: Some("Velocity".into()), unit }
+    }
+}
+
+/// How a window's sums are made: a float gather's as differences of
+/// running sums over the whole trace, a double one's from the window's
+/// own terms, through running sums inside blocks of the window's length,
+/// so a quiet window after a loud one keeps double accuracy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sums {
+    Prefix,
+    Blocks,
+}
+
+/// A scan fitted to its gathers: `n1` time samples from `o1` in steps of
+/// `d1`, one offset per trace, and the velocities and window of `v`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scan {
+    pub n1: usize,
+    pub o1: f64,
+    pub d1: f64,
+    pub offsets: Vec<f64>,
+    pub v: Velan,
+}
+
+impl Scan {
+    /// The panel of each gather of `data` (n1 by the offsets' count,
+    /// gather after gather), `nv` traces of `n1` semblances each: for
+    /// every trial velocity the gather moveout-corrected by linear
+    /// interpolation, its stack and energy summed over offset in double,
+    /// and the squared stack over the energy across the window, clipped
+    /// at the ends of the axis. A window with no energy scores zero. The
+    /// result is rounded once to the data's type.
+    pub fn panels<T: Real>(&self, data: &[T], sums: Sums) -> Vec<T> {
+        let (n1, n2, nv) = (self.n1, self.offsets.len(), self.v.nv as usize);
+        let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
+        let mut w = Work::new(n1, (2 * self.v.rect - 1) as usize);
+        for (gather, panel) in data.chunks_exact(n1 * n2).zip(out.chunks_exact_mut(nv * n1)) {
+            for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
+                let v = self.v.v0 + k as f64 * self.v.dv;
+                self.moveout(gather, v, &mut w);
+                w.semblance(n2, self.v.rect as usize, sums, row);
+            }
+        }
+        out
+    }
+
+    /// The stack and the energy of `gather` corrected at velocity `v`,
+    /// per time sample, traces added in order.
+    fn moveout<T: Real>(&self, gather: &[T], v: f64, w: &mut Work) {
+        let (n1, o1, d1) = (self.n1, self.o1, self.d1);
+        w.stk.fill(0.0);
+        w.nrg.fill(0.0);
+        for (trace, &x) in gather.chunks_exact(n1).zip(&self.offsets) {
+            for i in 0..n1 {
+                let t0 = o1 + i as f64 * d1;
+                let xv = x / v;
+                let t = (t0 * t0 + xv * xv).sqrt();
+                let mut p = (t - o1) / d1;
+                if p > (n1 - 1) as f64 {
+                    continue;
+                }
+                if p < 0.0 {
+                    p = 0.0;
+                }
+                let m = (p as usize).min(n1 - 2);
+                let f = p - m as f64;
+                let (a, b): (f64, f64) = (trace[m].as_(), trace[m + 1].as_());
+                let s = (1.0 - f) * a + f * b;
+                w.stk[i] += s;
+                w.nrg[i] += s * s;
+            }
+        }
+    }
+}
+
+/// A scan's working rows: the stack and the energy of one velocity, and
+/// the running sums of their window sums (`hx`, `hy` forward, `tx`, `ty`
+/// back within each block of `len` samples; `hx`, `hy` alone, one longer,
+/// as the prefix sums).
+struct Work {
+    stk: Vec<f64>,
+    nrg: Vec<f64>,
+    hx: Vec<f64>,
+    hy: Vec<f64>,
+    tx: Vec<f64>,
+    ty: Vec<f64>,
+    len: usize,
+}
+
+impl Work {
+    fn new(n1: usize, len: usize) -> Work {
+        let z = |n| vec![0.0; n];
+        Work { stk: z(n1), nrg: z(n1), hx: z(n1 + 1), hy: z(n1 + 1), tx: z(n1), ty: z(n1), len }
+    }
+
+    /// The semblance of each time sample into `row`: the squared stack
+    /// over `n2` times the energy, each summed over the window
+    /// [i - rect + 1, i + rect - 1] clipped to the axis.
+    fn semblance<T: Real>(&mut self, n2: usize, rect: usize, sums: Sums, row: &mut [T]) {
+        let n1 = self.stk.len();
+        match sums {
+            Sums::Prefix => {
+                self.hx[0] = 0.0;
+                self.hy[0] = 0.0;
+                for i in 0..n1 {
+                    self.hx[i + 1] = self.hx[i] + self.stk[i] * self.stk[i];
+                    self.hy[i + 1] = self.hy[i] + self.nrg[i];
+                }
+            }
+            Sums::Blocks => self.block_sums(),
+        }
+        for (i, y) in row.iter_mut().enumerate() {
+            let lo = i.saturating_sub(rect - 1);
+            let hi = (i + rect - 1).min(n1 - 1);
+            let (ssq, den) = match sums {
+                Sums::Prefix => (self.hx[hi + 1] - self.hx[lo], n2 as f64 * (self.hy[hi + 1] - self.hy[lo])),
+                Sums::Blocks => {
+                    (self.win_sum(&self.hx, &self.tx, lo, hi), n2 as f64 * self.win_sum(&self.hy, &self.ty, lo, hi))
+                }
+            };
+            *y = T::of_f64(if den > 0.0 { ssq / den } else { 0.0 });
+        }
+    }
+
+    /// Running sums of stk^2 and of nrg inside blocks of `len` samples:
+    /// forward from each block's start, back from its end, the axis end
+    /// closing the last block.
+    fn block_sums(&mut self) {
+        let (n1, len) = (self.stk.len(), self.len);
+        let (stk, nrg) = (&self.stk, &self.nrg);
+        let mut b = 0;
+        while b < n1 {
+            let e = (b + len).min(n1);
+            self.hx[b] = stk[b] * stk[b];
+            self.hy[b] = nrg[b];
+            for i in b + 1..e {
+                self.hx[i] = self.hx[i - 1] + stk[i] * stk[i];
+                self.hy[i] = self.hy[i - 1] + nrg[i];
+            }
+            self.tx[e - 1] = stk[e - 1] * stk[e - 1];
+            self.ty[e - 1] = nrg[e - 1];
+            for i in (b..e - 1).rev() {
+                self.tx[i] = self.tx[i + 1] + stk[i] * stk[i];
+                self.ty[i] = self.ty[i + 1] + nrg[i];
+            }
+            b = e;
+        }
+    }
+
+    /// The sum over [lo, hi], at most `len` samples, from those samples'
+    /// terms alone: the tail of one block and the head of the next, or
+    /// inside one block a head from its start or a tail to the axis end.
+    fn win_sum(&self, h: &[f64], t: &[f64], lo: usize, hi: usize) -> f64 {
+        let len = self.len;
+        if lo / len != hi / len {
+            t[lo] + h[hi]
+        } else if lo.is_multiple_of(len) {
+            h[hi]
+        } else {
+            t[lo]
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scan(n1: usize, offsets: Vec<f64>, v0: f64, dv: f64, nv: i64, rect: i64) -> Scan {
+        Scan { n1, o1: 0.0, d1: 1.0, offsets, v: Velan { v0, dv, nv, rect } }
+    }
+
+    #[test]
+    fn the_3_4_5_gather_scores_one_at_its_own_velocity() {
+        // spikes at t=3 on offset 0 and t=5 on offset 4: at v=1 the far
+        // one moves out to sqrt(9 + 16) = 5
+        let mut g = vec![0.0f32; 16];
+        g[3] = 1.0;
+        g[8 + 5] = 1.0;
+        let s = scan(8, vec![0.0, 4.0], 0.5, 0.5, 2, 1);
+        let p = s.panels(&g, Sums::Prefix);
+        assert_eq!(p.len(), 16);
+        assert_eq!(p[8 + 3], 1.0);
+        assert!(p[3] < 1.0);
+        let g64: Vec<f64> = g.iter().map(|&x| x as f64).collect();
+        assert_eq!(s.panels(&g64, Sums::Blocks)[8 + 3], 1.0);
+    }
+
+    #[test]
+    fn a_window_with_no_energy_scores_zero() {
+        let s = scan(6, vec![0.0, 1.0], 1.0, 1.0, 1, 2);
+        assert!(s.panels(&[0.0f64; 12], Sums::Blocks).iter().all(|&x| x == 0.0));
+        assert!(s.panels(&[0.0f32; 12], Sums::Prefix).iter().all(|&x| x == 0.0));
+    }
+
+    #[test]
+    fn block_sums_add_each_window_from_its_own_terms() {
+        // windows of 3 over 7 samples, blocks [0,3) [3,6) [6,7): every
+        // clipped window is the direct sum of its terms
+        let n1 = 7;
+        let mut w = Work::new(n1, 3);
+        w.stk = (1..=7).map(|v| v as f64).collect();
+        w.nrg = (1..=7).map(|v| (v * v) as f64 * 10.0).collect();
+        w.block_sums();
+        for i in 0..n1 {
+            let (lo, hi) = (i.saturating_sub(1), (i + 1).min(n1 - 1));
+            let x: f64 = w.stk[lo..=hi].iter().map(|s| s * s).sum();
+            let y: f64 = w.nrg[lo..=hi].iter().sum();
+            assert_eq!(w.win_sum(&w.hx, &w.tx, lo, hi), x, "x at {i}");
+            assert_eq!(w.win_sum(&w.hy, &w.ty, lo, hi), y, "y at {i}");
+        }
+    }
+
+    #[test]
+    fn the_velocity_axis_and_its_unit() {
+        let v = Velan { v0: 1400.0, dv: 25.0, nv: 60, rect: 5 };
+        let a = v.axis(Some("m"), Some("s"));
+        assert_eq!((a.n, a.d, a.o, a.label.as_deref(), a.unit.as_deref()), (60, 25.0, 1400.0, Some("Velocity"), Some("m/s")));
+        assert_eq!(v.axis(Some(""), Some("s")).unit, None);
+        assert_eq!(v.axis(Some("m"), None).unit, None);
+    }
+
+    #[test]
+    fn a_bad_velocity_axis_or_window_is_refused() {
+        let ok = Velan { v0: 1.0, dv: 1.0, nv: 1, rect: 1 };
+        assert!(ok.validate().is_ok());
+        let e = Velan { v0: f64::NAN, ..ok }.validate().unwrap_err().to_string();
+        assert!(e.contains("--v0=nan is not finite"), "{e}");
+        assert!(Velan { dv: 0.0, ..ok }.validate().is_err());
+        assert!(Velan { nv: 0, ..ok }.validate().is_err());
+        let e = Velan { rect: 0, ..ok }.validate().unwrap_err().to_string();
+        assert!(e.contains("--rect=0 must be positive"), "{e}");
+    }
+}

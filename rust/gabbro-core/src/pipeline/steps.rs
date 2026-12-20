@@ -50,6 +50,7 @@ use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
+use crate::kernels::velan::{Scan, Sums, Velan};
 use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
@@ -2285,10 +2286,110 @@ impl<K: Correction> WholeRun for MoveoutRun<K> {
     }
 }
 
+// ---- velan --------------------------------------------------------------------
+
+struct VelanSpec {
+    v: Velan,
+    x: Option<PathBuf>,
+    notes: Notes,
+}
+
+/// `gb velan`: the semblance panel of each CMP gather, axis 2 offset in
+/// and velocity out, the offsets o2 + j d2 or those of the file `x`
+/// (`--x`). A trace-number axis 2 taken for offsets is said in `notes`
+/// once the input is read. The whole input is held, as the C tool holds
+/// it.
+pub fn velan(v: Velan, x: Option<PathBuf>, notes: Notes) -> Result<Step> {
+    v.validate()?;
+    Ok(Box::new(VelanSpec { v, x, notes }))
+}
+
+impl StepSpec for VelanSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("velan", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to carry offsets");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        if a1.n < 2 {
+            bail!("axis 1 needs at least two samples to interpolate between");
+        }
+        if a1.d.is_nan() || a1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        let mut header = vec![("d1", a1.d), ("o1", a1.o)];
+        if self.x.is_none() {
+            header.extend([("d2", a2.d), ("o2", a2.o)]);
+        }
+        if let Some((key, v)) = header.into_iter().find(|(_, v)| !v.is_finite()) {
+            bail!("{key}={} is not finite", dix::num(v));
+        }
+        // o1 is finite here
+        if a1.o < 0.0 {
+            bail!(
+                "the time axis starts at o1={}; moveout wants zero-offset time, at or after zero",
+                dix::num(a1.o)
+            );
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to scan");
+        }
+        // --x gives one offset per trace in place of o2 + j d2, and its
+        // unit1 names the velocity unit in place of unit2 (issue #285)
+        let (offsets, xunit, note) = match &self.x {
+            Some(p) => {
+                let (x, unit) = side::offsets(p, a2.n)?;
+                (x, Some(unit), None)
+            }
+            None => ((0..a2.n).map(|j| a2.o + j as f64 * a2.d).collect(), a2.unit.clone(), trace_axis_note(m)),
+        };
+        let nv = self.v.nv as usize;
+        if m.counts()[2..].iter().product::<usize>().checked_mul(a1.n).and_then(|s| s.checked_mul(nv)).is_none() {
+            bail!("out of memory");
+        }
+        let mut meta = m.clone();
+        meta.axes[1] = self.v.axis(xunit.as_deref(), a1.unit.as_deref());
+        let scan = Scan { n1: a1.n, o1: a1.o, d1: a1.d, offsets, v: self.v };
+        let run = VelanRun { scan, note, notes: self.notes.clone() };
+        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct VelanRun {
+    scan: Scan,
+    note: Option<String>,
+    notes: Notes,
+}
+
+impl WholeRun for VelanRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        if let Some(note) = &self.note {
+            self.notes.say(note.clone());
+        }
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.scan.panels(&v, Sums::Prefix)),
+            Block::F64(v) => Block::F64(self.scan.panels(&v, Sums::Blocks)),
+            _ => bail!("velan was handed samples of the wrong type"),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Axis;
+
+    #[test]
+    fn a_trace_number_axis_is_noted_and_an_offset_axis_is_not() {
+        let mut m = Meta::of_shape(&[8, 3]);
+        assert_eq!(trace_axis_note(&m), None);
+        m.axes[1].label = Some("Trace".into());
+        assert!(trace_axis_note(&m).is_some_and(|s| s.contains("put o2= d2=")));
+        m.axes[1].unit = Some(String::new());
+        assert!(trace_axis_note(&m).is_some());
+        m.axes[1].unit = Some("m".into());
+        assert_eq!(trace_axis_note(&m), None);
+    }
 
     #[test]
     fn bandpass_says_what_to_do_with_a_complex_input() {

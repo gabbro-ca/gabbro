@@ -34,3 +34,4 @@ attr: A second file is refused: a report is of one file
 mutter: A mute time file beside a mute line is refused
 mutter: A mute with no line is refused
 slant: A stack with no slope axis is refused
+velan: A scan with no velocity axis is refused
