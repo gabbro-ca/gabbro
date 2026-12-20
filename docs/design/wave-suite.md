@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-20 09:27 MST
+Updated 2026-12-20 10:37 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -86,16 +86,37 @@ where the audit records it; nothing here was read from the tree.
 | The SPECFEM2D bridge | `docs/specs/specfem2d-bridge-v1.md`; the audit's `m8r_specfem2d/` | an outside engine to cross-check `gabbro-wave` on the same models (ADR 0075), never a dependency |
 | The SPECFEM3D bridge | `docs/specs/specfem3d-bridge-v1.md`; the audit's `sem3d_bridge` | the same, for item 4 and for topography (item 5) |
 
-### 2.3 Not yet scanned: waits for the re-pin
+### 2.3 What moved between the pins: scanned 2026-12-20
 
-ADR 0070 names what moved between `6811150` and `3678185`, by name
-alone: `hsethi/` (162 files), `yikang/`, `yidan/`, the `jshragge/`
-modesep and vsgstack additions, and the restored
-`cwp_gpu/kernelwfld3dgpu.cu`. **No row of this document describes
-them**, because no reader has scanned them. The audit's own rule
-applies: re-pin whenever an upstream author adds work. The reader
-session that re-pins adds their rows to the audit, headers and
-filenames only, and this section is then rewritten from the audit.
+Rewritten 2026-12-20 10:37 MST by the reader session that re-pinned the
+audit at `3678185`, from the rows of its section "The re-pin at
+`3678185`". Headers and filenames only; no body was read. Where the
+head of this document, its TL;DR and sect. 6 say the re-pin is not
+done, this section is the later word.
+
+| what moved | what the audit's rows say | bearing on phase 11 |
+|---|---|---|
+| `hsethi/mfd`: 2-D mimetic finite differences on a Cartesian grid, acoustic and elastic, TTI, a coupled acoustic and elastic domain, a perfectly matched layer, a GPU twin of the acoustic program | sixteen programs with no header at all, flagged and held, bodies unread; no author's consent on record | the nearest thing in the tree to item 5's mimetic line, but 2-D, and by its names without topography. Nothing for item 4. Whether it is wanted, and by which route, is the maintainer's |
+| one more ETRI program, `coren/Mefdtrips3dgpu_fixed.cu` | a declared derivative, flagged and held | joins the ETRI row of sect. 2.1; the route does not change |
+| the restored `cwp_gpu/kernelwfld3dgpu.cu` | 175 lines with no header of any kind, flagged and held | a 3-D wavefield kernel by its name, and the scan can say no more |
+| the modesep additions | three links to a directory outside the repository: the code is not in the tree | nothing to place |
+| the vsgstack additions | changes to two files of `ifdgfield/` that already have rows (I-FDG, deferred) | not phase 11 |
+| `yikang/` | a third party's first-arrival traveltime tomography programs and a rewrite of three of them onto the RSF library; flagged and held | not wave modelling; nothing wanted |
+| `yidan/` | a deburst family that names Madagascar's files as its origin, and two xcorr copies; flagged and held | not phase 11; nothing wanted |
+| vendored third-party software under `hsethi/` | `nvshmem_0.3.0`, an MPL-2.0 package (`mfd/mamec`) and two ODEPACK files, named and left alone | none |
+
+What ADR 0070 calls "`hsethi/`, 162 files" is 162 deletions of
+generated data; no source of that directory changed between the
+pins. The audit's section has the counts for every directory.
+
+**The scan shows no family that item 4 needs a specification of.**
+Nothing that moved is a 3-D modelling program with a header to read.
+
+**Past the pin, and not scanned:** on 2026-12-20 the tree was 13
+commits past `3678185`, and holds a new directory, `e3dtopo/`, whose
+file names carry `tensor2d`, `tensor3d`, `sbp84`, `fsg` and `sbpsat`.
+By name it bears on items 4 and 5. No row describes it; it waits for
+the next pin.
 
 Two directories the audit has already closed and phase 11 does not
 want: `jihyun/` (flagged and held, nothing wanted) and `tugrul/`
