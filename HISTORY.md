@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f879c967` (2026-12-19) Merge main into a-flow-builtins: main at 88caf90e (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578); HISTORY keeps both sides, the branch's entries first
 - `e065bdb0` (2026-12-18) flow: the identity walk asks a module of the environment for no builtin name, so an action that loads str beside numpy plans without numpy 2's FutureWarning about np.str (#552)
 - `84a7664c` (2026-12-19) Merge zarr-zero-axis: zarr: the writer writes an axis of zero samples, as rsf does, so a table of no rows converts to zarr and back (#578)
 - `6f181169` (2026-12-19) Merge main into zarr-zero-axis: main at 48dfa83d (#557, #567, #549, #548, #547, #546, #575); HISTORY keeps both sides, the branch's entries first
