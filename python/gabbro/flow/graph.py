@@ -967,7 +967,13 @@ class Resources:
     what a flow states is told apart from a default (stated()): under
     sbatch a stated value rides the command line, which beats the
     site's SBATCH_* environment, while a default is an #SBATCH line
-    the environment may override.'''
+    the environment may override.
+
+    host names another machine the task runs on, reached by ssh
+    (issue #550, ADR 0081): a Host the flow registered with f.host(),
+    or an ssh destination taken as it is. like every field here it
+    moves the work and not the bytes, so it never enters the key;
+    the sidecar names where the task ran.'''
     cpus:       int = 1             # 0 means all of the budget
     mem:        str = '4G'          # sbatch --mem syntax
     time:       str = '01:00:00'    # sbatch --time syntax
@@ -975,6 +981,7 @@ class Resources:
     partition:  str = None
     constraint: str = None
     account:    str = None
+    host:       str = None          # a Host's name, or an ssh destination
 
     def __init__(self, *args, **kw):
         names = [f.name for f in fields(Resources)]
@@ -1005,6 +1012,42 @@ class Resources:
     def takes_all(self):
         '''cpus=0: the whole budget, alone.'''
         return self.cpus == ALL_CPUS
+
+
+@dataclass
+class Host:
+    '''another machine a flow's tasks run on, reached by ssh (issue
+    #550, ADR 0081): the name Resources(host=) gives, and how to
+    reach and use the machine. registered with f.host(); a host a
+    task names and the flow never registered is Host(name=that name),
+    the defaults below. none of it enters a task key.
+
+    Attributes:
+        name (str): what Resources(host=) names.
+        ssh (str): the ssh destination (a name of ~/.ssh/config, or
+            user@machine); None takes name.
+        workdir (str): the directory on the host under which each
+            task gets one of its own, relative to the host's home
+            unless absolute.
+        python (str): the interpreter on the host that starts a task
+            there and runs a python action; it needs the standard
+            library only, and what the action imports.
+        path (str): directories put in front of the host's PATH for a
+            tool's task, where gabbro's tools are; None leaves PATH.
+        jobs (int): how many of the flow's tasks run on the host at
+            once.
+    '''
+    name:    str
+    ssh:     str = None
+    workdir: str = '.gabbro-remote'
+    python:  str = 'python3'
+    path:    str = None
+    jobs:    int = 1
+
+    @property
+    def dest(self):
+        '''the ssh destination.'''
+        return self.ssh or self.name
 
 
 @dataclass
@@ -1075,6 +1118,9 @@ class Flow:
         self.by_name = {}
         self.by_out  = {}
         self.tools   = {}
+        ## the machines a task may run on by Resources(host=), by name
+        ## (issue #550); f.host() fills it
+        self.hosts   = {}
         self.env     = dict(env or {})
         self.allowlist      = list(allowlist)
         self.engine_version = engine_version
@@ -1147,6 +1193,29 @@ class Flow:
     def tool(self, info: ToolInfo):
         self.tools[info.name] = info
         return info
+
+    def host(self, info: Host):
+        '''register a machine tasks may run on (issue #550): a task
+        whose Resources name it runs there by ssh. returns the Host.'''
+        if not isinstance(info, Host):
+            raise FlowError(f'f.host() takes a Host, not {info!r}')
+        if not info.name or not isinstance(info.name, str):
+            raise FlowError('a Host needs a name, what Resources(host=) '
+                            'gives')
+        if int(info.jobs) < 1:
+            raise FlowError(f'host {info.name}: jobs={info.jobs}; a host '
+                            f'runs at least one task at a time')
+        self.hosts[info.name] = info
+        return info
+
+    def host_of(self, task):
+        '''the Host a task runs on, or None for this machine: the one
+        registered under the name its Resources give, else a Host of
+        that name, reached as an ssh destination with the defaults.'''
+        name = self.resources_of(task).host
+        if not name:
+            return None
+        return self.hosts.get(name) or Host(name=name)
 
     def add(self, task: Task):
         '''one task per output: two tasks naming one file would race
@@ -1380,6 +1449,15 @@ class Flow:
         self._side = None
         self.side_outputs()
         for t in self.tasks:
+            ## a task on another host writes its output there and the
+            ## engine brings the file back (issue #550): a split
+            ## layout's binary is in a mirror of that host's
+            if self.host_of(t) is not None and not self.pack_of(t):
+                raise FlowError(f'task {t.name} runs on host '
+                                f'{self.host_of(t).name} with pack=False; '
+                                f'a task on another host writes its '
+                                f'output packed, so leave pack= at its '
+                                f'default for it')
             if t.pipeline:
                 continue
             if t.action is not None:
@@ -2356,7 +2434,7 @@ class Flow:
         ## does not have never materializes.
         if tokens is not None:
             for t in self._toposort():
-                g = max(0, self.resources_of(t).gpus)
+                g = self._gpus_here(t)
                 if g > len(tokens):
                     raise FlowError(
                         f'task {t.name} needs gpus={g} but the pool '
@@ -2379,7 +2457,7 @@ class Flow:
             ## serial: the whole gpu budget is free, so a gpu task
             ## leases from the front of it; the cpu budget is one.
             res   = self.resources_of(task)
-            g     = max(0, res.gpus)
+            g     = self._gpus_here(task)
             lease = tokens[:g] if (tokens is not None and g > 0) else None
             t0 = time.time()
             try:
@@ -2414,6 +2492,14 @@ class Flow:
         if tokens is not None:
             return list(tokens)
         return None
+
+    def _gpus_here(self, task):
+        '''the cards a task leases from this machine's budget: its
+        Resources.gpus, or none for a task on another host, whose
+        cards are that host's (issue #550).'''
+        if self.host_of(task) is not None:
+            return 0
+        return max(0, self.resources_of(task).gpus)
 
     def _execute(self, task, executor, gpu_lease=None, cpus=None):
         '''run one task through the executor. an executor may return a
@@ -2587,6 +2673,11 @@ class Flow:
         oversubscribe, cards do not. gpu_tokens None means no gpu
         budgeting (the cluster case, and pure-action flows).
 
+        a task on another host (Resources.host, issue #550) takes
+        neither budget here, whose cpus and cards are this machine's:
+        its host's own count of slots (Host.jobs) admits it, and the
+        pool has a thread for each of those slots beside the budget.
+
         every cache decision and every record happens on this thread;
         the workers only execute tasks, so the sqlite connection is
         never shared. a failure stops admission, drains what is in
@@ -2606,8 +2697,16 @@ class Flow:
         ran          = 0
         used         = 0                   # cpus in flight
         free_gpu     = list(gpu_tokens or ())
+        ## the slots of each host a task names, and those in use
+        slots        = {}
+        for t in order:
+            h = self.host_of(t)
+            if h is not None:
+                slots[h.name] = max(1, int(h.jobs))
+        on_host      = dict.fromkeys(slots, 0)
+        here         = 0                   # tasks in flight on this machine
 
-        with _Pool(max_workers=jobs) as pool:
+        with _Pool(max_workers=jobs + sum(slots.values())) as pool:
             pool.on_interrupt = lambda: self._interrupted(running)
             while pending or running:
                 before = len(pending)
@@ -2616,14 +2715,19 @@ class Flow:
                     for t in pending:
                         ups  = producers[t.name]
                         res  = self.resources_of(t)
-                        cpus = jobs if res.takes_all else max(1, res.cpus)
-                        g    = (max(0, res.gpus)
-                                if gpu_tokens is not None else 0)
+                        h    = self.host_of(t)
+                        if h is not None:
+                            cpus, g = 0, 0
+                            fits    = on_host[h.name] < slots[h.name]
+                        else:
+                            cpus = jobs if res.takes_all else max(1, res.cpus)
+                            g    = (max(0, res.gpus)
+                                    if gpu_tokens is not None else 0)
+                            fits = ((not here or used + cpus <= jobs)
+                                    and g <= len(free_gpu))
                         if ups & failed:
                             failed.add(t.name)
-                        elif (ups <= done
-                              and (not running or used + cpus <= jobs)
-                              and g <= len(free_gpu)):
+                        elif ups <= done and fits:
                             self.cache.forget()
                             reason, parts = self._decide(t, set(), verify)
                             if reason is None:
@@ -2635,11 +2739,16 @@ class Flow:
                                 free_gpu        = free_gpu[g:]
                                 fut = pool.submit(self._execute, t,
                                                   executor, lease,
-                                                  cpus if res.takes_all
+                                                  cpus if (res.takes_all
+                                                           and h is None)
                                                   else None)
                                 running[fut] = (t, time.time(), cpus,
                                                 lease, parts)
                                 used += cpus
+                                if h is not None:
+                                    on_host[h.name] += 1
+                                else:
+                                    here += 1
                         else:
                             left.append(t)
                     pending = left
@@ -2649,6 +2758,11 @@ class Flow:
                     for fut in finished:
                         t, t0, cpus, lease, parts = running.pop(fut)
                         used -= cpus
+                        h = self.host_of(t)
+                        if h is not None:
+                            on_host[h.name] -= 1
+                        else:
+                            here -= 1
                         if lease:
                             free_gpu.extend(lease)
                         wall_ms = int((time.time() - t0) * 1000)

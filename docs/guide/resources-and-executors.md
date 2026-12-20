@@ -1,11 +1,12 @@
 # Resources and executors
 
-Updated 2026-12-14 00:49 MST
+Updated 2026-12-19 08:34 MST
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
-SLURM as submitted jobs or as steps inside an allocation, and the
-verbs that report on a cluster run, with where each stops. Tutorial 3
+SLURM as submitted jobs or as steps inside an allocation, how a task
+runs on another machine reached by ssh, and the verbs that report on
+a cluster run, with where each stops. Tutorial 3
 walks through the cluster half with a real queue.
 
 To follow along, from the root of a built checkout:
@@ -36,12 +37,14 @@ python3 -c "from gabbro.flow import Resources; print(Resources())"
 
 <!-- expect -->
 ```text
-Resources(cpus=1, mem='4G', time='01:00:00', gpus=0, partition=None, constraint=None, account=None)
+Resources(cpus=1, mem='4G', time='01:00:00', gpus=0, partition=None, constraint=None, account=None, host=None)
 ```
 
-`mem` and `time` use `sbatch`'s own spellings. **Resources never enter
-the task key**: they change where a task runs, not what it writes, so
-editing them rebuilds nothing (`docs/guide/rebuild-model.md`).
+`mem` and `time` use `sbatch`'s own spellings, and `host` names
+another machine the task runs on (below, "A task on another host").
+**Resources never enter the task key**: they change where a task
+runs, not what it writes, so editing them rebuilds nothing
+(`docs/guide/rebuild-model.md`).
 
 ## The local budget
 
@@ -395,6 +398,115 @@ signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 os.execvp(sys.argv[1], sys.argv[1:])' bash pipeline.sh
 ```
 
+## A task on another host
+
+A task can run on another machine reached by ssh: a workstation whose
+GPU a wave-equation code needs, say, which has no SLURM to submit to.
+Its `Resources` name the host, and the flow says how to reach it with
+`f.host` (issue #550, ADR 0081). The values are the flow's, read here
+from its own JSON file as any value of a flow is:
+
+```python
+import json
+from gabbro.flow import Host, Resources, Task
+import gpu_steps                    # the actions, in a module beside flow.py
+
+cfg = json.load(open('config.json'))
+
+
+def build(f):
+    f.host(Host(name='gpu', ssh=cfg['gpu']['ssh'],
+                python=cfg['gpu']['python'], workdir=cfg['gpu']['workdir']))
+    f.add(Task(name='forward', tool='py', inputs=['model.npz', 'src.npz'],
+               output='syn.npz', params={'device': 'cuda'},
+               action=gpu_steps.forward, resources=Resources(host='gpu')))
+```
+
+| `Host` | meaning | default |
+|---|---|---|
+| `name` | what `Resources(host=)` gives | |
+| `ssh` | the ssh destination, a name of `~/.ssh/config` or `user@machine` | `name` |
+| `workdir` | where each task gets a directory of its own on the host, under the home directory unless absolute | `.gabbro-remote` |
+| `python` | the host's interpreter, which starts the task there and runs a python action | `python3` |
+| `path` | directories put in front of the host's `PATH` for a tool's task | none |
+| `jobs` | how many of the flow's tasks run on the host at once | 1 |
+
+A host the flow names and never registered is reached with the
+defaults, by its name as the ssh destination. For each task the
+engine makes a directory under `workdir` on the host, copies the
+task's inputs there by rsync at the paths the task names them by (a
+path outside the flow's directory goes under `ext/`, and the task is
+handed its new spelling), runs the task there in the host's python,
+brings back by rsync every file the task wrote, and removes the
+directory. The host is a POSIX machine (Linux or macOS) and needs ssh
+without a password prompt (a key, or an agent: the engine runs ssh in
+batch mode), python3 (3.6 or newer) and rsync, and gabbro's tools
+only for a tool's task.
+
+A python action is imported on the host by its name, so it is a
+function at the top level of a module (or an instance of a class
+defined so); one made inside another function is refused, naming the
+host. The source of every module of the flow's own goes with it (the
+flow file and the modules beside it it loaded, anything that is not
+an installed package), and what it imports from the environment
+(numpy, torch) is the host python's. An action defined in the flow
+file takes the flow file's imports with it, `gabbro.flow` among them,
+so the host would need gabbro; one in a module of its own beside the
+flow file needs only what that module imports. A tool's task runs
+each tool by its name on the host's `PATH`, with `Host.path` in
+front, and a tool the host does not have is refused naming it and the
+`PATH` it searched.
+
+The task key is the key of the same task run here: the code and the
+inputs that ran are the ones the key was taken from, and `host`, like
+every field of `Resources`, is not part of it. Removing the setting
+replans nothing, and the same flow runs the task here or on a
+cluster. The host is lineage: the sidecar's `host` is the host's own
+name, and `remote` keeps the ssh destination, the python, the
+packages the action imported with their versions (or each tool's
+description from the host), and the cards `nvidia-smi` names there
+(`docs/specs/gabbro-prov-1.md`). For an action that ran torch on a
+workstation's card, reached as `gpu-ws`:
+
+```text
+"host": "gpu-ws",
+"remote": {
+ "executable": "/home/me/envs/wave/bin/python",
+ "gpus": ["Quadro RTX 4000, 580.196.07"],
+ "name": "gpu",
+ "packages": {"numpy": "2.5.5", "torch": "2.14.1+cu126",
+              "typing_extensions": "4.16.0"},
+ "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+ "python": "3.12.16",
+ "ssh": "gpu-ws"
+}
+```
+
+A tool the host runs that is not this machine's build is said in a
+line beside the task's stderr: the record is keyed by this machine's
+tool, and the sidecar names the host's.
+
+A task on a host takes none of this machine's cpus or cards: the
+pool admits it against its host's `jobs`, so a local task and a task
+on the host run side by side, and `Resources(host='gpu', gpus=1)` is
+not refused on a machine without a card. Its `cpus` become the
+thread count on the host (`cpus=0`, all of the host's).
+
+A task that fails there leaves nothing at its output here and keeps
+its directory on the host, which the error names with the log kept
+under `.gabbro/logs/<task>/remote-<time>.err`. While it runs,
+`.gabbro/remote.json` holds its host and the pid of the process that
+runs it there: `gb status` reads it as `running` with the host and
+the pid, and `gb cancel` stops it there (below). An interrupt of `gb
+run`, or a driver that dies, closes the connection, and the process
+on the host stops the task when it does.
+
+The local pool and the srun driver run such a task from the driver,
+not as a step. `gb run --executor slurm` refuses a flow that would
+submit one, before submitting anything: a job on a compute node cannot
+be counted on to reach another machine, nor should it hold its node
+while a task runs elsewhere.
+
 ## Reporting: status, cancel, resources suggest
 
 **`gb status`** answers per task. A task the plan would not run is
@@ -426,13 +538,23 @@ The elements of an array removed while waiting read as cancelled; an
 element `gb cancel` removed itself may have no accounting row and
 reads `unknown`, as tutorial 3 shows.
 
+A task running on another host (above) reads `running` with its host
+and the pid there, from one ssh per host; one whose process there has
+ended with no result here reads `unknown`, naming the directory it
+may have left on the host.
+
 **`gb cancel`** without targets cancels the newest job of every task,
 an array as one id. With `--targets`, it cancels those tasks' jobs
 and every job downstream of them, which could never start. It asks the queue first
 and cancels only the jobs it still holds, pending, running and the
 like; a job that has ended is named on a line of its own, `already
 ended, not cancelled: ...`, and when every one has ended it prints
-`nothing to cancel; every job has ended: ...` and cancels nothing.
+`nothing to cancel; every job has ended: ...` and cancels nothing. A
+task running on another host is stopped there too, with the jobs or
+without any: the process that runs it is sent SIGTERM over ssh and
+stops the task's whole process group, and `gb cancel` says
+`cancelled 1 task(s) on other hosts: forward=gpu:4123`. The run that
+started it fails the task and keeps its directory on the host.
 
 **`gb resources suggest`** reads the sidecars and prints `sbatch`
 values per task, or per mapped group by its widest and longest
@@ -511,3 +633,11 @@ together.
   results; local and srun runs do spare the consumer.
 - The flow directory and its inputs must be visible from the compute
   nodes, since each job imports the flow file there.
+- A task on another host has its inputs copied there for each run,
+  and nothing of an earlier task's copy is kept, so a large input that
+  several such tasks read crosses the network each time.
+- A task on another host brings back what it writes in its directory
+  there: its output, any file under the flow's directory, and the
+  files outside it that are its inputs or another task's. A file it
+  writes by any other absolute path is written on the host and stays
+  there.

@@ -131,6 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `082b56a2` (2026-12-19) Merge main into a-flow-host: main at d141def5 (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578, #576, #558, #562, #560, #565); HISTORY keeps both sides, the branch's entries first; tests/flow/README.md keeps both sides' rows and the later Updated line
+- `3e5ba366` (2026-12-19) flow: test_remote's host without gabbro is a new venv, since ci's floor job installs gabbro into the python the test runs (#550)
+- `85485cff` (2026-12-19) flow: the ADR of a task on another host is 0081, since 0078 to 0080 are taken by other pull requests (#550)
+- `0a95c682` (2026-12-18) flow: a task runs on another host by ssh, Resources(host=), inside the engine; the host is lineage and never the key (#550, ADR 0078)
 - `9cc86144` (2026-12-19) Merge segy-wrap: convert: a SEG-Y count that wrapped at 16 bits agrees with the length, so rev 2 files stating it only in xhns read (#565)
 - `761b2d1d` (2026-12-19) Merge main into segy-wrap: main at f5f92f73 (#546, #547, #548, #549, #556, #557, #558, #560, #562, #564, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `f3a56b1f` (2026-12-18) Merge main into segy-wrap: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
