@@ -2290,7 +2290,7 @@
 
 
 <h1 id="the-tool-layer">The tool layer<a class="headerlink" href="#the-tool-layer" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-15 10:32 MST</p>
+<p>Updated 2026-12-18 17:03 MST</p>
 <p><a href="../c/">The C API</a> is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
 in three headers of <code>src/cli</code>: <code>gbcli.h</code> (the arguments, the inputs
@@ -3085,8 +3085,8 @@ converts to the tool's own (int, short, uchar, double), and for
 complex data that it is not taken and that <code>dd type=float</code> would keep
 only the real part, since no real type holds both parts (issue #260).
 <code>bandpass</code> and <code>fft1</code> print it in a line of their own.
-<strong><code>GB_CPLX_INSTEAD</code></strong> is the hint of the arithmetic tools, <code>add</code> and
-<code>math</code>.</p>
+<strong><code>GB_CPLX_INSTEAD</code></strong> is the hint of the arithmetic tool <code>math</code>;
+<code>add</code> takes complex data (issue #535), so it names no hint.</p>
 <table>
 <thead>
 <tr>
@@ -3104,8 +3104,12 @@ only the real part, since no real type holds both parts (issue #260).
 <td><code>agc: float or double data only; complex data is not taken, and gbdd type=float would keep only the real part</code></td>
 </tr>
 <tr>
-<td>complex, to <code>add</code></td>
-<td><code>add: input 2 is not float data; complex data is not taken, and gbdd type=float would keep only the real part (for a power spectrum use gbpsd, for a conjugate product gbcorrelate, each on the real traces)</code></td>
+<td>complex, to <code>math</code></td>
+<td><code>math: float or double data only; complex data is not taken, and gbdd type=float would keep only the real part (for a power spectrum use gbpsd, for a conjugate product gbcorrelate, each on the real traces)</code></td>
+</tr>
+<tr>
+<td>int, to <code>add</code></td>
+<td><code>add: input 2 is not float or complex data; run dd first</code></td>
 </tr>
 <tr>
 <td>int, to <code>bandpass</code></td>
@@ -3117,8 +3121,8 @@ only the real part, since no real type holds both parts (issue #260).
 <span class="w">        </span><span class="n">gb_refuse_type</span><span class="p">(</span><span class="s">"agc"</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">GB_REAL_TAKES</span><span class="p">);</span>
 </code></pre></div>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* tools/add/main.c */</span>
-<span class="w">            </span><span class="n">gb_refuse_type</span><span class="p">(</span><span class="s">"add"</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">],</span><span class="w"> </span><span class="n">GB_CPLX_INSTEAD</span><span class="p">,</span>
-<span class="w">                           </span><span class="s">"input %d is not float data"</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">            </span><span class="n">gb_refuse_type</span><span class="p">(</span><span class="s">"add"</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="p">[</span><span class="n">i</span><span class="p">],</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span>
+<span class="w">                           </span><span class="s">"input %d is not float or complex data"</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 </code></pre></div>
 <h2 id="a-tool-whose-work-is-done-in-python">A tool whose work is done in python<a class="headerlink" href="#a-tool-whose-work-is-done-in-python" title="Permanent link">&para;</a></h2>
 <div class="language-c highlight"><pre><span></span><code><span class="cm">/* src/cli/gbcli.h */</span>
@@ -3224,7 +3228,7 @@ is said of them is what the header says: <code>gbcli_device_select</code>,
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>832239c5d697</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>a1595c467b8e</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

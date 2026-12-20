@@ -1839,8 +1839,14 @@
 combined in order. Every input must share one shape, one grid
 (the same origin and interval on every axis, since inputs of one
 shape on different grids sample different points), and a float
-format; a difference is refused by name, and dd converts the
-format. The standard
+or complex format; a difference is refused by name, and dd
+converts the format. When any input is complex the arithmetic is
+complex, in double, and the output is complex: a real input joins
+as a real part with no imaginary one, and add= shifts the real
+part. So mode=mul applies a real mask or a complex filter to a
+spectrum of fft1 or fft3, and mode=div divides by one; an f-k
+filter is fft1, fft3, add mode=mul with a mask, and the two
+inverse transforms (issue #535). The standard
 input joins only where a '-' names it: without one, a pipe or a
 file on the standard input is not read, and one line on stderr
 says so. Positionals are all inputs, and a file -i (input=)
@@ -1860,7 +1866,7 @@ block; nothing is held whole.</p>
 <tr>
 <td><code>a.rsf b.rsf ...</code></td>
 <td>one or more</td>
-<td>float, all one shape</td>
+<td>float or complex, all one shape</td>
 <td>the files to combine, in order; stdin joins only where a - names it</td>
 </tr>
 </tbody>
@@ -1907,6 +1913,15 @@ gbdisfil
 <p>prints:</p>
 <div class="language-text highlight"><pre><span></span><code>0:            -1           -1           -1           -1
 </code></pre></div>
+<p><strong>A spectrum times a real mask of 3: a complex file times a real one is complex</strong></p>
+<div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>gbfft1<span class="w"> </span>&gt;<span class="w"> </span>sp.rsf
+gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">d1</span><span class="o">=</span><span class="m">62</span>.5<span class="w"> </span><span class="nv">mag</span><span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="nv">k1</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>&gt;<span class="w"> </span>m.rsf
+gbadd<span class="w"> </span><span class="nv">mode</span><span class="o">=</span>mul<span class="w"> </span>sp.rsf<span class="w"> </span>m.rsf<span class="w"> </span><span class="p">|</span>
+gbdisfil
+</code></pre></div>
+<p>prints:</p>
+<div class="language-text highlight"><pre><span></span><code>0:                 (6,0)               (0,-6)               (-6,0)
+</code></pre></div>
 <p><strong>Shapes that differ are refused</strong></p>
 <div class="language-sh highlight"><pre><span></span><code>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span>&gt;<span class="w"> </span>a.rsf<span class="p">;</span><span class="w"> </span>gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">5</span><span class="w"> </span>&gt;<span class="w"> </span>b.rsf<span class="p">;</span><span class="w"> </span>gbadd<span class="w"> </span>a.rsf<span class="w"> </span>b.rsf
 </code></pre></div>
@@ -1927,7 +1942,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>832239c5d697</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>a1595c467b8e</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1984,6 +1984,12 @@ under <code>gb repro</code>.</p>
 <td>one pipeline of three transforms, intermediates never on disk</td>
 </tr>
 <tr>
+<td><a href="fk_filter/">fk_filter</a></td>
+<td>the slow event of a gather kept and the fast one removed by a mask on the f-k plane, and a mask of ones changing nothing</td>
+<td>math, fft1, fft3, dd, add</td>
+<td>two inputs to one pipeline (<code>add mode=mul</code> of a spectrum and a mask), intermediates never on disk</td>
+</tr>
+<tr>
 <td><a href="gain_agc/">gain_agc</a></td>
 <td>programmed gain undoing a known decay exactly, and agc flattening it without being told</td>
 <td>math, gain, agc</td>
@@ -2167,7 +2173,7 @@ study and belongs elsewhere.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>832239c5d697</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>a1595c467b8e</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
