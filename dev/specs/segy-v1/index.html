@@ -2292,7 +2292,7 @@
 
 
 <h1 id="seg-y-header-convention-specification-in-progress">SEG-Y header convention (specification, in progress)<a class="headerlink" href="#seg-y-header-convention-specification-in-progress" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-17 10:46 MST</p>
+<p>Updated 2026-12-18 17:24 MST</p>
 <p><strong>Status:</strong> draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 <code>gabbro.io.segy</code> / <code>gabbro.io.su</code> / <code>gbconvert</code> work
 (<code>PLAN.md</code> sect. 5.6). Byte layout and value descriptions follow the
@@ -3541,6 +3541,11 @@ trace's <code>ns</code> row. A count of 65535 may be clipped, so:</p>
 <ul>
 <li>an <code>ns</code> row of 65535 agrees with any length above 65535, as one of
   0 does, since 16 bits cannot say more;</li>
+<li>a count (<code>hns</code> or an <code>ns</code> row) equal to the low 16 bits of a length
+  above 65535, the length modulo 65536, agrees with it too: some
+  writers wrap a longer count where rev 0 and rev 1 writers clip it
+  (70,000 samples stated as 4,464). The read says so in one line
+  on stderr, naming where the wrapped count was and the length read;</li>
 <li><code>ns=</code> (the converter's parameter) gives the length a file cannot
   state. A stated count of 65535 or 0 agrees with it; any other count
   that differs is the file's own statement, and the read is refused,
@@ -3570,6 +3575,13 @@ length and <code>hns</code> and the <code>ns</code> rows are 0, the way the writ
 count that does not fit 16 bits, so it reads back with nothing given;
 the 65535 of the original is not kept, so that round trip is not
 byte-identical.</p>
+<p>(Added 2026-12-18 17:24 MST: a rev 2 file stating its length in <code>xhns</code>
+whose 16-bit counts held the length's low bits, not 65535, was
+refused as traces of varying length, and a rev 1 file of the same
+counts refused the <code>ns=</code> that gave the length. A wrapped count now
+agrees with the length, and the refusal of a file that is not whole
+records of its stated count names <code>ns=</code> as the way to give a longer
+length.)</p>
 <p>(Added 2026-12-15 22:23 MST, issue #502: a file of traces longer than 65535 samples,
 its counts clipped, was refused as "truncated, or its traces vary in
 length", with no way to give the length; a rev 2 file stating the
@@ -3804,7 +3816,7 @@ https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f5f92f73a31a</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>d141def52079</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
