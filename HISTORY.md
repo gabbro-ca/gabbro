@@ -131,6 +131,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4b1ddae7` (2026-12-20) seam: the comments name no project, as check_hardcoded_name holds
+- `42f53aad` (2026-12-20) remote: a sibling's python-backed tool gets its threads held as the core's do
+- `0e7babe9` (2026-12-20) Merge main into sibling-seam: main at ef6ffb50 (#546 to #578, #572, ADR 0079, 0080, 0081); HISTORY keeps both sides, the branch's entries first
+- `4cd503c4` (2026-12-19) seam: a sibling's launcher puts its own package first and GB_PYTHONPATH after it, which keeps naming the core's
+- `dcfa6844` (2026-12-19) seam: a sibling's python-backed tool runs its own package's module, names it in --describe, and the engine starts and keys it (part of #520; ADR 0080)
 - `718352cb` (2026-12-20) Merge d6-arraybeam-key: docs: surface-wave D6 says arraybeam writes its convention keys (#572)
 - `5221bb39` (2026-12-19) docs: surface-wave D6 says arraybeam writes its convention keys
 - `875bf8cf` (2026-12-20) Merge adr-active: adr: 0080, the family gains gabbro-active for active-source processing, and reserve_pypi_names lists it (#574)

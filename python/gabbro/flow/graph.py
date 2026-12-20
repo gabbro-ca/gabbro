@@ -265,6 +265,10 @@ class ToolInfo:
                                 # a hand-built ToolInfo)
     named_output: bool = False  # positionals are all inputs: a plain
                                 # task's output goes by output= (#416)
+    python:      dict  = None   # --describe's python: the module a
+                                # python-backed tool runs and whether
+                                # it is handed its name; None for a C
+                                # tool or a binary that does not say
 
     def identity_hash(self, cache, verify='stat'):
         '''the tool's identity: a digest supplied outright; else
@@ -404,13 +408,83 @@ def seam_package(binary, env=None):
     imports, which is the one a pip install serves.'''
     pkg = (env or {}).get('GB_PYTHONPATH') or os.environ.get('GB_PYTHONPATH')
     if pkg:
-        return Path(pkg).resolve()
+        ## a sibling's tools name two directories, the core's and the
+        ## sibling's: the first that holds the package is the one
+        ## python imports it from.
+        parts = [Path(d) for d in pkg.split(os.pathsep) if d] or [Path(pkg)]
+        for d in parts:
+            if (d / _PACKAGE / 'flow' / 'cli.py').is_file():
+                return d.resolve()
+        return parts[0].resolve()
     if binary:
         for d in list(Path(os.path.realpath(binary)).parents)[:4]:
             for cand in (d / 'python', d / 'lib' / _PACKAGE / 'python'):
                 if (cand / _PACKAGE / 'flow' / 'cli.py').is_file():
                     return cand.resolve()
     return Path(__file__).resolve().parents[2]
+
+
+def seam_of(tool, info):
+    '''
+    What a python-backed tool runs, or None for a tool whose binary
+    does the work.
+
+    Args:
+        tool (str):      the name the flow knows the tool by
+        info (ToolInfo): what its binary said of itself
+
+    Returns:
+        (module, named, package) or None: the module its --describe
+        names (a sibling's tool's among them; ADR 0046, the amendment
+        of 2026-12-19), else for a binary that does not say, the
+        core's table; whether the module is handed the tool's name
+        first; and the module's top-level package
+    '''
+    py = getattr(info, 'python', None)
+    if py and py.get('module'):
+        mod = str(py['module'])
+        return mod, bool(py.get('named')), mod.split('.')[0]
+    name = info.name if info.name in PYTHON_SEAM else tool
+    if name not in PYTHON_SEAM or name in SEAM_BINARY:
+        return None
+    return f'{_PACKAGE}.{PYTHON_SEAM[name]}', name in SEAM_NAMED, _PACKAGE
+
+
+def sibling_package(top, binary, env=None):
+    '''
+    The directory a sibling's python package is imported from, found
+    as gbutil.c's pkg_pythonpath finds it for a sibling's launcher.
+
+    Args:
+        top    (str):  the sibling's top-level package
+        binary (str):  the tool's binary
+        env    (dict): the environment the task runs in
+
+    Returns:
+        (Path or None, list): the first directory that holds
+        <top>/__init__.py, among a checkout's <root>/python within four
+        levels above the binary's real location, the entries of
+        $GB_PYTHONPATH (the core's package, as for the core's tools),
+        the task's PYTHONPATH and this interpreter's path (a pip
+        install); and the directories the launcher would put first on
+        PYTHONPATH, the checkout's then $GB_PYTHONPATH's
+    '''
+    env  = env or {}
+    pkg  = env.get('GB_PYTHONPATH') or os.environ.get('GB_PYTHONPATH')
+    head = []
+    if binary:
+        for d in list(Path(os.path.realpath(binary)).parents)[:4]:
+            if (d / 'python' / top / '__init__.py').is_file():
+                head = [d / 'python']
+                break
+    if pkg:
+        head += [Path(d) for d in pkg.split(os.pathsep) if d]
+    rest = env.get('PYTHONPATH') or os.environ.get('PYTHONPATH') or ''
+    for d in head + [Path(d) for d in rest.split(os.pathsep) if d] \
+            + [Path(d) for d in sys.path if d]:
+        if (d / top / '__init__.py').is_file():
+            return d.resolve(), head
+    return None, head
 
 
 def _env_roots():
@@ -1686,29 +1760,45 @@ class Flow:
         source beside it, `<identity>+py-<package>`, so a python-only
         edit rebuilds what the tool wrote.'''
         ident = info.identity_hash(self.cache, verify)
-        if ident is None or (info.name not in PYTHON_SEAM
+        if ident is None:
+            return ident
+        seam = seam_of(name, info)
+        if seam is not None and seam[2] != _PACKAGE:
+            ## a sibling's tool runs its own package and imports the
+            ## core's: an edit to either rebuilds what it wrote.
+            root, _ = sibling_package(seam[2], info.binary, self.env)
+            own = (self._package_identity(root, seam[2], verify)
+                   if root is not None else 'none')
+            return (f'{ident}+py-{self._seam_identity(info.binary, verify)}'
+                    f'+py-{seam[2]}-{own}')
+        if seam is None and (info.name not in PYTHON_SEAM
                              and name not in PYTHON_SEAM):
             return ident
         return f'{ident}+py-{self._seam_identity(info.binary, verify)}'
 
     def _seam_identity(self, binary, verify):
-        '''a digest of every python source file of the package a
-        python-backed tool runs, each by its path inside the package
-        directory and its content, read through the cache's tiers;
-        memoized per directory and tier.'''
-        root = seam_package(binary, self.env)
-        memo = self._seam_ids.get((root, verify))
+        '''the digest of the core's package a python-backed tool
+        runs (_package_identity), found as its launcher finds it.'''
+        return self._package_identity(seam_package(binary, self.env),
+                                      _PACKAGE, verify)
+
+    def _package_identity(self, root, top, verify):
+        '''a digest of every python source file of the package top
+        under root, each by its path inside the package directory and
+        its content, read through the cache's tiers; memoized per
+        directory, package and tier.'''
+        memo = self._seam_ids.get((root, top, verify))
         if memo is not None:
             return memo
         h = digester()
-        for f in sorted((root / _PACKAGE).rglob('*.py')):
+        for f in sorted((root / top).rglob('*.py')):
             try:
                 d = self.cache.content_hash(str(f), verify=verify)
             except OSError:
                 d = 'unreadable'
             h.update(f'{f.relative_to(root).as_posix()}\0{d}\0'.encode())
         ident = h.hexdigest()
-        self._seam_ids[(root, verify)] = ident
+        self._seam_ids[(root, top, verify)] = ident
         return ident
 
     def _verify_of(self, path, verify):
