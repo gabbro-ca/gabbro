@@ -85,6 +85,17 @@ impl Spike {
             bail!("--n names axis {}, past the {MAX_DIM} axes a cube has", self.n.len());
         }
         let nd = (1..=self.n.len()).rev().find(|&ax| at(&self.n, ax).is_some()).unwrap_or(1);
+        for (key, len) in [
+            ("d", self.d.len()),
+            ("o", self.o.len()),
+            ("label", self.label.len()),
+            ("unit", self.unit.len()),
+            ("k", self.k.len()),
+        ] {
+            if len > nd {
+                bail!("--{key} names axis {len}, past the {nd} the --n give the cube");
+            }
+        }
         let mut n = Vec::with_capacity(nd);
         for ax in 1..=nd {
             let v = at(&self.n, ax).unwrap_or(1);
@@ -165,6 +176,13 @@ impl SpikePlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_option_past_the_last_axis_is_refused() {
+        let s = Spike { n: vec![Some(4)], label: vec![None, Some("x".into())], ..Spike::default() };
+        let e = s.plan().unwrap_err().to_string();
+        assert!(e.contains("--label names axis 2, past the 1"), "{e}");
+    }
 
     #[test]
     fn coincident_spikes_add_and_a_zero_k_covers_its_axis() {

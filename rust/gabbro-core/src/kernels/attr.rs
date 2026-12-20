@@ -178,9 +178,10 @@ impl Stats {
         s
     }
 
-    /// The json report, `schema` naming it, every number in full.
+    /// The json report, `schema` naming it, every number in full. A nan
+    /// or an infinity, which json has no number for, is `null`.
     pub fn json(&self, schema: &str) -> String {
-        let d = fmt_double;
+        let d = |v: f64| if v.is_finite() { fmt_double(v) } else { "null".to_string() };
         let mut s = format!("{{\"schema\":\"{schema}\"");
         for (name, v) in [("rms", self.rms()), ("mean", self.mean()), ("norm", self.norm()), ("variance", self.variance()), ("stddev", self.stddev())] {
             s.push_str(&format!(",\"{name}\":{}", d(v)));
@@ -233,5 +234,12 @@ mod tests {
         s.complex(-3.0, 4.0);
         assert_eq!(s.max(), 1.0);
         assert!(s.json("gabbro.attr/1").contains("\"min_imag\":[1,-2]"));
+    }
+
+    #[test]
+    fn a_nan_in_the_json_is_null() {
+        let j = of(&[1.0, f32::NAN, f32::INFINITY]).json("gabbro.attr/1");
+        assert!(!j.contains("nan") && !j.contains("inf"), "{j}");
+        assert!(j.contains("\"max\":null"), "{j}");
     }
 }

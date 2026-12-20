@@ -142,6 +142,9 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
     if ax == 0 {
         return Err("axes count from 1".to_string());
     }
+    if ax > gabbro_core::meta::MAX_AXES {
+        return Err(format!("axis {ax} is past the {} axes a cube may have", gabbro_core::meta::MAX_AXES));
+    }
     let v = v.trim().parse().map_err(|_| format!("'{v}' is not a value for axis {ax}"))?;
     Ok((ax, v))
 }
@@ -262,4 +265,16 @@ pub fn run_step(tool: &str, m: &ArgMatches, common: &Common, mem: Option<f64>, s
     let mut p = Pipeline::new();
     p.push(tool, step, stamp(tool, m, &inputs));
     run_pipeline(tool, common, mem, p)
+}
+
+#[cfg(test)]
+mod axis_tests {
+    use super::*;
+
+    #[test]
+    fn an_axis_past_the_cap_is_refused_before_anything_is_sized_by_it() {
+        assert_eq!(axis_value::<String>("64=x").unwrap().0, 64);
+        let e = axis_value::<String>("99999999999=x").unwrap_err();
+        assert!(e.contains("past the 64 axes"), "{e}");
+    }
 }
