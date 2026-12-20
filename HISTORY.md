@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `89d1bc36` (2026-12-19) Merge same-file-case: cli: the same-file rule compares files, not names (closes #553) (#569)
 - `ed8e8905` (2026-12-19) Merge main into same-file-case: main at 7bece099 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #562, #564, #565, #566, #567, #568, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `1253921f` (2026-12-19) tests: test_same_file_case names its files so the m8r gate reads no program in them, and its control where case is told apart gives detrend a knot= so the call runs
 - `e26af279` (2026-12-18) cli: the same-file rule compares files, not names, so names alike but for case are one file where the directory folds case
