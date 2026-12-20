@@ -1,6 +1,6 @@
 # ADR 0046: A registry tool may hand its work to the python package through the seam, numpy-only, with every gate a C tool carries
 
-**Status:** accepted, amended by ADR 0074 (2026-11-17) and by the amendment of 2026-12-01 below
+**Status:** accepted, amended by ADR 0074 (2026-11-17) and by the amendments of 2026-12-01 and 2026-12-19 below
 **Date:** 2026-09-17
 **Deciders:** aaronjgirard
 **Related:** `docs/phase-7-plan-review.md` sect. 2 item 2 and sect. 4,
@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-12-13 21:41 MST
+Updated 2026-12-19 16:25 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on
@@ -178,3 +178,42 @@ modules are left to convert.
 **Rule 4 reads the other forms the reviews found, 2026-12-03 21:27 MST (issue #197):** a `Manager` counts as a `Pool` does and a subclass of `Process` as a `Process`; a `SyncManager` or `BaseManager` needs `ctx=` a fork context, and a `ProcessPoolExecutor`'s context counts given by position as by `mp_context=`; a context bound by an annotated assignment or to an attribute (`self.ctx`) counts as one bound to a name, and a name bound to a fork context in one place and to another context in another is the other; `set_start_method` passes only with the literal `'fork'`. The thread pools of `multiprocessing.dummy` no longer count. The rule reads syntax, not scope, so a context made in another module, through `getattr` or through a context class, is still not placed. No module of the package uses any of these forms.
 
 **Rule 1 holds the defaults, 2026-12-13 21:41 MST (issue #303):** "with the page's defaults" is held as the names are. Check 3 of `scripts/check_seam.py` compares the default of each `run()` keyword with its page's wherever both are literals, by the comparison of `scripts/check_defaults.py`, the gate that holds the C tools' getters to their pages the same way, and fails on a pair that differs. A default in words or none on the page, `None` in `run()` (which `run()` settles itself) or an expression is skipped and kept equal by hand, and the gate says how many it skipped. On the tree of this addendum 241 pairs agreed, none differed, and 111 were skipped.
+
+## Amendment, 2026-12-19 16:25 MST: a sibling's python-backed tool
+
+Decided on the maintainer's rules (reproducibility first, then
+interoperability), for the move of `delaytime` to
+`gabbro-active` (ADR 0080; issue #520).
+
+**What was so.** The launcher ran `<project>.<tail>`, so a sibling's
+shim could only name a module of the core's package, and the engine
+started a python-backed tool as its module and keyed it on the
+package's source only through its own table, `PYTHON_SEAM`. A
+sibling's python tool would have run through its shim, keyed on its
+binary alone: an edit to its module would not have rebuilt what it
+wrote.
+
+**The rule.**
+
+1. A python-backed tool's module is `<package>.<tail>`, where the
+   package is the core's unless a sibling's launcher names its own in
+   `gbcli_python_package` before any dispatch (`gabbro_active` for
+   `gabbro-active`). Its launcher puts that package first on
+   `PYTHONPATH`, found in a checkout of the sibling above its binary,
+   and `GB_PYTHONPATH` after it, which names the core's package as it
+   does for the core's tools; an installed sibling and core need
+   neither.
+2. `--describe` of a python-backed tool names its module and whether
+   the module is handed the tool's name, as
+   `"python": {"module": ..., "named": ...}`
+   (`docs/specs/gabbro-tool-1.md`).
+3. The engine starts the module `--describe` names, and keys the task
+   on the core's package as before and, for a module of another
+   package, on that package's source too, found as the launcher finds
+   it. A binary that does not say is started and keyed by the table,
+   as before, so no task key of a core tool changes.
+
+`tests/flow/test_real_tool.py` holds it: a stand-in sibling's tool
+that bears a name of the core's table is run as its own module, not
+its shim and not the table's, writes the bytes the core's tool
+writes, and is rebuilt by an edit to its module.
