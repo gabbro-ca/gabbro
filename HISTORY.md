@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bdaa871c` (2026-12-20) Merge main into remove-delaytime: main at ef6ffb50 (#546 to #578, #572, ADR 0079, 0080, 0081); HISTORY keeps both sides, the branch's entries first; the registry regenerated, and delaytime's function test and missing-files line, which main still carried, taken out again
 - `977b8fcf` (2026-12-19) tests: delaytime's line of the missing-files table goes with it
 - `96c424fc` (2026-12-19) delaytime: moved to gabbro-active, with its tests and docs (ADR 0080; part of #520)
 - `718352cb` (2026-12-20) Merge d6-arraybeam-key: docs: surface-wave D6 says arraybeam writes its convention keys (#572)
