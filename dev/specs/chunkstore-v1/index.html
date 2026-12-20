@@ -1958,7 +1958,7 @@
 
 
 <h1 id="chunkstore-v1-the-hypercube-on-zarr-v3">ChunkStore v1: the hypercube on Zarr v3<a class="headerlink" href="#chunkstore-v1-the-hypercube-on-zarr-v3" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-11-05 21:26 MST</p>
+<p>Updated 2026-12-19 12:40 MST</p>
 <p><strong>Status:</strong> normative. Written 2026-09-07, ahead of the
 <code>gabbro.io.zarr_store</code> implementation it governs (the
 build-the-gate-first rule of the phase 6 handoff). The chunked
@@ -2016,6 +2016,13 @@ reads back from Zarr as the fill value, so the reader counts the
 initialized chunks against the chunk grid and refuses an incomplete
 store by name rather than convert it to a cube with zeros where the
 chunk was.</p>
+<p>An axis of zero samples is a store of no samples, as it is an RSF
+file of none (<code>rsf-v1.md</code>): a table of no rows, as <code>pickphase
+none=empty</code> writes one, converts both ways with its axes, keys and
+history, and a <code>chunk=</code> on that axis is one sample, since Zarr
+takes no chunk of zero. A negative <code>n</code> is refused. Added 2026-12-19
+12:40 MST: the writer refused an axis of zero samples, which RSF
+holds and the reader here read.</p>
 <h2 id="choosing-chunks">Choosing chunks<a class="headerlink" href="#choosing-chunks" title="Permanent link">&para;</a></h2>
 <p>Chunking is a function of the questions the data will answer, not
 of the data: pick chunk extents so each typical read touches its
@@ -2075,7 +2082,7 @@ two further editors), which is backward compatible with 3.0.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>8f54a017440a</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>88caf90e56bb</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
