@@ -46,20 +46,59 @@ static const char *num(char *buf, double v)
     return buf;
 }
 
-/* the amplitude response at frequency f, both cuts multiplied. a
- * corner that was not given passes everything on its side. */
+/* the amplitude response at frequency f, raised to passes. design=
+ * cascade multiplies the two cuts, and a corner that was not given
+ * passes everything on its side. design=band is the analog band-pass
+ * of the order-n low-pass by s -> (s^2 + w0^2)/(s B): |H| =
+ * 1/sqrt(1 + x^(2 n)), x = (f^2 - flo fhi)/(f (fhi - flo)), zero at
+ * f = 0. */
 static double response(double f, double flo, double fhi,
-                       int nlo, int nhi)
+                       int nlo, int nhi, int band, int passes)
 {
     double h = 1.0;
 
-    if (flo > 0.0)
-        h *= f > 0.0
-           ? 1.0 / sqrt(1.0 + pow(flo / f, 2.0 * (double)nlo))
-           : 0.0;
-    if (fhi > 0.0)
-        h *= 1.0 / sqrt(1.0 + pow(f / fhi, 2.0 * (double)nhi));
-    return h;
+    if (band) {
+        double x;
+
+        if (!(f > 0.0)) return 0.0;
+        x = (f * f - flo * fhi) / (f * (fhi - flo));
+        h = 1.0 / sqrt(1.0 + pow(x, 2.0 * (double)nlo));
+    } else {
+        if (flo > 0.0)
+            h *= f > 0.0
+               ? 1.0 / sqrt(1.0 + pow(flo / f, 2.0 * (double)nlo))
+               : 0.0;
+        if (fhi > 0.0)
+            h *= 1.0 / sqrt(1.0 + pow(f / fhi, 2.0 * (double)nhi));
+    }
+    return passes == 1 ? h : pow(h, (double)passes);
+}
+
+/* design=band: the smallest |real part|, in cycles per unit, of the
+ * band-pass poles. the low-pass poles q = exp(i th), th = pi/2 +
+ * pi (2k+1)/(2n), go to s = (q b +- sqrt(q^2 b^2 - 4 f0^2))/2 with
+ * b = fhi - flo and f0^2 = flo fhi. */
+static double band_rate(double flo, double fhi, int n)
+{
+    double b    = fhi - flo;
+    double f02  = flo * fhi;
+    double rate = HUGE_VAL;
+    int    k, sg;
+
+    for (k = 0; k < n; k++) {
+        double th = M_PI / 2.0
+                  + M_PI * (double)(2 * k + 1) / (2.0 * (double)n);
+        double wr = b * b * cos(2.0 * th) - 4.0 * f02;
+        double wi = b * b * sin(2.0 * th);
+        double sr = sqrt((hypot(wr, wi) + wr) / 2.0);
+
+        for (sg = -1; sg <= 1; sg += 2) {
+            double re = fabs((b * cos(th) + (double)sg * sr) / 2.0);
+
+            if (re < rate) rate = re;
+        }
+    }
+    return rate;
 }
 
 /* the next length at or above n with no prime factor beyond 11: the
@@ -80,20 +119,27 @@ static int good_size(int n)
 
 /* pad=y: the samples past which the impulse response is negligible.
  * the magnitude's singularities nearest the real frequency axis sit
- * fc sin(pi/(2 n)) from it, so the response decays as
- * exp(-2 pi fc sin(pi/(2 n)) |t|), and ln(1e6) of those is a
- * millionth. an odd low-cut order has |f|^n at zero frequency, a kink
- * whose tail falls only as a power of t: never less than the trace. */
+ * fc sin(pi/(2 n)) from it (design=band: band_rate), so the response
+ * decays as exp(-2 pi rate |t|), and ln(1e6) of those is a
+ * millionth; passes= changes the power, not the poles. a response
+ * that goes as |f|^m at zero frequency, m = nlo passes, has a kink
+ * there when m is odd, whose tail falls only as a power of t: never
+ * less than the trace. */
 static double effective_len(double flo, double fhi, int nlo, int nhi,
-                            double d, int n)
+                            int band, int passes, double d, int n)
 {
     double rate = HUGE_VAL, len;
 
-    if (flo > 0.0) rate = flo * sin(M_PI / (2.0 * (double)nlo));
-    if (fhi > 0.0 && fhi * sin(M_PI / (2.0 * (double)nhi)) < rate)
-        rate = fhi * sin(M_PI / (2.0 * (double)nhi));
+    if (band) {
+        rate = band_rate(flo, fhi, nlo);
+    } else {
+        if (flo > 0.0) rate = flo * sin(M_PI / (2.0 * (double)nlo));
+        if (fhi > 0.0 && fhi * sin(M_PI / (2.0 * (double)nhi)) < rate)
+            rate = fhi * sin(M_PI / (2.0 * (double)nhi));
+    }
     len = ceil(log(1e6) / (2.0 * M_PI * rate * d));
-    if (flo > 0.0 && nlo % 2 != 0 && len < (double)n) len = (double)n;
+    if ((band || flo > 0.0) && (nlo * passes) % 2 != 0 && len < (double)n)
+        len = (double)n;
     return len;
 }
 
@@ -146,6 +192,8 @@ int gb_tool_bandpass(int argc, char **argv)
     gb_axis    ax1;
     double     flo, fhi, nyq;
     int        nlo, nhi, nin, nfft, nc, k, nthr, nblk, t, pad, dbl;
+    int        band, passes;
+    const char *design;
     int64_t    total, ntr, tr;
     ssize_t    got;
     int        rc = 0;
@@ -178,9 +226,17 @@ int gb_tool_bandpass(int argc, char **argv)
     }
     flo = gbcli_float(&a, "flo", 0.0);
     fhi = gbcli_float(&a, "fhi", 0.0);
-    nlo = gbcli_int(&a, "nlo", 4);
-    nhi = gbcli_int(&a, "nhi", 4);
-    pad = gbcli_bool(&a, "pad", 0);
+    nlo    = gbcli_int(&a, "nlo", 4);
+    nhi    = gbcli_int(&a, "nhi", 4);
+    pad    = gbcli_bool(&a, "pad", 0);
+    passes = gbcli_int(&a, "passes", 1);
+    design = gbcli_str(&a, "design", "cascade");
+    band   = strcmp(design, "band") == 0;
+    if (passes < 1) {
+        rc = fail_msg("passes= counts the times the response is applied; "
+                      "at least 1");
+        goto done;
+    }
     if (gbcli_has(&a, "flo") && !(flo > 0.0)) {
         rc = fail_msg("flo= must be a positive frequency");
         goto done;
@@ -200,6 +256,21 @@ int gb_tool_bandpass(int argc, char **argv)
                 "empty band\n", num(b1, flo), num(b2, fhi));
         rc = 1;
         goto done;
+    }
+    /* the band design has one order and needs both corners: it is the
+     * order-n low-pass carried to the band the two corners bound */
+    if (band) {
+        if (!(flo > 0.0) || !(fhi > 0.0)) {
+            rc = fail_msg("design=band needs both corners, flo= and fhi=");
+            goto done;
+        }
+        if (gbcli_has(&a, "nlo") && gbcli_has(&a, "nhi") && nlo != nhi) {
+            rc = fail_msg("design=band has one order: give nlo= and nhi= "
+                          "the same, or one of them");
+            goto done;
+        }
+        if (gbcli_has(&a, "nhi") && !gbcli_has(&a, "nlo")) nlo = nhi;
+        nhi = nlo;
     }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
@@ -243,7 +314,8 @@ int gb_tool_bandpass(int argc, char **argv)
      * effective length, so its end no longer wraps onto its start */
     nfft = nin;
     if (pad) {
-        double len = effective_len(flo, fhi, nlo, nhi, ax1.d, nin);
+        double len = effective_len(flo, fhi, nlo, nhi, band, passes,
+                                   ax1.d, nin);
 
         if (!(len <= (double)(INT_MAX / 2 - nin))) {
             char b1[GB_NUM_MAX];
@@ -285,7 +357,7 @@ int gb_tool_bandpass(int argc, char **argv)
 
     for (k = 0; k < nc; k++)
         h[k] = response((double)k / ((double)nfft * ax1.d),
-                        flo, fhi, nlo, nhi);
+                        flo, fhi, nlo, nhi, band, passes);
 
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("bandpass", &e); goto done; }

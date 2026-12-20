@@ -63,6 +63,10 @@ FILE_PARAMS = {
         'pairs':    'in',
         'pairsout': 'out',
     },
+    'delaytime': {
+        'resout':  'out',
+        'slowout': 'out',
+    },
     'detrend': {
         'trendout': 'out',
     },
@@ -89,6 +93,10 @@ FILE_PARAMS = {
     'eventmask': {
         'maskout': 'out',
     },
+    'fbpick': {
+        'x':     'in',
+        'guide': 'in',
+    },
     'firstmotion': {
         'picks':  'in',
         'events': 'in',
@@ -104,6 +112,13 @@ FILE_PARAMS = {
         'margout':   'out',
         'nstkout':   'out',
         'pairout':   'out',
+    },
+    'geometry': {
+        'src':     'in',
+        'srcout':  'out',
+        'distout': 'out',
+        'hdr':     'in',
+        'hdrout':  'out',
     },
     'graph': {
         'out':      'out',
@@ -157,7 +172,8 @@ FILE_PARAMS = {
         'srcs': 'in',
     },
     'mutter': {
-        'x': 'in',
+        'x':     'in',
+        'tmute': 'in',
     },
     'nmo': {
         'vel': 'in',
@@ -242,6 +258,9 @@ FILE_PARAMS = {
     'stalta': {
         'trigout':  'out',
         'ratioout': 'out',
+    },
+    'timeshift': {
+        'shifts': 'in',
     },
     'ttfield': {
         'stations': 'in',
