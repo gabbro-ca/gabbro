@@ -1,6 +1,6 @@
 # The continuity-tracked ridge of a panel: spec, v1
 
-Updated 2026-12-13 23:41 MST
+Updated 2026-12-18 17:02 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -92,6 +92,18 @@ The beams the review built (`c4_beams.py`), which are panels made
 elsewhere (`dispersion` makes one kind); the review's tables and
 figures; a ridge per velocity band rather than per bin range, which
 the program does not do.
+
+*Added 2026-12-18 17:02 MST, issue #537, decided on the maintainer's rules.* The
+cleaning of a picked ridge is a tool of its own, `pickclean`, not
+options of `pickpanel`: it reads any curve of axis-1 frequency (from
+either picker, or from outside gabbro) and so serves more than this
+ridge, the picker stays one step, and the rules that are judgement
+(a flat run, the air wave, normal dispersion, the running median, a
+jump) stay visible as a second call in the flow. Its rules, their
+order and its refusals are its manual's (`docs/tools/pickclean.md`).
+The array's own limits (`dx=`, `aperture=`) are given as parameters:
+`dispersion` writes neither to the panel's header, and a curve from
+outside gabbro has no such header either.
 
 ## 5. Verification, the plan this spec is
 

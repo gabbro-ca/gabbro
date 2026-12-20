@@ -2518,6 +2518,18 @@ check "threshold refuses a missing value=" "1" \
 refuses "threshold refuses value=nan" "threshold: value=nan is not finite" \
     "$WORK/a.rsf" threshold value=nan
 
+# ---- timeshift -----------------------------------------------------
+# a spike at sample 2 of five, d1=0.004: 0.008 s later is two samples
+# later, and -4 ms through scale=0.001 is one sample earlier.
+check "timeshift moves a spike 0.008 s, two samples, later" \
+    "   0:             0            0            0            1            0" \
+    "$("$GB"math n1=1 result=0.008 > "$WORK/ts_s.rsf" 2>/dev/null; "$GB"spike n1=5 k1=2 | "$GB"timeshift shifts="$WORK/ts_s.rsf" | "$GB"disfil)"
+check "timeshift scale=0.001 reads a table in milliseconds" \
+    "   0:             0            0            1            0            0" \
+    "$("$GB"math n1=1 result=-4 > "$WORK/ts_m.rsf" 2>/dev/null; "$GB"spike n1=5 k1=4 | "$GB"timeshift shifts="$WORK/ts_m.rsf" scale=0.001 | "$GB"disfil)"
+check "timeshift refuses a call with no shifts=" "1" \
+    "$("$GB"spike n1=5 | "$GB"timeshift > /dev/null 2>&1; echo $?)"
+
 # ---- mutter --------------------------------------------------------
 # t = 0 1 2 3 down, x = 0 1 2 across, all ones: the line t = x kills
 # t < x, and a sample exactly on the line survives.
@@ -3335,6 +3347,26 @@ check "fbpick picks a step between 0.100 and 0.102 s at 0.102 s" \
        "$GB"fbpick v=1000 niter=0 pre=0.05 post=0.05 | "$GB"window n1=1 | "$GB"disfil)"
 check "fbpick refuses a call with no guide" "1" \
     "$("$GB"spike n1=100 n2=2 | "$GB"fbpick > /dev/null 2>&1; echo $?)"
+
+# ---- pickclean ------------------------------------------------------
+check "pickclean keeps the longer piece of a curve that jumps" \
+    "   0:           300          300          300          300          300
+   5:           300            0            0            0            0" \
+    "$("$GB"math n1=10 o1=1 d1=1 result='300+105*floor(x1/7)' | "$GB"pickclean jump=0.2 | "$GB"disfil)"
+check "pickclean drops picks of 200 m/s above 10 Hz for receivers 10 m apart" \
+    "   0:           200          200          200            0            0
+   5:             0" \
+    "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean dx=10 | "$GB"disfil)"
+check "pickclean refuses nmin=0" "1" \
+    "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean nmin=0 > /dev/null 2>&1; echo $?)"
+
+# ---- matchfilter ----------------------------------------------------
+check "matchfilter of a spike and the spike two samples later is a spike at lag 2" \
+    "   0:             0            0            1            0" \
+    "$("$GB"spike n1=8 k1=3 > "$WORK/mf_g.rsf"; "$GB"spike n1=8 k1=5 > "$WORK/mf_d.rsf";
+       "$GB"matchfilter green="$WORK/mf_g.rsf" eps=0 tmin=0 tmax=0.012 "$WORK/mf_d.rsf" | "$GB"disfil)"
+check "matchfilter refuses a negative eps=" "1" \
+    "$("$GB"matchfilter green="$WORK/mf_g.rsf" eps=-1 "$WORK/mf_d.rsf" > /dev/null 2>&1; echo $?)"
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \

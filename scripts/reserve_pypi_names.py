@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -39,7 +39,8 @@ from pathlib import Path
 pypi_json = 'https://pypi.org/pypi/{name}/json'
 http_timeout = 15       # [s] per-name check; the whole list should not hang a build
 
-## packages to hold. keep in sync with docs/adr/0002-package-naming.md.
+## packages to hold. keep in sync with docs/adr/0002-package-naming.md,
+## as ADR 0016 and ADR 0080 extend it.
 names = [
     ('gabbro',           'the core package'),
     ('gabbro-plot',      'plotting extra'),
@@ -48,6 +49,7 @@ names = [
     ('gabbro-fwi',       'full-waveform inversion (tier 3)'),
     ('gabbro-passive',   'passive-seismic gpu kernels (tier 3)'),
     ('gabbro-inversion', 'inversion: bayesian and deterministic (tier 3)'),
+    ('gabbro-active',    'active-source processing: near surface and statics (tier 3)'),
 ]
 
 project_url = 'https://github.com/gabbro-ca/gabbro'

@@ -109,6 +109,13 @@ FILE_PARAMS = {
         'nstkout':   'out',
         'pairout':   'out',
     },
+    'geometry': {
+        'src':     'in',
+        'srcout':  'out',
+        'distout': 'out',
+        'hdr':     'in',
+        'hdrout':  'out',
+    },
     'graph': {
         'out':      'out',
         'points':   'in',
@@ -151,6 +158,10 @@ FILE_PARAMS = {
         'funcs':     'in',
         'funcout':   'out',
         'vpfix':     'in',
+    },
+    'matchfilter': {
+        'green':   'in',
+        'specout': 'out',
     },
     'membrane': {
         'recs': 'in',
@@ -243,6 +254,9 @@ FILE_PARAMS = {
     'stalta': {
         'trigout':  'out',
         'ratioout': 'out',
+    },
+    'timeshift': {
+        'shifts': 'in',
     },
     'ttfield': {
         'stations': 'in',

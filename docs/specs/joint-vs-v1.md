@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-13 21:39 MST
+Updated 2026-12-18 16:52 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
@@ -382,6 +382,20 @@ of the program (the thin-plate `RBFInterpolator`, `gaussian_filter`,
 definitions. A node exactly at `maskr=` from its nearest cell is
 inside, within 1e-6 m (the positions come from axes rounded in their
 last bits).
+
+*Added 2026-12-18 16:52 MST, issue #536, decided on the maintainer's rules.* Cells
+on one line, as those of a 2D profile are (one row of cells, or any
+straight line: the second singular value of the centred cell positions
+at most $10^{-9}$ of the first), leave the thin-plate spline's linear
+term across the line undetermined, and its system singular. The spline
+is then the same kernel $r^2 \ln r$ on the distance $s$ along the line
+with the linear part $c_0 + c_1 s$ (the thin-plate spline restricted to
+the line), and a node reads it at its foot on the line, $s$ of its
+projection; nothing is invented across the line, and `maskr=` still
+measures from the cells themselves. `ny=1` (or `nx=1`) is taken, so the
+output is the (x, elevation) section of the line, and a DEM of one axis
+is a profile in x with the same ground at every y. Cells that span the
+plane are gridded as before, bit for bit.
 
 ## 5. `refrhead`
 

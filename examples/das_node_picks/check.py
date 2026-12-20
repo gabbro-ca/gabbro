@@ -19,10 +19,11 @@ distance. Detection finds the shot and the three events, picks the
 near event's P, and takes the S for the P on the two far ones, where
 the P is weak on the fibre. Then the flow is run on records of one's
 own, made from the synthetic's: a shot alone, events off the record,
-an edited catalogue and a record whose o1 is not zero. Run after gb
-run, in the flow's directory, with gb on PATH; exits 1 when any claim
-fails. With DAS_NODE_DATA set there is no truth to hold the picks to,
-and it says so.
+an edited catalogue, one event after the record alone, a record of
+noise alone and a record whose o1 is not zero. Run after gb run, in
+the flow's directory, with gb on PATH; exits 1 when any claim fails.
+With DAS_NODE_DATA set there is no truth to hold the picks to, and it
+says so.
 '''
 import csv
 import json
@@ -117,6 +118,17 @@ def shifted(path, sec=1.0):
     out.close()
 
 
+def quiet(path, seed=1):
+    '''the synthetic fibre's axes and epoch1 written at path, holding noise alone.'''
+    h    = gabbro.open('das.rsf').header
+    ep, o1, d1, ntr = record_info('das.rsf')
+    axes = [gabbro.Axis(n=int(h['n1']), d=d1, o=o1, label='Time', unit='s'),
+            gabbro.Axis(n=ntr, d=1.0, o=0.0, label='Channel')]
+    out  = gabbro.create(str(path), axes, pack=True, keys={'epoch1': f'{ep}Z'})
+    out.array[:] = np.random.default_rng(seed).standard_normal(out.array.shape)
+    out.close()
+
+
 def own_records(bad):
     '''
     The flow on records of one's own, made from the synthetic's, each
@@ -179,6 +191,32 @@ def own_records(bad):
             print(f'own records, the catalogue edited: {", ".join(redo)} would run')
             if not {'das_pwin', 'das_swin', 'picks', 'events', 'draw'} <= set(redo):
                 bad.append(f'the catalogue edited: only {redo} would run')
+
+        ## a catalogue of one event after the record: no picks, and the
+        ## run goes on to the tables and the figure
+        work, r = own(root, 'late', [off[1]], rx)
+        n    = len(rows(work / 'picks.csv')) if r.returncode == 0 else None
+        said = r.stderr.count('none=empty, so the picks and eventsout= are written with no rows')
+        print(f'own records, one event after the record: exit {r.returncode}, {n} picks, '
+              f'{said} phases written with no rows')
+        if r.returncode != 0 or n != 0 or said != 2 or not (work / 'events.png').exists():
+            bad.append(f'one event after the record: exit {r.returncode}, {n} picks, {said} phases '
+                       f'written with no rows, not 0 and 2 with the figure; stderr ends {r.stderr[-300:]!r}')
+
+        ## a record of noise alone, with that catalogue: nothing detected
+        ## or picked, and the run goes on to the tables and the figure
+        work, r = own(root, 'quiet', [off[1]], rx, das=quiet)
+        n    = {k: len(rows(work / f'{k}.csv')) for k in ('detected', 'picks')} if r.returncode == 0 else {}
+        said = {k: r.stderr.count(f'none=empty, so the {w} are written with no rows')
+                for k, w in (('stalta', 'events and trigout='), ('pickphase', 'picks and eventsout='))}
+        print(f'own records, noise alone: exit {r.returncode}, {n.get("detected")} detected, '
+              f'{n.get("picks")} picked, tables of no rows from stalta ({said["stalta"]}) '
+              f'and pickphase ({said["pickphase"]})')
+        if (r.returncode != 0 or n != {'detected': 0, 'picks': 0} or said != {'stalta': 1, 'pickphase': 3}
+                or not (work / 'events.png').exists()):
+            bad.append(f'noise alone: exit {r.returncode}, {n} rows, written with no rows {said}, not '
+                       f'0 and 0, once by stalta and 3 times by pickphase, with the figure; '
+                       f'stderr ends {r.stderr[-300:]!r}')
 
         ## a record whose o1 is 1 s and epoch1 1 s earlier: the same utc
         work, r = own(root, 'o1', cat, rx, das=shifted)
