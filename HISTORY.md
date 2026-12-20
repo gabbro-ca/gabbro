@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `52cd8cbd` (2026-12-19) Merge a-flow-builtins: flow: the identity walk asks a module of the environment for no builtin name (closes #552) (#558)
 - `ce3bb689` (2026-12-19) Merge main into a-flow-builtins: main at a4defc5e (#576); HISTORY keeps both sides, the branch's entries first
 - `f879c967` (2026-12-19) Merge main into a-flow-builtins: main at 88caf90e (#568, #556, #571, #546, #547, #548, #549, #567, #557, #575, #564, #578); HISTORY keeps both sides, the branch's entries first
 - `e065bdb0` (2026-12-18) flow: the identity walk asks a module of the environment for no builtin name, so an action that loads str beside numpy plans without numpy 2's FutureWarning about np.str (#552)
