@@ -31,6 +31,7 @@ geo_receivers.csv for the nodes), the same flow picks those instead.
 '''
 import csv
 import os
+import sys
 from pathlib import Path
 
 from gabbro import tools as T
@@ -79,6 +80,7 @@ FILES    = {'das': 'das.rsf', 'catalog': 'catalog.csv', 'das_rx': 'das_receivers
             'geo_z': 'geo_z.rsf', 'geo_n': 'geo_n.rsf', 'geo_e': 'geo_e.rsf',
             'geo_rx': 'geo_receivers.csv'}
 NODES    = ('geo_z', 'geo_n', 'geo_e', 'geo_rx')
+PICK_MIN = 4                    # the fewest windows of an event pickphase keeps
 
 
 def fibre_xyz(c):
@@ -223,16 +225,42 @@ def reference(das_rx):
 
 
 def record_info(path):
-    '''epoch1 as datetime64[ns], o1 [s], d1 [s] and the traces of a record.'''
+    '''
+    epoch1 as datetime64[ns], o1 [s], d1 [s] and the traces of a
+    record. epoch1 is the utc of axis 1's zero, so sample j is at
+    epoch1 + o1 + j d1 (docs/specs/rsf-v1.md, "Absolute time").
+    '''
     import numpy as np
     import gabbro
     h  = gabbro.open(path).header
     ep = h.get('epoch1')
     if ep is None:
-        raise ValueError(f'{path} has no epoch1, the utc of its first sample; '
-                         f'give it with gbput epoch1=YYYY-MM-DDTHH:MM:SS.sssZ')
+        raise ValueError(f'{path} has no epoch1, the utc of its time axis\'s zero (the first '
+                         f'sample is at epoch1 + o1); give it with gbput o1=0 '
+                         f'epoch1=YYYY-MM-DDTHH:MM:SS.sssZ, the utc of the first sample')
     return (np.datetime64(f'{ep}'.strip('"').rstrip('Z'), 'ns'), float(h.get('o1', 0.0)),
             float(h['d1']), int(h.get('n2', 1)))
+
+
+def reached(sxyz, rxyz, params):
+    '''
+    The traces each event gets a window on: all of them for the p; for
+    the s those whose predicted s less p is min_sp or more, so that an
+    s window never reaches back over the p.
+
+    Args:
+        sxyz    (ndarray): the events' x, y, z [m], shape (events, 3)
+        rxyz    (ndarray): the receivers' x, y, z [m], shape (traces, 3)
+        params  (dict): phase (p or s), vp, vs [m/s], min_sp [s]
+
+    Returns:
+        (ndarray): bool, shape (events, traces)
+    '''
+    import numpy as np
+    d = np.linalg.norm(rxyz[None, :, :] - sxyz[:, None, :], axis=2)
+    if params['phase'] == 'p':
+        return np.ones(d.shape, dtype=bool)
+    return d * (1 / params['vs'] - 1 / params['vp']) >= params['min_sp']
 
 
 def make_windows(inputs, output, params):
@@ -259,17 +287,15 @@ def make_windows(inputs, output, params):
         raise ValueError(f'{inputs[0]} has {ntr} traces and {inputs[2]} lists {rxyz.shape[0]}')
     vel  = params['vp'] if params['phase'] == 'p' else params['vs']
     sxyz = to_xyz(cat, ref)
+    ok   = reached(sxyz, rxyz, params)
     rows = []
     for k, ev in enumerate(cat):
         t0 = (np.datetime64(ev['origin_utc'].rstrip('Z'), 'ns') - ep) / np.timedelta64(1, 's')
         d  = np.linalg.norm(rxyz - sxyz[k], axis=1)
         tt = t0 + d / vel
-        sp = d * (1 / params['vs'] - 1 / params['vp'])
-        ## an s window that would reach back over the p is left out
         for i in np.argsort(tt, kind='stable'):
-            if params['phase'] == 's' and sp[i] < params['min_sp']:
-                continue
-            rows.append([k, i, tt[i], tt[i] + params['after']])
+            if ok[k, i]:
+                rows.append([k, i, tt[i], tt[i] + params['after']])
     tab = np.array(rows, dtype=np.float64)
     out = gabbro.create(output, [gabbro.Axis(n=4), gabbro.Axis(n=tab.shape[0], label='Trigger')],
                         dtype='float64', keys={'record_epoch1': f'{ep}Z'}, pack=True)
@@ -372,10 +398,43 @@ def make_events(inputs, output, params):
                                 len(s), f'{med:.2f}', snr_class(med, q['good'], q['bad']) if s else ''])
 
 
+def shown_windows(cat, ep, o1, d1, nt, shown):
+    '''
+    The part of each catalogued event's window that is on the record.
+
+    Args:
+        cat     (list): the catalogue's rows
+        ep      (datetime64): the record's epoch1
+        o1      (float): [s] the record's first time
+        d1      (float): [s] the record's sampling
+        nt      (int): the record's samples
+        shown   (list): [s] the window's start and end after each origin
+
+    Returns:
+        (list): for each event with any of its window on the record,
+                its row, its origin [s on the record], its first and one
+                past its last sample, and the top and bottom edges of
+                its samples [s after the origin], half a sample beyond
+                the first and last
+    '''
+    import numpy as np
+    a, b = shown
+    on   = []
+    for ev in cat:
+        t0 = (np.datetime64(ev['origin_utc'].rstrip('Z'), 'ns') - ep) / np.timedelta64(1, 's')
+        i0 = min(max(0, int(round((t0 + a - o1) / d1))), nt)
+        i1 = min(max(0, int(round((t0 + b - o1) / d1))), nt)
+        if i1 > i0:
+            on.append((ev, t0, i0, i1, o1 + (i0 - 0.5) * d1 - t0, o1 + (i1 - 0.5) * d1 - t0))
+    return on
+
+
 def draw_events(inputs, output, params):
     '''
     Draw each catalogued event on the fibre, from its origin on, with
-    its p picks in blue and its s picks in red.
+    its p picks in blue and its s picks in red. A window is cut to the
+    record, and an event with none of its window on the record is left
+    out.
 
     Args:
         inputs  (list): the das band, picks.csv, catalog.csv
@@ -391,18 +450,18 @@ def draw_events(inputs, output, params):
     ep, o1, d1, ntr = record_info(inputs[0])
     x   = np.asarray(gabbro.open(inputs[0]).array, dtype=np.float32).reshape(ntr, -1)
     pk  = read_rows(inputs[1])
-    cat = read_rows(inputs[2])
-    a, b = params['shown']
-    fig = Figure(figsize=(3.2 * len(cat), 4.5))
-    for k, ev in enumerate(cat):
-        t0  = (np.datetime64(ev['origin_utc'].rstrip('Z'), 'ns') - ep) / np.timedelta64(1, 's')
-        i0  = max(0, int(round((t0 + a - o1) / d1)))
-        i1  = min(x.shape[1], int(round((t0 + b - o1) / d1)))
+    on  = shown_windows(read_rows(inputs[2]), ep, o1, d1, x.shape[1], params['shown'])
+    fig = Figure(figsize=(3.2 * max(1, len(on)), 4.5))
+    if not on:
+        ax = fig.add_subplot(1, 1, 1)
+        ax.text(0.5, 0.5, 'no catalogued event on the record', ha='center', va='center')
+        ax.set_axis_off()
+    for k, (ev, t0, i0, i1, top, bot) in enumerate(on):
         win = x[:, i0:i1]
         clip = np.quantile(np.abs(win), 0.99) or 1.0
-        ax  = fig.add_subplot(1, len(cat), k + 1)
+        ax  = fig.add_subplot(1, len(on), k + 1)
         ax.imshow(win.T, aspect='auto', cmap='gray', vmin=-clip, vmax=clip,
-                  extent=[-0.5, ntr - 0.5, (i1 - i0) * d1 + a, a])
+                  extent=[-0.5, ntr - 0.5, bot, top])
         cls = []
         for ph, col in (('P', 'tab:blue'), ('S', 'tab:red')):
             sel = [r for r in pk if (r['id'], r['record'], r['phase']) == (ev['id'], 'das', ph)]
@@ -410,7 +469,7 @@ def draw_events(inputs, output, params):
                     '_', color=col, markersize=7, markeredgewidth=2)
             med = np.nanmedian([float(r['snr']) for r in sel]) if sel else float('nan')
             cls.append(f"{ph} {snr_class(med, params['good'], params['bad']) if sel else 'none'}")
-        ax.set_ylim((i1 - i0) * d1 + a, a)
+        ax.set_ylim(bot, top)
         ax.set_title(f"{ev['id']} ({ev['kind']}): {', '.join(cls)}", fontsize=9)
         ax.set_xlabel('Channel')
         if k == 0:
@@ -423,6 +482,8 @@ def sources(f, c):
     '''
     The records and tables: DAS_NODE_DATA's files when it is set, the
     synthetic ones otherwise; the nodes only when all four are there.
+    The records are fetched trusted, hashed once; the csv tables are
+    not, so that an edit of one reruns what reads it.
 
     Args:
         f   : the flow
@@ -436,7 +497,7 @@ def sources(f, c):
     if root:
         have = {k: Path(root) / v for k, v in FILES.items()}
         keys = [k for k in FILES if k not in NODES or all(have[n].exists() for n in NODES)]
-        return {k: f.fetch(str(have[k])) for k in keys}
+        return {k: f.fetch(str(have[k]), trust=not FILES[k].endswith('.csv')) for k in keys}
     src = {}
     for part, key in (('das', 'das'), ('z', 'geo_z'), ('n', 'geo_n'), ('e', 'geo_e')):
         src[key] = f.add(Task(name=key, tool='py', inputs=[], output=FILES[key],
@@ -448,6 +509,46 @@ def sources(f, c):
         src[key] = f.add(Task(name=key, tool='py', inputs=[], output=FILES[key],
                               params=dict(c, part=part), action=make_receivers)).output
     return src
+
+
+def phases(src, c, vel):
+    '''
+    The phases each record is picked for. A phase is left out, with a
+    line on stderr, where no event has a window on PICK_MIN traces or
+    more, so that it ends with no picks and not the run with an error.
+
+    Args:
+        src     (dict): the records and tables, as sources() gives them
+        c       (dict): CFG
+        vel     (dict): vp, vs [m/s] and min_sp [s]
+
+    Returns:
+        (dict): das, and geo where the nodes are there, each to its
+                phases, p, s or both
+    '''
+    import numpy as np
+    if os.environ.get(DATA_VAR):
+        ref  = reference(src['das_rx'])
+        sxyz = to_xyz(read_rows(src['catalog']), ref)
+        rx   = {k: to_xyz(read_rows(src[f'{k}_rx']), ref) for k in ('das', 'geo')
+                if f'{k}_rx' in src}
+    else:
+        sxyz = np.array([e[3:6] for e in c['events']], dtype=np.float64)
+        rx   = {'das': fibre_xyz(c), 'geo': node_xyz(c)}
+    out = {}
+    for rec, rxyz in rx.items():
+        out[rec] = []
+        for ph in ('p', 's'):
+            most = int(reached(sxyz, rxyz, dict(vel, phase=ph)).sum(axis=1).max(initial=0))
+            if most >= PICK_MIN:
+                out[rec].append(ph)
+                continue
+            why = (f'; a trace gets an s window only where its predicted s less p is '
+                   f'min_sp={vel["min_sp"]:g} s or more' if ph == 's' else '')
+            print(f'{rec} {ph.upper()}: not picked: no event has more than {most} window(s), '
+                  f'and pickphase keeps an event with {PICK_MIN} picks or more{why} '
+                  f'(README.md, step 3)', file=sys.stderr)
+    return out
 
 
 def build(f):
@@ -470,17 +571,24 @@ def build(f):
     das_band = f.run('das_band.rsf', inputs=[src['das']], pipeline=[T.bandpass(**c['das_band'])])
     das_hp   = f.run('das_hp.rsf', inputs=[src['das']], pipeline=[T.bandpass(**c['das_hp'])])
 
-    ## detection on the fibre: stalta's events, the first arrival of each
+    ## detection on the fibre: stalta's events, the first arrival of each;
+    ## a record where stalta finds no event, or no event keeps four picks
+    ## at three stations, is written with no rows (none=empty), and the
+    ## run goes on
     f.run('das_events.rsf', inputs=[das_band],
-          pipeline=[T.stalta(**c['stalta'], trigout='das_trig.rsf')])
+          pipeline=[T.stalta(**c['stalta'], trigout='das_trig.rsf', none='empty')])
     f.run('das_first.rsf', inputs=[das_hp, 'das_trig.rsf'],
-          pipeline=[T.pickphase(**c['pick_a'], trig='das_trig.rsf', eventsout='das_first_ev.rsf')])
+          pipeline=[T.pickphase(**c['pick_a'], trig='das_trig.rsf', eventsout='das_first_ev.rsf',
+                                none='empty')])
     det = f.add(Task(name='detected', tool='py', output='detected.csv',
                      inputs=[src['catalog'], das_band.output, 'das_first.rsf', 'das_first_ev.rsf'],
                      params={'sets': [['das', 'P']], 'snr': c['snr'], 'detected': True},
                      action=make_table))
 
-    ## the catalogue route: p and s searched around their predicted times
+    ## the catalogue route: p and s searched around their predicted times;
+    ## a phase where no event keeps four picks at three stations, as for
+    ## a catalogue of events off the record, is written with no picks
+    ## (none=empty), and the run goes on to the tables and the figure
     recs = [('das', src['das'], das_hp.output, das_hp.output, src['das_rx'])]
     if nodes:
         geo_h = f.run('geo_h.rsf', inputs=[src['geo_n'], src['geo_e']],
@@ -493,16 +601,20 @@ def build(f):
         geoz_band = f.run('geoz_band.rsf', inputs=[src['geo_z']], pipeline=[T.bandpass(**c['geo_band'])])
         geoh_band = f.run('geoh_band.rsf', inputs=[geo_h], pipeline=[T.bandpass(**c['geo_band'])])
         bands['geo'] = (geoz_band.output, geoh_band.output)
+    pick = phases(src, c, vel)
     sets, ins = [], [src['catalog']]
     for rec, raw, hp_p, hp_s, rx in recs:
         for ph, hp, band in (('p', hp_p, bands[rec][0]), ('s', hp_s, bands[rec][1])):
+            if ph not in pick[rec]:
+                continue
             win = f.add(Task(name=f'{rec}_{ph}win', tool='py', output=f'{rec}_{ph}win.rsf',
                              inputs=[raw, src['catalog'], rx, src['das_rx']],
                              params=dict(vel, phase=ph, after=c[f'pick_{ph}']['after']),
                              action=make_windows))
             evo = f'{rec}_{ph}ev.rsf'
             pks = f.run(f'{rec}_{ph}.rsf', inputs=[hp, win.output],
-                        pipeline=[T.pickphase(**c[f'pick_{ph}'], trig=win.output, eventsout=evo)])
+                        pipeline=[T.pickphase(**c[f'pick_{ph}'], trig=win.output, eventsout=evo,
+                                              none='empty')])
             sets.append([rec, ph.upper()])
             ins += [band, pks.output, evo]
     tab = f.add(Task(name='picks', tool='py', output='picks.csv', inputs=ins,

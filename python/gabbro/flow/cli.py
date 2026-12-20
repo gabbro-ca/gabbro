@@ -35,10 +35,12 @@ import importlib.util
 import json
 import linecache
 import os
+import platform
 import shutil
 import signal
 import sys
 import threading
+import time
 from pathlib import Path
 
 from . import lineage, repro, viz
@@ -548,7 +550,63 @@ def _status_rows(flow, verify):
             row['detail'] = (f'not queued and no verified result; see '
                              f'{flow.workdir}/logs/{t.group or t.name}/')
         rows.append(row)
+    _remote_rows(flow, rows)
     return rows
+
+
+def _since(started):
+    '''the time since a record's local start time, as H:MM:SS.'''
+    try:
+        t0 = time.mktime(time.strptime(started, '%Y-%m-%d %H:%M:%S'))
+    except (TypeError, ValueError):
+        return None
+    s = max(0, int(time.time() - t0))
+    return f'{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}'
+
+
+def _remote_rows(flow, rows):
+    '''the rows of the tasks running on another host (issue #550):
+    running while the runner's pid lives there, unknown when it has
+    ended with no result or its host cannot be asked. one ssh per
+    host. a record whose driver ran here and is gone is dropped.'''
+    from .remote import _drop_record, load_records, probe
+    recs = load_records(flow.workdir)
+    if not recs:
+        return
+    alive = probe(recs)
+    for r in rows:
+        rec = recs.get(r['task'])
+        if rec is None or r['state'] == 'done':
+            continue
+        ok, why = alive.get(r['task'], (None, 'not asked'))
+        where   = f'{rec["host"]} pid {rec["pid"]}'
+        r['node'] = rec.get('node') or rec['host']
+        if ok:
+            r['state']   = 'running'
+            r['elapsed'] = _since(rec.get('started'))
+            r['detail']  = f'on {where}, since {rec.get("started")}'
+            continue
+        r['state'] = 'unknown'
+        if ok is None:
+            r['detail'] = f'on {where}: {why}'
+            continue
+        r['detail'] = (f'its run on {where} has ended with no result '
+                       f'here; its directory {rec["dir"]} on {rec["ssh"]} '
+                       f'may be kept')
+        drv = rec.get('driver') or {}
+        if drv.get('host') == platform.node() and not _alive(drv.get('pid')):
+            _drop_record(flow.workdir, r['task'])
+
+
+def _alive(pid):
+    '''whether a process of this machine is alive.'''
+    try:
+        os.kill(int(pid), 0)
+    except (TypeError, ValueError, ProcessLookupError):
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def _amend_sidecars(flow, rows):
@@ -607,6 +665,9 @@ def cmd_status(flow, args):
             cols.append(f'{r["elapsed"] or "":>9}')
             cols.append(f'{"":>10}')
             cols.append(r['node'] or '')
+            if r['detail']:
+                ## a task on another host (issue #550): where, which pid
+                cols.append(r['detail'])
         else:
             cols.append(r['detail'])
         print('  '.join(cols).rstrip())
@@ -639,13 +700,35 @@ def _downstream(flow, names):
     return closure
 
 
+def _cancel_remote(flow, names):
+    '''stop the tasks running on another host (issue #550), all of
+    them or those of names: their runners are sent SIGTERM over ssh,
+    which stops each task's whole process group there, and the run
+    that started them fails them, keeping their directories. the
+    count stopped, and whether any could not be.'''
+    from .remote import cancel, load_records
+    recs = load_records(flow.workdir)
+    if names is not None:
+        recs = {n: r for n, r in recs.items() if n in names}
+    if not recs:
+        return 0, False
+    done = cancel(recs)
+    bad  = [(n, e) for n, e in done if e]
+    for n, e in bad:
+        print(f'cancel {n} on {recs[n]["host"]}: {e}', file=sys.stderr)
+    ok = [n for n, e in done if not e]
+    if ok:
+        print(f'cancelled {len(ok)} task(s) on other hosts: '
+              + ' '.join(f'{n}={recs[n]["host"]}:{recs[n]["pid"]}'
+                         for n in ok))
+    return len(ok), bool(bad)
+
+
 def cmd_cancel(flow, args):
     from .slurm import LIVE_STATES, SlurmError, base_of, cancel_jobs, \
         queue_state
-    jobs = _jobs_of(flow)
-    if not jobs:
-        print('nothing submitted; no jobs to cancel')
-        return 0
+    jobs  = _jobs_of(flow)
+    names = None
     if args.targets:
         names = set()
         for want in args.targets:
@@ -658,7 +741,14 @@ def cmd_cancel(flow, args):
                 return 2
         ## a dependent of a cancelled job can never be satisfied, so
         ## it goes too: the reaping PLAN sect. 6.5 asks for.
-        mine = {jobs[n] for n in _downstream(flow, names) if n in jobs}
+        names = _downstream(flow, names)
+    away, failed = _cancel_remote(flow, names)
+    if not jobs:
+        if not away and not failed:
+            print('nothing submitted; no jobs to cancel')
+        return 1 if failed else 0
+    if names is not None:
+        mine = {jobs[n] for n in names if n in jobs}
     else:
         mine = set(jobs.values())
     ## without targets, whole submissions: an array as one, but never
@@ -677,9 +767,10 @@ def cmd_cancel(flow, args):
     ids   = sorted({whole[j] for j in mine - ended})
     gone  = sorted({whole[j] for j in ended} - set(ids))
     if not ids:
-        print('nothing to cancel; every job has ended: ' + ' '.join(gone)
-              if gone else 'nothing to cancel')
-        return 0
+        if not away:
+            print('nothing to cancel; every job has ended: ' + ' '.join(gone)
+                  if gone else 'nothing to cancel')
+        return 1 if failed else 0
     try:
         refused = cancel_jobs(ids)
     except SlurmError as exc:
@@ -691,7 +782,7 @@ def cmd_cancel(flow, args):
           + ' '.join(j for j in ids if j not in dict(refused)))
     if gone:
         print('already ended, not cancelled: ' + ' '.join(gone))
-    return 1 if refused else 0
+    return 1 if refused or failed else 0
 
 
 def cmd_resources(flow, args):

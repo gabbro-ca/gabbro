@@ -59,6 +59,7 @@ os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 atexit.register(tidy, GB_DATAPATH_DIR)
 
 import numpy as np
+from fractions import Fraction
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -1026,6 +1027,36 @@ def test_cat(build, work):
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## any number of inputs: 300 one-trace files (more than the 64 cat
+    ## took before) join in order onto a new axis and along axis 2; 70
+    ## of them that name their trace in mseed_ids join along axis 2
+    ## with the names joined in order
+    many = rng.standard_normal((300, 6)).astype('=f4')
+    names, named = [], []
+    for i in range(300):
+        for lst, keys in ((names, None), (named, {'mseed_ids': f'XX.S{i:03d}..HHZ'})):
+            if keys and i >= 70:
+                continue
+            f = work / f"cat_many_{'n' if keys else 'p'}{i:03d}.rsf"
+            with rsf.create(f, axes=[rsf.Axis(6, 0.004, 0.0, 'Time', 's'),
+                                     rsf.Axis(1, 1.0, 0.0, 'Trace', None)], keys=keys, pack=True) as w:
+                w.array[:] = many[i].reshape(w.array.shape)
+            lst.append(f)
+    for args, files, ref, what in [([], names, many[:, None, :], '300 inputs on a new axis'),
+                                   (['axis=2'], names, many, '300 inputs along axis 2'),
+                                   (['axis=2'], named, many[:70], '70 named inputs along axis 2')]:
+        out = work / 'cat_many_out.rsf'
+        p = run(build, 'cat', *args, *files, '-o', out)
+        check(f'cat joins {what}', p.returncode == 0, p.stderr[-400:])
+        if p.returncode == 0:
+            got = read_output(out)
+            check(f'cat of {what} equals numpy',
+                  got.shape == ref.shape and np.array_equal(got, ref), f'shape {got.shape} vs {ref.shape}')
+            if files is named:
+                ids = rsf.open(out).header.get('mseed_ids', '')
+                check('cat of 70 named inputs joins their mseed_ids in order',
+                      ids == ','.join(f'XX.S{i:03d}..HHZ' for i in range(70)), ids[:80])
+
     ## the axes not joined (issue #152): a d that differs is refused in
     ## one line naming the axis and both values; an o that differs is
     ## joined and said in one line, which keeps windows cut from one
@@ -1716,6 +1747,70 @@ def test_scale(build, work):
     p = run(build, 'scale', 'axis=1', src, out=out8)
     check('scale [control] a float input still writes native_float',
           p.returncode == 0 and out_format(out8) == 'native_float', p.stderr)
+
+
+## ---- scale norm=l2 ------------------------------------------------
+## each block divided by the square root of its own sum of squares,
+## against numpy on float and double, a zero block kept zero, and the
+## refusal of norm= with no block.
+
+def test_scale_l2(build, work):
+    rng = np.random.default_rng(20261218)
+    arr = rng.standard_normal((3, 4, 6)).astype('=f4')
+    arr[1, 2] = 0.0
+    axes = [rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(4, 2.0, 10.0, None, None),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    src = work / 'scl_in.rsf'
+    write_input(src, arr, axes)
+    out = work / 'scl_out.rsf'
+    a8  = arr.astype('=f8')
+
+    def l2ref(a, ax):
+        nrm = np.sqrt(np.sum(a * a, axis=ax, keepdims=True))
+        return np.where(nrm > 0, a / np.where(nrm > 0, nrm, 1.0), 0.0)
+
+    for axis, ref in [(1, l2ref(a8, 2)), (2, l2ref(a8, (1, 2))),
+                      (3, l2ref(a8, (0, 1, 2)))]:
+        p = run(build, 'scale', f'axis={axis}', 'norm=l2', src, out=out)
+        check(f'scale axis={axis} norm=l2 runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'scale axis={axis} norm=l2 matches numpy',
+              got.shape == ref.shape and np.allclose(got, ref, rtol=1e-6, atol=1e-9),
+              f'max diff {np.max(np.abs(got - ref))}')
+    p = run(build, 'scale', 'axis=1', 'norm=l2', src, out=out)
+    if p.returncode == 0:
+        got = read_output(out).astype('=f8')
+        e   = np.sum(got * got, axis=2)
+        check('scale axis=1 norm=l2 leaves each live trace at unit energy '
+              'and the zero trace at zero',
+              np.allclose(np.delete(e.ravel(), 6), 1.0, atol=1e-6) and e[1, 2] == 0.0,
+              repr(e))
+    p = run(build, 'scale', 'axis=1', 'norm=max', src, out=out)
+    ref = a8 / np.max(np.abs(a8), axis=2, keepdims=True).clip(1e-300)
+    check('scale axis=1 norm=max is the peak normalization',
+          p.returncode == 0 and np.allclose(read_output(out), ref, rtol=1e-6, atol=1e-9),
+          p.stderr)
+
+    ## double in, double out, summed and divided in double
+    a64  = fine64(rng, (3, 4, 6))
+    src8 = work / 'scl_in64.rsf'
+    write_double(src8, a64, axes)
+    out8 = work / 'scl_out64.rsf'
+    p = run(build, 'scale', 'axis=1', 'norm=l2', src8, out=out8)
+    check('scale axis=1 norm=l2 on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out8)
+        ref = l2ref(a64, 2)
+        check(f'scale axis=1 norm=l2 on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    p = run(build, 'scale', 'norm=l2', src, out=work / 'scl_refused.rsf')
+    check('scale refuses norm= with axis=0',
+          p.returncode != 0 and 'norm= says how to normalize' in p.stderr, p.stderr)
 
 
 ## ---- add -----------------------------------------------------------
@@ -5306,6 +5401,20 @@ def bandpass_ref_h(f, flo=None, fhi=None, nlo=4, nhi=4):
     return h
 
 
+def bandpass_band_poles(f, flo, fhi, n):
+    '''|H| of the analog butterworth band-pass of order n on the
+    frequencies f, from its poles and zeros: each low-pass pole q
+    gives the two roots of s^2 - q b s + f0^2, the n zeros are at
+    zero, the gain is b^n (b = fhi - flo, f0^2 = flo fhi).'''
+    b, f02 = fhi - flo, flo * fhi
+    q   = np.exp(1j * (np.pi / 2 + np.pi * (2 * np.arange(n) + 1) / (2 * n)))
+    rt  = np.sqrt(q * q * b * b - 4 * f02 + 0j)
+    pol = np.concatenate([(q * b + rt) / 2, (q * b - rt) / 2])
+    s   = 1j * np.asarray(f, float)
+    h   = b ** n * s ** n / np.prod(s[:, None] - pol[None, :], axis=1)
+    return np.abs(h)
+
+
 def bin_tone_case(build, work, tool, cases):
     '''the 2026-09-26 review's F02: a cosine on bin k of a 512-sample
     trace at 4 ms is periodic in the window, so circular and linear
@@ -5507,6 +5616,61 @@ def test_bandpass(build, work):
          lambda f: 1 / np.sqrt(1 + (10 / f) ** 4) / np.sqrt(1 + (f / 60) ** 16))])
     check('bandpass F02 bin tones come out at the analytic response',
           worst < 1e-6, f'max deviation {worst:.2e}')
+
+    ## design=band against the analog band-pass built from its poles and
+    ## zeros, not from the description's closed form: the order-n
+    ## low-pass poles q carried by s -> (s^2 + f0^2)/(s b) solve
+    ## s^2 - q b s + f0^2 = 0, the n zeros go to s = 0 and the gain is
+    ## b^n. a spike at zero through the circular product is the
+    ## response's own inverse transform, so its spectrum is |H|^passes
+    ## on the trace's bins, at 4 ms and at 0.4 ms alike
+    for d, n in ((0.004, 1024), (0.0004, 8192)):
+        spk = np.zeros((1, n), '=f4')
+        spk[0, 0] = 1.0
+        src = work / 'bp_band_spike.rsf'
+        write_input(src, spk, [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                               rsf.Axis(1, 1.0, 0.0, None, None)])
+        for args, (flo, fhi, order, passes) in [
+            (['design=band', 'flo=3', 'fhi=8', 'passes=2'],      (3.0, 8.0, 4, 2)),
+            (['design=band', 'flo=3', 'fhi=5', 'nhi=3'],         (3.0, 5.0, 3, 1)),
+            (['design=band', 'flo=2', 'fhi=30', 'nlo=6', 'nhi=6'], (2.0, 30.0, 6, 1)),
+        ]:
+            out = work / 'bp_band_out.rsf'
+            p = run(build, 'bandpass', *args, src, out=out)
+            check(f'bandpass {" ".join(args)} at d1={d:g} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            f   = np.fft.rfftfreq(n, d)
+            ref = bandpass_band_poles(f, flo, fhi, order) ** passes
+            got = np.fft.rfft(read_output(out).reshape(-1).astype('=f8'))
+            err = np.abs(got - ref).max()
+            check(f'bandpass {" ".join(args)} at d1={d:g} is the analog band-pass from its poles',
+                  err < 2e-6, f'max deviation {err:.2e}')
+
+    ## passes=2 is the response applied twice: one call against two
+    out1 = work / 'bp_pass2.rsf'
+    out2 = work / 'bp_pass1.rsf'
+    out3 = work / 'bp_pass11.rsf'
+    p = run(build, 'bandpass', 'flo=10', 'fhi=60', 'passes=2', src8, out=out1)
+    q = run(build, 'bandpass', 'flo=10', 'fhi=60', src8, out=out2)
+    r = run(build, 'bandpass', 'flo=10', 'fhi=60', out2, out=out3) if q.returncode == 0 else q
+    if p.returncode == 0 and r.returncode == 0:
+        a, b = read_output(out1), read_output(out3)
+        check('bandpass passes=2 equals two passes of the filter',
+              np.allclose(a, b, rtol=DTOL, atol=DTOL), f'max diff {np.abs(a - b).max():.2e}')
+    else:
+        check('bandpass passes=2 and the two-pass control run', False, p.stderr + r.stderr)
+
+    ## pad=y under design=band: the band's slowest pole sets L (0.29 Hz
+    ## for 3 to 5 Hz, order 4: 1873 samples at 4 ms), and the drifting
+    ## trace comes out as the linear convolution to 1e-5 of its peak
+    dr, rms, lin, got_pad, got_circ = drift_case(
+        build, work, 'bandpass', ['design=band', 'flo=3', 'fhi=5', 'passes=2'],
+        lambda f: bandpass_band_poles(f, 3.0, 5.0, 4) ** 2)
+    if got_pad is not None:
+        check('bandpass design=band pad=y is the linear convolution on a drifting trace',
+              np.abs(got_pad - lin).max() <= 1e-5 * np.abs(lin).max(),
+              f'max diff {np.abs(got_pad - lin).max() / np.abs(lin).max():.2e} of the peak')
 
 
 ## ---- filter --------------------------------------------------------
@@ -7129,6 +7293,129 @@ def test_mutter_x(build, work):
                                            tlen=0.03, x0=200.0))
     x_trace_ops(build, work, 'mutter', ['t0=0.1', 'inner=y'], arr,
                 lambda g, t, x: mutter_ref(g, t, x, t0=0.1, inner=True))
+
+
+## ---- mutter tmute= and taper= ----------------------------------------
+## a mute time per trace in place of the line: every trace's own, or
+## n2 of them used for every gather; the cosine taper beside the
+## linear one; inner and outer; float and double; the refusals.
+
+def mutter_times_ref(arr, t, tline, tlen=0.0, inner=False, cosine=False):
+    s = (tline[:, None] - t[None, :]) if inner \
+        else (t[None, :] - tline[:, None])
+    if tlen > 0:
+        u = np.clip(s / tlen, 0.0, 1.0)
+        w = 0.5 - 0.5 * np.cos(np.pi * u) if cosine else u
+    else:
+        w = (s >= 0).astype('=f8')
+    return arr.astype('=f8') * w
+
+
+def test_mutter_tmute(build, work):
+    rng  = np.random.default_rng(20261218)
+    arr  = rng.standard_normal((3, 8, 40)).astype('=f4')
+    axes = [rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(8, 25.0, -100.0, 'Offset', 'm'),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    src  = work / 'mtt_in.rsf'
+    write_input(src, arr, axes)
+    t    = 0.004 * np.arange(40)
+    tall = rng.uniform(0.02, 0.14, (3, 8)).astype('=f4')
+    tone = rng.uniform(0.02, 0.14, 8).astype('=f4')
+    fall = work / 'mtt_all.rsf'
+    fone = work / 'mtt_one.rsf'
+    write_input(fall, tall, [rsf.Axis(8, 1.0, 0.0, None, None),
+                             rsf.Axis(3, 1.0, 0.0, None, None)])
+    write_input(fone, tone, [rsf.Axis(8, 1.0, 0.0, None, None)])
+
+    for times, tl, args, kw in [
+        (fall, tall, [], {}),
+        (fall, tall, ['tlen=0.03'], dict(tlen=0.03)),
+        (fall, tall, ['tlen=0.03', 'taper=cosine'], dict(tlen=0.03, cosine=True)),
+        (fall, tall, ['tlen=0.05', 'taper=cosine', 'inner=y'],
+         dict(tlen=0.05, cosine=True, inner=True)),
+        (fone, np.broadcast_to(tone, (3, 8)), ['tlen=0.02', 'taper=cosine'],
+         dict(tlen=0.02, cosine=True)),
+        (fone, np.broadcast_to(tone, (3, 8)), ['inner=y'], dict(inner=True)),
+    ]:
+        out  = work / 'mtt_out.rsf'
+        name = f'mutter tmute={times.name} {" ".join(args)}'
+        p    = run(build, 'mutter', f'tmute={times}', *args, src, out=out)
+        check(f'{name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([mutter_times_ref(g, t, tl[k].astype('=f8'), **kw)
+                        for k, g in enumerate(arr)])
+        got = read_output(out)
+        ok  = got.shape == ref.shape and np.allclose(got, ref, rtol=1e-6, atol=1e-7)
+        check(f'{name} matches numpy', ok,
+              f'max diff {np.max(np.abs(got - ref))}' if got.shape == ref.shape else str(got.shape))
+
+    ## the cosine taper written out by hand on ones: tline 0.1, tlen 0.4,
+    ## samples every 0.1 s, so u = 0, 0.25, 0.5, 0.75, 1 from 0.1 s on
+    ones = np.ones((1, 8), dtype='=f4')
+    srco = work / 'mtt_ones.rsf'
+    write_input(srco, ones, [rsf.Axis(8, 0.1, 0.0, 'Time', 's'),
+                             rsf.Axis(1, 1.0, 0.0, 'Offset', 'm')])
+    fo = work / 'mtt_ones_t.rsf'
+    write_input(fo, np.array([0.1], dtype='=f4'), [rsf.Axis(1, 1.0, 0.0, None, None)])
+    out  = work / 'mtt_ones_out.rsf'
+    c    = np.cos(np.pi * np.array([0.25, 0.5, 0.75]))
+    want = np.concatenate([[0.0, 0.0], 0.5 - 0.5 * c, [1.0, 1.0, 1.0]])
+    p = run(build, 'mutter', f'tmute={fo}', 'tlen=0.4', 'taper=cosine', srco, out=out)
+    check('mutter tmute= taper=cosine on ones is 0.5 (1 - cos(pi u))',
+          p.returncode == 0 and np.allclose(read_output(out).ravel(), want, atol=1e-6),
+          p.stderr if p.returncode else repr(read_output(out).ravel()))
+
+    ## a double input and a double time file: double out, to DTOL
+    a64  = fine64(rng, (3, 8, 40))
+    src8 = work / 'mtt_in64.rsf'
+    write_double(src8, a64, axes)
+    f8   = work / 'mtt_all64.rsf'
+    t64  = rng.uniform(0.02, 0.14, (3, 8))
+    write_double(f8, t64, [rsf.Axis(8, 1.0, 0.0, None, None),
+                           rsf.Axis(3, 1.0, 0.0, None, None)])
+    out = work / 'mtt_out64.rsf'
+    p   = run(build, 'mutter', f'tmute={f8}', 'tlen=0.03', 'taper=cosine', src8, out=out)
+    check('mutter tmute= on double runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.stack([mutter_times_ref(g, t, t64[k], tlen=0.03, cosine=True)
+                        for k, g in enumerate(a64)])
+        got = read_output(out)
+        check('mutter tmute= on double writes native_double',
+              out_format(out) == 'native_double', out_format(out))
+        check(f'mutter tmute= on double matches numpy float64 to {DTOL:g}',
+              got.dtype == np.float64 and np.allclose(got, ref, rtol=DTOL, atol=DTOL),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    ## refusals: a count that is neither every trace nor n2, a line
+    ## beside the file, a nan time
+    bad = work / 'mtt_bad.rsf'
+    write_input(bad, np.zeros(5, dtype='=f4'), [rsf.Axis(5, 1.0, 0.0, None, None)])
+    out = work / 'mtt_refused.rsf'
+    p   = run(build, 'mutter', f'tmute={bad}', src, out=out)
+    check('mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather',
+          p.returncode != 0 and 'tmute= holds 5 times; the input has 24 traces, 8 to a gather'
+          in p.stderr, p.stderr)
+    for extra in ('t0=0.1', 'slope=0.001', 'v0=2000', 'x0=10', f'x={fone}'):
+        p = run(build, 'mutter', f'tmute={fall}', extra, src, out=out)
+        check(f'mutter refuses tmute= with {extra.split("=")[0]}=',
+              p.returncode != 0 and 'a mute time file and a mute line do not mix'
+              in p.stderr, p.stderr)
+    nan = work / 'mtt_nan.rsf'
+    tn  = tone.copy()
+    tn[3] = np.nan
+    write_input(nan, tn, [rsf.Axis(8, 1.0, 0.0, None, None)])
+    p = run(build, 'mutter', f'tmute={nan}', src, out=out)
+    check('mutter refuses a nan in tmute=',
+          p.returncode != 0 and 'tmute= holds nan at trace 4, not a time' in p.stderr,
+          p.stderr)
+    ## a trace-number axis 2 is not offsets, and tmute= reads none: no note
+    srct = work / 'mtt_trace.rsf'
+    write_input(srct, arr, [axes[0], rsf.Axis(8, 1.0, 1.0, 'Trace', None), axes[2]])
+    p = run(build, 'mutter', f'tmute={fall}', srct, out=work / 'mtt_trace_out.rsf')
+    check('mutter tmute= says nothing of a trace-number axis 2',
+          p.returncode == 0 and 'trace number' not in p.stderr, p.stderr)
 
 
 def test_velan_x(build, work):
@@ -9922,6 +10209,7 @@ def test_threads(build, work):
         ('fft1',      ['inv=y'], spec),
         ('winselect', ['keep=50'], csrc),
         ('psd',       [], src),
+        ('dispersion', ['vmin=100', 'vmax=900', 'nv=17', 'fmin=5', 'fmax=60'], csrc),
     ]
     for tool, args, inp in cases:
         label = ' '.join([tool] + args)
@@ -10455,6 +10743,204 @@ def test_dispersion(build, work):
           'below the double run\'s by the gather',
           peaks[1] - peaks[0] >= 0.5 * 4 * big.size,
           f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
+
+
+def test_dispersion_volume(build, work):
+    '''issue #551: a volume of gathers (time, trace, gather) in one call,
+    a panel per gather out, and x= a row of offsets per gather (n1 =
+    traces, n2 = gathers) or one row for every gather. Each panel is
+    the panel of its gather windowed out and transformed alone, bit for
+    bit, in float and double; a nan offset leaves its trace out, so a
+    gather of fewer traces gives the panel of the shorter gather; the
+    bytes do not depend on the thread count.'''
+    rng = np.random.default_rng(551)
+    n1, n2, ng, dt = 256, 10, 5, 0.004
+    t   = np.arange(n1) * dt
+    xs  = np.sort(rng.uniform(5.0, 150.0, (ng, n2)), axis=1)     # [m]
+    vol = np.empty((ng, n2, n1))
+    for g in range(ng):
+        c = 250.0 + 40.0 * g                                     # [m/s]
+        for j in range(n2):
+            a = (np.pi * 20.0 * (t - 0.1 - xs[g, j] / c)) ** 2
+            vol[g, j] = (1.0 - 2.0 * a) * np.exp(-a)
+    vol += 0.05 * rng.standard_normal(vol.shape)
+    vol[3, 6] = 0.0                                              # a dead trace
+    grid = ['vmin=150', 'vmax=600', 'nv=46', 'fmin=5', 'fmax=45', 'pad=512']
+    tax  = rsf.Axis(n1, dt, 0.0, 'Time', 's')
+    vax  = [tax, rsf.Axis(n2, 1.0, 0.0, 'Trace', None),
+            rsf.Axis(ng, 25.0, 50.0, 'Shot', 'm')]
+    xax  = [rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm'),
+            rsf.Axis(ng, 1.0, 0.0, 'Gather', None)]
+
+    def alone(wr, src, xrow, tag, extra=()):
+        '''the panel of one gather, from a call of its own'''
+        xg = work / f'dvol_xg_{tag}.rsf'
+        po = work / f'dvol_p1_{tag}.rsf'
+        wr(xg, xrow, [rsf.Axis(xrow.size, 1.0, 0.0, 'Offset', 'm')])
+        p = run(build, 'dispersion', *grid, *extra, f'x={xg}', src, out=po)
+        if p.returncode != 0:
+            return None, p.stderr
+        return read_output(po), rsf.RsfFile(po).header.get('dispersion_live')
+
+    for dbl in (False, True):
+        tag = 'double' if dbl else 'float'
+        wr  = write_double if dbl else write_input
+        vf  = work / f'dvol_{tag}.rsf'
+        xf  = work / f'dvol_x_{tag}.rsf'
+        out = work / f'dvol_out_{tag}.rsf'
+        wr(vf, vol, vax)
+        wr(xf, xs, xax)
+        p = run(build, 'dispersion', *grid, f'x={xf}', vf, out=out)
+        check(f'dispersion #551 a {tag} volume runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        o   = rsf.RsfFile(out)
+        a3  = o.axes[2]
+        check(f'dispersion #551 {tag}: a panel per gather, on an axis 3 '
+              f'that keeps the input\'s',
+              got.shape[:2] == (ng, 46) and out_format(out) == out_format(vf)
+              and (a3.n, a3.d, a3.o, a3.label, a3.unit)
+              == (ng, 25.0, 50.0, 'Shot', 'm'),
+              f'{got.shape} {out_format(out)} {a3!r}')
+        same, lives, why = True, [], ''
+        for g in range(ng):
+            gf = work / f'dvol_g_{tag}.rsf'
+            q  = run(build, 'window', f'f3={g}', 'n3=1', vf, out=gf)
+            one, live = alone(wr, gf, xs[g], tag) if q.returncode == 0 \
+                else (None, q.stderr)
+            if one is None:
+                same, why = False, live
+                break
+            same = same and one.tobytes() == got[g].tobytes()
+            lives.append(int(float(live)))
+        check(f'dispersion #551 {tag}: each panel is its gather windowed '
+              f'out and transformed alone, bit for bit', same, why)
+        check(f'dispersion #551 {tag}: dispersion_live is the fewest over '
+              f'the gathers (the dead trace\'s gather)',
+              len(lives) == ng
+              and int(float(o.header['dispersion_live'])) == min(lives) == n2 - 1,
+              f'{o.header.get("dispersion_live")} {lives}')
+
+        ## one row of x= serves every gather, as the same row given per
+        ## gather does
+        x1, xr = work / f'dvol_x1_{tag}.rsf', work / f'dvol_xr_{tag}.rsf'
+        wr(x1, xs[2], [rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm')])
+        wr(xr, np.tile(xs[2], (ng, 1)), xax)
+        o1, o2 = work / f'dvol_o1_{tag}.rsf', work / f'dvol_o2_{tag}.rsf'
+        pa = run(build, 'dispersion', *grid, f'x={x1}', vf, out=o1)
+        pb = run(build, 'dispersion', *grid, f'x={xr}', vf, out=o2)
+        check(f'dispersion #551 {tag}: one row of x= is that row given for '
+              f'every gather, bit for bit',
+              pa.returncode == 0 and pb.returncode == 0
+              and read_output(o1).tobytes() == read_output(o2).tobytes(),
+              pa.stderr + pb.stderr)
+
+        ## a nan offset leaves its trace out: the gather's panel is the
+        ## panel of the gather without it, and the other gathers' are
+        ## unchanged
+        xn = xs.copy()
+        xn[1, [0, 5, 9]] = np.nan
+        xn[4, 2] = np.nan
+        xnf, on = work / f'dvol_xn_{tag}.rsf', work / f'dvol_on_{tag}.rsf'
+        wr(xnf, xn, xax)
+        p = run(build, 'dispersion', *grid, f'x={xnf}', vf, out=on)
+        check(f'dispersion #551 {tag}: nan offsets run', p.returncode == 0,
+              p.stderr)
+        if p.returncode == 0:
+            gn   = read_output(on)
+            ok   = all(gn[g].tobytes() == got[g].tobytes() for g in (0, 2, 3))
+            why  = ''
+            for g in (1, 4):
+                k  = np.nonzero(~np.isnan(xn[g]))[0]
+                gs = work / f'dvol_gs_{tag}.rsf'
+                wr(gs, vol[g][k], [tax, rsf.Axis(k.size, 1.0, 0.0, 'Trace', None)])
+                one, live = alone(wr, gs, xn[g][k], tag)
+                if one is None:
+                    ok, why = False, live
+                    break
+                ok = ok and one.tobytes() == gn[g].tobytes()
+            check(f'dispersion #551 {tag}: a gather with nan offsets gives '
+                  f'the panel of the shorter gather, bit for bit, the others '
+                  f'unchanged', ok, why)
+
+        ## one two-sided row for every gather under offsets=causal: each
+        ## gather's panel is its own call's
+        x2 = xs[0].copy()
+        x2[:4] = -x2[:4]
+        x2f, o3 = work / f'dvol_x2_{tag}.rsf', work / f'dvol_o3_{tag}.rsf'
+        wr(x2f, x2, [rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm')])
+        p  = run(build, 'dispersion', *grid, 'offsets=causal', f'x={x2f}', vf,
+                 out=o3)
+        ok = p.returncode == 0
+        if ok:
+            g3 = read_output(o3)
+            for g in (0, ng - 1):
+                gf = work / f'dvol_g_{tag}.rsf'
+                run(build, 'window', f'f3={g}', 'n3=1', vf, out=gf)
+                one, _ = alone(wr, gf, x2, tag, ('offsets=causal',))
+                ok = ok and one is not None and one.tobytes() == g3[g].tobytes()
+        check(f'dispersion #551 {tag}: offsets=causal on a volume is each '
+              f'gather\'s own call, bit for bit', ok, p.stderr)
+
+        ## the bytes at one and at three threads
+        if _has_openmp(build):
+            outs = []
+            for nthr in (1, 3):
+                ot  = work / f'dvol_thr_{tag}_{nthr}.rsf'
+                env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR,
+                           OMP_NUM_THREADS=str(nthr))
+                q = subprocess.run([str(build / 'gb'), 'dispersion', *grid,
+                                    f'x={xf}', str(vf), str(ot), 'pack=y'],
+                                   capture_output=True, text=True, env=env)
+                outs.append(ot.read_bytes() if q.returncode == 0 else None)
+            check(f'dispersion #551 {tag}: the same bytes at 1 and 3 threads',
+                  outs[0] is not None and outs[0] == outs[1])
+        else:
+            skip(f'dispersion #551 {tag}: the same bytes at 1 and 3 threads',
+                 'the build has no openmp')
+
+    ## the refusals name what is wrong, and the gather when x= holds a
+    ## row per gather
+    vf  = work / 'dvol_float.rsf'
+    bad = work / 'dvol_bad.rsf'
+    out = work / 'dvol_ref.rsf'
+    write_input(bad, np.arange(7.0), [rsf.Axis(7, 1.0, 0.0, 'Offset', 'm')])
+    p = run(build, 'dispersion', *grid, f'x={bad}', vf, out=out)
+    check('dispersion #551 refuses an x= that is neither one row nor a row '
+          'per gather',
+          p.returncode != 0 and p.stderr.strip() ==
+          'dispersion: x= holds 7 offsets for 5 gathers of 10 traces; give '
+          '10, one row for every gather, or 50, a row per gather', p.stderr)
+    cases = []
+    xi = xs.copy()
+    xi[2, 3] = np.inf
+    cases.append(('an infinite offset', xi,
+                  'dispersion: gather 2: x= gives trace 3 an infinite offset; '
+                  'a nan offset leaves a trace out'))
+    xo = xs.copy()
+    xo[0, 1:] = np.nan
+    cases.append(('a gather left one trace by its nan offsets', xo,
+                  'dispersion: gather 0: x= leaves 1 trace with an offset, a '
+                  'nan leaving its trace out; the transform needs at least two'))
+    xt = xs.copy()
+    xt[3, :2] = -xt[3, :2]
+    cases.append(('a two-sided gather without offsets=', xt,
+                  'dispersion: gather 3: the offsets carry both signs, so '
+                  'offsets= must be given: fold images both branches by |x|, '
+                  'causal keeps the positive offsets, acausal the negative'))
+    xd = xs.copy()
+    xd[1, 0] = np.nan
+    xd[1, 2] = xd[1, 7] = 40.0
+    cases.append(('two traces at one offset, named by their place in the '
+                  'gather', xd,
+                  'dispersion: gather 1: traces 2 and 7 are at the same '
+                  'offset 40'))
+    for name, xx, msg in cases:
+        write_input(bad, xx, xax)
+        p = run(build, 'dispersion', *grid, f'x={bad}', vf, out=out)
+        check(f'dispersion #551 refuses {name}',
+              p.returncode != 0 and p.stderr.strip() == msg, p.stderr)
 
 
 def beamsteer_ref(win, d, xy, x0, pmax, npnt, flo=None, fhi=None):
@@ -15437,6 +15923,115 @@ def ft_run(build, work, tag, vp, rp, *args, threads=None):
     return p, got
 
 
+## ---- geometry: coordinates from a table, a fitted line, distances, headers --
+
+def test_geometry(build, work):
+    rng = np.random.default_rng(20261218)
+    ## G1: 20 stations every 10 m on a line at 30 degrees from (1000, 2000), 0.5 m off it at random; the least-squares
+    ## line holds s and n to the planted ones within what the scatter can move the line, and fit=ends measures from the
+    ## first station toward the last exactly
+    th  = np.deg2rad(30.0)
+    u   = np.array([np.cos(th), np.sin(th)])
+    v   = np.array([-u[1], u[0]])
+    s0  = 10.0 * np.arange(20)
+    n0  = rng.uniform(-0.5, 0.5, 20)
+    xy  = np.array([1000.0, 2000.0]) + s0[:, None] * u + n0[:, None] * v
+    z   = 300.0 + 0.05 * s0
+    st  = work / 'gm_st.csv'
+    st.write_text('Name,Easting,Northing,Elev\n' + ''.join(f'{k + 1},{float(x)!r},{float(y)!r},{float(zz)!r}\n'
+                                                       for k, ((x, y), zz) in enumerate(zip(xy, z))))
+    pr  = run(build, 'geometry', st, out=work / 'gm_st.rsf')
+    got = read_output(work / 'gm_st.rsf').astype('=f8') if pr.returncode == 0 else None
+    check('geometry G1 the least-squares line: s and n within 0.05 m of the planted ones, x, y, z and id as given',
+          got is not None and got.shape == (20, 6) and np.allclose(got[:, 3] - got[0, 3], s0, atol=0.05)
+          and np.allclose(got[:, 4] - np.mean(got[:, 4]), n0 - np.mean(n0), atol=0.05)
+          and np.allclose(got[:, :2], xy, rtol=0, atol=1e-9) and np.allclose(got[:, 2], z) and np.all(got[:, 5] == 1 + np.arange(20))
+          and got[0, 3] == 0.0, pr.stderr)
+    pr  = run(build, 'geometry', 'fit=ends', st, out=work / 'gm_ends.rsf')
+    got = read_output(work / 'gm_ends.rsf').astype('=f8') if pr.returncode == 0 else None
+    ue  = (xy[-1] - xy[0]) / np.hypot(*(xy[-1] - xy[0]))
+    check('geometry G1 fit=ends: s is the distance along the first-to-last line, n across it, both stations on it',
+          got is not None and np.allclose(got[:, 3], (xy - xy[0]) @ ue, atol=1e-9)
+          and np.allclose(got[:, 4], (xy - xy[0]) @ np.array([-ue[1], ue[0]]), atol=1e-9)
+          and abs(got[0, 4]) < 1e-9 and abs(got[-1, 4]) < 1e-9, pr.stderr)
+    ## G2: two sources; the horizontal and the 3D distances to every station, and the sources' s and n in the stations' frame
+    sr = work / 'gm_sr.csv'
+    sxy = np.array([[995.0, 1990.0, 299.0], [1100.0, 2070.0, 306.0]])
+    sr.write_text('Name,Easting,Northing,Elev\n' + ''.join(f'{k + 7},{float(a)!r},{float(b)!r},{float(c)!r}\n' for k, (a, b, c) in enumerate(sxy)))
+    for dist in ('2d', '3d'):
+        pr = run(build, 'geometry', 'cols=Name,Easting,Northing,Elev', f'src={sr}', f'dist={dist}', f'distout={work / "gm_d.rsf"}',
+                 f'srcout={work / "gm_s.rsf"}', 'fit=ends', st, out=work / 'gm_st2.rsf')
+        d  = read_output(work / 'gm_d.rsf').astype('=f8') if pr.returncode == 0 else None
+        want = np.hypot(xy[None, :, 0] - sxy[:, None, 0], xy[None, :, 1] - sxy[:, None, 1])
+        if dist == '3d':
+            want = np.sqrt(want ** 2 + (z[None, :] - sxy[:, None, 2]) ** 2)
+        check(f'geometry G2 dist={dist}: every source-station distance, n1 = stations, n2 = sources',
+              d is not None and d.shape == (2, 20) and np.allclose(d, want, rtol=1e-12), pr.stderr)
+    sg = read_output(work / 'gm_s.rsf').astype('=f8') if pr.returncode == 0 else None
+    check('geometry G2 srcout=: the sources\' s and n in the stations\' frame, their names as id',
+          sg is not None and np.allclose(sg[:, 3], (sxy[:, :2] - xy[0]) @ ue, atol=1e-9)
+          and np.allclose(sg[:, 4], (sxy[:, :2] - xy[0]) @ np.array([-ue[1], ue[0]]), atol=1e-9)
+          and list(sg[:, 5]) == [7.0, 8.0], pr.stderr)
+    ## G3: the header table of a read of 40 traces (two shots, 20 stations), filled by name: coordinates in centimetres
+    ## under scalco=-100, elevations under scalel=-10, offset the distance signed by the side along the line
+    sgy = work / 'gm.sgy'
+    run(build, 'spike', 'n1=10', 'n2=40', out=work / 'gm_tr.rsf')
+    run(build, 'convert', 'from=rsf', 'to=segy', work / 'gm_tr.rsf', sgy)
+    pr = run(build, 'convert', 'from=segy', 'to=rsf', f'hdr={work / "gm_h.rsf"}', sgy, work / 'gm_tr2.rsf')
+    hp = rsf.RsfFile(work / 'gm_h.rsf')
+    h  = np.array(hp.array).reshape(40, 92).astype('=i8')
+    row = {hp.header[f'key{k + 1}'].strip('"'): k for k in range(92)}
+    h[:, row['ep']]    = np.repeat([7, 8], 20)
+    h[:, row['tracf']] = np.tile(np.arange(1, 21), 2)
+    with rsf.create(work / 'gm_h2.rsf', axes=hp.axes, data_format='native_int',
+                    keys={f'key{k + 1}': hp.header[f'key{k + 1}'] for k in range(92)}) as w:
+        w.array[:] = h.astype('=i4').reshape(w.array.shape)
+    pr = run(build, 'geometry', f'src={sr}', 'fit=ends', f'hdr={work / "gm_h2.rsf"}', 'skey=ep', 'rkey=tracf', 'scalel=-10',
+             f'hdrout={work / "gm_h3.rsf"}', st, out=work / 'gm_st3.rsf')
+    g = np.array(rsf.RsfFile(work / 'gm_h3.rsf').array).reshape(40, 92).astype('=i8') if pr.returncode == 0 else None
+    if g is None:
+        check('geometry G3 fills the header table', False, pr.stderr)
+    else:
+        si, ri = np.repeat([0, 1], 20), np.tile(np.arange(20), 2)
+        hd     = np.hypot(xy[ri, 0] - sxy[si, 0], xy[ri, 1] - sxy[si, 1])
+        side   = np.sign((xy[ri] - sxy[si, :2]) @ ue)
+        check('geometry G3 sx, sy, gx, gy in centimetres, selev and gelev in decimetres, the scalars and counit 1',
+              np.array_equal(g[:, row['sx']], np.rint(100 * sxy[si, 0])) and np.array_equal(g[:, row['sy']], np.rint(100 * sxy[si, 1]))
+              and np.array_equal(g[:, row['gx']], np.rint(100 * xy[ri, 0])) and np.array_equal(g[:, row['gy']], np.rint(100 * xy[ri, 1]))
+              and np.array_equal(g[:, row['selev']], np.rint(10 * sxy[si, 2])) and np.array_equal(g[:, row['gelev']], np.rint(10 * z[ri]))
+              and np.all(g[:, row['scalco']] == -100) and np.all(g[:, row['scalel']] == -10) and np.all(g[:, row['counit']] == 1))
+        check('geometry G3 offset the distance in metres, negative where the station is behind the source along the line',
+              np.array_equal(g[:, row['offset']], np.rint(np.where(side >= 0, 1, -1) * hd)) and np.any(side < 0) and np.any(side > 0))
+        keep = [k for k in range(92) if k not in [row[n] for n in ('sx', 'sy', 'gx', 'gy', 'selev', 'gelev', 'offset', 'scalco',
+                                                                     'scalel', 'counit')]]
+        check('geometry G3 every other row kept as it was', np.array_equal(g[:, keep], h[:, keep]))
+        h[5, row['tracf']] = 99
+        with rsf.create(work / 'gm_h4.rsf', axes=hp.axes, data_format='native_int',
+                        keys={f'key{k + 1}': hp.header[f'key{k + 1}'] for k in range(92)}) as w:
+            w.array[:] = h.astype('=i4').reshape(w.array.shape)
+        pr = run(build, 'geometry', f'src={sr}', f'hdr={work / "gm_h4.rsf"}', 'skey=ep', 'rkey=tracf', f'hdrout={work / "gm_h5.rsf"}',
+                 st, out=work / 'gm_st4.rsf')
+        check('geometry G3 a trace naming a station the table does not hold is refused, with the count and the first',
+              pr.returncode == 1 and '1 of 40 traces name a station (tracf) or a source (ep) the tables do not hold, '
+              'the first trace 6 with tracf=99 and ep=7' in pr.stderr and not (work / 'gm_h5.rsf').exists(), pr.stderr)
+    ## G4: through pyproj, where it imports: a point on the central meridian of UTM zone 13 at 40 degrees north lies at
+    ## easting 500000 m and northing 4427757.22 m (k0 = 0.9996 times the WGS 84 meridian arc of 4429529.03 m)
+    try:
+        import pyproj                                                    # noqa: F401
+    except ImportError:
+        skip('geometry G4 a projection through pyproj', 'pyproj not importable (the optional extra gabbro[geo])')
+    else:
+        ll = work / 'gm_ll.csv'
+        ll.write_text('name,lon,lat,z\n1,-105.0,40.0,1600\n2,-104.99,40.0,1601\n')
+        pr = run(build, 'geometry', 'epsg=4326', 'to=32613', ll, out=work / 'gm_ll.rsf')
+        got = read_output(work / 'gm_ll.rsf').astype('=f8') if pr.returncode == 0 else None
+        check('geometry G4 longitude -105, latitude 40 projects to UTM 13N easting 500000 m and northing 4427757.22 m',
+              got is not None and abs(got[0, 0] - 500000.0) < 0.01 and abs(got[0, 1] - 4427757.22) < 0.05, pr.stderr)
+        pr = run(build, 'geometry', 'epsg=4326', ll, out=work / 'gm_ll2.rsf')
+        check('geometry G4 a geographic system to measure in is refused, naming the manual section',
+              pr.returncode == 1 and 'is geographic, in degrees' in pr.stderr
+              and 'Coordinates in another reference system' in pr.stderr, pr.stderr)
+
 def test_ftan(build, work):
     o1, dt, n1 = -16.0, 0.01, 3201
     win = ['vmin=300', 'vmax=3000']
@@ -16737,6 +17332,126 @@ def hm_within(a, tru):
     return float(np.mean(np.abs(a[m] - t[m]) / t[m] < 0.05)) if m.any() else 0.0
 
 
+## ---- timeshift: each trace shifted in time by its own amount (issue #520) ----
+
+def ts_good(n):
+    '''the smallest n' >= n whose factors are 2, 3, 5, 7 and 11, as timeshift pads'''
+    while True:
+        m = n
+        for q in (2, 3, 5, 7, 11):
+            while m % q == 0:
+                m //= q
+        if m == 1:
+            return n
+        n += 1
+
+
+def ts_reference(x, k, interp='fft', tol=1e-9, tail=32):
+    '''timeshift's page in numpy: the trace x moved k samples later, zero beyond its ends'''
+    n = x.size
+    m = int(np.rint(k))
+    f = k - m
+    t = np.arange(n) - m
+    if abs(f) <= tol:
+        return np.where((t >= 0) & (t < n), x[np.clip(t, 0, n - 1)], 0.0)
+    if interp == 'linear':
+        return np.interp(t - f, np.arange(-1, n + 1), np.r_[0.0, x, 0.0], left=0.0, right=0.0)
+    nf  = ts_good(n + 2 * tail)
+    buf = np.zeros(nf)
+    buf[:n] = x
+    X  = np.fft.rfft(buf)
+    X *= np.exp(-2j * np.pi * np.arange(X.size) * f / nf)
+    if nf % 2 == 0:
+        X[-1] = np.fft.rfft(buf)[-1].real * np.cos(np.pi * f)
+    b = np.fft.irfft(X, nf)
+    return np.where((t >= 0) & (t < n + tail), b[np.clip(t, 0, nf - 1)],
+                    np.where((t < 0) & (t >= -tail), b[np.clip(t + nf, 0, nf - 1)], 0.0))
+
+
+def ricker(t, f0, t0):
+    '''the Ricker wavelet of peak frequency f0 [Hz] centred at t0 [s]'''
+    a = (np.pi * f0 * (t - t0)) ** 2
+    return (1.0 - 2.0 * a) * np.exp(-a)
+
+
+def test_timeshift(build, work):
+    rng = np.random.default_rng(20261219)
+    d1  = 0.002                                                         # [s]
+    n1  = 256
+
+    def shift(tag, x, sh, *args, double=False, sdouble=None):
+        '''timeshift on the traces x (ntr, n1) by the shifts sh [s]: the process and the output'''
+        src, tab, out = work / f'ts_{tag}.rsf', work / f'ts_{tag}_s.rsf', work / f'ts_{tag}_o.rsf'
+        sd = double if sdouble is None else sdouble
+        (write_double if double else write_input)(src, x.astype('=f8' if double else '=f4'),
+                                                  [rsf.Axis(n1, d1, 0.0, 'Time', 's'), rsf.Axis(x.shape[0], 1, 0, 'Trace', '')])
+        (write_double if sd else write_input)(tab, np.asarray(sh, '=f8' if sd else '=f4'), [rsf.Axis(len(sh), 1, 0, 'Trace', '')])
+        pr = run(build, 'timeshift', f'shifts={tab}', *args, src, out=out)
+        return pr, (read_output(out).reshape(x.shape) if pr.returncode == 0 else None), out
+
+    ## T1: whole shifts move the samples exactly, a float table of 0.006 s among them
+    x  = rng.standard_normal((6, n1))
+    ks = [0, 3, -2, 255, 300, -7]
+    for double in (False, True):
+        sh = [k * d1 for k in ks]
+        pr, got, out = shift(f't1_{int(double)}', x, sh, double=double)
+        src = x.astype('=f8' if double else '=f4').astype('=f8')
+        want = np.array([ts_reference(src[i], ks[i]) for i in range(6)])
+        kind = 'double' if double else 'float'
+        check(f'timeshift T1 whole shifts of {kind} traces move the samples exactly, zero beyond the ends',
+              got is not None and np.array_equal(got, want.astype(got.dtype)), pr.stderr)
+        check(f'timeshift T1 the {kind} output is {kind}',
+              got is not None and out_format(out) == ('native_double' if double else 'native_float'), out_format(out) if got is not None else pr.stderr)
+        check('timeshift T1 a trace shifted past its ends is said, once', 'note: 1 of 6 traces are shifted past their ends' in pr.stderr, pr.stderr)
+
+    ## T2: interp=fft shifts a band-limited trace exactly: a Ricker of 10 Hz against its shifted self
+    t   = d1 * np.arange(n1)
+    sh  = [0.0173, -0.0391, 0.00111, 0.0005]
+    x   = np.array([ricker(t, 10.0, 0.25)] * 4)
+    pr, got, _ = shift('t2', x, sh, double=True)
+    want = np.array([ricker(t, 10.0, 0.25 + s) for s in sh])
+    check('timeshift T2 interp=fft moves a 10 Hz Ricker by fractions of a sample to within 1e-9 of its peak',
+          got is not None and np.max(np.abs(got - want)) < 1e-9, f'{pr.stderr} {None if got is None else np.max(np.abs(got - want))}')
+    pr2, back, _ = shift('t2b', got if got is not None else x, [-s for s in sh], double=True)
+    check('timeshift T2 a shift and its negative give the trace back to within 1e-9',
+          back is not None and np.max(np.abs(back - x)) < 1e-9, pr2.stderr)
+
+    ## T3 and T4: both interpolators on rough traces, against the page in numpy, float and double
+    x  = rng.standard_normal((5, n1))
+    sh = list(d1 * np.array([0.37, -1.5, 12.81, -0.02, 40.5]))
+    for interp in ('fft', 'linear'):
+        for double in (False, True):
+            pr, got, _ = shift(f'{interp}_{int(double)}', x, sh, f'interp={interp}', double=double)
+            src  = x.astype('=f8' if double else '=f4').astype('=f8')
+            tabs = np.asarray(sh, '=f8' if double else '=f4').astype('=f8')
+            want = np.array([ts_reference(src[i], tabs[i] / d1, interp) for i in range(5)])
+            kind = 'double' if double else 'float'
+            check(f'timeshift interp={interp} on rough {kind} traces equals the page in numpy',
+                  got is not None and np.allclose(got, want, rtol=0, atol=DTOL * 100 if double else 2e-6),
+                  f'{pr.stderr} {None if got is None else np.max(np.abs(got - want))}')
+
+    ## T5: scale= makes a table of milliseconds the same shifts as one of seconds
+    x = rng.standard_normal((3, n1))
+    _, a_s, _  = shift('t5s', x, [0.0123, -0.004, 0.1], double=True)
+    _, a_ms, _ = shift('t5ms', x, [12.3, -4.0, 100.0], 'scale=0.001', double=True)
+    check('timeshift T5 scale=0.001 on milliseconds equals the shifts in seconds',
+          a_s is not None and a_ms is not None and np.allclose(a_s, a_ms, rtol=0, atol=1e-12))
+
+    ## T6: the refusals, before anything is written
+    x = rng.standard_normal((3, n1))
+    pr, got, out = shift('t6a', x, [0.01, 0.02])
+    check('timeshift T6 a table of two shifts for three traces is refused in one sentence, nothing written',
+          pr.returncode == 1 and pr.stderr == 'timeshift: shifts= holds 2 values and the input 3 traces: one shift for each trace\n'
+          and not out.exists(), pr.stderr)
+    pr, got, out = shift('t6b', x, [0.01, np.nan, 0.02])
+    check('timeshift T6 a shift that is not finite is refused naming the trace, nothing written',
+          pr.returncode == 1 and 'the shift of trace 1 is not finite' in pr.stderr and not out.exists(), pr.stderr)
+    src = work / 'ts_t6a.rsf'
+    pr  = run(build, 'timeshift', src, out=work / 'ts_t6c_o.rsf')
+    check('timeshift T6 a call with no shifts= is refused', pr.returncode == 1 and 'shifts=' in pr.stderr
+          and not (work / 'ts_t6c_o.rsf').exists(), pr.stderr)
+
+
 def test_pickheatmap(build, work):
     paths, dist, dots, curves, p6 = hm_synth(work, 's')
     P = dict(HM_A)
@@ -16948,6 +17663,445 @@ def test_pickheatmap(build, work):
     check('pickheatmap H14 D18 a curve on two frequencies in Hz is read',
           rh is not None and np.allclose(rh, 900.0 - 100.0 * (tfrq - 0.4), atol=1e-2), p.stderr)
 
+
+## ---- matchfilter: the Wiener matching filter between two gathers ------
+
+def mf_reference(d, g, dt, eps, fmin, fmax, j0, j1, ntap, norm, nf=None):
+    '''the page's filter in numpy: d, g (traces, n1); the lags j0 to j1 in samples, tapered; and W'''
+    n1 = d.shape[-1]
+    if nf is None:
+        nf = 2 * n1
+        while True:
+            m = nf
+            for p in (2, 3, 5, 7, 11):
+                while m % p == 0:
+                    m //= p
+            if m == 1:
+                break
+            nf += 1
+    keep = (np.linalg.norm(d, axis=1) > 0) & (np.linalg.norm(g, axis=1) > 0)
+    d, g = d[keep], g[keep]
+    if norm:
+        d = d / np.linalg.norm(d, axis=1, keepdims=True)
+        g = g / np.linalg.norm(g, axis=1, keepdims=True)
+    D, G = np.fft.rfft(d, nf, axis=1), np.fft.rfft(g, nf, axis=1)
+    f    = np.arange(nf // 2 + 1) / (nf * dt)
+    den  = np.sum(np.abs(G) ** 2, 0)
+    band = (f >= fmin) & (f <= fmax)
+    W    = np.sum(np.conj(G) * D, 0) / (den + eps * den[band].mean())
+    wt   = np.fft.irfft(W, nf)
+    w    = wt[np.arange(j0, j1 + 1) % nf]
+    if ntap:
+        tap = 0.5 - 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
+        w[:ntap] *= tap
+        w[w.size - ntap:] *= tap[::-1]
+    return w, W
+
+
+def test_matchfilter(build, work):
+    rng = np.random.default_rng(20261218)
+    nt, dt, ntr = 200, 0.004, 12
+    ax  = [rsf.Axis(nt, dt, 0.0, 'Time', 's'), rsf.Axis(ntr, 1, 0, 'Trace', None)]
+
+    def mf(tag, d, g, *args, double=False, spec=False):
+        fd, fg, out = work / f'mf_{tag}_d.rsf', work / f'mf_{tag}_g.rsf', work / f'mf_{tag}.rsf'
+        (write_double if double else write_input)(fd, d.astype('=f8' if double else '=f4'), ax)
+        (write_double if double else write_input)(fg, g.astype('=f8' if double else '=f4'), ax)
+        sp = [f'specout={work / f"mf_{tag}_W.rsf"}'] if spec else []
+        pr = run(build, 'matchfilter', f'green={fg}', *args, *sp, fd, out=out)
+        return pr, (read_output(out).astype('=f8').ravel() if pr.returncode == 0 else None)
+
+    ## M1: the page's formula in numpy on random gathers with a dead trace, every option, float and double
+    d = rng.standard_normal((ntr, nt))
+    g = rng.standard_normal((ntr, nt))
+    d[4] = 0.0
+    for double in (False, True):
+        dd, gg = (d, g) if double else (d.astype('=f4').astype('=f8'), g.astype('=f4').astype('=f8'))
+        for norm in (False, True):
+            args = ['eps=0.05', 'fmin=10', 'fmax=60', 'tmin=-0.2', 'tmax=0.4', 'taper=0.02', f'norm={"y" if norm else "n"}']
+            pr, got = mf(f'm1_{int(double)}{int(norm)}', d, g, *args, double=double, spec=True)
+            want, W = mf_reference(dd, gg, dt, 0.05, 10.0, 60.0, -50, 100, 5, norm)
+            tol = 1e-12 if double else 1e-5
+            check(f'matchfilter M1 the filter equals the page\'s formula in numpy ({"double" if double else "float"}, '
+                  f'norm={"y" if norm else "n"})',
+                  got is not None and got.size == 151 and np.allclose(got, want, rtol=0, atol=tol * np.abs(want).max()), pr.stderr)
+            if got is not None:
+                Wg = np.array(rsf.RsfFile(work / f'mf_m1_{int(double)}{int(norm)}_W.rsf').array).ravel()
+                check(f'matchfilter M1 specout= is W ({"double" if double else "float"}, norm={"y" if norm else "n"})',
+                      Wg.size == W.size and np.allclose(Wg, W, rtol=0, atol=1e-5 * np.abs(W).max()))
+                f1 = rsf.RsfFile(work / f'mf_m1_{int(double)}{int(norm)}.rsf')
+                check('matchfilter M1 the output\'s axis 1 is the lag from tmin=',
+                      f1.axes[0].n == 151 and abs(f1.axes[0].o + 0.2) < 1e-12 and f1.axes[0].d == dt)
+    ## M1: nfft= pads to the length given (a power of two here), and one under twice n1 less one is refused
+    pr, got = mf('m1n', d, g, 'eps=0.05', 'fmin=10', 'fmax=60', 'tmin=-0.2', 'tmax=0.4', 'nfft=512', 'norm=y', double=True, spec=True)
+    want, W = mf_reference(d, g, dt, 0.05, 10.0, 60.0, -50, 100, 0, True, nf=512)
+    Wg = np.array(rsf.RsfFile(work / 'mf_m1n_W.rsf').array).ravel() if got is not None else None
+    check('matchfilter M1 nfft=512: the filter and W of a transform of 512',
+          got is not None and np.allclose(got, want, rtol=0, atol=1e-12 * np.abs(want).max()) and Wg.size == 257
+          and np.allclose(Wg, W, rtol=0, atol=1e-5 * np.abs(W).max()), pr.stderr)
+    pr, _ = mf('m1b', d, g, 'nfft=398', double=True)
+    check('matchfilter M1 nfft= under twice n1 less one is refused', pr.returncode == 1 and 'at least 399' in pr.stderr, pr.stderr)
+    ## M2: a known wavelet back: 12 traces of sparse reflectivity from 0.2 s, each convolved with a 25 Hz Ricker
+    ## centred at a lag of 0.03 s; the filter is that wavelet, acausal part and all
+    g = np.zeros((ntr, nt))
+    for i in range(ntr):
+        k = rng.choice(np.arange(50, 140), 15, replace=False)
+        g[i, k] = rng.standard_normal(15)
+    lag  = np.arange(-50, 51) * dt
+    arg  = (np.pi * 25.0 * (lag - 0.03)) ** 2
+    wtru = (1 - 2 * arg) * np.exp(-arg)
+    d    = np.array([np.convolve(gi, wtru)[50:50 + nt] for gi in g])
+    pr, got = mf('m2', d, g, 'eps=1e-6', 'tmin=-0.2', 'tmax=0.2', double=True)
+    check('matchfilter M2 a 25 Hz Ricker at a lag of 0.03 s comes back from the gathers it made, within 1e-4 of its peak',
+          got is not None and np.allclose(got, wtru, atol=1e-4), f'{pr.stderr} {None if got is None else np.abs(got - wtru).max()}')
+    ## M3: norm=y takes out each trace's own scale: the filter of gathers scaled trace by trace is the same
+    sc = rng.uniform(0.1, 10.0, (2, ntr, 1))
+    _, a = mf('m3a', d, g, 'norm=y', 'eps=0.01', double=True)
+    _, b = mf('m3b', d * sc[0], g * sc[1], 'norm=y', 'eps=0.01', double=True)
+    check('matchfilter M3 norm=y: the filter of gathers scaled trace by trace is the same',
+          a is not None and b is not None and np.allclose(a, b, atol=1e-10 * np.abs(a).max()))
+    ## M4: the refusals, each naming what was wrong, with nothing written
+    for what, args, word in [('a negative eps=', ['eps=-1'], 'eps= is not negative'),
+                             ('tmin= above tmax=', ['tmin=0.1', 'tmax=0'], 'tmin= at or below tmax='),
+                             ('a lag beyond the traces', ['tmax=1'], 'within the 0.796 s each way'),
+                             ('an empty band', ['fmin=50', 'fmax=40'], 'fmin= from 0 and below fmax=')]:
+        bad = work / 'mf_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'matchfilter', f'green={work / "mf_m2_g.rsf"}', *args, work / 'mf_m2_d.rsf', out=bad)
+        check(f'matchfilter M4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
+
+## ---- pickclean: a picked dispersion curve cleaned (issue #537) ----------
+
+def pc_reference(f, crv, p):
+    '''the rules of pickclean's page in numpy, one curve: the kept velocities, zero elsewhere'''
+    out = np.zeros_like(crv)
+    m   = (crv > 0) & np.isfinite(crv) & (f >= p.get('fmin', -np.inf)) & (f <= p.get('fmax', np.inf)) & (f > 0)
+    at  = np.nonzero(m)[0]
+    ff, cc = f[at], crv[at]
+    nmin = p.get('nmin', 1)
+    if ff.size < nmin:
+        return out
+    span = p['span']
+    s = np.full(ff.size, np.nan)
+    for i in range(ff.size):
+        w = np.abs(ff - ff[i]) <= 0.5 * span
+        if w.sum() >= 4:
+            s[i] = np.polyfit(np.log(ff[w]), np.log(cc[w]), 1)[0]
+    keep = ~(np.abs(s) < p.get('flat', 0.0))
+    if 'fturn' in p:
+        r = np.nonzero((ff > p['fturn']) & (s > p.get('rise', 0.05)))[0]
+        if r.size:
+            keep[r[0]:] = False
+    if p.get('dx', 0) > 0:
+        keep &= ff <= p.get('alias', 1.0) * cc / (2.0 * p['dx'])
+    if p.get('aperture', 0) > 0:
+        keep &= ff >= cc / (p.get('lfac', 1.0) * p['aperture'])
+    if 'airmax' in p:
+        keep &= ~((cc >= p['airmin']) & (cc <= p['airmax']) & (ff >= p.get('airfmin', -np.inf)) & (ff <= p.get('airfmax', np.inf)))
+    ff, cc, at = ff[keep], cc[keep], at[keep]
+    if ff.size < nmin:
+        return out
+    if p.get('normal'):
+        lo, hi, tol = p.get('nlo', span), p.get('nhi', 3 * span), p.get('ntol', 0.03)
+        up = np.array([np.max(cc[(ff >= x + lo) & (ff <= x + hi)], initial=0.0) for x in ff])
+        ok = ~((up > 0) & (cc < (1.0 - tol) * up))
+        ff, cc, at = ff[ok], cc[ok], at[ok]
+        if ff.size < nmin:
+            return out
+    if p.get('dev', 0) > 0 and ff.size >= 2:
+        win = max(3, int(span / max(np.median(np.diff(ff)), 1e-3)) | 1)
+        h   = win // 2
+        idx = np.clip(np.arange(ff.size)[:, None] + np.arange(-h, h + 1)[None, :], 0, ff.size - 1)
+        med = np.median(cc[idx], axis=1)
+        ok  = np.abs(cc / med - 1.0) <= p['dev']
+        ff, cc, at = ff[ok], cc[ok], at[ok]
+    if p.get('jump', 0) > 0 and ff.size >= 2:
+        cut = np.nonzero(np.abs(np.diff(np.log(cc))) > p['jump'])[0]
+        seg = max(np.split(np.arange(ff.size), cut + 1), key=len)
+        ff, cc, at = ff[seg], cc[seg], at[seg]
+    out[at] = cc
+    return out
+
+
+def pc_args(p):
+    '''pickclean's command line for the rules p'''
+    return [f'{k}={"y" if v is True else v}' for k, v in p.items()]
+
+
+def test_pickclean(build, work):
+    rng = np.random.default_rng(20261218)
+    f   = 2.0 + 0.25 * np.arange(113)                                  # [Hz] 2 to 30
+    c0  = 200.0 + 400.0 * np.exp(-f / 6.0)                              # [m/s] a normally dispersive fundamental mode
+    fax = [rsf.Axis(113, 0.25, 2.0, 'Frequency', 'Hz')]
+
+    def clean(tag, crv, p, double=False):
+        '''pickclean on the curves crv (n, 113): the process and the cleaned curves'''
+        src, out = work / f'pc_{tag}.rsf', work / f'pc_{tag}_o.rsf'
+        axes = fax + ([rsf.Axis(crv.shape[0], 1, 0, 'curve', '')] if crv.ndim > 1 else [])
+        (write_double if double else write_input)(src, crv.astype('=f8' if double else '=f4'), axes)
+        pr = run(build, 'pickclean', *pc_args(p), src, out=out)
+        return pr, (read_output(out).reshape(crv.shape) if pr.returncode == 0 else None)
+
+    ## C1: every rule at once on twelve rough curves with gaps, against the page's rules in numpy
+    rough = c0 * np.exp(0.04 * rng.standard_normal((12, 113)) + np.linspace(0, 0.3, 12)[:, None] * (f > 20))
+    rough[rng.uniform(size=rough.shape) < 0.15] = 0.0
+    rough[3, 40:48] = 340.0
+    P = dict(fmin=2.5, fmax=29.0, dx=8, alias=1.2, aperture=240, lfac=1.0, fturn=18, rise=0.05, flat=0.09, span=1.0,
+             airmin=322, airmax=358, airfmin=6, airfmax=14, normal=True, ntol=0.03, dev=0.1, jump=0.15, nmin=5)
+    for double in (False, True):
+        pr, got = clean(f'c1_{int(double)}', rough, P, double)
+        src  = rough.astype('=f8' if double else '=f4').astype('=f8')
+        want = np.array([pc_reference(f, src[i], P) for i in range(12)])
+        kind = 'double' if double else 'float'
+        check(f'pickclean C1 every rule on twelve rough {kind} curves equals the page\'s rules in numpy',
+              got is not None and np.allclose(got, want, rtol=1e-6 if not double else DTOL, atol=0)
+              and int((got > 0).sum()) == int((want > 0).sum()) > 100, f'{pr.stderr} {None if got is None else (got > 0).sum()} {(want > 0).sum()}')
+        if double:
+            check('pickclean C1 a double curve is written as double', out_format(work / 'pc_c1_1_o.rsf') == 'native_double')
+
+    ## C2: the fundamental mode with each stray a ridge picker leaves on it; each rule drops the stray and keeps the mode
+    ## (near the edge of a stray a slope is a mix of both, so the mode's picks within span/2 of it are not held)
+    strays = []
+    a = c0.copy()
+    a[f > 22] = 19.0 * f[f > 22]                                                 # a line rising with frequency
+    strays.append(('the rise above fturn=', a, f > 22, dict(fturn=18, span=1.0)))
+    a = c0.copy()
+    a[f > 22] = 5.7 * f[f > 22]                                                  # slower than 2 dx f / alias, receivers 3 m apart
+    strays.append(('the alias limit of dx=', a, f > 22, dict(dx=3, alias=0.9)))
+    a = c0.copy()
+    strays.append(('wavelengths longer than the aperture', a, c0 / f > 150.0, dict(aperture=150)))
+    a = c0.copy()
+    a[(f >= 8) & (f <= 12)] = 340.0
+    strays.append(('the air wave\'s flat run by flat=, below the mode\'s own flattening', a, (f >= 8) & (f <= 12),
+                   dict(flat=0.1, span=1.0, fmax=20)))
+    strays.append(('the air wave\'s band', a, (f >= 8) & (f <= 12), dict(airmin=322, airmax=358, airfmin=8, airfmax=14)))
+    a = c0.copy()
+    a[f >= 24] = 1.6 * c0[f >= 24]
+    strays.append(('a change of branch, by jump=', a, f >= 24, dict(jump=0.15)))
+    a = c0.copy()
+    a[50] *= 1.3
+    a[80] *= 0.75
+    strays.append(('two outliers off the running median', a, np.isin(np.arange(113), [50, 80]), dict(dev=0.1, span=1.0)))
+    a = c0.copy()
+    a[30] = 0.85 * c0[30]
+    strays.append(('a pick slower than the picks above it', a, np.arange(113) == 30, dict(normal=True, span=1.0)))
+    for what, crv, bad, p in strays:
+        pr, got = clean('c2', crv, p)
+        got  = None if got is None else got.ravel()
+        band = (f >= p.get('fmin', 0)) & (f <= p.get('fmax', 99))
+        near = np.array([np.any(bad & (np.abs(f - x) <= 0.5 * p.get('span', 2.0) + 1e-9)) for x in f])
+        if 'flat' in p:
+            deep = bad & np.array([np.all(bad[np.abs(f - x) <= 0.5 * p['span'] + 1e-9]) for x in f])
+        else:
+            deep = bad
+        mode = ~bad & ~near & band
+        check(f'pickclean C2 {what}: every stray pick dropped, every pick of the mode kept',
+              got is not None and np.all(got[deep] == 0) and np.allclose(got[mode], c0[mode], rtol=1e-6) and mode.sum() > 40,
+              f'{pr.stderr} {None if got is None else (f[deep & (got > 0)], f[mode & (got == 0)])}')
+
+    ## C3: through the picker: a panel of the mode, the air wave stronger from 8 to 12 Hz and a rising branch
+    ## stronger above 22 Hz, which the ridge follows; the cleaned ridge lies on the mode
+    v   = 100.0 + 5.0 * np.arange(181)                                   # [m/s] 100 to 1000
+    pan = (np.exp(-0.5 * ((v[:, None] - c0[None]) / (0.04 * c0[None])) ** 2)
+           + 2.0 * np.exp(-0.5 * ((v[:, None] - 340.0) / 12.0) ** 2) * ((f >= 8) & (f <= 12))[None]
+           + 2.0 * np.exp(-0.5 * ((v[:, None] - 19.0 * f[None]) / (0.04 * 19.0 * f[None])) ** 2) * (f > 22)[None])
+    pan += 0.02 * rng.standard_normal(pan.shape)
+    write_input(work / 'pc_pan.rsf', pan.astype('=f4'), fax + [rsf.Axis(181, 5, 100, 'Velocity', 'm/s')])
+    pr = run(build, 'pickpanel', 'method=ridge', 'f0=5', work / 'pc_pan.rsf', out=work / 'pc_ridge.rsf')
+    ridge = read_output(work / 'pc_ridge.rsf').ravel() if pr.returncode == 0 else None
+    pr2 = run(build, 'pickclean', 'fturn=18', 'span=1', 'airmin=322', 'airmax=358', 'airfmin=8', 'airfmax=14',
+              work / 'pc_ridge.rsf', out=work / 'pc_clean.rsf')
+    got = read_output(work / 'pc_clean.rsf').ravel() if pr2.returncode == 0 else None
+    kept = None if got is None else got > 0
+    check('pickclean C3 the picked ridge strays (a control: the stray picks exist before cleaning)',
+          ridge is not None and np.any(np.abs(ridge[ridge > 0] / c0[ridge > 0] - 1) > 0.1), pr.stderr)
+    if got is not None and ridge is not None:
+        ## a pick the ridge bridged into a dropped stray, within span/2 of it, is that stray's edge (gapout= flags it)
+        gone = (ridge > 0) & ~kept & (np.abs(ridge / c0 - 1) > 0.1)
+        edge = np.array([np.any(gone & (np.abs(f - x) <= 0.5 + 1e-9)) for x in f])
+        off  = kept & ~edge
+    check('pickclean C3 the cleaned ridge lies on the mode within 4 percent, away from the strays\' edges, and keeps most of it',
+          got is not None and kept.sum() >= 50 and off.sum() >= 50 and np.all(np.abs(got[off] / c0[off] - 1) < 0.04),
+          f'{pr2.stderr} {None if got is None else (kept.sum(), np.max(np.abs(got[off] / c0[off] - 1)))}')
+
+    ## C4: a call with no rule copies the curve; nmin= empties a short one
+    pr, got = clean('c4', c0, {})
+    check('pickclean C4 no rule given: the curve as it was', got is not None and np.allclose(got, c0, rtol=1e-6), pr.stderr)
+    short = np.where(np.arange(113) < 4, c0, 0.0)
+    pr, got = clean('c4b', short, dict(nmin=5))
+    check('pickclean C4 a curve of 4 picks under nmin=5 is emptied', got is not None and np.all(got == 0), pr.stderr)
+
+    ## C5: the refusals, each naming what was wrong, with no output left
+    for what, args, word in [('a negative dx=', ['dx=-1'], 'take 0 (the rule off) or a positive value'),
+                             ('airmax= alone', ['airmax=365'], "the air wave's band takes both airmin= and airmax="),
+                             ('nmin=0', ['nmin=0'], 'nmin= is a count of picks, 1 or more'),
+                             ('ntol=1', ['normal=y', 'ntol=1'], 'normal=y needs ntol= from 0 up to but not 1')]:
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', *args, work / 'pc_c4.rsf', out=bad)
+        check(f'pickclean C5 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
+
+## ---- fbpick: first breaks of a gather -----------------------------------
+
+def fb_aic(w):
+    '''the AIC onset of each row of w, the split from 2 to n - 3 (the page's rule)'''
+    n  = w.shape[1]
+    k  = np.arange(2, n - 2)
+    c1 = np.cumsum(w, axis=1)
+    c2 = np.cumsum(w ** 2, axis=1)
+    s1, s2 = c1[:, k - 1], c2[:, k - 1]
+    v1 = s2 / k - (s1 / k) ** 2
+    v2 = (c2[:, -1:] - s2) / (n - k) - ((c1[:, -1:] - s1) / (n - k)) ** 2
+    a  = k * np.log(np.maximum(v1, 1e-30)) + (n - k - 1) * np.log(np.maximum(v2, 1e-30))
+    return k[np.argmin(a, axis=1)]
+
+
+def fb_windows(tr, i0, nw):
+    '''rows of tr from i0 for nw samples, zero beyond the trace'''
+    idx = i0[:, None] + np.arange(nw)[None, :]
+    ok  = (idx >= 0) & (idx < tr.shape[1])
+    w   = np.zeros(idx.shape)
+    r   = np.repeat(np.arange(tr.shape[0])[:, None], nw, 1)
+    w[ok] = tr[r[ok], idx[ok]]
+    return w
+
+
+def fb_median(t, side, size):
+    '''the page's running median along each side, rank size // 2, ends held, gaps interpolated by trace'''
+    med = np.full(t.size, np.nan)
+    for sd in (-1, 1):
+        m = np.nonzero((side == sd) & np.isfinite(t))[0]
+        if m.size < 3:
+            continue
+        sz = min(size, m.size)
+        h  = sz // 2
+        q  = np.clip(np.arange(m.size)[:, None] - h + np.arange(sz)[None, :], 0, m.size - 1)
+        med[m] = np.sort(t[m][q], axis=1)[:, h]
+        ## np.interp's slope (x - x0) + y0, rounded once as a fused multiply-add, as the page does
+        for i in np.nonzero((side == sd) & ~np.isfinite(t))[0]:
+            lo, hi = m[m < i], m[m > i]
+            if not lo.size or not hi.size:
+                med[i] = med[hi[0]] if hi.size else med[lo[-1]]
+                continue
+            lo, hi = lo[-1], hi[0]
+            s = (med[hi] - med[lo]) / (hi - lo)
+            med[i] = float(Fraction(s) * Fraction(int(i - lo)) + Fraction(med[lo]))
+    return med
+
+
+def fb_rms(tr, i0, nw):
+    return np.sqrt(np.mean(fb_windows(tr, i0, nw) ** 2, 1))
+
+
+def fb_reference(tr, dt, x, v, t0, pre, post, niter, nmed=11, gmed=5, rpre=0.04, rpost=0.06, cpre=0.01, cpost=0.03,
+                 maxlag=0.01, ccmin=0.6, snrmin=2.0, snrwin=0.02, gap=0.02):
+    '''the page's picks in numpy, the time axis from 0: (time, cc, snr) per trace, zero where none is kept'''
+    n, nsnr = tr.shape[0], int(round(snrwin / dt))
+    tc   = t0 + np.abs(x) / v
+    side = np.sign(x)
+    nw   = int(round((pre + post) / dt))
+    i0   = np.round((tc - pre) / dt).astype(int)
+    ip   = i0 + fb_aic(fb_windows(tr, i0, nw))
+    s1   = fb_rms(tr, ip, nsnr) / (fb_rms(tr, i0 - nsnr, nsnr) + 1e-30)
+    t1   = ip * dt
+    out  = np.zeros((n, 3))
+    if niter == 0:
+        k = s1 >= snrmin
+        out[k, 0], out[k, 2] = t1[k], s1[k]
+        return out
+    t1[s1 < snrmin] = np.nan
+    gd = fb_median(t1, side, nmed)
+    gd = np.where(np.isfinite(gd), gd, tc)
+    nw, nl, half = int(round((rpre + rpost) / dt)), int(round(maxlag / dt)), nmed // 2
+    for _ in range(niter):
+        i0 = np.round((gd - rpre) / dt).astype(int)
+        w  = fb_windows(tr, i0, nw)
+        w /= np.sqrt(np.mean(w ** 2, axis=1, keepdims=True)) + 1e-30
+        pk, cc = np.full(n, np.nan), np.zeros(n)
+        for i in range(n):
+            nb  = [j for j in range(max(0, i - half), min(n, i + half + 1)) if side[j] == side[i]]
+            pil = w[nb].mean(0)
+            on  = fb_aic(pil[None, :])[0]
+            a0, a1 = max(on - int(cpre / dt), nl), min(on + int(cpost / dt), nw - nl)
+            if a1 - a0 < 8:
+                continue
+            p = pil[a0:a1]
+            best, lag = -2.0, 0
+            for l in range(-nl, nl + 1):
+                q = w[i, a0 + l:a1 + l]
+                c = np.dot(p, q) / (np.linalg.norm(p) * np.linalg.norm(q) + 1e-30)
+                if c > best:
+                    best, lag = c, l
+            pk[i], cc[i] = (i0[i] + on + lag) * dt, best
+        j    = np.round(np.nan_to_num(pk) / dt).astype(int)
+        snr  = fb_rms(tr, j, nsnr) / (fb_rms(tr, j - int(gap / dt) - nsnr, nsnr) + 1e-30)
+        good = np.isfinite(pk) & (cc >= ccmin) & (snr >= snrmin)
+        gd   = fb_median(np.where(good, pk, np.nan), side, gmed)
+        gd   = np.where(np.isfinite(gd), gd, tc)
+    out[good, 0], out[good, 1], out[good, 2] = pk[good], cc[good], snr[good]
+    return out
+
+
+def test_fbpick(build, work):
+    rng = np.random.default_rng(20261218)
+    ## F1, F2: a shot gather of 96 traces 10 m apart from -475 to 475 m, a first arrival at 2500 m/s from 0.02 s
+    ## with up to 2 ms of statics, a 30 Hz damped sine from each onset, noise at an rms of 0.1 of its peak
+    nt, dt = 500, 0.001
+    x  = -475.0 + 10.0 * np.arange(96)
+    tt = 0.02 + np.abs(x) / 2500.0 + rng.uniform(-0.002, 0.002, 96)
+    t  = dt * np.arange(nt)
+    s  = t[None, :] - tt[:, None]
+    g  = np.where(s >= 0, np.sin(2 * np.pi * 30 * s) * np.exp(-s / 0.03), 0.0) + 0.1 * rng.standard_normal((96, nt))
+    ax = [rsf.Axis(nt, dt, 0.0, 'Time', 's'), rsf.Axis(96, 10, -475, 'Offset', 'm')]
+    for double in (False, True):
+        src = work / f'fb_g{int(double)}.rsf'
+        (write_double if double else write_input)(src, g.astype('=f8' if double else '=f4'), ax)
+        gg  = g.astype('=f8' if double else '=f4').astype('=f8')
+        kind = 'double' if double else 'float'
+        for niter in (0, 2):
+            out  = work / f'fb_p{int(double)}{niter}.rsf'
+            pr   = run(build, 'fbpick', 'v=2500', 't0=0.02', 'pre=0.03', 'post=0.03', f'niter={niter}', src, out=out)
+            got  = read_output(out).astype('=f8').reshape(96, 3) if pr.returncode == 0 else None
+            want = fb_reference(gg, dt, x, 2500.0, 0.02, 0.03, 0.03, niter)
+            tol  = 1e-12 if double else 1e-6
+            check(f'fbpick F1 the picks, correlations and SNRs equal the page\'s rules in numpy ({kind}, niter={niter})',
+                  got is not None and np.array_equal(got[:, 0] > 0, want[:, 0] > 0)
+                  and np.allclose(got, want, rtol=tol, atol=tol), pr.stderr if got is None else
+                  f'{np.nonzero(np.abs(got - want).max(1) > tol)[0]}')
+            if got is not None:
+                kept = got[:, 0] > 0
+                near = np.mean(np.abs(got[:, 0] - tt) <= 0.002 + 1e-9)      # of all the traces
+                if niter == 0:
+                    first = near
+                else:
+                    check(f'fbpick F2 against the pilot ({kind}): 95 percent of the traces picked, 85 percent within 2 ms '
+                          'of the true onset, more than the first window\'s onsets alone', kept.mean() >= 0.95
+                          and near >= 0.85 and near > first, f'{kept.mean():.2f} picked, {near:.2f} within 2 ms, {first:.2f} before')
+    ## F3: x= and guide= in place of the axis and the moveout give the same picks; xmin= and xmax= leave traces out
+    write_input(work / 'fb_x.rsf', x.astype('=f4'), [rsf.Axis(96, 1, 0, None, None)])
+    write_input(work / 'fb_gd.rsf', (0.02 + np.abs(x) / 2500.0).astype('=f4'), [rsf.Axis(96, 1, 0, None, None)])
+    write_input(work / 'fb_g2.rsf', g.astype('=f4'), [rsf.Axis(nt, dt, 0.0, 'Time', 's'), rsf.Axis(96, 1, 0, 'Trace', None)])
+    a = run(build, 'fbpick', 'v=2500', 't0=0.02', 'pre=0.03', 'post=0.03', work / 'fb_g0.rsf', out=work / 'fb_a.rsf')
+    b = run(build, 'fbpick', f'x={work / "fb_x.rsf"}', f'guide={work / "fb_gd.rsf"}', 'pre=0.03', 'post=0.03',
+            work / 'fb_g2.rsf', out=work / 'fb_b.rsf')
+    check('fbpick F3 x= and guide= give the picks the axis and the moveout give',
+          a.returncode == 0 and b.returncode == 0
+          and np.array_equal(read_output(work / 'fb_a.rsf'), read_output(work / 'fb_b.rsf')), a.stderr + b.stderr)
+    c = run(build, 'fbpick', 'v=2500', 't0=0.02', 'pre=0.03', 'post=0.03', 'niter=0', 'xmin=100', 'xmax=300',
+            work / 'fb_g0.rsf', out=work / 'fb_c.rsf')
+    got = read_output(work / 'fb_c.rsf').reshape(96, 3) if c.returncode == 0 else None
+    check('fbpick F3 xmin=100 xmax=300: no pick outside those offsets',
+          got is not None and not np.any(got[(np.abs(x) < 100) | (np.abs(x) > 300), 0]), c.stderr)
+    ## F4: the refusals, each naming what was wrong, with nothing written
+    for what, args, word in [('no guide', [], 'v= (the first arrival\'s apparent velocity) must be given'),
+                             ('a negative window', ['v=2500', 'pre=-1'], 'are not negative'),
+                             ('nmed=0', ['v=2500', 'nmed=0'], 'nmed= and gmed= are counts of traces')]:
+        bad = work / 'fb_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'fbpick', *args, work / 'fb_g0.rsf', out=bad)
+        check(f'fbpick F4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
 
 ## ---- pickpanel method=ridge ------------------------------------------
 ## the continuity-tracked ridge of the Kilauea review (docs/specs/
@@ -19050,6 +20204,93 @@ def test_vsgate(build, work):
         check(f'vsgate G3 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
 
 
+## ---- delaytime: a refractor's delays and velocity from head-wave picks (#520) ----
+
+def test_delaytime(build, work):
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import delaytime as dtm                     # noqa: E402
+    rng = np.random.default_rng(20261218)
+    ## a line of 60 receivers every 10 m and 16 sources every 40 m along it, a refractor at 2200 m/s under a
+    ## delay rising linearly from 10 to 25 ms: with second differences blind to a straight line and the
+    ## slowness damped toward its own value, the model comes back exactly
+    xr = 10.0 * np.arange(60)
+    xs = 5.0 + 40.0 * np.arange(15)
+    S, R = np.meshgrid(xs, xr, indexing='ij')
+    far  = np.abs(R - S) >= 60.0
+    S, R = S[far], R[far]
+    dly  = lambda x: 0.010 + 0.015 * x / 590.0
+    t    = dly(S) + dly(R) + np.abs(R - S) / 2200.0
+    pk   = np.stack([S, R, np.abs(R - S), t], axis=1)
+    write_input(work / 'dt_p.rsf', pk.astype('=f4'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    out = work / 'dt_m.rsf'
+    pr  = run(build, 'delaytime', 'v0=2200', 'v1=800', 'ddel=10', 'dslo=50', 'x0=0', 'x1=590',
+              f'resout={work / "dt_r.rsf"}', work / 'dt_p.rsf', out=out)
+    got = read_output(out).astype('=f8').reshape(-1, 3) if pr.returncode == 0 else None
+    xg  = 10.0 * np.arange(60)
+    check('delaytime T1 a linear delay and a constant refractor come back: delays within 0.02 ms, V2 within 0.5 m/s',
+          got is not None and got.shape == (60, 3) and np.allclose(got[:, 0], dly(xg), atol=2e-5)
+          and np.allclose(got[:, 1], 2200.0, atol=0.5), pr.stderr if got is None else f'{np.abs(got[:, 0] - dly(xg)).max()}')
+    if got is not None:
+        want = dly(xg) * 800 * 2200 / np.sqrt(2200 ** 2 - 800 ** 2)
+        check('delaytime T1 the depth is D V1 V2 / sqrt(V2^2 - V1^2)', np.allclose(got[:, 2], want, rtol=1e-3))
+        r = read_output(work / 'dt_r.rsf')
+        check('delaytime T1 the residuals of exact picks are below 0.02 ms', np.abs(r).max() < 2e-5, f'{np.abs(r).max()}')
+    ## T2: the page's system in numpy, on rough picks with outliers: the same model to float precision
+    tn = t + 0.0005 * rng.standard_normal(t.size)
+    tn[rng.choice(t.size, 20, replace=False)] += 0.03
+    pk2 = np.stack([S, R, np.abs(R - S) * 1.01, tn], axis=1)
+    write_input(work / 'dt_p2.rsf', pk2.astype('=f4'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    pr  = run(build, 'delaytime', 'v0=2000', 'x0=0', 'x1=590', 'niter=6', work / 'dt_p2.rsf', out=work / 'dt_m2.rsf')
+    got = read_output(work / 'dt_m2.rsf').astype('=f8').reshape(-1, 3) if pr.returncode == 0 else None
+    p32 = pk2.astype('=f4').astype('=f8')
+    dg, sgr = dtm.grid_of(0.0, 590.0, 10.0), dtm.grid_of(0.0, 590.0, 50.0)
+    nd, ns = dg.size, sgr.size
+
+    def ref_interp(xq, grid):
+        out = np.zeros((xq.size, grid.size))
+        for k, x in enumerate(np.clip(xq, grid[0], grid[-1])):
+            i = min(max(int(np.searchsorted(grid, x)) - 1, 0), grid.size - 2)
+            w = (x - grid[i]) / (grid[i + 1] - grid[i])
+            out[k, i], out[k, i + 1] = 1 - w, w
+        return out
+    a = np.hstack([ref_interp(p32[:, 0], dg) + ref_interp(p32[:, 1], dg),
+                   np.array([ref_interp(np.linspace(a0, a1, 200), sgr).mean(0) * abs(a1 - a0)
+                             for a0, a1 in p32[:, :2]]) * (p32[:, 2] / np.maximum(np.abs(p32[:, 1] - p32[:, 0]), 1e-3))[:, None]])
+    d2 = lambda n: np.diff(np.eye(n), 2, axis=0)
+    reg = np.vstack([np.hstack([3.0 * d2(nd), np.zeros((nd - 2, ns))]), np.hstack([np.zeros((ns - 2, nd)), 300.0 * d2(ns)]),
+                     np.hstack([np.zeros((ns, nd)), 0.3 * np.eye(ns)])])
+    rhs = np.concatenate([np.zeros(nd + ns - 4), np.full(ns, 0.3 / 2000.0)])
+    w = np.ones(len(t))
+    for _ in range(6):
+        m = np.linalg.lstsq(np.vstack([a * w[:, None], reg]), np.concatenate([p32[:, 3] * w, rhs]), rcond=None)[0]
+        r = p32[:, 3] - a @ m
+        w = np.where(np.abs(r) <= 0.004, 1.0, np.sqrt(0.004 / np.abs(r)))
+    check('delaytime T2 the delays and V2 equal the page\'s system solved in numpy, Huber passes and all',
+          got is not None and np.allclose(got[:, 0], m[:nd], rtol=0, atol=1e-6)
+          and np.allclose(got[:, 1], 1 / (ref_interp(dg, sgr) @ m[nd:]), rtol=1e-5), pr.stderr)
+    write_double(work / 'dt_p2d.rsf', pk2, [rsf.Axis(4, 1, 0, None, None), rsf.Axis(len(t), 1, 0, 'Pick', None)])
+    prd = run(build, 'delaytime', 'v0=2000', 'x0=0', 'x1=590', 'niter=6', f'slowout={work / "dt_s2d.rsf"}', work / 'dt_p2d.rsf',
+              out=work / 'dt_m2d.rsf')
+    ok = prd.returncode == 0
+    if ok:
+        md = rsf.RsfFile(work / 'dt_m2d.rsf')
+        dd = dtm.invert(pk2[:, 0], pk2[:, 1], pk2[:, 2], pk2[:, 3], dg, sgr, 3.0, 300.0, 1 / 2000.0, 6, 0.004)[0]
+        ok = (md.data_format == 'native_double' and out_format(work / 'dt_s2d.rsf') == 'native_double'
+              and np.array_equal(np.asarray(md.array).reshape(-1, 3)[:, 0], dd))
+    check('delaytime T2 a double table gives double outputs, the delays to the last bit of the solve', ok, prd.stderr)
+    check('delaytime T2 the 20 picks 30 ms late do not pull the delays: within 0.4 ms of the true ones',
+          got is not None and np.abs(got[:, 0] - dly(xg)).max() < 4e-4, '' if got is None else f'{np.abs(got[:, 0] - dly(xg)).max()}')
+    ## T3: the refusals
+    for what, args, word in [('no v0=', [], 'v0= must be given'), ('a step of 0', ['v0=2000', 'ddel=0'], 'are positive'),
+                             ('picks of n1 = 5', ['v0=2000'], 'n1 = 4 (xs, xr, distance, time) or 3')]:
+        src = work / ('dt_p5.rsf' if 'n1 = 5' in what else 'dt_p.rsf')
+        if 'n1 = 5' in what:
+            write_input(src, np.ones((7, 5), '=f4'), [rsf.Axis(5, 1, 0, None, None), rsf.Axis(7, 1, 0, None, None)])
+        bad = work / 'dt_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'delaytime', *args, src, out=bad)
+        check(f'delaytime T3 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
 ## ---- volgrid: a field of the cells gridded and hung from the ground (docs/specs/joint-vs-v1.md sect. 4)
 
 def test_volgrid(build, work):
@@ -20323,6 +21564,110 @@ def test_pickphase(build, work):
               'record\'s mseed_ids, so its first motions would be read at the wrong stations\n', fm.stderr)
 
 
+def ne_record(work, rng):
+    '''five stations at 0.01 s from o1 = 90 s, an onset at 130 s on
+    three of them: no event at coin=4'''
+    src = work / 'ne_three.rsf'
+    rec = pk_record(rng, [40.0, 40.1, 40.2, [], []], 20.0, 8000, 0.01)
+    write_input(src, rec.astype('=f4'), pk_axes(8000, 0.01, 5, o1=90.0))
+    return src
+
+
+def test_stalta_none_empty(build, work):
+    '''T13 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
+    under none=empty each of the three ways stalta finds no event writes
+    the events and trigout= with no rows and exits 0, its one line on
+    stderr saying so, and the same run without it is refused in that
+    line alone.'''
+    rng   = np.random.default_rng(20261219)
+    src   = ne_record(work, rng)
+    noise = work / 'ne_noise.rsf'
+    write_input(noise, rng.standard_normal((4, 1200)).astype('=f4'), pk_axes(1200, 0.01, 4))
+    ev, tr = work / 'ne_ev.rsf', work / 'ne_trig.rsf'
+    tail   = '; none=empty, so the events and trigout= are written with no rows\n'
+
+    for what, args, rec_, line in (
+            ('no trace reaches on=', ['sta=0.2', 'lta=3', 'on=6', 'coin=4', 'win=1'], noise,
+             'stalta: no event: the ratio reached on=6 on no trace'),
+            ('three stations of coin=4', ['sta=0.2', 'lta=4', 'coin=4', 'win=1'], src,
+             'stalta: no event: at most 3 stations began a trigger within win=1, fewer than coin=4'),
+            ('a sigmas= that raises coin= past the traces', ['sta=0.2', 'lta=4', 'coin=4', 'win=1',
+             'sigmas=100'], src, 'stalta: sigmas=100 raises coin= to ')):
+        for f in (ev, tr):
+            f.unlink(missing_ok=True)
+        q = run(build, 'stalta', *args, f'trigout={tr}', rec_, out=ev)
+        check(f'stalta T13 {what}: refused in its one line, no table written',
+              q.returncode == 1 and q.stderr.startswith(line) and q.stderr.count('\n') == 1
+              and not ev.exists() and not tr.exists(), q.stderr)
+        p = run(build, 'stalta', *args, 'none=empty', f'trigout={tr}', rec_, out=ev)
+        check(f'stalta T13 {what}: none=empty exits 0, the same line ending in what is written',
+              p.returncode == 0 and p.stderr == q.stderr[:-1] + tail, p.stderr)
+        if p.returncode == 0:
+            e, t = rsf.RsfFile(ev), rsf.RsfFile(tr)
+            check(f'stalta T13 {what}: the events n1 = 3 and trigout= n1 = 4, double, of no rows',
+                  e.shape == (0, 3) and t.shape == (0, 4) and read_output(ev).size == 0
+                  and e.data_format == t.data_format == 'native_double'
+                  and e.header['stalta_columns'] == 'start,end,stations', f'{e.shape} {t.shape}')
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', 'none=empty', src, out=ev)
+    check('stalta T13 without trigout= the line names the events alone',
+          p.returncode == 0 and p.stderr.endswith('; none=empty, so the events are written with no rows\n'),
+          p.stderr)
+
+
+def test_pickphase_none_empty(build, work):
+    '''A10 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
+    under none=empty pickphase on stalta's table of no rows, and on one
+    event of three picks, writes the picks and eventsout= with no rows
+    and exits 0, its one line on stderr saying so, and the same run
+    without it is refused in that line alone; firstmotion and hypoloc
+    refuse pickphase's tables of no rows in one line each.'''
+    src    = ne_record(work, np.random.default_rng(20261219))
+    ev, tr = work / 'ne_ev.rsf', work / 'ne_trig.rsf'
+    p = run(build, 'stalta', 'sta=0.2', 'lta=4', 'coin=4', 'win=1', 'none=empty', f'trigout={tr}', src,
+            out=ev)
+    check('pickphase A10 stalta none=empty writes the trigger table of no rows', p.returncode == 0, p.stderr)
+    three = work / 'ne_trig3.rsf'
+    write_double(three, np.array([(0, s, 130.05, 131.0) for s in range(3)], '=f8'),
+                 [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(3, 1.0, 0.0, None, None)])
+    picks, evo = work / 'ne_picks.rsf', work / 'ne_pev.rsf'
+    for what, trig, n in (('stalta\'s table of no rows', tr, 0), ('one event of three picks', three, 3)):
+        for f in (picks, evo):
+            f.unlink(missing_ok=True)
+        q = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', f'eventsout={evo}', src,
+                out=picks)
+        check(f'pickphase A10 {what}: refused in its one line, nothing written',
+              q.returncode == 1 and q.stderr.startswith('pickphase: no event has four picks at three stations')
+              and f': {n} triggers,' in q.stderr and q.stderr.count('\n') == 1
+              and not picks.exists() and not evo.exists(), q.stderr)
+        p = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', 'none=empty',
+                f'eventsout={evo}', src, out=picks)
+        check(f'pickphase A10 {what}: none=empty exits 0, the same line ending in what is written',
+              p.returncode == 0 and p.stderr == q.stderr[:-1]
+              + '; none=empty, so the picks and eventsout= are written with no rows\n', p.stderr)
+        if p.returncode == 0:
+            k, e = rsf.RsfFile(picks), rsf.RsfFile(evo)
+            check(f'pickphase A10 {what}: the picks n1 = 5, float as the record, and eventsout= n1 = 3, '
+                  'double, of no rows', k.shape == (0, 5) and e.shape == (0, 3) and read_output(picks).size == 0
+                  and k.data_format == 'native_float' and e.data_format == 'native_double'
+                  and k.header['pickphase_columns'] == 'event,station,phase,time,unc', f'{k.shape} {e.shape}')
+
+    ## the readers of the picks refuse a table of no rows, in one line
+    p = run(build, 'firstmotion', 'up=1', f'picks={picks}', f'events={evo}', src, out=work / 'ne_fm.rsf')
+    check('pickphase A10 firstmotion refuses events of no rows in one line',
+          p.returncode == 1 and p.stderr == 'firstmotion: events= holds no rows, so there is no pick to label '
+          '(pickphase none=empty writes it so for a record with no event)\n', p.stderr)
+    tt0, tt, vel, hyp = (work / f'ne_{n}.rsf' for n in ('tt0', 'tt', 'vel', 'hyp'))
+    run(build, 'spike', 'n1=3', 'n2=4', 'n3=5', 'd1=10', 'd2=10', 'd3=10', 'mag=0', out=tt0)
+    run(build, 'math', 'result=0.1', tt0, out=tt)
+    run(build, 'math', 'result=1000', tt0, out=vel)
+    run(build, 'spike', 'n1=4', 'n2=1', 'mag=0', out=hyp)
+    p = run(build, 'hypoloc', f'ttp={tt}', 'vpvs=1.7', f'ground={vel}', f'hypo={hyp}', 'h=5', picks,
+            out=work / 'ne_loc.rsf')
+    check('pickphase A10 hypoloc refuses picks of no rows in one line',
+          p.returncode == 1 and p.stderr == 'hypoloc: the picks hold no rows, so there is no event to locate '
+          '(pickphase none=empty writes them so for a record with no event)\n', p.stderr)
+
+
 def test_pickphase_hypoloc(build, work):
     '''E1: the chain end to end. Three events at known places and origin
     times under the eight stations of eq_located_setup (3000 m/s), each
@@ -21183,6 +22528,7 @@ def main():
         test_derived_origins(build, work)
         test_put(build, work)
         test_scale(build, work)
+        test_scale_l2(build, work)
         test_add(build, work)
         test_cat_named_input(build, work)
         test_add_named_input(build, work)
@@ -21233,6 +22579,7 @@ def main():
         test_nmo_x(build, work)
         test_inmo_x(build, work)
         test_mutter_x(build, work)
+        test_mutter_tmute(build, work)
         test_velan_x(build, work)
         test_slant_x(build, work)
         test_trace_axis(build, work)
@@ -21246,6 +22593,7 @@ def main():
         test_dispersion(build, work)
         test_dispersion_side(build, work)
         test_dispersion_axis2(build, work)
+        test_dispersion_volume(build, work)
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_pickdisp_kernel(build, work)
@@ -21266,9 +22614,14 @@ def main():
         test_srcloc_table_checks(build, work)
         test_srcloc_vels_key(build, work)
         test_srcloc_stdin_relative(build, work)
+        test_geometry(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
+        test_matchfilter(build, work)
+        test_pickclean(build, work)
+        test_timeshift(build, work)
+        test_fbpick(build, work)
         test_pickpanel_ridge(build, work)
         test_pickpanel_refout(build, work)
         test_pickpanel_nfac(build, work)
@@ -21283,6 +22636,7 @@ def main():
         test_rayleigh(build, work)
         test_jointvs(build, work)
         test_vsgate(build, work)
+        test_delaytime(build, work)
         test_volgrid(build, work)
         test_datavec(build, work)
         test_refrhead(build, work)
@@ -21298,8 +22652,10 @@ def main():
         test_locpairs(build, work)
         test_stalta(build, work)
         test_stalta_sigmas(build, work)
+        test_stalta_none_empty(build, work)
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
+        test_pickphase_none_empty(build, work)
         test_firstmotion(build, work)
         test_firstmotion_record(build, work)
         test_firstmotion_rules(build, work)

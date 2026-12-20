@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-11-05 21:26 MST
+Updated 2026-12-19 12:40 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -64,6 +64,14 @@ reads back from Zarr as the fill value, so the reader counts the
 initialized chunks against the chunk grid and refuses an incomplete
 store by name rather than convert it to a cube with zeros where the
 chunk was.
+
+An axis of zero samples is a store of no samples, as it is an RSF
+file of none (`rsf-v1.md`): a table of no rows, as `pickphase
+none=empty` writes one, converts both ways with its axes, keys and
+history, and a `chunk=` on that axis is one sample, since Zarr
+takes no chunk of zero. A negative `n` is refused. Added 2026-12-19
+12:40 MST: the writer refused an axis of zero samples, which RSF
+holds and the reader here read.
 
 ## Choosing chunks
 

@@ -59,7 +59,12 @@ go to both as record_mseed_ids, which firstmotion holds the record it
 labels to. A trigger table that is not n1 = 4, holds a
 value that is nan or inf, an event or station that is not a whole
 number, or a station beyond the traces of the record is refused,
-and so is a run that writes no event. One trace is held at a time.
+and so is a run that writes no event, unless none=empty: then the
+line ends by saying so, the picks and eventsout= are written with no
+rows (n2 = 0), and the run exits 0, so that a flow over many records
+goes on past a quiet one. A trigger table of no rows, as stalta
+none=empty writes it, is a run with no event. One trace is held at a
+time.
 
 ## Inputs
 
@@ -77,6 +82,7 @@ and so is a run that writes no event. One trace is held at a time.
 | `before=` | float | 1 | the search begins this far ahead of the time the trigger began, in the unit of axis 1; three samples or more |
 | `after=` | float | 0.5 | the search ends this far past the time the trigger began, in the unit of axis 1; three samples or more |
 | `unc=` | float | 0.05 | the uncertainty written for every pick, s; positive and finite. hypoloc weighs a pick by one over it |
+| `none=` | enum | refuse | a run with no event of four picks at three stations: refuse, exit 1 and write nothing; empty, write the picks and eventsout= with no rows (n2 = 0) and exit 0, the line on stderr saying so |
 | `eventsout=` | string, file out | `-` | where to write the events written: double, n1 = 3 (the event's index in stalta's tables, its start on axis 1, its picks), n2 = events |
 
 ## Examples
