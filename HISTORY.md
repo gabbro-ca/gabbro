@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1daf2960` (2026-12-19) Merge main into volgrid-line: main at 385ca84d (#546, #547, #548, #549, #556, #557, #558, #559, #560, #562, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `be0c858a` (2026-12-18) Merge main into volgrid-line: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
 - `b6e44bb3` (2026-12-18) volgrid: cells on one line grid along it, and ny=1 gives the section (closes #536)
 - `89d1bc36` (2026-12-19) Merge same-file-case: cli: the same-file rule compares files, not names (closes #553) (#569)
