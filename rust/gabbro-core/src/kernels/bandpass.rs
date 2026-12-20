@@ -10,7 +10,12 @@
 //! corner `flo` cuts below itself, |H| = 1/sqrt(1 + (flo/f)^(2 nlo)),
 //! taking f=0 to zero; a high corner `fhi` cuts above itself, |H| =
 //! 1/sqrt(1 + (f/fhi)^(2 nhi)). Either alone is a high- or low-pass, both
-//! a bandpass. Without `pad` the product is a circular convolution (the
+//! a bandpass. `Design::Band` is instead the analog Butterworth band-pass
+//! of one order n (`nlo`), the order-n low-pass carried to the band by
+//! s -> (s^2 + w0^2)/(s B): |H| = 1/sqrt(1 + x^(2 n)), x = (f^2 - flo
+//! fhi)/(f (fhi - flo)), zero at f=0, which needs both corners. `passes`
+//! raises the response to that power. Without `pad` the product is a
+//! circular convolution (the
 //! trace's end wraps onto its start); with `pad` each trace is zero-padded
 //! to a fast length at least n1 plus the filter's effective length and
 //! trimmed back, which makes it the linear convolution.
@@ -30,6 +35,34 @@ use rayon::prelude::*;
 use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
 use crate::{bail, Real, Result};
 
+/// How the two corners make one response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Design {
+    /// the low cut and the high cut in series, each of its own order
+    #[default]
+    Cascade,
+    /// the analog Butterworth band-pass of one order, `nlo`, carried from
+    /// the low-pass by s -> (s^2 + w0^2)/(s B); both corners given
+    Band,
+}
+
+impl Design {
+    /// The names, as `--design` takes them.
+    pub const NAMES: [&str; 2] = ["cascade", "band"];
+}
+
+impl std::str::FromStr for Design {
+    type Err = crate::Error;
+
+    fn from_str(s: &str) -> Result<Design> {
+        Ok(match s {
+            "cascade" => Design::Cascade,
+            "band" => Design::Band,
+            _ => bail!("design={s} is not cascade or band"),
+        })
+    }
+}
+
 /// The filter asked for. A corner that is None passes everything on its
 /// side; at least one must be given.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,11 +77,24 @@ pub struct Bandpass {
     pub nhi: NonZeroUsize,
     /// Zero-pad for the linear convolution instead of the circular one.
     pub pad: bool,
+    /// The cascade of two cuts, or the band of one order (`nlo`; the
+    /// caller settles it from what was given, `nhi` is not read).
+    pub design: Design,
+    /// How many times the response is applied, |H|^passes.
+    pub passes: NonZeroUsize,
 }
 
 impl Default for Bandpass {
     fn default() -> Self {
-        Bandpass { flo: None, fhi: None, nlo: Self::ORDER, nhi: Self::ORDER, pad: false }
+        Bandpass {
+            flo: None,
+            fhi: None,
+            nlo: Self::ORDER,
+            nhi: Self::ORDER,
+            pad: false,
+            design: Design::Cascade,
+            passes: NonZeroUsize::MIN,
+        }
     }
 }
 
@@ -74,38 +120,85 @@ impl Bandpass {
             && lo >= hi {
                 bail!("flo={lo} is at or above fhi={hi}, an empty band");
             }
+        if self.design == Design::Band && (self.flo.is_none() || self.fhi.is_none()) {
+            bail!("--design=band needs both corners, --flo and --fhi");
+        }
         Ok(())
     }
 }
 
-/// The amplitude response at frequency f, the cuts given multiplied
-/// (validate makes a given corner positive).
+/// The amplitude response at frequency f raised to `passes`: the cuts
+/// given multiplied (validate makes a given corner positive), or the
+/// band of order `nlo`, zero at f=0.
 fn response(f: f64, p: &Bandpass) -> f64 {
     let mut h = 1.0;
-    if let Some(flo) = p.flo {
-        h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * p.nlo.get() as f64)).sqrt() } else { 0.0 };
+    match (p.design, p.flo, p.fhi) {
+        (Design::Band, Some(flo), Some(fhi)) => {
+            if f.is_nan() || f <= 0.0 {
+                return 0.0;
+            }
+            let x = (f * f - flo * fhi) / (f * (fhi - flo));
+            h = 1.0 / (1.0 + x.powf(2.0 * p.nlo.get() as f64)).sqrt();
+        }
+        _ => {
+            if let Some(flo) = p.flo {
+                h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * p.nlo.get() as f64)).sqrt() } else { 0.0 };
+            }
+            if let Some(fhi) = p.fhi {
+                h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * p.nhi.get() as f64)).sqrt();
+            }
+        }
     }
-    if let Some(fhi) = p.fhi {
-        h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * p.nhi.get() as f64)).sqrt();
+    if p.passes.get() == 1 { h } else { h.powf(p.passes.get() as f64) }
+}
+
+/// The band design's slowest decay, in cycles per unit: the smallest
+/// |real part| of its poles. The order-n low-pass poles q = exp(i th),
+/// th = pi/2 + pi (2k+1)/(2n), go to s = (q b +- sqrt(q^2 b^2 - 4
+/// f0^2))/2, with b = fhi - flo and f0^2 = flo fhi.
+fn band_rate(flo: f64, fhi: f64, n: usize) -> f64 {
+    let (b, f02) = (fhi - flo, flo * fhi);
+    let mut rate = f64::INFINITY;
+    for k in 0..n {
+        let th = PI / 2.0 + PI * (2 * k + 1) as f64 / (2.0 * n as f64);
+        let wr = b * b * (2.0 * th).cos() - 4.0 * f02;
+        let wi = b * b * (2.0 * th).sin();
+        let sr = ((wr.hypot(wi) + wr) / 2.0).sqrt();
+        for sg in [-1.0, 1.0] {
+            let re = ((b * th.cos() + sg * sr) / 2.0).abs();
+            if re < rate {
+                rate = re;
+            }
+        }
     }
-    h
+    rate
 }
 
 /// The samples past which the impulse response falls below a millionth:
-/// the slowest corner's envelope exp(-2 pi fc sin(pi/(2 n)) t), and at
-/// least the trace for an odd low-cut order, whose tail is a power of t.
+/// the slowest corner's envelope exp(-2 pi fc sin(pi/(2 n)) t) (the band
+/// design: its slowest pole, [`band_rate`]; `passes` changes the power,
+/// not the poles), and at least the trace when the response goes as
+/// |f|^m at zero with m = nlo passes odd, a kink whose tail is a power of
+/// t.
 fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
     let mut rate = f64::INFINITY;
-    if let Some(flo) = p.flo {
-        rate = flo * (PI / (2.0 * p.nlo.get() as f64)).sin();
-    }
-    if let Some(fhi) = p.fhi
-        && fhi * (PI / (2.0 * p.nhi.get() as f64)).sin() < rate
-    {
-        rate = fhi * (PI / (2.0 * p.nhi.get() as f64)).sin();
+    let band = p.design == Design::Band;
+    match (band, p.flo, p.fhi) {
+        (true, Some(flo), Some(fhi)) => rate = band_rate(flo, fhi, p.nlo.get()),
+        _ => {
+            if let Some(flo) = p.flo {
+                rate = flo * (PI / (2.0 * p.nlo.get() as f64)).sin();
+            }
+            if let Some(fhi) = p.fhi
+                && fhi * (PI / (2.0 * p.nhi.get() as f64)).sin() < rate
+            {
+                rate = fhi * (PI / (2.0 * p.nhi.get() as f64)).sin();
+            }
+        }
     }
     let mut len = ((1e6f64).ln() / (2.0 * PI * rate * d)).ceil();
-    if p.flo.is_some() && !p.nlo.get().is_multiple_of(2) && len < n as f64 {
+    let odd = !(p.nlo.get() as u128 * p.passes.get() as u128).is_multiple_of(2);
+    if (band || p.flo.is_some()) && odd && len < n as f64 {
         len = n as f64;
     }
     len
