@@ -19,6 +19,7 @@
 //! along a slow axis) is a barrier: what comes before it is collected in
 //! memory (within the memory budget), and streaming resumes after it.
 
+pub mod side;
 pub mod steps;
 
 
