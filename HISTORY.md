@@ -131,6 +131,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6fcd9c1c` (2026-12-20) tests: the seam check reads velbody's module, as delaytime has left the core
+- `9a9d00d1` (2026-12-20) Merge main into remove-delaytime: main at 6c155ce1 (#581); HISTORY keeps both sides, the branch's entries first
+- `bdaa871c` (2026-12-20) Merge main into remove-delaytime: main at ef6ffb50 (#546 to #578, #572, ADR 0079, 0080, 0081); HISTORY keeps both sides, the branch's entries first; the registry regenerated, and delaytime's function test and missing-files line, which main still carried, taken out again
+- `977b8fcf` (2026-12-19) tests: delaytime's line of the missing-files table goes with it
+- `96c424fc` (2026-12-19) delaytime: moved to gabbro-active, with its tests and docs (ADR 0080; part of #520)
 - `6ad2946a` (2026-12-20) Merge sibling-seam: seam: a sibling's python-backed tool runs its own package's module, and the engine starts and keys it (part of #520) (#581)
 - `4b1ddae7` (2026-12-20) seam: the comments name no project, as check_hardcoded_name holds
 - `42f53aad` (2026-12-20) remote: a sibling's python-backed tool gets its threads held as the core's do
