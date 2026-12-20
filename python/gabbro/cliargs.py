@@ -58,6 +58,7 @@ import contextlib
 import os
 import re
 import stat
+import string
 import sys
 
 ## the options every tool honours (gabbro-tool-1.md); the bools among
@@ -86,16 +87,90 @@ def _fail(msg):
     raise ValueError(msg)
 
 
+_SWAP  = str.maketrans(string.ascii_letters, string.ascii_uppercase + string.ascii_lowercase)
+_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
+
+
+def _folds_by(d, name):
+    '''whether the entry name of the directory d is found by its name
+    with the case of its ASCII letters swapped, as one file: True,
+    False, or None when it cannot tell (folds_by of gbcli.c).'''
+    swap = name.translate(_SWAP)
+    if swap == name:
+        return None
+    try:
+        a = os.lstat(os.path.join(d, name))
+    except (OSError, ValueError):
+        return None
+    try:
+        b = os.lstat(os.path.join(d, swap))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return None
+    return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
+
+
+def _folds_case(d):
+    '''whether the directory d looks names up without regard to case
+    (folds_case of gbcli.c, in the same order): asked of the first of
+    its entries whose name has an ASCII letter, and when none has, of
+    d by its own name in its parent. nothing is written to find out,
+    and False when nothing tells.'''
+    try:
+        with os.scandir(d) as it:
+            for k, e in enumerate(it):
+                if k >= 256:
+                    break
+                f = _folds_by(d, e.name)
+                if f is not None:
+                    return f
+    except (OSError, ValueError):
+        pass
+    try:
+        head, tail = os.path.split(os.path.realpath(d, strict=True))
+    except (OSError, ValueError):
+        return False
+    return bool(tail) and _folds_by(head, tail) is True
+
+
 def _same_file(x, y):
-    '''the same file, by name or after resolving links, as same_file
-    of gbcli.c has it: a file that is not there is no clash.'''
+    '''the same file, as same_file of gbcli.c has it: by name, after
+    resolving links, or as one regular file by device and inode (a
+    hard link, or a name the file system finds without regard to
+    case). two names of which no file is there yet are one file when
+    they are one name in one directory, or names alike but for the
+    case of their ASCII letters in a directory that does not tell
+    case apart (macOS's own disks). a file that is not there is no
+    clash with one that is.'''
     if x == y:
         return True
     try:
-        return (os.path.realpath(x, strict=True)
-                == os.path.realpath(y, strict=True))
+        rx, ry = os.path.realpath(x, strict=True), os.path.realpath(y, strict=True)
+    except (OSError, ValueError):
+        pass
+    else:
+        if rx == ry:
+            return True
+        try:
+            a, b = os.stat(rx), os.stat(ry)
+        except (OSError, ValueError):
+            return False
+        return (stat.S_ISREG(a.st_mode) and stat.S_ISREG(b.st_mode)
+                and (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino))
+    if os.path.lexists(x) or os.path.lexists(y):
+        return False
+    dx, bx = os.path.split(x)
+    dy, by = os.path.split(y)
+    if not bx or bx.translate(_LOWER) != by.translate(_LOWER):
+        return False
+    try:
+        a, b = os.stat(dx or '.'), os.stat(dy or '.')
     except (OSError, ValueError):
         return False
+    if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
+        return False
+    return bx == by or _folds_case(dx or '.')
 
 
 def _same_as_stdin(path):

@@ -1,6 +1,6 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
-Updated 2026-12-14 15:29 MST
+Updated 2026-12-19 08:34 MST
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
@@ -78,6 +78,21 @@ absent one as unknown:
 engine: it amends `max_rss_mb` (and `slurm_job`, `host` when a
 sidecar predates them) in place and touches nothing else.
 
+## A task on another host (added 2026-12-18 22:34 MST)
+
+A task whose `Resources` name a host runs there by ssh (issue #550,
+ADR 0081). Its sidecar is the engine's as for any task, written here
+once the output is back, with `host` the host's own name (as
+`socket.gethostname()` gives it there) and one optional key more:
+
+| key | type | meaning |
+|---|---|---|
+| `remote` | object | the run on the host: `ssh` (the destination the engine reached it by), `name` (the `Host`'s name in the flow), `platform`, `python` and `executable` (the interpreter that ran the task there), `gpus` (each card `nvidia-smi` names, `"name, driver"`; empty without one), and for a python action `packages` (each package of the environment it imported, by its version, or null when none is known), for a tool's task `tools` (each program by name: its `path` on the host and, from its `--describe`, `tool_id`, `build_hash` and `version`) |
+
+`key`, `tool_hash` and the rest are those of the run as this machine
+keys it: the task key does not depend on where the task ran. `gb
+repro` does not compare `remote`.
+
 ## gb repro (added 2026-09-26 08:16 MDT)
 
 `gb repro` (ADR 0021) is a consumer and never a writer of the
@@ -87,8 +102,8 @@ flow in a scratch tree, and compares each fresh sidecar with the
 recorded one: by `output_hash`, then by `key` and the keys that make
 it up (`tool_id`, `tool_hash`, `params`, `stages`, `inputs`, `env`,
 `engine_version`). The fresh sidecars are the engine's own, written
-only inside the scratch tree. `host`, `started`, `elapsed_s`, and the
-phase 4 fields are not compared.
+only inside the scratch tree. `host`, `started`, `elapsed_s`, the
+phase 4 fields and `remote` are not compared.
 
 ## Rules for growth
 

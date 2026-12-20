@@ -13,6 +13,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -27,27 +28,38 @@
 #define CHUNK        65536
 #define BLOCK_FLOATS ((int64_t)1 << 24)     /* the most a parallel run holds */
 
-/* one block normalized by its own largest magnitude, in place */
-static void normalize_block(float *buf, int64_t n)
+/* one block normalized by its own largest magnitude, or with l2 by
+ * the square root of its sum of squares, summed in double, in place */
+static void normalize_block(float *buf, int64_t n, int l2)
 {
     double  top = 0.0;
     int64_t i;
 
-    for (i = 0; i < n; i++)
-        if (fabs((double)buf[i]) > top) top = fabs((double)buf[i]);
+    if (l2) {
+        for (i = 0; i < n; i++) top += (double)buf[i] * (double)buf[i];
+        top = sqrt(top);
+    } else {
+        for (i = 0; i < n; i++)
+            if (fabs((double)buf[i]) > top) top = fabs((double)buf[i]);
+    }
     if (top > 0.0)
         for (i = 0; i < n; i++)
             buf[i] = (float)((double)buf[i] / top);
 }
 
 /* the same for a block of a double input, in double */
-static void normalize_block_d(double *buf, int64_t n)
+static void normalize_block_d(double *buf, int64_t n, int l2)
 {
     double  top = 0.0;
     int64_t i;
 
-    for (i = 0; i < n; i++)
-        if (fabs(buf[i]) > top) top = fabs(buf[i]);
+    if (l2) {
+        for (i = 0; i < n; i++) top += buf[i] * buf[i];
+        top = sqrt(top);
+    } else {
+        for (i = 0; i < n; i++)
+            if (fabs(buf[i]) > top) top = fabs(buf[i]);
+    }
     if (top > 0.0)
         for (i = 0; i < n; i++)
             buf[i] = buf[i] / top;
@@ -62,7 +74,8 @@ int gb_tool_scale(int argc, char **argv)
     float    *buf  = NULL;
     double   *dbuf = NULL;      /* a double input's samples */
     double    factor;
-    int       axis, nd, ax, nthr, nblk, dbl;
+    const char *norm;
+    int       axis, nd, ax, nthr, nblk, dbl, l2;
     int64_t   block, nblocks, t, i, left;
     ssize_t   got;
     int       rc = 0;
@@ -94,6 +107,19 @@ int gb_tool_scale(int argc, char **argv)
     if (gbcli_has(&a, "dscale") && gbcli_has(&a, "rscale")) {
         fprintf(stderr, "scale: dscale= and rscale= name one parameter; "
                 "give one\n");
+        gbcli_free(&a);
+        return 1;
+    }
+    norm = gbcli_str(&a, "norm", "max");
+    if (strcmp(norm, "max") != 0 && strcmp(norm, "l2") != 0) {
+        fprintf(stderr, "scale: norm=%s is not max or l2\n", norm);
+        gbcli_free(&a);
+        return 1;
+    }
+    l2 = strcmp(norm, "l2") == 0;
+    if (axis == 0 && gbcli_has(&a, "norm")) {
+        fprintf(stderr, "scale: norm= says how to normalize, and with "
+                "axis=0 there is no block to normalize; give axis= too\n");
         gbcli_free(&a);
         return 1;
     }
@@ -191,7 +217,8 @@ int gb_tool_scale(int argc, char **argv)
     }
 
     /* a block is everything on axes 1..axis; each is normalized by
-     * its own largest magnitude, found before any of it is written. */
+     * its own largest magnitude (norm=l2: its own euclidean norm),
+     * found before any of it is written. */
     block = 1;
     for (ax = 1; ax <= axis; ax++) block *= gb_axis_get(in, ax).n;
     nblocks = gb_size(in) / block;
@@ -237,8 +264,8 @@ int gb_tool_scale(int argc, char **argv)
 #pragma omp parallel for schedule(static)
 #endif
         for (b = 0; b < nb; b++) {
-            if (dbl) normalize_block_d(dbuf + (size_t)b * (size_t)block, block);
-            else     normalize_block(buf + (size_t)b * (size_t)block, block);
+            if (dbl) normalize_block_d(dbuf + (size_t)b * (size_t)block, block, l2);
+            else     normalize_block(buf + (size_t)b * (size_t)block, block, l2);
         }
         if ((dbl ? gb_write_reals(out, dbuf, (size_t)nb * (size_t)block, &e)
                  : gb_write_floats(out, buf, (size_t)nb * (size_t)block,

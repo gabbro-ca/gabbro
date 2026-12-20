@@ -8,6 +8,7 @@ Multiply by a constant, or normalize blockwise.
 ```sh
 gbscale dscale=2 in.rsf out.rsf
 gbscale axis=2 < in.rsf > out.rsf
+gbscale axis=1 norm=l2 in.rsf out.rsf
 ```
 
 One or the other: a constant and a normalization together
@@ -17,6 +18,12 @@ double data; run dd first for anything else. The output keeps
 the input's type, and a double input is scaled or normalized in
 double. A constant streams block by block; a normalization holds
 a few blocks at a time, never the whole input.
+
+A normalization divides each block by its largest magnitude, or
+under norm=l2 by its euclidean norm, the square root of the sum
+of its squares, summed in double: each trace then has unit
+energy, as a normalized cross-correlation compares traces.
+norm= with axis=0 names no block and is refused.
 
 ## Inputs
 
@@ -31,6 +38,7 @@ a few blocks at a time, never the whole input.
 | `dscale=` | float | 1 | multiply every value by this |
 | `rscale=` | float | 1 | same as dscale, in the older spelling |
 | `axis=` | int | 0 | normalize instead of scaling: the input is cut into blocks, each spanning axes 1 through axis, and every block is divided by its own largest magnitude (axis=1 normalizes each trace, axis=2 each panel); 0 normalizes nothing |
+| `norm=` | enum | max | what a block is divided by under axis=: max its largest magnitude, l2 the square root of its sum of squares; refused with axis=0 |
 
 ## Examples
 
@@ -58,6 +66,30 @@ prints:
 
 ```
 0:             0            1            0
+```
+
+**Normalize each trace to unit energy: 3 and 4 become 0.6 and 0.8**
+
+```sh
+gbspike n1=3 nsp=2 k1=1,3 mag=3,4 | gbscale axis=1 norm=l2 | gbdisfil
+```
+
+prints:
+
+```
+0:           0.6            0          0.8
+```
+
+**norm= with no block to normalize is refused**
+
+```sh
+gbspike n1=3 | gbscale norm=l2
+```
+
+refuses with:
+
+```
+scale: norm= says how to normalize, and with axis=0 there is no block to normalize; give axis= too
 ```
 
 Every tool also takes the universal options (`gbscale --help` lists them); `gbscale --describe` emits this whole reference as json, `gb doc scale` prints it.

@@ -33,12 +33,13 @@ any of this and which decides what each of the five key components has
 to mean.
 '''
 from .cache import Cache
-from .graph import ALL_CPUS, Flow, FlowError, Resources, Task, ToolInfo
+from .graph import (ALL_CPUS, Flow, FlowError, Host, Resources, Task,
+                    ToolInfo)
 from .keys import ENGINE_VERSION
 from .proc import (DispatchExecutor, ProcError, ProcExecutor, describe,
                    find_tool, local_budget, node_cpus, resolve)
 
-__all__ = ['ALL_CPUS', 'Cache', 'Flow', 'FlowError', 'Resources', 'Task',
-           'ToolInfo', 'ENGINE_VERSION', 'ProcError',
+__all__ = ['ALL_CPUS', 'Cache', 'Flow', 'FlowError', 'Host', 'Resources',
+           'Task', 'ToolInfo', 'ENGINE_VERSION', 'ProcError',
            'ProcExecutor', 'DispatchExecutor', 'describe', 'find_tool',
            'local_budget', 'node_cpus', 'resolve']

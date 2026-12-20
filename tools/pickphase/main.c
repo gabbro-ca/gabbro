@@ -34,6 +34,10 @@
  * with one inside the two edges, which are no pick */
 #define NMIN 7
 
+/* a count for an allocation, one or more: malloc(0) may give NULL,
+ * which would read as out of memory for a table of no rows */
+#define ATLEAST1(n) ((n) > 0 ? (size_t)(n) : (size_t)1)
+
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, PROG ": %s\n", msg);
@@ -155,12 +159,12 @@ int gb_tool_pickphase(int argc, char **argv)
     double     *prow = NULL, *erow = NULL;
     size_t     *bysta = NULL, *byev = NULL, *first = NULL, *efirst = NULL;
     int        *npk = NULL, *nst = NULL, *mark = NULL, *code = NULL;
-    const char *tpath, *epath = NULL, *epoch = NULL, *ids = NULL, *tepoch, *tids;
+    const char *tpath, *epath = NULL, *epoch = NULL, *ids = NULL, *tepoch, *tids, *tail;
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX], id1[64], id2[64];
     gb_axis     ax1;
     double      before, after, unc, t0;
     int64_t     ntr = 1, tr, nrow, r;
-    int         n1, nb, na, nd, k, mode, nev = 0, nkeep = 0, dbl;
+    int         n1, nb, na, nd, k, mode, nev = 0, nkeep = 0, dbl, empty;
     long long   npick = 0, nedge = 0, nshort = 0, ndrop = 0;
     int         rc = 0;
 
@@ -191,6 +195,7 @@ int gb_tool_pickphase(int argc, char **argv)
     before = gbcli_float(&a, "before", 1.0);
     after  = gbcli_float(&a, "after", 0.5);
     unc    = gbcli_float(&a, "unc", 0.05);
+    empty  = strcmp(gbcli_str(&a, "none", "refuse"), "empty") == 0;
     if (tpath == NULL) {
         rc = fail_msg("trig= must be given, the trigger table of stalta trigout=");
         goto done;
@@ -208,6 +213,10 @@ int gb_tool_pickphase(int argc, char **argv)
         rc = gbcli_fail(PROG, &e);
         goto done;
     }
+    /* the end of the no-event line: under none=empty, what is written */
+    tail = !empty          ? ""
+         : epath != NULL   ? "; none=empty, so the picks and eventsout= are written with no rows"
+                           : "; none=empty, so the picks are written with no rows";
 
     /* ---- the record's shape, then the trigger table against it ---- */
     in = gb_open_read(gbcli_input(&a, 0), &e);
@@ -257,7 +266,7 @@ int gb_tool_pickphase(int argc, char **argv)
         rc = gb_refuse_type(PROG, tf, NULL, GB_REAL_TAKES);
         goto done;
     }
-    if (gb_axis_get(tf, 1).n != 4 || gb_size(tf) < 4) {
+    if (gb_axis_get(tf, 1).n != 4) {
         rc = fail_msg("trig= must be n1 = 4 (event, station, begin, end), as stalta trigout= "
                       "writes it");
         goto done;
@@ -294,7 +303,7 @@ int gb_tool_pickphase(int argc, char **argv)
                 ids ? "the record has mseed_ids and trig= no record_mseed_ids"
                     : "trig= has record_mseed_ids and the record no mseed_ids");
     nrow = gb_size(tf) / 4;
-    tab  = malloc(4 * (size_t)nrow * sizeof *tab);
+    tab  = malloc(4 * ATLEAST1(nrow) * sizeof *tab);
     if (tab == NULL) { rc = fail_msg("out of memory"); goto done; }
     if (gb_read_reals(tf, tab, 4 * (size_t)nrow, &e) < 4 * (ssize_t)nrow) {
         rc = gb_error_ok(&e) ? fail_msg("trig= ended early") : gbcli_fail(PROG, &e);
@@ -326,9 +335,9 @@ int gb_tool_pickphase(int argc, char **argv)
 
     /* the rows by station (a counting sort), so each trace is read once */
     first = calloc((size_t)ntr + 1, sizeof *first);
-    bysta = malloc((size_t)nrow * sizeof *bysta);
-    pick  = malloc((size_t)nrow * sizeof *pick);
-    code  = malloc((size_t)nrow * sizeof *code);
+    bysta = malloc(ATLEAST1(nrow) * sizeof *bysta);
+    pick  = malloc(ATLEAST1(nrow) * sizeof *pick);
+    code  = malloc(ATLEAST1(nrow) * sizeof *code);
     x     = malloc((size_t)n1 * sizeof *x);
     v     = malloc((size_t)(nb + na + 1) * sizeof *v);
     if (first == NULL || bysta == NULL || pick == NULL || code == NULL || x == NULL || v == NULL) {
@@ -395,12 +404,12 @@ int gb_tool_pickphase(int argc, char **argv)
     }
 
     /* ---- the events: their start, their picks and stations (sect. 4 item 4) ---- */
-    start  = malloc((size_t)nev * sizeof *start);
-    npk    = calloc((size_t)nev, sizeof *npk);
-    nst    = calloc((size_t)nev, sizeof *nst);
+    start  = malloc(ATLEAST1(nev) * sizeof *start);
+    npk    = calloc(ATLEAST1(nev), sizeof *npk);
+    nst    = calloc(ATLEAST1(nev), sizeof *nst);
     mark   = calloc((size_t)ntr, sizeof *mark);
     efirst = calloc((size_t)nev + 1, sizeof *efirst);
-    byev   = malloc((size_t)nrow * sizeof *byev);
+    byev   = malloc(ATLEAST1(nrow) * sizeof *byev);
     if (start == NULL || npk == NULL || nst == NULL || mark == NULL || efirst == NULL ||
         byev == NULL) {
         rc = fail_msg("out of memory");
@@ -445,17 +454,21 @@ int gb_tool_pickphase(int argc, char **argv)
             ndrop++;
         }
     }
+    /* none=empty writes the tables with no rows, and says why, so a
+     * flow over many records goes on past a quiet one (sect. 7, D4) */
     if (nkeep == 0) {
         fprintf(stderr, PROG ": no event has four picks at three stations or more, what "
                 "hypoloc locates from: %lld triggers, %lld picks at the edge of their window, "
-                "%lld windows too short or flat\n", (long long)nrow, nedge, nshort);
-        rc = 1;
-        goto done;
+                "%lld windows too short or flat%s\n", (long long)nrow, nedge, nshort, tail);
+        if (!empty) {
+            rc = 1;
+            goto done;
+        }
     }
 
     /* ---- the writes ---- */
-    prow = malloc(5 * (size_t)npick * sizeof *prow);
-    erow = malloc(3 * (size_t)nkeep * sizeof *erow);
+    prow = malloc(5 * ATLEAST1(npick) * sizeof *prow);
+    erow = malloc(3 * ATLEAST1(nkeep) * sizeof *erow);
     if (prow == NULL || erow == NULL) { rc = fail_msg("out of memory"); goto done; }
     {
         size_t p = 0, w = 0, q;
@@ -496,11 +509,12 @@ int gb_tool_pickphase(int argc, char **argv)
             goto done;
         }
     }
-    fprintf(stderr, PROG ": %lld picks of %d event%s written, from %lld triggers: %lld at the "
-            "edge of their window, %lld in a window too short or flat; %lld event%s with fewer "
-            "than four picks at three stations left out, %.1f s\n", npick, nkeep,
-            nkeep == 1 ? "" : "s", (long long)nrow, nedge, nshort, ndrop, ndrop == 1 ? "" : "s",
-            now_s() - t0);
+    if (nkeep > 0)
+        fprintf(stderr, PROG ": %lld picks of %d event%s written, from %lld triggers: %lld at the "
+                "edge of their window, %lld in a window too short or flat; %lld event%s with "
+                "fewer than four picks at three stations left out, %.1f s\n", npick, nkeep,
+                nkeep == 1 ? "" : "s", (long long)nrow, nedge, nshort, ndrop,
+                ndrop == 1 ? "" : "s", now_s() - t0);
 
 done:
     free(tab);
