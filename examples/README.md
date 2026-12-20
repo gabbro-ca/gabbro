@@ -19,6 +19,7 @@ under `gb repro`.
 | [spectra](spectra/README.md) | three tones in white noise: their frequencies, amplitudes, the noise floor, and Parseval, from `fft1` and `psd` | math, noise, fft1, psd | pipelines, a python action drawing a png |
 | [slant_stack](slant_stack/README.md) | linear events focused in the tau-p domain, and the dot-product test of the adjoint | math, slant, noise | pipelines, a python action drawing a png |
 | [fk_3d](fk_3d/README.md) | a 3-D plane wave on the line `k = -p f` in frequency and two wavenumbers, and back | math, fft1, fft3 | one pipeline of three transforms, intermediates never on disk |
+| [fk_filter](fk_filter/README.md) | the slow event of a gather kept and the fast one removed by a mask on the f-k plane, and a mask of ones changing nothing | math, fft1, fft3, dd, add | two inputs to one pipeline (`add mode=mul` of a spectrum and a mask), intermediates never on disk |
 | [gain_agc](gain_agc/README.md) | programmed gain undoing a known decay exactly, and agc flattening it without being told | math, gain, agc | pipelines, a python action drawing a png |
 | [deconvolution](deconvolution/README.md) | spiking deconvolution giving back the reflectivity under a ringing minimum-phase wavelet | spike, noise, math, convolve, deco | pipelines |
 | [smooth_vs_filter](smooth_vs_filter/README.md) | the frequency responses of triangle smoothing, a Butterworth, and a trapezoid, each equal to theory | math, smooth, bandpass, filter | pipelines, a python action drawing a png |

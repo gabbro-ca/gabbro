@@ -55,8 +55,14 @@ static const char desc_add[] =
     "combined in order. Every input must share one shape, one grid\n"
     "(the same origin and interval on every axis, since inputs of one\n"
     "shape on different grids sample different points), and a float\n"
-    "format; a difference is refused by name, and dd converts the\n"
-    "format. The standard\n"
+    "or complex format; a difference is refused by name, and dd\n"
+    "converts the format. When any input is complex the arithmetic is\n"
+    "complex, in double, and the output is complex: a real input joins\n"
+    "as a real part with no imaginary one, and add= shifts the real\n"
+    "part. So mode=mul applies a real mask or a complex filter to a\n"
+    "spectrum of fft1 or fft3, and mode=div divides by one; an f-k\n"
+    "filter is fft1, fft3, add mode=mul with a mask, and the two\n"
+    "inverse transforms (issue #535). The standard\n"
     "input joins only where a '-' names it: without one, a pipe or a\n"
     "file on the standard input is not read, and one line on stderr\n"
     "says so. Positionals are all inputs, and a file -i (input=)\n"
@@ -67,13 +73,17 @@ static const char *const usage_add[] = {
     "... | " GB_CLI_PREFIX "add mode=mul scale=1,-1 - b.rsf > out.rsf",
 };
 static const gb_input inputs_add[] = {
-    { "a.rsf b.rsf ...", "one or more", "float, all one shape",
+    { "a.rsf b.rsf ...", "one or more", "float or complex, all one shape",
       "the files to combine, in order; stdin joins only where a - names it" },
 };
 static const gb_example examples_add[] = {
     { "Subtract one file from another",
       "" GB_CLI_PREFIX "spike n1=4 mag=1 > a.rsf\n" GB_CLI_PREFIX "spike n1=4 mag=2 > b.rsf\n" GB_CLI_PREFIX "add scale=1,-1 a.rsf b.rsf |\n" GB_CLI_PREFIX "disfil",
       "0:            -1           -1           -1           -1", 0,
+      NULL, NULL },
+    { "A spectrum times a real mask of 3: a complex file times a real one is complex",
+      "" GB_CLI_PREFIX "spike n1=4 mag=2 k1=2 | " GB_CLI_PREFIX "fft1 > sp.rsf\n" GB_CLI_PREFIX "spike n1=3 d1=62.5 mag=3 k1=0 > m.rsf\n" GB_CLI_PREFIX "add mode=mul sp.rsf m.rsf |\n" GB_CLI_PREFIX "disfil",
+      "0:                 (6,0)               (0,-6)               (-6,0)", 0,
       NULL, NULL },
     { "Shapes that differ are refused",
       "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "spike n1=5 > b.rsf; " GB_CLI_PREFIX "add a.rsf b.rsf",

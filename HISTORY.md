@@ -131,6 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f0702c93` (2026-12-20) Merge main into add-complex: main at 832239c5 (#546, #547, #548, #549, #556, #557, #558, #559, #560, #561, #562, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
+- `561337be` (2026-12-18) Merge main into add-complex: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first
+- `77323e31` (2026-12-18) add: no multiply and add fuses (FP_CONTRACT OFF under clang), so arm64 and x86-64 builds give the same bits
+- `a185da5a` (2026-12-18) add: complex data, so an f-k filter is built from gabbro tools (closes #535)
 - `9dfd76e8` (2026-12-20) Merge volgrid-line: volgrid: cells on one line grid along it, and ny=1 gives the section (closes #536) (#561)
 - `1daf2960` (2026-12-19) Merge main into volgrid-line: main at 385ca84d (#546, #547, #548, #549, #556, #557, #558, #559, #560, #562, #564, #565, #566, #567, #568, #569, #571, #575, #576, #578); HISTORY keeps both sides, the branch's entries first
 - `be0c858a` (2026-12-18) Merge main into volgrid-line: main at 9916350c (#516, #538); HISTORY keeps both sides, the branch's entries first

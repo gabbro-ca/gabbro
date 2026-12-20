@@ -1845,6 +1845,82 @@ def test_add(build, work):
               f'max diff {np.max(np.abs(got - ref))}')
 
 
+
+## ---- add on complex data (issue #535) ---------------------------------
+## a complex input makes the arithmetic complex, a real one joining as
+## its real part; the f-k filter built from fft1, fft3, add mode=mul and
+## the inverses returns the gather under a mask of ones, and keeps only
+## the slow event under a mask of the slow side of a boundary.
+
+def test_add_complex(build, work):
+    rng  = np.random.default_rng(20261218)
+    axes = [rsf.Axis(6, 0.5, -1.0, 'Frequency', 'Hz'), rsf.Axis(4, 2.0, 10.0, None, None)]
+    z    = (rng.standard_normal((4, 6)) + 1j * rng.standard_normal((4, 6))).astype('=c8')
+    w    = (rng.standard_normal((4, 6)) + 1j * rng.standard_normal((4, 6))).astype('=c8')
+    r    = rng.standard_normal((4, 6)).astype('=f4')
+    fz, fw, fr = (sl_write_as(work / f'adc_{n}.rsf', a, axes, fmt) for n, a, fmt in
+                  (('z', z, 'native_complex'), ('w', w, 'native_complex'), ('r', r, 'native_float')))
+    zd, wd, rd = z.astype('=c16'), w.astype('=c16'), r.astype('=f8')
+    out = work / 'adc_out.rsf'
+    for args, files, ref in [
+        ([],                        [fz, fw], zd + wd),
+        (['mode=mul'],              [fz, fw], zd * wd),
+        (['mode=div'],              [fz, fw], zd / wd),
+        (['mode=mul'],              [fz, fr], zd * rd),
+        (['mode=mul'],              [fr, fz], rd * zd),
+        (['mode=div'],              [fr, fz], rd / zd),
+        (['scale=2,-1'],            [fz, fr], 2 * zd - rd),
+        (['scale=2,3', 'add=1,-1'], [fz, fw], 2 * (zd + 1) + 3 * (wd - 1)),
+        (['mode=mul', 'scale=0.5'], [fz, fw, fr], 0.5 * zd * 0.5 * wd * 0.5 * rd),
+    ]:
+        out.unlink(missing_ok=True)
+        p   = run(build, 'add', *args, *files, '-o', out)
+        got = read_output(out) if p.returncode == 0 else None
+        tag = ' '.join(args + [Path(f).stem[4:] for f in files])
+        check(f'add {tag}: complex arithmetic in double, written as complex, matches numpy',
+              got is not None and out_format(out) == 'native_complex'
+              and np.allclose(got, ref.astype('=c8'), rtol=1e-6, atol=1e-6), p.stderr)
+
+    ## the f-k filter: two linear events of 25 Hz Ricker on 96 traces 5 m apart, one at 800 m/s and one at
+    ## 3200 m/s, neither aliased; the mask keeps |k| above f / 1600 (slower than 1600 m/s), tapered over 0.002 1/m
+    nt, dt, nx, dx = 256, 0.002, 96, 5.0
+
+    def ricker(t0, v):
+        arg = f'(pi*25*(x1-{t0}-x2/{v}))^2'
+        return f'(1-2*{arg})*exp(-{arg})'
+    grid = ['n1=%d' % nt, 'd1=%g' % dt, 'n2=%d' % nx, 'd2=%g' % dx, 'o2=0']
+    for name, expr in (('both', f'{ricker(0.1, 800)}+{ricker(0.1, 3200)}'), ('slow', ricker(0.1, 800))):
+        p = run(build, 'math', *grid, f'result={expr}', out=work / f'fkf_{name}.rsf')
+        check(f'add f-k: the {name} gather is made', p.returncode == 0, p.stderr)
+    fk = work / 'fkf_fk.rsf'
+    p1 = run(build, 'fft1', work / 'fkf_both.rsf', out=work / 'fkf_f.rsf')
+    p2 = run(build, 'fft3', 'axis=2', work / 'fkf_f.rsf', out=fk)
+    re = work / 'fkf_re.rsf'
+    p3 = run(build, 'dd', 'type=float', fk, out=re)
+    for name, expr in (('ones', '1+0*input'), ('slow', '0.5*(1+tanh((abs(x2)-x1/1600)/0.002))')):
+        p4 = run(build, 'math', f'result={expr}', re, out=work / f'fkf_m{name}.rsf')
+        p5 = run(build, 'add', 'mode=mul', fk, work / f'fkf_m{name}.rsf', '-o', work / f'fkf_k{name}.rsf')
+        p6 = run(build, 'fft3', 'axis=2', 'inv=y', work / f'fkf_k{name}.rsf', out=work / f'fkf_x{name}.rsf')
+        p7 = run(build, 'fft1', 'inv=y', work / f'fkf_x{name}.rsf', out=work / f'fkf_t{name}.rsf')
+        ok = all(q.returncode == 0 for q in (p1, p2, p3, p4, p5, p6, p7))
+        check(f'add f-k: the chain under the {name} mask runs', ok,
+              ' '.join(q.stderr for q in (p1, p2, p3, p4, p5, p6, p7)))
+        if not ok:
+            continue
+        got  = read_output(work / f'fkf_t{name}.rsf').astype('=f8')
+        both = read_output(work / 'fkf_both.rsf').astype('=f8')
+        slow = read_output(work / 'fkf_slow.rsf').astype('=f8')
+        if name == 'ones':
+            check('add f-k: a mask of ones returns the gather', np.allclose(got, both, atol=1e-5 * np.abs(both).max()),
+                  f'{np.abs(got - both).max()}')
+        else:
+            mid = slice(16, 80)                                          # traces away from the ends, where the wrap of the fft is small
+            err = np.linalg.norm(got[mid] - slow[mid]) / np.linalg.norm(slow[mid])
+            fast = np.linalg.norm(both[mid] - slow[mid])
+            left = np.linalg.norm(got[mid] - slow[mid])
+            check('add f-k: the mask of the slow side keeps the 800 m/s event within 10 percent, and removes 90 percent of '
+                  'the 3200 m/s one', err < 0.10 and left < 0.10 * fast, f'{err} {left / fast}')
+
 ## ---- the file -i names, beside positionals -------------------------
 ## cat, add and interleave read every positional as an input, and the
 ## file -i or input= names is the first of them: a positional beside
@@ -3134,7 +3210,6 @@ def test_dd_complex(build, work):
         ('math',       lambda x: ['result=abs(input)', x],          both, CPLX_USE, '', iv),
         ('math',       lambda x: ['result=input*y', f'y={x}', fl],
          'y is not float or double data',                                 CPLX_USE, '', iv),
-        ('add',        lambda x: [fl, x], 'input 2 is not float data',    CPLX_USE, '', iv),
         ('stack',      lambda x: [x],                               both, '',       '', iv),
         ('clip',       lambda x: ['clip=1', x],                     both, '',       '', iv),
         ('agc',        lambda x: [x],                               both, '',       '', iv),
@@ -3168,6 +3243,13 @@ def test_dd_complex(build, work):
         check(f'{tag}: a {rsf.RsfFile(other).data_format} file still gets "run dd first"',
               p.returncode == 1 and p.stderr == f'{tool}: {takes}; run dd first{more_o}\n'
               and not out.exists(), p.stderr[-400:])
+
+    ## add takes complex data (issue #535): only a type neither float nor complex is refused
+    out.unlink(missing_ok=True)
+    p = run(build, 'add', fl, iv, '-o', out)
+    check('add (float or complex): an int file is refused with "run dd first"',
+          p.returncode == 1 and p.stderr == 'add: input 2 is not float or complex data; run dd first\n'
+          and not out.exists(), p.stderr[-400:])
 
     ## dd: complex to a real type keeps the real part, as before, and
     ## now says so in one line; no other conversion prints anything
@@ -22588,6 +22670,7 @@ def main():
         test_add(build, work)
         test_cat_named_input(build, work)
         test_add_named_input(build, work)
+        test_add_complex(build, work)
         test_interleave_named_input(build, work)
         test_named_input_output(build, work)
         test_same_file_python(build, work)
