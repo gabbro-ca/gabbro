@@ -1,0 +1,215 @@
+# The wave suite: modelling, imaging and inversion on finite differences
+
+Updated 2026-12-20 09:27 MST
+
+Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
+counterpart of `passive-suite.md`: the map of where each wave and
+imaging capability goes, in which sibling, by which route, and in
+what state.
+
+**Who wrote it, and what that limits.** A writer session under
+ADR 0069, the one that built items 1 to 3 in `gabbro-wave`. It did not
+open `~/CWP_CTEAM`, so everything here about that tree is taken from
+`docs/design/cwp-cteam-audit.md` as pinned at `6811150` and from the
+ADRs, and is cited to them. Step 0 has three parts, and this document
+is one. `docs/phase-11-handoff.md` is the second. The third, the
+re-pin of the audit at `3678185` and the scan of what moved since
+`6811150`, is a reader's work and **is not done**: the rows of
+sect. 2.3 wait for it.
+
+## TL;DR
+
+- Phase 11 runs beside phase 10 (ADR 0070). Nothing in it gates 1.0,
+  and 1.0's promise is unchanged (ADR 0015).
+- Three siblings: `gabbro-wave` models, `gabbro-image` images on
+  `gabbro-wave`'s engines, `gabbro-inversion` inverts on them
+  (ADR 0016, ADR 0079).
+- **No wave or imaging code crosses from the tree.** The 62 files
+  that declare a Madagascar derivation are every FD and migration
+  kernel in it (the audit's first-pass scan). The capability is
+  rebuilt from the literature, and from a reader's specification
+  where the literature does not say (ADR 0069).
+- Items 1 to 3 of ADR 0070 are built from the literature alone, each
+  on its gates: `acoustic2d` and `elastic2d`, each with a cpu and a
+  cuda backend. They are on branches of `gabbro-wave` awaiting the
+  maintainer's review as of this writing; sect. 3 says which.
+- Before item 4: the audit's re-pin, by a reader session.
+
+## 1. The rulings that bind
+
+- **ADR 0015**: 1.0 is a passive and continuous processing
+  framework; modelling and imaging are 1.x siblings.
+- **ADR 0070**: phase 11 opened on 2026-10-30 beside phase 10, with
+  the order of work sect. 3 follows, and the exit of sect. 5.
+- **ADR 0069** (accepted 2026-12-03): two roles that no session,
+  person or context ever holds together. A reader opens the tree and
+  writes a functional specification with no code in it; a reviewer
+  checks it; a writer implements from the specification and the
+  literature and never sees the tree. A writer session that has seen
+  the tree is closed and its work discarded. Madagascar's own source
+  stays unread by everyone, readers included (`CLEANROOM.md` sect. 1).
+- **ADR 0079** (2026-12-19): full-waveform inversion is built in
+  `gabbro-inversion` on `gabbro-wave`'s own engines. An outside
+  engine may be run at arm's length to cross-check, never depended
+  on (ADR 0075).
+- **ADR 0031**: a small Kirchhoff migration for QC belongs with the
+  imaging work.
+- **The maintainer's ruling of 2026-12-19**: step 0 was waived for
+  items 1 to 3, which were written from the literature, and is due
+  before item 4. Both specifications in `gabbro-wave` record the
+  waiver.
+- Another author's original work in the tree crosses only with that
+  author's consent on record (ADR 0035, and ADR 0069 as accepted),
+  and after the first public release (ADR 0067, addendum of
+  2026-12-03).
+
+## 2. Inventory
+
+What the tree is recorded to hold, by capability. Each entry names
+where the audit records it; nothing here was read from the tree.
+
+### 2.1 Barred as code, wanted as capability
+
+| capability | where the audit records it | the route |
+|---|---|---|
+| Elastic FD modelling, the `ewefd*` family | among the 62 declared derivatives (`cwp_gpu` 30, `coren` 17, `adesh` 11, `claude` 4; "The first-pass scan") | the literature first (Virieux, Levander and the papers `gabbro-wave`'s specifications cite); a reader's specification for what the group's programs do that the literature does not say |
+| Elastic time-reverse imaging, the `efdtri*` family and ETRI | "Clean-room hazard, do not read"; barred at any price as code | the literature the audit pins: Pels, Shragge and Girard (2026), and the 2024 paper the audit names beside it ("Pels (2026) is time-reverse imaging, not dispersion") |
+| One-way wave-equation migration, the `wem*` and `pwem*` families | among the 62 declared derivatives | the literature; a reader's specification if the group's programs are wanted as the model of behaviour |
+| Viscoelastic and elastic FD with the double absorbing boundary, standard and fully staggered grids, orders 2 and 4 | `cameron/`, flagged and held, bodies unread | Powell (2017), M.Phil. thesis, University of Western Australia, which the audit identifies and holds. The audit corrects its own earlier gloss: `ndab` is the boundary's width in grid points, not a damping coefficient |
+| Plane-wave source and receiver encoding, and injection onto the grid | `cullenyoung/`; verdict of 2026-09-14, reimplement from CWP-990 | Young (2022), CWP-990. The audit already states what phase 11 builds: an encode tool and an inject tool, each with its gate ("What phase 11 builds") |
+| The extended imaging condition, correlation of P and S wavefields over lags | `MexCorr`, `MexCorr3D`, placed in phase 11 by the audit's correction of the passive inventory | the literature; the audit records them as UWA 2014 |
+
+### 2.2 Already in the family, at arm's length
+
+| capability | where | use in phase 11 |
+|---|---|---|
+| The SPECFEM2D bridge | `docs/specs/specfem2d-bridge-v1.md`; the audit's `m8r_specfem2d/` | an outside engine to cross-check `gabbro-wave` on the same models (ADR 0075), never a dependency |
+| The SPECFEM3D bridge | `docs/specs/specfem3d-bridge-v1.md`; the audit's `sem3d_bridge` | the same, for item 4 and for topography (item 5) |
+
+### 2.3 Not yet scanned: waits for the re-pin
+
+ADR 0070 names what moved between `6811150` and `3678185`, by name
+alone: `hsethi/` (162 files), `yikang/`, `yidan/`, the `jshragge/`
+modesep and vsgstack additions, and the restored
+`cwp_gpu/kernelwfld3dgpu.cu`. **No row of this document describes
+them**, because no reader has scanned them. The audit's own rule
+applies: re-pin whenever an upstream author adds work. The reader
+session that re-pins adds their rows to the audit, headers and
+filenames only, and this section is then rewritten from the audit.
+
+Two directories the audit has already closed and phase 11 does not
+want: `jihyun/` (flagged and held, nothing wanted) and `tugrul/`
+(empty).
+
+## 3. Where each capability goes
+
+The order is ADR 0070's. "Built" means on its gates, with the
+specification beside it; the state is as of the date above.
+
+### `gabbro-wave`: modelling
+
+| ADR 0070 item | tool | state | gates |
+|---|---|---|---|
+| 1. 2-D acoustic FD on the cpu | `acoustic2d` | built; branch `acoustic-2d-cpu`, awaiting review | W1 to W8: the 2-D Green's function of a line source (0.05 percent), measured convergence order, the layer's reflection against a model too large to return anything ($10^{-5}$), reciprocity in a heterogeneous model ($2\times10^{-6}$), the stability limit, the dispersion line, linearity, the refusals |
+| 2. Its CUDA backend | `acoustic2d`, `device=` | built; branch `acoustic-2d-cuda`, awaiting review | W9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
+| 3. 2-D elastic velocity-stress with a free surface | `elastic2d` | built; branch `elastic-2d`, awaiting review | E1 to E7: Lamb's problem against its closed form (1.3 percent at 36 points per shortest S wavelength), a layer over a half-space against a reflectivity reference, the two references against each other, reciprocity, the stability limit, linearity, the refusals |
+| (3, continued) an explosive source | `elastic2d`, `source=explosion` | built; branch `elastic-2d-explosion`, awaiting review | E8: a whole space against the closed form, and Garvin's (1956) buried line source (1.3 percent) |
+| (3, continued) its CUDA backend | `elastic2d`, `device=` | built; branch `elastic-2d-cuda`, awaiting review | E9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
+| 4. 3-D acoustic and elastic; domain decomposition only where the Overthrust runs demand it | not named yet | not started; step 0's re-pin comes first | to be stated in its specification: an analytic solution in a homogeneous medium, a measured order, the layer, reciprocity, and the card against the cpu, as in 2-D. ADR 0039 settled the partition pattern |
+| 5. Topography through the mimetic fully-staggered-grid line | not named yet | not started; last, and the most dependent on the literature | to be stated in its specification |
+
+Not placed by ADR 0070, and the maintainer's to place: the
+viscoelastic line with the double absorbing boundary (Powell, 2017),
+which the audit calls "the phase 11 viscoelastic line".
+
+### `gabbro-image`: imaging
+
+| ADR 0070's order | state | gates |
+|---|---|---|
+| RTM 2-D on the acoustic engine | not started; needs wavefield snapshots or checkpoints from `gabbro-wave` (sect. 4) | the dot-product test first, a point diffractor second; the Marmousi check run by hand once, the day it first produces an image (ADR 0015) |
+| RTM 3-D | not started; after item 4 | the criterion of `docs/design/overthrust-model-pin.md` |
+| The small Kirchhoff for QC | not started | ADR 0031 |
+| ETRI | not started; after RTM, since it shares the elastic engine and the imaging condition | to be stated in its specification, from the literature of sect. 2.1 |
+
+Not placed by ADR 0070's order, and wanted by `PLAN.md` sect. 5.4:
+one-way migration; and from the audit, the plane-wave encode and
+inject tools and the extended imaging condition. Each is the
+maintainer's to place in that order.
+
+### `gabbro-inversion`: inversion
+
+LSRTM and the FWI gradient once the adjoints exist (ADR 0070), beside
+the TDBayes track already there; FWI itself by ADR 0079, on
+`gabbro-wave`'s engines.
+
+## 4. What the engines give the later items, and what they do not yet
+
+For the sessions that build the adjoints (RTM, LSRTM, FWI). Each
+statement is from `gabbro-wave`'s specifications, which say more.
+
+- **Both time loops are separate linear operators on plain arrays**
+  (the half steps, the layer's correction to each, injection,
+  sampling), and injection and sampling are one table of nodes and
+  weights used in two directions. `acoustic2d-v1.md` sect. 9 says how
+  the adjoint follows.
+- **The acoustic scheme is reciprocal to rounding**, the layer
+  included, so the adjoint field of a pressure residual is a forward
+  run with the receivers as sources, each fired with its own
+  time-reversed residual. A wavelet of one trace per source is there
+  for that.
+- **The elastic scheme is reciprocal to rounding away from a free
+  surface and to 1.5 percent with a point on it.** On the surface
+  rows the transposed stencils are not the forward ones; an exact
+  discrete adjoint transposes those rows as written. A horizontal
+  force on the surface row takes twice the weight.
+- **A Rayleigh wave wants a fine grid whatever `order=` is**: the
+  free surface is second order on its own rows, about 1.2 percent of
+  error per S wavelength of offset at 18 points per shortest S
+  wavelength and a quarter of that at 36.
+- **The two backends do the same arithmetic**: with `flush=n` the cpu
+  and the card write the same bytes, for both tools.
+- **Not there yet, and the adjoints need them**: wavefield snapshots
+  or checkpoints; pressure or stress receivers for `elastic2d`;
+  velocity receivers and a free surface for `acoustic2d`; a
+  double-precision build for a gradient check by finite differences
+  (the field type is one line, `wave_real`).
+
+## 5. Verification
+
+The exit of phase 11 is ADR 0070's, unchanged: RTM on the SEG/EAGE
+Overthrust model meets the criterion of
+`docs/design/overthrust-model-pin.md`; the GPU kernel reaches 60
+percent of a measured roofline on an A100 or H100; cpu and GPU agree
+to `rtol=1e-4`. The roofline number needs Wendian; an RTX 4000 is
+enough for 2-D development.
+
+The pattern every item so far has followed, and the later ones
+should: the specification first, with its gates and tolerances stated
+before the code; each gate a test whose reference is computed in
+numpy inside the test, from a closed form or an independently
+computed answer; a gate between two references wherever a reference
+is itself long enough to be wrong; measured values recorded beside
+the tolerance the day a gate first passes; and a restated gate marked
+as restated, with what was measured. No survey data in any test or
+example.
+
+## 6. What this needs, and from whom
+
+**A reader session (ADR 0069), before item 4:**
+
+1. Re-pin `docs/design/cwp-cteam-audit.md` at `3678185` and scan
+   what moved since `6811150`, headers and filenames only, into rows
+   of the audit. Then rewrite sect. 2.3 here from those rows.
+2. For each family of sect. 2.1 whose behaviour the literature does
+   not settle, a functional specification under `docs/specs/`,
+   reviewed before a writer sees it. Which families need one is a
+   judgment the reader makes after the scan; items 1 to 3 needed
+   none.
+
+**The maintainer:**
+
+1. Where the viscoelastic line, one-way migration, the plane-wave
+   tools and the extended imaging condition go in ADR 0070's order.
+2. The journal DOI of Pels, Shragge and Girard (2026) when it
+   appears, which the audit asks for.
+3. The reviews of the `gabbro-wave` branches of sect. 3.
