@@ -232,9 +232,14 @@ static int read_table(const char *path, const char *name, int n, const char *col
     *f = gb_open_read(path, e);
     if (*f == NULL) return gbcli_fail(PROG, e);
     if (gb_real_kind(*f) == GB_REAL_NONE) return gb_refuse_type(PROG, *f, NULL, GB_REAL_TAKES);
-    if (gb_axis_get(*f, 1).n != n || gb_size(*f) < n) {
+    if (gb_axis_get(*f, 1).n != n) {
         fprintf(stderr, PROG ": %s= must be n1 = %d (%s), as pickphase writes it\n", name, n,
                 layout);
+        return 1;
+    }
+    if (gb_size(*f) < n) {
+        fprintf(stderr, PROG ": %s= holds no rows, so there is no pick to label (pickphase "
+                "none=empty writes it so for a record with no event)\n", name);
         return 1;
     }
     if (!gb_get_string(*f, "pickphase_columns", &pc)) pc = NULL;

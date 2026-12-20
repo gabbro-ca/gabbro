@@ -223,13 +223,13 @@ int gb_tool_stalta(int argc, char **argv)
     int64_t    *offs = NULL;
     int        *mev = NULL;
     char       *seen = NULL;
-    const char *tpath = NULL, *rpath = NULL, *epoch = NULL, *ids = NULL;
+    const char *tpath = NULL, *rpath = NULL, *epoch = NULL, *ids = NULL, *tail;
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
     gb_axis     ax1;
     double      sta, lta, on, off, win, wq, t0, sigmas = 0.0, chance = 0.0;
     int64_t     ntr = 1, tr, k64, nwin, pend = -1;
     int         n1, ns, nl, coin, coin0, nd, k, mode, nev = 0, most = 0, pcnt = 0;
-    int         has_sig;
+    int         has_sig, empty, said = 0;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -261,6 +261,7 @@ int gb_tool_stalta(int argc, char **argv)
     win  = gbcli_float(&a, "win", 2.0);
     coin = gbcli_int  (&a, "coin", 4);
     coin0   = coin;
+    empty   = strcmp(gbcli_str(&a, "none", "refuse"), "empty") == 0;
     has_sig = gbcli_has(&a, "sigmas");
     if (has_sig) sigmas = gbcli_float(&a, "sigmas", 0.0);
     if (!isfinite(sta) || !isfinite(lta) || !isfinite(on) || !isfinite(off) || !isfinite(win)) {
@@ -295,6 +296,10 @@ int gb_tool_stalta(int argc, char **argv)
         rc = gbcli_fail(PROG, &e);
         goto done;
     }
+    /* the end of a no-event line: under none=empty, what is written */
+    tail = !empty          ? ""
+         : tpath != NULL   ? "; none=empty, so the events and trigout= are written with no rows"
+                           : "; none=empty, so the events are written with no rows";
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
@@ -430,11 +435,14 @@ int gb_tool_stalta(int argc, char **argv)
         if ((int64_t)coin > ntr) {
             fprintf(stderr, PROG ": sigmas=%s raises coin= to %d, more than the %lld traces of "
                     "the record: %zu trigger starts give %s within win=%s by chance, so no event "
-                    "could stand above it (docs/specs/phase-picking-v1.md sect. 3 item 3)\n",
+                    "could stand above it (docs/specs/phase-picking-v1.md sect. 3 item 3)%s\n",
                     num(b1, sigmas), (int)fmin(v, (double)INT_MAX), (long long)ntr, nlist,
-                    num(b2, round(chance * 100.0) / 100.0), num(b3, win));
-            rc = 1;
-            goto done;
+                    num(b2, round(chance * 100.0) / 100.0), num(b3, win), tail);
+            if (!empty) {
+                rc = 1;
+                goto done;
+            }
+            said = 1;
         }
     }
 
@@ -520,21 +528,25 @@ int gb_tool_stalta(int argc, char **argv)
         pcnt = cnt;
         while (i < nlist && list[i].ion <= last) i++;
     }
-    if (nlist == 0) {
-        fprintf(stderr, PROG ": no event: the ratio reached on=%s on no trace\n", num(b1, on));
-        rc = 1;
-        goto done;
-    }
-    if (nev == 0) {
-        if (has_sig && coin > coin0)
+    /* none=empty writes the tables with no rows, and says why, so a
+     * flow over many records goes on past a quiet one (sect. 7, D4) */
+    if (!said && (nlist == 0 || nev == 0)) {
+        if (nlist == 0)
+            fprintf(stderr, PROG ": no event: the ratio reached on=%s on no trace%s\n",
+                    num(b1, on), tail);
+        else if (has_sig && coin > coin0)
             fprintf(stderr, PROG ": no event: at most %d station%s began a trigger within win=%s, "
-                    "fewer than coin=%d (raised from coin=%d by sigmas=%s)\n", most,
-                    most == 1 ? "" : "s", num(b1, win), coin, coin0, num(b2, sigmas));
+                    "fewer than coin=%d (raised from coin=%d by sigmas=%s)%s\n", most,
+                    most == 1 ? "" : "s", num(b1, win), coin, coin0, num(b2, sigmas), tail);
         else
             fprintf(stderr, PROG ": no event: at most %d station%s began a trigger within win=%s, "
-                    "fewer than coin=%d\n", most, most == 1 ? "" : "s", num(b1, win), coin);
-        rc = 1;
-        goto done;
+                    "fewer than coin=%d%s\n", most, most == 1 ? "" : "s", num(b1, win), coin,
+                    tail);
+        if (!empty) {
+            rc = 1;
+            goto done;
+        }
+        said = 1;
     }
 
     out = open_table(&a, NULL, 0, 3, nev, "start,end,stations", epoch, ids, has_sig ? coin : 0,
@@ -545,7 +557,7 @@ int gb_tool_stalta(int argc, char **argv)
         goto done;
     }
     if (tpath != NULL) {
-        trt = malloc(4 * nmem * sizeof *trt);
+        trt = malloc(4 * (nmem ? nmem : 1) * sizeof *trt);
         if (trt == NULL) { rc = fail_msg("out of memory"); goto done; }
         for (k64 = 0; k64 < (int64_t)nmem; k64++) {
             const trig_t *t = &list[mem[k64]];
@@ -563,11 +575,12 @@ int gb_tool_stalta(int argc, char **argv)
             goto done;
         }
     }
-    fprintf(stderr, PROG ": %lld trace%s, %zu trigger%s, %d event%s of %d station%s or more within "
-            "win=%s (%zu trigger%s in them), %.1f s\n", (long long)ntr, ntr == 1 ? "" : "s",
-            nlist, nlist == 1 ? "" : "s", nev, nev == 1 ? "" : "s", coin, coin == 1 ? "" : "s",
-            num(b1, win), nmem, nmem == 1 ? "" : "s", now_s() - t0);
-    if (has_sig)
+    if (!said)
+        fprintf(stderr, PROG ": %lld trace%s, %zu trigger%s, %d event%s of %d station%s or more "
+                "within win=%s (%zu trigger%s in them), %.1f s\n", (long long)ntr,
+                ntr == 1 ? "" : "s", nlist, nlist == 1 ? "" : "s", nev, nev == 1 ? "" : "s", coin,
+                coin == 1 ? "" : "s", num(b1, win), nmem, nmem == 1 ? "" : "s", now_s() - t0);
+    if (has_sig && !said)
         fprintf(stderr, PROG ": coin=%d of coin=%d and sigmas=%s: %zu trigger starts give %s "
                 "within win=%s by chance\n", coin, coin0, num(b1, sigmas), nlist,
                 num(b2, round(chance * 100.0) / 100.0), num(b3, win));
