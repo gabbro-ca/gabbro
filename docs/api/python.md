@@ -1,6 +1,6 @@
 # The Python API
 
-Updated 2026-12-05 21:38 MST
+Updated 2026-12-18 22:34 MST
 
 Generated from the docstrings at build time. Reading and writing
 files needs only NumPy; the plotting functions need matplotlib.
@@ -139,9 +139,10 @@ bytes, and `gabbro.passive.datavec.text_from()` gives the text.
 
 ::: gabbro.flow
     options:
-      members: [Flow, Task, Resources, FlowError, ALL_CPUS, Cache, ToolInfo,
-                ENGINE_VERSION, ProcError, ProcExecutor, DispatchExecutor,
-                describe, find_tool, local_budget, node_cpus, resolve]
+      members: [Flow, Task, Resources, Host, FlowError, ALL_CPUS, Cache,
+                ToolInfo, ENGINE_VERSION, ProcError, ProcExecutor,
+                DispatchExecutor, describe, find_tool, local_budget, node_cpus,
+                resolve]
 
 ## Plotting
 

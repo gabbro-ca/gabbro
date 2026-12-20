@@ -870,8 +870,10 @@ def main():
     check('input: the changed raw input is named as the cause',
           'input seed.rsf: a raw input changed on disk since the record' in ln
           and 'binary' in ln, p.stdout)
+    ## the report names its scratch tree under the work directory, whose
+    ## path may hold any word, so the word is looked for past it
     check('input: not called nondeterministic',
-          'nondeterministic' not in p.stdout, p.stdout)
+          'nondeterministic' not in p.stdout.replace(str(work), ''), p.stdout)
     check('input: the descendant points at the root cause',
           'upstream convert differed first' in line(p.stdout, 'differs',
                                                     'copy'), p.stdout)
@@ -1026,7 +1028,8 @@ def main():
         p = repro(d, expect=2)
         check(f'refuse {name}: the task and the path are named',
               f'task {what} writes' in p.stderr
-              and 'Traceback' not in p.stderr, p.stderr)
+              and 'Traceback' not in p.stderr.replace(str(work), ''),
+              p.stderr)
         check(f'refuse {name}: nothing written anywhere',
               not gone.exists() and not (d / '.gabbro').exists()
               and os.listdir(outside) == [], repr(os.listdir(d)))
