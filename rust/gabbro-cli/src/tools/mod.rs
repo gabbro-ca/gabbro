@@ -25,6 +25,7 @@ pub mod envelope;
 pub mod fft1;
 pub mod gain;
 pub mod histogram;
+pub mod inmo;
 pub mod mask;
 pub mod mutter;
 pub mod nmo;
@@ -129,6 +130,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<fft1::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),
+    tool::<inmo::Args>(),
     tool::<mask::Args>(),
     tool::<mutter::Args>(),
     tool::<nmo::Args>(),

@@ -1,8 +1,8 @@
-// nmo: normal moveout correction of a CMP gather.
+// nmo: normal moveout correction of a CMP gather, and inmo, its inverse.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/nmo/main.c.
+// Provenance: port of tools/nmo/main.c and tools/inmo/main.c.
 
 use rayon::prelude::*;
 
@@ -88,6 +88,16 @@ impl Moveout {
         }
         Map { t, turn, kept }
     }
+}
+
+/// A moveout one way or the other, as a step runs it on whole gathers.
+pub trait Correction: Send + Sync {
+    /// The gather's moveout.
+    fn moveout(&self) -> &Moveout;
+    /// The gathers of `inp`, n2 traces of n1 samples each, into `out`.
+    fn apply<T: Real, U: Real>(&self, inp: &[T], out: &mut [U]);
+    /// The lines the tool says of `nrest` gathers.
+    fn notes(&self, nrest: usize) -> Vec<String>;
 }
 
 /// "sample" or "samples", for a count.
@@ -223,6 +233,174 @@ impl Nmo {
     }
 }
 
+impl Correction for Nmo {
+    fn moveout(&self) -> &Moveout {
+        &self.mo
+    }
+
+    fn apply<T: Real, U: Real>(&self, inp: &[T], out: &mut [U]) {
+        Nmo::apply(self, inp, out)
+    }
+
+    fn notes(&self, nrest: usize) -> Vec<String> {
+        Nmo::notes(self, nrest)
+    }
+}
+
+/// Inverse moveout under the same velocity: an event flat at t0 goes
+/// back on its hyperbola. Each output time t is found on the map t(t0)
+/// of the trace's offset, inverted on the grid from its turn on, and
+/// the input interpolated linearly there; before the turn's moveout time
+/// and past the last the output is zero. The samples before the turn
+/// (the folded corner, issue 259) and those of each band before a place
+/// the map turns back past its minimum (issue 440) are zeroed: no output
+/// time reads them, and across a band the map is inverted between the
+/// kept samples on either side, interpolated in moveout time. An offset
+/// whose map never rises again is zero throughout.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Inmo {
+    pub mo: Moveout,
+}
+
+impl Inmo {
+    /// One trace `g` of the offset whose map is `m`, into `o`.
+    fn trace<T: Real, U: Real>(&self, m: &Map, g: &[T], o: &mut [U]) {
+        let mo = &self.mo;
+        let n1 = mo.n1;
+        let (t, kept, turn) = (&m.t, &m.kept, m.turn);
+        let none = turn == n1 - 1;
+        let at = |k: usize| -> f64 { g[k].as_() };
+        let mut lo = turn;
+        let mut hi = turn + 1;
+        while hi < n1 - 1 && !kept[hi] {
+            hi += 1;
+        }
+        for (i, oi) in o.iter_mut().enumerate() {
+            let ti = mo.t0(i);
+            if none || ti < t[turn] || ti > t[n1 - 1] {
+                *oi = U::zero();
+                continue;
+            }
+            // lo and hi are neighbours among the kept samples, hi the
+            // first whose moveout time is not below ti
+            while hi < n1 - 1 && t[hi] < ti {
+                lo = hi;
+                hi = lo + 1;
+                while hi < n1 - 1 && !kept[hi] {
+                    hi += 1;
+                }
+            }
+            // across a band, interpolated in moveout time between the
+            // kept samples on either side of it
+            if hi > lo + 1 {
+                let f = (ti - t[lo]) / (t[hi] - t[lo]);
+                *oi = U::of_f64((1.0 - f) * at(lo) + f * at(hi));
+                continue;
+            }
+            let t0 = mo.o1 + mo.d1 * (lo as f64 + (ti - t[lo]) / (t[hi] - t[lo]));
+            let mut p = (t0 - mo.o1) / mo.d1;
+            if p < 0.0 {
+                p = 0.0;
+            }
+            if p > (n1 - 1) as f64 {
+                p = (n1 - 1) as f64;
+            }
+            let mut k = (p as usize).min(n1 - 2);
+            let mut f = p - k as f64;
+            // rounding can leave p a hair outside lo to hi: a zeroed
+            // neighbour there is not read either
+            if k < lo && !kept[k] {
+                k = lo;
+                f = 0.0;
+            }
+            if k > lo && !kept[k + 1] {
+                k = lo;
+                f = 1.0;
+            }
+            *oi = U::of_f64((1.0 - f) * at(k) + f * at(k + 1));
+        }
+    }
+}
+
+impl Correction for Inmo {
+    fn moveout(&self) -> &Moveout {
+        &self.mo
+    }
+
+    /// The arithmetic is double for either type, in the C tool's order,
+    /// and a float output takes each value narrowed once.
+    fn apply<T: Real, U: Real>(&self, inp: &[T], out: &mut [U]) {
+        let mo = &self.mo;
+        let maps: Vec<Map> = (0..mo.n2).into_par_iter().map(|j| mo.map(j)).collect();
+        out.par_chunks_mut(mo.n1).zip(inp.par_chunks(mo.n1)).enumerate().for_each(|(tr, (o, g))| {
+            self.trace(&maps[tr % mo.n2], g, o);
+        });
+    }
+
+    /// None, one or both lines: the samples of the folded corner zeroed,
+    /// naming the deepest turn, and those of the bands, naming the
+    /// longest.
+    fn notes(&self, nrest: usize) -> Vec<String> {
+        let mo = &self.mo;
+        let (n1, nrest) = (mo.n1, nrest as u64);
+        let (mut nturn, mut nzero, mut ideep, mut jdeep) = (0usize, 0u64, 0usize, 0usize);
+        let (mut nback, mut nband) = (0usize, 0u64);
+        let (mut wide, mut iwide, mut jwide) = (0usize, 0usize, 0usize);
+        for j in 0..mo.n2 {
+            let m = mo.map(j);
+            let (mut nb, mut run) = (0u64, 0usize);
+            for (i, &kept) in m.kept.iter().enumerate().skip(m.turn + 1) {
+                if kept {
+                    run = 0;
+                    continue;
+                }
+                nb += 1;
+                run += 1;
+                if run > wide {
+                    wide = run;
+                    iwide = i + 1 - run;
+                    jwide = j;
+                }
+            }
+            // a map whose minimum is its last sample never rises: the
+            // offset is zero throughout
+            if m.turn > 0 {
+                nturn += 1;
+                nzero += nrest * if m.turn == n1 - 1 { n1 as u64 } else { m.turn as u64 };
+                if m.turn > ideep {
+                    ideep = m.turn;
+                    jdeep = j;
+                }
+            }
+            if nb > 0 {
+                nback += 1;
+                nband += nrest * nb;
+            }
+        }
+        let mut lines = Vec::new();
+        if nturn > 0 {
+            lines.push(format!(
+                "zeroed {nzero} {} before the turn of the moveout map, which folds at {nturn} of {} offsets, up \
+                 to zero-offset time {} at offset {}",
+                samples(nzero),
+                mo.n2,
+                num(snap_sum(mo.o1, ideep as f64 * mo.d1)),
+                num(mo.shown(jdeep))
+            ));
+        }
+        if nback > 0 {
+            lines.push(format!(
+                "zeroed {nband} {} before the moveout map turns back past its minimum, which it does at {nback} \
+                 of {} offsets, at most {wide} in a row, {}",
+                samples(nband),
+                mo.n2,
+                band_place(mo, wide, iwide, mo.shown(jwide))
+            ));
+        }
+        lines
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,5 +473,75 @@ mod tests {
             ["wrote twice the input times of 18 samples before the moveout map turns back past its minimum, which \
               it does at 1 of 2 offsets, at most 6 in a row, from zero-offset time 4 to 9 at offset 10"]
         );
+    }
+
+    #[test]
+    fn the_3_4_5_hyperbola_rebuilt() {
+        // a flat spike at t0=3 comes out at t=5 on the x=4 trace
+        let inmo = Inmo { mo: moveout(8, 1.0, vec![1.0; 8], 2, 4.0) };
+        let mut inp = vec![0.0f32; 16];
+        inp[3] = 1.0;
+        inp[8 + 3] = 1.0;
+        let mut out = vec![0.0f32; 16];
+        inmo.apply(&inp, &mut out);
+        assert_eq!(&out[..8], &inp[..8]);
+        assert_eq!(&out[8..], &[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+        assert!(Correction::notes(&inmo, 1).is_empty());
+    }
+
+    #[test]
+    fn nmo_then_inmo_returns_a_linear_event_where_both_maps_stay_inside() {
+        let mo = moveout(40, 1.0, vec![4.0; 40], 3, 20.0);
+        let ramp: Vec<f64> = (0..120).map(|k| (k % 40) as f64).collect();
+        let (mut mid, mut back) = (vec![0.0f64; 120], vec![0.0f64; 120]);
+        Nmo { mo: mo.clone(), stretch: 0.0 }.apply(&ramp, &mut mid);
+        Inmo { mo }.apply(&mid, &mut back);
+        // the far trace (x=40, x/v=10) between t=12 and t=26, clear of
+        // its shadow and of the end of the trace in both directions
+        for i in 12..27 {
+            assert!((back[80 + i] - ramp[80 + i]).abs() < 1e-9, "{i}: {}", back[80 + i]);
+        }
+    }
+
+    #[test]
+    fn the_folded_corner_and_the_bands_are_zeroed_and_counted() {
+        // from 1 to 2 at sample 5: at x=10 the map turns at t0=5, and the
+        // corner before it is zeroed
+        let vel = (0..20).map(|i| if i < 5 { 1.0 } else { 2.0 }).collect();
+        let inmo = Inmo { mo: moveout(20, 1.0, vel, 2, 10.0) };
+        assert_eq!(
+            Correction::notes(&inmo, 3),
+            ["zeroed 15 samples before the turn of the moveout map, which folds at 1 of 2 offsets, up to \
+              zero-offset time 5 at offset 10"]
+        );
+        // from 1 to 3 at sample 10: at x=10 samples 4 to 9 are a band
+        let vel: Vec<f64> = (0..20).map(|i| if i < 10 { 1.0 } else { 3.0 }).collect();
+        let inmo = Inmo { mo: moveout(20, 1.0, vel, 2, 10.0) };
+        assert_eq!(
+            Correction::notes(&inmo, 3),
+            ["zeroed 18 samples before the moveout map turns back past its minimum, which it does at 1 of 2 \
+              offsets, at most 6 in a row, from zero-offset time 4 to 9 at offset 10"]
+        );
+        // no output time reads a sample of the band
+        let mut inp = vec![1.0f32; 40];
+        let mut out = vec![0.0f32; 40];
+        inmo.apply(&inp, &mut out);
+        for v in &mut inp[20 + 4..20 + 10] {
+            *v = 9.0;
+        }
+        let mut again = vec![0.0f32; 40];
+        inmo.apply(&inp, &mut again);
+        assert_eq!(out, again);
+    }
+
+    #[test]
+    fn an_offset_whose_map_never_rises_is_zero_and_counted_whole() {
+        let vel = (0..10).map(|i| 1.0 + i as f64).collect();
+        let inmo = Inmo { mo: moveout(10, 1.0, vel, 2, 1e6) };
+        let mut out = vec![1.0f32; 20];
+        inmo.apply(&[1.0f32; 20], &mut out);
+        assert!(out[10..].iter().all(|v| *v == 0.0));
+        let lines = Correction::notes(&inmo, 1);
+        assert!(lines[0].starts_with("zeroed 10 samples before the turn"), "{lines:?}");
     }
 }

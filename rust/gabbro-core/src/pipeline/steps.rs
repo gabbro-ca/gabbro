@@ -50,7 +50,7 @@ use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
-use crate::kernels::nmo::{Moveout, Nmo};
+use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
@@ -2095,11 +2095,12 @@ impl WholeRun for SlantRun {
     }
 }
 
-// ---- nmo ----------------------------------------------------------------------
+// ---- nmo and inmo -------------------------------------------------------------
 
-/// What `gb nmo` is given: one rms velocity (`--v`) or a file of one
-/// trace of them (`--vel`), the offsets of `--x` in place of o2 + j d2,
-/// and the stretch mute (`--str`, 0 for none).
+/// What `gb nmo` and `gb inmo` are given: one rms velocity (`--v`) or a
+/// file of one trace of them (`--vel`), the offsets of `--x` in place of
+/// o2 + j d2, and nmo's stretch mute (`--str`, 0 for none, as inmo has
+/// it).
 #[derive(Debug, Clone, Default)]
 pub struct MoveoutArgs {
     pub v: Option<f64>,
@@ -2135,10 +2136,12 @@ impl MoveoutArgs {
     }
 
     /// The moveout of an input whose header is `m`: its axes checked,
-    /// then `--x` and `--vel` read whole, as the C tool reads them after
-    /// opening the input. The flag is whether the velocities were double,
-    /// which makes the output double.
-    fn moveout(&self, m: &Meta) -> Result<(Moveout, bool)> {
+    /// then `--x` and `--vel` read whole, as the C tools read them after
+    /// opening the input. `slip` refuses a number given as `--vel` as
+    /// such (nmo); inmo tries it as a file, as its C tool does. The flag
+    /// is whether the velocities were double, which makes the output
+    /// double.
+    fn moveout(&self, m: &Meta, slip: bool) -> Result<(Moveout, bool)> {
         if m.axes.len() < 2 {
             bail!("the input has no axis 2 to carry offsets");
         }
@@ -2173,7 +2176,7 @@ impl MoveoutArgs {
             (Some(path), _) => {
                 // --vel names a file and --v a number; a number given as
                 // --vel is the one slip "cannot open" would not explain
-                if parse_double(path).is_some() {
+                if slip && parse_double(path).is_some() {
                     bail!(
                         "--vel={path} is a number, and --vel names a velocity file; a constant velocity is \
                          --v={path}"
@@ -2199,8 +2202,9 @@ impl MoveoutArgs {
     }
 }
 
-struct NmoSpec {
+struct MoveoutSpec {
     args: MoveoutArgs,
+    inverse: bool,
     notes: Notes,
 }
 
@@ -2209,59 +2213,74 @@ struct NmoSpec {
 /// says of its input go to `notes`.
 pub fn nmo(args: MoveoutArgs, notes: Notes) -> Result<Step> {
     args.check()?;
-    Ok(Box::new(NmoSpec { args, notes }))
+    Ok(Box::new(MoveoutSpec { args, inverse: false, notes }))
 }
 
-impl StepSpec for NmoSpec {
+/// `gb inmo`: each gather's moveout put back, the inverse of nmo under
+/// the same velocity, the whole input at once. `args.stretch` is not
+/// read. The lines the tool says of its input go to `notes`.
+pub fn inmo(args: MoveoutArgs, notes: Notes) -> Result<Step> {
+    let args = MoveoutArgs { stretch: 0.0, ..args };
+    args.check()?;
+    Ok(Box::new(MoveoutSpec { args, inverse: true, notes }))
+}
+
+impl StepSpec for MoveoutSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
-        real_only("nmo", dtype)?;
-        let (mo, dbl) = self.args.moveout(m)?;
+        let tool = if self.inverse { "inmo" } else { "nmo" };
+        real_only(tool, dtype)?;
+        let (mo, dbl) = self.args.moveout(m, !self.inverse)?;
         if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to correct");
+            bail!("the input holds nothing to {}", if self.inverse { "restore" } else { "correct" });
         }
         let trace = if self.args.x.is_none() { trace_axis_note(m) } else { None };
         // the output is double when the gather or --vel is
         let out = if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 };
-        let nmo = Nmo { mo, stretch: self.args.stretch };
-        let run = NmoRun { nmo, notes: self.notes.clone(), trace, out };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
+        let notes = self.notes.clone();
+        let run: Box<dyn WholeRun> = if self.inverse {
+            Box::new(MoveoutRun { kern: Inmo { mo }, tool, notes, trace, out })
+        } else {
+            Box::new(MoveoutRun { kern: Nmo { mo, stretch: self.args.stretch }, tool, notes, trace, out })
+        };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(run) })
     }
 }
 
-struct NmoRun {
-    nmo: Nmo,
+struct MoveoutRun<K> {
+    kern: K,
+    tool: &'static str,
     notes: Notes,
     trace: Option<String>,
     out: Dtype,
 }
 
-impl WholeRun for NmoRun {
+impl<K: Correction> WholeRun for MoveoutRun<K> {
     fn run(&self, b: Block) -> Result<Block> {
         let n = b.len();
-        let mo = &self.nmo.mo;
+        let mo = self.kern.moveout();
         if let Some(line) = &self.trace {
             self.notes.say(line.clone());
         }
-        for line in self.nmo.notes(n / (mo.n1 * mo.n2)) {
+        for line in self.kern.notes(n / (mo.n1 * mo.n2)) {
             self.notes.say(line);
         }
         Ok(match (b, self.out) {
             (Block::F32(v), Dtype::F32) => {
                 let mut o = vec![0.0f32; n];
-                self.nmo.apply(&v, &mut o);
+                self.kern.apply(&v, &mut o);
                 Block::F32(o)
             }
             (Block::F32(v), _) => {
                 let mut o = vec![0.0f64; n];
-                self.nmo.apply(&v, &mut o);
+                self.kern.apply(&v, &mut o);
                 Block::F64(o)
             }
             (Block::F64(v), _) => {
                 let mut o = vec![0.0f64; n];
-                self.nmo.apply(&v, &mut o);
+                self.kern.apply(&v, &mut o);
                 Block::F64(o)
             }
-            _ => bail!("nmo was handed samples of the wrong type"),
+            _ => bail!("{} was handed samples of the wrong type", self.tool),
         })
     }
 }

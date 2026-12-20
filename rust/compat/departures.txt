@@ -61,6 +61,7 @@ scale refuses norm= with axis=0
 dip refuses p0=1e39, past the whole trace
 nmo refuses an x= of 6 offsets for 7 traces
 nmo refuses an x= that holds a nan
+inmo refuses an x= of 6 offsets for 7 traces
 disfil refuses a second file in one line, printing and writing nothing
 disfil refuses a second file that is not there in one line, printing and writing nothing
 disfil refuses a file beside -i in one line, printing and writing nothing
