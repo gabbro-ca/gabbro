@@ -304,6 +304,21 @@ def sibling_seam_checks(work, build):
         mod.write_text(kept)
         check('the module as it was keeps the key it had', sflow().stale() == set(),
               str(sflow().stale()))
+        ## GB_PYTHONPATH names the core's package, as the example gate
+        ## sets it: the sibling's own package is still found above
+        ## its binary, ahead of it, and nothing is rebuilt.
+        os.environ['GB_PYTHONPATH'] = str(ROOT / 'python')
+        mark.unlink()
+        f = sflow()
+        f.tool(describe(stub))
+        (work / 'vb_sib.rsf').unlink()
+        try:
+            done, err = f.run(executor=ProcExecutor(f)), ''
+        except ProcError as exc:
+            done, err = 0, str(exc)
+        check('with GB_PYTHONPATH naming the core, the sibling\'s module is still found and run',
+              done == 1 and mark.exists(), err)
+        os.environ.pop('GB_PYTHONPATH')
     finally:
         if saved is not None:
             os.environ['GB_PYTHONPATH'] = saved

@@ -198,9 +198,11 @@ wrote.
 1. A python-backed tool's module is `<package>.<tail>`, where the
    package is the core's unless a sibling's launcher names its own in
    `gbcli_python_package` before any dispatch (`gabbro_active` for
-   `gabbro-active`). Its launcher finds that package in a checkout of
-   the sibling above its binary; the core's comes from an install or
-   from `GB_PYTHONPATH`, which may name both directories.
+   `gabbro-active`). Its launcher puts that package first on
+   `PYTHONPATH`, found in a checkout of the sibling above its binary,
+   and `GB_PYTHONPATH` after it, which names the core's package as it
+   does for the core's tools; an installed sibling and core need
+   neither.
 2. `--describe` of a python-backed tool names its module and whether
    the module is handed the tool's name, as
    `"python": {"module": ..., "named": ...}`

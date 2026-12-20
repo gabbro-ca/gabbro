@@ -460,22 +460,23 @@ def sibling_package(top, binary, env=None):
 
     Returns:
         (Path or None, list): the first directory that holds
-        <top>/__init__.py, among the entries of $GB_PYTHONPATH when it
-        is set, else a checkout's <root>/python within four levels
-        above the binary's real location, then the task's PYTHONPATH
-        and this interpreter's path (a pip install); and the
-        directories the launcher would put first on PYTHONPATH
+        <top>/__init__.py, among a checkout's <root>/python within four
+        levels above the binary's real location, the entries of
+        $GB_PYTHONPATH (the core's package, as for the core's tools),
+        the task's PYTHONPATH and this interpreter's path (a pip
+        install); and the directories the launcher would put first on
+        PYTHONPATH, the checkout's then $GB_PYTHONPATH's
     '''
     env  = env or {}
     pkg  = env.get('GB_PYTHONPATH') or os.environ.get('GB_PYTHONPATH')
     head = []
-    if pkg:
-        head = [Path(d) for d in pkg.split(os.pathsep) if d]
-    elif binary:
+    if binary:
         for d in list(Path(os.path.realpath(binary)).parents)[:4]:
             if (d / 'python' / top / '__init__.py').is_file():
                 head = [d / 'python']
                 break
+    if pkg:
+        head += [Path(d) for d in pkg.split(os.pathsep) if d]
     rest = env.get('PYTHONPATH') or os.environ.get('PYTHONPATH') or ''
     for d in head + [Path(d) for d in rest.split(os.pathsep) if d] \
             + [Path(d) for d in sys.path if d]:
