@@ -34,12 +34,14 @@
 | [gbelevslice](elevslice.md) | A column model hung from its surface, read at elevations. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbeventmask](eventmask.md) | Zero the loudest fraction of each window, judged by the stacked envelope. |
+| [gbfbpick](fbpick.md) | First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |
 | [gbfirstmotion](firstmotion.md) | Blast labels for picked events by the first motion of each P pick, up or down. |
 | [gbftan](ftan.md) | Group and phase velocity of every station pair by frequency-time analysis. |
 | [gbgain](gain.md) | Programmed gain along axis 1: t-power, exponential, and amplitude power. |
+| [gbgeometry](geometry.md) | Station and source coordinates from a table, a line fitted through the stations, and the distances between them. |
 | [gbgraph](graph.md) | Draw values against the axis-1 coordinate. |
 | [gbgrey](grey.md) | Draw a hypercube as a grey-scale image. |
 | [gbheadermath](headermath.md) | Evaluate an expression over a table of trace headers. |
@@ -50,9 +52,10 @@
 | [gbinterleave](interleave.md) | Merge files plane by plane along an axis. |
 | [gbjointvs](jointvs.md) | A shear-velocity volume from phase velocities, array dispersion, H/V peaks and refractions. |
 | [gbmask](mask.md) | One where a value is inside the bounds, zero outside. |
+| [gbmatchfilter](matchfilter.md) | The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces. |
 | [gbmath](math.md) | Evaluate an expression over data and coordinates. |
 | [gbmembrane](membrane.md) | Green's functions of the 2D membrane wave equation on local phase-velocity maps. |
-| [gbmutter](mutter.md) | Mute above or below a linear time-offset line. |
+| [gbmutter](mutter.md) | Mute above or below a linear time-offset line, or a time given per trace. |
 | [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbnoisecorr](noisecorr.md) | The correlation volume of a synthetic noise field from membrane Green's functions. |
@@ -60,6 +63,7 @@
 | [gboffgather](offgather.md) | Correlations from master-indexed to receiver-indexed common-offset gathers, with fold. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
 | [gbpairasym](pairasym.md) | Causal against acausal energy, peak lag and apparent velocity of every station pair. |
+| [gbpickclean](pickclean.md) | A picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps. |
 | [gbpickdisp](pickdisp.md) | Two-station phase-velocity curves from a correlation volume. |
 | [gbpickheatmap](pickheatmap.md) | A phase-velocity curve per pair from its zero-crossing dots, by a heatmap. |
 | [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum, or a tracked ridge. |
@@ -89,6 +93,7 @@
 | [gbstretch](stretch.md) | Resample axis 1 onto a stretched coordinate, t^p or log t, and back. |
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
 | [gbthreshold](threshold.md) | Zero the small values, hard or soft. |
+| [gbtimeshift](timeshift.md) | Shift each trace in time by its own amount, read from a table. |
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |
 | [gbttfield](ttfield.md) | First-arrival travel-time fields from each station through a 3D velocity cube with topography. |
 | [gbvelan](velan.md) | Semblance velocity analysis of a CMP gather. |

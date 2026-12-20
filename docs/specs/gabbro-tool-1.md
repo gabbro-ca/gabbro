@@ -1,6 +1,6 @@
 # The tool schema: `gabbro.tool/1`
 
-Updated 2026-12-14 00:22 MST
+Updated 2026-12-20 08:42 MST
 
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
@@ -38,6 +38,13 @@ remove or retype one, without bumping the version.
   (`docs/design/per-tool-hash.md`, ADR 0076; added 2026-12-04). The
   flow engine keys the tool by it, and by the binary's digest when it
   is absent.
+- `python`, present only on a python-backed tool (ADR 0046), names
+  the module its launcher runs, `{"module": "gabbro.passive.velbody",
+  "named": false}`, and whether the module is handed the tool's name
+  ahead of its arguments (`graph`, `grey` and `wiggle` share one). A
+  sibling's tool names a module of its own package. The flow engine
+  starts that module itself and keys the task on its package's
+  source. *Added 2026-12-19 16:25 MST (ADR 0046, the amendment of that day).*
 - `open` is true for a tool that accepts keys it does not declare
   (`put`, `math`); a validator defers unknown keys to the tool then
   and refuses them otherwise.
@@ -103,9 +110,16 @@ remove or retype one, without bumping the version.
   value of an `in` parameter is refused, as one that is a positional
   input is, and the value of an `out` parameter may be no input, not
   the output, not the file on standard input and not the value of
-  another `out` parameter of the call (two names of a file that does
-  not exist yet are one file when they are spelled alike, since only
-  a file that exists can be told by where its name leads). In a `tool.toml` it
+  another `out` parameter of the call. Files are compared, not
+  names: two names of files that exist are one file when they lead to
+  one regular file (a link, a hard link, or a name the file system
+  finds without regard to case), and two names of a file that does
+  not exist yet are one file when they are one name in one directory,
+  or alike but for the case of their ASCII letters in a directory
+  that does not tell case apart (macOS's own disks, Windows, FAT, a
+  casefolded ext4 directory). Whether a directory tells case apart is
+  read from its first entry whose name has a letter, or from its own
+  name in its parent, and nothing is written to find out. In a `tool.toml` it
   is the key `file = "in"` or `file = "out"` of the `[[param]]`;
   `scripts/codegen.py` refuses any other value, and the key on a
   parameter of another type. An alias reports the `file` of the

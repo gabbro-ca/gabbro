@@ -25,6 +25,10 @@ under the grid is refused). Each finite layer is carried onto the
 grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with
 smoothing rbf= (of the natural log when log=y), a gaussian of sig=
 metres (edges held), and left empty beyond maskr= of the nearest cell.
+Cells on one line, as a 2D profile's are, take the same spline along
+the line, and each node reads it at its foot on the line; ny=1 then
+gives the (x, elevation) section, and dem= may be a profile of one
+axis in x, the same ground at every y.
 The grid's columns hang from the ground: the DEM after a gaussian of
 demsig= metres, plus with hang=cells the cells' surface less the DEM
 there, carried by the spline at rawrbf= (so the columns hang where the
@@ -42,19 +46,19 @@ numpy only.
 |---|---|---|---|
 | `field.rsf` | one | float | the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin |
 | `top=top.rsf` | one | float | jointvs's layer tops (topout=), elevation in metres, the field's axes |
-| `dem=dem.rsf` | one | float | the ground's elevation in metres on an x, y grid of the field's frame |
+| `dem=dem.rsf` | one | float | the ground's elevation in metres on an x, y grid of the field's frame, or a profile of one axis in x |
 
 ## Parameters
 
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `top=` | string, file in | `-` | jointvs's layer tops (topout=), elevation in metres, the field's axes; must be given |
-| `dem=` | string, file in | `-` | the ground's elevation in metres on an x, y grid of the field's frame, with a finite sample under the grid; must be given |
+| `dem=` | string, file in | `-` | the ground's elevation in metres on an x, y grid of the field's frame, or a profile of one axis in x (the same at every y), with a finite sample under the grid; must be given |
 | `x0=` | float | `-` | the first grid node's x, metres; must be given |
 | `y0=` | float | `-` | the first grid node's y, metres; must be given |
 | `dx=` | float | `-` | the grid step in x and y, metres; must be given |
 | `nx=` | int | `-` | the grid's nodes in x; must be given |
-| `ny=` | int | `-` | the grid's nodes in y; must be given |
+| `ny=` | int | `-` | the grid's nodes in y, 1 for a section along x; must be given |
 | `ztop=` | float | 1300 | the highest sample of elevation, metres |
 | `zbot=` | float | -4000 | the lowest sample of elevation, metres |
 | `dz=` | float | 25 | the step of elevation, metres |

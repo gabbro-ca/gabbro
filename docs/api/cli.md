@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-15 10:32 MST
+Updated 2026-12-18 17:03 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -568,7 +568,7 @@ tools, 0 in a generator (the line then has no `<`), 2 in `correlate`,
 Run as `gbprobe opos=1 n=4 x=1e-3 s="a=b" < a.rsf`, `probe` wrote
 
 ```text
-# probe 0.1.0 opos:1 n:4 x:0.001 s:a:b < -
+# probe 0.2.0.dev0 opos:1 n:4 x:0.001 s:a:b < -
 ```
 
 The parameters are in the order they were typed, each `=` is a `:`,
@@ -879,14 +879,15 @@ converts to the tool's own (int, short, uchar, double), and for
 complex data that it is not taken and that `dd type=float` would keep
 only the real part, since no real type holds both parts (issue #260).
 `bandpass` and `fft1` print it in a line of their own.
-**`GB_CPLX_INSTEAD`** is the hint of the arithmetic tools, `add` and
-`math`.
+**`GB_CPLX_INSTEAD`** is the hint of the arithmetic tool `math`;
+`add` takes complex data (issue #535), so it names no hint.
 
 | the input | the tool prints, and exits 1 |
 |---|---|
 | int, to `agc` | `agc: float or double data only; run dd first` |
 | complex, to `agc` | `agc: float or double data only; complex data is not taken, and gbdd type=float would keep only the real part` |
-| complex, to `add` | `add: input 2 is not float data; complex data is not taken, and gbdd type=float would keep only the real part (for a power spectrum use gbpsd, for a conjugate product gbcorrelate, each on the real traces)` |
+| complex, to `math` | `math: float or double data only; complex data is not taken, and gbdd type=float would keep only the real part (for a power spectrum use gbpsd, for a conjugate product gbcorrelate, each on the real traces)` |
+| int, to `add` | `add: input 2 is not float or complex data; run dd first` |
 | int, to `bandpass` | `bandpass: float or double data only; run dd first (a complex spectrum already has fft1's axis to window)` |
 
 ```c
@@ -896,8 +897,8 @@ only the real part, since no real type holds both parts (issue #260).
 
 ```c
 /* tools/add/main.c */
-            gb_refuse_type("add", in[i], GB_CPLX_INSTEAD,
-                           "input %d is not float data", i + 1);
+            gb_refuse_type("add", in[i], NULL,
+                           "input %d is not float or complex data", i + 1);
 ```
 
 ## A tool whose work is done in python

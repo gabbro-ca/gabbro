@@ -50,6 +50,7 @@ FLOATS  = ('x0', 'y0', 'dx', 'ztop', 'zbot', 'dz', 'rbf', 'sig', 'maskr', 'demsi
 HANGS   = ('cells', 'dem')
 EPS     = 1e-6              # [m] a node at maskr= exactly is inside: the positions come from axes rounded in their last bits
 DEM_TOL = 1e-6              # [samples] a node this far past the DEM's edge is on it, for the same reason
+LINE_TOL = 1e-9             # cells whose spread across a line is at most this of their spread along it lie on it
 
 
 ## ---------------------------------------------------------------- the numerics
@@ -60,30 +61,57 @@ def tps_kernel(r):
         return np.where(r > 0, r * r * np.log(np.where(r > 0, r, 1.0)), 0.0)
 
 
+def on_line(p):
+    '''
+    the centre and unit direction of the line the points p (n, 2) lie on,
+    or None when they span the plane: the second singular value of the
+    centred points at most LINE_TOL of the first
+    '''
+    c  = p.mean(0)
+    _, sv, vt = np.linalg.svd(p - c, full_matrices=False)
+    if sv[0] > 0 and sv[1] <= LINE_TOL * sv[0]:
+        return c, vt[0]
+    return None
+
+
+def dists(a, b):
+    '''the distances between the rows of a (n, d) and those of b (m, d), d 1 or 2'''
+    if a.shape[1] == 1:
+        return np.abs(a[:, None, 0] - b[None, :, 0])
+    return np.hypot(a[:, None, 0] - b[None, :, 0], a[:, None, 1] - b[None, :, 1])
+
+
 def tps(px, py, v, qx, qy, smooth, chunk=4096):
     '''
     the thin-plate spline of v at (px, py) with smoothing, read at (qx, qy):
     sum w_i phi(|q - p_i|) + c0 + c1 xs + c2 ys, the linear part on the
     coordinates shifted and scaled to [-1, 1], the system
-    [[K + smooth I, P], [P^T, 0]] solved directly.
+    [[K + smooth I, P], [P^T, 0]] solved directly. Points on one line
+    leave c2 free and the system singular (#536): the spline is then the
+    same kernel along the line with c0 + c1 s on the distance s along it,
+    and a query point reads it at its foot on the line.
     '''
     p   = np.column_stack([px, py]).astype(float)
+    q   = np.column_stack([np.ravel(qx), np.ravel(qy)]).astype(float)
+    ln  = on_line(p)
+    if ln is not None:
+        p, q = ((p - ln[0]) @ ln[1])[:, None], ((q - ln[0]) @ ln[1])[:, None]
     lo, hi = p.min(0), p.max(0)
     sh, sc = (lo + hi) / 2, np.where(hi > lo, (hi - lo) / 2, 1.0)
     n   = len(p)
-    K   = tps_kernel(np.hypot(p[:, None, 0] - p[None, :, 0], p[:, None, 1] - p[None, :, 1]))
+    m   = 1 + p.shape[1]
+    K   = tps_kernel(dists(p, p))
     P   = np.column_stack([np.ones(n), (p - sh) / sc])
-    A   = np.zeros((n + 3, n + 3))
+    A   = np.zeros((n + m, n + m))
     A[:n, :n] = K + smooth * np.eye(n)
     A[:n, n:] = P
     A[n:, :n] = P.T
-    sol = np.linalg.solve(A, np.r_[v, np.zeros(3)])
+    sol = np.linalg.solve(A, np.r_[v, np.zeros(m)])
     w, c = sol[:n], sol[n:]
-    q   = np.column_stack([np.ravel(qx), np.ravel(qy)]).astype(float)
     out = np.empty(len(q))
     for i in range(0, len(q), chunk):
         qq = q[i:i + chunk]
-        Kq = tps_kernel(np.hypot(qq[:, None, 0] - p[None, :, 0], qq[:, None, 1] - p[None, :, 1]))
+        Kq = tps_kernel(dists(qq, p))
         out[i:i + chunk] = Kq @ w + np.column_stack([np.ones(len(qq)), (qq - sh) / sc]) @ c
     return out.reshape(np.shape(qx))
 
@@ -216,8 +244,8 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
     if hang not in HANGS:
         fail(f'hang={hang} is not one of {", ".join(HANGS)}')
     log = bool(log)
-    if dx <= 0 or dz <= 0 or nx < 2 or ny < 2 or ztop <= zbot or smooth < 0 or sig < 0 or maskr <= 0:
-        fail('need dx, dz and maskr positive, nx and ny at least 2, ztop above zbot, rbf and sig not negative')
+    if dx <= 0 or dz <= 0 or nx < 1 or ny < 1 or ztop <= zbot or smooth < 0 or sig < 0 or maskr <= 0:
+        fail('need dx, dz and maskr positive, nx and ny at least 1, ztop above zbot, rbf and sig not negative')
     val, cx, cy, ax = cube_cells(f, fail, 'the field')
     tops, _, _, tax = cube_cells(top, fail, 'top=')
     if [a.n for a in tax] != [a.n for a in ax]:
@@ -242,14 +270,21 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
     zel = np.arange(ztop, zbot - 0.5 * dz, -dz)
     gx, gy = np.meshgrid(xax, yax)
     ds  = store.as_store(dem)
-    da  = np.array(ds.array, '=f8').reshape(ds.axes[1].n, ds.axes[0].n)
+    ## a DEM of one axis is a profile in x, the same ground at every y (#536)
+    yaxis = ds.axes[1] if len(ds.axes) > 1 else None
+    da  = np.array(ds.array, '=f8').reshape(1 if yaxis is None else yaxis.n, ds.axes[0].n)
     nod = float(str(ds.header.get('nodata', '-9999')).strip('"'))
     da[(da <= nod + 1e-6) | ~np.isfinite(da)] = np.nan
-    ddx, ddy = ds.axes[0].d, ds.axes[1].d
+    ddx = ds.axes[0].d
     dex = [rsf._fmt(float(a.o + a.d * k)) for a in ds.axes[:2] for k in (0, a.n - 1)]
+    if yaxis is None:
+        span = spans = f'x {dex[0]} to {dex[1]} m at every y'
+    else:
+        span, spans = f'x {dex[0]} to {dex[1]} m, y {dex[2]} to {dex[3]} m', f'x {dex[0]} to {dex[1]} m and y {dex[2]} to {dex[3]} m'
 
     def dem_ix(qx, qy):
-        return (qy - ds.axes[1].o) / ddy, (qx - ds.axes[0].o) / ddx
+        fy = np.zeros(np.shape(qy)) if yaxis is None else (qy - yaxis.o) / yaxis.d
+        return fy, (qx - ds.axes[0].o) / ddx
 
     def beyond(qx, qy):
         fy, fx = dem_ix(qx, qy)
@@ -260,8 +295,8 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
     ## from elsewhere, or nothing (#374)
     hole = ~np.isfinite(da)
     if not np.any(bilinear((~hole).astype(float), *dem_ix(gx, gy)) > 0):
-        fail(f'dem= holds no finite sample under the grid: it spans x {dex[0]} to {dex[1]} m and '
-             f'y {dex[2]} to {dex[3]} m, the grid x {rsf._fmt(xax[0])} to {rsf._fmt(xax[-1])} m and '
+        fail(f'dem= holds no finite sample under the grid: it spans {spans}, '
+             f'the grid x {rsf._fmt(xax[0])} to {rsf._fmt(xax[-1])} m and '
              f'y {rsf._fmt(yax[0])} to {rsf._fmt(yax[-1])} m, and every sample the nodes read is nodata '
              f'({rsf._fmt(nod)}) or not finite; give a DEM that holds elevations there')
     if hole.any():
@@ -271,7 +306,7 @@ def run(f, *, top=None, dem=None, x0=None, y0=None, dx=None, nx=None, ny=None, z
                                                    (beyond(px, py) if hang == 'cells' else 0, len(px), 'cells'))
            if n]
     if off:
-        note.info(f'dem= (x {dex[0]} to {dex[1]} m, y {dex[2]} to {dex[3]} m) does not cover '
+        note.info(f'dem= ({span}) does not cover '
                   f'{" and ".join(off)}, which took the elevation of its nearest edge')
     da  = np.where(np.isfinite(da), da, np.nanmedian(da))
     if demsig > 0:

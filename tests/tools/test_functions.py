@@ -227,6 +227,51 @@ def rewritten(name, res, path, work, store):
           f'{out.read_bytes()[:200]!r} vs {Path(path).read_bytes()[:200]!r}')
 
 
+def geometry_tables(build, work):
+    '''geometry, a function from its first commit: the stations' and
+    sources' tables and a header table in, the four outputs by name,
+    against its command line.'''
+    import numpy as np
+    from gabbro import geometry
+    from gabbro.io import rsf, store
+
+    rng = np.random.default_rng(20261218)
+    st  = Path('gm_st.csv')
+    sr  = Path('gm_sr.csv')
+    xs  = 10.0 * np.arange(8)
+    st.write_text('name,x,y,z\n' + ''.join(f'{101 + k},{500000 + 0.8 * x:.3f},{4400000 + 0.6 * x + rng.uniform(-1, 1):.3f},'
+                                            f'{300 + 0.1 * x:.2f}\n' for k, x in enumerate(xs)))
+    sr.write_text('name,x,y,z\n7,500004.0,4400003.0,300.5\n8,500044.0,4400033.0,304.5\n')
+    keys = {f'key{k + 1}': f'"{v}"' for k, v in enumerate(['tracl', 'ep', 'tracf', 'offset', 'gelev', 'selev', 'scalel',
+                                                            'scalco', 'sx', 'sy', 'gx', 'gy', 'counit'])}
+    tab = np.zeros((16, 13), '=i4')
+    tab[:, 0] = np.arange(16) + 1
+    tab[:, 1] = np.repeat([7, 8], 8)
+    tab[:, 2] = np.tile(101 + np.arange(8), 2)
+    hdr = 'gm_hdr.rsf'
+    with rsf.create(hdr, axes=[rsf.Axis(13, 1, 0, None, None), rsf.Axis(16, 1, 0, 'Trace', None)],
+                    dtype='int32', data_format='native_int', pack=True, keys=keys) as w:
+        w.array[:] = tab
+    names = ['out', 'srcout', 'distout', 'hdrout']
+    outs  = {n: f'gm_{n}.rsf' for n in names}
+    p = shell(build, 'geometry', f'src={sr}', 'dist=3d', f'hdr={hdr}', 'skey=ep', 'rkey=tracf',
+              *[f'{n}={outs[n]}' for n in names[1:]], st, outs['out'])
+    check('geometry: the command line runs', p.returncode == 0, p.stderr)
+    res, printed, heard = hear('geometry', geometry.run, str(st), src=str(sr), dist='3d', hdr=hdr, skey='ep',
+                               rkey='tracf')
+    check('geometry: run() returns every output by name, out first', list(res) == names, str(list(res)))
+    for n in names:
+        same_as_file(f'geometry, {n}', res[n], outs[n], rsf, np)
+        rewritten(f'geometry, {n}', res[n], outs[n], work, store)
+    check('geometry: run() prints nothing and reports the command line\'s stderr line',
+          printed == '' and [f'geometry: {x}' for x in heard] == p.stderr.splitlines(), f'{printed!r} {heard} {p.stderr!r}')
+    got = refused(geometry.run, str(st), hdr=hdr, skey='ep', rkey='tracf')
+    p   = shell(build, 'geometry', f'hdr={hdr}', 'skey=ep', 'rkey=tracf', st, 'gm_bad.rsf')
+    check('geometry refuses hdr= without src= as ToolError in the command line\'s words, printing nothing',
+          got is not None and got[0] == 'geometry' and got[2] == '' and p.returncode == 1
+          and p.stderr == f'geometry: {got[1]}\n' and not Path('gm_bad.rsf').exists(), f'{got} {p.returncode} {p.stderr!r}')
+
+
 def volumes(build, work):
     '''volgrid, a function from its first commit: a field of a joint
     inversion's cells, its layer tops and a DEM in, the volume and two
@@ -317,8 +362,8 @@ def volumes(build, work):
           np.array_equal(held.array, was, equal_nan=True))
     for what, kw, argv in [
             ('no layer tops', dict(dem=dm, **grid), [f'dem={dm}'] + gargs),
-            ('a grid of one node in x', dict(top=tp, dem=dm, **dict(grid, nx=1)),
-             [f'top={tp}', f'dem={dm}'] + gargs[:3] + ['nx=1', 'ny=9']),
+            ('a grid of no node in x', dict(top=tp, dem=dm, **dict(grid, nx=0)),
+             [f'top={tp}', f'dem={dm}'] + gargs[:3] + ['nx=0', 'ny=9']),
             ('a ground it does not have', dict(top=tp, dem=dm, hang='sky', **grid),
              [f'top={tp}', f'dem={dm}'] + gargs + ['hang=sky']),
             ('layer tops of other axes', dict(top=ts, dem=dm, **grid), [f'top={ts}', f'dem={dm}'] + gargs)]:
@@ -830,6 +875,7 @@ def main():
               f'{got} {p.returncode} {p.stderr!r}')
     gates(build, work)
     volumes(build, work)
+    geometry_tables(build, work)
 
     location(build, work)
     source_location(build, work, rsf, store, np)
@@ -2028,6 +2074,7 @@ MISSING = {
                     'recs=nosuch.rsf', 'out.rsf'],
     'ddreloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],
     'elevslice'  : ['th=nosuch.rsf', 'zs=nosuch.rsf', 'at=1', NOSUCH, 'out.rsf'],
+    'geometry'   : [NOSUCH, 'out.rsf'],
     'graph'      : [NOSUCH, 'out.png'],
     'grey'       : [NOSUCH, 'out.png'],
     'hypoloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],

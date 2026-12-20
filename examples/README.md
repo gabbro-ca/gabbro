@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-12-18 11:47 MST
+Updated 2026-12-18 22:33 MST
 
 Each directory here is a flow that makes its own small synthetic
 data (all but one, `quarry_blast`, which reads a real record kept
@@ -19,6 +19,7 @@ under `gb repro`.
 | [spectra](spectra/README.md) | three tones in white noise: their frequencies, amplitudes, the noise floor, and Parseval, from `fft1` and `psd` | math, noise, fft1, psd | pipelines, a python action drawing a png |
 | [slant_stack](slant_stack/README.md) | linear events focused in the tau-p domain, and the dot-product test of the adjoint | math, slant, noise | pipelines, a python action drawing a png |
 | [fk_3d](fk_3d/README.md) | a 3-D plane wave on the line `k = -p f` in frequency and two wavenumbers, and back | math, fft1, fft3 | one pipeline of three transforms, intermediates never on disk |
+| [fk_filter](fk_filter/README.md) | the slow event of a gather kept and the fast one removed by a mask on the f-k plane, and a mask of ones changing nothing | math, fft1, fft3, dd, add | two inputs to one pipeline (`add mode=mul` of a spectrum and a mask), intermediates never on disk |
 | [gain_agc](gain_agc/README.md) | programmed gain undoing a known decay exactly, and agc flattening it without being told | math, gain, agc | pipelines, a python action drawing a png |
 | [deconvolution](deconvolution/README.md) | spiking deconvolution giving back the reflectivity under a ringing minimum-phase wavelet | spike, noise, math, convolve, deco | pipelines |
 | [smooth_vs_filter](smooth_vs_filter/README.md) | the frequency responses of triangle smoothing, a Butterworth, and a trapezoid, each equal to theory | math, smooth, bandpass, filter | pipelines, a python action drawing a png |
@@ -27,6 +28,7 @@ under `gb repro`.
 | [earthquake_location](earthquake_location/README.md) | thirty planted earthquakes under a hill located in a 3D model: absolute locations from several starts, and the double difference sharpening the cluster | math, ttfield, hypoloc, ddreloc | plain tasks naming their fields through parameters, python actions writing rsf files and a png |
 | [blast_labels](blast_labels/README.md) | an explosion and a strike-slip under an 80-station array, from a SEG-Y field file to a label for each, a blast or not, by the first motions of its P picks, and a place | convert, put, bandpass, stalta, pickphase, firstmotion, math, ttfield, hypoloc, window, wiggle | side outputs read by later tasks (`trigout=`, `eventsout=`, `polout=`), python actions writing rsf files and drawing pngs |
 | [das_node_picks](das_node_picks/README.md) | P and S picks on a fibre down a hole and back up and on 3C nodes, each with the SNR around it and a class (good, nominal, bad) that says how far it can be trusted; detection taking the S for a weak P; the same flow on real records from a directory | bandpass, math, stalta, pickphase | side outputs read by later tasks, python actions writing trigger tables, csv tables and a png, `f.fetch` of real records when an environment variable is set |
+| [line_masw](line_masw/README.md) | a synthetic 2D line of shots and nodes from SEG-Y to a Vs section by roll-along MASW, held to the model's phase velocities and its time-averaged Vs, and on to an FWI start model and shots prepared for the misfit | rayleigh, convert, put, window, reverse, dispersion, cat, stack, pickpanel, jointvs, smooth, math, convolve, bandpass, mutter, scale, wavelet, grey, wiggle, graph | pipelines (a spread cut and transformed in one pipe), side outputs read by later tasks (`topout=`, `predout=`), python actions writing rsf files and drawing a png |
 | [quarry_blast](quarry_blast/README.md) | a real record: a catalogued quarry blast on 144 nodes, its loud windows, spectra, and first arrival against the catalogue; needs `GB_EXAMPLE_DATA` | taper, bandpass, envelope, segment, transp, winselect, psd, smooth, scale, window | `f.fetch` of a raw input outside the flow, side outputs, python actions drawing pngs |
 
 Many of the flows have a python function as a task, the "python

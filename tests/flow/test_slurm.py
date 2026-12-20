@@ -492,10 +492,12 @@ def body(root):
     check('script c asks for its gpus', '#SBATCH --gpus=2\n' in script_c)
     check('script c asks for its constraint',
           '#SBATCH --constraint=v100\n' in script_c)
+    ## a script names its flow and logs under the temp folder, whose path
+    ## may hold any word, so a flag it must not carry is looked for past it
     check('script c omits the unset partition',
-          '--partition' not in script_c, script_c)
+          '--partition' not in script_c.replace(str(root), ''), script_c)
     check('script c omits the unset account',
-          '--account' not in script_c, script_c)
+          '--account' not in script_c.replace(str(root), ''), script_c)
     check('log directories exist before the jobs run',
           Path('.gabbro/logs/b').is_dir() and Path('.gabbro/logs/c').is_dir())
     recorded = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
@@ -1274,11 +1276,14 @@ def body(root):
         check(f'step b carries {want}', f' {want} ' in f' {line_b} ', line_b)
     check('step a takes one cpu', ' -c1 ' in f' {line_a} ', line_a)
     check('step c asks for its gpus', ' --gpus=2 ' in f' {line_c} ', line_c)
-    check('step a asks for no gpus', '--gpus' not in line_a, line_a)
+    ## a step's line names its flow under the temp folder, whose path may
+    ## hold any word, so a flag it must not carry is looked for past it
+    bare_a, bare_b = (s.replace(str(root), '') for s in (line_a, line_b))
+    check('step a asks for no gpus', '--gpus' not in bare_a, line_a)
     check('a step never carries batch-only resources',
-          '--mem' not in line_b and '--partition' not in line_b, line_b)
+          '--mem' not in bare_b and '--partition' not in bare_b, line_b)
     check('the step runs the step mode on its task',
-          ' --step ' in f' {line_b} ' and '--worker' not in line_b, line_b)
+          ' --step ' in f' {line_b} ' and '--worker' not in bare_b, line_b)
     check('the step is told its cpus', ' --cpus 4' in f' {line_b} ', line_b)
     prov = json.loads(Path('b.rsf.prov.json').read_text())
     check('the sidecar carries the step id',
@@ -1358,7 +1363,7 @@ def body(root):
     script_w = Path('.gabbro/slurm/wide.sb').read_text()
     check('an all-budget job asks for an exclusive node',
           '#SBATCH --exclusive\n' in script_w and
-          '--cpus-per-task' not in script_w, script_w)
+          '--cpus-per-task' not in script_w.replace(str(root), ''), script_w)
     script_c = Path('.gabbro/slurm/copy.sb').read_text()
     check('an ordinary job still asks for its cpus',
           '#SBATCH --cpus-per-task=1\n' in script_c, script_c)

@@ -240,6 +240,90 @@ def seam_start_checks(work, build):
           and 'the shim was run' not in err, err)
 
 
+def sibling_seam_checks(work, build):
+    '''a sibling's python-backed tool (ADR 0046, the amendment of
+    2026-12-19; the core's ADR 0080): its --describe names a module of
+    the sibling's own package, which the engine starts itself, found
+    in the sibling's checkout above the binary as the launcher finds
+    it, with the core's package after it; the task is keyed on both
+    packages, so an edit to the sibling's module rebuilds what it
+    wrote. the sibling's tool here bears the name of a tool of the
+    core's table, as a tool does while it moves to a sibling, and
+    its module, not the table's, is the one run. the launcher's own
+    report of the module is held first.'''
+    def py_of(name):
+        return describe(Path(build) / f'gb{name}').python
+    check('a python-backed tool names its module and its name rule',
+          py_of('velbody') == {'module': 'gabbro.passive.velbody', 'named': False}
+          and py_of('grey') == {'module': 'gabbro.plot.cli', 'named': True}
+          and py_of('window') is None,
+          f'{py_of("velbody")}, {py_of("grey")}, {py_of("window")}')
+    sib  = work / 'sib'
+    pkg  = sib / 'python' / 'fakesib'
+    pkg.mkdir(parents=True)
+    (pkg / '__init__.py').write_text('')
+    mark = sib / 'ran'
+    mod  = pkg / 'vb.py'
+    mod.write_text(f'import sys\nfrom pathlib import Path\n'
+                   f'from gabbro.passive import velbody\n'
+                   f'Path({str(mark)!r}).write_text("fakesib.vb")\n'
+                   f'sys.exit(velbody.main(sys.argv[1:]))\n')
+    real = Path(build) / 'gbvelbody'
+    stub = sib / 'build' / 'gbvelbody'
+    stub.parent.mkdir()
+    stub.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then "{real}" '
+                    f'--describe | /usr/bin/sed -e \'s/"module":"[a-z_.]*"/'
+                    f'"module":"fakesib.vb"/\'; exit; fi\n'
+                    f'echo "the shim was run" >&2\nexit 99\n')
+    stub.chmod(0o755)
+    pars  = {'fac': 0.5, 'op': 'scale', 'rad': 10, 'x0': 0, 'y0': 0}
+    saved = os.environ.pop('GB_PYTHONPATH', None)
+    try:
+        def sflow():
+            f = Flow(workdir=work / '.sib', env=dict(os.environ))
+            f.tool(describe(stub))
+            f.add(Task(name='vb', tool='velbody', inputs=[str(work / 'seed.rsf')],
+                       output=str(work / 'vb_sib.rsf'), params=dict(pars)))
+            return f
+        f = sflow()
+        try:
+            done, err = f.run(executor=ProcExecutor(f)), ''
+        except ProcError as exc:
+            done, err = 0, str(exc)
+        check('a sibling\'s python-backed tool runs as its module, not its shim',
+              done == 1 and mark.exists(), err)
+        check('it writes the bytes the core\'s tool writes from the shell',
+              (work / 'vb_sib.rsf').exists()
+              and (work / 'vb_sib.rsf').read_bytes() == (work / 'vb_shell.rsf').read_bytes())
+        check('its task stays up to date', sflow().stale() == set(), str(sflow().stale()))
+        kept = mod.read_text()
+        mod.write_text(kept + '## an edit\n')
+        stale = sflow().stale()
+        check('an edit to the sibling\'s module rebuilds what it wrote',
+              stale == {'vb'} and 'tool changed' in sflow().why('vb'), str(stale))
+        mod.write_text(kept)
+        check('the module as it was keeps the key it had', sflow().stale() == set(),
+              str(sflow().stale()))
+        ## GB_PYTHONPATH names the core's package, as the example gate
+        ## sets it: the sibling's own package is still found above
+        ## its binary, ahead of it, and nothing is rebuilt.
+        os.environ['GB_PYTHONPATH'] = str(ROOT / 'python')
+        mark.unlink()
+        f = sflow()
+        f.tool(describe(stub))
+        (work / 'vb_sib.rsf').unlink()
+        try:
+            done, err = f.run(executor=ProcExecutor(f)), ''
+        except ProcError as exc:
+            done, err = 0, str(exc)
+        check('with GB_PYTHONPATH naming the core, the sibling\'s module is still found and run',
+              done == 1 and mark.exists(), err)
+        os.environ.pop('GB_PYTHONPATH')
+    finally:
+        if saved is not None:
+            os.environ['GB_PYTHONPATH'] = saved
+
+
 def header_class_checks(work, build):
     '''the engine follows a binary into the task key where the readers
     read one (ADR 0026, the amendment of 2026-12-02; issue #164): an
@@ -688,6 +772,7 @@ def main():
 
     seam_checks(work, build)
     seam_start_checks(work, build)
+    sibling_seam_checks(work, build)
     header_class_checks(work, build)
     missing_tool_checks(work, build)
     default_executor_checks(work, build)

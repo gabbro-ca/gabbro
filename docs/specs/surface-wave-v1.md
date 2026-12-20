@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-13 23:41 MST
+Updated 2026-12-19 08:25 MST
 
 **Changed 2026-12-13 23:41 MST (issue #471, decided on the maintainer's rules
 2026-12-13): `pickpanel` takes double.** Its panel may be float or
@@ -672,7 +672,11 @@ maintainers are the authors of the usage papers.
     2026-11-17, when T was turned clockwise, so the correlator needed
     no change. `arraybeam`, gabbro-passive's beam from the
     cross-spectral matrix, takes the same convention by ADR 0068 and
-    does not yet write a key.
+    writes `arraybeam_slowness=propagation` on its panel and its
+    peaks, and `arraybeam_baz=clockwise` on its peaks, the
+    backazimuth counted clockwise from north. (Changed 2026-12-19 08:25 MST:
+    the keys came with gabbro-passive #23 of 2026-12-18; this said
+    `arraybeam` did not yet write a key.)
   - *The readers.* No tool reads a `beamsteer` panel; the polar
     picture is the plot's. Of the correlation volume's readers, the
     ones whose output turns with T are those that read a phase on a

@@ -25,6 +25,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
@@ -84,11 +88,202 @@ static double val(const float *f, const double *d, int64_t k)
     return d != NULL ? d[k] : (double)f[k];
 }
 
-/* v into sample k: a float buffer takes it narrowed. */
-static void put(float *f, double *d, int64_t k, double v)
+/* an offset as it is held: narrowed to float unless the gather or x=
+ * is double, as a float table of offsets always held it. */
+static double held(double v, int xdbl)
 {
-    if (d != NULL) d[k] = v;
-    else           f[k] = (float)v;
+    return xdbl ? v : (double)(float)v;
+}
+
+
+/* "gather g: " before a message about one row of x=, nothing when one
+ * row of offsets serves every gather. */
+static const char *where(char *buf, size_t len, int64_t r, int64_t xrows)
+{
+    if (xrows == 1) buf[0] = '\0';
+    else            snprintf(buf, len, "gather %lld: ", (long long)r);
+    return buf;
+}
+
+/* the spectra of one gather's kept traces over the band bins kmin to
+ * kmax, divided by their magnitude under norm=y, and per bin the count
+ * of traces whose spectrum is nonzero there. halfcomplex packing: bin
+ * 0 at hc[0], bin k at (hc[2k-1], hc[2k]), nyquist of an even length
+ * alone at hc[n-1]. 0, or -1 when the transform failed. */
+static int spectra(const float *f, const double *d, int64_t base, int nin,
+                   int nfft, double d1, const int *keep, int nkeep,
+                   int kmin, int kmax, int norm, rfft_plan plan,
+                   double *hc, double *spec, int *live)
+{
+    const int nk = kmax - kmin + 1;
+    int       i, j, k;
+
+    for (k = 0; k < nk; k++) live[k] = 0;
+    for (j = 0; j < nkeep; j++) {
+        int64_t tr = base + (int64_t)keep[j] * nin;
+
+        for (i = 0; i < nin;  i++) hc[i] = val(f, d, tr + i);
+        for (i = nin; i < nfft; i++) hc[i] = 0.0;
+        if (rfft_forward(plan, hc, d1) != 0) return -1;
+        for (k = kmin; k <= kmax; k++) {
+            double re, im, mag;
+
+            if (k == 0)                 { re = hc[0];        im = 0.0; }
+            else if (2 * k == nfft)     { re = hc[nfft - 1]; im = 0.0; }
+            else { re = hc[2 * k - 1]; im = hc[2 * k]; }
+            mag = sqrt(re * re + im * im);
+            if (mag > 0.0) live[k - kmin]++;
+            if (norm) {
+                if (mag > 0.0) { re /= mag; im /= mag; }
+                else           { re = 0.0;  im = 0.0;  }
+            }
+            spec[((int64_t)j * nk + (k - kmin)) * 2]     = re;
+            spec[((int64_t)j * nk + (k - kmin)) * 2 + 1] = im;
+        }
+    }
+    return 0;
+}
+
+/* the fewest traces live at any bin of one gather. */
+static int fewest(const int *live, int nk, int nkeep)
+{
+    int m = nkeep, k;
+
+    for (k = 0; k < nk; k++)
+        if (live[k] < m) m = live[k];
+    return m;
+}
+
+/* the transform of one gather: for each velocity undo the moveout and
+ * sum. the sum is over the traces live at the bin, so it is divided
+ * by their count, never by the traces kept, under either norm=: a dead
+ * trace adds nothing (the 2026-09-26 review, 4.3, and its ruling on
+ * norm=n; park, miller and xia 1998). a double panel (dpan) is kept
+ * and fnorm= divided in double, a float one (panel) in float. */
+static void transform(const double *spec, const int *live, const double *ax,
+                      int nkeep, int kmin, int kmax, double df, double vmin,
+                      double dv, int nv, int fnorm, float *panel,
+                      double *dpan)
+{
+    const int nk = kmax - kmin + 1;
+    int       iv, j, k;
+
+    for (iv = 0; iv < nv; iv++) {
+        double c = vmin + iv * dv;
+
+        for (k = kmin; k <= kmax; k++) {
+            double w  = 2.0 * M_PI * k * df;
+            double sr = 0.0, si = 0.0;
+
+            for (j = 0; j < nkeep; j++) {
+                double ph = w * ax[j] / c;
+                double cs = cos(ph), sn = sin(ph);
+                double re = spec[((int64_t)j * nk + (k - kmin)) * 2];
+                double im = spec[((int64_t)j * nk + (k - kmin)) * 2 + 1];
+
+                sr += re * cs - im * sn;
+                si += re * sn + im * cs;
+            }
+            {
+                const int cnt = live[k - kmin];
+
+                if (dpan != NULL)
+                    dpan[(int64_t)iv * nk + (k - kmin)] = cnt > 0
+                        ? sqrt(sr * sr + si * si) / (double)cnt
+                        : 0.0;
+                else
+                    panel[(int64_t)iv * nk + (k - kmin)] = cnt > 0
+                        ? (float)(sqrt(sr * sr + si * si) / (double)cnt)
+                        : 0.0f;
+            }
+        }
+    }
+    if (fnorm && dpan != NULL) {
+        for (k = 0; k < nk; k++) {
+            double m = 0.0;
+
+            for (iv = 0; iv < nv; iv++)
+                if (dpan[(int64_t)iv * nk + k] > m)
+                    m = dpan[(int64_t)iv * nk + k];
+            if (m > 0.0)
+                for (iv = 0; iv < nv; iv++) dpan[(int64_t)iv * nk + k] /= m;
+        }
+    } else if (fnorm) {
+        for (k = 0; k < nk; k++) {
+            float m = 0.0f;
+
+            for (iv = 0; iv < nv; iv++)
+                if (panel[(int64_t)iv * nk + k] > m)
+                    m = panel[(int64_t)iv * nk + k];
+            if (m > 0.0f)
+                for (iv = 0; iv < nv; iv++) panel[(int64_t)iv * nk + k] /= m;
+        }
+    }
+}
+
+/* what every gather of a call shares: the samples, the band, the
+ * velocity axis, the traces kept per row of offsets, and a scratch
+ * transform, spectrum, count and plan per thread. */
+typedef struct {
+    const float  *data;
+    const double *ddat;
+    const int    *keep;
+    const int    *nkeep;
+    const double *ax;
+    double       *hc;
+    double       *spec;
+    int          *live;
+    rfft_plan    *plan;
+    int64_t       xrows;
+    double        d1, df, vmin, dv;
+    int           nin, n2, nfft, kmin, kmax, nv, norm, fnorm;
+} job;
+
+/* gathers g0 to g0 + nb - 1, each by one thread from start to end, so
+ * the bytes do not depend on the thread count: their panels into a
+ * block (panel or dpan), or with both NULL their live counts alone.
+ * glive[b] takes gather g0 + b's fewest live traces. 0, or -1 when a
+ * transform failed. */
+static int run_gathers(const job *jb, int64_t g0, int64_t nb, int nuse,
+                       float *panel, double *dpan, int *glive)
+{
+    const int     nk   = jb->kmax - jb->kmin + 1;
+    const int64_t npan = (int64_t)nk * jb->nv;
+    int           bad  = 0;
+    int64_t       b;
+
+    (void)nuse;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static) num_threads(nuse)
+#endif
+    for (b = 0; b < nb; b++) {
+        int64_t g  = g0 + b;
+        int64_t r  = jb->xrows == 1 ? 0 : g;
+        int     th = 0;
+        double *hc, *spec;
+        int    *live;
+
+#ifdef _OPENMP
+        th = omp_get_thread_num();
+#endif
+        hc   = jb->hc   + (size_t)th * (size_t)jb->nfft;
+        spec = jb->spec + (size_t)th * (size_t)jb->n2 * (size_t)nk * 2;
+        live = jb->live + (size_t)th * (size_t)nk;
+        if (spectra(jb->data, jb->ddat, g * jb->nin * jb->n2, jb->nin,
+                    jb->nfft, jb->d1, jb->keep + r * jb->n2, jb->nkeep[r],
+                    jb->kmin, jb->kmax, jb->norm, jb->plan[th], hc, spec,
+                    live) != 0) {
+            bad = 1;
+            continue;
+        }
+        glive[b] = fewest(live, nk, jb->nkeep[r]);
+        if (panel != NULL || dpan != NULL)
+            transform(spec, live, jb->ax + r * jb->n2, jb->nkeep[r],
+                      jb->kmin, jb->kmax, jb->df, jb->vmin, jb->dv, jb->nv,
+                      jb->fnorm, panel != NULL ? panel + b * npan : NULL,
+                      dpan != NULL ? dpan + b * npan : NULL);
+    }
+    return bad ? -1 : 0;
 }
 
 int gb_tool_dispersion(int argc, char **argv)
@@ -98,24 +293,29 @@ int gb_tool_dispersion(int argc, char **argv)
     gb_file    *in    = NULL;
     gb_file    *xf    = NULL;
     gb_file    *out   = NULL;
-    float      *data  = NULL;
-    float      *xoff  = NULL;
-    float      *panel = NULL;
-    double     *ddat  = NULL;    /* a double gather's samples */
-    double     *dxof  = NULL;    /* offsets held as double */
-    double     *dpan  = NULL;    /* a double gather's panel */
+    float      *data  = NULL;    /* a float volume's samples */
+    double     *ddat  = NULL;    /* a double volume's samples */
+    float      *xoff  = NULL;    /* x= read as float */
+    double     *xs    = NULL;    /* the offsets, a row per gather or one for all */
+    double     *ax    = NULL;    /* per row, |x| of the traces kept */
+    int        *keep  = NULL;    /* per row, the traces kept, in order */
+    int        *nkeep = NULL;    /* per row, how many */
+    int        *sided = NULL;    /* per row, whether the offsets carry both signs */
+    int        *glive = NULL;    /* per gather, the fewest live traces at a bin */
+    float      *panel = NULL;    /* a block of float panels */
+    double     *dpan  = NULL;    /* a block of double panels */
     double     *hc    = NULL;
-    double     *spec  = NULL;    /* re, im per (trace, band bin) */
-    int        *live  = NULL;    /* traces with a nonzero spectrum, per band bin */
-    rfft_plan   plan  = NULL;
+    double     *spec  = NULL;
+    int        *live  = NULL;
+    rfft_plan  *plan  = NULL;
+    job         jb;
     const char *xpath, *xunit = NULL, *sides;
-    int         two_sided = 0;
     gb_axis     ax1, ax2, oax;
-    char        unit_buf[128];
+    char        unit_buf[128], at[48];
     double      vmin, vmax, fmin, fmax, df, dv;
     int         nv, nin, n2, nfft, nf, kmin, kmax, nk, norm, fnorm, live_min;
-    int         j, k, iv, i, dbl, xdbl;
-    int64_t     total;
+    int         j, i, dbl, xdbl, nthr, nuse = 0, t;
+    int64_t     total, ng, xrows = 1, r, npan, block, nb, done, g;
     ssize_t     got;
     int         rc = 0;
 
@@ -203,8 +403,12 @@ int gb_tool_dispersion(int argc, char **argv)
         rc = fail_msg("a gather needs at least two samples and two traces");
         goto done;
     }
-    if (gb_size(in) != (int64_t)nin * n2) {
-        rc = fail_msg("one gather at a time; window the volume first");
+    /* a volume is gathers along axis 3 and up, each transformed alone
+     * into a panel of its own (issue #551) */
+    total = gb_size(in);
+    ng    = total / ((int64_t)nin * n2);
+    if (ng < 1) {
+        rc = fail_msg("the input holds no gather");
         goto done;
     }
     if (!(ax1.d > 0.0)) {
@@ -259,55 +463,98 @@ int gb_tool_dispersion(int argc, char **argv)
         rc = fail_msg("no frequency bin lies between fmin= and fmax=");
         goto done;
     }
-    nk = kmax - kmin + 1;
+    nk   = kmax - kmin + 1;
+    npan = (int64_t)nk * nv;
 
-    total = gb_size(in);
+    /* the volume is held whole; the panels a block at a time, as many
+     * gathers as fit in 256 MB and at least one per thread, each
+     * thread with its own transform, spectrum, counts and plan */
+    nthr = 1;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    if (nthr < 1) nthr = 1;
+    nuse  = ng < nthr ? (int)ng : nthr;
+    block = ((int64_t)1 << 28) / (npan * (dbl ? 8 : 4));
+    if (block < nuse) block = nuse;
+    if (block > ng)   block = ng;
     if (dbl) {
         ddat = malloc((size_t)total * sizeof *ddat);
-        dpan = malloc((size_t)nk * (size_t)nv * sizeof *dpan);
+        dpan = malloc((size_t)(block * npan) * sizeof *dpan);
     } else {
         data  = malloc((size_t)total * sizeof *data);
-        panel = malloc((size_t)nk * (size_t)nv * sizeof *panel);
+        panel = malloc((size_t)(block * npan) * sizeof *panel);
     }
-    hc    = malloc((size_t)nfft * sizeof *hc);
-    spec  = malloc((size_t)n2 * (size_t)nk * 2 * sizeof *spec);
-    live  = calloc((size_t)nk, sizeof *live);
-    plan  = make_rfft_plan((size_t)nfft);
+    hc    = malloc((size_t)nuse * (size_t)nfft * sizeof *hc);
+    spec  = malloc((size_t)nuse * (size_t)n2 * (size_t)nk * 2 * sizeof *spec);
+    live  = malloc((size_t)nuse * (size_t)nk * sizeof *live);
+    glive = malloc((size_t)ng * sizeof *glive);
+    plan  = calloc((size_t)nuse, sizeof *plan);
     if ((dbl ? ddat == NULL || dpan == NULL : data == NULL || panel == NULL) ||
-        hc == NULL || spec == NULL || live == NULL || plan == NULL) {
+        hc == NULL || spec == NULL || live == NULL || glive == NULL ||
+        plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
+    }
+    for (t = 0; t < nuse; t++) {
+        plan[t] = make_rfft_plan((size_t)nfft);
+        if (plan[t] == NULL) { rc = fail_msg("out of memory"); goto done; }
     }
 
     /* the offsets: from x=, or from axis 2. x= is a table of offsets,
      * not samples: the output's type follows the gather alone, and
-     * the offsets are held as double when the gather or x= is double */
+     * the offsets are held as double when the gather or x= is double.
+     * x= holds one row of n2 offsets for every gather, or a row per
+     * gather (n1 = traces, n2 = gathers: issue #551). */
     if (xpath != NULL) {
+        int64_t nx;
+
         xf = gb_open_read(xpath, &e);
         if (xf == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
-        if (gb_size(xf) != n2) {
+        nx = gb_size(xf);
+        if (nx == n2) {
+            xrows = 1;
+        } else if (ng > 1 && nx == (int64_t)n2 * ng) {
+            xrows = ng;
+        } else if (ng == 1) {
             fprintf(stderr, "dispersion: x= holds %lld offsets for %d "
-                    "traces\n", (long long)gb_size(xf), n2);
+                    "traces\n", (long long)nx, n2);
+            rc = 1;
+            goto done;
+        } else {
+            fprintf(stderr, "dispersion: x= holds %lld offsets for %lld "
+                    "gathers of %d traces; give %d, one row for every "
+                    "gather, or %lld, a row per gather\n", (long long)nx,
+                    (long long)ng, n2, n2, (long long)n2 * ng);
             rc = 1;
             goto done;
         }
     }
-    xdbl = dbl || (xf != NULL && gb_real_kind(xf) == GB_REAL_DOUBLE);
-    if (xdbl) dxof = malloc((size_t)n2 * sizeof *dxof);
-    else      xoff = malloc((size_t)n2 * sizeof *xoff);
-    if (xdbl ? dxof == NULL : xoff == NULL) {
+    xdbl  = dbl || (xf != NULL && gb_real_kind(xf) == GB_REAL_DOUBLE);
+    xs    = malloc((size_t)(xrows * n2) * sizeof *xs);
+    ax    = malloc((size_t)(xrows * n2) * sizeof *ax);
+    keep  = malloc((size_t)(xrows * n2) * sizeof *keep);
+    nkeep = malloc((size_t)xrows * sizeof *nkeep);
+    sided = malloc((size_t)xrows * sizeof *sided);
+    if (!xdbl && xf != NULL) xoff = malloc((size_t)(xrows * n2) * sizeof *xoff);
+    if (xs == NULL || ax == NULL || keep == NULL || nkeep == NULL ||
+        sided == NULL || (!xdbl && xf != NULL && xoff == NULL)) {
         rc = fail_msg("out of memory");
         goto done;
     }
     if (xf != NULL) {
-        if ((xdbl ? gb_read_reals(xf, dxof, (size_t)n2, &e)
-                  : gb_read_floats(xf, xoff, (size_t)n2, &e)) < n2) {
+        size_t nx = (size_t)(xrows * n2);
+
+        if ((xdbl ? gb_read_reals(xf, xs, nx, &e)
+                  : gb_read_floats(xf, xoff, nx, &e)) < (ssize_t)nx) {
             rc = fail_msg("x= ended early");
             goto done;
         }
+        if (!xdbl)
+            for (r = 0; r < (int64_t)nx; r++) xs[r] = (double)xoff[r];
         xunit = gb_axis_get(xf, 1).unit;
     } else {
-        for (j = 0; j < n2; j++) put(xoff, dxof, j, ax2.o + j * ax2.d);
+        for (j = 0; j < n2; j++) xs[j] = held(ax2.o + j * ax2.d, xdbl);
         xunit = ax2.unit;
         /* an axis 2 with no unit is not known to hold offsets: a
          * correlation volume's Receiver axis and a SEG-Y read's Trace
@@ -327,6 +574,18 @@ int gb_tool_dispersion(int argc, char **argv)
                     num(b1, ax2.o), num(b2, ax2.d));
         }
     }
+    /* a nan offset leaves its trace out (issue #551: a volume's gathers
+     * need not hold as many traces as one another); an infinite one is
+     * refused */
+    for (r = 0; r < xrows; r++)
+        for (j = 0; j < n2; j++)
+            if (isinf(xs[r * n2 + j])) {
+                fprintf(stderr, "dispersion: %sx= gives trace %d an infinite "
+                        "offset; a nan offset leaves a trace out\n",
+                        where(at, sizeof at, r, xrows), j);
+                rc = 1;
+                goto done;
+            }
     /* offsets=, side= before the ruling of 2026-09-26 and its alias
      * since: surface-wave-v1.md D1, ruled 2026-09-24. a one-sided
      * gather asks no question. a two-sided one must say what to do,
@@ -334,20 +593,22 @@ int gb_tool_dispersion(int argc, char **argv)
      * quietly wrong for a directional noise field, where the branches
      * differ in amplitude and in apparent moveout through the source
      * distribution rather than the structure. */
-    {
+    for (r = 0; r < xrows; r++) {
         int has_pos = 0, has_neg = 0;
 
         for (j = 0; j < n2; j++) {
-            if (val(xoff, dxof, j) > 0.0) has_pos = 1;
-            if (val(xoff, dxof, j) < 0.0) has_neg = 1;
+            if (xs[r * n2 + j] > 0.0) has_pos = 1;
+            if (xs[r * n2 + j] < 0.0) has_neg = 1;
         }
-        two_sided = has_pos && has_neg;
-    }
-    if (two_sided && sides == NULL) {
-        rc = fail_msg("the offsets carry both signs, so offsets= must be "
-                      "given: fold images both branches by |x|, causal "
-                      "keeps the positive offsets, acausal the negative");
-        goto done;
+        sided[r] = has_pos && has_neg;
+        if (sided[r] && sides == NULL) {
+            fprintf(stderr, "dispersion: %sthe offsets carry both signs, so "
+                    "offsets= must be given: fold images both branches by "
+                    "|x|, causal keeps the positive offsets, acausal the "
+                    "negative\n", where(at, sizeof at, r, xrows));
+            rc = 1;
+            goto done;
+        }
     }
     if (sides != NULL &&
         strcmp(sides, "fold")   != 0 &&
@@ -367,143 +628,96 @@ int gb_tool_dispersion(int argc, char **argv)
         goto done;
     }
 
-    /* keep one branch, if that is what was asked (D1). the traces move
-     * to the front of the buffer so everything below is unchanged. */
-    if (two_sided && sides != NULL && strcmp(sides, "fold") != 0) {
-        int want_pos = strcmp(sides, "causal") == 0;
-        int kept     = 0;
+    /* the traces each row keeps, in order: those with an offset, and of
+     * a two-sided row under offsets=causal or acausal one branch (D1).
+     * offsets enter by magnitude: a wave arrives at |x|/c on either
+     * side. */
+    for (r = 0; r < xrows; r++) {
+        const double *xr     = xs + r * n2;
+        int          *kr     = keep + r * n2;
+        double       *ar     = ax + r * n2;
+        int           branch = sided[r] && sides != NULL &&
+                               strcmp(sides, "fold") != 0;
+        int           want_pos = branch && strcmp(sides, "causal") == 0;
+        int           kept   = 0;
 
         for (j = 0; j < n2; j++) {
-            double xj = val(xoff, dxof, j);
+            double xj = xr[j];
 
-            if (want_pos ? !(xj > 0.0) : !(xj < 0.0)) continue;
-            if (kept != j) {
-                if (dbl)
-                    memmove(ddat + (int64_t)kept * nin,
-                            ddat + (int64_t)j * nin,
-                            (size_t)nin * sizeof *ddat);
-                else
-                    memmove(data + (int64_t)kept * nin,
-                            data + (int64_t)j * nin,
-                            (size_t)nin * sizeof *data);
-                put(xoff, dxof, kept, xj);
-            }
+            if (isnan(xj)) continue;
+            if (branch && (want_pos ? !(xj > 0.0) : !(xj < 0.0))) continue;
+            kr[kept] = j;
+            ar[kept] = fabs(xj);
             kept++;
         }
         if (kept < 2) {
-            fprintf(stderr, "dispersion: offsets=%s leaves %d trace%s; the "
-                    "transform needs at least two\n",
-                    sides, kept, kept == 1 ? "" : "s");
+            if (branch)
+                fprintf(stderr, "dispersion: %soffsets=%s leaves %d "
+                        "trace%s; the transform needs at least two\n",
+                        where(at, sizeof at, r, xrows), sides, kept,
+                        kept == 1 ? "" : "s");
+            else
+                fprintf(stderr, "dispersion: %sx= leaves %d trace%s with an "
+                        "offset, a nan leaving its trace out; the transform "
+                        "needs at least two\n",
+                        where(at, sizeof at, r, xrows), kept,
+                        kept == 1 ? "" : "s");
             rc = 1;
             goto done;
         }
-        n2 = kept;
+        nkeep[r] = kept;
+        for (j = 0; j < kept; j++)
+            for (i = j + 1; i < kept; i++)
+                if (ar[j] == ar[i]) {
+                    char b1[GB_NUM_MAX];
+
+                    fprintf(stderr, "dispersion: %straces %d and %d are at "
+                            "the same offset %s\n",
+                            where(at, sizeof at, r, xrows), kr[j], kr[i],
+                            num(b1, ar[j]));
+                    rc = 1;
+                    goto done;
+                }
     }
 
-    /* offsets enter by magnitude: a wave arrives at |x|/c on either side */
-    for (j = 0; j < n2; j++) put(xoff, dxof, j, fabs(val(xoff, dxof, j)));
-    for (j = 0; j < n2; j++)
-        for (i = j + 1; i < n2; i++)
-            if (val(xoff, dxof, j) == val(xoff, dxof, i)) {
-                char b1[GB_NUM_MAX];
-
-                fprintf(stderr, "dispersion: traces %d and %d are at the "
-                        "same offset %s\n", j, i,
-                        num(b1, val(xoff, dxof, j)));
-                rc = 1;
-                goto done;
-            }
-
-    /* the spectra of the band, whitened under norm=y; halfcomplex
-     * packing: bin 0 at hc[0], bin k at (hc[2k-1], hc[2k]), nyquist
-     * of an even length alone at hc[n-1]. */
-    for (j = 0; j < n2; j++) {
-        int64_t base = (int64_t)j * nin;
-
-        for (i = 0; i < nin;  i++) hc[i] = val(data, ddat, base + i);
-        for (i = nin; i < nfft; i++) hc[i] = 0.0;
-        if (rfft_forward(plan, hc, ax1.d) != 0) {
-            rc = fail_msg("the transform failed (out of memory)");
-            goto done;
-        }
-        for (k = kmin; k <= kmax; k++) {
-            double re, im, mag;
-
-            if (k == 0)                 { re = hc[0];        im = 0.0; }
-            else if (2 * k == nfft)     { re = hc[nfft - 1]; im = 0.0; }
-            else { re = hc[2 * k - 1]; im = hc[2 * k]; }
-            mag = sqrt(re * re + im * im);
-            if (mag > 0.0) live[k - kmin]++;
-            if (norm) {
-                if (mag > 0.0) { re /= mag; im /= mag; }
-                else           { re = 0.0;  im = 0.0;  }
-            }
-            spec[((int64_t)j * nk + (k - kmin)) * 2]     = re;
-            spec[((int64_t)j * nk + (k - kmin)) * 2 + 1] = im;
-        }
-    }
-
-    /* the transform: for each velocity undo the moveout and sum. the
-     * sum is over the traces live at the bin, so it is divided by
-     * their count, never by n2, under either norm=: a dead trace adds
-     * nothing (the 2026-09-26 review, 4.3, and its ruling on norm=n;
-     * park, miller and xia 1998). */
-    live_min = n2;
-    for (k = 0; k < nk; k++)
-        if (live[k] < live_min) live_min = live[k];
     dv = (vmax - vmin) / (double)(nv - 1);
-    for (iv = 0; iv < nv; iv++) {
-        double c = vmin + iv * dv;
+    jb.data  = data;
+    jb.ddat  = ddat;
+    jb.keep  = keep;
+    jb.nkeep = nkeep;
+    jb.ax    = ax;
+    jb.hc    = hc;
+    jb.spec  = spec;
+    jb.live  = live;
+    jb.plan  = plan;
+    jb.xrows = xrows;
+    jb.d1    = ax1.d;
+    jb.df    = df;
+    jb.vmin  = vmin;
+    jb.dv    = dv;
+    jb.nin   = nin;
+    jb.n2    = n2;
+    jb.nfft  = nfft;
+    jb.kmin  = kmin;
+    jb.kmax  = kmax;
+    jb.nv    = nv;
+    jb.norm  = norm;
+    jb.fnorm = fnorm;
 
-        for (k = kmin; k <= kmax; k++) {
-            double w  = 2.0 * M_PI * k * df;
-            double sr = 0.0, si = 0.0;
-
-            for (j = 0; j < n2; j++) {
-                double ph = w * val(xoff, dxof, j) / c;
-                double cs = cos(ph), sn = sin(ph);
-                double re = spec[((int64_t)j * nk + (k - kmin)) * 2];
-                double im = spec[((int64_t)j * nk + (k - kmin)) * 2 + 1];
-
-                sr += re * cs - im * sn;
-                si += re * sn + im * cs;
-            }
-            {
-                const int cnt = live[k - kmin];
-
-                if (dbl)
-                    dpan[(int64_t)iv * nk + (k - kmin)] = cnt > 0
-                        ? sqrt(sr * sr + si * si) / (double)cnt
-                        : 0.0;
-                else
-                    panel[(int64_t)iv * nk + (k - kmin)] = cnt > 0
-                        ? (float)(sqrt(sr * sr + si * si) / (double)cnt)
-                        : 0.0f;
-            }
-        }
+    /* the first block's panels before the output is opened; the
+     * header's live count is the fewest over every gather, so the
+     * gathers past the first block are counted now and transformed
+     * a block at a time below */
+    nb = block;
+    if (run_gathers(&jb, 0, nb, nuse, panel, dpan, glive) != 0 ||
+        (nb < ng && run_gathers(&jb, nb, ng - nb, nuse, NULL, NULL,
+                                glive + nb) != 0)) {
+        rc = fail_msg("the transform failed (out of memory)");
+        goto done;
     }
-    if (fnorm && dbl) {
-        /* a double panel is divided in double by its double maximum */
-        for (k = 0; k < nk; k++) {
-            double m = 0.0;
-
-            for (iv = 0; iv < nv; iv++)
-                if (dpan[(int64_t)iv * nk + k] > m)
-                    m = dpan[(int64_t)iv * nk + k];
-            if (m > 0.0)
-                for (iv = 0; iv < nv; iv++) dpan[(int64_t)iv * nk + k] /= m;
-        }
-    } else if (fnorm) {
-        for (k = 0; k < nk; k++) {
-            float m = 0.0f;
-
-            for (iv = 0; iv < nv; iv++)
-                if (panel[(int64_t)iv * nk + k] > m)
-                    m = panel[(int64_t)iv * nk + k];
-            if (m > 0.0f)
-                for (iv = 0; iv < nv; iv++) panel[(int64_t)iv * nk + k] /= m;
-        }
-    }
+    live_min = n2;
+    for (g = 0; g < ng; g++)
+        if (glive[g] < live_min) live_min = glive[g];
 
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
@@ -549,23 +763,40 @@ int gb_tool_dispersion(int argc, char **argv)
             goto done;
         }
     }
-    if ((dbl ? gb_write_reals(out, dpan, (size_t)nk * (size_t)nv, &e)
-             : gb_write_floats(out, panel, (size_t)nk * (size_t)nv, &e)) < 0) {
-        rc = gbcli_fail("dispersion", &e);
-        goto done;
+    for (done = 0; done < ng; done += nb) {
+        nb = ng - done < block ? ng - done : block;
+        if (done > 0 &&
+            run_gathers(&jb, done, nb, nuse, panel, dpan, glive + done) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        if ((dbl ? gb_write_reals(out, dpan, (size_t)(nb * npan), &e)
+                 : gb_write_floats(out, panel, (size_t)(nb * npan), &e)) < 0) {
+            rc = gbcli_fail("dispersion", &e);
+            goto done;
+        }
     }
 
 done:
     free(data);
+    free(ddat);
     free(xoff);
+    free(xs);
+    free(ax);
+    free(keep);
+    free(nkeep);
+    free(sided);
+    free(glive);
+    free(panel);
+    free(dpan);
     free(hc);
     free(spec);
-    free(panel);
-    free(ddat);
-    free(dxof);
-    free(dpan);
     free(live);
-    if (plan) destroy_rfft_plan(plan);
+    if (plan != NULL) {
+        for (t = 0; t < nuse; t++)
+            if (plan[t] != NULL) destroy_rfft_plan(plan[t]);
+        free(plan);
+    }
     gb_close(in, &e);
     gb_close(xf, &e);
     if (rc != 0) gb_discard(out);

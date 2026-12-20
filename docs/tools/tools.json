@@ -5,7 +5,7 @@
    "name": "add",
    "binary": "gbadd",
    "summary": "Combine files element by element.",
-   "description": "Each input becomes scale*(value+add) and the results are\ncombined in order. Every input must share one shape, one grid\n(the same origin and interval on every axis, since inputs of one\nshape on different grids sample different points), and a float\nformat; a difference is refused by name, and dd converts the\nformat. The standard\ninput joins only where a '-' names it: without one, a pipe or a\nfile on the standard input is not read, and one line on stderr\nsays so. Positionals are all inputs, and a file -i (input=)\nnames is read first, before them. The inputs stream block by\nblock; nothing is held whole.\n",
+   "description": "Each input becomes scale*(value+add) and the results are\ncombined in order. Every input must share one shape, one grid\n(the same origin and interval on every axis, since inputs of one\nshape on different grids sample different points), and a float\nor complex format; a difference is refused by name, and dd\nconverts the format. When any input is complex the arithmetic is\ncomplex, in double, and the output is complex: a real input joins\nas a real part with no imaginary one, and add= shifts the real\npart. So mode=mul applies a real mask or a complex filter to a\nspectrum of fft1 or fft3, and mode=div divides by one; an f-k\nfilter is fft1, fft3, add mode=mul with a mask, and the two\ninverse transforms (issue #535). The standard\ninput joins only where a '-' names it: without one, a pipe or a\nfile on the standard input is not read, and one line on stderr\nsays so. Positionals are all inputs, and a file -i (input=)\nnames is read first, before them. The inputs stream block by\nblock; nothing is held whole.\n",
    "params": [
     {
      "name": "mode",
@@ -179,7 +179,7 @@
    "name": "bandpass",
    "binary": "gbbandpass",
    "summary": "Zero-phase Butterworth bandpass along axis 1.",
-   "description": "Each trace's spectrum is scaled by a Butterworth amplitude\nresponse and transformed back, so the filter is zero phase and\nmoves no event. flo= cuts below itself, |H| =\n1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts\nabove itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is\na high-pass or low-pass, both are a bandpass, and a corner is\nwhere the response is 1/sqrt(2). nlo= and nhi= are the orders,\n4 unless said, and steeper is closer to a wall. A call with\nneither corner, a corner at or past the Nyquist 1/(2 d1), or\nflo at or above fhi is refused.\n\nThe response multiplies the trace's own discrete spectrum, which\nis a circular convolution in time: the trace's end wraps onto its\nstart. That is not a corner case. Under the chain's own flo=0.5 a\n4096-sample window that drifts by 5 counts bursts at its start to\n2.5 times the filtered rms, and any trace that ends away from\nwhere it starts does the same. pad=y is the remedy for the wrap: it\nzero-pads each trace to a fast length at least n plus the filter's\neffective length L and trims back, so the product is the linear\nconvolution. L is the time the slowest corner's envelope,\nexp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\nmagnitude's nearest singularities lie fc sin(pi/(2 n)) off the real\naxis), and at least n for an odd nlo=, whose |f|^n kink at zero\nfrequency leaves a tail falling only as a power of t. The linear\nconvolution of a trace that starts or ends away from zero still has\nan edge transient from that truncation; detrend or taper first for\nthat. pad=n, the default, keeps the circular product. Traces\nstream through block by block, so the input may be larger than\nmemory. Float or double data; run dd first for anything else.\nThe transform is double either way, and the output keeps the\ninput's type: double in, double out.\n",
+   "description": "Each trace's spectrum is scaled by a Butterworth amplitude\nresponse and transformed back, so the filter is zero phase and\nmoves no event. flo= cuts below itself, |H| =\n1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts\nabove itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is\na high-pass or low-pass, both are a bandpass, and a corner is\nwhere the response is 1/sqrt(2). nlo= and nhi= are the orders,\n4 unless said, and steeper is closer to a wall. A call with\nneither corner, a corner at or past the Nyquist 1/(2 d1), or\nflo at or above fhi is refused.\n\ndesign=band takes the analog Butterworth band-pass instead of the\ntwo cuts in series: the low-pass of order n carried to the band by\ns -> (s^2 + w0^2)/(s B), w0^2 the product and B the difference of\nthe corners. Its response is |H| = 1/sqrt(1 + x^(2 n)), x =\n(f^2 - flo fhi)/(f (fhi - flo)): one at the centre sqrt(flo fhi),\n1/sqrt(2) at both corners, and closer to a wall than the cascade\nof the same order in a narrow band. It needs both corners and one\norder (nlo= and nhi= the same, or one of them). passes= applies the\nresponse that many times, |H|^passes: passes=2 is the response of\na recursive filter run forward and backward, whose corners are at\none half. The response is a function of frequency alone, never of\nd1, so traces sampled at 4 ms and at 0.4 ms get the same filter.\n\nThe response multiplies the trace's own discrete spectrum, which\nis a circular convolution in time: the trace's end wraps onto its\nstart. That is not a corner case. Under the chain's own flo=0.5 a\n4096-sample window that drifts by 5 counts bursts at its start to\n2.5 times the filtered rms, and any trace that ends away from\nwhere it starts does the same. pad=y is the remedy for the wrap: it\nzero-pads each trace to a fast length at least n plus the filter's\neffective length L and trims back, so the product is the linear\nconvolution. L is the time the slowest corner's envelope,\nexp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\nmagnitude's nearest singularities lie fc sin(pi/(2 n)) off the real\naxis; under design=band, the band's poles nearest it), and at\nleast n when nlo= times passes= is odd, whose |f|^m kink at zero\nfrequency leaves a tail falling only as a power of t. The linear\nconvolution of a trace that starts or ends away from zero still has\nan edge transient from that truncation; detrend or taper first for\nthat. pad=n, the default, keeps the circular product. Traces\nstream through block by block, so the input may be larger than\nmemory. Float or double data; run dd first for anything else.\nThe transform is double either way, and the output keeps the\ninput's type: double in, double out.\n",
    "params": [
     {
      "name": "flo",
@@ -200,6 +200,14 @@
     {
      "name": "pad",
      "type": "bool"
+    },
+    {
+     "name": "design",
+     "type": "enum"
+    },
+    {
+     "name": "passes",
+     "type": "int"
     }
    ],
    "page": "bandpass.md"
@@ -246,7 +254,7 @@
    "name": "cat",
    "binary": "gbcat",
    "summary": "Concatenate files along an axis.",
-   "description": "Every other axis must agree across the inputs in n and in its\nsampling d, and so must the data format. An origin o that\ndiffers there is joined and said in one line on stderr, so that\nwindows cut from one trace at different start times join onto a\nnew axis. An axis one input lacks is not compared, nor is d on\nan axis of one sample. The output takes its header from the\nfirst input: on the joined axis n is the sum and d and o are the\nfirst input's, and a d that differs there is said in one line.\nA created axis gets d=1 and o=0. The standard input\njoins only where a '-' names it: without one, a pipe or a file\non the standard input is not read, and one line on stderr says\nso. The output is the standard output or -o; positionals are\nall inputs, and a file -i (input=) names is read first, before\nthem. Each input streams block by block; nothing is held\nwhole.\n\nJoined along an axis that carries an absolute time, epoch<i> of\nthe RSF spec, each input must start where the one before ends, to\nhalf a sample: the output keeps the first's epoch and o, so an\ninput that starts elsewhere would put every sample from it on at\nthe wrong time, and the join is refused before the output exists,\nnaming both times. An input without the epoch, or with one not of\nthe form, is said in one line and not checked. The keys that name\nwhat the traces are must be the same in every input that binds\nthem: mseed_ids, which names the traces of axis 2, on a join along\nany other axis, and a table's record_mseed_ids and record_epoch1\non any join; a difference is refused, naming the first trace where\nthe names differ, and a key one input lacks is said in one line. On\na join along axis 2 the output's mseed_ids is the inputs' lists\njoined in order; when an input has none, or names another number of\ntraces than its n2, the output has none and one line says so. A\nrecord that lacks a station another has joins once a trace of\nzeros stands in its place: window the short record either side of\nthat place (n2= and f2=), make the zero trace with math (n1=, d1=,\no1= and result=0), cat the three along axis 2, and give the result\nthe epoch1 and mseed_ids of the full record with put.\n",
+   "description": "Every other axis must agree across the inputs in n and in its\nsampling d, and so must the data format. An origin o that\ndiffers there is joined and said in one line on stderr, so that\nwindows cut from one trace at different start times join onto a\nnew axis. An axis one input lacks is not compared, nor is d on\nan axis of one sample. The output takes its header from the\nfirst input: on the joined axis n is the sum and d and o are the\nfirst input's, and a d that differs there is said in one line.\nA created axis gets d=1 and o=0. The standard input\njoins only where a '-' names it: without one, a pipe or a file\non the standard input is not read, and one line on stderr says\nso. The output is the standard output or -o; positionals are\nall inputs, and a file -i (input=) names is read first, before\nthem. Each input streams block by block; nothing is held\nwhole. Every input is open at once, so their number is bounded\nonly by the open-file limit (ulimit -n).\n\nJoined along an axis that carries an absolute time, epoch<i> of\nthe RSF spec, each input must start where the one before ends, to\nhalf a sample: the output keeps the first's epoch and o, so an\ninput that starts elsewhere would put every sample from it on at\nthe wrong time, and the join is refused before the output exists,\nnaming both times. An input without the epoch, or with one not of\nthe form, is said in one line and not checked. The keys that name\nwhat the traces are must be the same in every input that binds\nthem: mseed_ids, which names the traces of axis 2, on a join along\nany other axis, and a table's record_mseed_ids and record_epoch1\non any join; a difference is refused, naming the first trace where\nthe names differ, and a key one input lacks is said in one line. On\na join along axis 2 the output's mseed_ids is the inputs' lists\njoined in order; when an input has none, or names another number of\ntraces than its n2, the output has none and one line says so. A\nrecord that lacks a station another has joins once a trace of\nzeros stands in its place: window the short record either side of\nthat place (n2= and f2=), make the zero trace with math (n1=, d1=,\no1= and result=0), cat the three along axis 2, and give the result\nthe epoch1 and mseed_ids of the full record with put.\n",
    "params": [
     {
      "name": "axis",
@@ -1044,7 +1052,7 @@
    "name": "dispersion",
    "binary": "gbdispersion",
    "summary": "A gather to a frequency by phase-velocity panel, the phase-shift transform.",
-   "description": "The phase-shift transform of Park, Miller and Xia (1998), the\npanel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\ninput is a shot or virtual-shot gather, time on axis 1 and traces\nat offsets on axis 2. Time runs from the source, so a gather whose\naxis 1 starts before zero is refused: a two-sided lag gather, as\noffgather writes one, would have its acausal lags taken for\narrivals, so window min1=0 first. The offsets come from o2 and d2\nor from x=, a\nfloat or double file of one offset per trace, so an irregular gather needs\nno resampling. Each trace is transformed along time, its\nspectrum divided by its magnitude (norm=y; norm=n keeps the\namplitudes), multiplied by exp(+i w |x| / c) for every trial phase\nvelocity c, and the traces summed; the panel is the magnitude of\nthat sum over the count of traces summed, one in [0, 1] where a\nmode travels at c under norm=y. That count is, per frequency and\nunder either norm=, the traces whose spectrum is nonzero there,\nsince a dead trace adds nothing to the sum (Park, Miller and Xia\n1998); the fewest at any frequency is written to the output header\nas dispersion_live=, and norm= and fnorm= as dispersion_norm= and\ndispersion_fnorm=. Offsets enter\nby magnitude, so either branch of a virtual-shot gather images the\nsame moveout; where the offsets carry both signs, offsets= says\nwhich to image, fold, causal (positive offsets) or acausal\n(negative), and those names are the offset's sign, not a\ncorrelation's lag branch, which is why a lag axis before zero is\nrefused. side= is an alias of offsets=, its name before\n2026-09-26, kept so a flow that says side= keeps working; giving\nboth is giving one parameter twice. In a\ndirectional noise field the two branches can differ in\namplitude and in apparent moveout, the source distribution\nbeing asymmetric rather than the structure, and the fold\nthen averages two branches that disagree without saying so:\nwindow one branch first where that matters. The velocity\naxis runs from vmin= to vmax= in nv= steps, uniform in\nvelocity. The transform's phase is linear in slowness, not in\nvelocity, and an array resolves slowness uniformly, so a\nvelocity-uniform axis does not sample evenly in the quantity\nthe data can distinguish: from vmin=200 to vmax=3980 in\nnv=316 the step is 6 percent of the velocity at the slow end\nand 0.3 percent at the fast end. Set vmax= near the fastest\nmode of interest rather than far above it. A vmax= well above\nthe modes buys nothing at the top and coarsens the bottom,\nwhere surface waves live and where the resolution is wanted;\nthe frequency axis keeps the FFT bins between fmin= and fmax=,\npad= zero-pads the transform for a finer one. Three limits bound\nthe band that is worth asking for, and two are known before the\ndata are seen: the Nyquist of the time axis, 1/(2 d1); the\nspatial alias of the offsets, c/(2 dx), above which a mode of\nvelocity c is undersampled across the array; and, at the low\nend, roughly c/L for the aperture L, since a wavelength must fit\nacross the array. The third limit is not predictable: coherent\nenergy fades with frequency through attenuation and the source\nspectrum, and on real data that ceiling is usually reached well\nbelow Nyquist. It is free to measure rather than guess, because\nunder norm=y this panel IS a coherence in [0, 1] and the noise\nfloor of an m-trace sum is 1/sqrt(m), m the live count\n(dispersion_live=): the band where the\npanel's maximum clears that floor by a useful margin is the band\nworth picking. fnorm=y divides\neach frequency row by its maximum for display; pick from the\nunnormalised panel. Fewer than two traces, two traces at one\noffset, an empty band, or a missing vmin=, vmax=, or nv= is\nrefused. The tool never gains, mutes, or filters; do that first.\nThe gather is held whole in memory. Float or double data: a\ndouble gather's panel is kept and fnorm= divided in double, a\nfloat one's in float, as always; the output takes the gather's\ntype, not x='s. Run dd first for anything else.\n",
+   "description": "The phase-shift transform of Park, Miller and Xia (1998), the\npanel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\ninput is a shot or virtual-shot gather, time on axis 1 and traces\nat offsets on axis 2. Time runs from the source, so a gather whose\naxis 1 starts before zero is refused: a two-sided lag gather, as\noffgather writes one, would have its acausal lags taken for\narrivals, so window min1=0 first. The offsets come from o2 and d2\nor from x=, a\nfloat or double file of one offset per trace, so an irregular gather needs\nno resampling. A volume (gathers on axis 3 and up) gives a panel\nper gather, in parallel, each the one its gather gives alone, bit\nfor bit; x= then holds a row per gather or one for all, and a nan\noffset leaves its trace out. Each trace is transformed along time, its\nspectrum divided by its magnitude (norm=y; norm=n keeps the\namplitudes), multiplied by exp(+i w |x| / c) for every trial phase\nvelocity c, and the traces summed; the panel is the magnitude of\nthat sum over the count of traces summed, one in [0, 1] where a\nmode travels at c under norm=y. That count is, per frequency and\nunder either norm=, the traces whose spectrum is nonzero there,\nsince a dead trace adds nothing to the sum (Park, Miller and Xia\n1998); the fewest at any frequency (and gather) is written to the\noutput header as dispersion_live=, and norm= and fnorm= as dispersion_norm= and\ndispersion_fnorm=. Offsets enter\nby magnitude, so either branch of a virtual-shot gather images the\nsame moveout; where the offsets carry both signs, offsets= says\nwhich to image, fold, causal (positive offsets) or acausal\n(negative), and those names are the offset's sign, not a\ncorrelation's lag branch, which is why a lag axis before zero is\nrefused. In a\ndirectional noise field the two branches can differ in\namplitude and in apparent moveout, the source distribution\nbeing asymmetric rather than the structure, and the fold\nthen averages two branches that disagree without saying so:\nwindow one branch first where that matters. The velocity\naxis runs from vmin= to vmax= in nv= steps, uniform in\nvelocity. The transform's phase is linear in slowness, not in\nvelocity, and an array resolves slowness uniformly, so a\nvelocity-uniform axis does not sample evenly in the quantity\nthe data can distinguish: from vmin=200 to vmax=3980 in\nnv=316 the step is 6 percent of the velocity at the slow end\nand 0.3 percent at the fast end. Set vmax= near the fastest\nmode of interest rather than far above it. A vmax= well above\nthe modes buys nothing at the top and coarsens the bottom,\nwhere surface waves live and where the resolution is wanted;\nthe frequency axis keeps the FFT bins between fmin= and fmax=,\npad= zero-pads the transform for a finer one. Three limits bound\nthe band that is worth asking for, and two are known before the\ndata are seen: the Nyquist of the time axis, 1/(2 d1); the\nspatial alias of the offsets, c/(2 dx), above which a mode of\nvelocity c is undersampled across the array; and, at the low\nend, roughly c/L for the aperture L, since a wavelength must fit\nacross the array. The third limit is not predictable: coherent\nenergy fades with frequency through attenuation and the source\nspectrum, and on real data that ceiling is usually reached well\nbelow Nyquist. It is free to measure rather than guess, because\nunder norm=y this panel IS a coherence in [0, 1] and the noise\nfloor of an m-trace sum is 1/sqrt(m), m the live count\n(dispersion_live=): the band where the\npanel's maximum clears that floor by a useful margin is the band\nworth picking. fnorm=y divides\neach frequency row by its maximum for display; pick from the\nunnormalised panel. Fewer than two traces, two traces at one\noffset, an empty band, or a missing vmin=, vmax=, or nv= is\nrefused. The tool never gains, mutes, or filters; do that first.\nThe gather, or volume, is held whole in memory. Float or double\ndata: a double gather's panel is kept and fnorm= divided in\ndouble, a float one's in float, as always; the output takes the gather's\ntype, not x='s. Run dd first for anything else.\n",
    "params": [
     {
      "name": "vmin",
@@ -1402,6 +1410,97 @@
    "page": "eventmask.md"
   },
   {
+   "name": "fbpick",
+   "binary": "gbfbpick",
+   "summary": "First breaks of a gather: AIC onsets in a window about a guide, refined against a pilot of neighbouring traces.",
+   "description": "The first break of each trace of a gather: time on axis 1 (seconds),\na trace per index of axis 2 at the offset o2 + j d2 or the one x=\ngives; every index beyond axis 2 is another gather, picked on its\nown. Traces whose |offset| is outside xmin= to xmax= are not picked\nand take no part.\n\n1. The guide: t0 + |x| / v, the first arrival's moveout, or the time\nguide= gives for each trace. Each trace's onset is the AIC split of\nits samples from the guide less pre= to the guide plus post= (Maeda,\n1985; the least k ln var(x_0..x_{k-1}) + (n - k - 1) ln\nvar(x_k..x_{n-1}) over the splits from 2 to n - 3), and its SNR the\nrms of snrwin= seconds from the onset over that of snrwin= before the\nwindow. With niter=0 these are the picks, kept where the SNR is at\nleast snrmin=.\n\n2. Otherwise the onsets with that SNR, smoothed by a running median\nof nmed= traces along each side of the source (the sign of the\noffset), are the guide, and niter= times over: each trace's window\nfrom rpre= before the guide to rpost= after it, scaled to unit rms;\nthe pilot of a trace, the mean of those windows of the nmed= traces\nabout it on its side; the pilot's AIC onset; and the trace's lag\nwithin maxlag= of the pilot by normalised cross-correlation over cpre=\nbefore to cpost= after that onset. The pick is the guide's window\nstart plus the pilot's onset plus the lag, kept where the correlation\nis at least ccmin= and the SNR (the rms after the pick over that of\nsnrwin= ending gap= before it) at least snrmin=; the kept picks,\nsmoothed by a running median of gmed= traces, are the next guide. A\nrunning median holds its ends, and a trace of no pick takes its\nside's medians interpolated by trace.\n\nThe output is a table of n1 = 3 (time, the correlation, the SNR;\nfbpick_columns) per trace, zero where no pick is kept, the axes\nbeyond 1 the input's. A weak arrival is picked better on a stack of\ngathers shifted to a common moveout than on one shot alone. Float or\ndouble data; the output keeps the type. One gather is held at a\ntime.\n",
+   "params": [
+    {
+     "name": "v",
+     "type": "float"
+    },
+    {
+     "name": "t0",
+     "type": "float"
+    },
+    {
+     "name": "x",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "guide",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "xmin",
+     "type": "float"
+    },
+    {
+     "name": "xmax",
+     "type": "float"
+    },
+    {
+     "name": "pre",
+     "type": "float"
+    },
+    {
+     "name": "post",
+     "type": "float"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "nmed",
+     "type": "int"
+    },
+    {
+     "name": "gmed",
+     "type": "int"
+    },
+    {
+     "name": "rpre",
+     "type": "float"
+    },
+    {
+     "name": "rpost",
+     "type": "float"
+    },
+    {
+     "name": "cpre",
+     "type": "float"
+    },
+    {
+     "name": "cpost",
+     "type": "float"
+    },
+    {
+     "name": "maxlag",
+     "type": "float"
+    },
+    {
+     "name": "ccmin",
+     "type": "float"
+    },
+    {
+     "name": "snrmin",
+     "type": "float"
+    },
+    {
+     "name": "snrwin",
+     "type": "float"
+    },
+    {
+     "name": "gap",
+     "type": "float"
+    }
+   ],
+   "page": "fbpick.md"
+  },
+  {
    "name": "fft1",
    "binary": "gbfft1",
    "summary": "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
@@ -1690,6 +1789,76 @@
     }
    ],
    "page": "gain.md"
+  },
+  {
+   "name": "geometry",
+   "binary": "gbgeometry",
+   "summary": "Station and source coordinates from a table, a line fitted through the stations, and the distances between them.",
+   "description": "The geometry of a survey line: the stations' coordinates from a CSV\ntable, a line fitted through them,\neach station's distance along and across it, the same for the\nsources, the distance from every source to every station, and the\ntrace header table of a SEG-Y read filled with all of it.\n\nA table is CSV with a header row: a column of names and columns of\nx, y and z (elevation, metres), named by cols= or, by default, the\nfirst four columns in that order. With epsg= the coordinates are in\nthat EPSG coordinate reference system (4326 for longitude and\nlatitude, a national grid, a UTM zone) and are projected into to=\n(default epsg= itself, which must then be projected, in metres)\nthrough pyproj, the package's optional extra geo; without epsg= they\nare metres in a projected frame as they stand, and nothing beyond\nnumpy is needed. A geographic to= is refused, since distances are in\nmetres.\n\nfit=line takes the least-squares line through the stations (the\nprincipal axis of their positions), fit=ends the line from the first\nstation to the last. s, the distance along the line, runs from the\nfirst station's foot toward the last station; n, the distance\nacross it, is positive to the left. One line on stderr gives the\nstations, the line's length and the station farthest off it.\n\nThe output is a table of n1 = 6 rows (x, y, z, s, n, id; key1 to\nkey6 name them, as headermath reads them) and a column per station,\ndouble; id is the name where it is a number, else the row. The\nline's origin and direction ride as line_x0, line_y0, line_ux,\nline_uy, and the system as epsg. srcout= writes the sources' table\nin the same frame; distout= the distance from each source to each\nstation, n1 = stations and n2 = sources, horizontal (dist=2d) or\nwith the elevations (dist=3d).\n\nhdr= names a header table of convert from=segy (a row per key, a\ncolumn per trace); skey= and rkey= name its rows that hold each\ntrace's source and station names, which must be numbers in the\ntables. hdrout= writes it with sx, sy, gx and gy under the scalar\nscalco=, selev and gelev under scalel= (negative divides: -100\nkeeps centimetres), offset the distance, signed by the station's\nside of the source along the line, and counit 1; every other row is\nkept. A trace whose source or station is not in a table is refused\nwith the count and the first one.\n",
+   "params": [
+    {
+     "name": "src",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "cols",
+     "type": "string"
+    },
+    {
+     "name": "epsg",
+     "type": "int"
+    },
+    {
+     "name": "to",
+     "type": "int"
+    },
+    {
+     "name": "fit",
+     "type": "enum"
+    },
+    {
+     "name": "dist",
+     "type": "enum"
+    },
+    {
+     "name": "srcout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "distout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "hdr",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "skey",
+     "type": "string"
+    },
+    {
+     "name": "rkey",
+     "type": "string"
+    },
+    {
+     "name": "hdrout",
+     "type": "string",
+     "file": "out"
+    },
+    {
+     "name": "scalco",
+     "type": "int"
+    },
+    {
+     "name": "scalel",
+     "type": "int"
+    }
+   ],
+   "page": "geometry.md"
   },
   {
    "name": "graph",
@@ -2343,6 +2512,57 @@
    "page": "mask.md"
   },
   {
+   "name": "matchfilter",
+   "binary": "gbmatchfilter",
+   "summary": "The Wiener matching filter that takes one gather to another: a source wavelet from recorded and modelled traces.",
+   "description": "The one filter w that takes every trace of the modelled gather\ngreen= to the matching trace of the input, a recorded gather, in the\nleast-squares sense with damping: in frequency,\n\nW(f) = sum_i conj(G_i) D_i / (sum_i |G_i|^2 + eps <sum_i |G_i|^2>),\n\nthe sums over the trace pairs and <> the mean over the frequencies\nfrom fmin= to fmax= (default the whole spectrum), so eps= is a\nfraction of the green's functions' power in the band where they are\ntrusted. With the green's functions of a band-limited impulse, w is\nthe source wavelet the recorded traces carry (Wiener, 1949; Yilmaz,\n2001, the shaping filter). norm=y divides each trace of both gathers\nby its own L2 norm first, which takes out source strength and each\nreceiver's coupling; a pair with a trace of no samples is left out.\n\nBoth gathers have time on axis 1 and the same samples (n1, d1, o1)\nand traces; each trace is padded with zeros to nfft= samples before\nthe transform, by default the first length of no prime factor beyond\n11 at or above twice the trace's, and never under twice it less one,\nso lags up to the trace's length either way do not wrap. The output is w at the lags from tmin= to tmax=\n(default the whole of that range), time on axis 1 as a lag (o1 at\ntmin=, positive when the input is later than green=), one trace; a\ncosine of taper= seconds tapers each end. specout= writes W, complex,\nfrequency from 0 at the padded transform's step. A band-pass or a\npeak normalisation of the wavelet is a call of bandpass or scale\nafter it. Float or double data; the output keeps the input's type.\n",
+   "params": [
+    {
+     "name": "green",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "eps",
+     "type": "float"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "tmin",
+     "type": "float"
+    },
+    {
+     "name": "tmax",
+     "type": "float"
+    },
+    {
+     "name": "taper",
+     "type": "float"
+    },
+    {
+     "name": "nfft",
+     "type": "int"
+    },
+    {
+     "name": "norm",
+     "type": "bool"
+    },
+    {
+     "name": "specout",
+     "type": "string",
+     "file": "out"
+    }
+   ],
+   "page": "matchfilter.md"
+  },
+  {
    "name": "math",
    "binary": "gbmath",
    "summary": "Evaluate an expression over data and coordinates.",
@@ -2609,8 +2829,8 @@
   {
    "name": "mutter",
    "binary": "gbmutter",
-   "summary": "Mute above or below a linear time-offset line.",
-   "description": "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\ncoordinate and x the axis-2 coordinate; v0= is the same line said\nas a velocity, slope = 1/v0, and the two spellings do not mix.\nThe default zeroes every sample before the line (an outer mute; a\nsample exactly on it is kept), inner=y zeroes every sample after\nit. tlen= widens the cut into a linear taper over that much of\nthe time axis, from zero on the line to one tlen past it. A call\nthat names no line (neither t0=, slope=, nor v0=) is refused, as\nis an input without an axis 2 to carry offsets, and so is a t0=,\nx0=, slope=, v0=, or tlen= that is nan or inf. The whole input\nis held in memory. Float or double data; run dd first for\nanything else. The weights are double either way, and the output\nkeeps the input's type: double in, double out.\n\nWhen axis 2 is still the trace number of a SEG-Y or SU read\n(label2=\"Trace\" and no unit2, as convert leaves it), the tool\nsays so in one line on stderr and runs on it as it is, o2 and d2\ntaken for the offsets; put o2= d2= label2=Offset unit2= sets the\noffsets first, or x= gives them, and then nothing is said.\n\nOffsets that are not a regular spread come from x=, a float or\ndouble file of one offset per trace, n2 of them in trace order,\nas headermath expr=offset writes them from a header table: they\nreplace o2 + j d2, the offset the tool otherwise gives trace j,\nfor every gather of the input, and o2 and d2 are then not read.\nThe output header is the input's, as without x=; x0= is still an\noffset, the centre of the line. A file that holds other than n2\noffsets is refused, naming both counts, and so is one that holds\na nan or inf; without x= the tool runs as it did. Changed\n2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n2026-12-06): no file of offsets was taken.\n",
+   "summary": "Mute above or below a linear time-offset line, or a time given per trace.",
+   "description": "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\ncoordinate and x the axis-2 coordinate; v0= is the same line said\nas a velocity, slope = 1/v0, and the two spellings do not mix.\nThe default zeroes every sample before the line (an outer mute; a\nsample exactly on it is kept), inner=y zeroes every sample after\nit. tlen= widens the cut into a taper over that much of the\ntime axis, from zero on the line to one tlen past it, linear\nunless taper= says otherwise. A call\nthat names no line (neither t0=, slope=, nor v0=) is refused, as\nis an input without an axis 2 to carry offsets, and so is a t0=,\nx0=, slope=, v0=, or tlen= that is nan or inf. The whole input\nis held in memory. Float or double data; run dd first for\nanything else. The weights are double either way, and the output\nkeeps the input's type: double in, double out.\n\nWhen axis 2 is still the trace number of a SEG-Y or SU read\n(label2=\"Trace\" and no unit2, as convert leaves it), the tool\nsays so in one line on stderr and runs on it as it is, o2 and d2\ntaken for the offsets; put o2= d2= label2=Offset unit2= sets the\noffsets first, or x= gives them, and then nothing is said.\n\nOffsets that are not a regular spread come from x=, a float or\ndouble file of one offset per trace, n2 of them in trace order,\nas headermath expr=offset writes them from a header table: they\nreplace o2 + j d2, the offset the tool otherwise gives trace j,\nfor every gather of the input, and o2 and d2 are then not read.\nThe output header is the input's, as without x=; x0= is still an\noffset, the centre of the line. A file that holds other than n2\noffsets is refused, naming both counts, and so is one that holds\na nan or inf; without x= the tool runs as it did. Changed\n2026-12-14 15:41 MST (issue #285, ruled by the maintainer\n2026-12-06): no file of offsets was taken.\n\nA mute that follows picks, first breaks say, is no line: tmute=\nnames a float or double file of one mute time per trace, in\naxis-1 units, which takes the place of the line for that trace,\nso the outer and inner mutes and tlen= work on it as on the line.\nIt holds a time for every trace of the input (n2 n3 ...), or n2\nof them, used again for every gather along the higher axes; any\nother count is refused, naming both, as is a nan or inf time. It\ndoes not mix with the line: t0=, slope=, v0=, x0= or x= beside it\nis refused. taper=cosine shapes the taper as\n0.5 (1 - cos(pi u)), u running from zero on the line to one tlen\npast it, where the default taper=linear is u itself; without\ntlen= there is no taper to shape, and one line on stderr says so.\n",
    "params": [
     {
      "name": "t0",
@@ -2640,6 +2860,15 @@
      "name": "x",
      "type": "string",
      "file": "in"
+    },
+    {
+     "name": "tmute",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "taper",
+     "type": "enum"
     }
    ],
    "page": "mutter.md"
@@ -3021,6 +3250,99 @@
     }
    ],
    "page": "pairasym.md"
+  },
+  {
+   "name": "pickclean",
+   "binary": "gbpickclean",
+   "summary": "A picked dispersion curve cleaned of the alias, the air wave, flat runs, outliers and jumps.",
+   "description": "A dispersion curve cleaned of what a ridge picker strays onto (issue\n#537). The input is a curve as pickpanel writes it: frequency on axis\n1, the phase velocity of each bin as its value, zero where there is\nno pick; every index beyond axis 1 is another curve, cleaned on its\nown. The output has the input's shape, the picks kept, zero\nelsewhere. Every rule is off until its parameter is given, and they\nrun in this order.\n\n1. The band: a pick outside fmin= to fmax= is dropped.\n\n2. The limits, each pick judged against the curve left by the band.\nflat= drops a pick whose slope d ln c / d ln f (a least-squares line\nthrough the picks within span=/2 of it, at least 4) is below flat= in\nmagnitude: the flat run of an air wave, or a flat artifact of a short\nspread. fturn= cuts the curve from the first pick above fturn= whose\nslope is above rise=: the rising line of the spatial alias. dx=, the\nreceiver spacing, drops a pick above alias= times c / (2 dx), the\nalias limit; aperture=, the spread's length, drops a pick whose\nwavelength c / f is longer than lfac= times it. airmin= and airmax=\ndrop the picks in that band of velocity between airfmin= and airfmax=\n(default the whole axis): the air wave, near 340 m/s.\n\n3. normal=y drops a pick slower by more than the fraction ntol= than\nthe fastest pick from nlo= to nhi= above it in frequency, for a site\nwhose fundamental mode is normally dispersive.\n\n4. dev= drops a pick that departs by more than the fraction dev= from\nthe running median of the picks: a window of span= at the median step\nbetween picks, an odd count of at least 3, the ends held.\n\n5. jump= splits the curve where ln c steps by more than jump= between\nneighbouring picks, and keeps the longest piece, the first of equal\nones: one mode cannot jump, so the rest is another branch.\n\nBefore the slope, before normal=y and before dev=, a curve with fewer\nthan nmin= picks is emptied. A bin's frequency is o1 + k d1 in double,\nthe product and the sum each rounded, so a pick at exactly span=/2 or\nnlo= from another is taken the same way on every machine. The rules of 2 follow from the array\n(dx=, aperture=); the others are judgement, and the panel the curve\ncame from is the check on them. Frequency is in the units of axis 1,\nvelocity in the curve's, and dx= and aperture= in the velocity's unit\nof length. Float or double data; the output keeps the type. One curve\nis held at a time.\n",
+   "params": [
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "dx",
+     "type": "float"
+    },
+    {
+     "name": "alias",
+     "type": "float"
+    },
+    {
+     "name": "aperture",
+     "type": "float"
+    },
+    {
+     "name": "lfac",
+     "type": "float"
+    },
+    {
+     "name": "fturn",
+     "type": "float"
+    },
+    {
+     "name": "rise",
+     "type": "float"
+    },
+    {
+     "name": "flat",
+     "type": "float"
+    },
+    {
+     "name": "span",
+     "type": "float"
+    },
+    {
+     "name": "airmin",
+     "type": "float"
+    },
+    {
+     "name": "airmax",
+     "type": "float"
+    },
+    {
+     "name": "airfmin",
+     "type": "float"
+    },
+    {
+     "name": "airfmax",
+     "type": "float"
+    },
+    {
+     "name": "normal",
+     "type": "bool"
+    },
+    {
+     "name": "ntol",
+     "type": "float"
+    },
+    {
+     "name": "nlo",
+     "type": "float"
+    },
+    {
+     "name": "nhi",
+     "type": "float"
+    },
+    {
+     "name": "dev",
+     "type": "float"
+    },
+    {
+     "name": "jump",
+     "type": "float"
+    },
+    {
+     "name": "nmin",
+     "type": "int"
+    }
+   ],
+   "page": "pickclean.md"
   },
   {
    "name": "pickdisp",
@@ -3422,7 +3744,7 @@
    "name": "pickphase",
    "binary": "gbpickphase",
    "summary": "P onsets by the AIC of each trace around its STA/LTA trigger, written as the picks hypoloc reads.",
-   "description": "The second step of the classic picker\n(docs/specs/phase-picking-v1.md): the P onset of each trigger of\nstalta's trigout= table, picked on the record the triggers were found\non. The spec's chain finds them on a band and picks the record\nhigh-passed a decade below its low corner (sect. 1, issue #500): on\nbandpass's zero-phase band an arrival is spread ahead of its onset\nand the AIC picks early, the more the stronger the arrival, and on\nthe record as recorded noise below the band can draw the AIC from a\nweak onset. The input is that record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, nothing beyond. Where\nboth say, trig= is held to the record: a record_epoch1 that names\nanother instant than the record's epoch1, or a record_mseed_ids\n(stalta copies the record's mseed_ids) in another order than the\nrecord's mseed_ids, is refused, the values named, since a trigger\ntable of another record or station order gives wrong picks; where\nonly one says, a line on stderr says it is not checked. For each trigger, method=aic takes the samples from before=\nahead of the time the trigger began to after= past it, clipped at\nthe ends of the trace, and splits them at every sample k into the k\nbefore it and the rest: the Akaike information criterion of the\nsplit (Maeda 1985; Sleeman and van Eck 1999) is k times the log of\nthe variance of the first part plus the count of the rest less one\ntimes the log of the variance of the rest, and the onset is the\nfirst sample of the rest at the split where the criterion is least,\neach part holding two samples or more. A least value on the first\nor the last split searched is no pick: the onset lies outside the\nwindow, or there is none; nor is a window of fewer than seven\nsamples or one with no variance. Each pick's uncertainty is unc=,\nthe same for every pick. An event is written when it has four picks\nat three stations or more, what hypoloc locates from; the events\nare numbered again from 0 in their order, and eventsout= says which\nevent of stalta's tables each one is. The output is the picks, n1 =\n5 (event, station, phase 0 for P, the time in seconds after the\nevent's start, unc=), n2 = picks, by event: float for a float\nrecord and double for a double one. An event's start is the time\nits first trigger began, column 1 of stalta's events, so the origin\nshift hypoloc solves for is the origin time less that start; a\ntime measured from a start keeps the small numbers float holds to\nthe sample. eventsout= writes, double, n1 = 3 (the event's index in\nstalta's tables, its start on axis 1 of the record, its picks),\nn2 = events written. A record that binds epoch1, the UTC time of the\nzero of its axis 1, gives the picks and eventsout= its value as\nrecord_epoch1, a key bound to no axis, and the picks' times stay\nrelative: a pick's absolute time is that instant plus its event's\nstart plus its time. Its mseed_ids, the channels of axis 2 in order,\ngo to both as record_mseed_ids, which firstmotion holds the record it\nlabels to. A trigger table that is not n1 = 4, holds a\nvalue that is nan or inf, an event or station that is not a whole\nnumber, or a station beyond the traces of the record is refused,\nand so is a run that writes no event. One trace is held at a time.\n",
+   "description": "The second step of the classic picker\n(docs/specs/phase-picking-v1.md): the P onset of each trigger of\nstalta's trigout= table, picked on the record the triggers were found\non. The spec's chain finds them on a band and picks the record\nhigh-passed a decade below its low corner (sect. 1, issue #500): on\nbandpass's zero-phase band an arrival is spread ahead of its onset\nand the AIC picks early, the more the stronger the arrival, and on\nthe record as recorded noise below the band can draw the AIC from a\nweak onset. The input is that record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, nothing beyond. Where\nboth say, trig= is held to the record: a record_epoch1 that names\nanother instant than the record's epoch1, or a record_mseed_ids\n(stalta copies the record's mseed_ids) in another order than the\nrecord's mseed_ids, is refused, the values named, since a trigger\ntable of another record or station order gives wrong picks; where\nonly one says, a line on stderr says it is not checked. For each trigger, method=aic takes the samples from before=\nahead of the time the trigger began to after= past it, clipped at\nthe ends of the trace, and splits them at every sample k into the k\nbefore it and the rest: the Akaike information criterion of the\nsplit (Maeda 1985; Sleeman and van Eck 1999) is k times the log of\nthe variance of the first part plus the count of the rest less one\ntimes the log of the variance of the rest, and the onset is the\nfirst sample of the rest at the split where the criterion is least,\neach part holding two samples or more. A least value on the first\nor the last split searched is no pick: the onset lies outside the\nwindow, or there is none; nor is a window of fewer than seven\nsamples or one with no variance. Each pick's uncertainty is unc=,\nthe same for every pick. An event is written when it has four picks\nat three stations or more, what hypoloc locates from; the events\nare numbered again from 0 in their order, and eventsout= says which\nevent of stalta's tables each one is. The output is the picks, n1 =\n5 (event, station, phase 0 for P, the time in seconds after the\nevent's start, unc=), n2 = picks, by event: float for a float\nrecord and double for a double one. An event's start is the time\nits first trigger began, column 1 of stalta's events, so the origin\nshift hypoloc solves for is the origin time less that start; a\ntime measured from a start keeps the small numbers float holds to\nthe sample. eventsout= writes, double, n1 = 3 (the event's index in\nstalta's tables, its start on axis 1 of the record, its picks),\nn2 = events written. A record that binds epoch1, the UTC time of the\nzero of its axis 1, gives the picks and eventsout= its value as\nrecord_epoch1, a key bound to no axis, and the picks' times stay\nrelative: a pick's absolute time is that instant plus its event's\nstart plus its time. Its mseed_ids, the channels of axis 2 in order,\ngo to both as record_mseed_ids, which firstmotion holds the record it\nlabels to. A trigger table that is not n1 = 4, holds a\nvalue that is nan or inf, an event or station that is not a whole\nnumber, or a station beyond the traces of the record is refused,\nand so is a run that writes no event, unless none=empty: then the\nline ends by saying so, the picks and eventsout= are written with no\nrows (n2 = 0), and the run exits 0, so that a flow over many records\ngoes on past a quiet one. A trigger table of no rows, as stalta\nnone=empty writes it, is a run with no event. One trace is held at a\ntime.\n",
    "params": [
     {
      "name": "trig",
@@ -3444,6 +3766,10 @@
     {
      "name": "unc",
      "type": "float"
+    },
+    {
+     "name": "none",
+     "type": "enum"
     },
     {
      "name": "eventsout",
@@ -3958,7 +4284,7 @@
    "name": "scale",
    "binary": "gbscale",
    "summary": "Multiply by a constant, or normalize blockwise.",
-   "description": "One or the other: a constant and a normalization together\nare refused, and so are dscale= and rscale= together, which\nname one parameter. An all-zero block stays zero. Float or\ndouble data; run dd first for anything else. The output keeps\nthe input's type, and a double input is scaled or normalized in\ndouble. A constant streams block by block; a normalization holds\na few blocks at a time, never the whole input.\n",
+   "description": "One or the other: a constant and a normalization together\nare refused, and so are dscale= and rscale= together, which\nname one parameter. An all-zero block stays zero. Float or\ndouble data; run dd first for anything else. The output keeps\nthe input's type, and a double input is scaled or normalized in\ndouble. A constant streams block by block; a normalization holds\na few blocks at a time, never the whole input.\n\nA normalization divides each block by its largest magnitude, or\nunder norm=l2 by its euclidean norm, the square root of the sum\nof its squares, summed in double: each trace then has unit\nenergy, as a normalized cross-correlation compares traces.\nnorm= with axis=0 names no block and is refused.\n",
    "params": [
     {
      "name": "dscale",
@@ -3971,6 +4297,10 @@
     {
      "name": "axis",
      "type": "int"
+    },
+    {
+     "name": "norm",
+     "type": "enum"
     }
    ],
    "page": "scale.md"
@@ -4471,7 +4801,7 @@
    "name": "stalta",
    "binary": "gbstalta",
    "summary": "Events on a continuous record by a recursive STA/LTA trigger on each trace and a coincidence count across stations.",
-   "description": "The first step of the classic picker\n(docs/specs/phase-picking-v1.md): it finds the events that\npickphase then picks. The input is a continuous record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, in the\norder of the stations of ttfield's stations= table, so that a\ntrace's index is the station index of the picks hypoloc reads; an\naxis beyond 2 with more than one index is refused. Run bandpass\nfirst: the trigger sees whatever band it is given. pickphase then\npicks the record high-passed below that band, not the band itself\n(docs/specs/phase-picking-v1.md sect. 1). On each trace\nthe characteristic function is the square of the samples, and the\nshort-term and long-term averages are recursive (Allen 1978;\nWithers et al. 1998): each sample moves the short one by its\ndifference from it over the sta= length in samples, and the long\none over the lta= length, both starting at the mean square of the\nfirst lta= of the trace. Their ratio turns a trigger on where it\nreaches on= and off where it falls below off=; no trigger begins\nwithin the first lta= of a trace, while the long average settles,\nand one still on at the end of the trace ends there. Once the ratio\nof a trigger has fallen below on=, a sample where the short average\nreaches on= times its own value sta= before ends the trigger and\nbegins a new one, so a later event inside a long trigger, in the coda\nof a large one, has a trigger of its own; a coda that decays never\nsplits. A gap, a run of\nsta= or more of samples that are exactly zero, as a gap filled with\nzeros is, starts both averages again at the first sample after it,\nas at the start of the trace: a trigger still on ends on the gap's\nlast sample, and no trigger begins within lta= after it. An event is\ndeclared where the triggers of coin= stations or more begin within\nwin= of the first of them, counted in whole samples (k samples after\nit are within when k d1 is win= or less): its window runs from that first trigger\nto where fewer than coin= of its stations remain triggered, the\ncoin=-th latest end of their triggers and not before the last of\nthem begins, and each station enters it with its first trigger in\nwin=. A trigger that outlasts the window is cut at its end, so one\nstation's long trigger, a noise burst or a coda, does not hide a\nlater event at the others. A trigger that begins within the win= of\nan event belongs to no other event, so an S wave that begins within\nit declares no second one; one that begins after it does, inside the\nwindow too, until an association step tells them apart, and the\nwindow before then ends on the sample before the later event begins.\nsigmas= raises coin= above what chance gives within win= (see\nsigmas= below); the tables then carry the coin= used as stalta_coin=.\nThe output is the events, double whatever the input, n1 = 3 (the\nstart of the window and its end, in the unit of axis 1 on that\naxis, and the stations in it), n2 = events: a record a day long at\na few hundred samples a second has times float cannot hold to the\nsample. trigout= writes the triggers of the events, the table\npickphase reads, double, n1 = 4 (event, station, the time the\ntrigger began and the time it ended or its window did, on axis 1),\nn2 = triggers, by event and then by time. A record that binds epoch1,\nthe UTC time of the zero of its axis 1 (gbconvert from=mseed writes\nit), gives both tables its value as record_epoch1, a key bound to no\naxis: a time of the tables is that instant plus the time. Its\nmseed_ids, the channels of axis 2 in order, go to both tables as\nrecord_mseed_ids, which pickphase holds the record it picks to. ratioout=\nwrites the ratio itself, the input's shape and type, and is written\nin full before a refusal, so it outlives a run that finds no event.\nA record with no event is refused, in one line that says how many stations began a\ntrigger within win= at most; so is a sample that is nan or inf,\nnamed with its trace and time. One trace is held at a time; the\ntriggers are held until the end.\n",
+   "description": "The first step of the classic picker\n(docs/specs/phase-picking-v1.md): it finds the events that\npickphase then picks. The input is a continuous record, float or\ndouble, time in seconds on axis 1 (a unit1 other than s is refused,\nnamed) and one trace per station on axis 2, in the\norder of the stations of ttfield's stations= table, so that a\ntrace's index is the station index of the picks hypoloc reads; an\naxis beyond 2 with more than one index is refused. Run bandpass\nfirst: the trigger sees whatever band it is given. pickphase then\npicks the record high-passed below that band, not the band itself\n(docs/specs/phase-picking-v1.md sect. 1). On each trace\nthe characteristic function is the square of the samples, and the\nshort-term and long-term averages are recursive (Allen 1978;\nWithers et al. 1998): each sample moves the short one by its\ndifference from it over the sta= length in samples, and the long\none over the lta= length, both starting at the mean square of the\nfirst lta= of the trace. Their ratio turns a trigger on where it\nreaches on= and off where it falls below off=; no trigger begins\nwithin the first lta= of a trace, while the long average settles,\nand one still on at the end of the trace ends there. Once the ratio\nof a trigger has fallen below on=, a sample where the short average\nreaches on= times its own value sta= before ends the trigger and\nbegins a new one, so a later event inside a long trigger, in the coda\nof a large one, has a trigger of its own; a coda that decays never\nsplits. A gap, a run of\nsta= or more of samples that are exactly zero, as a gap filled with\nzeros is, starts both averages again at the first sample after it,\nas at the start of the trace: a trigger still on ends on the gap's\nlast sample, and no trigger begins within lta= after it. An event is\ndeclared where the triggers of coin= stations or more begin within\nwin= of the first of them, counted in whole samples (k samples after\nit are within when k d1 is win= or less): its window runs from that first trigger\nto where fewer than coin= of its stations remain triggered, the\ncoin=-th latest end of their triggers and not before the last of\nthem begins, and each station enters it with its first trigger in\nwin=. A trigger that outlasts the window is cut at its end, so one\nstation's long trigger, a noise burst or a coda, does not hide a\nlater event at the others. A trigger that begins within the win= of\nan event belongs to no other event, so an S wave that begins within\nit declares no second one; one that begins after it does, inside the\nwindow too, until an association step tells them apart, and the\nwindow before then ends on the sample before the later event begins.\nsigmas= raises coin= above what chance gives within win= (see\nsigmas= below); the tables then carry the coin= used as stalta_coin=.\nThe output is the events, double whatever the input, n1 = 3 (the\nstart of the window and its end, in the unit of axis 1 on that\naxis, and the stations in it), n2 = events: a record a day long at\na few hundred samples a second has times float cannot hold to the\nsample. trigout= writes the triggers of the events, the table\npickphase reads, double, n1 = 4 (event, station, the time the\ntrigger began and the time it ended or its window did, on axis 1),\nn2 = triggers, by event and then by time. A record that binds epoch1,\nthe UTC time of the zero of its axis 1 (gbconvert from=mseed writes\nit), gives both tables its value as record_epoch1, a key bound to no\naxis: a time of the tables is that instant plus the time. Its\nmseed_ids, the channels of axis 2 in order, go to both tables as\nrecord_mseed_ids, which pickphase holds the record it picks to. ratioout=\nwrites the ratio itself, the input's shape and type, and is written\nin full before a refusal, so it outlives a run that finds no event.\nA record with no event is refused unless none=empty, in one line that says how many stations began a\ntrigger within win= at most; so is a sample that is nan or inf,\nnamed with its trace and time. One trace is held at a time; the\ntriggers are held until the end.\n",
    "params": [
     {
      "name": "sta",
@@ -4500,6 +4830,10 @@
     {
      "name": "win",
      "type": "float"
+    },
+    {
+     "name": "none",
+     "type": "enum"
     },
     {
      "name": "trigout",
@@ -4612,6 +4946,28 @@
     }
    ],
    "page": "threshold.md"
+  },
+  {
+   "name": "timeshift",
+   "binary": "gbtimeshift",
+   "summary": "Shift each trace in time by its own amount, read from a table.",
+   "description": "Each trace moves along axis 1 by its own shift s, read from\nshifts=, one value for each trace of the input in the input's order\n(any shape whose size is the number of traces), in axis-1 units\ntimes scale=: what lies at time t in the input lies at t + s in the\noutput, so a positive shift delays the trace. Samples moved in from\nbeyond a trace's ends are zero, and samples moved past them are\ndropped. The traces keep their axes, and the shifts are not written\nanywhere: the table that gave them is the record.\n\nA shift of a whole number of samples moves the samples, exactly: to\nwithin 1e-9 of a sample, and for a float table four of float's units\nin the last place of the shift more, since a float holds 0.008 as\n0.00800000038. Any other shift is interpolated, by interp=:\n\n- fft (the default): the trace, padded with 32 zeros at each end\n  and to a length the transform takes fast, has its spectrum\n  multiplied by exp(-i 2 pi f s), the shift theorem, so a trace whose\n  band is below Nyquist and which is zero at its ends is shifted\n  exactly, to the rounding of double arithmetic; a trace cut off at\n  an end rings there, as any band-limited interpolation does.\n- linear: between the two samples around each output time, with\n  zero beyond the ends; cheap and local, and a low-pass filter\n  whose loss grows toward Nyquist and is largest at half a sample.\n\nA table of shifts comes from wherever the statics were computed, or\nfrom a header table by headermath, for example output=\"tstat\" with\nscale=-0.001 to apply a static stored in milliseconds as a\ncorrection. A shift that is not finite is refused naming the trace,\nand so is a table whose size is not the number of traces, before\nanything is written. Float or double data; run dd first for\nanything else. The arithmetic is double either way, and the output\nkeeps the input's type: double in, double out.\n",
+   "params": [
+    {
+     "name": "shifts",
+     "type": "string",
+     "file": "in"
+    },
+    {
+     "name": "scale",
+     "type": "float"
+    },
+    {
+     "name": "interp",
+     "type": "enum"
+    }
+   ],
+   "page": "timeshift.md"
   },
   {
    "name": "transp",
@@ -4777,7 +5133,7 @@
    "name": "volgrid",
    "binary": "gbvolgrid",
    "summary": "A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation.",
-   "description": "The volumes of a joint shear-velocity inversion on a regular grid\n(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were\nmade for its maps, sections and block medians. The input is a field of\njointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior\ndeviation), a cell holding it where it is finite and above zero; top=\nis jointvs's layer tops (topout=), which give each cell's surface and\nthe layers' depths below it; dem= the ground's elevation in metres on\nan x and y grid of the same frame (nodata= in its header, default\n-9999, filled with the median of the other samples; a node beyond the\nDEM takes its nearest edge; one line on stderr counts the samples\nfilled and one the nodes beyond it, and a DEM with no finite sample\nunder the grid is refused). Each finite layer is carried onto the\ngrid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\nsmoothing rbf= (of the natural log when log=y), a gaussian of sig=\nmetres (edges held), and left empty beyond maskr= of the nearest cell.\nThe grid's columns hang from the ground: the DEM after a gaussian of\ndemsig= metres, plus with hang=cells the cells' surface less the DEM\nthere, carried by the spline at rawrbf= (so the columns hang where the\ninversion hung its cells), with the median depths of the cells' layers\n(the last finite layer reaching the bottom); each sample of elevation\nfrom ztop= to zbot= at dz= takes the layer that holds it, empty above\nthe ground. Output: float, x and y on axes 1 and 2, elevation on axis\n3 (descending), zero where empty; fillout= 1 on a cell's node, 2\ninterpolated, 0 empty; surfout= the ground the columns hang from.\nnumpy only.\n",
+   "description": "The volumes of a joint shear-velocity inversion on a regular grid\n(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were\nmade for its maps, sections and block medians. The input is a field of\njointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior\ndeviation), a cell holding it where it is finite and above zero; top=\nis jointvs's layer tops (topout=), which give each cell's surface and\nthe layers' depths below it; dem= the ground's elevation in metres on\nan x and y grid of the same frame (nodata= in its header, default\n-9999, filled with the median of the other samples; a node beyond the\nDEM takes its nearest edge; one line on stderr counts the samples\nfilled and one the nodes beyond it, and a DEM with no finite sample\nunder the grid is refused). Each finite layer is carried onto the\ngrid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\nsmoothing rbf= (of the natural log when log=y), a gaussian of sig=\nmetres (edges held), and left empty beyond maskr= of the nearest cell.\nCells on one line, as a 2D profile's are, take the same spline along\nthe line, and each node reads it at its foot on the line; ny=1 then\ngives the (x, elevation) section, and dem= may be a profile of one\naxis in x, the same ground at every y.\nThe grid's columns hang from the ground: the DEM after a gaussian of\ndemsig= metres, plus with hang=cells the cells' surface less the DEM\nthere, carried by the spline at rawrbf= (so the columns hang where the\ninversion hung its cells), with the median depths of the cells' layers\n(the last finite layer reaching the bottom); each sample of elevation\nfrom ztop= to zbot= at dz= takes the layer that holds it, empty above\nthe ground. Output: float, x and y on axes 1 and 2, elevation on axis\n3 (descending), zero where empty; fillout= 1 on a cell's node, 2\ninterpolated, 0 empty; surfout= the ground the columns hang from.\nnumpy only.\n",
    "params": [
     {
      "name": "top",

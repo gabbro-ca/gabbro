@@ -227,10 +227,13 @@ jobs:
 
       ## one version: src/libgb/include/gb/version.h's string, which its
       ## three numbers and the cmake and setuptools literals are held to
-      ## here (the 2026-09-26 review, p03; docs/versioning.md sect. 1).
+      ## here (the 2026-09-26 review, p03; docs/versioning.md sect. 1),
+      ## with the citation and the clone lines on the last release and
+      ## the pages' printed output on the tree's own version.
       - name: the version literals agree with gb/version.h
         run: |
           python3 scripts/check_version.py --self-test
+          python3 scripts/set_version.py --self-test
           python3 scripts/check_version.py
 
       ## the c api is src/libgb/libgb.sym, and the public headers declare
@@ -728,6 +731,12 @@ jobs:
       - name: orphans and lineage answer without a flow file
         run: python3 -B tests/flow/test_recovery.py --build build-make
 
+      ## a task on another host (issue #550, ADR 0081), against a
+      ## stand-in for ssh and the real rsync: inputs out, outputs back,
+      ## the key of a run here, failures, refusals, status and cancel.
+      - name: a task runs on another host by ssh
+        run: python3 -B tests/flow/test_remote.py --build build-make
+
       ## gb repro through the launcher (ADR 0021): the flow rerun in a
       ## scratch tree of links and every output held to its sidecar;
       ## nondeterminism, a moved input, and a rebuilt tool are named,
@@ -861,6 +870,7 @@ jobs:
           python3 -B tests/flow/run_scenarios.py --jobs 2
           python3 -B tests/flow/test_resources.py
           python3 -B tests/flow/test_slurm.py
+          python3 -B tests/flow/test_remote.py --build build-make
           python3 -B tests/flow/run_adversarial.py
           python3 -B tests/flow/test_real_tool.py --build build-make
           python3 -B tests/flow/test_cli.py --build build-make

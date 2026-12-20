@@ -70,9 +70,9 @@ from pathlib import Path
 
 from . import keys
 from .cache import digester, rsf_binary
-from .graph import (PYTHON_SEAM, SEAM_BINARY, SEAM_NAMED, ToolInfo,
-                    max_positional_inputs, names_its_output,
-                    positional_inputs, run_action, seam_package)
+from .graph import (PYTHON_SEAM, ToolInfo, max_positional_inputs,
+                    names_its_output, positional_inputs, run_action,
+                    seam_of, seam_package, sibling_package)
 
 ## what the launcher hands python in place of `-m <module>`: PY_BOOT
 ## of src/cli/gbutil.c, line for line (scripts/check_seam.py holds the
@@ -164,7 +164,7 @@ def _say_version(binary, name, version):
     _VERSIONS_SAID.add(version)
     print(f'warning: the tools are version {version} ({binary}) and the '
           f'python package is {__version__}; install both from one '
-          f'release', file=sys.stderr)
+          f'release, or build both from one checkout', file=sys.stderr)
 
 
 def describe(binary):
@@ -212,7 +212,8 @@ def describe(binary):
                     device=d.get('device'),
                     max_inputs=max_positional_inputs(d.get('inputs')),
                     named_output=names_its_output(d.get('inputs')),
-                    build_hash=d.get('build_hash') or None)
+                    build_hash=d.get('build_hash') or None,
+                    python=d.get('python') or None)
 
 
 def detect_gpus():
@@ -458,14 +459,26 @@ def seam_start(tool, info, env):
         it started python: where its tools live and what they are
         called (GB_BIN, GB_PREFIX), its version for the history line
         (GB_TOOL_VERSION), and the package it serves first on
-        PYTHONPATH, which is the package the task key hashes.
+        PYTHONPATH, which is the package the task key hashes. a
+        sibling's tool (the module its --describe names is in another
+        package; ADR 0046, the amendment of 2026-12-19) has its own
+        package found as its launcher finds it, and the core's after
+        it, the one this engine imports and keys.
     '''
-    name = info.name if info.name in PYTHON_SEAM else tool
-    if name not in PYTHON_SEAM or name in SEAM_BINARY:
+    seam = seam_of(tool, info)
+    if seam is None:
         return None
+    module, named, top = seam
+    if top == __package__.split('.')[0]:
+        name = info.name if info.name in PYTHON_SEAM else tool
+        pkgs = [str(seam_package(info.binary, env))]
+    else:
+        name = info.name or tool
+        _, head = sibling_package(top, info.binary, env)
+        pkgs = [str(d) for d in head] + [str(seam_package(None, env))]
     py   = env.get('GB_PYTHON') or sys.executable
-    head = [py, '-B', '-c', PY_BOOT, f'{__package__.split(".")[0]}.{PYTHON_SEAM[name]}']
-    if name in SEAM_NAMED:
+    head = [py, '-B', '-c', PY_BOOT, module]
+    if named:
         head.append(name)
     add = {'GB_TOOL': name}
     if info.binary:
@@ -477,9 +490,8 @@ def seam_start(tool, info, env):
     version = (info.tool_id or '').partition('@')[2]
     if version:
         add['GB_TOOL_VERSION'] = version
-    pkg = str(seam_package(info.binary, env))
     old = env.get('PYTHONPATH')
-    add['PYTHONPATH'] = f'{pkg}:{old}' if old else pkg
+    add['PYTHONPATH'] = ':'.join(pkgs + ([old] if old else []))
     return head, add
 
 
@@ -516,14 +528,17 @@ def command(flow, task):
         one's stdout sent to the output by >, every word quoted where
         a shell would split it, so that typed in the flow's directory
         it writes what the task writes; for a python action, which
-        runs inside gb run, its name.
+        runs inside gb run, its name. a task on another host (issue
+        #550) is led by `on host <name>: `.
     '''
+    host = flow.host_of(task)
+    on   = '' if host is None else f'on host {host.name}: '
     if task.action is not None and not task.pipeline:
         name = keys._name(task.action)
         if name.startswith('gb_flowfile.'):
             name = name[len('gb_flowfile.'):]
-        return f'python action {name}'
-    return ProcExecutor(flow).command(task)
+        return f'{on}python action {name}'
+    return on + ProcExecutor(flow).command(task)
 
 
 def resolve(tool):
@@ -697,7 +712,12 @@ class ProcExecutor:
         '''run one task; for a pipeline whose output was hashed as
         it was written, {'output_hash': digest} for the engine to
         record (ADR 0019), else None and the engine reads the
-        output back.'''
+        output back. a task whose Resources name a host runs there
+        (issue #550, remote.py), and the facts of that run come back
+        for the sidecar.'''
+        if self.flow.host_of(task) is not None:
+            from .remote import RemoteExecutor
+            return RemoteExecutor(self.flow).run(task)
         if task.pipeline:
             return self._run_pipe(task, gpus=gpus, cpus=cpus)
         argv, add = self._start(task)
@@ -939,7 +959,12 @@ class DispatchExecutor:
 
     def run(self, task, gpus=None, cpus=None):
         '''run one task: what ProcExecutor.run returns for a tool's
-        task, None for a python action.'''
+        task, None for a python action; a task of either kind whose
+        Resources name a host runs there (issue #550), and the facts
+        of that run come back for the sidecar.'''
+        if self.flow.host_of(task) is not None:
+            from .remote import RemoteExecutor
+            return RemoteExecutor(self.flow).run(task)
         if task.action is not None and not task.pipeline:
             ## an action runs in-process; the lease has nowhere to
             ## go, and an action that drives a gpu manages its own.

@@ -169,6 +169,42 @@ def main():
         refuses('chunk of zero', 'no chunk', 'from=rsf', 'to=zarr',
                 str(cube), str(tmp / 'x.zarr'), 'chunk=0,1,1')
 
+        ## a table of no rows, as pickphase none=empty writes one, goes
+        ## to zarr and back with its axes, chunk= given or not; a chunk
+        ## on the axis of none clips to one sample. a negative n is
+        ## refused (rsf-v1.md, a shape with an axis of zero samples).
+        empty = tmp / 'empty.rsf'
+        with rsf.create(empty, (rsf.Axis(5, 1.0, 0.0, None, None),
+                                rsf.Axis(0, 1.0, 0.0, 'Pick', None)),
+                        dtype='float32', pack=True):
+            pass
+        for k, extra in enumerate(((), ('chunk=5,4',))):
+            ze, be = tmp / f'empty{k}.zarr', tmp / f'empty{k}.rsf'
+            what = 'no rows' + (f', {extra[0]}' if extra else '')
+            ok(f'{what}, rsf to zarr', 'from=rsf', 'to=zarr',
+               str(empty), str(ze), *extra)
+            if not (ze / 'zarr.json').exists():
+                continue
+            fe = zarr_store.open(ze)
+            check(fe.rsf_shape == (5, 0) and fe.axes[1].label == 'Pick'
+                  and np.asarray(fe.array[:]).shape == (0, 5)
+                  and tuple(fe.array.chunks) == (1, 5),
+                  f'{what}: shape {fe.rsf_shape}, chunks {fe.array.chunks}')
+            ok(f'{what}, zarr to rsf', 'from=zarr', 'to=rsf',
+               str(ze), str(be), 'pack=y')
+            ge = rsf.open(be)
+            check(ge.axes[1].n == 0 and ge.axes[1].label == 'Pick'
+                  and np.asarray(ge).shape == (0, 5),
+                  f'{what}: back as {ge.axes}')
+        try:
+            zarr_store.create(tmp / 'neg.zarr',
+                              (rsf.Axis(5, 1.0, 0.0, None, None),
+                               rsf.Axis(-1, 1.0, 0.0, None, None)))
+            check(False, 'a negative n was written')
+        except rsf.RsfError as exc:
+            check('zero samples or more' in str(exc),
+                  f'a negative n refused as {exc}')
+
         ## complex and int cubes ride along exactly.
         for dtype, dfmt in [('complex64', 'native_complex'),
                             ('int32', 'native_int'),

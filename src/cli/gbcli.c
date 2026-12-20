@@ -10,6 +10,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <float.h>
@@ -783,15 +784,132 @@ const char *gbcli_input(const gb_args *a, int idx)
     return v;
 }
 
-/* the same file, by name or after resolving links. a missing output
- * cannot be an input; a missing input is not this function's error. */
+/* a byte's ASCII lower case, whatever the locale. */
+static int ascii_lower(int c)
+{
+    return (c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c;
+}
+
+/* s with the case of its ASCII letters swapped, into t of size n: 0
+ * when s has no such letter or t is too small. */
+static int swap_case(const char *s, char *t, size_t n)
+{
+    size_t i, k = strlen(s);
+    int    any = 0;
+
+    if (k + 1 > n) return 0;
+    for (i = 0; i <= k; i++) {
+        int c = (unsigned char)s[i];
+
+        if (c >= 'a' && c <= 'z')      { c = c - 'a' + 'A'; any = 1; }
+        else if (c >= 'A' && c <= 'Z') { c = c - 'A' + 'a'; any = 1; }
+        t[i] = (char)c;
+    }
+    return any;
+}
+
+/* whether the entry name of the directory dir is found by its name
+ * with the case of its letters swapped, as one file: 1, 0, or -1 when
+ * it cannot tell (a name with no letter, a name that is not there). */
+static int folds_by(const char *dir, const char *name)
+{
+    char        sw[GB_PATH_MAX_CLI], p[GB_PATH_MAX_CLI], q[GB_PATH_MAX_CLI];
+    const char *sep;
+    struct stat a, b;
+    int         k;
+
+    if (!swap_case(name, sw, sizeof sw)) return -1;
+    sep = (dir[0] != '\0' && dir[strlen(dir) - 1] == '/') ? "" : "/";
+    k   = snprintf(p, sizeof p, "%s%s%s", dir, sep, name);
+    if (k < 0 || k >= (int)sizeof p) return -1;
+    k   = snprintf(q, sizeof q, "%s%s%s", dir, sep, sw);
+    if (k < 0 || k >= (int)sizeof q) return -1;
+    if (lstat(p, &a) != 0) return -1;
+    if (lstat(q, &b) != 0) return errno == ENOENT ? 0 : -1;
+    return a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+}
+
+/* whether the directory dir looks names up without regard to case, as
+ * macOS formats its disks and as Windows, FAT and a casefolded ext4
+ * directory do. asked of the first of its entries whose name has an
+ * ASCII letter, and when none has, of dir by its own name in its
+ * parent: nothing is written to find out, and 0 when nothing tells.
+ * _folds_case of cliargs.py asks the same, in the same order. */
+static int folds_case(const char *dir)
+{
+    DIR           *d;
+    struct dirent *e;
+    char           r[GB_PATH_MAX_CLI], *s;
+    int            k = 0, f = -1;
+
+    if ((d = opendir(dir)) != NULL) {
+        while (f < 0 && k < 256 && (e = readdir(d)) != NULL) {
+            if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+                continue;
+            k++;
+            f = folds_by(dir, e->d_name);
+        }
+        closedir(d);
+    }
+    if (f >= 0) return f;
+    if (realpath(dir, r) == NULL) return 0;
+    s = strrchr(r, '/');
+    if (s == NULL || s[1] == '\0') return 0;
+    if (s == r) return folds_by("/", s + 1) == 1;
+    *s = '\0';
+    return folds_by(r, s + 1) == 1;
+}
+
+/* the directory of path into dir, of size n, and its last part; null
+ * when dir is too small. */
+static const char *split_path(const char *path, char *dir, size_t n)
+{
+    const char *s = strrchr(path, '/');
+    size_t      k = (s == NULL) ? 1 : (s == path) ? 1 : (size_t)(s - path);
+
+    if (k + 1 > n) return NULL;
+    if (s == NULL) dir[0] = '.';
+    else           memcpy(dir, path, k);
+    dir[k] = '\0';
+    return s == NULL ? path : s + 1;
+}
+
+/* the same file: by name, after resolving links, or as one regular
+ * file by device and inode (a hard link, or a name the file system
+ * finds without regard to case). two names of which no file is there
+ * yet are one file when they are one name in one directory, or names
+ * alike but for the case of their ASCII letters in a directory that
+ * looks names up without regard to case: on macOS c.rsf and C.rsf are
+ * one file, and an output and a side output so named were written one
+ * over the other at exit 0. a missing output cannot be an input; a
+ * missing input is not this function's error. _same_file of
+ * cliargs.py is the same rule. */
 static int same_file(const char *x, const char *y)
 {
-    char rx[GB_PATH_MAX_CLI], ry[GB_PATH_MAX_CLI];
+    char        rx[GB_PATH_MAX_CLI], ry[GB_PATH_MAX_CLI];
+    const char *bx, *by;
+    struct stat sx, sy;
+    size_t      i;
 
     if (strcmp(x, y) == 0) return 1;
-    if (realpath(x, rx) == NULL || realpath(y, ry) == NULL) return 0;
-    return strcmp(rx, ry) == 0;
+    if (realpath(x, rx) != NULL && realpath(y, ry) != NULL) {
+        if (strcmp(rx, ry) == 0)                      return 1;
+        if (stat(rx, &sx) != 0 || stat(ry, &sy) != 0) return 0;
+        return S_ISREG(sx.st_mode) && S_ISREG(sy.st_mode)
+            && sx.st_dev == sy.st_dev && sx.st_ino == sy.st_ino;
+    }
+    if (lstat(x, &sx) == 0 || lstat(y, &sy) == 0) return 0;
+    bx = split_path(x, rx, sizeof rx);
+    by = split_path(y, ry, sizeof ry);
+    if (bx == NULL || by == NULL || bx[0] == '\0') return 0;
+    if (strlen(bx) != strlen(by))                  return 0;
+    for (i = 0; bx[i] != '\0'; i++) {
+        if (ascii_lower((unsigned char)bx[i]) != ascii_lower((unsigned char)by[i]))
+            return 0;
+    }
+    if (stat(rx, &sx) != 0 || stat(ry, &sy) != 0)         return 0;
+    if (sx.st_dev != sy.st_dev || sx.st_ino != sy.st_ino) return 0;
+    return strcmp(bx, by) == 0 || folds_case(rx) == 1;
 }
 
 /* the file on standard input, by device and inode, when stdin is a
@@ -1073,13 +1191,13 @@ int gbcli_output_named(const gb_args *a, const char *key, const char **path,
  * win, and the call could never give both (qout=x.rsf tierout=x.rsf);
  * the later of the two in the tool's table is the one named, in
  * gbcli_output_named's sentence. two names of a file that is not
- * there yet are one file when they are spelled alike, since only a
- * file that exists can be told by where its name leads. a parameter
- * named as the grammar's own routes are (grey's out=, the picture)
- * is the destination itself and is held where that is resolved; a
- * value of - is no file, and an empty one is gbcli_output_named's to
- * refuse. nothing is looked at when the call asks for the help, the
- * version or the schema. */
+ * there yet are one file when they are one name in one directory, or
+ * alike but for case where the directory does not tell case apart
+ * (same_file). a parameter named as the grammar's own routes are
+ * (grey's out=, the picture) is the destination itself and is held
+ * where that is resolved; a value of - is no file, and an empty one
+ * is gbcli_output_named's to refuse. nothing is looked at when the
+ * call asks for the help, the version or the schema. */
 static const char *file_named(const gb_args *a, const gb_param *p)
 {
     const char *v;
@@ -1336,6 +1454,15 @@ static void json_list(const char *s)
  * would need the schema version raised. */
 const char *(*gbcli_build_hash)(const char *name) = NULL;
 
+/* the module a python-backed tool runs and whether it is handed the
+ * tool's name first, which --describe reports so that the flow engine
+ * starts the module as the shim would and keys the task on its
+ * package, a sibling's tool among them (ADR 0046, the amendment of
+ * 2026-12-19). set by gbcli_python_tool around its describe; NULL for
+ * a tool written in C. */
+static const char *g_py_module = NULL;
+static int         g_py_named  = 0;
+
 /* 1 when the tool declares a parameter of this name itself: its own
  * row is the one that governs (grey's out= is the picture, not the
  * universal alias of output=), so the universal row is not listed
@@ -1364,6 +1491,11 @@ void gbcli_describe(const gb_tool *tool)
         const char *h = gbcli_build_hash(tool->name);
 
         if (h != NULL) printf(",\"build_hash\":\"%s\"", h);
+    }
+    if (g_py_module != NULL) {
+        fputs(",\"python\":{\"module\":", stdout);
+        json_str(g_py_module);
+        printf(",\"named\":%s}", g_py_named ? "true" : "false");
     }
     fputs(",\"summary\":", stdout);
     json_str(tool != NULL ? tool->summary : "");
@@ -1774,7 +1906,13 @@ int gbcli_python_tool(const char *name, const char *tail, int pass_name,
         return gbcli_fail(name, &e);
     }
     if (a.describe) {
+        char module[128];
+
+        gbcli_python_module(tail, module, sizeof module);
+        g_py_module = module;
+        g_py_named  = pass_name;
         gbcli_describe(gb_tool_find(name));
+        g_py_module = NULL;
         gbcli_free(&a);
         return 0;
     }

@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-12-11 12:03 MST
+Updated 2026-12-18 17:30 MST
 
 This page describes an RSF file as gabbro reads and writes it: a
 header and a binary, the element types, the two layouts on disk and
@@ -35,7 +35,7 @@ sed -n '1,/^in=/p' spikes.rsf
 
 <!-- expect -->
 ```text
-# spike 0.1.0 n1:4 n2:2 k1:2 mag:3
+# spike 0.2.0.dev0 n1:4 n2:2 k1:2 mag:3
 n1=4
 d1=0.004
 o1=0
@@ -307,10 +307,10 @@ print(rsf.open('hist.rsf').history)"
 
 <!-- output -->
 ```text
-# spike 0.1.0 n1:6
-# window 0.1.0 n1:4 < -
-# scale 0.1.0 dscale:2 < -
-['# spike 0.1.0 n1:6', '# window 0.1.0 n1:4 < -', '# scale 0.1.0 dscale:2 < -']
+# spike 0.2.0.dev0 n1:6
+# window 0.2.0.dev0 n1:4 < -
+# scale 0.2.0.dev0 dscale:2 < -
+['# spike 0.2.0.dev0 n1:6', '# window 0.2.0.dev0 n1:4 < -', '# scale 0.2.0.dev0 dscale:2 < -']
 ```
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->
@@ -353,7 +353,7 @@ print([s['tool'] for s in prov['stages']], prov['stages'][1]['params'])"
 local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 ['elapsed_s', 'engine_version', 'env', 'host', 'inputs', 'key', 'output_hash', 'params', 'schema', 'stages', 'started', 'target', 'task', 'tool', 'tool_hash', 'tool_id']
-['spike', 'scale'] {'axis': '0', 'dscale': '2', 'rscale': '1'}
+['spike', 'scale'] {'axis': '0', 'dscale': '2', 'norm': 'max', 'rscale': '1'}
 ```
 
 The two records complement each other. The history lines travel
