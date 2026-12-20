@@ -21,6 +21,7 @@ pub mod deco;
 pub mod dip;
 pub mod disfil;
 pub mod dix;
+pub mod envelope;
 pub mod fft1;
 pub mod gain;
 pub mod histogram;
@@ -121,6 +122,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<dip::Args>(),
     tool::<disfil::Args>(),
     tool::<dix::Args>(),
+    tool::<envelope::Args>(),
     tool::<fft1::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),

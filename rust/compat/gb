@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -31,6 +31,7 @@ FLAGS = {
     ('taper', 'beg'): None, ('taper', 'end'): None,
     ('stretch', 'inv'): '--inv', ('deco', 'ensemble'): '--ensemble',
     ('attr', 'json'): '--json', ('in', 'json'): '--json',
+    ('envelope', 'hilbert'): '--hilbert',
 }
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included

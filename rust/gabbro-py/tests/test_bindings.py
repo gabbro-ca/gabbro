@@ -23,6 +23,8 @@ KERNELS = {
     "fft1": g.fft1,
     "window": lambda x: g.window(x, f={1: 3}, n={1: 40}, j={2: 2}),
     "transp": lambda x: g.transp(x, plane=13),
+    "envelope": g.envelope,
+    "hilbert": lambda x: g.envelope(x, hilbert=True),
 }
 
 

@@ -51,6 +51,8 @@ taper (float or double data only): a native_int file still gets "run dd first"
 taper (float or double data only): a complex file is refused with the truth, never "run dd first"
 agc (float or double data only): a native_int file still gets "run dd first"
 agc (float or double data only): a complex file is refused with the truth, never "run dd first"
+envelope (float or double data only): a native_int file still gets "run dd first"
+envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
 
 # a refusal names the option the way the rust command line spells it
 # (--count where C's says count=)
