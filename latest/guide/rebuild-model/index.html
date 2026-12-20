@@ -1958,7 +1958,7 @@
 
 
 <h1 id="the-rebuild-model-and-gb-why">The rebuild model and <code>gb why</code><a class="headerlink" href="#the-rebuild-model-and-gb-why" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-14 15:29 MST</p>
+<p>Updated 2026-12-18 22:21 MST</p>
 <p>This page explains when the flow engine runs a task, what it compares
 to decide, and what <code>gb why</code> says for each reason, with real output
 for each case. It ends with what the engine does not track, which
@@ -2338,7 +2338,11 @@ beside the flow or in a sibling directory. A function that looks
 names up by a string it computes (<code>getattr</code>, <code>vars</code>) takes each
 module it reaches whole. Installed packages, the standard library and
 gabbro are the environment: named, not followed, and listed at the
-end of <code>gb why</code>. We keep a helper in a module beside the flow:</p>
+end of <code>gb why</code>. A module of the environment is not asked for a
+builtin name the code loads (<code>str</code>, <code>max</code>), so a file reached only
+through one (<code>gabbro.open</code>, <code>np.max</code>) is not listed; a module of
+the flow's own code is asked for every name. We keep a helper in a
+module beside the flow:</p>
 <!-- run -->
 <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/gb-guide/rebuild-model/actions<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/gb-guide/rebuild-model/actions
 gbspike<span class="w"> </span><span class="nv">n1</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">n2</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">pack</span><span class="o">=</span>y<span class="w"> </span>&gt;<span class="w"> </span>raw.rsf
@@ -2854,7 +2858,7 @@ stale result.
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>a4defc5e8b50</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>84dcdafa8bd2</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
