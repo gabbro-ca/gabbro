@@ -19,22 +19,31 @@ use rayon::prelude::*;
 use crate::kernels::fft::{Complex, ComplexFft, ComplexScratch};
 use crate::{bail, Real, Result};
 
+/// Which part of the analytic signal `x + i H(x)` a trace becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Output {
+    /// Its modulus `|x + i H(x)|`, the instantaneous amplitude.
+    Envelope,
+    /// Its imaginary part `H(x)`, the trace turned ninety degrees.
+    Quadrature,
+}
+
 /// The analytic signal settled for one trace length, applied to any
 /// number of traces.
 pub struct EnvelopePlan {
     fft: ComplexFft,
-    hilbert: bool,
+    output: Output,
 }
 
 impl EnvelopePlan {
-    /// For traces of `n1` samples: the envelope, or with `hilbert` the
-    /// quadrature trace. Refuses a trace of fewer than two samples, as the
-    /// C tool does.
-    pub fn new(n1: usize, hilbert: bool) -> Result<EnvelopePlan> {
-        if n1 < 2 {
-            bail!("axis 1 needs at least two samples for an analytic signal");
+    /// For traces of `n1` samples, writing `output`. A one-sample trace is its own analytic signal
+    /// (envelope `|x|`, quadrature 0), where the C tool refused it; only an
+    /// empty axis is refused.
+    pub fn new(n1: usize, output: Output) -> Result<EnvelopePlan> {
+        if n1 == 0 {
+            bail!("axis 1 is empty, so there is no trace to transform");
         }
-        Ok(EnvelopePlan { fft: ComplexFft::new(n1), hilbert })
+        Ok(EnvelopePlan { fft: ComplexFft::new(n1), output })
     }
 
     fn trace<T: Real>(&self, t: &mut [T], w: &mut ComplexScratch) {
@@ -43,20 +52,19 @@ impl EnvelopePlan {
             *c = Complex::new(x.as_(), 0.0);
         }
         self.fft.forward(w);
-        // the analytic weights: keep bin 0 (and the Nyquist bin of an even
-        // length), double 0 < k < n/2, zero the rest
-        for (k, c) in w.data.iter_mut().enumerate().skip(1) {
-            if 2 * k < n {
-                *c *= 2.0;
-            } else if 2 * k > n {
-                *c = Complex::new(0.0, 0.0);
-            }
-        }
+        // the analytic weights: bin 0 (and the Nyquist bin n/2 of an even
+        // length) kept, the positive frequencies doubled, the negative ones
+        // zeroed
+        w.data[1..n.div_ceil(2)].iter_mut().for_each(|c| *c *= 2.0);
+        w.data[n / 2 + 1..].fill(Complex::new(0.0, 0.0));
         self.fft.inverse(w);
         let s = 1.0 / n as f64;
         for (v, c) in t.iter_mut().zip(&w.data) {
-            let (re, im) = (c.re * s, c.im * s);
-            *v = T::of_f64(if self.hilbert { im } else { (re * re + im * im).sqrt() });
+            *v = T::of_f64(match self.output {
+                // hypot, so no sample overflows on the way to its modulus
+                Output::Envelope => (c * s).norm(),
+                Output::Quadrature => c.im * s,
+            });
         }
     }
 
@@ -73,10 +81,10 @@ impl EnvelopePlan {
     }
 }
 
-/// The envelope (or with `hilbert` the quadrature) of every `n1`-sample
-/// trace of `data`, in place.
-pub fn envelope<T: Real>(data: &mut [T], n1: usize, hilbert: bool) -> Result<()> {
-    EnvelopePlan::new(n1, hilbert)?.apply(data)
+/// Every `n1`-sample trace of `data` replaced by `output` of its analytic
+/// signal, in place.
+pub fn envelope<T: Real>(data: &mut [T], n1: usize, output: Output) -> Result<()> {
+    EnvelopePlan::new(n1, output)?.apply(data)
 }
 
 #[cfg(test)]
@@ -90,10 +98,10 @@ mod tests {
             let cycles = 2.0;
             let x: Vec<f64> = (0..n).map(|i| (2.0 * PI * cycles * i as f64 / n as f64).cos()).collect();
             let mut e = x.clone();
-            envelope(&mut e, n, false).unwrap();
+            envelope(&mut e, n, Output::Envelope).unwrap();
             assert!(e.iter().all(|v| (v - 1.0).abs() < 1e-12), "n={n}: {e:?}");
             let mut h = x.clone();
-            envelope(&mut h, n, true).unwrap();
+            envelope(&mut h, n, Output::Quadrature).unwrap();
             for (i, v) in h.iter().enumerate() {
                 let want = (2.0 * PI * cycles * i as f64 / n as f64).sin();
                 assert!((v - want).abs() < 1e-12, "n={n} i={i}: {v} vs {want}");
@@ -107,8 +115,8 @@ mod tests {
         let one: Vec<f32> = (0..n).map(|i| ((i * 7 % 5) as f32) - 2.0).collect();
         let mut two = [one.clone(), one.iter().map(|v| v * 3.0).collect()].concat();
         let mut single = one.clone();
-        envelope(&mut single, n, false).unwrap();
-        envelope(&mut two, n, false).unwrap();
+        envelope(&mut single, n, Output::Envelope).unwrap();
+        envelope(&mut two, n, Output::Envelope).unwrap();
         assert_eq!(&two[..n], &single[..]);
         for (a, b) in two[n..].iter().zip(&single) {
             assert!((a - 3.0 * b).abs() < 1e-5);
@@ -116,10 +124,29 @@ mod tests {
     }
 
     #[test]
-    fn short_traces_are_refused() {
-        let Err(e) = EnvelopePlan::new(1, false) else { panic!("a one-sample trace should be refused") };
-        assert!(e.to_string().contains("at least two samples"), "{e}");
+    fn a_one_sample_trace_is_its_own_analytic_signal() {
+        let mut e = vec![-3.0f64, 0.5, 2.0];
+        envelope(&mut e, 1, Output::Envelope).unwrap();
+        assert_eq!(e, vec![3.0, 0.5, 2.0]);
+        let mut h = vec![-3.0f64, 0.5, 2.0];
+        envelope(&mut h, 1, Output::Quadrature).unwrap();
+        assert_eq!(h, vec![0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn an_empty_axis_and_partial_traces_are_refused() {
+        let Err(e) = EnvelopePlan::new(0, Output::Envelope) else { panic!("an empty axis should be refused") };
+        assert!(e.to_string().contains("axis 1 is empty"), "{e}");
         let mut v = vec![0.0f32; 5];
-        assert!(envelope(&mut v, 2, false).is_err(), "5 samples are not whole traces of 2");
+        assert!(envelope(&mut v, 2, Output::Envelope).is_err(), "5 samples are not whole traces of 2");
+    }
+
+    #[test]
+    fn a_huge_trace_has_a_finite_envelope() {
+        let n = 8;
+        let x: Vec<f64> = (0..n).map(|i| 1e300 * (2.0 * PI * i as f64 / 4.0).cos()).collect();
+        let mut e = x.clone();
+        envelope(&mut e, n, Output::Envelope).unwrap();
+        assert!(e.iter().all(|v| v.is_finite() && (v / 1e300 - 1.0).abs() < 1e-12), "{e:?}");
     }
 }

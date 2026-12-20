@@ -40,6 +40,7 @@ def test_envelope_and_quadrature_match_numpy(n, dt, tol):
     np.testing.assert_allclose(h, z.imag, rtol=tol, atol=tol)
 
 
-def test_a_single_sample_is_refused():
-    with pytest.raises(Exception, match="at least two samples"):
-        g.envelope(np.ones((3, 1), np.float32))
+def test_a_single_sample_is_its_own_analytic_signal():
+    x = np.array([[-3.0], [0.5], [2.0]], np.float32)
+    np.testing.assert_array_equal(g.envelope(x), np.abs(x))
+    np.testing.assert_array_equal(g.envelope(x, hilbert=True), np.zeros_like(x))

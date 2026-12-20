@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/envelope/main.c.
 
+use gabbro_core::kernels::envelope::Output;
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
 
@@ -41,6 +42,6 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        steps::envelope(self.hilbert)
+        steps::envelope(if self.hilbert { Output::Quadrature } else { Output::Envelope })
     }
 }

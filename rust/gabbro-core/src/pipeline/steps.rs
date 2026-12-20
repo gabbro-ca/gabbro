@@ -17,7 +17,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
-use crate::kernels::envelope::EnvelopePlan;
+use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
@@ -51,14 +51,12 @@ use crate::kernels::put::{key_ok, Put};
 
 // ---- envelope -----------------------------------------------------------------
 
-struct EnvelopeSpec {
-    hilbert: bool,
-}
+struct EnvelopeSpec(Output);
 
-/// `gb envelope`: the envelope of each trace along axis 1, or with
-/// `hilbert` its quadrature trace.
-pub fn envelope(hilbert: bool) -> Result<Step> {
-    Ok(Box::new(EnvelopeSpec { hilbert }))
+/// `gb envelope`: the envelope of each trace along axis 1, or its
+/// quadrature trace.
+pub fn envelope(output: Output) -> Result<Step> {
+    Ok(Box::new(EnvelopeSpec(output)))
 }
 
 impl StepSpec for EnvelopeSpec {
@@ -66,12 +64,11 @@ impl StepSpec for EnvelopeSpec {
         if Precision::of(dtype).is_none() {
             bail!("envelope works on real samples (float or double), and this input is {}", dtype.name());
         }
-        let n1 = m.axes.first().map_or(0, |a| a.n);
-        // settles the refusal on the axis before the output exists
-        let plan = EnvelopePlan::new(n1, self.hilbert)?;
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform along") };
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to transform");
         }
+        let plan = EnvelopePlan::new(ax1.n, self.0)?;
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(EnvelopeRun(plan))) })
     }
 }
