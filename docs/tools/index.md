@@ -92,6 +92,7 @@
 | [gbstretch](stretch.md) | Resample axis 1 onto a stretched coordinate, t^p or log t, and back. |
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
 | [gbthreshold](threshold.md) | Zero the small values, hard or soft. |
+| [gbtimeshift](timeshift.md) | Shift each trace in time by its own amount, read from a table. |
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |
 | [gbttfield](ttfield.md) | First-arrival travel-time fields from each station through a 3D velocity cube with topography. |
 | [gbvelan](velan.md) | Semblance velocity analysis of a CMP gather. |
