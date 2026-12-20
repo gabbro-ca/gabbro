@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-06 13:06 MST
+Updated 2026-12-19 08:33 MST
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -525,7 +525,10 @@ tool sees a header that describes no shape it could act on.
   readers read such a file as one of no samples, split with an empty
   binary or packed; the python reader gives an empty array of the
   shape and type. Added 2026-12-02 10:14 MST (issue #159): the python
-  reader raised from its map of an empty binary.
+  reader raised from its map of an empty binary. Both writers write
+  such a file, a table of no rows among them (`pickphase none=empty`);
+  a negative `n<i>` is refused. Added 2026-12-19 08:33 MST: the python
+  writer refused an axis of zero samples, which the C writer wrote.
 - The header is decoded as UTF-8, with latin-1 as the fallback for
   bytes that are not UTF-8; both writers emit UTF-8. `gbin --json`
   escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.

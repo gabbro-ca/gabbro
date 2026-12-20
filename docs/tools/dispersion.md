@@ -8,6 +8,7 @@ A gather to a frequency by phase-velocity panel, the phase-shift transform.
 ```sh
 gbdispersion vmin=... vmax=... nv=... [fmin=0] [fmax=nyquist] [x=offsets.rsf] [norm=y] [fnorm=n] [pad=n1] in.rsf out.rsf
 gbdispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf
+gbdispersion vmin=150 vmax=1200 nv=211 x=offsets.rsf < spreads.rsf > panels.rsf
 ```
 
 The phase-shift transform of Park, Miller and Xia (1998), the
@@ -19,7 +20,10 @@ offgather writes one, would have its acausal lags taken for
 arrivals, so window min1=0 first. The offsets come from o2 and d2
 or from x=, a
 float or double file of one offset per trace, so an irregular gather needs
-no resampling. Each trace is transformed along time, its
+no resampling. A volume (gathers on axis 3 and up) gives a panel
+per gather, in parallel, each the one its gather gives alone, bit
+for bit; x= then holds a row per gather or one for all, and a nan
+offset leaves its trace out. Each trace is transformed along time, its
 spectrum divided by its magnitude (norm=y; norm=n keeps the
 amplitudes), multiplied by exp(+i w |x| / c) for every trial phase
 velocity c, and the traces summed; the panel is the magnitude of
@@ -27,17 +31,15 @@ that sum over the count of traces summed, one in [0, 1] where a
 mode travels at c under norm=y. That count is, per frequency and
 under either norm=, the traces whose spectrum is nonzero there,
 since a dead trace adds nothing to the sum (Park, Miller and Xia
-1998); the fewest at any frequency is written to the output header
-as dispersion_live=, and norm= and fnorm= as dispersion_norm= and
+1998); the fewest at any frequency (and gather) is written to the
+output header as dispersion_live=, and norm= and fnorm= as dispersion_norm= and
 dispersion_fnorm=. Offsets enter
 by magnitude, so either branch of a virtual-shot gather images the
 same moveout; where the offsets carry both signs, offsets= says
 which to image, fold, causal (positive offsets) or acausal
 (negative), and those names are the offset's sign, not a
 correlation's lag branch, which is why a lag axis before zero is
-refused. side= is an alias of offsets=, its name before
-2026-09-26, kept so a flow that says side= keeps working; giving
-both is giving one parameter twice. In a
+refused. In a
 directional noise field the two branches can differ in
 amplitude and in apparent moveout, the source distribution
 being asymmetric rather than the structure, and the fold
@@ -73,17 +75,17 @@ each frequency row by its maximum for display; pick from the
 unnormalised panel. Fewer than two traces, two traces at one
 offset, an empty band, or a missing vmin=, vmax=, or nv= is
 refused. The tool never gains, mutes, or filters; do that first.
-The gather is held whole in memory. Float or double data: a
-double gather's panel is kept and fnorm= divided in double, a
-float one's in float, as always; the output takes the gather's
+The gather, or volume, is held whole in memory. Float or double
+data: a double gather's panel is kept and fnorm= divided in
+double, a float one's in float, as always; the output takes the gather's
 type, not x='s. Run dd first for anything else.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `in.rsf` | one | float or double | the gather, time on axis 1 and offset on axis 2; stdin when no file is named |
-| `x=offsets.rsf` | one or none | float or double | one offset per trace, in place of o2 and d2 |
+| `in.rsf` | one | float or double | the gather, time on axis 1 and offset on axis 2, or a volume of them, gathers on axis 3 and up; stdin when no file is named |
+| `x=offsets.rsf` | one or none | float or double | one offset per trace, in place of o2 and d2; for a volume a row per gather (n1 = traces, n2 = gathers) or one row for every gather; a nan offset leaves its trace out |
 
 ## Parameters
 
@@ -94,9 +96,9 @@ type, not x='s. Run dd first for anything else.
 | `nv=` | int | none | phase velocities from vmin= to vmax=, uniform in velocity; must be given, at least 2 |
 | `fmin=` | float | 0 | the lowest frequency kept, in cycles per time unit |
 | `fmax=` | float | nyquist | the highest frequency kept, in cycles per time unit |
-| `x=` | string, file in | `-` | a float or double file of one offset per trace, in place of o2 and d2; without it an axis 2 that carries no unit (a Receiver or Trace axis counts traces) is still read as the offsets, and one line on stderr says so |
+| `x=` | string, file in | `-` | a float or double file of one offset per trace, in place of o2 and d2, for a volume a row per gather (n1 = traces, n2 = gathers) or one row for every gather; a nan offset leaves its trace out; without x= an axis 2 that carries no unit (a Receiver or Trace axis counts traces) is still read as the offsets, and one line on stderr says so |
 | `offsets=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; the branches are of offset sign, not of lag (a lag axis before zero is refused); required when the offsets carry both signs, ignored when they do not |
-| `side=` | alias of `offsets=` | `-` | the name offsets= had before 2026-09-26, kept as an alias: side=fold is offsets=fold |
+| `side=` | alias of `offsets=` | `-` | the name offsets= had before 2026-09-26, kept as an alias so a flow that says side= keeps working: side=fold is offsets=fold, and giving both is giving one parameter twice |
 | `norm=` | bool | true | divide each trace's spectrum by its magnitude before summing, so the panel is a coherence |
 | `fnorm=` | bool | false | divide each frequency row of the panel by its maximum, for display |
 | `pad=` | int | n1 | transform length; longer than n1 zero-pads for a finer frequency axis |
@@ -117,6 +119,21 @@ prints:
 
 ```
 0:             1   0.98078525
+```
+
+**Two gathers in one call, the second at twice the offsets, align at c = 1 and at c = 2**
+
+```sh
+gbmath n1=2 n2=2 d1=1 d2=1 result="x1*(x2+1)" > x.rsf
+gbspike n1=8 n2=2 n3=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 |
+gbdispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 x=x.rsf |
+gbdisfil
+```
+
+prints:
+
+```
+0:             1   0.98078525    0.9238795            1
 ```
 
 **The velocity axis must be said**

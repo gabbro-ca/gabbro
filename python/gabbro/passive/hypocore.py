@@ -492,6 +492,9 @@ def read_picks(path, model):
     if f.axes[0].n != 5:
         fail('the picks must be n1 = 5 (event, station, phase, time, uncertainty)')
     a = np.asarray(f.array, dtype='=f8').reshape(-1, 5)
+    if not len(a):
+        fail('the picks hold no rows, so there is no event to locate (pickphase none=empty '
+             'writes them so for a record with no event)')
     if not np.isfinite(a).all():
         fail('the picks hold a value that is nan or inf')
     pk = dict(iev=a[:, 0].astype(np.int64), ista=a[:, 1].astype(np.int64),

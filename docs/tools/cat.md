@@ -24,7 +24,8 @@ on the standard input is not read, and one line on stderr says
 so. The output is the standard output or -o; positionals are
 all inputs, and a file -i (input=) names is read first, before
 them. Each input streams block by block; nothing is held
-whole.
+whole. Every input is open at once, so their number is bounded
+only by the open-file limit (ulimit -n).
 
 Joined along an axis that carries an absolute time, epoch<i> of
 the RSF spec, each input must start where the one before ends, to

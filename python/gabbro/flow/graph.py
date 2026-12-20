@@ -32,6 +32,7 @@ it.
 '''
 import __future__
 import ast
+import builtins
 import difflib
 import dis
 import functools
@@ -356,8 +357,10 @@ PYTHON_SEAM = {
     'backproject': 'passive.backproject',
     'convert':     'io.convert',
     'datavec':     'passive.datavec',
+    'delaytime':   'passive.delaytime',
     'ddreloc':     'passive.ddreloc',
     'elevslice':   'passive.elevslice',
+    'geometry':    'geometry',
     'graph':       'plot.cli',
     'grey':        'plot.cli',
     'hypoloc':     'passive.hypoloc',
@@ -697,6 +700,15 @@ _DYNAMIC = frozenset(('getattr', 'vars', '__dict__', '__getattribute__',
                       'attrgetter', 'methodcaller', 'globals',
                       'import_module', '__import__'))
 
+## the builtin names (issue #552): a module of the environment is not
+## asked for them. code that loads the builtin `str` beside `np` had
+## the walk ask numpy for `np.str`, on which numpy 2 warns at every
+## plan. the walk names a module of the environment's code and does
+## not follow it, so no key moves unless such a module hands out the
+## flow's own code under a builtin name; `gb why` no longer names a
+## file of the environment reached only through one (`gabbro.open`).
+_BUILTIN_NAMES = frozenset(vars(builtins))
+
 
 def _codes(code):
     '''a code object and every code object nested in it.'''
@@ -795,7 +807,10 @@ def _walk_module(label, mod, names, ctx, seen):
     same code loads, so `steps.helper()` is followed like a bare
     `helper()`, `steps.SCALE` folded like a bare `SCALE`, and
     `pkg.mod.f()` walked through the submodule; a module of the
-    environment keeps its attributes, and its file joins `skipped`.
+    environment keeps its attributes, and its file joins `skipped`;
+    it is not asked for a builtin name (`str`, `max`; issue #552),
+    while a module of the flow's code is asked for every name, its
+    own `max` or `filter` included.
 
     Args:
         label : the name the digest gives the module's attributes
@@ -816,6 +831,8 @@ def _walk_module(label, mod, names, ctx, seen):
     if mfile and not inside:
         skipped.add(str(Path(mfile).resolve()))
     for attr in sorted(names):
+        if not inside and attr in _BUILTIN_NAMES:
+            continue
         v = getattr(mod, attr, _MISSING)
         if v is _MISSING:
             continue
