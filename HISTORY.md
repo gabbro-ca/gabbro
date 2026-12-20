@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `977b8fcf` (2026-12-19) tests: delaytime's line of the missing-files table goes with it
 - `96c424fc` (2026-12-19) delaytime: moved to gabbro-active, with its tests and docs (ADR 0080; part of #520)
 - `d5bc0c89` (2026-12-19) Merge a-dispersion-volume: dispersion: a volume of gathers in one call, a panel per gather, and x= a row of offsets per gather (#557)
 - `51f95941` (2026-12-19) Merge main into a-dispersion-volume: main at b218df62 (#568, #556, #571, #546, #547, #548, #549, #567); HISTORY keeps both sides, the branch's entries first
