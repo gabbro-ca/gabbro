@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7e888123` (2026-12-20) docs: the audit re-pinned again at b355e42, the tree's head, with the rows of e3dtopo/
 - `76cf7bd0` (2026-12-20) docs: the audit re-pinned at 3678185 with the rows of what moved, the third part of ADR 0070's step 0
 - `718352cb` (2026-12-20) Merge d6-arraybeam-key: docs: surface-wave D6 says arraybeam writes its convention keys (#572)
 - `5221bb39` (2026-12-19) docs: surface-wave D6 says arraybeam writes its convention keys
