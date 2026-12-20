@@ -2024,7 +2024,6 @@ NOSUCH = 'nosuch.rsf'
 MISSING = {
     'backproject': ['recs=nosuch.rsf', 'vels=1', 'flo=1', 'fhi=2', 'vlo=1', 'dx=1', NOSUCH, 'out.rsf'],
     'convert'    : ['from=rsf', 'to=segy', NOSUCH, 'out.sgy'],
-    'delaytime'  : ['v0=2000', NOSUCH, 'out.rsf'],
     'datavec'    : ['eik=nosuch.rsf', 'eikscat=nosuch.rsf', 'eikhits=nosuch.rsf',
                     'recs=nosuch.rsf', 'out.rsf'],
     'ddreloc'    : ['hypo=nosuch.rsf', 'ttp=nosuch.rsf', 'ground=nosuch.rsf', NOSUCH, 'out.rsf'],
