@@ -1803,7 +1803,7 @@
 
 
 <h1 id="the-tool-schema-gabbrotool1">The tool schema: <code>gabbro.tool/1</code><a class="headerlink" href="#the-tool-schema-gabbrotool1" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-18 22:02 MST</p>
+<p>Updated 2026-12-20 08:42 MST</p>
 <p>The json a tool emits for <code>--describe</code>, and that <code>gb doc</code>, <code>--help</code>,
 the manuals, the python wrappers, and the flow engine's plan-time
 validation all read from the same registry. Normative: a consumer
@@ -1838,6 +1838,13 @@ remove or retype one, without bumping the version.</p>
   (<code>docs/design/per-tool-hash.md</code>, ADR 0076; added 2026-12-04). The
   flow engine keys the tool by it, and by the binary's digest when it
   is absent.</li>
+<li><code>python</code>, present only on a python-backed tool (ADR 0046), names
+  the module its launcher runs, <code>{"module": "gabbro.passive.velbody",
+  "named": false}</code>, and whether the module is handed the tool's name
+  ahead of its arguments (<code>graph</code>, <code>grey</code> and <code>wiggle</code> share one). A
+  sibling's tool names a module of its own package. The flow engine
+  starts that module itself and keys the task on its package's
+  source. <em>Added 2026-12-19 16:25 MST (ADR 0046, the amendment of that day).</em></li>
 <li><code>open</code> is true for a tool that accepts keys it does not declare
   (<code>put</code>, <code>math</code>); a validator defers unknown keys to the tool then
   and refuses them otherwise.</li>
@@ -1951,7 +1958,7 @@ author writes.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>ef6ffb5004d8</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>6c155ce1dbd1</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
