@@ -8,19 +8,46 @@
 // window,smooth,transp}/main.c, as the gb tools carried them.
 
 use std::num::NonZeroUsize;
+use std::sync::Mutex;
 
 use num_complex::Complex;
 
-use super::{Block, GatherOp, RealOp, Run, Started, Step, StepSpec, TraceRun, WholeRun};
+use super::{Block, GatherOp, RealOp, Run, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
+use crate::kernels::clip::Clip;
+use crate::kernels::cut::Cut;
 use crate::kernels::envelope::EnvelopePlan;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::histogram::{Histogram, Range};
+use crate::kernels::pad::{move_rows, AxisPad, Pad};
+use crate::kernels::quantile::{Notes, Quantile};
+use crate::kernels::resamp::{Grid, Resamp};
+use crate::kernels::rotate::Rotate;
 use crate::kernels::smooth::smooth;
+use crate::kernels::spray::{repeat_groups, Spray};
+use crate::kernels::stack::{Acc, Stack};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
+use crate::axis::Axis;
 use crate::meta::Meta;
 use crate::{bail, Error, Real, Result};
+use crate::kernels::gain::Gain;
+use crate::kernels::mask::Mask;
+use crate::kernels::noise::{Draws, Noise};
+use crate::kernels::reverse::{flips, reverse_meta, Reverse};
+use crate::kernels::scale::{multiply, normalize, Scale};
+use crate::kernels::segment::Segment;
+use crate::kernels::sort::{sort, Order};
+use crate::kernels::threshold::Threshold;
+use crate::kernels::agc::Agc;
+use crate::kernels::deco::Deco;
+use crate::kernels::dip::Dip;
+use crate::kernels::dix::{self, Dix};
+use crate::kernels::stretch::{Stretch, StretchArgs};
+use crate::kernels::taper::{Shape, Taper};
+use crate::io::rsf::{value_ok, value_plain};
+use crate::kernels::put::{key_ok, Put};
 
 // ---- envelope -----------------------------------------------------------------
 
@@ -404,6 +431,1328 @@ impl WholeRun for TranspRun {
         let mut out = b.zeroed_like();
         Plan::new(&self.counts, self.plane).transpose_into(b.bytes(), out.bytes_mut(), b.esize());
         Ok(out)
+    }
+}
+
+// ---- the tools of one real input, sample by sample -----------------------------
+
+/// The refusal of a tool that works on real samples alone.
+fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
+    if Precision::of(dtype).is_none() {
+        bail!("{tool} works on real samples (float or double), and this input is {}", dtype.name());
+    }
+    Ok(())
+}
+
+// ---- clip ---------------------------------------------------------------------
+
+struct ClipSpec(Clip);
+
+/// `gb clip`: every sample held to a range, on one side or both.
+pub fn clip(c: Clip) -> Result<Step> {
+    c.validate()?;
+    Ok(Box::new(ClipSpec(c)))
+}
+
+impl StepSpec for ClipSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("clip", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to clip");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ClipRun(self.0))) })
+    }
+}
+
+struct ClipRun(Clip);
+
+impl RealOp for ClipRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v);
+        Ok(())
+    }
+}
+
+impl TraceRun for ClipRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("clip", self)
+    }
+}
+
+// ---- cut ----------------------------------------------------------------------
+
+struct CutSpec(Vec<AxisSel>);
+
+/// `gb cut`: zero what window would keep (`sels`, axis 1 first); the
+/// shape and the header stay as they are.
+pub fn cut(sels: Vec<AxisSel>) -> Step {
+    Box::new(CutSpec(sels))
+}
+
+impl StepSpec for CutSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("cut", dtype)?;
+        let run = CutRun(Cut::new(m, &self.0)?);
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+struct CutRun(Cut);
+
+/// The cut over one block, whose first trace is `first` among all.
+struct CutBlock<'a> {
+    cut: &'a Cut,
+    first: usize,
+}
+
+impl RealOp for CutBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.cut.apply(self.first, v);
+        Ok(())
+    }
+}
+
+impl TraceRun for CutRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("cut", &CutBlock { cut: &self.0, first })
+    }
+}
+
+// ---- pad ----------------------------------------------------------------------
+
+struct PadSpec(Vec<AxisPad>);
+
+/// `gb pad`: zeros before and after any axis (`asked`, axis 1 first), on
+/// samples of any type.
+pub fn pad(asked: Vec<AxisPad>) -> Step {
+    Box::new(PadSpec(asked))
+}
+
+impl StepSpec for PadSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let pad = Pad::new(m, &self.0)?;
+        let meta = pad.meta(m);
+        // an input of no samples has no traces to stream, or traces of no
+        // samples that a block cannot count, so its zeros come at once
+        let run = if m.counts().iter().product::<usize>() == 0 {
+            Run::Whole(Box::new(PadRun(pad)))
+        } else {
+            Run::Trace(Box::new(PadRun(pad)))
+        };
+        Ok(Started { meta, dtype, run })
+    }
+}
+
+/// `n` zero samples of `b`'s type.
+fn zeros_of(b: &Block, n: usize) -> Block {
+    match b {
+        Block::F32(_) => Block::F32(vec![0.0; n]),
+        Block::F64(_) => Block::F64(vec![0.0; n]),
+        Block::C32(_) => Block::C32(vec![Complex::new(0.0, 0.0); n]),
+        Block::C64(_) => Block::C64(vec![Complex::new(0.0, 0.0); n]),
+        Block::Raw { esize, .. } => Block::Raw { esize: *esize, bytes: vec![0; n * esize] },
+    }
+}
+
+struct PadRun(Pad);
+
+impl PadRun {
+    /// The output traces input traces `first..first + k` (in `b`) lead
+    /// to: the zero traces before them, theirs, and at the end the zero
+    /// traces after the last.
+    fn traces(&self, first: usize, k: usize, b: &Block) -> Block {
+        let (start, end) = self.0.out_span(first, k);
+        let mut out = zeros_of(b, (end - start) * self.0.nout[0]);
+        self.0.place(first, b.bytes(), b.esize(), start, out.bytes_mut());
+        out
+    }
+}
+
+impl TraceRun for PadRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        // a trace run has samples on axis 1 (start makes it so)
+        let k = b.len() / self.0.nin[0];
+        Ok(self.traces(first, k, &b))
+    }
+}
+
+impl WholeRun for PadRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(self.traces(0, self.0.traces_in(), &b))
+    }
+}
+
+// ---- spray --------------------------------------------------------------------
+
+struct SpraySpec(Spray);
+
+/// `gb spray`: every sample copied along a new axis, on samples of any
+/// type.
+pub fn spray(s: Spray) -> Step {
+    Box::new(SpraySpec(s))
+}
+
+impl StepSpec for SpraySpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.0.check(m)?;
+        let n1 = m.axes.first().map_or(0, |a| a.n);
+        let run = SprayRun { per: self.0.group(m), n1, n: self.0.new.n, dtype, held: Mutex::new((0, Block::empty(dtype))) };
+        Ok(Started { meta: self.0.meta(m), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// The traces of a spray stream through in order: the samples below the
+/// new axis are held until the last of them arrives (one trace's worth
+/// when the new axis is 1 or 2, more for a slower one, the whole input
+/// for a new last axis), then written `n` times.
+struct SprayRun {
+    per: usize,
+    n1: usize,
+    n: usize,
+    dtype: Dtype,
+    /// the next trace expected, and the samples of an unfinished group
+    held: Mutex<(usize, Block)>,
+}
+
+/// Every whole group of `per` samples written `n` times.
+struct Groups {
+    per: usize,
+    n: usize,
+}
+
+impl GatherOp for Groups {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        repeat_groups(v, unit, self.per, self.n)
+    }
+}
+
+impl TraceRun for SprayRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        // an empty axis below the new one leaves nothing to copy
+        if self.per == 0 || self.n1 == 0 {
+            return Ok(Block::empty(self.dtype));
+        }
+        let mut held = self.held.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let (next, part) = &mut *held;
+        if first != *next {
+            bail!("spray was handed trace {first} where it expected trace {next}");
+        }
+        *next = first + b.len() / self.n1;
+        let mut all = std::mem::replace(part, Block::empty(self.dtype));
+        all.append(b)?;
+        let whole = all.len() / self.per * self.per;
+        *part = all.slice(whole, all.len() - whole);
+        Ok(all.gather(&Groups { per: self.per, n: self.n }))
+    }
+}
+
+// ---- stack --------------------------------------------------------------------
+
+struct StackSpec {
+    stack: Stack,
+    axis: usize,
+}
+
+/// `gb stack`: axis `axis` (1-based) collapsed to one sample.
+pub fn stack(stack: Stack, axis: usize) -> Result<Step> {
+    stack.validate()?;
+    Ok(Box::new(StackSpec { stack, axis }))
+}
+
+impl StepSpec for StackSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("stack", dtype)?;
+        let (nd, axis) = (m.axes.len(), self.axis);
+        if axis < 1 || axis > nd {
+            bail!("--axis={axis} outside the input's {nd}");
+        }
+        let sax = &m.axes[axis - 1];
+        if sax.n == 0 {
+            bail!("axis {axis} holds no samples to stack");
+        }
+        // the row names key1..keyN name the rows of axis 1, which a stack
+        // along it collapses (issue #155)
+        let mut meta = m.clone();
+        if axis == 1 {
+            move_rows(&mut meta, |_| None);
+        }
+        meta.axes[axis - 1].n = 1;
+        let counts = m.counts();
+        let (n1, na) = (counts[0], sax.n);
+        let inner: usize = counts[..axis - 1].iter().product();
+        // along axis 1 one trace at a time, below a slower axis every place
+        let (width, o, d) = (if axis == 1 { 1 } else { inner }, sax.o, sax.d);
+        let acc = match dtype {
+            Dtype::F64 => AccOf::F64(Acc::new(self.stack, width, na, o, d)),
+            _ => AccOf::F32(Acc::new(self.stack, width, na, o, d)),
+        };
+        let run = StackRun { axis, n1, na, ti: inner.checked_div(n1).unwrap_or(0), held: Mutex::new((0, acc)) };
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// A stack's running sums, in the input's precision.
+enum AccOf {
+    F32(Acc<f32>),
+    F64(Acc<f64>),
+}
+
+/// The traces of a stack stream through in order. Along axis 1 each
+/// trace is one output sample; along a slower axis each trace is added
+/// to the running stack of its place below the axis, and that place is
+/// written when the last sample along the axis is in, so only the
+/// positions below the axis are held (and under a median every sample
+/// along it there).
+struct StackRun {
+    axis: usize,
+    n1: usize,
+    na: usize,
+    /// traces below the stacked axis (axis >= 2)
+    ti: usize,
+    /// the next trace expected, and the running stack
+    held: Mutex<(usize, AccOf)>,
+}
+
+impl StackRun {
+    fn traces<T: Real>(&self, acc: &mut Acc<T>, first: usize, v: &[T]) -> Vec<T> {
+        let mut out = Vec::new();
+        if self.n1 == 0 {
+            return out;
+        }
+        if self.axis == 1 {
+            let mut y = [T::zero()];
+            for trace in v.chunks_exact(self.n1) {
+                for (k, x) in trace.iter().enumerate() {
+                    acc.add(k, 0, std::slice::from_ref(x));
+                }
+                acc.finish(0, &mut y);
+                out.push(y[0]);
+            }
+            return out;
+        }
+        for (t, trace) in v.chunks_exact(self.n1).enumerate() {
+            let g = first + t;
+            let (i, k) = (g % self.ti, g / self.ti % self.na);
+            acc.add(k, i * self.n1, trace);
+            if k + 1 == self.na {
+                let at = out.len();
+                out.resize(at + self.n1, T::zero());
+                acc.finish(i * self.n1, &mut out[at..]);
+            }
+        }
+        out
+    }
+}
+
+impl TraceRun for StackRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        let mut held = self.held.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let (next, acc) = &mut *held;
+        if first != *next {
+            bail!("stack was handed trace {first} where it expected trace {next}");
+        }
+        *next = first + b.len().checked_div(self.n1).unwrap_or(0);
+        Ok(match (acc, b) {
+            (AccOf::F32(a), Block::F32(v)) => Block::F32(self.traces(a, first, &v)),
+            (AccOf::F64(a), Block::F64(v)) => Block::F64(self.traces(a, first, &v)),
+            _ => bail!("stack was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- quantile -----------------------------------------------------------------
+
+struct QuantileSpec {
+    q: Quantile,
+    notes: Notes,
+}
+
+/// `gb quantile`: percentiles of the whole input, every axis flattened;
+/// how many values were not finite is said in `notes`.
+pub fn quantile(q: Quantile, notes: Notes) -> Step {
+    Box::new(QuantileSpec { q, notes })
+}
+
+impl StepSpec for QuantileSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("quantile", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to rank");
+        }
+        let run = QuantileRun { q: self.q.clone(), notes: self.notes.clone() };
+        Ok(Started { meta: self.q.meta(), dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct QuantileRun {
+    q: Quantile,
+    notes: Notes,
+}
+
+impl WholeRun for QuantileRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(mut v) => Block::F32(self.q.of(&mut v, &self.notes)?),
+            Block::F64(mut v) => Block::F64(self.q.of(&mut v, &self.notes)?),
+            _ => bail!("quantile was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- histogram ----------------------------------------------------------------
+
+/// The input's samples refused unless real and present, for histogram.
+fn histogram_input(m: &Meta, dtype: Dtype) -> Result<()> {
+    real_only("histogram", dtype)?;
+    if m.counts().iter().product::<usize>() == 0 {
+        bail!("the input holds nothing to count");
+    }
+    Ok(())
+}
+
+/// The counts of a real block in the bins of `r`, as int samples.
+fn histogram_counts(h: &Histogram, b: &Block, r: &Range, notes: &Notes) -> Result<Block> {
+    let counts = match b {
+        Block::F32(v) => h.count(v, r, notes),
+        Block::F64(v) => h.count(v, r, notes),
+        _ => bail!("histogram was handed samples of the wrong type"),
+    };
+    Ok(Block::decode(Dtype::I32, bytemuck::cast_slice(&counts)))
+}
+
+/// `gb histogram` on the whole of `src` (an input `m` describes, of
+/// `dtype`), read here: the bins span the data's own extremes unless
+/// --min and --max say, so the output's header (its int counts and the
+/// bin centres) is known only once every value is in. Every refusal
+/// comes before any output exists; the values dropped are said in
+/// `notes`.
+pub fn histogram_of(h: &Histogram, m: &Meta, dtype: Dtype, src: &mut dyn Source, notes: &Notes) -> Result<(Meta, Block)> {
+    histogram_input(m, dtype)?;
+    let b = Block::read(src, dtype, m.counts().iter().product())?;
+    let r = match &b {
+        Block::F32(v) => h.range_of(v)?,
+        Block::F64(v) => h.range_of(v)?,
+        _ => bail!("histogram was handed samples of the wrong type"),
+    };
+    Ok((h.meta(&r, dtype == Dtype::F64), histogram_counts(h, &b, &r, notes)?))
+}
+
+struct HistogramSpec {
+    h: Histogram,
+    notes: Notes,
+}
+
+/// `gb histogram` as a step of a chain, which has to know its output's
+/// header before the data arrives: the bins need --min and --max there.
+pub fn histogram(h: Histogram, notes: Notes) -> Step {
+    Box::new(HistogramSpec { h, notes })
+}
+
+impl StepSpec for HistogramSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        histogram_input(m, dtype)?;
+        let (Some(lo), Some(hi)) = (self.h.min, self.h.max) else {
+            bail!("in a chain the bins need --min and --max, since the data's own extremes are not known before it is read; run histogram alone for those");
+        };
+        let r = self.h.range(lo, hi)?;
+        let run = HistogramRun { h: self.h, r, notes: self.notes.clone() };
+        Ok(Started { meta: self.h.meta(&r, dtype == Dtype::F64), dtype: Dtype::I32, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct HistogramRun {
+    h: Histogram,
+    r: Range,
+    notes: Notes,
+}
+
+impl WholeRun for HistogramRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        histogram_counts(&self.h, &b, &self.r, &self.notes)
+    }
+}
+
+// ---- rotate -------------------------------------------------------------------
+
+struct RotateSpec(Vec<Option<i64>>);
+
+/// `gb rotate`: each axis turned cyclically by `rot` samples (axis 1
+/// first, signed), on samples of any type; the whole cube at once.
+pub fn rotate(rot: Vec<Option<i64>>) -> Step {
+    Box::new(RotateSpec(rot))
+}
+
+impl StepSpec for RotateSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let r = Rotate::new(m, &self.0)?;
+        Ok(Started { meta: r.meta(m), dtype, run: Run::Whole(Box::new(RotateRun(r))) })
+    }
+}
+
+struct RotateRun(Rotate);
+
+impl WholeRun for RotateRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let mut out = b.zeroed_like();
+        self.0.apply(b.bytes(), b.esize(), out.bytes_mut());
+        Ok(out)
+    }
+}
+
+// ---- resamp -------------------------------------------------------------------
+
+struct ResampSpec {
+    r: Resamp,
+    notes: Notes,
+}
+
+/// `gb resamp`: axis 1 of every trace interpolated onto a new grid; a
+/// grid coarser than the input is said in `notes`.
+pub fn resamp(r: Resamp, notes: Notes) -> Result<Step> {
+    r.check()?;
+    Ok(Box::new(ResampSpec { r, notes }))
+}
+
+impl StepSpec for ResampSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("resamp", dtype)?;
+        let Some(a) = m.axes.first() else { bail!("axis 1 needs at least two samples to interpolate between") };
+        let g = self.r.grid(a, &self.notes)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to resample");
+        }
+        let mut meta = m.clone();
+        meta.axes[0] = Axis { n: g.n, d: g.dnew, o: g.onew, ..a.clone() };
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(ResampRun(g))) })
+    }
+}
+
+struct ResampRun(Grid);
+
+impl ResampRun {
+    fn traces<T: Real>(&self, v: &[T]) -> Vec<T> {
+        let g = &self.0;
+        let mut out = vec![T::zero(); v.len() / g.nin * g.n];
+        for (tr, o) in v.chunks_exact(g.nin).zip(out.chunks_exact_mut(g.n)) {
+            g.trace(tr, o);
+        }
+        out
+    }
+}
+
+impl TraceRun for ResampRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.traces(&v)),
+            Block::F64(v) => Block::F64(self.traces(&v)),
+            _ => bail!("resamp was handed samples of the wrong type"),
+        })
+    }
+}
+
+
+// ---- threshold ----------------------------------------------------------------
+
+struct ThresholdSpec(Threshold);
+
+/// `gb threshold`: the samples with |x| below a value zeroed, the rest
+/// kept (hard) or shrunk toward zero by it (soft).
+pub fn threshold(t: Threshold) -> Result<Step> {
+    t.validate()?;
+    Ok(Box::new(ThresholdSpec(t)))
+}
+
+impl StepSpec for ThresholdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("threshold", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to threshold");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ThresholdRun(self.0))) })
+    }
+}
+
+struct ThresholdRun(Threshold);
+
+impl RealOp for ThresholdRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v);
+        Ok(())
+    }
+}
+
+impl TraceRun for ThresholdRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("threshold", self)
+    }
+}
+
+// ---- scale --------------------------------------------------------------------
+
+struct ScaleSpec(Scale);
+
+/// `gb scale`: every sample times a constant, or each block of axes 1
+/// through `axis` divided by its own peak. A constant and a block of one
+/// trace work trace by trace; a block of several needs the whole cube
+/// here (gb scale itself streams a few blocks at a time instead).
+pub fn scale(s: Scale) -> Step {
+    Box::new(ScaleSpec(s))
+}
+
+/// Samples in one block of a normalization along axes 1..=axis, once
+/// the input has passed [`scale`]'s checks.
+pub fn scale_block(m: &Meta, axis: NonZeroUsize) -> usize {
+    m.axes.iter().take(axis.get()).map(|a| a.n).product()
+}
+
+impl StepSpec for ScaleSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("scale", dtype)?;
+        let run = match self.0 {
+            Scale::Factor(f) => Run::Trace(Box::new(ScaleRun::Factor(f))),
+            Scale::Normalize(axis) => {
+                let nd = m.axes.len();
+                if axis.get() > nd {
+                    bail!("--axis={axis} outside the input's {nd}");
+                }
+                if let Some(k) = m.axes.iter().take(axis.get()).position(|a| a.n == 0) {
+                    bail!("axis {} is empty, so there is no block to normalize", k + 1);
+                }
+                let run = ScaleRun::Normalize(scale_block(m, axis));
+                if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) }
+            }
+        };
+        Ok(Started { meta: m.clone(), dtype, run })
+    }
+}
+
+/// A scale started: the constant, or the samples in one block.
+pub enum ScaleRun {
+    Factor(f64),
+    Normalize(usize),
+}
+
+impl RealOp for ScaleRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        match *self {
+            ScaleRun::Factor(f) => multiply(v, f),
+            ScaleRun::Normalize(block) => normalize(v, block),
+        }
+        Ok(())
+    }
+}
+
+impl TraceRun for ScaleRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("scale", self)
+    }
+}
+
+impl WholeRun for ScaleRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("scale", self)
+    }
+}
+
+// ---- gain ---------------------------------------------------------------------
+
+struct GainSpec(Gain);
+
+/// `gb gain`: each sample times t^tpow exp(epow t), then raised to gpow
+/// with its sign kept, trace by trace.
+pub fn gain(g: Gain) -> Result<Step> {
+    g.validate()?;
+    Ok(Box::new(GainSpec(g)))
+}
+
+impl StepSpec for GainSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("gain", dtype)?;
+        let Some(ax1) = m.axes.first().filter(|a| a.n >= 1) else {
+            bail!("the input has no axis 1 to gain along");
+        };
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to gain");
+        }
+        let run = GainRun { gain: self.0, fac: self.0.factors(ax1) };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+struct GainRun {
+    gain: Gain,
+    fac: Vec<f64>,
+}
+
+impl RealOp for GainRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.gain.apply(&self.fac, v);
+        Ok(())
+    }
+}
+
+impl TraceRun for GainRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("gain", self)
+    }
+}
+
+// ---- mask ---------------------------------------------------------------------
+
+struct MaskSpec(Mask);
+
+/// `gb mask`: an int32 one where a sample is inside the bounds and zero
+/// outside, trace by trace.
+pub fn mask(k: Mask) -> Result<Step> {
+    k.validate()?;
+    Ok(Box::new(MaskSpec(k)))
+}
+
+impl StepSpec for MaskSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("mask", dtype)?;
+        Ok(Started { meta: m.clone(), dtype: Dtype::I32, run: Run::Trace(Box::new(MaskRun(self.0))) })
+    }
+}
+
+struct MaskRun(Mask);
+
+impl TraceRun for MaskRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let ones = match &b {
+            Block::F32(v) => self.0.apply(v),
+            Block::F64(v) => self.0.apply(v),
+            _ => bail!("mask was handed samples of the wrong type"),
+        };
+        Ok(Block::Raw { esize: 4, bytes: ones.iter().flat_map(|k| k.to_ne_bytes()).collect() })
+    }
+}
+
+// ---- reverse ------------------------------------------------------------------
+
+struct ReverseSpec {
+    which: usize,
+    opt: bool,
+}
+
+/// `gb reverse`: the axes the bitmask `which` names flipped (1 is axis 1,
+/// 2 is axis 2, 3 both), any sample type; with `opt` the coordinates
+/// follow. Axis 1 alone flips trace by trace; any other axis needs the
+/// whole cube.
+pub fn reverse(which: usize, opt: bool) -> Step {
+    Box::new(ReverseSpec { which, opt })
+}
+
+impl StepSpec for ReverseSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let flip = flips(self.which, m.axes.len())?;
+        let counts = m.counts();
+        if counts.is_empty() || counts.iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to flip");
+        }
+        let meta = reverse_meta(m, &flip, self.opt);
+        let whole = flip.iter().skip(1).any(|f| *f);
+        let run = ReverseRun(Reverse { counts, flip });
+        let run = if whole { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
+        Ok(Started { meta, dtype, run })
+    }
+}
+
+struct ReverseRun(Reverse);
+
+impl GatherOp for ReverseRun {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        self.0.apply(v, unit)
+    }
+}
+
+impl TraceRun for ReverseRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
+    }
+}
+
+impl WholeRun for ReverseRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
+    }
+}
+
+// ---- noise --------------------------------------------------------------------
+
+struct NoiseSpec(Noise);
+
+/// `gb noise`: seeded noise added to every sample or put in its place,
+/// drawn in the samples' order, trace by trace.
+pub fn noise(k: Noise) -> Result<Step> {
+    k.validate()?;
+    Ok(Box::new(NoiseSpec(k)))
+}
+
+impl StepSpec for NoiseSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("noise", dtype)?;
+        let run = NoiseRun(std::sync::Mutex::new(Draws::new(self.0)));
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// The generator, carried from one block to the next: the draws follow
+/// the samples' order, as the pipeline hands the blocks over.
+struct NoiseRun(std::sync::Mutex<Draws>);
+
+impl TraceRun for NoiseRun {
+    fn block(&self, _first: usize, mut b: Block) -> Result<Block> {
+        let mut draws = self.0.lock().map_err(|_| Error::new("noise's generator was poisoned"))?;
+        match &mut b {
+            Block::F32(v) => draws.apply(v),
+            Block::F64(v) => draws.apply(v),
+            _ => bail!("noise was handed samples of the wrong type"),
+        }
+        Ok(b)
+    }
+}
+
+// ---- sort ---------------------------------------------------------------------
+
+struct SortSpec {
+    order: Order,
+    absolute: bool,
+}
+
+/// `gb sort`: every value of the input sorted as one sequence (their
+/// magnitudes when `absolute`), refilling the same shape; the whole cube
+/// at once.
+pub fn sort_step(order: Order, absolute: bool) -> Step {
+    Box::new(SortSpec { order, absolute })
+}
+
+impl StepSpec for SortSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("sort", dtype)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to sort");
+        }
+        let run = SortRun { order: self.order, absolute: self.absolute };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct SortRun {
+    order: Order,
+    absolute: bool,
+}
+
+impl RealOp for SortRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        sort(v, self.order, self.absolute);
+        Ok(())
+    }
+}
+
+impl WholeRun for SortRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("sort", self)
+    }
+}
+
+// ---- segment ------------------------------------------------------------------
+
+struct SegmentSpec(Segment);
+
+/// `gb segment`: every trace cut into segments on a new axis 2, any
+/// sample type, trace by trace (gb segment itself writes each trace's
+/// segments as it cuts them, so an overlapping cut is never held whole).
+pub fn segment(s: Segment) -> Step {
+    Box::new(SegmentSpec(s))
+}
+
+impl StepSpec for SegmentSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let nd = m.axes.len();
+        if nd >= crate::io::rsf::MAX_DIM {
+            bail!("the input has {nd} axes, no room for the segment axis");
+        }
+        let meta = self.0.meta(m)?;
+        let n1 = m.axes.first().map_or(1, |a| a.n);
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(SegmentRun { seg: self.0, n1 })) })
+    }
+}
+
+struct SegmentRun {
+    seg: Segment,
+    n1: usize,
+}
+
+impl GatherOp for SegmentRun {
+    fn gather<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
+        self.seg.apply(v, self.n1, unit)
+    }
+}
+
+impl TraceRun for SegmentRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b.gather(self))
+    }
+}
+
+
+// ---- dix ----------------------------------------------------------------------
+
+struct DixSpec {
+    inverse: bool,
+}
+
+/// `gb dix`: interval velocity from rms velocity along axis 1, or with
+/// `inverse` back.
+pub fn dix(inverse: bool) -> Step {
+    Box::new(DixSpec { inverse })
+}
+
+impl StepSpec for DixSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("dix", dtype)?;
+        let Some(ax1) = m.axes.first().filter(|a| a.n >= 1) else { bail!("the input has no axis 1 to invert along") };
+        if ax1.d.is_nan() || ax1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        if ax1.o.is_nan() || ax1.o < 0.0 {
+            bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", dix::num(ax1.o));
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to invert");
+        }
+        let run = Dix { n1: ax1.n, o: ax1.o, d: ax1.d, inverse: self.inverse };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DixRun(run))) })
+    }
+}
+
+struct DixRun(Dix);
+
+/// Dix over one block, whose first trace is `first` among all of them.
+struct DixBlock<'a>(&'a Dix, usize);
+
+impl RealOp for DixBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, self.1)
+    }
+}
+
+impl TraceRun for DixRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("dix", &DixBlock(&self.0, first))
+    }
+}
+
+// ---- taper --------------------------------------------------------------------
+
+struct TaperSpec {
+    shape: Shape,
+    lens: Vec<Option<i64>>,
+    beg: bool,
+    end: bool,
+}
+
+/// `gb taper`: `lens[k]` samples at the ends of axis k+1 (None where not
+/// asked) tapered with `shape`, at the near end with `beg` and the far
+/// end with `end`. Each sample's weights depend on its own indices, so
+/// the traces stream through whatever axes are tapered.
+pub fn taper(shape: Shape, lens: Vec<Option<i64>>, beg: bool, end: bool) -> Result<Step> {
+    if !beg && !end {
+        bail!("--no-beg --no-end tapers nothing");
+    }
+    Ok(Box::new(TaperSpec { shape, lens, beg, end }))
+}
+
+impl StepSpec for TaperSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("taper", dtype)?;
+        let counts = m.counts();
+        let nd = counts.len();
+        if let Some(k) = self.lens.iter().skip(nd).position(Option::is_some) {
+            bail!("axis {} outside the input's {nd}", nd + k + 1);
+        }
+        let mut lens = vec![0usize; nd];
+        for (k, (&len, &n)) in self.lens.iter().zip(&counts).enumerate() {
+            let Some(len) = len else { continue };
+            let ax = k + 1;
+            if len < 0 {
+                bail!("--len={ax}={len} must not be negative");
+            }
+            if len as u64 > n as u64 {
+                bail!("--len={ax}={len} reaches past the axis, which holds {n} samples");
+            }
+            lens[k] = len as usize;
+        }
+        if lens.iter().all(|&l| l == 0) {
+            bail!("no --len names an axis to taper");
+        }
+        if counts.iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to taper");
+        }
+        let run = TaperRun(Taper::new(self.shape, &counts, &lens, self.beg, self.end));
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+struct TaperRun(Taper);
+
+/// The taper over one block, whose first trace is `first` among all of them.
+struct TaperBlock<'a>(&'a Taper, usize);
+
+impl RealOp for TaperBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, self.1);
+        Ok(())
+    }
+}
+
+impl TraceRun for TaperRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("taper", &TaperBlock(&self.0, first))
+    }
+}
+
+// ---- agc ----------------------------------------------------------------------
+
+struct AgcSpec {
+    rect: Vec<Option<NonZeroUsize>>,
+    level: f64,
+}
+
+/// `gb agc`: every sample scaled to the rms `level` over its box, of
+/// half-width `rect[k] - 1` on axis k+1 (None where not asked). With a
+/// box on axis 1 alone it works trace by trace; with one on a slower
+/// axis the step needs the whole cube (`gb agc` itself streams it, see
+/// [`agc_kernel`]).
+pub fn agc(rect: Vec<Option<NonZeroUsize>>, level: f64) -> Step {
+    Box::new(AgcSpec { rect, level })
+}
+
+/// The gain `gb agc` makes of an input of header `m` and type `dtype`,
+/// every refusal made: a type it does not take, a box on an axis the
+/// input lacks or wider than its axis, no box wider than one sample, and
+/// an empty input.
+pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dtype) -> Result<Agc> {
+    real_only("agc", dtype)?;
+    let counts = m.counts();
+    let nd = counts.len();
+    if let Some(k) = rect.iter().skip(nd).position(Option::is_some) {
+        bail!("axis {} outside the input's {nd}", nd + k + 1);
+    }
+    let rect: Vec<usize> = (0..nd).map(|k| rect.get(k).copied().flatten().map_or(1, NonZeroUsize::get)).collect();
+    for (k, (&r, &n)) in rect.iter().zip(&counts).enumerate() {
+        let width = 2 * r as u128 - 1;
+        if width > n as u128 {
+            bail!("--rect={}={r} puts a {width}-sample window on an axis of {n}", k + 1);
+        }
+    }
+    if rect.iter().all(|&r| r < 2) {
+        bail!("no --rect is 2 or more, so the window is one sample and the output would be all --level");
+    }
+    if counts.iter().product::<usize>() == 0 {
+        bail!("the input holds nothing to gain");
+    }
+    Ok(Agc::new(&counts, &rect, level))
+}
+
+impl StepSpec for AgcSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let a = agc_kernel(&self.rect, self.level, m, dtype)?;
+        let run = if a.along_1() { Run::Trace(Box::new(AgcRun(a))) } else { Run::Whole(Box::new(AgcRun(a))) };
+        Ok(Started { meta: m.clone(), dtype, run })
+    }
+}
+
+struct AgcRun(Agc);
+
+impl RealOp for AgcRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.traces(v);
+        Ok(())
+    }
+}
+
+impl TraceRun for AgcRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("agc", self)
+    }
+}
+
+impl WholeRun for AgcRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.whole(&v)?),
+            Block::F64(v) => Block::F64(self.0.whole(&v)?),
+            _ => bail!("agc was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- stretch ------------------------------------------------------------------
+
+struct StretchSpec(StretchArgs);
+
+/// `gb stretch`: axis 1 resampled onto s = t^power or log t, or back.
+pub fn stretch(args: StretchArgs) -> Result<Step> {
+    args.validate()?;
+    Ok(Box::new(StretchSpec(args)))
+}
+
+impl StepSpec for StretchSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("stretch", dtype)?;
+        let (meta, plan) = self.0.plan(m)?;
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(StretchRun(plan))) })
+    }
+}
+
+struct StretchRun(Stretch);
+
+impl TraceRun for StretchRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let (nin, nout) = (self.0.nin(), self.0.nout());
+        Ok(match b {
+            Block::F32(v) => {
+                let mut out = vec![0.0f32; v.len() / nin * nout];
+                self.0.apply(&v, &mut out);
+                Block::F32(out)
+            }
+            Block::F64(v) => {
+                let mut out = vec![0.0f64; v.len() / nin * nout];
+                self.0.apply(&v, &mut out);
+                Block::F64(out)
+            }
+            _ => bail!("stretch was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- deco ---------------------------------------------------------------------
+
+struct DecoSpec {
+    deco: Deco,
+    ensemble: bool,
+}
+
+/// `gb deco`: a prediction-error filter of `nf` taps at prediction
+/// distance `gap`, prewhitened by `eps`, designed per trace or, with
+/// `ensemble`, once from every trace (which needs the whole cube).
+pub fn deco(nf: Option<i64>, gap: i64, eps: f64, ensemble: bool) -> Result<Step> {
+    let Some(nf) = nf else { bail!("no --nf says how many taps the filter has") };
+    if nf < 1 {
+        bail!("--nf={nf} must be positive");
+    }
+    if gap < 1 {
+        bail!("--gap={gap} must be at least 1");
+    }
+    if eps < 0.0 {
+        bail!("--eps={} must not be negative", dix::num(eps));
+    }
+    let deco = Deco { nf: nf as usize, gap: gap as usize, eps };
+    Ok(Box::new(DecoSpec { deco, ensemble }))
+}
+
+impl StepSpec for DecoSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("deco", dtype)?;
+        let Deco { nf, gap, .. } = self.deco;
+        let nin = m.axes.first().map_or(1, |a| a.n);
+        let nlag = nf as u128 + gap as u128;
+        if m.axes.is_empty() || (nin as u128) < nlag {
+            bail!("--nf={nf} with --gap={gap} needs {nlag} lags of autocorrelation, and the traces hold only {nin} samples");
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to deconvolve");
+        }
+        let run = DecoRun { deco: self.deco, n1: nin };
+        let run = if self.ensemble { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
+        Ok(Started { meta: m.clone(), dtype, run })
+    }
+}
+
+struct DecoRun {
+    deco: Deco,
+    n1: usize,
+}
+
+/// The filters over one block of traces, whose first is `first` among
+/// all of them, or with `ensemble` one filter over the whole cube.
+struct DecoBlock<'a> {
+    run: &'a DecoRun,
+    first: usize,
+    ensemble: bool,
+}
+
+impl RealOp for DecoBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        let DecoRun { deco, n1 } = self.run;
+        if self.ensemble { deco.ensemble(v, *n1) } else { deco.traces(v, *n1, self.first) }
+    }
+}
+
+impl TraceRun for DecoRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("deco", &DecoBlock { run: self, first, ensemble: false })
+    }
+}
+
+impl WholeRun for DecoRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        b.apply_real("deco", &DecoBlock { run: self, first: 0, ensemble: true })
+    }
+}
+
+// ---- dip ----------------------------------------------------------------------
+
+struct DipSpec {
+    rect1: usize,
+    rect2: usize,
+    niter: usize,
+    p0: f64,
+    pmax: f64,
+}
+
+/// `gb dip`: the local slope of every sample, in samples per trace, of
+/// each panel of axes 1 and 2: `niter` smoothed Gauss-Newton passes from
+/// `p0` over boxes and triangles of half-widths `rect1 - 1` and `rect2 -
+/// 1`, held to |p| <= `pmax`. Each panel is the whole of its passes, so
+/// the step holds the whole cube, as the C tool does.
+pub fn dip(rect1: i64, rect2: i64, niter: i64, p0: f64, pmax: f64) -> Result<Step> {
+    if rect1 < 1 || rect2 < 1 {
+        bail!("--rect1 and --rect2 must be positive");
+    }
+    if niter < 1 {
+        bail!("--niter must be at least 1");
+    }
+    for (key, v) in [("p0", p0), ("pmax", pmax)] {
+        if !v.is_finite() {
+            bail!("--{key}={} is not finite", dix::num(v));
+        }
+    }
+    if pmax <= 0.0 {
+        bail!("--pmax must be positive");
+    }
+    if p0.abs() > pmax {
+        bail!("--p0={} starts outside |p| <= --pmax={}", dix::num(p0), dix::num(pmax));
+    }
+    Ok(Box::new(DipSpec { rect1: rect1 as usize, rect2: rect2 as usize, niter: niter as usize, p0, pmax }))
+}
+
+impl StepSpec for DipSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("dip", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to estimate across");
+        }
+        let (n1, n2) = (m.axes[0].n, m.axes[1].n);
+        if n1 < 3 {
+            bail!("axis 1 needs at least three samples for the three-point shift");
+        }
+        if n2 < 2 {
+            bail!("axis 2 needs at least two traces to predict between");
+        }
+        // a slope past n1-1 samples per trace steps past the whole trace
+        // and reads nothing of it
+        if self.p0.abs() > (n1 - 1) as f64 {
+            bail!(
+                "--p0={} steps past the whole trace; |p0| must be at most n1-1 = {} samples per trace",
+                dix::num(self.p0),
+                n1 - 1
+            );
+        }
+        let (b1, b2) = (2 * self.rect1 as u128 - 1, 2 * self.rect2 as u128 - 1);
+        if b1 > n1 as u128 || b2 > n2 as u128 {
+            bail!(
+                "--rect1={} --rect2={} puts a {b1} by {b2} box on a panel of {n1} by {n2}",
+                self.rect1,
+                self.rect2
+            );
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to estimate from");
+        }
+        let run = Dip::new(n1, n2, self.rect1, self.rect2, self.niter, self.p0, self.pmax);
+        Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(DipRun(run))) })
+    }
+}
+
+struct DipRun(Dip);
+
+impl WholeRun for DipRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.field(&v)),
+            Block::F64(v) => Block::F64(self.0.field(&v)),
+            _ => bail!("dip was handed samples of the wrong type"),
+        })
+    }
+}
+
+
+// ---- cp -----------------------------------------------------------------------
+
+struct CpSpec;
+
+/// `gb cp`: the samples as they are, any type, under the same header.
+pub fn cp() -> Step {
+    Box::new(CpSpec)
+}
+
+impl StepSpec for CpSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(CpRun)) })
+    }
+}
+
+struct CpRun;
+
+impl TraceRun for CpRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(b)
+    }
+}
+
+impl WholeRun for CpRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(b)
+    }
+}
+
+// ---- put ----------------------------------------------------------------------
+
+struct PutSpec(Put);
+
+/// The checks of `gb put` before any input: each value one plain header
+/// line (no newline, no binary separator, no double quote, no backslash
+/// before another or at the end), then the keys' own.
+pub fn put_check(p: &Put) -> Result<()> {
+    for (key, val) in &p.keys {
+        let Some(val) = val else { continue };
+        if key_ok(key) && !value_ok(val) {
+            bail!("--{key} holds a newline or the binary separator; a value is one line");
+        }
+        if key_ok(key) && !value_plain(val) {
+            bail!("--{key} holds a double quote, or a backslash before another or at its end; a value carries neither");
+        }
+    }
+    p.validate()
+}
+
+/// `gb put`: header keys bound, the samples as they are. A reshape that
+/// changes axis 1 changes what a trace is, so the step takes the whole
+/// cube then (gb put itself streams).
+pub fn put(p: Put) -> Result<Step> {
+    put_check(&p)?;
+    Ok(Box::new(PutSpec(p)))
+}
+
+impl StepSpec for PutSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let meta = self.0.apply(m)?;
+        let same_traces = meta.axes.first().map(|a| a.n) == m.axes.first().map(|a| a.n);
+        let run = if same_traces { Run::Trace(Box::new(CpRun)) } else { Run::Whole(Box::new(CpRun)) };
+        Ok(Started { meta, dtype, run })
     }
 }
 

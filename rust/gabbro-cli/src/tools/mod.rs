@@ -10,12 +10,42 @@ use gabbro_core::Result;
 
 use crate::cli;
 
+pub mod agc;
+pub mod attr;
 pub mod bandpass;
 pub mod chain;
+pub mod clip;
+pub mod cp;
+pub mod cut;
+pub mod deco;
+pub mod dip;
+pub mod disfil;
+pub mod dix;
 pub mod envelope;
 pub mod fft1;
+pub mod gain;
+pub mod histogram;
+pub mod mask;
+pub mod noise;
+pub mod pad;
+pub mod put;
+pub mod quantile;
+pub mod r#in;
+pub mod resamp;
+pub mod reverse;
+pub mod rotate;
+pub mod scale;
+pub mod segment;
 pub mod smooth;
+pub mod sort;
+pub mod spike;
+pub mod spray;
+pub mod stack;
+pub mod stretch;
+pub mod taper;
+pub mod threshold;
 pub mod transp;
+pub mod wavelet;
 pub mod window;
 
 /// A tool's parsed arguments, and what it does with them: one shape for
@@ -82,10 +112,40 @@ pub fn find(name: &str) -> Option<&'static Tool> {
 
 pub const TOOLS: &[Tool] = &[
     Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
+    tool::<agc::Args>(),
+    tool::<attr::Args>(),
     tool::<bandpass::Args>(),
+    tool::<clip::Args>(),
+    tool::<cp::Args>(),
+    tool::<cut::Args>(),
+    tool::<deco::Args>(),
+    tool::<dip::Args>(),
+    tool::<disfil::Args>(),
+    tool::<dix::Args>(),
     tool::<envelope::Args>(),
     tool::<fft1::Args>(),
+    tool::<gain::Args>(),
+    tool::<histogram::Args>(),
+    tool::<mask::Args>(),
+    tool::<noise::Args>(),
+    tool::<pad::Args>(),
+    tool::<put::Args>(),
+    tool::<quantile::Args>(),
+    tool::<r#in::Args>(),
+    tool::<resamp::Args>(),
+    tool::<reverse::Args>(),
+    tool::<rotate::Args>(),
+    tool::<scale::Args>(),
+    tool::<segment::Args>(),
     tool::<smooth::Args>(),
+    tool::<sort::Args>(),
+    tool::<spike::Args>(),
+    tool::<spray::Args>(),
+    tool::<stack::Args>(),
+    tool::<stretch::Args>(),
+    tool::<taper::Args>(),
+    tool::<threshold::Args>(),
     tool::<transp::Args>(),
+    tool::<wavelet::Args>(),
     tool::<window::Args>(),
 ];

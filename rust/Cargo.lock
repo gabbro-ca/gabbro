@@ -597,10 +597,8 @@ dependencies = [
 name = "gabbro-cli"
 version = "0.1.0"
 dependencies = [
- "bytemuck",
  "clap",
  "gabbro-core",
- "num-complex",
 ]
 
 [[package]]

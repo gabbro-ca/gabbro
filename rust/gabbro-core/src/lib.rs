@@ -29,7 +29,7 @@ pub mod real;
 pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
 pub use io::{default_scratch, Dtype, Layout, Precision, RsfIn, RsfOut};
-pub use meta::{Kv, Meta, Value};
+pub use meta::{Kv, Meta, Value, MAX_AXES};
 pub use real::Real;
 
 /// The version stamped into history lines.

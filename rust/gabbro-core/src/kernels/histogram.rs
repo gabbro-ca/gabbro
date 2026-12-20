@@ -1,0 +1,148 @@
+// histogram: count every value of the input into bins.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: port of tools/histogram/main.c.
+
+use crate::axis::{snap, Axis};
+use crate::kernels::quantile::{num, Notes};
+use crate::{bail, Meta, Real, Result};
+
+/// The bins asked for: how many, and the range they span (the data's
+/// own extremes where not given).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Histogram {
+    pub nbin: usize,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+}
+
+/// The range the bins span, and the width of one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Range {
+    pub lo: f64,
+    pub hi: f64,
+    pub width: f64,
+}
+
+impl Histogram {
+    /// The range of the bins from the data's extremes `lo` and `hi`,
+    /// overridden by --min and --max, with C's refusals.
+    pub fn range(&self, lo: f64, hi: f64) -> Result<Range> {
+        let lo = self.min.unwrap_or(lo);
+        let hi = self.max.unwrap_or(hi);
+        if self.min.is_some() && !lo.is_finite() {
+            bail!("--min={} is not finite", num(lo));
+        }
+        if self.max.is_some() && !hi.is_finite() {
+            bail!("--max={} is not finite", num(hi));
+        }
+        // a nan on either side is no range either
+        if lo.partial_cmp(&hi) != Some(std::cmp::Ordering::Less) {
+            if self.min.is_some() || self.max.is_some() {
+                bail!("--min={} is not below --max={}", num(lo), num(hi));
+            }
+            bail!("the data is constant at {}; give --min and --max to bin it", num(lo));
+        }
+        let width = (hi - lo) / self.nbin as f64;
+        if !width.is_finite() {
+            bail!("the range {} to {} is too wide to bin; give --min and --max", num(lo), num(hi));
+        }
+        Ok(Range { lo, hi, width })
+    }
+
+    /// The output's header: one axis of the bin centres. A float input's
+    /// are written to fifteen figures, a double input's as binned, so
+    /// the centres of a narrow double range stay on its bins.
+    pub fn meta(&self, r: &Range, double: bool) -> Meta {
+        let (d, o) = (r.width, r.lo + r.width / 2.0);
+        let (d, o) = if double { (d, o) } else { (snap(d), snap(o)) };
+        let axis = Axis { label: Some("Value".into()), ..Axis::new(self.nbin, d, o) };
+        Meta { axes: vec![axis], ..Meta::default() }
+    }
+
+    /// The range of `v` (the whole input): its extremes over the values
+    /// that are not nan, as [`Histogram::range`] settles them.
+    pub fn range_of<T: Real>(&self, v: &[T]) -> Result<Range> {
+        let (mut lo, mut hi, mut nan) = (f64::INFINITY, f64::NEG_INFINITY, 0usize);
+        for x in v {
+            let x: f64 = x.as_();
+            if x.is_nan() {
+                nan += 1;
+                continue;
+            }
+            if x < lo {
+                lo = x;
+            }
+            if x > hi {
+                hi = x;
+            }
+        }
+        if nan == v.len() {
+            bail!("every value is nan; nothing to count");
+        }
+        self.range(lo, hi)
+    }
+
+    /// The counts of `v` in the bins of `r`, each spanning [edge, next
+    /// edge) and the last closed, as numpy.histogram does. The values
+    /// outside the range and the nan ones are dropped, and how many is
+    /// said in `notes`.
+    pub fn count<T: Real>(&self, v: &[T], r: &Range, notes: &Notes) -> Vec<i32> {
+        let mut cnt = vec![0i32; self.nbin];
+        let (mut dropped, mut nan) = (0usize, 0usize);
+        for x in v {
+            let x: f64 = x.as_();
+            if x.is_nan() {
+                nan += 1;
+                continue;
+            }
+            if !(x >= r.lo && x <= r.hi) {
+                dropped += 1;
+                continue;
+            }
+            let k = (((x - r.lo) / r.width) as usize).min(self.nbin - 1);
+            cnt[k] += 1;
+        }
+        if dropped > 0 {
+            notes.say(format!("{dropped} values outside [{}, {}] dropped", num(r.lo), num(r.hi)));
+        }
+        if nan > 0 {
+            notes.say(format!("{nan} nan values dropped"));
+        }
+        cnt
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hist(nbin: usize, min: Option<f64>, max: Option<f64>) -> Histogram {
+        Histogram { nbin, min, max }
+    }
+
+    #[test]
+    fn bins_are_half_open_and_the_last_closed() {
+        let v = [0.0f32, 1.0, 2.0, 3.0, 4.0, f32::NAN, 9.0];
+        let h = hist(2, Some(0.0), Some(4.0));
+        let r = h.range_of(&v).unwrap();
+        let notes = Notes::default();
+        assert_eq!(h.count(&v, &r, &notes), [2, 3]);
+        assert_eq!(notes.take(), ["1 values outside [0, 4] dropped", "1 nan values dropped"]);
+        let m = h.meta(&r, false);
+        assert_eq!((m.axes[0].n, m.axes[0].d, m.axes[0].o), (2, 2.0, 1.0));
+    }
+
+    #[test]
+    fn the_data_sets_the_range_unless_told() {
+        let v = [1.0f64, 3.0, 2.0];
+        assert_eq!(hist(4, None, None).range_of(&v).unwrap(), Range { lo: 1.0, hi: 3.0, width: 0.5 });
+        let err = |h: Histogram, v: &[f64]| h.range_of(v).unwrap_err().to_string();
+        assert_eq!(err(hist(2, None, None), &[2.0, 2.0]), "the data is constant at 2; give --min and --max to bin it");
+        assert_eq!(err(hist(2, Some(3.0), Some(1.0)), &v), "--min=3 is not below --max=1");
+        assert_eq!(err(hist(2, None, Some(f64::INFINITY)), &v), "--max=inf is not finite");
+        assert_eq!(err(hist(2, None, None), &[f64::NAN]), "every value is nan; nothing to count");
+        assert_eq!(err(hist(1, None, None), &[-1e308, 1e308]), "the range -1".to_string() + &"0".repeat(308) + " to 1" + &"0".repeat(308) + " is too wide to bin; give --min and --max");
+    }
+}

@@ -895,15 +895,24 @@ fn an_arrow_input_named_stdin_is_still_an_input() {
 
 /// gb in `dir` as `gb(dir, ..)` runs it, but with its standard streams on
 /// a terminal, through the system's `script`: what the terminal showed
-/// (stdout and stderr both) and whether gb succeeded.
+/// (stdout and stderr both) and whether gb succeeded. Linux's `script`
+/// (util-linux) takes the command as one shell line, so each word is
+/// quoted for `sh`. The BSDs' and macOS's take it as words after the file.
+/// `w` as one word for `sh`: in single quotes, a single quote in it
+/// closed, escaped and reopened.
+#[cfg(unix)]
+fn sh_quote(w: &str) -> String {
+    format!("'{}'", w.replace('\'', r"'\''"))
+}
+
 #[cfg(unix)]
 fn on_a_terminal(dir: &Path, args: &[&str]) -> (bool, Vec<u8>) {
     let mut c = Command::new("script");
-    if cfg!(target_os = "macos") {
-        c.args(["-q", "/dev/null", GB]).args(args);
-    } else {
-        let line = std::iter::once(GB).chain(args.iter().copied()).collect::<Vec<_>>().join(" ");
+    if cfg!(target_os = "linux") {
+        let line = std::iter::once(GB).chain(args.iter().copied()).map(sh_quote).collect::<Vec<_>>().join(" ");
         c.args(["-qec", &line, "/dev/null"]);
+    } else {
+        c.args(["-q", "/dev/null", GB]).args(args);
     }
     let o = c
         .current_dir(dir)
