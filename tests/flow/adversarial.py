@@ -45,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import time
+import warnings
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -2149,6 +2150,95 @@ def _digest_of(root, rel, params):
     return h.digest()
 
 
+## ---- builtin names and the environment (issue #552) ---------------------
+## a module of the environment that warns when asked for a name it does
+## not hold, as numpy 2 does for `np.str`.
+ENV_KIT = (
+    "import warnings\n"
+    "\n"
+    "\n"
+    "def __getattr__(name):\n"
+    "    if name in ('str', 'max'):\n"
+    "        warnings.warn(f'envkit.{name} asked for', FutureWarning,\n"
+    "                      stacklevel=2)\n"
+    "    raise AttributeError(name)\n"
+    "\n"
+    "\n"
+    "def scale(x):\n"
+    "    return x * 2\n")
+
+
+def a49_builtin_name_not_asked_of_the_environment(eng, root):
+    '''issue #552: an action that loads the builtins `str` and `max`
+    beside a module of the environment had the walk ask that module
+    for every name the code loads, the builtins among them, and numpy
+    2 warns at every plan when asked for `np.str`. here the module is
+    one under a site-packages directory whose __getattr__ warns the
+    same way. the walk asks a module of the environment for no builtin
+    name: the plan warns nothing, `gb why` still names the module's
+    file, and the task runs, writes its output, and stays up to
+    date.'''
+    name = 'a49 a builtin name not asked of the environment'
+    root = _fresh_root(root)
+    site = root / 'site-packages'
+    _write(root, {
+        'flow.py': _flow(root, 'from a49_act import act', '{}', 'act'),
+        'site-packages/envkit.py': ENV_KIT,
+        'a49_act.py': ("from pathlib import Path\n"
+                       "import envkit\n\n\n"
+                       "def act(inputs, output, params):\n"
+                       "    Path(output).write_text("
+                       "str(max(envkit.scale(3), 1)))\n")})
+
+    def case():
+        with warnings.catch_warnings(record=True) as heard:
+            warnings.simplefilter('always')
+            flow = _load(root)
+            got  = eng.plan_set(flow)
+            env  = flow.environment_of(flow.tasks[0])
+        asked = sorted({str(w.message) for w in heard
+                        if 'envkit' in str(w.message)})
+        if asked:
+            return Result(name, False, f'the plan asked {asked}')
+        if not any(f.endswith('envkit.py') for f in env):
+            return Result(name, False,
+                          f'gb why no longer names envkit.py: {env}')
+        r = _cmp(f'{name}: the first plan', got, {'t1'})
+        if not r.passed:
+            return r
+        eng.run(flow)
+        if _out(root) != '6':
+            return Result(name, False,
+                          f'the output is {_out(root)!r}, not \'6\'',
+                          critical=True)
+        left = set(eng.plan_set(_load(root)))
+        if left:
+            return Result(name, False,
+                          f'spurious {sorted(left)} after the run')
+        return Result(name, True)
+
+    return _on_path(site, case)
+
+
+def a50_builtin_name_in_the_flows_own_module(eng, root):
+    '''the other side of a49: a module of the flow's own code is
+    still asked for every name its caller loads, so a helper of its
+    own named like a builtin (`a50_kit.max`) is followed, and editing
+    it rebuilds.'''
+    root = _fresh_root(root)
+    act  = ("from pathlib import Path\n"
+            "import a50_kit\n\n\n"
+            "def act(inputs, output, params):\n"
+            "    Path(output).write_text(str(a50_kit.max([1, 2])))\n")
+    kit  = ("def max(xs):\n"
+            "    return sum(xs) * %d\n")
+    flow = _flow(root, 'from a50_act import act', '{}', 'act')
+    return _on_path(root, lambda: _edit_case(
+        "a50 a builtin name in the flow's own module", eng, root,
+        {'flow.py': flow, 'a50_act.py': act, 'a50_kit.py': kit % 1},
+        [('a50_kit.max edited', {'a50_kit.py': kit % 5}, '15')], _out))
+
+
 ALL = [
     a01_binary_edited_behind_header,
     a02_binary_swap_same_size_and_mtime,
@@ -2202,4 +2292,6 @@ ALL = [
     a46_whole_module_value_edited_after_it_was_loaded,
     a47_class_value_the_key_cannot_fold,
     a48_class_kinds_keyed_alike_everywhere,
+    a49_builtin_name_not_asked_of_the_environment,
+    a50_builtin_name_in_the_flows_own_module,
 ]

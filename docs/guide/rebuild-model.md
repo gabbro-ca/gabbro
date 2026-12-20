@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-12-14 15:29 MST
+Updated 2026-12-18 22:21 MST
 
 This page explains when the flow engine runs a task, what it compares
 to decide, and what `gb why` says for each reason, with real output
@@ -465,7 +465,11 @@ beside the flow or in a sibling directory. A function that looks
 names up by a string it computes (`getattr`, `vars`) takes each
 module it reaches whole. Installed packages, the standard library and
 gabbro are the environment: named, not followed, and listed at the
-end of `gb why`. We keep a helper in a module beside the flow:
+end of `gb why`. A module of the environment is not asked for a
+builtin name the code loads (`str`, `max`), so a file reached only
+through one (`gabbro.open`, `np.max`) is not listed; a module of
+the flow's own code is asked for every name. We keep a helper in a
+module beside the flow:
 
 <!-- run -->
 ```sh
