@@ -60,6 +60,7 @@ use crate::kernels::pwd::Pwd;
 use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::spike;
+use crate::kernels::winselect::Select;
 
 // ---- envelope -----------------------------------------------------------------
 
@@ -2595,6 +2596,58 @@ impl WholeRun for PwsmoothRun {
     }
 }
 
+// ---- winselect ----------------------------------------------------------------
+
+/// The windows of a winselect input: how many (axis 3), and the samples
+/// in each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Windows {
+    pub nwin: usize,
+    pub per: usize,
+}
+
+/// The checks `gb winselect` makes of its input `name` (a file, or stdin)
+/// once it is open, as the C tool makes them: real samples; windows not on
+/// axis 2 as segment writes them (the QC chain reads receivers there,
+/// issue #366); no axis past 3 with more than one index; and something to
+/// select from. Gives the windows, one when there is no axis 3.
+pub fn winselect_input(m: &Meta, dtype: Dtype, name: &str) -> Result<Windows> {
+    real_only("winselect", dtype)?;
+    if m.axes.get(1).and_then(|a| a.label.as_deref()) == Some("Window") {
+        bail!(
+            "{name} has axis 2 labelled Window, as segment writes it, but the QC chain reads receivers on axis 2 \
+             and windows last; run transp plane=23 first"
+        );
+    }
+    if let Some((k, a)) = m.axes.iter().enumerate().skip(3).find(|(_, a)| a.n > 1) {
+        bail!("axis {} has {} indices; windows live on axis 3, so put or transp first", k + 1, a.n);
+    }
+    let total: usize = m.counts().iter().product();
+    if total == 0 {
+        bail!("the input holds nothing to select from");
+    }
+    let nwin = m.axes.get(2).map_or(1, |a| a.n);
+    Ok(Windows { nwin, per: total / nwin })
+}
+
+struct WinselectSpec;
+
+/// `gb winselect` as a step of a chain, which has to know its output's
+/// header before the data arrives: how many windows are kept is known
+/// only once every one is read, so the step is refused once the input's
+/// own checks pass. `sel` is checked first, as the tool checks it.
+pub fn winselect(sel: Select) -> Result<Step> {
+    sel.check()?;
+    Ok(Box::new(WinselectSpec))
+}
+
+impl StepSpec for WinselectSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        winselect_input(m, dtype, "the input")?;
+        bail!("in a chain the windows kept are not known before the data is read, and the output's header needs their count; run winselect alone")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2619,5 +2672,22 @@ mod tests {
         let err = |d| step.start(&m, d).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(err(Dtype::C64).ends_with("is complex128 (a complex spectrum already has fft1's axis to window)"), "{}", err(Dtype::C64));
         assert!(err(Dtype::I32).ends_with("is int32"), "{}", err(Dtype::I32));
+    }
+
+    #[test]
+    fn winselect_checks_its_input_and_is_refused_in_a_chain() {
+        let mut m = Meta::of_shape(&[4, 2, 3]);
+        assert_eq!(winselect_input(&m, Dtype::F64, "in.rsf").unwrap(), Windows { nwin: 3, per: 8 });
+        assert_eq!(winselect_input(&Meta::of_shape(&[4, 2]), Dtype::F32, "in.rsf").unwrap(), Windows { nwin: 1, per: 8 });
+        let err = |m: &Meta, d| winselect_input(m, d, "in.rsf").unwrap_err().to_string();
+        assert!(err(&m, Dtype::I32).ends_with("is int32"));
+        m.axes[1].label = Some("Window".into());
+        assert!(err(&m, Dtype::F32).starts_with("in.rsf has axis 2 labelled Window, as segment writes it"));
+        assert_eq!(err(&Meta::of_shape(&[4, 2, 3, 1, 2]), Dtype::F32), "axis 5 has 2 indices; windows live on axis 3, so put or transp first");
+        assert_eq!(err(&Meta::of_shape(&[4, 0, 3]), Dtype::F32), "the input holds nothing to select from");
+        let step = winselect(Select::default()).unwrap();
+        let e = step.start(&Meta::of_shape(&[4, 2, 3]), Dtype::F32).err().map(|e| e.to_string()).unwrap_or_default();
+        assert!(e.starts_with("in a chain the windows kept are not known"), "{e}");
+        assert!(winselect(Select { keep: 0.0, ..Select::default() }).is_err());
     }
 }

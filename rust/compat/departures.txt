@@ -95,6 +95,19 @@ pwsmooth refuses p=-19.5, past the whole trace
 pwsmooth refuses p=-1e200, past the whole trace
 pwsmooth refuses a dip= holding 10000000000
 pwsmooth refuses a dip= holding nan
+winselect keepout= the output of out= is refused in the sentence of a side output, and nothing is written
+winselect keepout= the input is refused in the sentence of a side output, and nothing is written
+winselect keepout= the input of -i is refused in the sentence of a side output, and nothing is written
+winselect keepout= the output is refused in the sentence of a side output, and nothing is written
+winselect keepout= the file of drop= is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the output of out= is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the input is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the input of -i is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the output is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the file of drop= is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
@@ -130,3 +143,4 @@ nmo vel=v in out=v --help prints the help
 [control] velan x=x out=x --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
+[control] winselect drop=x out=x --help prints the help
