@@ -173,9 +173,9 @@ impl Plan {
         }
         rh[0] /= self.piv[0];
         let mut pr = rh[0];
-        for i in 1..n1 {
-            pr = (rh[i] - self.lo[i] * pr) / self.piv[i];
-            rh[i] = pr;
+        for ((r, &lo), &piv) in rh[1..n1].iter_mut().zip(&self.lo[1..n1]).zip(&self.piv[1..n1]) {
+            pr = (*r - lo * pr) / piv;
+            *r = pr;
         }
         y[n1 - 1] = pr;
         for i in (0..n1 - 1).rev() {
