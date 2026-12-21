@@ -218,7 +218,9 @@ pub fn write_side(
 /// system finds without regard to case); and, of two names neither of
 /// which is there yet, one name in one directory, or names alike but for
 /// the case of their ASCII letters in a directory that looks names up
-/// without regard to case (as macOS formats its disks).
+/// without regard to case (as macOS formats its disks). The device and
+/// inode are unix's: on Windows a hard link under another name is not
+/// found to be the file, since stable Rust has no file identity there.
 pub fn one_file(a: &Path, b: &Path) -> bool {
     if a == b {
         return true;
@@ -466,7 +468,8 @@ mod side_output_tests {
         let x = dir.join("x.rsf");
         std::fs::write(&x, b"x").unwrap();
         std::fs::hard_link(&x, dir.join("hard.rsf")).unwrap();
-        assert!(one_file(&x, &dir.join("hard.rsf")));
+        // a hard link is found by device and inode, which unix alone gives
+        assert_eq!(one_file(&x, &dir.join("hard.rsf")), cfg!(unix));
         assert!(one_file(&x, &dir.join("new/../x.rsf")));
         assert!(one_file(&dir.join("o.rsf"), &dir.join("new/../o.rsf")));
         assert!(!one_file(&dir.join("o.rsf"), &dir.join("p.rsf")));
