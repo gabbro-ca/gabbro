@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/quantile/main.c.
 
+use std::path::Path;
+
 use clap::ArgMatches;
 use gabbro_core::io::Reader;
 use gabbro_core::kernels::quantile::{Notes, Quantile};
@@ -51,7 +53,16 @@ impl Args {
 /// pipeline of one, and say under the tool's name what the step notes:
 /// what it notes as it starts (on the input's header) before the output
 /// exists, and what it notes on the data once it has run, refused or not.
-pub(crate) fn run_noted(tool: &str, m: &ArgMatches, common: &cli::Common, step: Step, notes: &Notes) -> Result<()> {
+/// `sides` are the files the step reads beside its input, which the
+/// output may not overwrite.
+pub(crate) fn run_noted(
+    tool: &str,
+    m: &ArgMatches,
+    common: &cli::Common,
+    step: Step,
+    notes: &Notes,
+    sides: &[Option<&Path>],
+) -> Result<()> {
     let say = || {
         for line in notes.take() {
             eprintln!("{tool}: {line}");
@@ -67,7 +78,9 @@ pub(crate) fn run_noted(tool: &str, m: &ArgMatches, common: &cli::Common, step: 
     let plan = p.plan(&inp.meta(), inp.dtype());
     say();
     let plan = plan?;
-    let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
+    let mut files = inp.files();
+    files.extend(cli::side_files(sides));
+    let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &files)?;
     if let Some(note) = out.note() {
         eprintln!("{tool}: {note}");
     }
@@ -92,6 +105,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::quantile(self.quantile()?, notes.clone()), &notes)
+        run_noted(Self::NAME, m, &self.common, steps::quantile(self.quantile()?, notes.clone()), &notes, &[])
     }
 }

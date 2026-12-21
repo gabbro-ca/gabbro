@@ -260,6 +260,40 @@ fn refuses_to_overwrite_its_input() {
     assert_eq!(fs::read(dir.join("in.rsf")).unwrap(), bytes);
 }
 
+/// A side input's RSF binary is held as an input's is: neither the
+/// output nor a side output may be written over it.
+#[test]
+fn a_side_inputs_binary_is_never_written_over() {
+    let dir = workdir("side-binary");
+    fs::create_dir_all(dir.join("dd")).unwrap();
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    ok(gb(&dir, &["spike", "--n=1=4", "--n=2=2", "--n=3=5", "--out=in.rsf"]).output().unwrap());
+    let drop: Vec<u8> = [0i32, 1].iter().flat_map(|v| v.to_ne_bytes()).collect();
+    fs::write(dir.join("dd/kk.rsf@"), &drop).unwrap();
+    fs::write(dir.join("kk.rsf"), "n1=2\nin=\"dd/kk.rsf@\"\ndata_format=\"native_int\"\nesize=4\n").unwrap();
+    for args in [
+        ["winselect", "in.rsf", "--drop=kk.rsf", "--rmsout=sub/kk.rsf", "--rsf-reldatapath=../dd", "--out=o.rsf"],
+        ["winselect", "in.rsf", "--drop=kk.rsf", "--keep=60", "--rsf-reldatapath=../dd", "--out=sub/kk.rsf"],
+    ] {
+        let o = gb(&dir, &args).output().unwrap();
+        assert!(!o.status.success(), "{args:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("is also an input"), "{}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(fs::read(dir.join("dd/kk.rsf@")).unwrap(), drop, "{args:?}");
+    }
+}
+
+/// A side output may not be the file standard output, the output, is
+/// redirected to.
+#[test]
+fn a_side_output_is_not_the_redirected_stdout() {
+    let dir = workdir("side-stdout");
+    ok(gb(&dir, &["spike", "--n=1=4", "--n=2=2", "--n=3=5", "--out=in.rsf"]).output().unwrap());
+    let to = File::create(dir.join("s.arrows")).unwrap();
+    let o = gb(&dir, &["winselect", "in.rsf", "--rmsout=s.arrows"]).stdout(to).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("--rmsout='s.arrows' is also an input or the output"));
+}
+
 #[test]
 fn failure_leaves_nothing_behind() {
     // the header promises three traces and the pipe holds two

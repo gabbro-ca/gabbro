@@ -155,9 +155,10 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let (_, output) = self.common.files(1)?;
-        cli::side_clash(output.as_deref(), &[self.x.as_deref(), self.tmute.as_deref()])?;
+        let sides = [self.x.as_deref(), self.tmute.as_deref()];
+        cli::side_clash(output.as_deref(), &sides)?;
         let (by, w) = self.mute()?;
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes)
+        run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes, &sides)
     }
 }

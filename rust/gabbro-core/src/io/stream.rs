@@ -76,6 +76,15 @@ pub(crate) fn is_stdin(path: &Path) -> bool {
     Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
 }
 
+/// `path` names the regular file standard output is redirected to.
+pub(crate) fn is_stdout(path: &Path) -> bool {
+    let Ok(stdout) = Handle::stdout() else { return false };
+    if !std_is_file(Std::Out, &stdout) {
+        return false;
+    }
+    Handle::from_path(path).map(|h| h == stdout).unwrap_or(false)
+}
+
 /// `a` and `b` name one file; false when either is not there. On unix
 /// from their device and inode by stat, which never opens them: an open
 /// of a named pipe an input was read from waits for a writer that is gone.
