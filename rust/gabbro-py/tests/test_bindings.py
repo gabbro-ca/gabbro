@@ -25,6 +25,8 @@ KERNELS = {
     "transp": lambda x: g.transp(x, plane=13),
     "envelope": g.envelope,
     "hilbert": lambda x: g.envelope(x, hilbert=True),
+    "detrend": lambda x: g.detrend(x, knot=7),
+    "detrend-gauss": lambda x: g.detrend(x, type="gauss", smooth=4),
 }
 
 

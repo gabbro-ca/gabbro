@@ -37,3 +37,4 @@ slant: A stack with no slope axis is refused
 velan: A scan with no velocity axis is refused
 pwd: A destructor with no dip is refused
 pwsmooth: A smoother with no slope is refused
+detrend: A trace needs two knots

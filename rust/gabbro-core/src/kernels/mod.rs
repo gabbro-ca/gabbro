@@ -12,6 +12,7 @@ pub mod bandpass;
 pub mod clip;
 pub mod cut;
 pub mod deco;
+pub mod detrend;
 pub mod dip;
 pub mod disfil;
 pub mod dix;

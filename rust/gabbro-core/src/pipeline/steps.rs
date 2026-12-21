@@ -19,6 +19,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
+use crate::kernels::detrend::{DetrendPlan, Params as Detrend};
 use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::histogram::{Histogram, Range};
@@ -98,6 +99,52 @@ impl TraceRun for EnvelopeRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("envelope", self)
     }
+}
+
+// ---- detrend ------------------------------------------------------------------
+
+struct DetrendSpec(Detrend, u64);
+
+/// `gb detrend`: a slow trend off each trace along axis 1 (or the trend
+/// alone), the threads' scratch held within `budget` bytes.
+pub fn detrend(params: Detrend, budget: u64) -> Result<Step> {
+    params.check()?;
+    Ok(Box::new(DetrendSpec(params, budget)))
+}
+
+impl StepSpec for DetrendSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let plan = detrend_plan(&self.0, self.1, m, dtype)?;
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DetrendRun(plan))) })
+    }
+}
+
+struct DetrendRun(DetrendPlan);
+
+impl RealOp for DetrendRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, None)
+    }
+}
+
+impl TraceRun for DetrendRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("detrend", self)
+    }
+}
+
+/// The plan of [`detrend`]'s step for an input `m` of `dtype`, with its
+/// refusals: `gb detrend --trendout` runs it itself, writing two outputs.
+pub fn detrend_plan(params: &Detrend, budget: u64, m: &Meta, dtype: Dtype) -> Result<DetrendPlan> {
+    if Precision::of(dtype).is_none() {
+        bail!("detrend works on real samples (float or double), and this input is {}", dtype.name());
+    }
+    let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples and a positive d1") };
+    let plan = DetrendPlan::new(ax1.n, ax1.d, params, budget)?;
+    if m.counts().iter().product::<usize>() == 0 {
+        bail!("the input holds nothing to detrend");
+    }
+    Ok(plan)
 }
 
 // ---- bandpass -----------------------------------------------------------------

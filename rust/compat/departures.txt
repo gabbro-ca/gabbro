@@ -108,6 +108,10 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+detrend trendout= a hard link to the input is refused, nothing is written and the input keeps its bytes
+detrend ./o1.rsf trendout=o1.rsf, a file not there yet is refused, nothing is written and the input keeps its bytes
+detrend c.rsf trendout=C.rsf is refused, nothing is written and the input keeps its bytes
+detrend new/c.rsf trendout=new/C.rsf in an empty directory is refused, nothing is written and the input keeps its bytes
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
