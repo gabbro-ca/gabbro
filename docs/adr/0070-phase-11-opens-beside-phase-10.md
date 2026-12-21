@@ -1,6 +1,6 @@
 # ADR 0070: Phase 11 opens beside phase 10, acoustic first
 
-**Status:** accepted
+**Status:** accepted, amended by ADR 0082 (2026-12-21)
 **Date:** 2026-10-30
 **Deciders:** aaronjgirard
 **Related:** ADR 0015 (phase 11 placed after 1.0), ADR 0014 and
@@ -9,7 +9,7 @@ ADR 0069 (the two-team protocol, accepted 2026-12-03), `PLAN.md` sect. 5.4 and
 sect. 8, `docs/design/overthrust-model-pin.md`,
 `docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
 
-Updated 2026-12-21 09:48 MST
+Updated 2026-12-21 11:56 MST
 
 ## Context
 
@@ -90,6 +90,8 @@ which puts post-stack time migration first in `gabbro-image`:*
   `gabbro-wave`: phase shift (Gazdag, 1978) first, then Kirchhoff
   time migration, then Stolt (1978). `gabbro-image`'s
   `docs/specs/time-migration-v1.md` holds their specification.*
+
+*Amended 2026-12-21 11:56 MST, the maintainer's rulings of 2026-12-21 (ADR 0082): the small Kirchhoff for QC above is that Kirchhoff time migration. LSRTM goes to `gabbro-image`, right after RTM 2-D and ahead of the plane-wave tools and RTM 3-D, and not to `gabbro-inversion`, which keeps the FWI gradient beside TDBayes. Kirchhoff depth migration goes to `gabbro-image` too, not yet placed in the order.*
 
 **Method.** The literature first, as `PLAN.md` sect. 8 says; the
 reader-team specifications of ADR 0069 once it is accepted, for what

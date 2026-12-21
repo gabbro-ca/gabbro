@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-21 10:52 MST
+Updated 2026-12-21 11:56 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -54,6 +54,12 @@ sect. 2.3 wait for it.
   on (ADR 0075).
 - **ADR 0031**: a small Kirchhoff migration for QC belongs with the
   imaging work.
+- **ADR 0082** (2026-12-21): all migration and imaging go to
+  `gabbro-image`, post-stack time migration, Kirchhoff depth
+  migration and LSRTM included. Time migration comes first there,
+  ahead of RTM 2-D, since a stack in time needs no wave engine, and
+  its Kirchhoff is the small Kirchhoff for QC of ADR 0031. LSRTM comes
+  right after RTM 2-D. ADR 0031's hold is lifted in full.
 - **The maintainer's ruling of 2026-12-19**: step 0 was waived for
   items 1 to 3, which were written from the literature, and is due
   before item 4. Both specifications in `gabbro-wave` record the
@@ -162,9 +168,10 @@ reflection.
 |---|---|---|
 | Post-stack time migration of a 2-D stack: phase shift, then Kirchhoff, then Stolt | built: `phaseshift`, `kirchhoff` (rms velocity that may vary along the line) and `stolt` (constant velocity), each with its adjoint, and the worked example `examples/poststack_migration` | a point diffractor and a dipping plane against their closed forms, a diffractor below a velocity step against times traced by Snell's law, two diffractors under different velocities along the line, Kirchhoff's and Stolt's images against phase shift's, the dot-product test (the sibling's `docs/specs/time-migration-v1.md`) |
 | RTM 2-D on the acoustic engine | not started; needs wavefield snapshots or checkpoints from `gabbro-wave` (sect. 4) | the dot-product test first, a point diffractor second; the Marmousi check run by hand once, the day it first produces an image (ADR 0015) |
+| LSRTM (ADR 0082) | not started; right after RTM 2-D, on its operators and their adjoints, ahead of the plane-wave tools and RTM 3-D | to be stated in its specification |
 | RTM 3-D | not started; after item 4 | the criterion of `docs/design/overthrust-model-pin.md` |
-| The small Kirchhoff for QC | not started | ADR 0031 |
 | ETRI | not started; after RTM, since it shares the elastic engine and the imaging condition | to be stated in its specification, from the literature of sect. 2.1 |
+| Kirchhoff depth migration (ADR 0082) | not started; not yet placed in the order | to be stated in its specification |
 
 Placed by the same ruling: the plane-wave encode and inject tools
 (Young, 2022) after RTM 2-D and before RTM 3-D; the extended imaging
@@ -175,9 +182,9 @@ migration goes first, ahead of RTM 2-D, by the maintainer's word of
 
 ### `gabbro-inversion`: inversion
 
-LSRTM and the FWI gradient once the adjoints exist (ADR 0070), beside
-the TDBayes track already there; FWI itself by ADR 0079, on
-`gabbro-wave`'s engines.
+The FWI gradient once the adjoints exist (ADR 0070), beside the
+TDBayes track already there; FWI itself by ADR 0079, on
+`gabbro-wave`'s engines. LSRTM went to `gabbro-image` by ADR 0082.
 
 ## 4. What the engines give the later items, and what they do not yet
 

@@ -1,6 +1,6 @@
 # Phase 11 handoff: wave modelling and imaging
 
-Updated 2026-12-21 09:48 MST
+Updated 2026-12-21 11:56 MST
 
 The prompt for whoever runs the next piece of phase 11, human or
 agent: read this first. Written 2026-12-20 09:27 MST, with items 1 to 3 of ADR 0070
@@ -9,7 +9,9 @@ phase.
 
 Read before touching anything: ADR 0070 (the phase, its order and its
 exit), ADR 0069 (the two roles), ADR 0079 (FWI on `gabbro-wave`'s
-engines), ADR 0015 (what 1.0 promises), ADR 0014 and ADR 0016 (the
+engines), ADR 0082 (all migration and imaging in `gabbro-image`, time
+migration first and LSRTM right after RTM 2-D), ADR 0015 (what 1.0
+promises), ADR 0014 and ADR 0016 (the
 sibling family and its pin), ADR 0075 (outside engines at arm's
 length), `CLEANROOM.md`, `PLAN.md` sect. 8's phase 11 entry and
 sect. 9, `docs/design/wave-suite.md` (the map), and in `gabbro-wave`
@@ -98,13 +100,15 @@ Modelling, in `gabbro-wave`:
 
 Imaging, in `gabbro-image`: post-stack time migration of a 2-D stack
 first (phase shift, then Kirchhoff and Stolt; the maintainer's word of
-2026-12-21, issue #522); RTM 2-D on the acoustic engine (the
-dot-product test first, a point diffractor second, the Marmousi check
-by hand once); RTM 3-D and the Overthrust gate; the small Kirchhoff
-for QC (ADR 0031); ETRI after RTM.
+2026-12-21, issue #522), its Kirchhoff the small Kirchhoff for QC of
+ADR 0031 (ADR 0082); RTM 2-D on the acoustic engine (the dot-product
+test first, a point diffractor second, the Marmousi check by hand
+once); LSRTM right after it (ADR 0082); RTM 3-D and the Overthrust
+gate; ETRI after RTM. Kirchhoff depth migration goes here too
+(ADR 0082), not yet placed in the order.
 
-Inversion, in `gabbro-inversion`: LSRTM and the FWI gradient once the
-adjoints exist; FWI by ADR 0079.
+Inversion, in `gabbro-inversion`: the FWI gradient once the adjoints
+exist; FWI by ADR 0079.
 
 What RTM 2-D and the FWI gradient need from `gabbro-wave` first, none
 of it built: wavefield snapshots or checkpoints, and for the elastic
