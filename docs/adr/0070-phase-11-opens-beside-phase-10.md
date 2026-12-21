@@ -9,7 +9,7 @@ ADR 0069 (the two-team protocol, accepted 2026-12-03), `PLAN.md` sect. 5.4 and
 sect. 8, `docs/design/overthrust-model-pin.md`,
 `docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
 
-Updated 2026-12-20 11:03 MST
+Updated 2026-12-21 09:48 MST
 
 ## Context
 
@@ -81,6 +81,15 @@ each):*
 - *One-way migration: last in `gabbro-image`, after ETRI. It shares
   nothing with the finite-difference engines and no part of the
   exit needs it.*
+
+*Amended 2026-12-21 09:48 MST, the maintainer's word of 2026-12-21 (issue #522),
+which puts post-stack time migration first in `gabbro-image`:*
+
+- *Post-stack time migration of a 2-D stack goes ahead of RTM 2-D,
+  since a stack in time needs no wave engine and does not wait for
+  `gabbro-wave`: phase shift (Gazdag, 1978) first, then Kirchhoff
+  time migration, then Stolt (1978). `gabbro-image`'s
+  `docs/specs/time-migration-v1.md` holds their specification.*
 
 **Method.** The literature first, as `PLAN.md` sect. 8 says; the
 reader-team specifications of ADR 0069 once it is accepted, for what

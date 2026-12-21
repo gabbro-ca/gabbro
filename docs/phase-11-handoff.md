@@ -1,6 +1,6 @@
 # Phase 11 handoff: wave modelling and imaging
 
-Updated 2026-12-20 11:03 MST
+Updated 2026-12-21 09:48 MST
 
 The prompt for whoever runs the next piece of phase 11, human or
 agent: read this first. Written 2026-12-20 09:27 MST, with items 1 to 3 of ADR 0070
@@ -96,7 +96,9 @@ Modelling, in `gabbro-wave`:
    settled the partition pattern for `xcorr`.
 5. Topography through the mimetic fully-staggered-grid line. Last.
 
-Imaging, in `gabbro-image`: RTM 2-D on the acoustic engine (the
+Imaging, in `gabbro-image`: post-stack time migration of a 2-D stack
+first (phase shift, then Kirchhoff and Stolt; the maintainer's word of
+2026-12-21, issue #522); RTM 2-D on the acoustic engine (the
 dot-product test first, a point diffractor second, the Marmousi check
 by hand once); RTM 3-D and the Overthrust gate; the small Kirchhoff
 for QC (ADR 0031); ETRI after RTM.
