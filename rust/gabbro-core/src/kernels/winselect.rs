@@ -112,8 +112,10 @@ impl Select {
     }
 
     /// The level: --thresh when given, else the --keep percentile of the
-    /// statistic of the windows not dropped. A --drop that leaves no
-    /// window is refused.
+    /// statistic of the windows not dropped. A window whose statistic is
+    /// nan (a nan sample) has no rank, so it is left out of the level as a
+    /// dropped one is, and never kept. A --drop that leaves no window is
+    /// refused, and so is an input whose every window is nan.
     pub fn level(&self, stat: &[f64], drop: &[bool]) -> Result<f64> {
         if let Some(t) = self.thresh {
             return Ok(t);
@@ -121,6 +123,10 @@ impl Select {
         let mut left: Vec<f64> = stat.iter().zip(drop).filter(|&(_, &d)| !d).map(|(&s, _)| s).collect();
         if left.is_empty() {
             bail!("--drop excludes every window");
+        }
+        left.retain(|s| !s.is_nan());
+        if left.is_empty() {
+            bail!("every window left has a nan statistic, so none can be ranked");
         }
         left.sort_by(f64::total_cmp);
         Ok(percentile(&left, self.keep))
@@ -132,11 +138,29 @@ impl Select {
     pub fn kept(&self, stat: &[f64], drop: &[bool], level: f64) -> Result<Vec<usize>> {
         let kept: Vec<usize> = (0..stat.len()).filter(|&w| !drop[w] && stat[w] <= level).collect();
         if kept.is_empty() {
-            let quiet = stat.iter().skip(1).fold(stat[0], |q, &s| if s < q { s } else { q });
+            // f64::min passes over a nan window
+            let quiet = stat.iter().copied().fold(f64::NAN, f64::min);
             let what = if self.stat == Stat::Stalta { "rms/lta" } else { "rms" };
             bail!("no window has {what} at or below {}; the quietest is {}", num(level), num(quiet));
         }
         Ok(kept)
+    }
+}
+
+#[cfg(test)]
+mod nan_tests {
+    use super::*;
+
+    #[test]
+    fn a_nan_window_has_no_rank() {
+        let s = Select { thresh: None, ..Select::default() };
+        let mut stat: Vec<f64> = (1..=10).map(f64::from).collect();
+        stat[3] = f64::NAN;
+        let level = s.level(&stat, &[false; 10]).unwrap();
+        assert!(level.is_finite(), "{level}");
+        let kept = s.kept(&stat, &[false; 10], level).unwrap();
+        assert!(!kept.contains(&3), "{kept:?}");
+        assert!(s.level(&[f64::NAN, f64::NAN], &[false; 2]).is_err());
     }
 }
 
