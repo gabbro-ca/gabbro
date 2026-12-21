@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eaeb2d0f` (2026-12-21) Merge main into step0-audit-repin: main at 9c62b57c (#584, #594, #586); HISTORY keeps both sides, the branch's entries first; wave-suite.md takes the later Updated line
 - `2a84e7cc` (2026-12-20) docs: the audit records the ruling on the University of Texas at Austin notices, and corrects the reader's misreading of it
 - `12dcbcce` (2026-12-20) docs: the audit records the maintainer's answers of 2026-12-20 on the re-pin
 - `7e888123` (2026-12-20) docs: the audit re-pinned again at b355e42, the tree's head, with the rows of e3dtopo/
