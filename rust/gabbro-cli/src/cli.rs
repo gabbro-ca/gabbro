@@ -3,8 +3,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: original work, after gbcli_input, gbcli_output and gbcli_stamp
-// in src/cli/gbcli.c.
+// Provenance: original work, after gbcli_input, gbcli_output, gbcli_output_named,
+// same_file and gbcli_stamp in src/cli/gbcli.c.
 
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
@@ -161,6 +161,166 @@ pub fn side_clash(output: Option<&Path>, sides: &[Option<&Path>]) -> Result<()> 
     Ok(())
 }
 
+/// The files a tool's side options write (winselect's --keepout and
+/// --rmsout), held to the rule of gbcli_output_named and check_files in
+/// src/cli/gbcli.c before anything is opened: none may be a file the call
+/// names by position (an input or the output), the output --out or -o
+/// names, the file on standard input, or a file a side option reads
+/// (`ins`), and no two may be one file, where the later of the two in
+/// `outs`, the tool's own order of its options, is the one named. Each is
+/// refused in C's sentence, naming the option; a name that is empty names
+/// no file and is refused too.
+pub fn side_outputs(common: &Common, ins: &[Option<&Path>], outs: &[(&str, Option<&Path>)]) -> Result<()> {
+    let named: Vec<&Path> = common.files.iter().chain(&common.out).chain(&common.o).map(PathBuf::as_path).collect();
+    for (k, &(key, path)) in outs.iter().enumerate() {
+        let Some(v) = path else { continue };
+        if v.as_os_str().is_empty() {
+            bail!("--{key} names no file");
+        }
+        let clash = named.iter().any(|f| one_file(f, v))
+            || gabbro_core::pipeline::side::names_stdin(v)
+            || ins.iter().flatten().any(|f| one_file(f, v))
+            || outs[..k].iter().filter_map(|&(_, w)| w).any(|w| one_file(w, v));
+        if clash {
+            bail!(
+                "--{key}='{}' is also an input or the output; a tool cannot read and overwrite one file, or write one \
+                 file twice. write to another name, then mv",
+                v.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Write a side output whole ([`side::write`](gabbro_core::pipeline::side::write)),
+/// its RSF samples placed as this call's --rsf-reldatapath or
+/// --rsf-absdatapath places the output's, and say under the tool's name
+/// where they went when the writer says so. `inputs` are the files the
+/// run reads.
+pub fn write_side(
+    tool: &str,
+    common: &Common,
+    path: &Path,
+    meta: &Meta,
+    dtype: Dtype,
+    block: gabbro_core::io::Block,
+    inputs: &[PathBuf],
+) -> Result<()> {
+    if let Some(note) = gabbro_core::pipeline::side::write(path, meta, dtype, block, common.layout(), inputs)? {
+        eprintln!("{tool}: {note}");
+    }
+    Ok(())
+}
+
+/// Whether `a` and `b` are one file, by the rule of same_file in
+/// src/cli/gbcli.c: one name; one file once links are resolved, or one
+/// regular file by device and inode (a hard link, or a name the file
+/// system finds without regard to case); and, of two names neither of
+/// which is there yet, one name in one directory, or names alike but for
+/// the case of their ASCII letters in a directory that looks names up
+/// without regard to case (as macOS formats its disks).
+pub fn one_file(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    if let (Ok(x), Ok(y)) = (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        if x == y {
+            return true;
+        }
+        return match (std::fs::metadata(&x), std::fs::metadata(&y)) {
+            (Ok(m), Ok(n)) => m.is_file() && n.is_file() && one_inode(&m, &n) == Some(true),
+            _ => false,
+        };
+    }
+    if a.symlink_metadata().is_ok() || b.symlink_metadata().is_ok() {
+        return false;
+    }
+    let (Some((da, na)), Some((db, nb))) = (split_name(a), split_name(b)) else { return false };
+    if na.is_empty() || !na.eq_ignore_ascii_case(nb) {
+        return false;
+    }
+    let one_dir = match (std::fs::canonicalize(&da), std::fs::canonicalize(&db)) {
+        (Ok(x), Ok(y)) if x == y => true,
+        (Ok(x), Ok(y)) => match (std::fs::metadata(x), std::fs::metadata(y)) {
+            (Ok(m), Ok(n)) => one_inode(&m, &n) == Some(true),
+            _ => false,
+        },
+        _ => false,
+    };
+    one_dir && (na == nb || folds_case(&da))
+}
+
+/// The directory a name is in (`.` for a bare name) and its last part,
+/// as C's split_path takes them; None for a name that ends in a slash or
+/// has no last part.
+fn split_name(p: &Path) -> Option<(PathBuf, &std::ffi::OsStr)> {
+    if p.as_os_str().to_string_lossy().ends_with(std::path::is_separator) {
+        return None;
+    }
+    let name = p.file_name()?;
+    let dir = match p.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+        _ => PathBuf::from("."),
+    };
+    Some((dir, name))
+}
+
+/// Whether two files are one by device and inode; None where the system
+/// gives neither (off unix), and nothing is said.
+fn one_inode(a: &std::fs::Metadata, b: &std::fs::Metadata) -> Option<bool> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(a.dev() == b.dev() && a.ino() == b.ino())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (a, b);
+        None
+    }
+}
+
+/// Whether the directory `dir` looks names up without regard to case:
+/// asked of the first of its entries (up to 256) whose name has an ASCII
+/// letter, and when none has, of `dir` by its own name in its parent.
+/// Nothing is written to find out, and false when nothing tells (C's
+/// folds_case).
+fn folds_case(dir: &Path) -> bool {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.take(256).flatten() {
+            if let Some(f) = folds_by(dir, &e.file_name()) {
+                return f;
+            }
+        }
+    }
+    let Ok(r) = std::fs::canonicalize(dir) else { return false };
+    match (r.parent(), r.file_name()) {
+        (Some(p), Some(n)) => folds_by(p, n) == Some(true),
+        _ => false,
+    }
+}
+
+/// Whether the entry `name` of `dir` is found by its name with the case
+/// of its ASCII letters swapped, as one file; None when that cannot tell
+/// (a name with no such letter, or one that is not there). Off unix a
+/// swapped name that is found is taken for the same entry.
+fn folds_by(dir: &Path, name: &std::ffi::OsStr) -> Option<bool> {
+    let name = name.to_str()?;
+    let swapped: String = name
+        .chars()
+        .map(|c| if c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() })
+        .collect();
+    if swapped == name {
+        return None;
+    }
+    let a = std::fs::symlink_metadata(dir.join(name)).ok()?;
+    match std::fs::symlink_metadata(dir.join(&swapped)) {
+        Ok(b) => Some(one_inode(&a, &b).unwrap_or(true)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    }
+}
+
 /// clap's value parser for a count, which is at least 1: the type says so
 /// from here on, so nothing past the command line checks for a zero.
 pub fn count(s: &str) -> std::result::Result<NonZeroUsize, String> {
@@ -288,5 +448,68 @@ mod axis_tests {
         assert_eq!(axis_value::<String>("64=x").unwrap().0, 64);
         let e = axis_value::<String>("99999999999=x").unwrap_err();
         assert!(e.contains("past the 64 axes"), "{e}");
+    }
+}
+
+#[cfg(test)]
+mod side_output_tests {
+    use super::*;
+
+    fn common(files: &[&Path], out: Option<&Path>) -> Common {
+        Common { files: files.iter().map(|p| p.to_path_buf()).collect(), out: out.map(Path::to_path_buf), ..Default::default() }
+    }
+
+    #[test]
+    fn one_file_follows_c_for_files_there_and_names_not_there_yet() {
+        let dir = std::env::temp_dir().join(format!("gb-one-file-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("new")).unwrap();
+        let x = dir.join("x.rsf");
+        std::fs::write(&x, b"x").unwrap();
+        std::fs::hard_link(&x, dir.join("hard.rsf")).unwrap();
+        assert!(one_file(&x, &dir.join("hard.rsf")));
+        assert!(one_file(&x, &dir.join("new/../x.rsf")));
+        assert!(one_file(&dir.join("o.rsf"), &dir.join("new/../o.rsf")));
+        assert!(!one_file(&dir.join("o.rsf"), &dir.join("p.rsf")));
+        assert!(!one_file(&dir.join("o.rsf"), &dir.join("new/o.rsf")));
+        assert!(!one_file(&x, &dir.join("o.rsf")));
+        // alike but for case: one file exactly where the directory folds case
+        let folds = dir.join("X.RSF").exists();
+        assert_eq!(one_file(&dir.join("c.rsf"), &dir.join("C.rsf")), folds);
+        assert_eq!(one_file(&dir.join("new/c.rsf"), &dir.join("new/C.rsf")), folds);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_side_output_is_refused_in_c_sentence_naming_the_option() {
+        let dir = std::env::temp_dir().join(format!("gb-side-outputs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (inp, out, d, s) = (dir.join("in.rsf"), dir.join("out.rsf"), dir.join("d.rsf"), dir.join("s.rsf"));
+        std::fs::write(&inp, b"x").unwrap();
+        std::fs::write(&d, b"x").unwrap();
+        let said = |v: &Path, key: &str| {
+            format!(
+                "--{key}='{}' is also an input or the output; a tool cannot read and overwrite one file, or write \
+                 one file twice. write to another name, then mv",
+                v.display()
+            )
+        };
+        let by_pos = common(&[&inp, &out], None);
+        let by_out = common(&[&inp], Some(&out));
+        let cases: [(&Common, [Option<&Path>; 2], &Path, &str); 6] = [
+            (&by_pos, [Some(&inp), None], &inp, "keepout"),
+            (&by_pos, [Some(&out), None], &out, "keepout"),
+            (&by_out, [None, Some(&out)], &out, "rmsout"),
+            (&by_out, [Some(&d), None], &d, "keepout"),
+            (&by_out, [Some(&s), Some(&s)], &s, "rmsout"),
+            (&by_out, [None, Some(&d)], &d, "rmsout"),
+        ];
+        for (c, [k, r], v, key) in cases {
+            let e = side_outputs(c, &[Some(&d)], &[("keepout", k), ("rmsout", r)]).unwrap_err().to_string();
+            assert_eq!(e, said(v, key));
+        }
+        assert!(side_outputs(&by_out, &[Some(&d)], &[("keepout", Some(&s)), ("rmsout", None)]).is_ok());
+        let e = side_outputs(&by_out, &[], &[("keepout", Some(Path::new("")))]).unwrap_err().to_string();
+        assert_eq!(e, "--keepout names no file");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
