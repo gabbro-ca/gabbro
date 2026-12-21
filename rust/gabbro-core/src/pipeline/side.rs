@@ -66,6 +66,22 @@ pub fn read_real(key: &str, path: &Path) -> Result<Side> {
     Ok(Side { meta, dtype, values })
 }
 
+/// The int file `path` named by `--key`, read whole, any shape: an int
+/// file of `what` (winselect's --drop, of window indices). A file of
+/// another type is refused, naming the option and what it should hold,
+/// and so is one that ends before its header's count.
+pub fn read_ints(key: &str, path: &Path, what: &str) -> Result<Vec<i32>> {
+    let mut r = Reader::open(Some(path))?;
+    let (meta, dtype) = (r.meta(), r.dtype());
+    if dtype != Dtype::I32 {
+        bail!("--{key} must be an int file of {what}, and {} is {}", path.display(), dtype.name());
+    }
+    let mut v = vec![0i32; meta.counts().iter().product()];
+    r.read(bytemuck::cast_slice_mut(&mut v)).map_err(|_| crate::Error::new(format!("--{key} ended early")))?;
+    r.end()?;
+    Ok(v)
+}
+
 /// The offset of each of the `n` traces of a gather from the file `path`
 /// named by `--x`: a float or double file of exactly `n` values, any
 /// shape, with the unit of its axis 1. A file of another type, of other
@@ -193,6 +209,11 @@ mod tests {
         let held = std::fs::read(&x).unwrap();
         assert!(super::write(&x, &m, Dtype::I32, int_block(&[1, 1, 1]), Layout::Auto, std::slice::from_ref(&x)).is_err());
         assert_eq!(std::fs::read(&x).unwrap(), held);
+        // read back as a side input of ints, and a float file refused
+        assert_eq!(read_ints("drop", &x, "window indices").unwrap(), vec![0, 2, 5]);
+        let f = write(&dir, "f.rsf", &[1.0]);
+        let e = read_ints("drop", &f, "window indices").unwrap_err().to_string();
+        assert!(e.contains("--drop must be an int file of window indices, and") && e.ends_with("is float32"), "{e}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

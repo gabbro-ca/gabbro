@@ -48,3 +48,4 @@ pub mod threshold;
 pub mod transp;
 pub mod velan;
 pub mod wavelet;
+pub mod winselect;
