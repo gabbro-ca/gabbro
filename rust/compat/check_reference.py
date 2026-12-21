@@ -47,13 +47,16 @@ def shim():
 
 def listed(name='departures.txt'):
     '''the departures in `name` beside this file, one check name a line,
-    # for the reason: the ones that must fail, and the ones ("? " in
-    front) that may. a line that starts "@<platform> " counts on that
-    platform alone'''
+    and a line that starts # for the reason (a # later in a line is the
+    check's own, as in "issue #270"): the ones that must fail, and the
+    ones ("? " in front) that may. a line that starts "@<platform> "
+    counts on that platform alone'''
     must, may = set(), set()
     text = (HERE / name).read_text(encoding='utf-8')
     for ln in text.splitlines():
-        s = ln.split('#', 1)[0].strip()
+        s = ln.strip()
+        if s.startswith('#'):
+            continue
         if s.startswith('@'):
             on, _, s = s[1:].partition(' ')
             if on != HERE_ON:

@@ -3,6 +3,7 @@
 # line, as the suite prints it after FAIL. a line that starts with "? "
 # names a check that may pass or fail, and either is fine. a line that
 # starts "@<platform> " (as @linux-aarch64) counts on that platform alone.
+# a # starts a note only at the start of a line.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -53,6 +54,8 @@ agc (float or double data only): a native_int file still gets "run dd first"
 agc (float or double data only): a complex file is refused with the truth, never "run dd first"
 envelope (float or double data only): a native_int file still gets "run dd first"
 envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
+zerocross (float or double data only): a native_int file still gets "run dd first"
+zerocross (float or double data only): a complex file is refused with the truth, never "run dd first"
 
 # the type refusal of a side file is pipeline::side's, which names the
 # option and the file's type where C's names the file's role
@@ -108,6 +111,41 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+zerocross Z9 refuses: recs= must be given
+zerocross Z9 refuses: reads with kernel=j0
+zerocross Z9 refuses: ncross= and nbranch=
+zerocross Z10 refuses block=1, RR in the list, under kernel=j0
+zerocross Z10 refuses kernel=j0 for a lone RR block read with no block=
+zerocross refuses several blocks and no ZZ with no block=, and ends with the values to give (issue #270)
+zerocross curvesout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the input is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the output is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the input is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the output is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the input is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the output is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the input is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the output is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
@@ -144,3 +182,4 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
+[control] zerocross recs=x out=x --help prints the help

@@ -55,6 +55,7 @@ pub mod velan;
 pub mod wavelet;
 pub mod window;
 pub mod winselect;
+pub mod zerocross;
 
 /// A tool's parsed arguments, and what it does with them: one shape for
 /// every tool, where the C tools each had a main of their own.
@@ -164,4 +165,5 @@ pub const TOOLS: &[Tool] = &[
     tool::<wavelet::Args>(),
     tool::<window::Args>(),
     tool::<winselect::Args>(),
+    tool::<zerocross::Args>(),
 ];
