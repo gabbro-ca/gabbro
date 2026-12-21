@@ -117,7 +117,12 @@ impl Args {
                 if finite("v0", v0)? == 0.0 {
                     bail!("--v0=0 is not a velocity");
                 }
-                1.0 / v0
+                // a subnormal v0 is finite, and its slope is not
+                let slope = 1.0 / v0;
+                if !slope.is_finite() {
+                    bail!("--v0={v0:e} is too small a velocity: its slope 1/v0 is not finite");
+                }
+                slope
             }
             None => finite("slope", self.slope.unwrap_or(0.0))?,
         };
