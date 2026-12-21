@@ -8,10 +8,12 @@
 // window,smooth,transp}/main.c, as the gb tools carried them.
 
 use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use num_complex::Complex;
 
+use super::side;
 use super::{Block, GatherOp, RealOp, Run, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
@@ -48,6 +50,13 @@ use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
+use crate::kernels::velan::{Scan, Sums, Velan};
+use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
+use crate::meta::parse_double;
+use crate::kernels::mutter::{self, Mutter, Weight};
+use crate::kernels::slant;
+use crate::meta::Value;
+use crate::kernels::spike;
 
 // ---- envelope -----------------------------------------------------------------
 
@@ -1756,10 +1765,631 @@ impl StepSpec for PutSpec {
     }
 }
 
+// ---- the gather tools ---------------------------------------------------------
+
+/// The line a gather tool says when axis 2 of its input is the trace
+/// number of a SEG-Y or SU read (label2="Trace" and no unit2), whose o2
+/// and d2 it takes for offsets, as gbcli_warn_trace_axis in
+/// src/cli/gbutil.c says it.
+pub fn trace_axis_note(m: &Meta) -> Option<String> {
+    let a = m.axes.get(1)?;
+    if a.label.as_deref() != Some("Trace") || a.unit.as_deref().is_some_and(|u| !u.is_empty()) {
+        return None;
+    }
+    Some(
+        "axis 2 of the input is a trace number (label2=\"Trace\", no unit2), and its o2 and d2 are taken for \
+         the offsets as they are; put the offsets on it first: gbput o2= d2= label2=Offset unit2="
+            .into(),
+    )
+}
+
+// ---- mutter -------------------------------------------------------------------
+
+/// Where a mute's times come from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MuteBy {
+    /// the line t0 + slope |x - x0|, x the offset of each trace: o2 + j
+    /// d2, or the `x` file's
+    Line { t0: f64, slope: f64, x0: f64, x: Option<PathBuf> },
+    /// a file of one time per trace: every trace's, or one gather's
+    Times(PathBuf),
+}
+
+struct MutterSpec {
+    by: MuteBy,
+    w: Weight,
+    notes: Notes,
+}
+
+/// `gb mutter`: each trace zeroed before its mute time (after it with
+/// `inner`), sharp or tapered; a trace-number axis 2 taken for offsets
+/// is said in `notes`.
+pub fn mutter(by: MuteBy, w: Weight, notes: Notes) -> Step {
+    Box::new(MutterSpec { by, w, notes })
+}
+
+/// The mute times of the `tmute` file for `ntr` traces, `n2` to a
+/// gather: a time for each of them, or for each trace of one gather.
+fn mute_times(path: &Path, ntr: usize, n2: usize) -> Result<Vec<f64>> {
+    let t = side::read_real("tmute", path)?.values;
+    if t.len() != ntr && t.len() != n2 {
+        bail!(
+            "--tmute holds {} times; the input has {ntr} traces, {n2} to a gather, and the file must hold one of \
+             those counts",
+            t.len()
+        );
+    }
+    if let Some(k) = t.iter().position(|v| !v.is_finite()) {
+        bail!("--tmute holds {} at trace {}, not a time", spike::num(t[k]), k + 1);
+    }
+    Ok(t)
+}
+
+impl StepSpec for MutterSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("mutter", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to carry offsets");
+        }
+        let total: usize = m.counts().iter().product();
+        if total == 0 {
+            bail!("the input holds nothing to mute");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let times = match &self.by {
+            MuteBy::Line { t0, slope, x0, x } => {
+                let xs = match x {
+                    Some(p) => side::offsets(p, a2.n)?.0,
+                    None => (0..a2.n).map(|j| a2.o + j as f64 * a2.d).collect(),
+                };
+                mutter::line(*t0, *slope, *x0, &xs)
+            }
+            MuteBy::Times(p) => mute_times(p, total / a1.n, a2.n)?,
+        };
+        if matches!(self.by, MuteBy::Line { x: None, .. })
+            && let Some(note) = trace_axis_note(m)
+        {
+            self.notes.say(note);
+        }
+        let run = Mutter { n1: a1.n, o1: a1.o, d1: a1.d, n2: a2.n, times, w: self.w };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(MutterRun(run))) })
+    }
+}
+
+struct MutterRun(Mutter);
+
+/// The mute over one block, whose first trace is `first` among all of
+/// them.
+struct MutterBlock<'a>(&'a Mutter, usize);
+
+impl RealOp for MutterBlock<'_> {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, self.1);
+        Ok(())
+    }
+}
+
+impl TraceRun for MutterRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        b.apply_real("mutter", &MutterBlock(&self.0, first))
+    }
+}
+
+// ---- slant --------------------------------------------------------------------
+
+/// What `gb slant` is asked: the forward's slope axis (`p0`, `dp`,
+/// `np`), or with `inv` the adjoint's offset axis where the header does
+/// not record it (`x0`, `dx`, `nx`), and the `x` file of one offset per
+/// trace, the forward's input traces or the adjoint's output ones.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SlantArgs {
+    pub inv: bool,
+    pub p0: Option<f64>,
+    pub dp: Option<f64>,
+    pub np: Option<i32>,
+    pub x0: Option<f64>,
+    pub dx: Option<f64>,
+    pub nx: Option<i32>,
+    pub x: Option<PathBuf>,
+}
+
+struct SlantSpec {
+    a: SlantArgs,
+    notes: Notes,
+}
+
+/// `gb slant`: each gather stacked along lines t = tau + p x to the
+/// slopes asked, or with `inv` each panel spread back along them; an
+/// adjoint without `x` on a panel whose forward took one, and a
+/// trace-number axis 2 the forward takes for offsets, are said in
+/// `notes`.
+pub fn slant(a: SlantArgs, notes: Notes) -> Result<Step> {
+    let slopes = a.p0.is_some() || a.dp.is_some() || a.np.is_some();
+    if !a.inv && !(a.p0.is_some() && a.dp.is_some() && a.np.is_some()) {
+        bail!("--p0, --dp, and --np lay out the slope axis; all three are needed");
+    }
+    if a.inv && slopes {
+        bail!("the slope axis rides in on the input; --p0, --dp, and --np are the forward's");
+    }
+    if !a.inv && (a.x0.is_some() || a.dx.is_some() || a.nx.is_some()) {
+        bail!("--x0, --dx, and --nx are the adjoint's; the forward reads the offsets from the input");
+    }
+    if !a.inv {
+        for (key, v) in [("p0", a.p0), ("dp", a.dp)] {
+            let v = v.unwrap_or(0.0);
+            if !v.is_finite() {
+                bail!("--{key}={} is not finite", spike::num(v));
+            }
+        }
+        if a.dp.unwrap_or(0.0) <= 0.0 || a.np.unwrap_or(0) < 1 {
+            bail!("--dp must be positive and --np at least 1");
+        }
+    }
+    Ok(Box::new(SlantSpec { a, notes }))
+}
+
+/// A header value the stack indexes with: nan or inf is refused.
+fn header_finite(key: &str, v: f64) -> Result<()> {
+    if !v.is_finite() {
+        bail!("{key}={} is not finite", spike::num(v));
+    }
+    Ok(())
+}
+
+/// The value of an option checked against what the forward recorded
+/// under `key`: the record wins, the option fills in where there is
+/// none, and the two may not differ.
+fn recorded<V: Copy + PartialEq>(rec: Option<V>, opt: Option<V>, key: &str, name: &str, none: &str) -> Result<V> {
+    match (rec, opt) {
+        (Some(r), Some(o)) if o != r => bail!("--{name} contradicts the {key} the forward recorded"),
+        (Some(r), _) => Ok(r),
+        (None, Some(o)) => Ok(o),
+        (None, None) => bail!("{none}"),
+    }
+}
+
+impl StepSpec for SlantSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let a = &self.a;
+        real_only("slant", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to stack over");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let (n1, n2) = (a1.n, a2.n);
+        if n1 < 2 {
+            bail!("axis 1 needs at least two samples to share a line between");
+        }
+        if a1.d.is_nan() || a1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        header_finite("d1", a1.d)?;
+        if a.inv || a.x.is_none() {
+            header_finite("d2", a2.d)?;
+            header_finite("o2", a2.o)?;
+        }
+
+        // the offset axis to restore: recorded keys win, options fill in
+        // for a foreign panel, contradictions are refused
+        let (nx, x0, dx) = if a.inv {
+            let key_int = |k: &str| m.get(k).and_then(Value::as_int).and_then(|v| i32::try_from(v).ok());
+            let key_f64 = |k: &str| m.get(k).and_then(Value::as_f64);
+            let none = "--inv on a panel with no slant_ keys needs --x0, --dx, and --nx to say the offsets";
+            let nx = recorded(key_int("slant_n2"), a.nx, "slant_n2", "nx", none)?;
+            let x0 = recorded(key_f64("slant_o2"), a.x0, "slant_o2", "x0", "--inv needs --x0 when the header does not record it")?;
+            let dx = recorded(key_f64("slant_d2"), a.dx, "slant_d2", "dx", "--inv needs --dx when the header does not record it")?;
+            for (key, v) in [("x0", x0), ("dx", dx)] {
+                if !v.is_finite() {
+                    bail!("--{key}={} is not finite", spike::num(v));
+                }
+            }
+            if nx < 1 || dx == 0.0 {
+                bail!("the offset axis to restore is empty");
+            }
+            (nx as usize, x0, dx)
+        } else {
+            (0, 0.0, 0.0)
+        };
+
+        // x gives one offset per trace in place of o2 and d2 (the
+        // forward's input traces) or x0 and dx (the adjoint's output
+        // ones); the forward's slope unit is then over x's unit1
+        let mut xunit = a2.unit.clone();
+        let xoff = match &a.x {
+            Some(p) => {
+                let (v, u) = side::offsets(p, if a.inv { nx } else { n2 })?;
+                xunit = Some(u);
+                Some(v)
+            }
+            None => {
+                if a.inv
+                    && let Some(s) = m.get("slant_x")
+                {
+                    self.notes.say(format!(
+                        "the forward took its offsets from x={s}, and without x= the adjoint spreads to x0 + j dx \
+                         of the axis it restores"
+                    ));
+                }
+                None
+            }
+        };
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to stack");
+        }
+        if !a.inv
+            && a.x.is_none()
+            && let Some(note) = trace_axis_note(m)
+        {
+            self.notes.say(note);
+        }
+
+        let steps = |o: f64, d: f64, n: usize| (0..n).map(|k| o + k as f64 * d).collect::<Vec<f64>>();
+        let mut meta = m.clone();
+        let run = if a.inv {
+            let label = m.get("slant_label2").map(Value::to_string).unwrap_or_else(|| "Offset".into());
+            let unit = m.get("slant_unit2").map(Value::to_string);
+            meta.remove_prefix("slant_");
+            meta.axes[1] = Axis { n: nx, d: dx, o: x0, label: Some(label), unit };
+            let x = xoff.unwrap_or_else(|| steps(x0, dx, nx));
+            SlantRun { inv: true, n1, d1: a1.d, nin: n2, p: steps(a2.o, a2.d, n2), x }
+        } else {
+            let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.unwrap_or(0.0), a.np.unwrap_or(0) as usize);
+            let unit = match (a1.unit.as_deref(), xunit.as_deref()) {
+                (Some(t), Some(x)) if !t.is_empty() && !x.is_empty() => Some(format!("{t}/{x}")),
+                _ => None,
+            };
+            meta.axes[1] = Axis { n: np, d: dp, o: p0, label: Some("Slope".into()), unit };
+            meta.set("slant_n2", n2 as i64)?;
+            meta.set("slant_o2", a2.o)?;
+            meta.set("slant_d2", a2.d)?;
+            if let Some(l) = &a2.label {
+                meta.set("slant_label2", l.as_str())?;
+            }
+            if let Some(u) = &a2.unit {
+                meta.set("slant_unit2", u.as_str())?;
+            }
+            if let Some(p) = &a.x {
+                meta.set("slant_x", p.to_string_lossy().into_owned())?;
+            }
+            let x = xoff.unwrap_or_else(|| steps(a2.o, a2.d, n2));
+            SlantRun { inv: false, n1, d1: a1.d, nin: n2, p: steps(p0, dp, np), x }
+        };
+        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+/// The stack or its adjoint over every gather: `nin` traces of `n1`
+/// samples in, the slopes `p` and the offsets `x`.
+struct SlantRun {
+    inv: bool,
+    n1: usize,
+    d1: f64,
+    nin: usize,
+    p: Vec<f64>,
+    x: Vec<f64>,
+}
+
+impl SlantRun {
+    fn gathers<T: Real>(&self, v: &[T]) -> Vec<T> {
+        use rayon::prelude::*;
+        let nout = if self.inv { self.x.len() } else { self.p.len() };
+        let (gin, gout) = (self.n1 * self.nin, self.n1 * nout);
+        let mut out = vec![T::zero(); v.len() / gin * gout];
+        v.par_chunks(gin).zip(out.par_chunks_mut(gout)).for_each(|(g, o)| {
+            if self.inv {
+                slant::adjoint(g, &self.p, &self.x, self.n1, self.d1, o);
+            } else {
+                slant::forward(g, &self.x, &self.p, self.n1, self.d1, o);
+            }
+        });
+        out
+    }
+}
+
+impl WholeRun for SlantRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.gathers(&v)),
+            Block::F64(v) => Block::F64(self.gathers(&v)),
+            _ => bail!("slant was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- nmo and inmo -------------------------------------------------------------
+
+/// What `gb nmo` and `gb inmo` are given: one rms velocity (`--v`) or a
+/// file of one trace of them (`--vel`), the offsets of `--x` in place of
+/// o2 + j d2, and nmo's stretch mute (`--str`, 0 for none, as inmo has
+/// it).
+#[derive(Debug, Clone, Default)]
+pub struct MoveoutArgs {
+    pub v: Option<f64>,
+    pub vel: Option<String>,
+    pub x: Option<PathBuf>,
+    pub stretch: f64,
+}
+
+impl MoveoutArgs {
+    /// The checks before any input: one velocity, a positive one, and a
+    /// stretch mute above 1 or none.
+    fn check(&self) -> Result<()> {
+        match (self.v, &self.vel) {
+            (Some(_), Some(_)) => bail!("--v and --vel say the velocity twice; use one"),
+            (None, None) => bail!("no --v or --vel names a velocity"),
+            _ => {}
+        }
+        if let Some(v) = self.v {
+            if !v.is_finite() {
+                bail!("--v={} is not finite", dix::num(v));
+            }
+            if v.is_nan() || v <= 0.0 {
+                bail!("--v={} is not a velocity", dix::num(v));
+            }
+        }
+        if !self.stretch.is_finite() {
+            bail!("--str={} is not finite", dix::num(self.stretch));
+        }
+        if self.stretch != 0.0 && self.stretch <= 1.0 {
+            bail!("--str={} must be above 1 (0 mutes nothing)", dix::num(self.stretch));
+        }
+        Ok(())
+    }
+
+    /// The moveout of an input whose header is `m`: its axes checked,
+    /// then `--x` and `--vel` read whole, as the C tools read them after
+    /// opening the input. `slip` refuses a number given as `--vel` as
+    /// such (nmo); inmo tries it as a file, as its C tool does. The flag
+    /// is whether the velocities were double, which makes the output
+    /// double.
+    fn moveout(&self, m: &Meta, slip: bool) -> Result<(Moveout, bool)> {
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to carry offsets");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let n1 = a1.n;
+        if n1 < 2 {
+            bail!("axis 1 needs at least two samples to interpolate between");
+        }
+        if a1.d.is_nan() || a1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        let mut keys = vec![("d1", a1.d), ("o1", a1.o)];
+        if self.x.is_none() {
+            keys.extend([("d2", a2.d), ("o2", a2.o)]);
+        }
+        for (key, v) in keys {
+            if !v.is_finite() {
+                bail!("{key}={} is not finite", dix::num(v));
+            }
+        }
+        if a1.o.is_nan() || a1.o < 0.0 {
+            bail!(
+                "the time axis starts at o1={}; moveout wants zero-offset time, at or after zero",
+                dix::num(a1.o)
+            );
+        }
+        let x = match &self.x {
+            Some(p) => Some(side::offsets(p, a2.n)?.0),
+            None => None,
+        };
+        let (vel, dbl) = match (&self.vel, self.v) {
+            (Some(path), _) => {
+                // --vel names a file and --v a number; a number given as
+                // --vel is the one slip "cannot open" would not explain
+                if slip && parse_double(path).is_some() {
+                    bail!(
+                        "--vel={path} is a number, and --vel names a velocity file; a constant velocity is \
+                         --v={path}"
+                    );
+                }
+                let s = side::read_real("vel", Path::new(path))?;
+                let one = s.meta.axes.first().is_some_and(|a| {
+                    s.values.len() == a.n && a.n == n1 && a.d == a1.d && a.o == a1.o
+                });
+                if !one {
+                    bail!("--vel must hold a single trace on the input's exact time axis (same n1, d1, o1)");
+                }
+                if let Some(i) = s.values.iter().position(|v| v.is_nan() || *v <= 0.0) {
+                    bail!("--vel holds {} at sample {}, not a velocity", dix::num(s.values[i]), i + 1);
+                }
+                let dbl = s.is_double();
+                (s.values, dbl)
+            }
+            (None, Some(v)) => (vec![v; n1], false),
+            (None, None) => bail!("no --v or --vel names a velocity"),
+        };
+        Ok((Moveout { n1, o1: a1.o, d1: a1.d, vel, n2: a2.n, o2: a2.o, d2: a2.d, x }, dbl))
+    }
+}
+
+struct MoveoutSpec {
+    args: MoveoutArgs,
+    inverse: bool,
+    notes: Notes,
+}
+
+/// `gb nmo`: each gather (axes 1 and 2) corrected for normal moveout,
+/// the whole input at once, as the C tool holds it. The lines the tool
+/// says of its input go to `notes`.
+pub fn nmo(args: MoveoutArgs, notes: Notes) -> Result<Step> {
+    args.check()?;
+    Ok(Box::new(MoveoutSpec { args, inverse: false, notes }))
+}
+
+/// `gb inmo`: each gather's moveout put back, the inverse of nmo under
+/// the same velocity, the whole input at once. `args.stretch` is not
+/// read. The lines the tool says of its input go to `notes`.
+pub fn inmo(args: MoveoutArgs, notes: Notes) -> Result<Step> {
+    let args = MoveoutArgs { stretch: 0.0, ..args };
+    args.check()?;
+    Ok(Box::new(MoveoutSpec { args, inverse: true, notes }))
+}
+
+impl StepSpec for MoveoutSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let tool = if self.inverse { "inmo" } else { "nmo" };
+        real_only(tool, dtype)?;
+        let (mo, dbl) = self.args.moveout(m, !self.inverse)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to {}", if self.inverse { "restore" } else { "correct" });
+        }
+        let trace = if self.args.x.is_none() { trace_axis_note(m) } else { None };
+        // the output is double when the gather or --vel is
+        let out = if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 };
+        let notes = self.notes.clone();
+        let run: Box<dyn WholeRun> = if self.inverse {
+            Box::new(MoveoutRun { kern: Inmo { mo }, tool, notes, trace, out })
+        } else {
+            Box::new(MoveoutRun { kern: Nmo { mo, stretch: self.args.stretch }, tool, notes, trace, out })
+        };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(run) })
+    }
+}
+
+struct MoveoutRun<K> {
+    kern: K,
+    tool: &'static str,
+    notes: Notes,
+    trace: Option<String>,
+    out: Dtype,
+}
+
+impl<K: Correction> WholeRun for MoveoutRun<K> {
+    fn run(&self, b: Block) -> Result<Block> {
+        let n = b.len();
+        let mo = self.kern.moveout();
+        if let Some(line) = &self.trace {
+            self.notes.say(line.clone());
+        }
+        for line in self.kern.notes(n / (mo.n1 * mo.n2)) {
+            self.notes.say(line);
+        }
+        Ok(match (b, self.out) {
+            (Block::F32(v), Dtype::F32) => {
+                let mut o = vec![0.0f32; n];
+                self.kern.apply(&v, &mut o);
+                Block::F32(o)
+            }
+            (Block::F32(v), _) => {
+                let mut o = vec![0.0f64; n];
+                self.kern.apply(&v, &mut o);
+                Block::F64(o)
+            }
+            (Block::F64(v), _) => {
+                let mut o = vec![0.0f64; n];
+                self.kern.apply(&v, &mut o);
+                Block::F64(o)
+            }
+            _ => bail!("{} was handed samples of the wrong type", self.tool),
+        })
+    }
+}
+
+// ---- velan --------------------------------------------------------------------
+
+struct VelanSpec {
+    v: Velan,
+    x: Option<PathBuf>,
+    notes: Notes,
+}
+
+/// `gb velan`: the semblance panel of each CMP gather, axis 2 offset in
+/// and velocity out, the offsets o2 + j d2 or those of the file `x`
+/// (`--x`). A trace-number axis 2 taken for offsets is said in `notes`
+/// once the input is read. The whole input is held, as the C tool holds
+/// it.
+pub fn velan(v: Velan, x: Option<PathBuf>, notes: Notes) -> Result<Step> {
+    v.validate()?;
+    Ok(Box::new(VelanSpec { v, x, notes }))
+}
+
+impl StepSpec for VelanSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("velan", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to carry offsets");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        if a1.n < 2 {
+            bail!("axis 1 needs at least two samples to interpolate between");
+        }
+        if a1.d.is_nan() || a1.d <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        let mut header = vec![("d1", a1.d), ("o1", a1.o)];
+        if self.x.is_none() {
+            header.extend([("d2", a2.d), ("o2", a2.o)]);
+        }
+        if let Some((key, v)) = header.into_iter().find(|(_, v)| !v.is_finite()) {
+            bail!("{key}={} is not finite", dix::num(v));
+        }
+        // o1 is finite here
+        if a1.o < 0.0 {
+            bail!(
+                "the time axis starts at o1={}; moveout wants zero-offset time, at or after zero",
+                dix::num(a1.o)
+            );
+        }
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to scan");
+        }
+        // --x gives one offset per trace in place of o2 + j d2, and its
+        // unit1 names the velocity unit in place of unit2 (issue #285)
+        let (offsets, xunit, note) = match &self.x {
+            Some(p) => {
+                let (x, unit) = side::offsets(p, a2.n)?;
+                (x, Some(unit), None)
+            }
+            None => ((0..a2.n).map(|j| a2.o + j as f64 * a2.d).collect(), a2.unit.clone(), trace_axis_note(m)),
+        };
+        let nv = self.v.nv as usize;
+        if m.counts()[2..].iter().product::<usize>().checked_mul(a1.n).and_then(|s| s.checked_mul(nv)).is_none() {
+            bail!("out of memory");
+        }
+        let mut meta = m.clone();
+        meta.axes[1] = self.v.axis(xunit.as_deref(), a1.unit.as_deref());
+        let scan = Scan { n1: a1.n, o1: a1.o, d1: a1.d, offsets, v: self.v };
+        let run = VelanRun { scan, note, notes: self.notes.clone() };
+        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct VelanRun {
+    scan: Scan,
+    note: Option<String>,
+    notes: Notes,
+}
+
+impl WholeRun for VelanRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        if let Some(note) = &self.note {
+            self.notes.say(note.clone());
+        }
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.scan.panels(&v, Sums::Prefix)),
+            Block::F64(v) => Block::F64(self.scan.panels(&v, Sums::Blocks)),
+            _ => bail!("velan was handed samples of the wrong type"),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Axis;
+
+    #[test]
+    fn a_trace_number_axis_is_noted_and_an_offset_axis_is_not() {
+        let mut m = Meta::of_shape(&[8, 3]);
+        assert_eq!(trace_axis_note(&m), None);
+        m.axes[1].label = Some("Trace".into());
+        assert!(trace_axis_note(&m).is_some_and(|s| s.contains("put o2= d2=")));
+        m.axes[1].unit = Some(String::new());
+        assert!(trace_axis_note(&m).is_some());
+        m.axes[1].unit = Some("m".into());
+        assert_eq!(trace_axis_note(&m), None);
+    }
 
     #[test]
     fn bandpass_says_what_to_do_with_a_complex_input() {

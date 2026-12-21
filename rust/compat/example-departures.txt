@@ -26,6 +26,12 @@ agc: A window needs a width
 stretch: A log stretch needs a positive axis
 deco: A deconvolution with no filter length is refused
 dip: A slope cap below the start is refused
+nmo: A gather with no velocity is refused
+inmo: A gather with no velocity is refused
 wavelet: A peak frequency past Nyquist is refused
 disfil: A second file is refused: a listing is of one file
 attr: A second file is refused: a report is of one file
+mutter: A mute time file beside a mute line is refused
+mutter: A mute with no line is refused
+slant: A stack with no slope axis is refused
+velan: A scan with no velocity axis is refused

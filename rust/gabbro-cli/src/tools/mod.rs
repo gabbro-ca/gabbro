@@ -25,7 +25,10 @@ pub mod envelope;
 pub mod fft1;
 pub mod gain;
 pub mod histogram;
+pub mod inmo;
 pub mod mask;
+pub mod mutter;
+pub mod nmo;
 pub mod noise;
 pub mod pad;
 pub mod put;
@@ -36,6 +39,7 @@ pub mod reverse;
 pub mod rotate;
 pub mod scale;
 pub mod segment;
+pub mod slant;
 pub mod smooth;
 pub mod sort;
 pub mod spike;
@@ -45,6 +49,7 @@ pub mod stretch;
 pub mod taper;
 pub mod threshold;
 pub mod transp;
+pub mod velan;
 pub mod wavelet;
 pub mod window;
 
@@ -126,7 +131,10 @@ pub const TOOLS: &[Tool] = &[
     tool::<fft1::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),
+    tool::<inmo::Args>(),
     tool::<mask::Args>(),
+    tool::<mutter::Args>(),
+    tool::<nmo::Args>(),
     tool::<noise::Args>(),
     tool::<pad::Args>(),
     tool::<put::Args>(),
@@ -137,6 +145,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<rotate::Args>(),
     tool::<scale::Args>(),
     tool::<segment::Args>(),
+    tool::<slant::Args>(),
     tool::<smooth::Args>(),
     tool::<sort::Args>(),
     tool::<spike::Args>(),
@@ -146,6 +155,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<taper::Args>(),
     tool::<threshold::Args>(),
     tool::<transp::Args>(),
+    tool::<velan::Args>(),
     tool::<wavelet::Args>(),
     tool::<window::Args>(),
 ];

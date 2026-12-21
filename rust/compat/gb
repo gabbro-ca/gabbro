@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'mutter', 'slant', 'nmo', 'inmo', 'velan'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -32,7 +32,11 @@ FLAGS = {
     ('stretch', 'inv'): '--inv', ('deco', 'ensemble'): '--ensemble',
     ('attr', 'json'): '--json', ('in', 'json'): '--json',
     ('envelope', 'hilbert'): '--hilbert',
+    ('mutter', 'inner'): '--inner', ('slant', 'inv'): '--inv',
 }
+## the files a ported tool reads by key: C's --x a.rsf is --x=a.rsf in
+## rust, whose long options take their values after an =
+SIDE_FILES = {('mutter', 'x'), ('mutter', 'tmute'), ('slant', 'x'), ('nmo', 'vel'), ('nmo', 'x'), ('inmo', 'vel'), ('inmo', 'x'), ('velan', 'x')}
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included
 REPORTS = {'disfil', 'attr', 'in'}
@@ -77,6 +81,27 @@ def translate(tool, args):
             out.append(f'--{name}={ax}={val}')
         else:
             out.append(f'--{key}={val}')
+    return out
+
+
+def side_joined(tool, argv):
+    '''--key value as --key=value for a side file of SIDE_FILES, as C binds
+    the next word when it is no long option itself'''
+    out, it = [], iter(argv)
+    for a in it:
+        if a == '--':
+            out.append(a)
+            out.extend(it)
+            break
+        v = None
+        if a.startswith('--') and '=' not in a and (tool, a[2:]) in SIDE_FILES:
+            v = next(it, None)
+        if v is None:
+            out.append(a)
+        elif v.startswith('--') and len(v) > 2:
+            out += [a, v]
+        else:
+            out.append(f'{a}={v}')
     return out
 
 
@@ -143,7 +168,7 @@ def main():
             os.execv(C, [C] + argv)
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
-        args = translate(tool, files_by_name(argv[1:], tool in REPORTS))
+        args = translate(tool, files_by_name(side_joined(tool, argv[1:]), tool in REPORTS))
         ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
         ## here: a named output splits under it, and a pipe stays packed
         root = os.environ.get('GB_DATAPATH')
