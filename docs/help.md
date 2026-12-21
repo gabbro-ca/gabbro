@@ -1,6 +1,6 @@
 # Help, citing, and known limits
 
-Updated 2026-12-13 21:38 MST
+Updated 2026-12-21 10:50 MST
 
 Where to ask, where to report, how to cite, where to read what
 changed, and what gabbro does not do.
@@ -37,10 +37,14 @@ missed is worth more than any other kind of report.
 
 The file `CITATION.cff` at the root of the repository holds the
 citation, and the repository's page offers it under "Cite this
-repository". There is no DOI yet: until the paper that describes
-gabbro is published, cite the software by its version and the
-repository's address. When the paper has a DOI, that file will name
-it as the preferred citation.
+repository". Until the paper that describes gabbro is published,
+cite the software by its Zenodo DOI:
+[10.5281/zenodo.24960365](https://doi.org/10.5281/zenodo.24960365)
+always resolves to the newest release, and each release has a DOI of
+its own (0.1.0 is
+[10.5281/zenodo.24960366](https://doi.org/10.5281/zenodo.24960366)).
+When the paper has a DOI, that file will name it as the preferred
+citation.
 
 A tool that implements a published method prints its references at
 the end of its manual (`gb doc velan`, for one). A result that rests

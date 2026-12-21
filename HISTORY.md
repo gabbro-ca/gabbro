@@ -133,6 +133,7 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `0fe41ebc` (2026-12-21) Merge wave-suite-time-migration: wave-suite: post-stack time migration is built in gabbro-image (#604)
 - `1c8e34c7` (2026-12-21) wave-suite: post-stack time migration is built in gabbro-image
+- `e65896d6` (2026-12-21) docs: help.md cites gabbro by its Zenodo DOI, as README.md and CITATION.cff do, in place of "there is no DOI yet"
 - `62408e33` (2026-12-21) Merge adr-0070-time-migration: ADR 0070: the maintainer's word of 2026-12-21 puts post-stack time migration first in gabbro-image (#597)
 - `35fd2e21` (2026-12-21) ADR 0070: the maintainer's word of 2026-12-21 puts post-stack time migration first in gabbro-image
 - `0a60ad11` (2026-12-21) Merge step0-audit-repin: docs: the audit re-pinned at b355e42, the third part of ADR 0070's step 0 (#585)
