@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-20 11:03 MST
+Updated 2026-12-20 11:22 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -86,16 +86,45 @@ where the audit records it; nothing here was read from the tree.
 | The SPECFEM2D bridge | `docs/specs/specfem2d-bridge-v1.md`; the audit's `m8r_specfem2d/` | an outside engine to cross-check `gabbro-wave` on the same models (ADR 0075), never a dependency |
 | The SPECFEM3D bridge | `docs/specs/specfem3d-bridge-v1.md`; the audit's `sem3d_bridge` | the same, for item 4 and for topography (item 5) |
 
-### 2.3 Not yet scanned: waits for the re-pin
+### 2.3 What moved between the pins: scanned 2026-12-20
 
-ADR 0070 names what moved between `6811150` and `3678185`, by name
-alone: `hsethi/` (162 files), `yikang/`, `yidan/`, the `jshragge/`
-modesep and vsgstack additions, and the restored
-`cwp_gpu/kernelwfld3dgpu.cu`. **No row of this document describes
-them**, because no reader has scanned them. The audit's own rule
-applies: re-pin whenever an upstream author adds work. The reader
-session that re-pins adds their rows to the audit, headers and
-filenames only, and this section is then rewritten from the audit.
+Rewritten 2026-12-20 10:37 MST by the reader session that re-pinned the
+audit at `3678185`, from the rows of its section "The re-pin at
+`3678185`", and again 2026-12-20 11:07 MST after the second re-pin, at
+`b355e42`, the tree's head. Headers and filenames only; no body was
+read. Where the
+head of this document, its TL;DR and sect. 6 say the re-pin is not
+done, this section is the later word.
+
+| what moved | what the audit's rows say | bearing on phase 11 |
+|---|---|---|
+| `e3dtopo/`, new at `b355e42`: anisotropic elastic propagators in 2-D and 3-D on a fully staggered grid, with summation-by-parts operators, a free surface and optional topography, on the GPU, and a survey driver | fourteen files with no licence text; four programs flagged and held, bodies unread; an exported release of a repository of its own; no author's consent on record | the group's 3-D engine and its topography line in one family: items 4 and 5. If either engine of `gabbro-wave` is to behave as it does, this is the family a reader's specification is written of. Whether it is, is the maintainer's |
+| `hsethi/mfd`: 2-D mimetic finite differences on a Cartesian grid, acoustic and elastic, TTI, a coupled acoustic and elastic domain, a perfectly matched layer, a GPU twin of the acoustic program | sixteen programs with no header at all, flagged and held, bodies unread; no author's consent on record | the nearest thing in the tree to item 5's mimetic line, but 2-D, and by its names without topography. Nothing for item 4. Whether it is wanted, and by which route, is the maintainer's |
+| one more ETRI program, `coren/Mefdtrips3dgpu_fixed.cu` | a declared derivative, flagged and held | joins the ETRI row of sect. 2.1; the route does not change |
+| the restored `cwp_gpu/kernelwfld3dgpu.cu` | 175 lines with no header of any kind, flagged and held | a 3-D wavefield kernel by its name, and the scan can say no more |
+| the modesep additions | three links to a directory outside the repository: the code is not in the tree | nothing to place |
+| the vsgstack additions | changes to two files of `ifdgfield/` that already have rows (I-FDG, deferred) | not phase 11 |
+| `yikang/` | a third party's first-arrival traveltime tomography programs and a rewrite of three of them onto the RSF library; flagged and held | not wave modelling; nothing wanted |
+| `yidan/` | a deburst family that names Madagascar's files as its origin, and two xcorr copies; flagged and held | not phase 11; nothing wanted |
+| vendored third-party software under `hsethi/` | `nvshmem_0.3.0`, an MPL-2.0 package (`mfd/mamec`) and two ODEPACK files, named and left alone | none |
+
+What ADR 0070 calls "`hsethi/`, 162 files" is 162 deletions of
+generated data; no source of that directory changed between the
+pins. The audit's section has the counts for every directory.
+
+**Does item 4 need a specification.** Read as the 3-D forms of
+items 1 and 3, built from the literature as they were, no: the scan
+shows nothing that asks for one. `e3dtopo/` is the one family a
+specification would be written of, and only if the maintainer wants
+the 3-D or the topography engine to follow the group's. The audit's
+last section has it under what waits on him.
+
+**The maintainer's word of 2026-12-20 (added 2026-12-20 11:22 MST): item 4 can go
+forward.** No specification of `e3dtopo/` was asked for. For item 5
+it is not yet said.
+
+Also new at `b355e42` and not phase 11: seven dispersion and gather
+programs in `yidan/`, and a licence and a notice in `m8r_specfem2d/`.
 
 Two directories the audit has already closed and phase 11 does not
 want: `jihyun/` (flagged and held, nothing wanted) and `tugrul/`

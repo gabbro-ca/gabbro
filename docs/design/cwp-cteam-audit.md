@@ -8,12 +8,16 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-12-03 14:26 MST.**
+**Updated 2026-12-20 11:31 MST.**
 
 **The tree this audit describes is pinned at commit
-`681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
-2026-09-21.** Every path, line count and header quotation below is
-as of that commit. The pin exists because the maintainer is
+`b355e4251475cbd7b4e3c1da8ce10082e70059f1`, branch `main`, dated
+2026-12-03.** The pin moved there on 2026-12-20 in two steps (step 0
+of phase 11, ADR 0070). A row written before that date was read at
+the pin of its day and is as of that pin; the two sections at the end
+of this document, "The re-pin at `3678185`" and "The re-pin at
+`b355e42`", name every path of an earlier row that moved, and what
+moved in it. The pin exists because the maintainer is
 considering a cleanup pass over the tree, and a cleanup would
 otherwise silently invalidate the rows. With the SHA pinned the
 cleanup can happen whenever he likes and the audit stays
@@ -34,6 +38,25 @@ and, left alone, would have caused: the phase 12 modelling
 question was asked on 2026-09-24 against an audit that could not
 see the answer sitting in the tree. **Re-pin whenever an upstream
 author lands work, not only when the maintainer cleans up.**
+
+The audit was pinned at
+`681115072a289b3cbff64eedd5e4ea1c96054786` (2026-09-21) from
+2026-09-24 until 2026-12-20. The move to `3678185` is not like the
+one before it: 46 commits and 244 paths lie between the two pins (31
+added, 29 changed, 183 deleted, one renamed), and some of them are
+files that earlier rows name. No verdict changes; the line counts of
+those rows do, and the section at the end lists them. The tree went
+from 1292 files to 1140, most of the difference being generated data
+that stopped being tracked. On the day of the move the checkout of
+`~/CWP_CTEAM` was already 13 commits past the new pin, at `b355e42`
+(2026-12-03); what those commits added is named at the end of that
+section.
+
+The pin moved again the same day, to
+`b355e4251475cbd7b4e3c1da8ce10082e70059f1`, on the maintainer's word:
+13 commits and 41 paths (23 added, 18 changed), among them a whole
+new directory, `e3dtopo/`. The last section of this document has its
+rows. `b355e42` was the head of `main` at the remote on 2026-12-20.
 
 Two rules govern the order of work, both from `passive-suite.md`
 sect. 1:
@@ -74,6 +97,11 @@ conversation. Last reconciled 2026-09-24; the BHP/Ocelot picking
 work on Wendian was audited 2026-09-16 and Ahmed Ahmed's
 `m8r_specfem2d/` bridge on 2026-09-24 (each its own section
 below).
+
+**Added 2026-12-20 10:36 MST, changed 2026-12-20 11:07 MST:** the re-pins at
+`3678185` and at `b355e42` have the last two sections of this
+document, with what they flag and what waits on the maintainer. They
+change none of the items below.
 
 **Every one of the seven work streams now has a route.** Settled:
 `cullenyoung/` (phase 11), `hvsr/`, the xcorr line, the QC and
@@ -2423,3 +2451,336 @@ SPECFEM3D's source at the commit its templates come from; facts are
 not expression, the port carries none of SPECFEM3D's text, and its
 statement covers the code. The package's own RSF reader stays
 unopened: gabbro has its own reader, and the port has no use for it.
+
+## The re-pin at `3678185`, scanned 2026-12-20
+
+Added 2026-12-20 10:36 MST. Step 0 of phase 11 (ADR 0070), by a reader
+session under ADR 0069, which writes no code. Headers and filenames
+only: no file body was read, and no specification is written here.
+
+**How.** The checkout of `~/CWP_CTEAM` was at `b355e42`, not at the
+pin, so nothing was checked out. The list is
+`git diff --name-status 6811150 3678185`. Each header was read with
+`git show 3678185:<path>`: the leading comment block, and the
+licence, author, derivation and RSF-include lines of the first 150
+lines. `PROVENANCE.md` has the files and the lines the grep printed
+from past a header.
+
+### What ADR 0070 names, against what the tree shows
+
+| ADR 0070 names | between the pins |
+|---|---|
+| `hsethi/`, 162 files | 162 **deletions** and no source touched: 141 `.rsf`, 6 `.rsf@`, 5 `.DS_Store`, 5 `.bin`, 3 `.vpl`, 2 `.mod`, generated data under `mfd/C` (159), `mfd/mamec` (2) and `mfd/python` (1). 259 files remain |
+| `yikang/` | 7 deletions, the compiled `.mod` files of `fastRSF/`. 100 files remain |
+| `yidan/` | 2 deletions (an editor swap file, `c/libyidan_deburst.a`) and a changed `SConstruct`. 32 files remain |
+| the `jshragge/` modesep and vsgstack additions | nothing under `jshragge/` moved (130 files at both pins). They are jshragge's commits to `ifdgfield/`: modesep is three symbolic links to a path outside the repository, vsgstack is a change to two files that already have rows |
+| the restored `cwp_gpu/kernelwfld3dgpu.cu` | added, 175 lines, no header of any kind |
+
+None of `hsethi/`, `yikang/` and `yidan/` had rows (`yidan/` only its
+two xcorr copies), so each was scanned whole at the new pin. Every
+other path that moved was scanned too, since some belong to earlier
+rows.
+
+By directory, added / changed / deleted: `hsethi` 0/0/162;
+`ifdgfield` 10/7/1 and one rename; `agirard` 5/5/2; `yikang` 0/0/7;
+`utils` 2/4/0; `deploy` 5/1/0; `claude` 2/3/0; `cwp_gpu` 1/1/3;
+`cullenyoung` 0/0/4; `docs` 2/2/0; the root 1/3/1; `coren` 1/2/0;
+`yidan` 0/1/2; `.github` 2/0/0; `adesh` 0/0/1.
+
+### `hsethi/`, 259 files
+
+Two-dimensional mimetic finite differences on a Cartesian grid, by
+the file and example names: acoustic (`awe`) and elastic (`ewe`)
+programs, TTI variants, a coupled acoustic and elastic domain
+(`cpld`), two generations of a perfectly matched layer, one program
+named for a fully staggered grid, and a GPU twin of the acoustic
+program. **No 3-D program and, by its names, no topography.**
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `hsethi/mfd/C/src/M*.c`, 15 programs (`Mawe_mfd2d_cart*` 4, `Mewe_mfd2d_cart*` 11), and `hsethi/mfd/C/Fig/Mcpld_a_e_mfd2d_fsg_cart.c` | 8314 and 313 | none: no copyright, licence or author line; each begins `#include <rsf.h>` | none declared | none; Harpreet Sethi's by the directory name alone | **flagged and held** (rule 2), bodies unread | none until a route is ruled | none on record; Sethi is not on the offer list |
+| `hsethi/mfd/C/src/mfd2d_utils.c`, `pml.c`, `pml_new.c` and their `.h` | 5802 | none; `pml.c` names Komatitsch and Martin (2007) as its reference | none declared | none | **flagged and held** with the programs they serve | as above | as above |
+| `hsethi/mfd/C/src/fdutil.c`, `omputil.c` and their `.h` | 1649 | none; the `.h` are marked generated | none declared; files of the same names stand headerless in `adesh/ETRI`, `claude`, `coren`, `cwp_gpu`, `jshragge` and `kalmuteri`, beside the declared derivatives | none | **flagged and held** on the filename family, as `cameron/` was | n/a | n/a |
+| `hsethi/mfd/CUDA/src/Mawe_mfd2d_cart_gpu.cu`, `mfd2d_kernels.cu`, `error_check.cu` | 2555 | the program: "Authors: Harpreet Sethi", CSM 2020, GPL block; the other two none | none declared | the header names Harpreet Sethi; unattested | **flagged and held** with the C family whose twin it is; neither rule flags it on its own header | as above | as above |
+| the 15 `SConstruct` files of `mfd/C/examples/` and `mfd/CUDA/examples/` | n/a | m8r build files | n/a | n/a | do not cross | n/a | n/a |
+| `hsethi/mfd/mamec/`, 39 files | 7763 | its own `LICENSE`, the Mozilla Public License 2.0; its README is titled "Symmetry-preserving finite-difference discretizations of arbitrary order on structured curvilinear staggered grids" | a third-party package | not Sethi's | **vendored third party, named and left alone**; MPL-2.0 is not among the licences of `CLEANROOM.md` sect. 2 | n/a | n/a |
+| `hsethi/mfd/lsode/opkda1.f`, `opkda2.f` | 11576 | ODEPACK's auxiliary routines by their names and prologue markers; no licence text | a third-party library | n/a | **vendored third party, named and left alone** | n/a | n/a |
+| `hsethi/nvshmem_0.3.0/`, 174 files | n/a | NVIDIA Corporation, 2016 to 2019, under its own licence agreement | third party | n/a | **vendored third party, named and left alone**, as before | n/a | n/a |
+
+### `yikang/`, 100 files
+
+Not wave modelling. By its headers it is Colin A. Zelt's First
+Arrival Seismic Tomography programs (3-D first-arrival traveltime
+modelling, ray tracing and inversion), with a rewrite of three of
+them onto the RSF library.
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `yikang/fastRSF/Mfdmodel.f90`, `Mray.f90`, `Minverse.f90` | 1888 | "Rewrite by Yikang Zheng, iggcas, at UWA 2016/02/15 using Madagascar, source code from Colin A. Zelt" (the first two); the third calls itself a rewrite of Zelt's programs and carries a GPL block with no copyright line | **declared**: a rewrite of a third-party package onto the RSF library | the headers name Yikang Zheng and Colin A. Zelt; unattested | **flagged and held**: the parent's licence is stated in no header | n/a | none on record; neither is on the offer list |
+| the nine modules of `yikang/fastRSF/` (`fdmodelutils`, `fdutils`, `fdpar`, `inverseutils`, `invutils`, `invpara`, `raypar`, `rayutils`, `stenanddiff`, all `.f90`) | 7906 | the same rewrite line in two; none in the rest | as above | as above | **flagged and held** | n/a | as above |
+| `yikang/fastRSF/*.f` (22) and `yikang/misc/*.f` (56) | 2401 and 8323 | "Written by Colin A. Zelt" in 60 of the 78, with version stamps of 1993 to 1998; no licence text in any | the third-party package itself | Colin A. Zelt, by the headers | **third party, named and left alone** | n/a | n/a |
+| three readme files, four `SConstruct` files, `compile.sh`, `misc/README`, `misc/ray.par` | n/a | none | n/a | n/a | do not cross | n/a | n/a |
+
+**Nothing here is wanted by phase 11.** Traveltime tomography is
+ledger item 12, which stopped being an audit item on 2026-09-14.
+
+### `yidan/`, 32 files
+
+Not wave modelling: a deburst family and two xcorr copies.
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `yidan/deburst.c`, `icai1.c`, `Mdeburst_test.c`, and the generated `deburst.h`, `icai1.h` | 209 | "Copyright (C) 2004 University of Texas at Austin", GPL block | Madagascar's own files by their notice; byte for byte the files of the same names in `agirard/` | n/a | ~~treated as Madagascar source: unread by every role~~ **RULED 2026-12-20: the notice is a leftover; based on the maintainer's own files, may be brought in** | n/a | n/a |
+| `yidan/Mdeburstnew.c` (byte for byte `deburstnew.c`), `Mdeburstnew1.c`, `Mdeburstnew2.c`, `Mdeburstnew4.c`, `deburstnew.h` | 1480 | no licence text in the first four; `Mdeburstnew4.c` has CSM 2025 and a GPL block under a one-line description of another program | **declared**: "original split files from ahay.org / Madagascar"; "kept as in original Madagascar deburst" | none named | **flagged and held** (rule 1) | n/a | n/a |
+| `yidan/c/` (eight files) and the top-level `cgstep_new.c` (the same file), `cgstep_new.h`, `deburst_new.c`, `deburst_new.h` | 1067 | no licence text; "Thread-safe (OpenMP) variant of Claerbout CG step"; "Replaces RSF's icai1.c" | **declared**: rewrites of RSF library files | none named | **flagged and held** (rule 1) | n/a | n/a |
+| `yidan/Mdeburstnew3.c`, `Mtdeb.c`, `Mfdeb.c`, `Mtfdeb.c` | 1125 | none | none declared in a header | none named | **flagged and held** (rule 2) | n/a | n/a |
+| `yidan/MrotateXYZ2NEV.c` | 185 | CSM 2023, GPL block, under a one-line description of another program | none declared | none named | neither rule flags it; no verdict sought, nothing of it is wanted | n/a | n/a |
+| `yidan/Mxcorr2_gpu.cu`, `kernelxcorr2.cu` | 850 | CSM 2020 and 2019, GPL block; Shragge and Girard | none declared | as the xcorr line's rows | the row of the xcorr line stands: byte for byte `cwp_gpu`'s, ignore | n/a | n/a |
+| `yidan/SConstruct`, `yidan/c/SConstruct` | n/a | m8r build files | n/a | n/a | do not cross | n/a | n/a |
+
+**Nothing here is wanted by phase 11.** The deburst capability was
+closed on 2026-09-14 by the thesis route (ledger item 9).
+
+### The additions to `ifdgfield/`
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `ifdgfield/Mmodesep3d.c`, `modesep_core.c`, `modesep_proc.c` | 0 | none: each is a symbolic link to `/u/eu/ar/jshragge/research/modesep3d/src/`, outside the repository | n/a | committed by jshragge, 2026-10-12 | **nothing to scan: the code is not in the tree** | n/a | n/a |
+| `ifdgfield/Mswdisp.c` | 0 | a symbolic link to itself | n/a | committed by jshragge, 2026-10-03 | **nothing to scan** | n/a | n/a |
+| `ifdgfield/Mfjdisp.cu`, `fjdisp_core.c` | 2060 | CSM 2026; a GPL block on the core, the copyright line alone on the program | none declared; the commit messages give `jshragge/fjdisp`, a repository of its own, as where it comes from | none named; committed by jshragge and by the maintainer | no verdict sought here: a dispersion program (ledger item 10), not phase 11 | n/a | n/a |
+| `ifdgfield/lapcorr.c` | 290 | CSM 2026, GPL block | none declared | none named | reimplement, with the directory (I-FDG, deferred) | as the directory's rows | as the directory's |
+| `ifdgfield/ridges_to_modes.py`, `tests/polydip_modes_gate.py` | 461 | none | none declared | none named; committed by Jeffrey Shragge | with the polydip rows (Pels and others 2027, issue #104) | as those rows | as those rows |
+| `ifdgfield/SConstruct.py`; `SConstruct`, renamed `SConstruct_OLD2` | n/a | m8r build files | n/a | n/a | do not cross | n/a | n/a |
+
+### `cwp_gpu/`, `coren/`, `claude/`
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `cwp_gpu/kernelwfld3dgpu.cu` | 175 | none: no comment block, no copyright, licence or author line, no RSF include | none declared | none; restored by the maintainer's commit `3df631d` of 2026-10-20 | **flagged and held**: a kernel of the directory that holds 30 of the declared derivatives, and no header is no clean bill | n/a | n/a |
+| `coren/Mefdtrips3dgpu_fixed.cu` | 1638 | "Authors: Can Oren, Robin M. Weiss, and Jeffrey Shragge", CSM 2019, GPL block | **declared**: "a GPU-enabled version of the efdtri3d module from the Madagascar software package" | the header's three; added by the maintainer's commit `157fa7f` | **C**, flagged and held: one more declared derivative, ETRI | n/a | n/a |
+| `claude/xcorr_frame.h`, `test_xcorr_frame.c` | 183 | none; the receiver-coordinate frames of the multi-component xcorr drivers, "no RSF, no CUDA" | none declared | none named; committed by Jeffrey Shragge (`0c860f8`) | no verdict sought here: the xcorr line, not phase 11 | n/a | n/a |
+
+### `utils/` and `agirard/`
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `utils/Mattr_omp.c` | 332 | "Copyright (C) 2004 University of Texas at Austin", "Copyright (C) 2009 Colorado School of Mines", GPL block | by its notice and its own description, a changed copy of a Madagascar program | added by the maintainer's commit `cc069a1` | ~~flagged; treated as Madagascar source, unread by every role~~ **RULED 2026-12-20: the notice is a leftover; needs Jeffrey Shragge's consent** | n/a | n/a |
+| `utils/Mtransp_tiled.c` (changed; it had no row) | 408 | "Based on sftransp, Copyright (C) 2004 University of Texas at Austin", GPL block | **declared** | none named | ~~flagged and held (rule 1), unread by every role~~ **RULED 2026-12-20: the notice is a leftover; needs Jeffrey Shragge's consent** | n/a | n/a |
+| `utils/Mfkfftw.c` | 409 | "Copyright (C) 2025", no holder, GPL v2 or later | none declared; it calls itself a one-process replacement for a two-program pipeline, which states a function | added by the maintainer's commit `f4c275c` | neither rule flags it; nothing of it is wanted | n/a | n/a |
+| `utils/Mfkpolydipfilter.c` (changed; it had no row) | 1178 | "Copyright (C) 2025", no holder, GPL v2 or later; "Variant of Mfkdipfilter.c" | a variant of another program of the tree | none named | with the polydip rows (issue #104) | as those rows | as those rows |
+| `agirard/Msegysplitcomp.c` | 285 | CSM 2026, GPL block | none declared | the maintainer's, by directory and commit (`4506ed0`); rule 4 applies on his word | header only; no verdict sought | n/a | n/a |
+| `agirard/Msraytomofd_freg_topo.c` and its `_DEM_HOWTO.md` | 1509 | a long description; no copyright or licence line in the first 150 lines | none declared in the header | the maintainer's, by directory and commit (`c28b21a`) | header only; tomography is not an audit item (ledger item 12) | n/a | n/a |
+| `agirard/sraytomofd_multicomp_PLAN.md`, `xcorr_multigpu_notes.md` | 338 | notes | n/a | the maintainer's | reference only | n/a | n/a |
+
+Infrastructure, none of which crosses: `.github/CODEOWNERS` and the
+pull request template, `CONTRIBUTING.md`, `README.md`, `.gitignore`,
+`install_into_m8r.sh`, six files of `deploy/`, four of `docs/`, and
+the `SConstruct` of `agirard`, `coren`, `cwp_gpu`, `utils` and
+`yidan`.
+
+### Earlier rows whose files moved
+
+No header line that the scan keys on changed in any of them, and no
+verdict changes. Line counts, old to new:
+
+| file | lines | the row |
+|---|---|---|
+| `ifdgfield/Mifdg.c` | 485 to 729 | flagged, reimplement |
+| `ifdgfield/Mpolydipfilter3d_uniform.c` | 603 to 680 | reimplement (Pels and others 2027) |
+| `ifdgfield/Mpolydipfilter3d_nonuniform.c` | 807 to 968 | as above |
+| `ifdgfield/polydip_core.c`, `.h` | 720 to 1158 | as above |
+| `ifdgfield/Mvsgstack.c`, `vsgstack_core.c` | 911 to 1241 | reimplement (Davis and others 2026) |
+| `agirard/Mbessel_disp.c` | 975 to 1109 | the `CWP_CTEAM` copy, B, deferred |
+| `agirard/Mheatmap_dispersion.c` | 717 to 764 | named in the Kilauea section, whose copy is the one ported |
+| `agirard/Mxcorr_allcomp_rms_gpu.cu`, `kernelxcorr_allcomp_rms.cu` | 2454 to 2483 | the xcorr line |
+| `claude/Mxcorr_allcomp_gpu.cu`, `kernelxcorr_allcomp.cu` | 2116 to 2202 | the xcorr line |
+| `utils/Mxcorr_spatial_interp.c` | 956 to 980 | the xcorr line's post-processing |
+| `claude/Mefdtrips3dgpu.cu` | 1888 to 1908 | C, among the declared derivatives |
+| `coren/Mewefd2dgpu_strain.cu` | 898 to 958 | C, among the declared derivatives |
+
+Tracked artifacts that rows name and that are gone at the new pin:
+`cullenyoung/sf{S2P,R2P,S2P3D,R2P3D}`, `ifdgfield/liblapcot_core.a`.
+Also gone, and named by no row: `adesh/lib/libzlog.a`,
+`cwp_gpu/sfAWEOP2D`, `cwp_gpu/sfAWEOP3D`, two `.rsf` files of
+`agirard/`, and two editor swap files.
+
+### Findings
+
+1. **One file joins the declared derivatives**,
+   `coren/Mefdtrips3dgpu_fixed.cu`. A grep for the phrase "module
+   from the Madagascar" lists 44 files at the old pin and 45 at the
+   new one. The first-pass scan's 62 came from a wider pattern that
+   this scan did not have and did not rerun, so the 62 is not
+   restated.
+2. **Some files carry Madagascar's own notice.** Files with the
+   University of Texas at Austin notice at the new pin, names only:
+   `agirard` 9, `yidan` 3, `utils` 2, `cwp_gpu` 2, `jshragge` 2,
+   `kalmuteri` 1. A notice proves nothing by itself (the ruling of
+   2026-09-14), but ADR 0069 lets a reader open a declared
+   derivative and lets no one open Madagascar's source, so until
+   the maintainer says what each is, a reader leaves them shut
+   too. **RULED 2026-12-20: the notices are leftovers**; the last
+   section of this document has his word on each directory.
+3. **`hsethi/mfd` is the only modelling family the scan adds to the
+   inventory**, and it is 2-D. Its C programs carry no header at all,
+   which is the `cullenyoung/` shape, so rule 2 holds all sixteen.
+4. **The modesep code is not in the tree.** What was committed is
+   three links to its author's directory on the cluster.
+5. Nothing that moved is a 3-D modelling program with a header to
+   read: `kernelwfld3dgpu.cu` has none, and the one 3-D program
+   added is the ETRI derivative.
+
+### Waiting on the maintainer
+
+1. **`hsethi/mfd`.** Whether it is wanted for item 5 of ADR 0070, and
+   if so: Sethi's attestation for the headerless programs, his
+   consent or the reader route of ADR 0069, an offer under the rule
+   of 2026-09-14 (his unpublished code is in the tree we hold), and
+   the paper to cite. The headers name no paper of his.
+2. **`mamec/`**: the MPL-2.0 package inside `hsethi/mfd` stays
+   vendored and unread unless he says otherwise.
+3. ~~**modesep**: whether its source is to be committed, which would
+   give it rows at the next pin.~~ **ANSWERED 2026-12-20: no**; see
+   the next section.
+4. ~~**The next pin.** See below.~~ **DONE 2026-12-20**; see the next
+   section.
+
+### Past the pin, not scanned
+
+*Scanned later the same day (2026-12-20 11:07 MST): the next section has the
+rows. What follows is as it was written.*
+
+At `b355e42` (2026-12-03) the tree is 13 commits past `3678185`. By
+name alone: a new directory `e3dtopo/` of 14 files (Jeffrey Shragge,
+commit `46c48ff`), whose file names carry `tensor2d`, `tensor3d`,
+`sbp84`, `fsg` and `sbpsat`; seven files added to `yidan/`; nine
+paths of `m8r_specfem2d/` added or changed; and single changes in
+`claude`, `cwp_gpu`, `kalmuteri`, `utils`, `docs` and the root. The
+rule at the head of this document asks for a re-pin; ADR 0070 names
+`3678185`, so this one stops there.
+
+## The re-pin at `b355e42`, scanned 2026-12-20
+
+Added 2026-12-20 11:07 MST. The maintainer's word of 2026-12-20: re-pin again
+at the tree's head. `b355e42` (2026-12-03) was the head of `main` at
+the remote that day. Same reader session, same method as the section
+above: headers and filenames only, each read with
+`git show b355e42:<path>`; no file body was read.
+
+Between `3678185` and `b355e42`: 13 commits and 41 paths, 23 added,
+18 changed, none deleted. The tree goes from 1140 files to 1163. By
+directory, added / changed: `e3dtopo` 14/0; `m8r_specfem2d` 2/7;
+`yidan` 7/1; `docs` 0/3; the root 0/3; `claude`, `cwp_gpu`,
+`kalmuteri` and `utils` 0/1 each.
+
+### `e3dtopo/`, 14 files, new
+
+By its file names and the first lines of its headers: anisotropic
+elastic propagators in 2-D and 3-D on a fully staggered grid, with
+summation-by-parts operators, a free surface and optional topography,
+on the GPU, and a driver that runs a whole shot survey across the
+cards of a node. **The first 3-D modelling family the audit has
+rows for whose headers say what it is.** Those headers hold the
+method in detail. None of it is repeated here: it belongs in a
+specification, reviewed before a writer sees it (ADR 0069).
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `e3dtopo/Mtensor3d_sbp84_fsg_sbpsat.cu` | 621 | a long description; no copyright line and no licence text | none declared | none named in the file; committed by Jeffrey Shragge (`46c48ff`, 2026-12-03) | **flagged and held** (rule 2: a program over `rsf.h` with no licence text), body unread | none until a route is ruled | none on record for this directory |
+| `e3dtopo/Mtensor2d_sbp84_fsg_sbpsat_fast.cu`, `Mtensor2d_sbp84_survey_gpu.cu`, `Mtensor2d_sbp84_survey_gpu_fast.cu` | 1588 | as above | none declared | as above | **flagged and held** (rule 2), bodies unread | as above | as above |
+| `e3dtopo/tensor3d_sbp84_fsg_sbpsat_kernels.cu`, `tensor3d_sbp84_fsg_sbpsat.cuh`, `tensor2d_sbp84_fsg_sbpsat_fast_kernels.cu`, `tensor2d_sbp84_fsg_sbpsat_fast.cuh` | 8123 | no licence text; "Author: J. Shragge + Claude" in three of the four | none declared; the 2-D kernels call themselves a fork of another file of their home repository | the headers name J. Shragge; unattested | **flagged and held** with the programs | as above | as above |
+| `e3dtopo/material3d.h`, `sbp84_coeffs.h`, `sbp84_recgeom.h`, `e3d_build_sha.h` | 486 | no licence text; two are marked generated | none declared; the coefficient tables name a published operator pair (Mattsson and O'Reilly, 2018) as their source | none named | **flagged and held** with the programs | as above | as above |
+| `e3dtopo/README.md`, `e3dtopo/SConstruct` | n/a | the README: an exported release of a repository of its own, E3DTOPO, at its commit `0cd6188` (v3d-1.0); the build file is the tree's template | n/a | n/a | reference only; do not cross | n/a | n/a |
+
+### The additions to `yidan/`, 7 files
+
+Dispersion and gather programs for ocean-bottom-node and
+virtual-source data, 2393 lines, committed by yidanding28
+(`b355e42`). Not wave modelling. `yidan/` now holds 39 files.
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `yidan/Mdispersion_bp_azim.c`, `Mdispersion_bp_irr.c` | 750 | a GPL block with no copyright line | **declared**: "adapted from Matlab code" of a 2018 paper | none named | **flagged and held**: a third party's code is the parent, under a licence no header states | n/a | n/a |
+| `yidan/Mvsgdispcube.c`, `Mvsgdispselect.c`, `Mvsgrtheta.c` | 859 | none | the first names `Mdispersion_bp_irr.c` as where its kernel comes from | none named | **flagged and held** (rule 2) | n/a | n/a |
+| `yidan/Mvsgsubset.c` | 436 | a GPL block with no copyright line | none declared; it says it is matched to the programs it replaces, which states a behaviour | none named | neither rule flags it; held with the family it belongs to | n/a | n/a |
+| `yidan/Mobnfixmuten2.c` | 348 | "Copyright (c) Colorado School of Mines, 2026", no licence text | none declared | none named | neither rule flags it; no verdict sought | n/a | n/a |
+
+**Nothing here is wanted by phase 11.** Dispersion is ledger item 10.
+
+### `m8r_specfem2d/` and the rest
+
+- `m8r_specfem2d/LICENSE` (the Apache-2.0 text) and `NOTICE`
+  ("m8r_specfem2d, Copyright 2026 Ahmed Ahmed") are new. The rows of
+  the `m8r_specfem2d/` section read "none" in the header column; the
+  package now states its licence itself. Their verdicts stand.
+- Four of its files with rows changed, old lines to new:
+  `m8r/Mspecfem2d.py` 218 to 221, `m8r/rsf_model.py` 115 to 128,
+  `m8r/sem_deck.py` 645 to 783, `selftest.py` 703 to 891. Also
+  changed: its `README.md`, `MANIFEST.md5` and `SConstruct`.
+- None of the rest crosses: `.gitignore`, `CONTRIBUTING.md`,
+  `SConstruct.template`, three files of `docs/`,
+  `utils/Mfkpolydipfilter.md`, and the `SConstruct` of `claude`,
+  `cwp_gpu`, `kalmuteri` and `yidan`.
+
+### Findings
+
+1. **`e3dtopo/` is the group's 3-D engine and its topography line in
+   one family**, and it is new since the last pin. No file of it
+   declares a Madagascar derivation, and no file of it carries a
+   licence. Its home is a repository of its own; the tree holds an
+   exported release.
+2. The counts of the section above do not move: 45 files with the
+   phrase "module from the Madagascar", and the same 19 files with
+   the University of Texas at Austin notice.
+
+### The maintainer's word, 2026-12-20
+
+- **The modesep source is not to be committed**: "I think no", since
+  it is from the f-k polydip work that Madeleine Pels is writing.
+  The three links therefore get no rows of their own; what they
+  point at goes with the polydip rows (Pels and others 2027, issue
+  #104). Later the same day: "just wait a bit".
+- **The re-pin at the tree's head**: yes, and it is this section.
+
+Added 2026-12-20 11:22 MST, his answers to this section and the one above:
+
+- **Item 4 of ADR 0070 can go forward.** No specification of
+  `e3dtopo/` was asked for.
+- **RULED: the 19 files with the University of Texas at Austin
+  notice.** "All those headers are just leftovers", poor hygiene in
+  the group and not a sign of where a file comes from. Those under
+  `agirard/` (9) and `cwp_gpu/` (2) he wrote himself, at UWA and at
+  CSM, and they may be brought in. Those under `yidan/` (3) are
+  based on his and may be brought in too. Those under `jshragge/`
+  (2) and `utils/` (2) need Jeffrey Shragge's consent.
+  `kalmuteri/Mpadnp2.c` he did not name.
+  *Corrected 2026-12-20 11:31 MST: this entry first read that he had not decided what
+  the notice means. That was the reader's misreading of his answer,
+  which was the decision.*
+- **`yikang/`** needs Jeffrey Shragge's consent as well.
+- **`hsethi/mfd`**: he wrote to its author that day. No answer is
+  on record yet.
+- **`yidan/`**: already discussed with its author.
+
+What the ruling changes in the rows of the section above, each
+marked there: the three files of `yidan/` and the two of `utils/`
+are no longer treated as Madagascar source. The ruling covers the
+helper files `deburst.c` and `icai1.c` with the rest; the reader's
+note that first stood here, which set them apart, is withdrawn.
+
+### Waiting on the maintainer
+
+1. **`e3dtopo/`**: ~~whether the 3-D engine or the topography engine of
+   `gabbro-wave` is to behave as this family does.~~ **ANSWERED
+   2026-12-20 for item 4**, which goes forward without a
+   specification. For item 5, the topography line, it is not yet
+   said. If it is to follow this family, this is the family a
+   reader's specification is written of (ADR 0069): the papers its
+   headers cite give the operators, not the group's conventions. Its
+   author's consent is not on record.
+2. **`hsethi/mfd`**: its author's answer.
+3. ~~**The 19 files with the University of Texas at Austin notice**:
+   what the notice means for them.~~ **RULED 2026-12-20**, above.
+   Left: who answers for `kalmuteri/Mpadnp2.c`.
+4. **Jeffrey Shragge's consent**, for the four files of `jshragge/`
+   and `utils/` among the 19, and for `yikang/`.

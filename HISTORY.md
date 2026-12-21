@@ -131,6 +131,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eaeb2d0f` (2026-12-21) Merge main into step0-audit-repin: main at 9c62b57c (#584, #594, #586); HISTORY keeps both sides, the branch's entries first; wave-suite.md takes the later Updated line
+- `2a84e7cc` (2026-12-20) docs: the audit records the ruling on the University of Texas at Austin notices, and corrects the reader's misreading of it
+- `12dcbcce` (2026-12-20) docs: the audit records the maintainer's answers of 2026-12-20 on the re-pin
+- `7e888123` (2026-12-20) docs: the audit re-pinned again at b355e42, the tree's head, with the rows of e3dtopo/
+- `76cf7bd0` (2026-12-20) docs: the audit re-pinned at 3678185 with the rows of what moved, the third part of ADR 0070's step 0
 - `d376ad3f` (2026-12-21) Merge adr-0070-placements: ADR 0070: the ruling of 2026-12-20 places what phase 11's order did not name (#586)
 - `70232ca2` (2026-12-20) ADR 0070: the maintainer's ruling of 2026-12-20 places what the order of phase 11 did not name
 - `119dfe1d` (2026-12-20) Merge nmo-corner-offset: nmo: the folded-corner line names the offset x= gives (closes #587) (#594)
