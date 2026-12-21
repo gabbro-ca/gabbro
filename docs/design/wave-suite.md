@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-21 09:48 MST
+Updated 2026-12-21 10:52 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -160,7 +160,7 @@ reflection.
 
 | ADR 0070's order | state | gates |
 |---|---|---|
-| Post-stack time migration of a 2-D stack: phase shift, then Kirchhoff, then Stolt | phase shift is `phaseshift`, the sibling's first tool; Kirchhoff and Stolt not started | a point diffractor and a dipping plane against their closed forms, a diffractor below a velocity step against times traced by Snell's law, the dot-product test (the sibling's `docs/specs/time-migration-v1.md`) |
+| Post-stack time migration of a 2-D stack: phase shift, then Kirchhoff, then Stolt | built: `phaseshift`, `kirchhoff` (rms velocity that may vary along the line) and `stolt` (constant velocity), each with its adjoint, and the worked example `examples/poststack_migration` | a point diffractor and a dipping plane against their closed forms, a diffractor below a velocity step against times traced by Snell's law, two diffractors under different velocities along the line, Kirchhoff's and Stolt's images against phase shift's, the dot-product test (the sibling's `docs/specs/time-migration-v1.md`) |
 | RTM 2-D on the acoustic engine | not started; needs wavefield snapshots or checkpoints from `gabbro-wave` (sect. 4) | the dot-product test first, a point diffractor second; the Marmousi check run by hand once, the day it first produces an image (ADR 0015) |
 | RTM 3-D | not started; after item 4 | the criterion of `docs/design/overthrust-model-pin.md` |
 | The small Kirchhoff for QC | not started | ADR 0031 |
