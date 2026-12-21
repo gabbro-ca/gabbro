@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-20 09:27 MST
+Updated 2026-12-20 11:03 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -118,9 +118,14 @@ specification beside it; the state is as of the date above.
 | 4. 3-D acoustic and elastic; domain decomposition only where the Overthrust runs demand it | not named yet | not started; step 0's re-pin comes first | to be stated in its specification: an analytic solution in a homogeneous medium, a measured order, the layer, reciprocity, and the card against the cpu, as in 2-D. ADR 0039 settled the partition pattern |
 | 5. Topography through the mimetic fully-staggered-grid line | not named yet | not started; last, and the most dependent on the literature | to be stated in its specification |
 
-Not placed by ADR 0070, and the maintainer's to place: the
-viscoelastic line with the double absorbing boundary (Powell, 2017),
-which the audit calls "the phase 11 viscoelastic line".
+Placed by the maintainer's ruling of 2026-12-20 (ADR 0070, amended
+that day; noted here 2026-12-20 11:03 MST): the audit's "phase 11 viscoelastic
+line" (Powell, 2017) is two things. Attenuation comes after item 4
+and before item 5, written once for the 2-D and the 3-D tools, or
+sooner as an addition to `elastic2d` if the FWI work asks for it.
+The double absorbing boundary comes with item 5, on the fully
+staggered grid, gated against the present layer's measured
+reflection.
 
 ### `gabbro-image`: imaging
 
@@ -131,10 +136,10 @@ which the audit calls "the phase 11 viscoelastic line".
 | The small Kirchhoff for QC | not started | ADR 0031 |
 | ETRI | not started; after RTM, since it shares the elastic engine and the imaging condition | to be stated in its specification, from the literature of sect. 2.1 |
 
-Not placed by ADR 0070's order, and wanted by `PLAN.md` sect. 5.4:
-one-way migration; and from the audit, the plane-wave encode and
-inject tools and the extended imaging condition. Each is the
-maintainer's to place in that order.
+Placed by the same ruling: the plane-wave encode and inject tools
+(Young, 2022) after RTM 2-D and before RTM 3-D; the extended imaging
+condition as part of ETRI's specification; one-way migration, which
+`PLAN.md` sect. 5.4 names, last, after ETRI.
 
 ### `gabbro-inversion`: inversion
 
@@ -208,8 +213,9 @@ example.
 
 **The maintainer:**
 
-1. Where the viscoelastic line, one-way migration, the plane-wave
-   tools and the extended imaging condition go in ADR 0070's order.
+1. ~~Where the viscoelastic line, one-way migration, the plane-wave
+   tools and the extended imaging condition go in ADR 0070's order.~~
+   Ruled 2026-12-20: sect. 3.
 2. The journal DOI of Pels, Shragge and Girard (2026) when it
    appears, which the audit asks for.
 3. The reviews of the `gabbro-wave` branches of sect. 3.

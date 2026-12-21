@@ -9,7 +9,7 @@ ADR 0069 (the two-team protocol, accepted 2026-12-03), `PLAN.md` sect. 5.4 and
 sect. 8, `docs/design/overthrust-model-pin.md`,
 `docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
 
-Updated 2026-12-03 14:56 MST
+Updated 2026-12-20 11:03 MST
 
 ## Context
 
@@ -61,6 +61,26 @@ the small Kirchhoff for QC contemplated in ADR 0031; ETRI after RTM,
 since it shares the elastic engine and the imaging condition.
 Inversion, in `gabbro-inversion`: LSRTM and the FWI gradient once
 the adjoints exist, beside the TDBayes track already recorded there.
+
+*Amended 2026-12-20 11:03 MST, the maintainer's ruling of 2026-12-20, which places
+what the order above did not name
+(`docs/design/wave-suite.md` sect. 2 says where the record holds
+each):*
+
+- *Attenuation, the viscoelastic line of Powell (2017): after item 4
+  and before item 5, so that it is written once for the 2-D and the
+  3-D tools; sooner, as an addition to the 2-D elastic tool, only
+  if the FWI work of ADR 0079 asks for it.*
+- *The double absorbing boundary of the same thesis: with item 5, on
+  the fully staggered grid, gated against the measured reflection of
+  the layer the tools have.*
+- *The plane-wave encode and inject tools (Young, 2022, CWP-990):
+  after RTM 2-D and before RTM 3-D, since encoding is what makes
+  the 3-D runs affordable in shots.*
+- *The extended imaging condition: part of ETRI's specification.*
+- *One-way migration: last in `gabbro-image`, after ETRI. It shares
+  nothing with the finite-difference engines and no part of the
+  exit needs it.*
 
 **Method.** The literature first, as `PLAN.md` sect. 8 says; the
 reader-team specifications of ADR 0069 once it is accepted, for what

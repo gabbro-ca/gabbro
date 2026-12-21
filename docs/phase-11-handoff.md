@@ -1,6 +1,6 @@
 # Phase 11 handoff: wave modelling and imaging
 
-Updated 2026-12-20 09:27 MST
+Updated 2026-12-20 11:03 MST
 
 The prompt for whoever runs the next piece of phase 11, human or
 agent: read this first. Written 2026-12-20 09:27 MST, with items 1 to 3 of ADR 0070
@@ -148,10 +148,13 @@ the engines give and do not give.
 
 For the maintainer, each also in `wave-suite.md` sect. 6:
 
-1. Where the viscoelastic line with the double absorbing boundary
+1. ~~Where the viscoelastic line with the double absorbing boundary
    (Powell, 2017), one-way migration, the plane-wave encode and
    inject tools (Young, 2022) and the extended imaging condition go
-   in the order above.
+   in the order above.~~ Ruled 2026-12-20 and recorded in ADR 0070:
+   attenuation after item 4, the double absorbing boundary with item
+   5, the plane-wave tools between RTM 2-D and RTM 3-D, the extended
+   imaging condition with ETRI, one-way migration last.
 2. Whether `flush=y` stays the default of both tools: it was his
    choice on 2026-12-20 that it does, and a 3-D tool should ask
    again, since the factor it buys on the cpu differs by scheme (1.3
