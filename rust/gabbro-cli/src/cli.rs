@@ -375,8 +375,8 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
         .filter_map(|id| {
             let id = id.as_str();
             let at = m.index_of(id)?;
-            let val = if let Ok(Some(v)) = m.try_get_one::<f64>(id) {
-                v.to_string()
+            let val = if let Ok(Some(vs)) = m.try_get_many::<f64>(id) {
+                vs.map(f64::to_string).collect::<Vec<_>>().join(",")
             } else if let Ok(Some(v)) = m.try_get_one::<bool>(id) {
                 (if *v { "y" } else { "n" }).to_string()
             } else {
@@ -450,6 +450,22 @@ mod axis_tests {
         assert_eq!(axis_value::<String>("64=x").unwrap().0, 64);
         let e = axis_value::<String>("99999999999=x").unwrap_err();
         assert!(e.contains("past the 64 axes"), "{e}");
+    }
+}
+
+#[cfg(test)]
+mod stamp_tests {
+    use super::*;
+    use clap::FromArgMatches;
+
+    #[test]
+    fn a_list_of_numbers_is_stamped_whole_and_given_once() {
+        let cmd = <crate::tools::filter::Args as clap::CommandFactory>::command();
+        let m = cmd.clone().try_get_matches_from(["filter", "--f=0,0.25", "--a=1,0", "--pad"]).unwrap();
+        crate::tools::filter::Args::from_arg_matches(&m).unwrap();
+        assert_eq!(stamp("filter", &m, &[None]), format!("# filter {VERSION} f:0,0.25 a:1,0 pad:y < -"));
+        let e = cmd.try_get_matches_from(["filter", "--f=0", "--f=0.5", "--a=1,0"]).unwrap_err();
+        assert_eq!(e.kind(), clap::error::ErrorKind::ArgumentConflict, "{e}");
     }
 }
 

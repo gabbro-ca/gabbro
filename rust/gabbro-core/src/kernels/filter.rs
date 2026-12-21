@@ -15,9 +15,11 @@
 //!
 //! The arithmetic is the C tool's, in f64 whatever the samples: the
 //! response on the bins, the 1/nfft scale after the inverse transform,
-//! then the rounding back to the sample type. Only the transform and the
-//! padded length differ (realfft's fast even lengths for pocketfft's), so
-//! results agree with the C tool to rounding, not bit for bit.
+//! then the rounding back to the sample type. Only the transform differs,
+//! so without `pad` results agree with the C tool to rounding, not bit for
+//! bit. With `pad` the padded length differs too (realfft's fast even
+//! lengths for pocketfft's), which samples the response on another grid:
+//! the two agree only to the padding's residue (about 1e-3 of the peak).
 
 use rayon::prelude::*;
 

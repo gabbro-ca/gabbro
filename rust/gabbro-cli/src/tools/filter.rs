@@ -30,10 +30,10 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// breakpoint frequencies, comma-separated, strictly ascending, in cycles per axis-1 unit
-    #[arg(long, value_name = "F,F,..", value_delimiter = ',')]
+    #[arg(long, value_name = "F,F,..", value_delimiter = ',', action = clap::ArgAction::Set)]
     pub f: Vec<f64>,
     /// the amplitude at each breakpoint, comma-separated
-    #[arg(long, value_name = "A,A,..", value_delimiter = ',')]
+    #[arg(long, value_name = "A,A,..", value_delimiter = ',', action = clap::ArgAction::Set)]
     pub a: Vec<f64>,
     /// zero-pad each trace past the filter's effective length and trim back: the linear convolution
     #[arg(long)]
