@@ -23,6 +23,7 @@ pub mod disfil;
 pub mod dix;
 pub mod envelope;
 pub mod fft1;
+pub mod firstmotion;
 pub mod gain;
 pub mod histogram;
 pub mod inmo;
@@ -132,6 +133,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<dix::Args>(),
     tool::<envelope::Args>(),
     tool::<fft1::Args>(),
+    tool::<firstmotion::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),
     tool::<inmo::Args>(),

@@ -61,6 +61,7 @@ use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::spike;
 use crate::kernels::winselect::Select;
+use crate::kernels::firstmotion;
 
 // ---- envelope -----------------------------------------------------------------
 
@@ -2648,6 +2649,179 @@ impl StepSpec for WinselectSpec {
     }
 }
 
+// ---- firstmotion --------------------------------------------------------------
+
+/// What `gb firstmotion` is asked: its parameters, and the files of
+/// `--picks` (pickphase's picks) and `--events` (its `--eventsout`).
+#[derive(Debug, Clone)]
+pub struct FirstmotionArgs {
+    pub params: firstmotion::Params,
+    pub picks: PathBuf,
+    pub events: PathBuf,
+}
+
+/// `gb firstmotion` fitted to its record: the P picks by station, the
+/// samples of a trace, and the headers of the labels and of `--polout`.
+pub struct FirstmotionPlan {
+    pub picks: firstmotion::Picks,
+    /// samples in a trace
+    pub n1: usize,
+    /// the labels' header: n1 = 6, n2 = events, double
+    pub meta: Meta,
+    /// `--polout`'s header: n1 = 4, n2 = P picks, double
+    pub pol_meta: Meta,
+    nmin: i32,
+    frac: f64,
+}
+
+impl FirstmotionPlan {
+    /// The labels and first motions of the picks whose motions `m` holds.
+    pub fn labels(&self, m: &firstmotion::Motions) -> firstmotion::Labels {
+        self.picks.labels(m, self.nmin, self.frac)
+    }
+}
+
+/// A table of `n` columns of pickphase's, `--key` names its file: read
+/// whole, float or double, and refused unless it is n1 = `n` with a row
+/// or more, its columns not those another table of pickphase's or
+/// stalta's names.
+fn fm_table(key: &str, path: &Path, n: usize, cols: &str, layout: &str) -> Result<side::Side> {
+    let t = side::read_real(key, path)?;
+    if t.meta.axes.first().map_or(1, |a| a.n) != n {
+        bail!("--{key} must be n1 = {n} ({layout}), as pickphase writes it");
+    }
+    if t.values.len() < n {
+        bail!(
+            "--{key} holds no rows, so there is no pick to label (pickphase --none=empty writes it so for a record \
+             with no event)"
+        );
+    }
+    let pc = firstmotion::text(&t.meta, "pickphase_columns");
+    let sc = firstmotion::text(&t.meta, "stalta_columns");
+    if pc.as_deref().is_some_and(|p| p != cols) || sc.is_some() {
+        let which = if pc.is_some() { "pickphase" } else { "stalta" };
+        let named = pc.or(sc).unwrap_or_default();
+        bail!("--{key} is a table of {which}_columns={named}, not the {key} pickphase writes, n1 = {n} ({layout})");
+    }
+    if t.values.len() / n > 2147483647 / n {
+        bail!("a table holds more rows than this tool counts");
+    }
+    Ok(t)
+}
+
+/// The checks `gb firstmotion` makes once its record is open, in C's
+/// order: real samples, time in seconds on axis 1, one trace per station
+/// on axis 2 and nothing beyond, a positive d1, and `--after` a sample or
+/// more; then `--events` and `--picks` read whole, each held to the
+/// record (where it is not checked, a line in `notes` says so) and its
+/// rows checked. The tables carry the record's epoch1 and mseed_ids into
+/// the headers, or else those of whichever table binds them.
+pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Notes) -> Result<FirstmotionPlan> {
+    real_only("firstmotion", dtype)?;
+    let epoch = firstmotion::text(m, "epoch1");
+    let ids = firstmotion::text(m, "mseed_ids");
+    let ax1 = m.axes.first().cloned().unwrap_or_default();
+    let n1 = ax1.n;
+    if let Some(u) = ax1.unit.as_deref().filter(|u| !u.is_empty() && *u != "s") {
+        bail!("axis 1 is in unit1=\"{u}\", not seconds; --before, --after and the picks need time in seconds, unit1=\"s\"");
+    }
+    if let Some((k, ax)) = m.axes.iter().enumerate().skip(2).find(|(_, ax)| ax.n > 1) {
+        bail!(
+            "axis {} has {} indices; the record is time on axis 1 and one trace per station on axis 2, nothing beyond",
+            k + 1,
+            ax.n
+        );
+    }
+    let ntr = m.axes.get(1).map_or(1, |ax| ax.n);
+    if ax1.d.is_nan() || ax1.d <= 0.0 {
+        bail!("d1={} must be positive, the sampling of the record", spike::num(ax1.d));
+    }
+    let p = &a.params;
+    let nb = firstmotion::span(p.before, ax1.d, n1 + 1);
+    let na = firstmotion::span(p.after, ax1.d, n1 + 1);
+    if na < 1 {
+        bail!(
+            "--after={} is shorter than one sample of {}; the first motion is searched for in the samples it spans \
+             from each pick",
+            spike::num(p.after),
+            spike::num(ax1.d)
+        );
+    }
+    if nb < firstmotion::NNOISE {
+        notes.say(format!(
+            "--before={} spans fewer than three samples of {}, so no pick has a noise window and every event is \
+             unknown",
+            spike::num(p.before),
+            spike::num(ax1.d)
+        ));
+    }
+    let ev = fm_table("events", &a.events, 3, "event,start,picks", "event, start, picks")?;
+    firstmotion::hold(&ev.meta, "events", epoch.as_deref(), ids.as_deref(), true, false, notes)?;
+    firstmotion::check_events(&ev.values, ax1.o, ax1.d, n1)?;
+    let pk = fm_table("picks", &a.picks, 5, "event,station,phase,time,unc", "event, station, phase, time, unc")?;
+    firstmotion::hold(&pk.meta, "picks", epoch.as_deref(), ids.as_deref(), false, true, notes)?;
+    let bound = |key: &str, own: Option<String>| {
+        own.or_else(|| firstmotion::text(&ev.meta, key)).or_else(|| firstmotion::text(&pk.meta, key))
+    };
+    let (oepoch, oids) = (bound("record_epoch1", epoch), bound("record_mseed_ids", ids));
+    let nev = ev.values.len() / 3;
+    let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, ax1.d, nb, na, p)?;
+    let table = |n1: usize, n2: usize, key: &str, cols: &str| {
+        firstmotion::table_meta(n1, n2, key, cols, oepoch.as_deref(), oids.as_deref())
+    };
+    let meta = table(6, nev, "firstmotion_columns", "event,start,label,up,down,frac")?;
+    let pol_meta = table(4, picks.np0, "firstmotion_polcolumns", "event,station,motion,ratio")?;
+    Ok(FirstmotionPlan { picks, n1, meta, pol_meta, nmin: p.nmin, frac: p.frac })
+}
+
+struct FirstmotionSpec {
+    args: FirstmotionArgs,
+    notes: Notes,
+}
+
+/// `gb firstmotion` as a step: the record whole, and the labels out, the
+/// line that ends the run said in `notes`. `--polout` is the command's
+/// alone.
+pub fn firstmotion(args: FirstmotionArgs, notes: Notes) -> Result<Step> {
+    args.params.check()?;
+    Ok(Box::new(FirstmotionSpec { args, notes }))
+}
+
+impl StepSpec for FirstmotionSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let plan = firstmotion_plan(&self.args, m, dtype, &self.notes)?;
+        let meta = plan.meta.clone();
+        let run = FirstmotionRun { plan, notes: self.notes.clone() };
+        Ok(Started { meta, dtype: Dtype::F64, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct FirstmotionRun {
+    plan: FirstmotionPlan,
+    notes: Notes,
+}
+
+impl WholeRun for FirstmotionRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let t0 = std::time::Instant::now();
+        let n1 = self.plan.n1;
+        let mut x = vec![0.0; n1];
+        let mut m = self.plan.picks.motions();
+        for tr in 0..self.plan.picks.ntr {
+            let at = tr * n1;
+            match &b {
+                Block::F32(v) => x.iter_mut().zip(&v[at..at + n1]).for_each(|(x, &s)| *x = f64::from(s)),
+                Block::F64(v) => x.copy_from_slice(&v[at..at + n1]),
+                _ => bail!("firstmotion was handed samples of the wrong type"),
+            }
+            self.plan.picks.trace(tr, &x, &mut m);
+        }
+        let lab = self.plan.labels(&m);
+        self.notes.say(lab.summary(t0.elapsed().as_secs_f64()));
+        Ok(Block::F64(lab.rows))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2689,5 +2863,82 @@ mod tests {
         let e = step.start(&Meta::of_shape(&[4, 2, 3]), Dtype::F32).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(e.starts_with("in a chain the windows kept are not known"), "{e}");
         assert!(winselect(Select { keep: 0.0, ..Select::default() }).is_err());
+    }
+
+    /// A table of `n1` columns written whole to `dir/name`, double, with
+    /// the keys `keys`.
+    fn fm_write(dir: &Path, name: &str, n1: usize, v: &[f64], keys: &[(&str, &str)]) -> PathBuf {
+        use crate::io::rsf::{Layout, RsfOut};
+        use crate::io::Sink;
+        let p = dir.join(name);
+        let mut m = Meta::of_shape(&[n1, v.len() / n1]);
+        for (k, x) in keys {
+            m.set(k, *x).unwrap();
+        }
+        let mut out = RsfOut::create(Some(&p), Layout::Packed).unwrap();
+        out.start(&m, Dtype::F64).unwrap();
+        out.write_block(Block::F64(v.to_vec())).unwrap();
+        out.finish().unwrap();
+        p
+    }
+
+    #[test]
+    fn firstmotion_labels_a_record_as_a_step_and_refuses_tables_not_pickphase_s() {
+        let dir = std::env::temp_dir().join(format!("gb-firstmotion-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cols = [("pickphase_columns", "event,start,picks")];
+        let ev = fm_write(&dir, "ev.rsf", 3, &[4.0, 1.0, 2.0], &cols);
+        let pcols = [("pickphase_columns", "event,station,phase,time,unc")];
+        let pk = fm_write(&dir, "pk.rsf", 5, &[0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 1.0, 0.0, 0.0, 0.05], &pcols);
+        let params = firstmotion::Params { up: -1, before: 0.1, after: 0.02, snr: 3.0, nmin: 2, frac: 0.78 };
+        let args = FirstmotionArgs { params, picks: pk.clone(), events: ev.clone() };
+
+        // two stations at 0.01 s, a downward onset at 1 s on each, read with up=-1
+        let mut m = Meta::of_shape(&[300, 2]);
+        m.axes[0].d = 0.01;
+        m.axes[0].unit = Some("s".into());
+        m.set("epoch1", "2013-03-01T06:00:00Z").unwrap();
+        let mut x: Vec<f32> = (0..600).map(|k| if k % 2 == 0 { -1.0 } else { 1.0 }).collect();
+        x[100] = -10.0;
+        x[400] = -10.0;
+        let notes = Notes::default();
+        let step = firstmotion(args.clone(), notes.clone()).unwrap();
+        let started = step.start(&m, Dtype::F32).unwrap();
+        assert_eq!((started.meta.counts(), started.dtype), (vec![6, 1], Dtype::F64));
+        assert_eq!(started.meta.get("record_epoch1").map(|v| v.to_string()).as_deref(), Some("2013-03-01T06:00:00Z"));
+        assert_eq!(notes.take(), ["the record has epoch1 and events= no record_epoch1, so whether events= was made on \
+                                   this record's times is not checked"]);
+        let Run::Whole(run) = started.run else { panic!("firstmotion is a whole step") };
+        let Block::F64(lab) = run.run(Block::F32(x.clone())).unwrap() else { panic!("the labels are double") };
+        assert_eq!(lab, [0.0, 1.0, 1.0, 2.0, 0.0, 1.0]);
+        assert!(notes.take()[0].starts_with("1 event labelled, 1 blast, 0 not blasts and 0 unknown; 2 of 2 P picks"));
+        // a double record gives the float record's labels
+        let xd: Vec<f64> = x.iter().map(|&v| f64::from(v)).collect();
+        let Run::Whole(run) = step.start(&m, Dtype::F64).unwrap().run else { panic!("firstmotion is a whole step") };
+        assert!(matches!(run.run(Block::F64(xd)).unwrap(), Block::F64(v) if v == lab));
+
+        // the record's checks, then the tables'
+        let err = |a: &FirstmotionArgs, m: &Meta| firstmotion_plan(a, m, Dtype::F32, &Notes::default()).err().map(|e| e.to_string()).unwrap_or_default();
+        let mut ms = m.clone();
+        ms.axes[0].unit = Some("ms".into());
+        assert!(err(&args, &ms).starts_with("axis 1 is in unit1=\"ms\", not seconds"));
+        let mut m3 = m.clone();
+        m3.axes.push(Axis::new(2, 1.0, 0.0));
+        assert!(err(&args, &m3).starts_with("axis 3 has 2 indices"));
+        let short = FirstmotionArgs { params: firstmotion::Params { after: 0.0099, ..params }, ..args.clone() };
+        assert!(err(&short, &m).starts_with("--after=0.0099 is shorter than one sample of 0.01"));
+        let swapped = FirstmotionArgs { picks: ev.clone(), events: pk.clone(), ..args.clone() };
+        assert_eq!(err(&swapped, &m), "--events must be n1 = 3 (event, start, picks), as pickphase writes it");
+        let none = fm_write(&dir, "none.rsf", 3, &[], &cols);
+        let empty = FirstmotionArgs { events: none, ..args.clone() };
+        assert!(err(&empty, &m).starts_with("--events holds no rows, so there is no pick to label"));
+        let sev = fm_write(&dir, "sev.rsf", 3, &[2.0, 2.5, 4.0], &[("stalta_columns", "start,end,stations")]);
+        let stalta = FirstmotionArgs { events: sev, ..args.clone() };
+        assert_eq!(
+            err(&stalta, &m),
+            "--events is a table of stalta_columns=start,end,stations, not the events pickphase writes, n1 = 3 (event, \
+             start, picks)"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
