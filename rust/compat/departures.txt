@@ -54,6 +54,11 @@ agc (float or double data only): a complex file is refused with the truth, never
 envelope (float or double data only): a native_int file still gets "run dd first"
 envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
 
+# the type refusal of a side file is pipeline::side's, which names the
+# option and the file's type where C's names the file's role
+pwd (the dip file must be float or double): a native_int file still gets "run dd first"
+pwd (the dip file must be float or double): a complex file is refused with the truth, never "run dd first"
+
 # a refusal names the option the way the rust command line spells it
 # (--count where C's says count=)
 stack refuses count=live with op=argmax, in one line
@@ -74,6 +79,22 @@ mutter refuses a nan in tmute=
 slant refuses an x= of 6 offsets for 7 traces
 slant inv=y refuses an x= whose count is not the traces it restores
 velan refuses an x= of 6 offsets for 7 traces
+pwd refuses a dip= with n3 and n4 swapped
+pwd refuses a dip= with o3=100 d3=5
+pwd refuses a dip= with [control] d2=2
+pwd refuses p=1e20, past the whole trace
+pwd refuses p=-19.5, past the whole trace
+pwd refuses p=-1e200, past the whole trace
+pwd refuses a dip= holding 10000000000
+pwd refuses a dip= holding nan
+pwsmooth refuses a dip= with n3 and n4 swapped
+pwsmooth refuses a dip= with o3=100 d3=5
+pwsmooth refuses a dip= with [control] d2=2
+pwsmooth refuses p=1e20, past the whole trace
+pwsmooth refuses p=-19.5, past the whole trace
+pwsmooth refuses p=-1e200, past the whole trace
+pwsmooth refuses a dip= holding 10000000000
+pwsmooth refuses a dip= holding nan
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
@@ -107,3 +128,5 @@ nmo vel=v in out=v --help prints the help
 [control] nmo vel=x out=x --help prints the help
 [control] inmo vel=x out=x --help prints the help
 [control] velan x=x out=x --help prints the help
+[control] pwd dip=x out=x --help prints the help
+[control] pwsmooth dip=x out=x --help prints the help

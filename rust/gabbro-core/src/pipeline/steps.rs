@@ -55,6 +55,9 @@ use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
+use crate::kernels::plane::Slope;
+use crate::kernels::pwd::Pwd;
+use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::spike;
 
@@ -2370,6 +2373,224 @@ impl WholeRun for VelanRun {
             Block::F32(v) => Block::F32(self.scan.panels(&v, Sums::Prefix)),
             Block::F64(v) => Block::F64(self.scan.panels(&v, Sums::Blocks)),
             _ => bail!("velan was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- the plane-wave tools -----------------------------------------------------
+
+/// The slope a plane-wave tool is given, in time samples per trace: one
+/// for every sample (`--p`), or a file of one a sample, of the input's
+/// exact shape and axes (`--dip`).
+#[derive(Debug, Clone, Default)]
+pub struct SlopeArgs {
+    pub p: Option<f64>,
+    pub dip: Option<PathBuf>,
+}
+
+impl SlopeArgs {
+    /// The checks before any input: one slope, and a finite one.
+    fn check(&self) -> Result<()> {
+        match (self.p, &self.dip) {
+            (Some(_), Some(_)) => bail!("--p and --dip say the slope twice; use one"),
+            (None, None) => bail!("no --p or --dip names the slope"),
+            _ => {}
+        }
+        if let Some(p) = self.p
+            && !p.is_finite()
+        {
+            bail!("--p={} is not finite", dix::num(p));
+        }
+        Ok(())
+    }
+
+    /// The panels of an input whose header is `m`, n1 by n2, and their
+    /// slope, checked in the C tools' order: the panel's axes, a --p that
+    /// steps past the whole trace, an empty input, then --dip read whole
+    /// and held to the input's every axis and, sample by sample, to the
+    /// trace. `words` end the refusals: what the tool does along axis 2,
+    /// between two traces, and to the input. The flag is whether --dip
+    /// was double, which makes the output double.
+    fn slope(&self, m: &Meta, words: [&str; 3]) -> Result<(usize, usize, Slope, bool)> {
+        let [along, between, does] = words;
+        if m.axes.len() < 2 {
+            bail!("the input has no axis 2 to {along}");
+        }
+        let (n1, n2) = (m.axes[0].n, m.axes[1].n);
+        if n1 < 3 {
+            bail!("axis 1 needs at least three samples for the three-point shift");
+        }
+        if n2 < 2 {
+            bail!("axis 2 needs at least two traces to {between} between");
+        }
+        // a slope past n1-1 samples per trace steps past the whole trace
+        // and reads nothing of it
+        let lim = (n1 - 1) as f64;
+        if let Some(p) = self.p
+            && p.abs() > lim
+        {
+            bail!(
+                "--p={} steps past the whole trace; |p| must be at most n1-1 = {} samples per trace",
+                dix::num(p),
+                n1 - 1
+            );
+        }
+        let total: usize = m.counts().iter().product();
+        if total == 0 {
+            bail!("the input holds nothing to {does}");
+        }
+        let Some(path) = &self.dip else {
+            return Ok((n1, n2, Slope::Const(self.p.unwrap_or(0.0)), false));
+        };
+        let s = side::read_real("dip", path)?;
+        if s.values.len() != total || !same_axes(m, &s.meta) {
+            bail!("--dip must have the input's exact shape and axes");
+        }
+        if let Some(k) = s.values.iter().position(|v| v.is_nan() || v.abs() > lim) {
+            let (v, i, j) = (s.values[k], k % n1, k / n1);
+            if v.is_finite() {
+                bail!(
+                    "--dip holds {} at sample {i} of trace {j}, past the whole trace; |p| must be at most n1-1 = \
+                     {} samples per trace",
+                    dix::num(v),
+                    n1 - 1
+                );
+            }
+            bail!("--dip holds {} at sample {i} of trace {j}; a slope must be finite", dix::num(v));
+        }
+        let dbl = s.is_double();
+        Ok((n1, n2, Slope::Field(s.values), dbl))
+    }
+}
+
+/// Whether two headers have the same axes, n, d and o alike on every one:
+/// an axis past a header's last is read as n=1 d=1 o=0, so a trailing
+/// axis of one sample written out matches its absence.
+fn same_axes(a: &Meta, b: &Meta) -> bool {
+    let one = Axis::new(1, 1.0, 0.0);
+    (0..a.axes.len().max(b.axes.len())).all(|i| {
+        let (x, y) = (a.axes.get(i).unwrap_or(&one), b.axes.get(i).unwrap_or(&one));
+        x.n == y.n && x.d == y.d && x.o == y.o
+    })
+}
+
+/// The output type of a plane-wave tool: double when the input or --dip
+/// is, and float when both are float.
+fn plane_out(dtype: Dtype, dbl: bool) -> Dtype {
+    if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 }
+}
+
+// ---- pwd ----------------------------------------------------------------------
+
+struct PwdSpec(SlopeArgs);
+
+/// `gb pwd`: each trace's residual against the one before it, shifted
+/// along the slope by the three-point all-pass destructor, the last trace
+/// of each panel zero. The whole input is held, as the C tool holds it.
+pub fn pwd(args: SlopeArgs) -> Result<Step> {
+    args.check()?;
+    Ok(Box::new(PwdSpec(args)))
+}
+
+impl StepSpec for PwdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("pwd", dtype)?;
+        let (n1, n2, slope, dbl) = self.0.slope(m, ["predict along", "predict", "destruct"])?;
+        let out = plane_out(dtype, dbl);
+        let run = PwdRun { kern: Pwd { n1, n2, slope }, out };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct PwdRun {
+    kern: Pwd,
+    out: Dtype,
+}
+
+impl WholeRun for PwdRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let n = b.len();
+        Ok(match (b, self.out) {
+            (Block::F32(v), Dtype::F32) => {
+                let mut o = vec![0.0f32; n];
+                self.kern.apply(&v, &mut o);
+                Block::F32(o)
+            }
+            (Block::F32(v), _) => {
+                let mut o = vec![0.0f64; n];
+                self.kern.apply(&v, &mut o);
+                Block::F64(o)
+            }
+            (Block::F64(v), _) => {
+                let mut o = vec![0.0f64; n];
+                self.kern.apply(&v, &mut o);
+                Block::F64(o)
+            }
+            _ => bail!("pwd was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- pwsmooth -----------------------------------------------------------------
+
+struct PwsmoothSpec {
+    args: SlopeArgs,
+    rect: usize,
+    notes: Notes,
+}
+
+/// `gb pwsmooth`: each sample the triangle-weighted average of its
+/// neighbours along the local plane, `rect` reaching rect-1 traces to
+/// each side, each neighbour moved to the output trace one trace a step
+/// by the explicit form of pwd's shift. Input samples that are not finite
+/// are said in `notes` once the input is read. The whole input is held,
+/// as the C tool holds it.
+pub fn pwsmooth(args: SlopeArgs, rect: i64, notes: Notes) -> Result<Step> {
+    args.check()?;
+    if rect < 2 {
+        bail!("--rect={rect} reaches no neighbour and changes nothing");
+    }
+    Ok(Box::new(PwsmoothSpec { args, rect: rect as usize, notes }))
+}
+
+impl StepSpec for PwsmoothSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("pwsmooth", dtype)?;
+        let (n1, n2, slope, dbl) = self.args.slope(m, ["smooth across", "smooth", "smooth"])?;
+        let out = plane_out(dtype, dbl);
+        let run = PwsmoothRun { kern: Pwsmooth { n1, n2, rect: self.rect, slope }, out, notes: self.notes.clone() };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct PwsmoothRun {
+    kern: Pwsmooth,
+    out: Dtype,
+    notes: Notes,
+}
+
+impl PwsmoothRun {
+    /// `x` smoothed into a new block of type `U`, its samples that are not
+    /// finite said first.
+    fn smooth<T: Real, U: Real>(&self, x: &[T]) -> Vec<U> {
+        let note = pwsmooth::nonfinite_note(x, self.kern.n1);
+        let bad = note.is_some();
+        if let Some(line) = note {
+            self.notes.say(line);
+        }
+        let mut o = vec![U::zero(); x.len()];
+        self.kern.apply(x, &mut o, bad);
+        o
+    }
+}
+
+impl WholeRun for PwsmoothRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match (b, self.out) {
+            (Block::F32(v), Dtype::F32) => Block::F32(self.smooth(&v)),
+            (Block::F32(v), _) => Block::F64(self.smooth(&v)),
+            (Block::F64(v), _) => Block::F64(self.smooth(&v)),
+            _ => bail!("pwsmooth was handed samples of the wrong type"),
         })
     }
 }
