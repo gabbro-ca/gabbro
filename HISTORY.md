@@ -135,6 +135,25 @@ Newest entries appear at the top of each section.
 - `12dcbcce` (2026-12-20) docs: the audit records the maintainer's answers of 2026-12-20 on the re-pin
 - `7e888123` (2026-12-20) docs: the audit re-pinned again at b355e42, the tree's head, with the rows of e3dtopo/
 - `76cf7bd0` (2026-12-20) docs: the audit re-pinned at 3678185 with the rows of what moved, the third part of ADR 0070's step 0
+- `d376ad3f` (2026-12-21) Merge adr-0070-placements: ADR 0070: the ruling of 2026-12-20 places what phase 11's order did not name (#586)
+- `70232ca2` (2026-12-20) ADR 0070: the maintainer's ruling of 2026-12-20 places what the order of phase 11 did not name
+- `119dfe1d` (2026-12-20) Merge nmo-corner-offset: nmo: the folded-corner line names the offset x= gives (closes #587) (#594)
+- `fb657c9a` (2026-12-20) nmo: the folded-corner line names the offset x= gives (closes #587)
+- `1212ba6d` (2026-12-20) Merge step0-wave-suite: docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0 (#584)
+- `8cf22d1f` (2026-12-20) Merge main into step0-wave-suite: main at fd01ca33 (#582); the branch adds two documents and changes no file of main
+- `2fc19986` (2026-12-20) docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0
+- `e351b845` (2026-12-20) Merge remove-delaytime: delaytime: moved to gabbro-active, with its tests and docs (part of #520) (#582)
+- `6fcd9c1c` (2026-12-20) tests: the seam check reads velbody's module, as delaytime has left the core
+- `9a9d00d1` (2026-12-20) Merge main into remove-delaytime: main at 6c155ce1 (#581); HISTORY keeps both sides, the branch's entries first
+- `bdaa871c` (2026-12-20) Merge main into remove-delaytime: main at ef6ffb50 (#546 to #578, #572, ADR 0079, 0080, 0081); HISTORY keeps both sides, the branch's entries first; the registry regenerated, and delaytime's function test and missing-files line, which main still carried, taken out again
+- `977b8fcf` (2026-12-19) tests: delaytime's line of the missing-files table goes with it
+- `96c424fc` (2026-12-19) delaytime: moved to gabbro-active, with its tests and docs (ADR 0080; part of #520)
+- `6ad2946a` (2026-12-20) Merge sibling-seam: seam: a sibling's python-backed tool runs its own package's module, and the engine starts and keys it (part of #520) (#581)
+- `4b1ddae7` (2026-12-20) seam: the comments name no project, as check_hardcoded_name holds
+- `42f53aad` (2026-12-20) remote: a sibling's python-backed tool gets its threads held as the core's do
+- `0e7babe9` (2026-12-20) Merge main into sibling-seam: main at ef6ffb50 (#546 to #578, #572, ADR 0079, 0080, 0081); HISTORY keeps both sides, the branch's entries first
+- `4cd503c4` (2026-12-19) seam: a sibling's launcher puts its own package first and GB_PYTHONPATH after it, which keeps naming the core's
+- `dcfa6844` (2026-12-19) seam: a sibling's python-backed tool runs its own package's module, names it in --describe, and the engine starts and keys it (part of #520; ADR 0080)
 - `718352cb` (2026-12-20) Merge d6-arraybeam-key: docs: surface-wave D6 says arraybeam writes its convention keys (#572)
 - `5221bb39` (2026-12-19) docs: surface-wave D6 says arraybeam writes its convention keys
 - `875bf8cf` (2026-12-20) Merge adr-active: adr: 0080, the family gains gabbro-active for active-source processing, and reserve_pypi_names lists it (#574)
