@@ -3,62 +3,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/dip/main.c and of the read it shares with
-// pwd, tools/pwd/plane.h (pw_coef, pw_tap, pw_norm, pw_resid,
-// pw_taps_on).
+// Provenance: port of tools/dip/main.c, and of pw_taps_on in
+// tools/pwd/plane.h; the rest of the read it shares with pwd
+// (pw_coef, pw_tap, pw_norm, pw_resid) is kernels::plane's.
 
 use rayon::prelude::*;
 
+use crate::kernels::plane::resid_d;
 use crate::Real;
-
-/// The three-point shift's weights at the fractional slope `f`, and
-/// their derivatives in f.
-fn coef(f: f64) -> ([f64; 3], [f64; 3]) {
-    let b = [(1.0 - f) * (2.0 - f) / 12.0, (2.0 - f) * (2.0 + f) / 6.0, (1.0 + f) * (2.0 + f) / 12.0];
-    let db = [(2.0 * f - 3.0) / 12.0, -f / 3.0, (2.0 * f + 3.0) / 12.0];
-    (b, db)
-}
-
-/// Sample `m` of the trace of `n1` at `at` in `x`, widened; off either
-/// end, the quadratic through the three samples nearest that end.
-fn tap<T: Real>(x: &[T], at: usize, n1: usize, m: i64) -> f64 {
-    let v = |k: usize| -> f64 { x[k].as_() };
-    if m >= 0 && m < n1 as i64 {
-        return v(at + m as usize);
-    }
-    let (u, a, b, c) = if m < 0 {
-        (m as f64, v(at), v(at + 1), v(at + 2))
-    } else {
-        let e = at + n1 - 1;
-        ((n1 as i64 - 1 - m) as f64, v(e), v(e - 1), v(e - 2))
-    };
-    0.5 * (u - 1.0) * (u - 2.0) * a - u * (u - 2.0) * b + 0.5 * u * (u - 1.0) * c
-}
-
-/// The destructor's norm at the fractional slope `f`, and its derivative.
-fn norm(f: f64) -> (f64, f64) {
-    let f2 = f * f;
-    let nn = (1.0 - f2 / 12.0 + f2 * f2 / 12.0).sqrt();
-    (nn, (f2 * f / 3.0 - f / 6.0) / (2.0 * nn))
-}
-
-/// The residual at sample `i` of predicting the trace at `right` from
-/// the one at `left` with slope `s` (split at the nearest whole sample),
-/// and its derivative in s.
-fn resid<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s: f64) -> (f64, f64) {
-    let fl = (s + 0.5).floor();
-    let f = s - fl;
-    let n = fl as i64;
-    let (b, db) = coef(f);
-    let mut d = [0.0; 3];
-    for (k, d) in (-1i64..=1).zip(d.iter_mut()) {
-        *d = tap(x, right, n1, i as i64 + k) - tap(x, left, n1, i as i64 - n - k);
-    }
-    let rho = b[0] * d[0] + b[1] * d[1] + b[2] * d[2];
-    let (nn, dn) = norm(f);
-    let dr = (db[0] * d[0] + db[1] * d[1] + db[2] * d[2] - rho * dn / nn) / nn;
-    (rho / nn, dr)
-}
 
 /// Whether every tap of the residual at sample `i` under slope `s` is
 /// on the trace.
@@ -232,7 +184,7 @@ impl Dip {
                 for i in 0..n1 {
                     let k = j * n1 + i;
                     let sv: f64 = s[k].as_();
-                    let (r, g) = resid(x, left, right, n1, i, sv);
+                    let (r, g) = resid_d(x, left, right, n1, i, sv);
                     let (nm, dn) = (-r * g, g * g);
                     let ok = nm.is_finite() && dn.is_finite();
                     let on = taps_on(n1, i, sv);

@@ -83,6 +83,27 @@ pub fn resid<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s
     rho / norm(f)
 }
 
+/// [`resid`] and its derivative in the slope `s`, for dip's Gauss-Newton
+/// step: the weights' derivatives in f, (2f - 3)/12, -f/3 and (2f + 3)/12,
+/// and N(f)'s, (f^3/3 - f/6)/(2 N(f)), as pw_coef and pw_norm give them.
+pub fn resid_d<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s: f64) -> (f64, f64) {
+    let fl = (s + 0.5).floor();
+    let f = s - fl;
+    let n = fl as i64;
+    let b = coef(f);
+    let db = [(2.0 * f - 3.0) / 12.0, -f / 3.0, (2.0 * f + 3.0) / 12.0];
+    let mut d = [0.0; 3];
+    for (k, d) in (-1i64..=1).zip(d.iter_mut()) {
+        *d = tap(x, right, n1, i as i64 + k) - tap(x, left, n1, i as i64 - n - k);
+    }
+    let rho = b[0] * d[0] + b[1] * d[1] + b[2] * d[2];
+    let nn = norm(f);
+    let f2 = f * f;
+    let dn = (f2 * f / 3.0 - f / 6.0) / (2.0 * nn);
+    let dr = (db[0] * d[0] + db[1] * d[1] + db[2] * d[2] - rho * dn / nn) / nn;
+    (rho / nn, dr)
+}
+
 /// The first and last rows of a move, which would reach past the trace:
 /// x at c - f, the three-point Lagrange weights at u = -f on the samples
 /// `xm`, `x0` and `xp` at c-1, c and c+1.
