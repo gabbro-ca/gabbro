@@ -7314,6 +7314,19 @@ def test_nmo_x(build, work):
               live.sum() > 100 and np.allclose(got[live], flat[live], rtol=0, atol=2e-3),
               f'{live.sum()} samples, max diff {np.max(np.abs(got[live] - flat[live]))}')
 
+    ## a velocity rising from zero time folds the corner at the far
+    ## offsets, and the line that says so names the offset x= gives, as
+    ## the band line and inmo's lines do, not o2 + j d2 (issue #587)
+    csrc, cout = work / 'nmo_x_corner.rsf', work / 'nmo_x_corner_out.rsf'
+    write_input(csrc, rng.standard_normal((1, xoff.size, 60)).astype('=f4'),
+                [rsf.Axis(60, 0.004, 0.0, 'Time', 's'), rsf.Axis(xoff.size, 1.0, 0.0, None, None)])
+    p    = run(build, 'nmo', f'vel={vsrc}', f'x={xsrc}', csrc, out=cout)
+    xf   = xoff.astype('=f4').astype('=f8')
+    want = nmo_corner_line(t, xf, vel)
+    check('nmo x= names the offset x= gives in its folded-corner line',
+          p.returncode == 0 and want is not None and p.stderr == nmo_stderr(t, xf, vel),
+          f'wanted "{want}": {p.stderr}')
+
     ## a nan offset is refused, as a nan o2 or d2 is
     nsrc = work / 'nmo_x_nan.rsf'
     write_input(nsrc, np.array([0, np.nan, 100], dtype='=f4'), [rsf.Axis(3, 1.0, 0.0, None, 'm')])

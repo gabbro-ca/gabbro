@@ -417,7 +417,7 @@ int gb_tool_nmo(int argc, char **argv)
                 (long long)ncorn, ncorn == 1 ? "sample" : "samples",
                 nturn, n2,
                 num(b1, gb_snap_sum(ax1.o, (double)ideep * ax1.d)),
-                num(b2, gb_snap_sum(ax2.o, (double)jdeep * ax2.d)));
+                num(b2, shown_offset(xoff, &ax2, jdeep)));
     }
     if (nback > 0) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
