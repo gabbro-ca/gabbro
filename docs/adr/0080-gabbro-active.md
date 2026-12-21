@@ -1,6 +1,6 @@
 # ADR 0080: The family gains `gabbro-active`, for active-source processing
 
-**Status:** accepted
+**Status:** accepted, amended by ADR 0082 (2026-12-21)
 **Date:** 2026-12-19 (the maintainer's rulings of 2026-12-18 and
 2026-12-19)
 **Deciders:** aaronjgirard
@@ -8,7 +8,7 @@
 ADR 0016 (the family of seven), issue #520 (refraction statics),
 `scripts/reserve_pypi_names.py`
 
-Updated 2026-12-19 08:38 MST
+Updated 2026-12-21 11:56 MST
 
 ## Context
 
