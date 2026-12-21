@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e65896d6` (2026-12-21) docs: help.md cites gabbro by its Zenodo DOI, as README.md and CITATION.cff do, in place of "there is no DOI yet"
 - `62408e33` (2026-12-21) Merge adr-0070-time-migration: ADR 0070: the maintainer's word of 2026-12-21 puts post-stack time migration first in gabbro-image (#597)
 - `35fd2e21` (2026-12-21) ADR 0070: the maintainer's word of 2026-12-21 puts post-stack time migration first in gabbro-image
 - `0a60ad11` (2026-12-21) Merge step0-audit-repin: docs: the audit re-pinned at b355e42, the third part of ADR 0070's step 0 (#585)
