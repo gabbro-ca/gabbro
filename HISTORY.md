@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d376ad3f` (2026-12-21) Merge adr-0070-placements: ADR 0070: the ruling of 2026-12-20 places what phase 11's order did not name (#586)
+- `70232ca2` (2026-12-20) ADR 0070: the maintainer's ruling of 2026-12-20 places what the order of phase 11 did not name
 - `119dfe1d` (2026-12-20) Merge nmo-corner-offset: nmo: the folded-corner line names the offset x= gives (closes #587) (#594)
 - `fb657c9a` (2026-12-20) nmo: the folded-corner line names the offset x= gives (closes #587)
 - `1212ba6d` (2026-12-20) Merge step0-wave-suite: docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0 (#584)
