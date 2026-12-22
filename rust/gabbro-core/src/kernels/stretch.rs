@@ -5,6 +5,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/stretch/main.c.
 
+use std::num::NonZeroUsize;
 use std::str::FromStr;
 
 use crate::axis::snap;
@@ -74,7 +75,7 @@ impl Map {
 pub struct StretchArgs {
     pub rule: Option<Rule>,
     pub power: Option<f64>,
-    pub n1: Option<i64>,
+    pub n1: Option<NonZeroUsize>,
     pub inverse: bool,
 }
 
@@ -143,10 +144,7 @@ impl StretchArgs {
             if !map.log && (t0.is_nan() || t0 < 0.0) {
                 bail!("--rule=pow needs an axis that starts at or after t=0");
             }
-            let nout = self.n1.unwrap_or(nin as i64);
-            if nout < 1 {
-                bail!("--n1={nout} leaves nothing to sample");
-            }
+            let nout = self.n1.map_or(nin, NonZeroUsize::get);
             if nin == 1 && nout > 1 {
                 bail!(
                     "a one-sample trace lies at the one point t={}, and --n1={nout} samples over one point have no \
@@ -154,7 +152,6 @@ impl StretchArgs {
                     num(t0)
                 );
             }
-            let nout = nout as usize;
             let s0 = snap(map.fwd(t0));
             let s1 = map.fwd(t1);
             if nout == 1 && nin > 1 {
@@ -224,9 +221,11 @@ impl StretchArgs {
                 Value::Str(s) => parse_int(s),
                 Value::Float(_) => None,
             });
-            let nout = match (rec_n, self.n1) {
-                (Some(r), Some(n)) if n != r as i64 => bail!("--n1 contradicts the stretch_n the forward recorded"),
-                (Some(r), _) => r as i64,
+            // a recorded count and --n1 compare as numbers, so a recorded 0
+            // or a negative one is refused below
+            let nout = match (rec_n.map(i128::from), self.n1.map(|n| n.get() as i128)) {
+                (Some(r), Some(n)) if n != r => bail!("--n1 contradicts the stretch_n the forward recorded"),
+                (Some(r), _) => r,
                 (None, Some(n)) => n,
                 (None, None) => bail!("--inv on a file with no stretch_ keys needs --n1 to say the count to restore"),
             };
@@ -354,7 +353,7 @@ mod tests {
         assert_eq!(s.nout(), 48);
         let e = |a: StretchArgs| a.plan(&mid).unwrap_err().message().to_string();
         assert_eq!(e(StretchArgs { inverse: true, rule: Some(Rule::Pow), ..Default::default() }), "--rule contradicts the stretch_rule the forward recorded");
-        assert_eq!(e(StretchArgs { inverse: true, n1: Some(7), ..Default::default() }), "--n1 contradicts the stretch_n the forward recorded");
+        assert_eq!(e(StretchArgs { inverse: true, n1: NonZeroUsize::new(7), ..Default::default() }), "--n1 contradicts the stretch_n the forward recorded");
     }
 
     #[test]
@@ -367,13 +366,12 @@ mod tests {
         assert_eq!(p(StretchArgs { rule: Some(Rule::Log), ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--rule=log needs an axis that starts after t=0");
         assert_eq!(p(StretchArgs { inverse: true, ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--inv on a file with no stretch_ keys needs --n1 to say the count to restore");
         assert_eq!(p(StretchArgs::default(), &ramp_meta(0, 1.0, 0.0)), "axis 1 is empty, so there is no trace to stretch");
-        assert_eq!(p(StretchArgs { n1: Some(0), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)), "--n1=0 leaves nothing to sample");
         assert_eq!(
-            p(StretchArgs { n1: Some(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
+            p(StretchArgs { n1: NonZeroUsize::new(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
             "--n1=1 is one sample, and the stretched axis runs from s=1 to s=16, two ends one sample cannot hold; give 2 or more"
         );
         assert_eq!(
-            p(StretchArgs { inverse: true, n1: Some(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
+            p(StretchArgs { inverse: true, n1: NonZeroUsize::new(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
             "--n1=1 is one sample, and the axis to restore runs from t=1 to t=2, two ends one sample cannot hold; give 2 or more"
         );
     }
@@ -401,16 +399,16 @@ mod tests {
         s.apply(&[6.25f64, -1.0], &mut out);
         assert_eq!(out, [6.25, -1.0]);
         // with no stretch_ keys --n1=1 restores the mapped width of the step
-        let (back, _) = StretchArgs { inverse: true, n1: Some(1), ..Default::default() }.plan(&ramp_meta(1, 0.5, 4.0)).unwrap();
+        let (back, _) = StretchArgs { inverse: true, n1: NonZeroUsize::new(1), ..Default::default() }.plan(&ramp_meta(1, 0.5, 4.0)).unwrap();
         assert_eq!((back.axes[0].n, back.axes[0].o, back.axes[0].d), (1, 2.0, snap((4.0f64 + 0.5).powf(0.5) - 4.0f64.powf(0.5))));
         // more samples than one over one point have no interval
         let e = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
         assert_eq!(
-            e(StretchArgs { n1: Some(3), ..Default::default() }, &one),
+            e(StretchArgs { n1: NonZeroUsize::new(3), ..Default::default() }, &one),
             "a one-sample trace lies at the one point t=0.1, and --n1=3 samples over one point have no interval; leave --n1 out, or give 1"
         );
         assert_eq!(
-            e(StretchArgs { inverse: true, n1: Some(3), ..Default::default() }, &ramp_meta(1, 0.5, 4.0)),
+            e(StretchArgs { inverse: true, n1: NonZeroUsize::new(3), ..Default::default() }, &ramp_meta(1, 0.5, 4.0)),
             "a one-sample trace lies at the one point s=4, and 3 samples to restore over one point have no interval; it restores to one (--n1=1)"
         );
     }

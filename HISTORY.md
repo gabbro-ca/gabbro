@@ -131,6 +131,13 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4ac1e7c3` (2026-12-22) rust: the README says disfil --count=0 is refused
+- `757dbe63` (2026-12-21) rust: slant's refusal of a panel past memory reads for a single gather
+- `57a773d6` (2026-12-21) rust: a python test of the typed options, names and counts given as keywords
+- `c222c8fb` (2026-12-21) rust: disfil --count left out lists every element, and --count=0 is refused
+- `35183dbe` (2026-12-21) rust: counts are cli::count, refused below one as the command line is read
+- `716d0005` (2026-12-21) rust: pwd and pwsmooth take --p or --dip as one clap group
+- `f1dbf84b` (2026-12-21) rust: stack --op, wavelet --type, attr --want and mutter --taper take names clap checks
 - `55535bb9` (2026-12-22) Merge rust-numerics: rust: agc, taper, dip, attr, dix, velan and slant sum and round in double (#534's numerics) (#625)
 - `ee08ae46` (2026-12-22) rust: the README names the C issues, #617 to #623
 - `86515ff3` (2026-12-22) rust: the README says where the numerics now differ from C

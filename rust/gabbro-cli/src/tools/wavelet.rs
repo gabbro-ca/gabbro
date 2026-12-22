@@ -4,9 +4,12 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/wavelet/main.c.
 
+use std::num::NonZeroUsize;
+
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::io::{Block, Sink};
-use gabbro_core::kernels::wavelet::Wavelet;
+use gabbro_core::kernels::wavelet::{Kind, Wavelet};
 use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Dtype, Result};
 
@@ -28,8 +31,8 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// samples in the trace; must be given
-    #[arg(long)]
-    pub n1: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub n1: Option<NonZeroUsize>,
     /// sampling interval in seconds [default: 0.004]
     #[arg(long)]
     pub d1: Option<f64>,
@@ -40,8 +43,9 @@ pub struct Args {
     #[arg(long)]
     pub t0: Option<f64>,
     /// ricker or ormsby [default: ricker]
-    #[arg(long = "type", id = "type")]
-    pub kind: Option<String>,
+    #[arg(long = "type", id = "type",
+          value_parser = PossibleValuesParser::new(Kind::NAMES).try_map(|s| s.parse::<Kind>()))]
+    pub kind: Option<Kind>,
     /// ricker peak frequency in Hz; must be below the Nyquist 1/(2 d1) [default: 25]
     #[arg(long)]
     pub freq: Option<f64>,
@@ -69,7 +73,7 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let w = Wavelet {
-            kind: self.kind.clone(),
+            kind: self.kind,
             n1: self.n1,
             d1: self.d1,
             o1: self.o1,

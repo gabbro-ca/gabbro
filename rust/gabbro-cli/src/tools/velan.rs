@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/velan/main.c.
 
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use clap::ArgMatches;
@@ -51,11 +52,11 @@ pub struct Args {
     #[arg(long)]
     pub dv: Option<f64>,
     /// how many trial velocities; must be given and positive
-    #[arg(long)]
-    pub nv: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub nv: Option<NonZeroUsize>,
     /// semblance window half-width plus one on the time axis [default: 5]
-    #[arg(long)]
-    pub rect: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub rect: Option<NonZeroUsize>,
     /// a float or double file of one offset per trace, in place of o2 + j d2; a count other than n2 is refused
     #[arg(long, value_name = "FILE")]
     pub x: Option<PathBuf>,
@@ -63,12 +64,15 @@ pub struct Args {
     pub common: cli::Common,
 }
 
+/// The semblance window's half-width plus one when --rect is not given.
+const RECT: NonZeroUsize = NonZeroUsize::new(5).unwrap();
+
 impl Args {
     fn step_with(&self, notes: Notes) -> Result<Step> {
         let (Some(v0), Some(dv), Some(nv)) = (self.v0, self.dv, self.nv) else {
             bail!("--v0, --dv, and --nv lay out the velocity axis; all three are needed")
         };
-        let v = Velan { v0, dv, nv: nv.into(), rect: self.rect.unwrap_or(5).into() };
+        let v = Velan { v0, dv, nv, rect: self.rect.unwrap_or(RECT) };
         steps::velan(v, self.x.clone(), notes)
     }
 }

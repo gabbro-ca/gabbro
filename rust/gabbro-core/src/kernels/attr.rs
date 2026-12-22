@@ -8,6 +8,7 @@
 // overflow past 1e154 and underflow below 1e-154.
 
 use crate::kernels::disfil::{fmt_double, fmt_float, Sample};
+use crate::{bail, Error, Result};
 
 /// 2^-511 and 2^486: the square of a term below the first is subnormal
 /// or zero, and squares of terms past the second can overflow once added.
@@ -103,8 +104,46 @@ pub struct Stats {
     at_min_im: (f64, f64, u64),
 }
 
-/// The statistics `--want` may name, in the order the refusal lists them.
-pub const WANTS: [&str; 9] = ["rms", "mean", "norm", "variance", "stddev", "min", "max", "nonzero", "total"];
+/// The one statistic `--want` prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Want {
+    Rms,
+    Mean,
+    Norm,
+    Variance,
+    Stddev,
+    Min,
+    Max,
+    Nonzero,
+    Total,
+}
+
+impl Want {
+    /// The names `--want` takes, in the order the help lists them.
+    pub const NAMES: [&'static str; 9] = ["rms", "mean", "norm", "variance", "stddev", "min", "max", "nonzero", "total"];
+    const ALL: [Want; 9] = [
+        Want::Rms,
+        Want::Mean,
+        Want::Norm,
+        Want::Variance,
+        Want::Stddev,
+        Want::Min,
+        Want::Max,
+        Want::Nonzero,
+        Want::Total,
+    ];
+}
+
+impl std::str::FromStr for Want {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Want> {
+        match Want::NAMES.iter().position(|&n| n == s) {
+            Some(i) => Ok(Want::ALL[i]),
+            None => bail!("--want={s} is not one of rms, mean, norm, variance, stddev, min, max, nonzero, or total"),
+        }
+    }
+}
 
 impl Stats {
     /// Statistics of `complex` data or not, before any value.
@@ -203,22 +242,20 @@ impl Stats {
         if self.complex { self.at_min_re.0 } else { self.vmin }
     }
 
-    /// One statistic as `--want` prints it, bare; None for a name that
-    /// is not one.
-    pub fn one(&self, want: &str) -> Option<String> {
+    /// One statistic as `--want` prints it, bare.
+    pub fn one(&self, want: Want) -> String {
         let f = |v: f64| fmt_float(v as f32);
-        Some(match want {
-            "rms" => f(self.rms()),
-            "mean" => f(self.mean()),
-            "norm" => f(self.norm()),
-            "variance" => f(self.variance()),
-            "stddev" => f(self.stddev()),
-            "nonzero" => self.nonzero.to_string(),
-            "total" => self.n.to_string(),
-            "max" => f(self.max()),
-            "min" => f(self.min()),
-            _ => return None,
-        })
+        match want {
+            Want::Rms => f(self.rms()),
+            Want::Mean => f(self.mean()),
+            Want::Norm => f(self.norm()),
+            Want::Variance => f(self.variance()),
+            Want::Stddev => f(self.stddev()),
+            Want::Nonzero => self.nonzero.to_string(),
+            Want::Total => self.n.to_string(),
+            Want::Max => f(self.max()),
+            Want::Min => f(self.min()),
+        }
     }
 
     /// The text report: each statistic to the nine digits a float holds,
@@ -288,8 +325,9 @@ mod tests {
         let t = s.text(&[6]);
         assert!(t.contains("      max = 2 at 3\n"), "{t}");
         assert!(t.contains("  nonzero = 1\n    total = 6\n"), "{t}");
-        assert_eq!(of(&[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]).one("rms").as_deref(), Some("0.4082483"));
-        assert_eq!(s.one("nope"), None);
+        assert_eq!(of(&[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]).one("rms".parse().unwrap()), "0.4082483");
+        assert_eq!(s.one(Want::Nonzero), "1");
+        assert!("nope".parse::<Want>().is_err());
     }
 
     #[test]
