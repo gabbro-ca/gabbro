@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `35183dbe` (2026-12-21) rust: counts are cli::count, refused below one as the command line is read
 - `716d0005` (2026-12-21) rust: pwd and pwsmooth take --p or --dip as one clap group
 - `f1dbf84b` (2026-12-21) rust: stack --op, wavelet --type, attr --want and mutter --taper take names clap checks
 - `1212ba6d` (2026-12-20) Merge step0-wave-suite: docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0 (#584)
