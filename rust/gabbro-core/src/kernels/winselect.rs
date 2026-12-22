@@ -14,6 +14,8 @@
 //! level given), and the windows at or below it. Nothing here reads a
 //! file.
 
+use std::num::NonZeroUsize;
+
 use rayon::prelude::*;
 
 use crate::kernels::spike::num;
@@ -54,23 +56,24 @@ pub struct Select {
     pub thresh: Option<f64>,
     pub stat: Stat,
     /// windows in the long-term average of [`Stat::Stalta`]
-    pub lta: i64,
+    pub lta: NonZeroUsize,
 }
+
+/// The windows in the long-term average when --lta is not given.
+const LTA: NonZeroUsize = NonZeroUsize::new(120).unwrap();
 
 impl Default for Select {
     fn default() -> Self {
-        Select { keep: 60.0, thresh: None, stat: Stat::Rms, lta: 120 }
+        Select { keep: 60.0, thresh: None, stat: Stat::Rms, lta: LTA }
     }
 }
 
 impl Select {
     /// The checks the C tool makes before it opens its input, in its
-    /// order: an --lta under 1 for stalta, a --keep or --thresh that is
-    /// not finite, a --keep outside (0, 100], a negative --thresh.
+    /// order (--lta is a count, at least 1 by its type): a --keep or
+    /// --thresh that is not finite, a --keep outside (0, 100], a negative
+    /// --thresh.
     pub fn check(&self) -> Result<()> {
-        if self.stat == Stat::Stalta && self.lta < 1 {
-            bail!("--lta={} must be at least 1", self.lta);
-        }
         if !self.keep.is_finite() {
             bail!("--keep={} is not finite", num(self.keep));
         }
@@ -100,7 +103,8 @@ impl Select {
         if self.stat == Stat::Rms {
             return rms.to_vec();
         }
-        let (before, after) = (((self.lta - 1) / 2) as usize, (self.lta / 2) as usize);
+        let lta = self.lta.get();
+        let (before, after) = ((lta - 1) / 2, lta / 2);
         let last = rms.len().saturating_sub(1);
         (0..rms.len())
             .map(|w| {
@@ -223,11 +227,12 @@ mod tests {
     #[test]
     fn stalta_is_centred_for_an_odd_lta_and_one_more_after_for_an_even_one() {
         let rms = [1.0, 2.0, 4.0, 1.0];
-        let odd = Select { stat: Stat::Stalta, lta: 3, ..Select::default() }.statistic(&rms);
+        let lta = |n| NonZeroUsize::new(n).unwrap();
+        let odd = Select { stat: Stat::Stalta, lta: lta(3), ..Select::default() }.statistic(&rms);
         assert_eq!(odd, vec![1.0 / 1.5, 2.0 / (7.0 / 3.0), 4.0 / (7.0 / 3.0), 1.0 / 2.5]);
-        let even = Select { stat: Stat::Stalta, lta: 2, ..Select::default() }.statistic(&rms);
+        let even = Select { stat: Stat::Stalta, lta: lta(2), ..Select::default() }.statistic(&rms);
         assert_eq!(even, vec![1.0 / 1.5, 2.0 / 3.0, 4.0 / 2.5, 1.0]);
-        let quiet = Select { stat: Stat::Stalta, lta: 3, ..Select::default() }.statistic(&[0.0, 0.0]);
+        let quiet = Select { stat: Stat::Stalta, lta: lta(3), ..Select::default() }.statistic(&[0.0, 0.0]);
         assert_eq!(quiet, vec![0.0, 0.0]);
     }
 
@@ -241,11 +246,9 @@ mod tests {
     #[test]
     fn the_options_are_checked_in_c_order() {
         let bad = |s: Select| s.check().unwrap_err().to_string();
-        assert_eq!(bad(Select { stat: Stat::Stalta, lta: 0, ..Select::default() }), "--lta=0 must be at least 1");
         assert_eq!(bad(Select { keep: f64::NAN, ..Select::default() }), "--keep=nan is not finite");
         assert_eq!(bad(Select { keep: 0.0, ..Select::default() }), "--keep=0 must lie in (0, 100]");
         assert_eq!(bad(Select { thresh: Some(-1.0), ..Select::default() }), "--thresh=-1 must not be negative");
-        assert!(Select { lta: 0, ..Select::default() }.check().is_ok());
     }
 
     #[test]

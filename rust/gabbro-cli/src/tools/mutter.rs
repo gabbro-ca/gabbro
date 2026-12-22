@@ -7,6 +7,7 @@
 
 use std::path::PathBuf;
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::kernels::mutter::{Taper, Weight};
 use gabbro_core::kernels::quantile::Notes;
@@ -78,8 +79,8 @@ pub struct Args {
     #[arg(long, value_name = "FILE")]
     pub tmute: Option<PathBuf>,
     /// the shape of the --tlen taper: linear rises as u, cosine as 0.5 (1 - cos(pi u)) [default: linear]
-    #[arg(long, value_parser = ["linear", "cosine"])]
-    pub taper: Option<String>,
+    #[arg(long, value_parser = PossibleValuesParser::new(Taper::NAMES).try_map(|s| s.parse::<Taper>()))]
+    pub taper: Option<Taper>,
     #[command(flatten)]
     pub common: cli::Common,
 }
@@ -129,11 +130,11 @@ impl Args {
         if tlen < 0.0 {
             bail!("--tlen={} must not be negative", num(tlen));
         }
-        let taper = if self.taper.as_deref() == Some("cosine") { Taper::Cosine } else { Taper::Linear };
-        if let Some(name) = &self.taper
+        let taper = self.taper.unwrap_or_default();
+        if let Some(t) = self.taper
             && tlen == 0.0
         {
-            eprintln!("mutter: --taper={name} shapes nothing without --tlen; the cut is sharp");
+            eprintln!("mutter: --taper={} shapes nothing without --tlen; the cut is sharp", t.name());
         }
         let by = match &self.tmute {
             Some(p) => MuteBy::Times(p.clone()),

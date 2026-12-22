@@ -10,6 +10,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
@@ -81,8 +82,8 @@ pub struct Args {
     pub stat: Option<Stat>,
     /// --stat=stalta: windows in the long-term average, centred on each window and clipped at the ends [default:
     /// 120]
-    #[arg(long)]
-    pub lta: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub lta: Option<NonZeroUsize>,
     /// an int file of window indices to exclude before the level is set
     #[arg(long, value_name = "FILE")]
     pub drop: Option<PathBuf>,

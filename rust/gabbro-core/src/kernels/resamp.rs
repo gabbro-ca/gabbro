@@ -45,10 +45,13 @@ impl Resamp {
     /// The grid on the input's axis 1, `a`, refused where it reaches
     /// outside the input: resamp interpolates, it never extrapolates. A
     /// grid coarser than the input is said in `notes`, with the remedy.
+    /// A one-sample input spans the one point o1, so its grid is that
+    /// point and the sample is copied (the C tool refused it); only an
+    /// empty axis 1 is refused.
     pub fn grid(&self, a: &Axis, notes: &Notes) -> Result<Grid> {
         let (nin, o, d, dnew) = (a.n, a.o, a.d, self.d1);
-        if nin < 2 {
-            bail!("axis 1 needs at least two samples to interpolate between");
+        if nin == 0 {
+            bail!("axis 1 is empty, so there is no trace to resample");
         }
         if d.is_nan() || d <= 0.0 {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
@@ -93,8 +96,9 @@ impl Resamp {
             }
         };
         // interpolation is not a filter: sampling coarser than the input
-        // aliases whatever lies above the new nyquist
-        if dnew > d {
+        // aliases whatever lies above the new nyquist (one sample has no
+        // spectrum to alias)
+        if dnew > d && nin > 1 {
             let ny = num(snap(0.5 / dnew));
             notes.say(format!(
                 "--d1={} is coarser than the input's d1={} and no anti-alias filter is applied: energy above the new Nyquist, {ny}, aliases; run bandpass --fhi at or below {ny} first",
@@ -108,8 +112,13 @@ impl Resamp {
 
 impl Grid {
     /// One trace of `nin` samples interpolated onto the grid, into `out`
-    /// (`n` samples), in double and rounded once.
+    /// (`n` samples), in double and rounded once; a one-sample trace is
+    /// its own value at its one point.
     pub fn trace<T: Real>(&self, v: &[T], out: &mut [T]) {
+        if self.nin == 1 {
+            out.fill(v[0]);
+            return;
+        }
         let last = (self.nin - 1) as f64;
         for (i, y) in out.iter_mut().enumerate() {
             let p = ((self.onew + i as f64 * self.dnew - self.o) / self.d).clamp(0.0, last);
@@ -144,8 +153,27 @@ mod tests {
         let err = |r: Result<Grid>| r.unwrap_err().to_string();
         assert_eq!(err(grid(1.0, None, Some(4), &a)), "--n1=4 at --d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates");
         assert_eq!(err(grid(1.0, Some(2.5), None, &a)), "--o1=2.5 lies outside the input's axis, 0 to 2");
-        assert_eq!(err(grid(1.0, None, None, &Axis::new(1, 1.0, 0.0))), "axis 1 needs at least two samples to interpolate between");
+        assert_eq!(err(grid(1.0, None, None, &Axis::new(0, 1.0, 0.0))), "axis 1 is empty, so there is no trace to resample");
         assert_eq!(Resamp { d1: -1.0, o1: None, n1: None }.check().unwrap_err().to_string(), "--d1=-1 is not a positive interval");
+    }
+
+    #[test]
+    fn a_one_sample_trace_is_its_own_value_at_its_one_point() {
+        // the grid is the point o1, whatever --d1 says, and no aliasing note
+        let a = Axis::new(1, 0.004, 0.1);
+        for d1 in [0.002, 0.004, 0.01] {
+            let notes = Notes::default();
+            let g = Resamp { d1, o1: None, n1: None }.grid(&a, &notes).unwrap();
+            assert_eq!((g.n, g.onew, g.dnew), (1, 0.1, d1));
+            assert!(notes.take().is_empty(), "d1={d1}: one sample has nothing to alias");
+            let mut out = [0.0f64];
+            g.trace(&[-7.25f64], &mut out);
+            assert_eq!(out, [-7.25]);
+        }
+        assert_eq!(grid(0.004, Some(0.1), Some(1), &a).unwrap().n, 1);
+        // a second sample would reach past the one point: extrapolation
+        let e = grid(0.004, None, Some(2), &a).unwrap_err().to_string();
+        assert_eq!(e, "--n1=2 at --d1=0.004 reaches past the input, whose axis ends at 0.1: resamp interpolates, it never extrapolates");
     }
 
     #[test]

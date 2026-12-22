@@ -20,7 +20,60 @@ pub use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 use rustfft::{Fft, FftPlanner};
 
-use crate::Real;
+use crate::{mem, Error, Real, Result};
+
+/// Rows of `n` doubles one worker's [`RealScratch`] holds at a length
+/// [`good_size`] gives: the samples and the half spectrum (`n/2+1`
+/// complex values). The transforms of such a length (even, no prime
+/// factor past 31) need no working space past them.
+pub const SCRATCH_ROWS: usize = 2;
+
+/// Rows of `n` doubles a filter on a padded transform holds once, for
+/// every worker: the plans both ways (realfft's quarter-length table and
+/// the half-length complex transform's twiddles, each way, three rows)
+/// and the response on the half spectrum (half a row), as measured on a
+/// padded length of 2e7.
+const SHARED_ROWS: f64 = 3.5;
+
+/// The fast length for a zero-padded real transform of `asked` samples
+/// (a trace and its filter's effective length), refused before anything
+/// is allocated when the transform's buffers do not fit `budget` bytes:
+/// `per_worker` rows of n doubles for each of rayon's workers
+/// ([`SCRATCH_ROWS`] for one [`RealScratch`] each), and the plans and
+/// response they share. `shorter` is what shortens the transform among
+/// the tool's own options ("widen the band"); the refusal adds a larger
+/// --mem and leaving out --pad. bandpass calls it for --pad, and so can
+/// any tool that pads a transform by a filter's length.
+pub fn padded_len(asked: f64, per_worker: usize, budget: u64, shorter: &str) -> Result<usize> {
+    padded_len_on(asked, per_worker, rayon::current_num_threads(), budget, shorter)
+}
+
+/// [`padded_len`] for `workers` threads.
+fn padded_len_on(asked: f64, per_worker: usize, workers: usize, budget: u64, shorter: &str) -> Result<usize> {
+    let rows = (per_worker * workers) as f64 + SHARED_ROWS;
+    // no allocation may pass what memory can address, whatever --mem says
+    let room = budget.min(isize::MAX as u64) as f64;
+    let bytes = |n: f64| rows * n * size_of::<f64>() as f64;
+    let refuse = |n: f64| {
+        Error::new(format!(
+            "--pad needs a transform of {n} samples (the trace and the filter's effective length), about {} GB of \
+             buffers on {workers} thread{}, more than the {} GB budget; {shorter}, give a larger --mem (gigabytes), \
+             or leave out --pad",
+            mem::gigabytes(bytes(n), true),
+            if workers == 1 { "" } else { "s" },
+            mem::gigabytes(room, false)
+        ))
+    };
+    // a length that is not a number never fits
+    if asked.is_nan() || bytes(asked) > room {
+        return Err(refuse(asked));
+    }
+    let n = good_size(asked.max(1.0) as usize);
+    if bytes(n as f64) > room {
+        return Err(refuse(n as f64));
+    }
+    Ok(n)
+}
 
 /// The next even length at or above `n` with no prime factor beyond 31 (1
 /// stays 1). Those lengths transform about as fast as powers of two with
@@ -187,6 +240,50 @@ mod tests {
         assert_eq!(good_size(1009), 1012);
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
+    }
+
+    #[test]
+    fn a_padded_transform_is_held_to_the_budget_with_every_workers_rows() {
+        let gib = 1u64 << 30;
+        // 1000 is fast already; its rows are 2 a worker and 3.5 shared
+        assert_eq!(padded_len_on(1000.0, SCRATCH_ROWS, 4, gib, "x"), Ok(1000));
+        // 1e6 samples on 4 workers: 11.5 rows of 8 MB, 92 MB
+        let e = padded_len_on(1e6, SCRATCH_ROWS, 4, 64 << 20, "widen the band").unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "--pad needs a transform of 1000000 samples (the trace and the filter's effective length), about \
+             0.0857 GB of buffers on 4 threads, more than the 0.0625 GB budget; widen the band, give a larger \
+             --mem (gigabytes), or leave out --pad"
+        );
+        // every worker counts: one fits where four do not
+        assert!(padded_len_on(1e6, SCRATCH_ROWS, 1, 64 << 20, "x").is_ok());
+        assert!(padded_len_on(1e6, SCRATCH_ROWS, 1, 1 << 20, "x").unwrap_err().to_string().contains("on 1 thread,"));
+        // the fast length is what is held: 37 fits 1650 bytes at 5.5 rows, 38 does not
+        assert_eq!(padded_len_on(37.0, SCRATCH_ROWS, 1, 1672, "x"), Ok(38));
+        let e = padded_len_on(37.0, SCRATCH_ROWS, 1, 1650, "x").unwrap_err().to_string();
+        assert!(e.starts_with("--pad needs a transform of 38 samples"), "{e}");
+        // a length past what memory can address, or not a number, never fits
+        for asked in [1e18, f64::INFINITY, f64::NAN] {
+            assert!(padded_len_on(asked, SCRATCH_ROWS, 1, u64::MAX, "x").is_err(), "{asked}");
+        }
+    }
+
+    #[test]
+    fn a_padded_transform_counts_the_pool_it_runs_on() {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(3).build().unwrap();
+        let e = pool.install(|| padded_len(1e9, SCRATCH_ROWS, 1 << 30, "x")).unwrap_err().to_string();
+        assert!(e.contains("on 3 threads"), "{e}");
+    }
+
+    #[test]
+    fn a_fast_length_needs_no_working_space_past_its_rows() {
+        // what SCRATCH_ROWS counts: the samples and the half spectrum alone
+        for n in [2, 38, 1000, 1012, 4096, 19_952_730 / 10] {
+            let n = good_size(n);
+            let f = RealFft::new(n);
+            let w = f.scratch();
+            assert!(w.work.is_empty(), "n={n}: {} bins of working space", w.work.len());
+        }
     }
 
     #[test]

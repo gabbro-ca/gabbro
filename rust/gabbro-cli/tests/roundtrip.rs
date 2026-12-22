@@ -351,6 +351,35 @@ fn whole_cube_budget_is_refused_before_any_output() {
 }
 
 #[test]
+fn bandpass_pad_past_mem_is_refused_before_any_output() {
+    // flo=1e-11 at d1=0.004 asks the 4 samples and 1.4e14 more: refused
+    // against the default budget, where it used to abort on the allocation,
+    // and an existing output is left as it was
+    let dir = workdir("pad-mem");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    fs::write(dir.join("out.rsf"), b"keep me").unwrap();
+    let o = gb(&dir, &["bandpass", "--flo=1e-11", "--pad", "in.rsf", "out.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(1), "{err}");
+    assert!(err.starts_with("bandpass: --pad needs a transform of 143643976370307 samples"), "{err}");
+    assert!(err.trim_end().ends_with("GB budget; raise --flo or lower --nlo, give a larger --mem (gigabytes), or leave out --pad"), "{err}");
+    assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
+    // flo=5 pads to a few hundred samples: past --mem=1e-6, within --mem=1
+    let o = gb(&dir, &["bandpass", "--flo=5", "--pad", "--mem=1e-6", "in.rsf", "b.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("GB budget; raise --flo"), "{err}");
+    assert!(!dir.join("b.rsf").exists());
+    ok(gb(&dir, &["bandpass", "--flo=5", "--pad", "--mem=1", "in.rsf", "b.rsf"]).output().unwrap());
+    // in a chain the chain's --mem holds the step
+    let chain = |mem: &str| gb(&dir, &["chain", "in.rsf", "c.rsf", mem, "--", "window", "--n=1=3", ":", "bandpass", "--flo=5", "--pad"]);
+    let o = chain("--mem=1e-6").output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("bandpass: --pad needs a transform of"), "{err}");
+    assert!(!dir.join("c.rsf").exists());
+    ok(chain("--mem=1").output().unwrap());
+}
+
+#[test]
 fn an_empty_axis_1_gives_an_empty_output() {
     let dir = workdir("empty1");
     let mut v = b"n1=0\nn2=5\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
@@ -359,6 +388,35 @@ fn an_empty_axis_1_gives_an_empty_output() {
     ok(gb(&dir, &["window", "e.rsf", "w.rsf"]).output().unwrap());
     let (hdr, _, data) = read_rsf(&dir.join("w.rsf"));
     assert!(data.is_empty() && hdr.contains("n1=0"), "{hdr}");
+}
+
+#[test]
+fn a_one_sample_trace_is_resampled_stretched_and_filtered() {
+    // three traces of one sample each at t=0.1: resamp and stretch keep the
+    // samples, a high cut alone passes them, a low cut takes them to zero
+    let dir = workdir("one-sample");
+    let mut v = b"n1=1\nd1=0.004\no1=0.1\nn2=3\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    [2.5f32, -4.0, 0.75].iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    fs::write(dir.join("one.rsf"), v).unwrap();
+    for (args, want) in [
+        (&["resamp", "--d1=0.002"][..], [2.5f32, -4.0, 0.75]),
+        (&["stretch"][..], [2.5, -4.0, 0.75]),
+        (&["bandpass", "--fhi=40"][..], [2.5, -4.0, 0.75]),
+        (&["bandpass", "--flo=5", "--fhi=40"][..], [0.0, 0.0, 0.0]),
+    ] {
+        let o = gb(&dir, &[args, &["one.rsf", "out.rsf"][..]].concat()).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(o.stderr.is_empty(), "{args:?} says nothing: {}", String::from_utf8_lossy(&o.stderr));
+        let (hdr, _, data) = read_rsf(&dir.join("out.rsf"));
+        assert_eq!(data, want, "{args:?}");
+        assert!(hdr.contains("n1=1"), "{args:?}: {hdr}");
+    }
+    // a second sample over the one point is still refused, saying why
+    let o = gb(&dir, &["stretch", "--n1=2", "one.rsf", "s2.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("over one point have no interval"), "{err}");
+    assert!(!dir.join("s2.rsf").exists());
 }
 
 #[test]

@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/dip/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::dip::nonfinite_note;
@@ -25,21 +27,21 @@ use crate::tools::ToolArgs;
                   to |p| <= --pmax, the field then averaged over a triangle of the same half-widths. A residual \
                   that reads a sample that is not finite is left out of the update, and said once; so is one \
                   whose taps fall off the trace, unless its box holds no other. The last trace takes the slope \
-                  of the one before. Float or double data; run dd first for anything else. The sums are double, \
-                  and the output keeps the input's type. The whole input is held in memory, and its slope field \
+                  of the one before. Float or double data; run dd first for anything else. The sums and the \
+                  slope field are double through every pass, and the output keeps the input's type. The whole input is held in memory, and its slope field \
                   beside it."
 )]
 pub struct Args {
     /// smoothing half-width plus one on the time axis, of the update's box and the slope's triangle
     /// [default: 5]
-    #[arg(long)]
-    pub rect1: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub rect1: Option<NonZeroUsize>,
     /// smoothing half-width plus one across traces, of the update's box and the slope's triangle [default: 1]
-    #[arg(long)]
-    pub rect2: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub rect2: Option<NonZeroUsize>,
     /// Gauss-Newton passes [default: 5]
-    #[arg(long)]
-    pub niter: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub niter: Option<NonZeroUsize>,
     /// starting slope, in time samples per trace; past n1-1 it is refused [default: 0]
     #[arg(long)]
     pub p0: Option<f64>,
@@ -50,6 +52,9 @@ pub struct Args {
     #[command(flatten)]
     pub common: cli::Common,
 }
+
+/// --rect1 and --niter when not given.
+const FIVE: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 
 /// The whole input at once, as the C tool holds it; gb dip says how many
 /// input samples are not finite before it writes.
@@ -62,9 +67,9 @@ impl ToolArgs for Args {
 
     fn step(&self) -> Result<Step> {
         steps::dip(
-            self.rect1.unwrap_or(5),
-            self.rect2.unwrap_or(1),
-            self.niter.unwrap_or(5),
+            self.rect1.unwrap_or(FIVE),
+            self.rect2.unwrap_or(NonZeroUsize::MIN),
+            self.niter.unwrap_or(FIVE),
             self.p0.unwrap_or(0.0),
             self.pmax.unwrap_or(2.0),
         )
