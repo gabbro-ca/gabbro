@@ -3,9 +3,78 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/attr/main.c; the running variance after
-// Welford (1962).
+// Welford (1962), and its sums of squares kept in three parts by size
+// after Blue (1978), with the thresholds of Anderson (2017), where C's
+// overflow past 1e154 and underflow below 1e-154.
 
 use crate::kernels::disfil::{fmt_double, fmt_float, Sample};
+
+/// 2^-511 and 2^486: the square of a term below the first underflows,
+/// and squares of terms past the second can overflow once added.
+const TSML: f64 = f64::from_bits((1023 - 511) << 52);
+const TBIG: f64 = f64::from_bits((1023 + 486) << 52);
+/// 2^537 and 2^-538, what a term below TSML and one past TBIG are
+/// multiplied by before they are squared.
+const SSML: f64 = f64::from_bits((1023 + 537) << 52);
+const SBIG: f64 = f64::from_bits((1023 - 538) << 52);
+
+/// A sum of squares (or of products a b of terms of one size) that
+/// neither overflows nor underflows on its way: a term past 2^486 is
+/// scaled down and one below 2^-511 up before it is squared, each into
+/// its own sum, and the middle ones go in as they are, so a sum of
+/// middle terms alone is the plain one to the bit.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Squares {
+    sml: f64,
+    med: f64,
+    big: f64,
+}
+
+impl Squares {
+    /// Add `a b`, `b` no larger than `a` in size (a square, or Welford's
+    /// two deviations).
+    fn add(&mut self, a: f64, b: f64) {
+        let m = a.abs();
+        if m > TBIG {
+            self.big += (a * SBIG) * (b * SBIG);
+        } else if m < TSML {
+            self.sml += (a * SSML) * (b * SSML);
+        } else {
+            self.med += a * b;
+        }
+    }
+
+    /// The sum as `(c, s)`, the sum being c^2 s, with s of a size that
+    /// neither overflows nor underflows wherever the sum's root does not.
+    /// The small sum is lost below the rounding of a big one; against a
+    /// middle one the two roots add as hi^2 (1 + (lo/hi)^2).
+    fn parts(&self) -> (f64, f64) {
+        let med = self.med > 0.0 || self.med.is_nan();
+        if self.big > 0.0 {
+            (1.0 / SBIG, if med { self.big + (self.med * SBIG) * SBIG } else { self.big })
+        } else if self.sml > 0.0 && med {
+            let (a, b) = (self.med.sqrt(), self.sml.sqrt() / SSML);
+            let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+            (1.0, hi * hi * (1.0 + (lo / hi) * (lo / hi)))
+        } else if self.sml > 0.0 {
+            (1.0 / SSML, self.sml)
+        } else {
+            (1.0, self.med)
+        }
+    }
+
+    /// sqrt(sum / k)
+    fn root(&self, k: f64) -> f64 {
+        let (c, s) = self.parts();
+        c * (s / k).sqrt()
+    }
+
+    /// sum / k
+    fn over(&self, k: f64) -> f64 {
+        let (c, s) = self.parts();
+        c * (c * (s / k))
+    }
+}
 
 /// The statistics one value at a time: of the value, or for complex
 /// data of its amplitude, with the extremes of the real and imaginary
@@ -15,9 +84,9 @@ pub struct Stats {
     pub n: u64,
     pub nonzero: u64,
     sum: f64,
-    sumsq: f64,
+    sumsq: Squares,
     mean: f64,
-    m2: f64,
+    m2: Squares,
     complex: bool,
     // scalar data: the extremes and where they are
     vmin: f64,
@@ -45,7 +114,7 @@ impl Stats {
     fn moments(&mut self, v: f64) {
         let dx = v - self.mean;
         self.mean += dx / (self.n + 1) as f64;
-        self.m2 += dx * (v - self.mean);
+        self.m2.add(dx, v - self.mean);
     }
 
     pub fn scalar(&mut self, v: f64) {
@@ -56,7 +125,7 @@ impl Stats {
             (self.vmax, self.imax) = (v, self.n);
         }
         self.sum += v;
-        self.sumsq += v * v;
+        self.sumsq.add(v, v);
         self.moments(v);
         if v != 0.0 {
             self.nonzero += 1;
@@ -65,7 +134,7 @@ impl Stats {
     }
 
     pub fn complex(&mut self, re: f64, im: f64) {
-        let amp = (re * re + im * im).sqrt();
+        let amp = re.hypot(im);
         let first = self.n == 0;
         if first || re < self.at_min_re.0 {
             self.at_min_re = (re, im, self.n);
@@ -80,7 +149,7 @@ impl Stats {
             self.at_max_im = (re, im, self.n);
         }
         self.sum += amp;
-        self.sumsq += amp * amp;
+        self.sumsq.add(amp, amp);
         self.moments(amp);
         if re != 0.0 || im != 0.0 {
             self.nonzero += 1;
@@ -100,7 +169,7 @@ impl Stats {
     }
 
     pub fn rms(&self) -> f64 {
-        (self.sumsq / self.n as f64).sqrt()
+        self.sumsq.root(self.n as f64)
     }
 
     pub fn mean(&self) -> f64 {
@@ -108,16 +177,18 @@ impl Stats {
     }
 
     pub fn norm(&self) -> f64 {
-        self.sumsq.sqrt()
+        self.sumsq.root(1.0)
     }
 
     /// The sample variance, over n - 1.
     pub fn variance(&self) -> f64 {
-        if self.n < 2 { 0.0 } else { self.m2 / (self.n - 1) as f64 }
+        if self.n < 2 { 0.0 } else { self.m2.over((self.n - 1) as f64) }
     }
 
+    /// The root of the variance, taken from its scaled sum, so it holds
+    /// where the variance itself would overflow or underflow.
     pub fn stddev(&self) -> f64 {
-        self.variance().sqrt()
+        if self.n < 2 { 0.0 } else { self.m2.root((self.n - 1) as f64) }
     }
 
     /// The largest value (for complex data, the value of largest real part).
@@ -225,6 +296,40 @@ mod tests {
         let mean = v.iter().map(|&x| f64::from(x)).sum::<f64>() / 4000.0;
         let want = v.iter().map(|&x| (f64::from(x) - mean).powi(2)).sum::<f64>() / 3999.0;
         assert!((s.variance() - want).abs() < 1e-9 * want, "{} vs {want}", s.variance());
+    }
+
+    #[test]
+    fn squares_past_1e154_and_below_1e_minus_154_keep_their_size() {
+        let close = |got: f64, want: f64| (got - want).abs() <= 4.0 * f64::EPSILON * want.abs();
+        for k in [1e200, 1e-200, 1e300, 1e-300] {
+            let mut s = Stats::new(false);
+            s.scalar(3.0 * k);
+            s.scalar(4.0 * k);
+            // the variance (k^2 / 2) itself is out of a double's range here,
+            // and its root is not
+            assert!(close(s.norm(), 5.0 * k), "{k}: norm {}", s.norm());
+            assert!(close(s.rms(), 12.5f64.sqrt() * k), "{k}: rms {}", s.rms());
+            assert!(close(s.stddev(), 0.5f64.sqrt() * k), "{k}: stddev {}", s.stddev());
+            let mut c = Stats::new(true);
+            c.complex(3.0 * k, 4.0 * k);
+            c.complex(-4.0 * k, 3.0 * k);
+            assert!(close(c.rms(), 5.0 * k) && close(c.mean(), 5.0 * k), "{k}: complex {} {}", c.rms(), c.mean());
+            assert_eq!(c.stddev(), 0.0, "{k}");
+        }
+        // the three sums together: the middle term against a big one and
+        // against a small one
+        let mut s = Stats::new(false);
+        [1e200, 1.0, 1e-200].iter().for_each(|&v| s.scalar(v));
+        assert!(close(s.norm(), 1e200), "{}", s.norm());
+        let mut s = Stats::new(false);
+        [3.0, 1e-200, 4.0].iter().for_each(|&v| s.scalar(v));
+        assert_eq!(s.norm(), 5.0);
+        // a middle sum alone is the plain one, to the bit
+        let v: Vec<f64> = (0..50).map(|i| (i as f64 * 0.37).sin() * 1e3).collect();
+        let mut s = Stats::new(false);
+        v.iter().for_each(|&x| s.scalar(x));
+        let plain = v.iter().fold(0.0, |a, &x| a + x * x);
+        assert_eq!(s.norm().to_bits(), plain.sqrt().to_bits());
     }
 
     #[test]
