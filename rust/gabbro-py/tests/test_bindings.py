@@ -136,3 +136,12 @@ def test_per_axis_arguments_take_a_mapping_or_a_sequence():
 def test_per_axis_arguments_are_checked(call, err):
     with pytest.raises(err):
         call(np.zeros((4, 8), "f4"))
+
+
+@pytest.mark.parametrize("shape", [(0, 4), (3, 0), (0, 6, 50)])
+@pytest.mark.parametrize("name", list(KERNELS))
+def test_an_empty_array_gives_an_empty_one(name, shape):
+    if name == "window" or (name == "fft1" and shape[-1] == 0):
+        pytest.skip("asks for samples the empty axis doesn't have")
+    out = np.asarray(KERNELS[name](np.zeros(shape, dtype=np.float32)))
+    assert out.size == 0

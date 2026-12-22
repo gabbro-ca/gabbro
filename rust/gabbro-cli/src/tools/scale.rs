@@ -103,6 +103,10 @@ impl ToolArgs for Args {
         let (meta, dtype) = (inp.meta(), inp.dtype());
         // every refusal the step makes, before the output exists
         let mut out_meta = steps::scale(op).start(&meta, dtype)?.meta;
+        if meta.counts().contains(&0) {
+            // no samples: no blocks to normalize, and the step writes the header
+            return cli::run_step_on(Self::NAME, m, &self.common, None, steps::scale(op), inp);
+        }
         let norm = match op {
             Scale::Normalize(_, norm) => norm,
             Scale::Factor(_) => BlockNorm::Max,

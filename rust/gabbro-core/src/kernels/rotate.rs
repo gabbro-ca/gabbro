@@ -18,17 +18,21 @@ pub struct Rotate {
 
 impl Rotate {
     /// The rotation `asked` (axis 1 first, signed; an axis not named
-    /// stays) of an input `m`, which must hold samples.
+    /// stays) of an input `m`; an empty axis has nothing to rotate.
     pub fn new(m: &Meta, asked: &[Option<i64>]) -> Result<Rotate> {
         let nd = m.axes.len();
         if let Some((i, _)) = asked.iter().enumerate().skip(nd).find(|(_, r)| r.is_some()) {
             bail!("axis {} outside the input's {nd}", i + 1);
         }
         let nin = m.counts();
-        if nd == 0 || nin.iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to rotate");
+        if nd == 0 {
+            bail!("the input has no axis to rotate");
         }
-        let rot = nin.iter().enumerate().map(|(i, &n)| asked.get(i).copied().flatten().unwrap_or(0).rem_euclid(n as i64) as usize).collect();
+        let rot = nin
+            .iter()
+            .enumerate()
+            .map(|(i, &n)| if n == 0 { 0 } else { asked.get(i).copied().flatten().unwrap_or(0).rem_euclid(n as i64) as usize })
+            .collect();
         Ok(Rotate { nin, rot })
     }
 
@@ -89,9 +93,10 @@ mod tests {
     }
 
     #[test]
-    fn an_axis_past_the_input_or_no_samples_is_refused() {
+    fn an_axis_past_the_input_is_refused_and_an_empty_one_turns_by_nothing() {
         let m = Meta::of_shape(&[3]);
         assert_eq!(Rotate::new(&m, &[None, Some(1)]).unwrap_err().to_string(), "axis 2 outside the input's 1");
-        assert!(Rotate::new(&Meta::of_shape(&[0, 2]), &[]).is_err());
+        let r = Rotate::new(&Meta::of_shape(&[0, 2]), &[Some(5), Some(3)]).unwrap();
+        assert_eq!(r.rot, [0, 1]);
     }
 }
