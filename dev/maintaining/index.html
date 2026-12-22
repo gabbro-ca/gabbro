@@ -2046,7 +2046,7 @@
 
 
 <h1 id="maintaining">Maintaining<a class="headerlink" href="#maintaining" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-15 21:52 MST</p>
+<p>Updated 2026-12-21 22:46 MST</p>
 <p>The maintainer's routine, written down so it can be followed before it
 is habit. <code>GOVERNANCE.md</code> says who maintains and how decisions are
 made; this page says what the maintainer does, and when. Two
@@ -2203,6 +2203,11 @@ name twice, so a bad release is followed by a new patch number.</p>
 <td><strong>c core</strong> (four legs)</td>
 <td>the C build or its tests failed on that platform</td>
 <td><code>make test WERROR=1</code> locally; a failure on one leg only is that platform's compiler or C library</td>
+</tr>
+<tr>
+<td><strong>c core (macos)</strong> cancelled after 15 minutes with no step run</td>
+<td>github's hosted pool had no macOS machine for it (the check's note says "not acquired by Runner of type hosted"), not a failed test</td>
+<td>the workflow <strong>macos rerun</strong> (<code>scripts/ci_macos_rerun.sh</code>) runs it again by itself, up to three reruns; after that, <strong>Re-run failed jobs</strong> on the run's page, or <code>gh run rerun &lt;run id&gt; --failed</code></td>
 </tr>
 <tr>
 <td><strong>c core</strong>, a leg stopped after 90 minutes</td>
@@ -2379,7 +2384,7 @@ the organization's <strong>Settings, Actions, Runners</strong>.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>92d1776794dd</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>87ab1b44b206</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
