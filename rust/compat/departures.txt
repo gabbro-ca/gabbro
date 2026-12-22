@@ -108,10 +108,19 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+detrend trendout= the output of out= is refused in the sentence of a side output, and nothing is written
+detrend trendout= the input is refused in the sentence of a side output, and nothing is written
+detrend trendout= the input of -i is refused in the sentence of a side output, and nothing is written
+detrend trendout= the output is refused in the sentence of a side output, and nothing is written
 detrend trendout= a hard link to the input is refused, nothing is written and the input keeps its bytes
 detrend ./o1.rsf trendout=o1.rsf, a file not there yet is refused, nothing is written and the input keeps its bytes
 detrend c.rsf trendout=C.rsf is refused, nothing is written and the input keeps its bytes
 detrend new/c.rsf trendout=new/C.rsf in an empty directory is refused, nothing is written and the input keeps its bytes
+# the suite's controls call detrend, which names the option the way the
+# rust command line spells it (--trendout=); every other tool's checks are
+# made from the sentence written out (#615), not from this call
+[control] detrend refuses a trendout= that is its input, in one sentence
+[control] scale and detrend say the two sentences of the same-file rule
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
