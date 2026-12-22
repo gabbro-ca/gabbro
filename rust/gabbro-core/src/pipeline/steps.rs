@@ -103,18 +103,23 @@ impl TraceRun for EnvelopeRun {
 
 // ---- detrend ------------------------------------------------------------------
 
-struct DetrendSpec(Detrend, u64);
+struct DetrendSpec(Detrend);
 
 /// `gb detrend`: a slow trend off each trace along axis 1 (or the trend
-/// alone), the threads' scratch held within `budget` bytes.
-pub fn detrend(params: Detrend, budget: u64) -> Result<Step> {
+/// alone).
+pub fn detrend(params: Detrend) -> Result<Step> {
     params.check()?;
-    Ok(Box::new(DetrendSpec(params, budget)))
+    Ok(Box::new(DetrendSpec(params)))
 }
 
 impl StepSpec for DetrendSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
-        let plan = detrend_plan(&self.0, self.1, m, dtype)?;
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The threads' scratch is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        let plan = detrend_plan(&self.0, budget, m, dtype)?;
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DetrendRun(plan))) })
     }
 }

@@ -37,7 +37,9 @@ const BLOCK_BYTES: usize = 8 << 20;
                   estimate only; the subtraction uses the untapered trace. The output is the residual, or the \
                   trend with --no-subtract; --trendout writes the trend beside it. A trace shorter than two knots \
                   is refused, and so is a knot closer than a sample. Traces stream through, detrended in parallel \
-                  with as many scratch sets as --mem allows, the same bytes at any thread count. Float or double \
+                  with as many scratch sets as --mem allows, the same bytes at any thread count. Each trace is \
+                  extended by three --smooth at both ends, and a --smooth so wide that one scratch set doesn't \
+                  fit --mem is refused before anything is written. Float or double \
                   data; the trend is double either way, and the output and --trendout keep the input's type."
 )]
 pub struct Args {
@@ -103,16 +105,20 @@ impl ToolArgs for Args {
         &self.common
     }
 
+    fn mem(&self) -> Option<f64> {
+        self.mem
+    }
+
     fn step(&self) -> Result<Step> {
         if self.trendout.is_some() {
             bail!("--trendout writes a second file, which a step of a chain cannot; run gb detrend alone for it");
         }
-        steps::detrend(self.params(), self.budget()?)
+        steps::detrend(self.params())
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let Some(tpath) = self.trendout.as_deref() else {
-            return cli::run_step(Self::NAME, m, &self.common, None, steps::detrend(self.params(), self.budget()?)?);
+            return cli::run_step(Self::NAME, m, &self.common, self.mem, steps::detrend(self.params())?);
         };
         // the same-file rule first, as C's front end has it while it parses
         cli::side_outputs(&self.common, &[], &[("trendout", Some(tpath))])?;

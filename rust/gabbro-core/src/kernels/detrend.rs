@@ -33,7 +33,7 @@ use rayon::prelude::*;
 
 use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
 use crate::kernels::spike::num;
-use crate::{bail, Real, Result};
+use crate::{bail, mem, Real, Result};
 
 /// How a pass draws the trend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -300,6 +300,12 @@ pub struct Scratch {
     fft: Option<RealScratch>,
 }
 
+/// The bytes of a thread's trace rows for traces of `n1` samples extended
+/// to `next`, and `more` besides.
+fn one_set(n1: usize, next: usize, more: u64) -> u64 {
+    8 * (3 * n1 as u64 + next as u64) + more
+}
+
 impl DetrendPlan {
     /// For traces of `n1` samples `d1` apart, with `budget` bytes to hold
     /// the knot table and a scratch set per thread (at least one thread,
@@ -320,6 +326,20 @@ impl DetrendPlan {
         }
         let h = if sig > 0.0 { (3.0 * sig).ceil() as usize } else { 0 };
         let next = n1 + 2 * h;
+        // one thread's scratch (and the kernel's spectrum) must fit the
+        // budget, else a wide --smooth aborts on the allocation
+        let fits = |bytes: u64| {
+            if bytes > budget {
+                bail!(
+                    "--smooth={} extends each trace to {next} samples, about {} GB of buffers for one thread, more than \
+                     the {} GB budget; give a smaller --smooth or a larger --mem (gigabytes)",
+                    num(smooth),
+                    mem::gigabytes(bytes as f64, true),
+                    mem::gigabytes(budget as f64, false)
+                );
+            }
+            Ok(())
+        };
         let trend = match p.kind {
             Kind::Spline => {
                 let span = (n1 - 1) as f64 * d1;
@@ -336,6 +356,7 @@ impl DetrendPlan {
                     bail!("--knot={} is closer than a sample (d1={}), so there would be more knots than samples", num(knot), num(d1));
                 }
                 let nk = nk as usize;
+                fits(one_set(n1, next, 40 * nk as u64))?;
                 let mut kx: Vec<f64> = (0..nk - 1).map(|k| k as f64 * knot / d1).collect();
                 kx.push((n1 - 1) as f64);
                 if kx[nk - 1] < kx[nk - 2] + 0.5 {
@@ -349,7 +370,10 @@ impl DetrendPlan {
                 Trend::Spline { kx, kxe, tab }
             }
             Kind::Gauss => {
-                let fft = RealFft::new(good_size(next));
+                let n = good_size(next) as u64;
+                // the transform and the kernel's spectrum
+                fits(one_set(n1, next, 8 * n + 48 * (n / 2 + 1)))?;
+                let fft = RealFft::new(n as usize);
                 let n = fft.len();
                 let mut w = fft.scratch();
                 let mut sum = 0.0;
@@ -393,8 +417,7 @@ impl DetrendPlan {
 
     /// The bytes of one thread's scratch.
     fn scratch_bytes(&self) -> u64 {
-        let next = (self.n1 + 2 * self.h) as u64;
-        8 * (3 * self.n1 as u64 + next)
+        one_set(self.n1, self.n1 + 2 * self.h, 0)
             + match &self.trend {
                 Trend::Spline { kx, .. } => 40 * kx.len() as u64,
                 Trend::Gauss { fft, .. } => 8 * fft.len() as u64 + 32 * fft.bins() as u64,
@@ -632,7 +655,10 @@ mod tests {
         DetrendPlan::new(n, 1.0, &p, BIG).unwrap().apply(&mut all, None).unwrap();
         // one thread: a budget of a single scratch set
         let mut one = x.clone();
-        DetrendPlan::new(n, 1.0, &p, 1).unwrap().apply(&mut one, None).unwrap();
+        let big = DetrendPlan::new(n, 1.0, &p, BIG).unwrap();
+        let plan = DetrendPlan::new(n, 1.0, &p, big.table_bytes() + big.scratch_bytes()).unwrap();
+        assert_eq!(plan.threads, 1);
+        plan.apply(&mut one, None).unwrap();
         assert_eq!(all, one);
         for (k, row) in x.chunks(n).enumerate() {
             let mut r = row.to_vec();
@@ -650,8 +676,9 @@ mod tests {
             let p = spline(knot, Some(6.0));
             let (mut a, mut b) = (x.clone(), x.clone());
             DetrendPlan::new(n, 1.0, &p, BIG).unwrap().apply(&mut a, None).unwrap();
-            let plan = DetrendPlan::new(n, 1.0, &p, 0).unwrap();
-            assert!(matches!(plan.trend, Trend::Spline { tab: None, .. }));
+            let mut plan = DetrendPlan::new(n, 1.0, &p, BIG).unwrap();
+            let Trend::Spline { tab, .. } = &mut plan.trend else { unreachable!() };
+            assert!(tab.take().is_some());
             plan.apply(&mut b, None).unwrap();
             for (u, v) in a.iter().zip(&b) {
                 assert!((u - v).abs() < 1e-12, "{knot}: {u} {v}");
@@ -674,6 +701,12 @@ mod tests {
         assert!(e(10, 0.0, spline(2.0, None)).contains("positive d1"));
         assert!(e(10, 1.0, spline(0.5, None)).contains("closer than a sample"));
         assert!(e(10, 1.0, gauss(1e300)).contains("reaches further"));
+        // a wide --smooth that memory could count but the budget can't hold
+        for p in [gauss(1e9), spline(2.0, Some(1e9))] {
+            let m = DetrendPlan::new(10, 1.0, &p, 1 << 30).err().unwrap().to_string();
+            assert!(m.contains("--smooth=1000000000 extends each trace to 6000000010 samples"), "{m}");
+            assert!(m.contains("give a smaller --smooth or a larger --mem"), "{m}");
+        }
         // a knot spacing of exactly d1 puts a knot on every sample
         assert!(DetrendPlan::new(10, 1.0, &spline(1.0, None), BIG).is_ok());
     }
