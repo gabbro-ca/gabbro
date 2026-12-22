@@ -157,7 +157,13 @@ pub fn side_files(sides: &[Option<&Path>]) -> Vec<PathBuf> {
     sides
         .iter()
         .flatten()
-        .flat_map(|p| Reader::open(Some(p)).map(|r| r.files()).unwrap_or_else(|_| vec![p.to_path_buf()]))
+        .flat_map(|p| {
+            // a file or a store is opened for the files it is made of; a
+            // named pipe or the file on standard input is held by its name,
+            // since an open would wait for a writer or take its reader's bytes
+            let opens = std::fs::metadata(p).is_ok_and(|m| m.is_file() || m.is_dir()) && !gabbro_core::pipeline::side::names_stdin(p);
+            opens.then(|| Reader::open(Some(p)).ok().map(|r| r.files())).flatten().unwrap_or_else(|| vec![p.to_path_buf()])
+        })
         .collect()
 }
 

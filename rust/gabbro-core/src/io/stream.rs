@@ -73,7 +73,10 @@ pub(crate) fn is_stdin(path: &Path) -> bool {
     if !std_is_file(Std::In, &stdin) {
         return false;
     }
-    Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
+    // a stat first: only a regular file can be the one stdin is, and an
+    // open of anything else (a named pipe) would wait for a writer or take
+    // the bytes its reader is owed
+    fs::metadata(path).is_ok_and(|m| m.is_file()) && Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
 }
 
 /// `path` names the regular file standard output is redirected to.
@@ -82,7 +85,10 @@ pub(crate) fn is_stdout(path: &Path) -> bool {
     if !std_is_file(Std::Out, &stdout) {
         return false;
     }
-    Handle::from_path(path).map(|h| h == stdout).unwrap_or(false)
+    // a stat first: only a regular file can be the one stdout is, and an
+    // open of anything else (a named pipe) would wait for a writer or take
+    // the bytes its reader is owed
+    fs::metadata(path).is_ok_and(|m| m.is_file()) && Handle::from_path(path).map(|h| h == stdout).unwrap_or(false)
 }
 
 /// `a` and `b` name one file; false when either is not there. On unix
