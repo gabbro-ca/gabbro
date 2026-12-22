@@ -68,6 +68,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::resamp(self.resamp()?, notes.clone())?, &notes)
+        run_noted(Self::NAME, m, &self.common, steps::resamp(self.resamp()?, notes.clone())?, &notes, &[])
     }
 }

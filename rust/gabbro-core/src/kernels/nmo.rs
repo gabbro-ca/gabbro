@@ -210,14 +210,14 @@ impl Nmo {
         }
         let mut lines = Vec::new();
         if nturn > 0 {
-            // the offset as o2 + j d2, as the C tool names it, --x or not
+            // the offset --x gives when it gives them, as main's #594 has it
             lines.push(format!(
                 "wrote twice the input times of {ncorn} {} before the turn of the moveout map, which folds at \
                  {nturn} of {} offsets, up to zero-offset time {} at offset {}",
                 samples(ncorn),
                 mo.n2,
                 num(snap_sum(mo.o1, ideep as f64 * mo.d1)),
-                num(snap_sum(mo.o2, jdeep as f64 * mo.d2))
+                num(mo.shown(jdeep))
             ));
         }
         if nback > 0 {

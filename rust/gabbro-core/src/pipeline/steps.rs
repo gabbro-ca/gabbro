@@ -1982,8 +1982,12 @@ impl StepSpec for SlantSpec {
                     bail!("--{key}={} is not finite", spike::num(v));
                 }
             }
-            if nx < 1 || dx == 0.0 {
+            if nx < 1 {
                 bail!("the offset axis to restore is empty");
+            }
+            // with --x each trace has its offset, and dx is only the header's
+            if dx == 0.0 && a.x.is_none() {
+                bail!("the offsets to restore are x0 + j dx with dx 0, one offset for every trace; give --x with the offsets");
             }
             (nx as usize, x0, dx)
         } else {
