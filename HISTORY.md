@@ -131,6 +131,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `27f1cf41` (2026-12-21) Merge suite-side-sentence: tests: the same-file sentences are written out, not taken from detrend's call (#615)
+- `5532fdb7` (2026-12-21) tests: the same-file sentences are written out, not taken from detrend's call
 - `970e5478` (2026-12-21) Merge adr-active-scope: adr: 0082, gabbro-active widens to the active processing of a land reflection line, and all migration and imaging go to gabbro-image (#605)
 - `ff8cb643` (2026-12-21) adr: 0082, gabbro-active widens to the active processing of a land reflection line, and all migration and imaging go to gabbro-image (the maintainer's rulings of 2026-12-21)
 - `f3fb2af2` (2026-12-21) Merge help-doi: docs: help.md cites gabbro by its Zenodo DOI (#603)
