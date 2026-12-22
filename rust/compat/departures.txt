@@ -1,0 +1,146 @@
+# the reference suite's checks that fail against the mixed build on
+# purpose (rust/compat/check_reference.py reads this). one check name a
+# line, as the suite prints it after FAIL. a line that starts with "? "
+# names a check that may pass or fail, and either is fine. a line that
+# starts "@<platform> " (as @linux-aarch64) counts on that platform alone.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+# C reads one input and leaves a second file out with a note, where the
+# port refuses the call and names the file too many
+window a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+window -i x other last writes last as before, and other is not made
+window -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth -i x other last writes last as before, and other is not made
+smooth -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+scale -i x other last writes last as before, and other is not made
+scale -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+
+# the setup page quotes C scale's note for a positional no input reads,
+# which the port refuses instead
+docs/guide/setup-details.md gives the call of a positional no input reads and the line scale prints for it
+spike out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+
+# the type refusals are checked against C's wording, which names fewer
+# types than the port's tools take
+smooth (float or double data only): a native_int file still gets "run dd first"
+smooth (float or double data only): a complex file is refused with the truth, never "run dd first"
+fft1 (float data only): a native_int file still gets "run dd first"
+fft1 (float data only): a complex file is refused with the truth, never "run dd first"
+bandpass (float or double data only): a native_int file still gets "run dd first"
+bandpass (float or double data only): a complex file is refused with the truth, never "run dd first"
+clip (float or double data only): a native_int file still gets "run dd first"
+clip (float or double data only): a complex file is refused with the truth, never "run dd first"
+stack (float or double data only): a native_int file still gets "run dd first"
+stack (float or double data only): a complex file is refused with the truth, never "run dd first"
+scale (float or double data only): a native_int file still gets "run dd first"
+scale (float or double data only): a complex file is refused with the truth, never "run dd first"
+gain (float or double data only): a native_int file still gets "run dd first"
+gain (float or double data only): a complex file is refused with the truth, never "run dd first"
+taper (float or double data only): a native_int file still gets "run dd first"
+taper (float or double data only): a complex file is refused with the truth, never "run dd first"
+agc (float or double data only): a native_int file still gets "run dd first"
+agc (float or double data only): a complex file is refused with the truth, never "run dd first"
+envelope (float or double data only): a native_int file still gets "run dd first"
+envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
+
+# the type refusal of a side file is pipeline::side's, which names the
+# option and the file's type where C's names the file's role
+pwd (the dip file must be float or double): a native_int file still gets "run dd first"
+pwd (the dip file must be float or double): a complex file is refused with the truth, never "run dd first"
+
+# a refusal names the option the way the rust command line spells it
+# (--count where C's says count=)
+stack refuses count=live with op=argmax, in one line
+scale refuses norm= with axis=0
+dip refuses p0=1e39, past the whole trace
+nmo refuses an x= of 6 offsets for 7 traces
+nmo refuses an x= that holds a nan
+inmo refuses an x= of 6 offsets for 7 traces
+disfil refuses a second file in one line, printing and writing nothing
+disfil refuses a second file that is not there in one line, printing and writing nothing
+disfil refuses a file beside -i in one line, printing and writing nothing
+attr refuses a second file in one line, printing and writing nothing
+attr refuses a second file that is not there in one line, printing and writing nothing
+attr refuses a file beside -i in one line, printing and writing nothing
+mutter refuses an x= of 6 offsets for 7 traces
+mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather
+mutter refuses a nan in tmute=
+slant refuses an x= of 6 offsets for 7 traces
+slant inv=y refuses an x= whose count is not the traces it restores
+velan refuses an x= of 6 offsets for 7 traces
+pwd refuses a dip= with n3 and n4 swapped
+pwd refuses a dip= with o3=100 d3=5
+pwd refuses a dip= with [control] d2=2
+pwd refuses p=1e20, past the whole trace
+pwd refuses p=-19.5, past the whole trace
+pwd refuses p=-1e200, past the whole trace
+pwd refuses a dip= holding 10000000000
+pwd refuses a dip= holding nan
+pwsmooth refuses a dip= with n3 and n4 swapped
+pwsmooth refuses a dip= with o3=100 d3=5
+pwsmooth refuses a dip= with [control] d2=2
+pwsmooth refuses p=1e20, past the whole trace
+pwsmooth refuses p=-19.5, past the whole trace
+pwsmooth refuses p=-1e200, past the whole trace
+pwsmooth refuses a dip= holding 10000000000
+pwsmooth refuses a dip= holding nan
+winselect keepout= the output of out= is refused in the sentence of a side output, and nothing is written
+winselect keepout= the input is refused in the sentence of a side output, and nothing is written
+winselect keepout= the input of -i is refused in the sentence of a side output, and nothing is written
+winselect keepout= the output is refused in the sentence of a side output, and nothing is written
+winselect keepout= the file of drop= is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the output of out= is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the input is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the input of -i is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the output is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the file of drop= is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+
+# smooth along axis 1 streams in the port, so a small mem= has nothing
+# to refuse, for float or double
+smooth mem=9.4e-5 refuses the 108 kB input in one line that says to raise mem=
+the refusal gives the two sizes with no exponent (review U14), the need rounded up: mem=1.32e-4 below is what it names
+the refusal left nothing behind
+smooth mem=1.32e-4 refuses the same input as double, 216 kB, in one line that names 0.000232 GB
+
+# C holds a fixed block of traces, the port sizes its blocks in bytes,
+# so a float run and a double run peak about the same, and which one is
+# higher is chance (it passed on linux x86-64 and failed on arm64 and
+# macos)
+? bandpass holds a float input as float: on one thread its peak memory is below the double run's by a float block
+
+# not the port's: pairasym (a python tool) against its numpy evaluation
+# on linux arm64. S9's traces are exactly even about zero lag, so the
+# peaks at +0.5 s and -0.5 s tie, and which one wins comes down to the
+# last bit of numpy's arithmetic, which arm64 rounds differently (the
+# peak lag column is off by 1.0 and 1.05 s, the asymmetry by 2e-16).
+# none of the other ci legs is arm64 linux to see it
+@linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag on a sample
+@linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag half-way between two samples
+
+# the help is clap's, which opens with the tool's description and not
+# with C's "gb<tool>: " line; the call is still answered at exit 0, with
+# nothing on stderr and the file it names left as it was, which is what
+# these checks hold the help to
+nmo vel=v in out=v --help prints the help
+[control] mutter x=x out=x --help prints the help
+[control] slant x=x out=x --help prints the help
+[control] nmo vel=x out=x --help prints the help
+[control] inmo vel=x out=x --help prints the help
+[control] velan x=x out=x --help prints the help
+[control] pwd dip=x out=x --help prints the help
+[control] pwsmooth dip=x out=x --help prints the help
+[control] winselect drop=x out=x --help prints the help

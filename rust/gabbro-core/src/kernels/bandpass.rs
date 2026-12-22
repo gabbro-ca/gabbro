@@ -1,0 +1,345 @@
+// bandpass: zero-phase Butterworth bandpass along axis 1.
+//
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The gabbro authors
+// Provenance: port of tools/bandpass/main.c, with realfft in place of
+// the vendored pocketfft.
+
+//! Each trace's discrete spectrum is scaled by a Butterworth amplitude
+//! response and transformed back, so the filter is zero phase. A low
+//! corner `flo` cuts below itself, |H| = 1/sqrt(1 + (flo/f)^(2 nlo)),
+//! taking f=0 to zero; a high corner `fhi` cuts above itself, |H| =
+//! 1/sqrt(1 + (f/fhi)^(2 nhi)). Either alone is a high- or low-pass, both
+//! a bandpass. `Design::Band` is instead the analog Butterworth band-pass
+//! of one order n (`nlo`), the order-n low-pass carried to the band by
+//! s -> (s^2 + w0^2)/(s B): |H| = 1/sqrt(1 + x^(2 n)), x = (f^2 - flo
+//! fhi)/(f (fhi - flo)), zero at f=0, which needs both corners. `passes`
+//! raises the response to that power. Without `pad` the product is a
+//! circular convolution (the
+//! trace's end wraps onto its start); with `pad` each trace is zero-padded
+//! to a fast length at least n1 plus the filter's effective length and
+//! trimmed back, which makes it the linear convolution.
+//!
+//! The kernel is generic over the sample type (`f32` or `f64`); the
+//! arithmetic is the C tool's, in f64 whatever the samples: the response,
+//! the padded length, the 1/nfft scale after the inverse transform, then
+//! the rounding back to the sample type. Only the FFT differs (realfft for
+//! pocketfft), so f32 results agree with the C tool to rounding, not bit
+//! for bit.
+
+use std::num::NonZeroUsize;
+
+use std::f64::consts::PI;
+use rayon::prelude::*;
+
+use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
+use crate::{bail, Real, Result};
+
+/// How the two corners make one response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Design {
+    /// the low cut and the high cut in series, each of its own order
+    #[default]
+    Cascade,
+    /// the analog Butterworth band-pass of one order, `nlo`, carried from
+    /// the low-pass by s -> (s^2 + w0^2)/(s B); both corners given
+    Band,
+}
+
+impl Design {
+    /// The names, as `--design` takes them.
+    pub const NAMES: [&str; 2] = ["cascade", "band"];
+}
+
+impl std::str::FromStr for Design {
+    type Err = crate::Error;
+
+    fn from_str(s: &str) -> Result<Design> {
+        Ok(match s {
+            "cascade" => Design::Cascade,
+            "band" => Design::Band,
+            _ => bail!("design={s} is not cascade or band"),
+        })
+    }
+}
+
+/// The filter asked for. A corner that is None passes everything on its
+/// side; at least one must be given.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bandpass {
+    /// Low corner, in cycles per axis-1 unit: cut below it.
+    pub flo: Option<f64>,
+    /// High corner, in cycles per axis-1 unit: cut above it.
+    pub fhi: Option<f64>,
+    /// Order of the low cut (the C default is 4).
+    pub nlo: NonZeroUsize,
+    /// Order of the high cut (the C default is 4).
+    pub nhi: NonZeroUsize,
+    /// Zero-pad for the linear convolution instead of the circular one.
+    pub pad: bool,
+    /// The cascade of two cuts, or the band of one order (`nlo`; the
+    /// caller settles it from what was given, `nhi` is not read).
+    pub design: Design,
+    /// How many times the response is applied, |H|^passes.
+    pub passes: NonZeroUsize,
+}
+
+impl Default for Bandpass {
+    fn default() -> Self {
+        Bandpass {
+            flo: None,
+            fhi: None,
+            nlo: Self::ORDER,
+            nhi: Self::ORDER,
+            pad: false,
+            design: Design::Cascade,
+            passes: NonZeroUsize::MIN,
+        }
+    }
+}
+
+impl Bandpass {
+    /// The order of either cut when none is given.
+    pub const ORDER: NonZeroUsize = NonZeroUsize::new(4).unwrap();
+
+    /// The checks that need no data: a corner given, corners positive,
+    /// and a band that is not empty (an order is at least 1 by its type).
+    pub fn validate(&self) -> Result<()> {
+        if self.flo.is_none() && self.fhi.is_none() {
+            bail!("no flo or fhi names a corner");
+        }
+        if let Some(f) = self.flo
+            && (f.is_nan() || f <= 0.0) {
+                bail!("flo must be a positive frequency");
+            }
+        if let Some(f) = self.fhi
+            && (f.is_nan() || f <= 0.0) {
+                bail!("fhi must be a positive frequency");
+            }
+        if let (Some(lo), Some(hi)) = (self.flo, self.fhi)
+            && lo >= hi {
+                bail!("flo={lo} is at or above fhi={hi}, an empty band");
+            }
+        if self.design == Design::Band && (self.flo.is_none() || self.fhi.is_none()) {
+            bail!("--design=band needs both corners, --flo and --fhi");
+        }
+        Ok(())
+    }
+}
+
+/// The amplitude response at frequency f raised to `passes`: the cuts
+/// given multiplied (validate makes a given corner positive), or the
+/// band of order `nlo`, zero at f=0.
+fn response(f: f64, p: &Bandpass) -> f64 {
+    let mut h = 1.0;
+    match (p.design, p.flo, p.fhi) {
+        (Design::Band, Some(flo), Some(fhi)) => {
+            if f.is_nan() || f <= 0.0 {
+                return 0.0;
+            }
+            let x = (f * f - flo * fhi) / (f * (fhi - flo));
+            h = 1.0 / (1.0 + x.powf(2.0 * p.nlo.get() as f64)).sqrt();
+        }
+        _ => {
+            if let Some(flo) = p.flo {
+                h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * p.nlo.get() as f64)).sqrt() } else { 0.0 };
+            }
+            if let Some(fhi) = p.fhi {
+                h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * p.nhi.get() as f64)).sqrt();
+            }
+        }
+    }
+    if p.passes.get() == 1 { h } else { h.powf(p.passes.get() as f64) }
+}
+
+/// The band design's slowest decay, in cycles per unit: the smallest
+/// |real part| of its poles. The order-n low-pass poles q = exp(i th),
+/// th = pi/2 + pi (2k+1)/(2n), go to s = (q b +- sqrt(q^2 b^2 - 4
+/// f0^2))/2, with b = fhi - flo and f0^2 = flo fhi.
+fn band_rate(flo: f64, fhi: f64, n: usize) -> f64 {
+    let (b, f02) = (fhi - flo, flo * fhi);
+    let mut rate = f64::INFINITY;
+    for k in 0..n {
+        let th = PI / 2.0 + PI * (2 * k + 1) as f64 / (2.0 * n as f64);
+        let wr = b * b * (2.0 * th).cos() - 4.0 * f02;
+        let wi = b * b * (2.0 * th).sin();
+        let sr = ((wr.hypot(wi) + wr) / 2.0).sqrt();
+        for sg in [-1.0, 1.0] {
+            let re = ((b * th.cos() + sg * sr) / 2.0).abs();
+            if re < rate {
+                rate = re;
+            }
+        }
+    }
+    rate
+}
+
+/// The samples past which the impulse response falls below a millionth:
+/// the slowest corner's envelope exp(-2 pi fc sin(pi/(2 n)) t) (the band
+/// design: its slowest pole, [`band_rate`]; `passes` changes the power,
+/// not the poles), and at least the trace when the response goes as
+/// |f|^m at zero with m = nlo passes odd, a kink whose tail is a power of
+/// t.
+fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
+    let mut rate = f64::INFINITY;
+    let band = p.design == Design::Band;
+    match (band, p.flo, p.fhi) {
+        (true, Some(flo), Some(fhi)) => rate = band_rate(flo, fhi, p.nlo.get()),
+        _ => {
+            if let Some(flo) = p.flo {
+                rate = flo * (PI / (2.0 * p.nlo.get() as f64)).sin();
+            }
+            if let Some(fhi) = p.fhi
+                && fhi * (PI / (2.0 * p.nhi.get() as f64)).sin() < rate
+            {
+                rate = fhi * (PI / (2.0 * p.nhi.get() as f64)).sin();
+            }
+        }
+    }
+    let mut len = ((1e6f64).ln() / (2.0 * PI * rate * d)).ceil();
+    let odd = !(p.nlo.get() as u128 * p.passes.get() as u128).is_multiple_of(2);
+    if (band || p.flo.is_some()) && odd && len < n as f64 {
+        len = n as f64;
+    }
+    len
+}
+
+/// A filter settled for one trace length and interval: the response on
+/// the transform's bins and the transforms, built once and applied to
+/// any number of traces.
+pub struct BandpassPlan {
+    n1: usize,
+    h: Vec<f64>,
+    fft: RealFft,
+}
+
+impl BandpassPlan {
+    /// Settle `params` for traces of `n1` samples at interval `d1`.
+    /// Refuses what the C tool refuses: fewer than two samples, a
+    /// non-positive d1, a corner at or past the Nyquist 1/(2 d1), and a
+    /// padded length past what a C int counts.
+    pub fn new(n1: usize, d1: f64, params: &Bandpass) -> Result<BandpassPlan> {
+        params.validate()?;
+        if n1 < 2 {
+            bail!("axis 1 needs at least two samples to filter");
+        }
+        if d1.is_nan() || d1 <= 0.0 {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        let nyq = 1.0 / (2.0 * d1);
+        if [params.flo, params.fhi].into_iter().flatten().any(|f| f >= nyq) {
+            bail!("a corner at or past the Nyquist 1/(2 d1) = {nyq} cuts nothing");
+        }
+        let mut nfft = n1;
+        if params.pad {
+            let len = effective_len(params, d1, n1);
+            // a transform past what memory can address is refused here, not
+            // by a failed allocation later
+            let cap = (isize::MAX as usize / 16) as f64 - n1 as f64;
+            if len.is_nan() || len > cap {
+                bail!("pad needs a transform of {} samples, more than memory can address", len + n1 as f64);
+            }
+            nfft = good_size(n1 + len as usize);
+        }
+        let h = (0..nfft / 2 + 1)
+            .map(|k| response(k as f64 / (nfft as f64 * d1), params))
+            .collect();
+        Ok(BandpassPlan { n1, h, fft: RealFft::new(nfft) })
+    }
+
+    /// The transform length: n1, or the padded length.
+    pub fn nfft(&self) -> usize {
+        self.fft.len()
+    }
+
+    fn trace<T: Real>(&self, t: &mut [T], w: &mut RealScratch) {
+        self.fft.load(w, t);
+        self.fft.forward(w);
+        for (c, &h) in w.spec.iter_mut().zip(&self.h) {
+            *c = Complex::new(c.re * h, c.im * h);
+        }
+        // the inverse drops the imaginary parts at 0 and Nyquist
+        self.fft.inverse(w);
+        let scale = 1.0 / self.nfft() as f64;
+        for (v, &x) in t.iter_mut().zip(&w.real[..self.n1]) {
+            *v = T::of_f64(x * scale);
+        }
+    }
+
+    /// Filter every trace of `data` (a whole number of n1-sample traces,
+    /// axis 1 fastest) in place, traces in parallel. Each trace is
+    /// computed alone, so the result does not depend on the threads.
+    pub fn apply<T: Real>(&self, data: &mut [T]) -> Result<()> {
+        if !data.len().is_multiple_of(self.n1) {
+            bail!("{} samples are not a whole number of traces of {}", data.len(), self.n1);
+        }
+        data.par_chunks_mut(self.n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
+        Ok(())
+    }
+}
+
+/// Filter `data`, traces of `n1` samples at interval `d1` laid end to end
+/// (axis 1 fastest), along axis 1 in place. See the module
+/// docs for the filter; the refusals are [`Bandpass::validate`]'s and
+/// [`BandpassPlan::new`]'s.
+pub fn bandpass<T: Real>(data: &mut [T], n1: usize, d1: f64, params: &Bandpass) -> Result<()> {
+    BandpassPlan::new(n1, d1, params)?.apply(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cosine_at_the_high_corner() {
+        // the tool's own example: cos(2 pi x/4), n1=8, fhi=0.25 halves its power
+        let mut x: Vec<f32> = (0..8).map(|i| (2.0 * PI * i as f64 / 4.0).cos() as f32).collect();
+        bandpass(&mut x, 8, 1.0, &Bandpass { fhi: Some(0.25), ..Default::default() }).unwrap();
+        let r = std::f32::consts::FRAC_1_SQRT_2;
+        for (i, want) in [r, 0.0, -r, 0.0, r, 0.0, -r, 0.0].iter().enumerate() {
+            assert!((x[i] - want).abs() < 1e-6, "sample {i}: {} vs {want}", x[i]);
+        }
+    }
+
+    #[test]
+    fn highpass_removes_the_mean_and_pad_trims() {
+        let n1 = 37;
+        let mut x = vec![3.0f32; 2 * n1];
+        let p = Bandpass { flo: Some(0.05), pad: true, ..Default::default() };
+        let plan = BandpassPlan::new(n1, 1.0, &p).unwrap();
+        assert!(plan.nfft() >= n1 && good_size(plan.nfft()) == plan.nfft());
+        plan.apply(&mut x).unwrap();
+        assert_eq!(x.len(), 2 * n1);
+        // circular: a constant has nothing but f=0, which flo removes
+        let mut y = vec![3.0f32; n1];
+        bandpass(&mut y, n1, 1.0, &Bandpass { flo: Some(0.05), ..Default::default() }).unwrap();
+        assert!(y.iter().all(|v| v.abs() < 1e-5));
+    }
+
+    #[test]
+    fn f64_agrees_with_f32() {
+        let n1 = 101;
+        let x: Vec<f64> = (0..3 * n1).map(|i| ((i * 7919) % 97) as f64 / 97.0 - 0.5).collect();
+        let p = Bandpass { flo: Some(0.05), fhi: Some(0.3), pad: true, ..Default::default() };
+        let mut d = x.clone();
+        bandpass(&mut d, n1, 1.0, &p).unwrap();
+        let mut s: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+        bandpass(&mut s, n1, 1.0, &p).unwrap();
+        for (a, b) in d.iter().zip(&s) {
+            assert!((a - *b as f64).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn refusals() {
+        let p = |flo, fhi| Bandpass { flo, fhi, ..Default::default() };
+        assert!(p(None, None).validate().is_err());
+        assert!(p(Some(-1.0), None).validate().is_err());
+        assert!(p(Some(0.3), Some(0.2)).validate().is_err());
+        assert!(BandpassPlan::new(8, 1.0, &p(None, Some(0.5))).is_err()); // Nyquist
+        assert!(BandpassPlan::new(1, 1.0, &p(None, Some(0.2))).is_err());
+        assert!(BandpassPlan::new(8, 0.0, &p(None, Some(0.2))).is_err());
+        assert_eq!(good_size(13), 14);
+        assert_eq!(good_size(17), 18);
+    }
+}
