@@ -50,7 +50,7 @@ use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
-use crate::kernels::velan::{Scan, Sums, Velan};
+use crate::kernels::velan::{Scan, Velan};
 use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
@@ -2371,8 +2371,8 @@ impl WholeRun for VelanRun {
             self.notes.say(note.clone());
         }
         Ok(match b {
-            Block::F32(v) => Block::F32(self.scan.panels(&v, Sums::Prefix)),
-            Block::F64(v) => Block::F64(self.scan.panels(&v, Sums::Blocks)),
+            Block::F32(v) => Block::F32(self.scan.panels(&v)),
+            Block::F64(v) => Block::F64(self.scan.panels(&v)),
             _ => bail!("velan was handed samples of the wrong type"),
         })
     }

@@ -3,7 +3,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/slant/main.c.
+// Provenance: port of tools/slant/main.c; a float gather's lines are
+// summed in double, where C sums them into float.
 
 //! A line t = tau + p x crosses trace x at i + p x / d1 samples from
 //! sample i; the value there is shared between the two samples around
@@ -11,8 +12,10 @@
 //! just beyond each end included, so a line that leaves a trace less
 //! than one sample outside still takes the end sample by its weight.
 //! Every product and sum is a separate rounding, as the C tool keeps
-//! them (no multiply and add fused), and a float trace takes each
-//! line's value narrowed, as the C tool sums into float.
+//! them (no multiply and add fused). The lines are summed in double
+//! whatever the type, a gather's panel at a time, and each sum is
+//! rounded to the type once, so a float panel is the double one
+//! narrowed.
 
 use crate::Real;
 
@@ -76,14 +79,20 @@ pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: 
             *a = b.as_();
         }
     }
+    // one slope's sums in double
+    let mut acc = vec![0.0f64; n1];
     for (dst, &pk) in out.chunks_exact_mut(n1).zip(p) {
+        acc.fill(0.0);
         for (tr, &xj) in pad.chunks_exact(w).zip(x) {
             let sh = pk * xj / d1;
             let (lo, hi) = reach(sh, n1);
-            for (i, o) in dst.iter_mut().enumerate().take(hi).skip(lo) {
+            for (i, a) in acc.iter_mut().enumerate().take(hi).skip(lo) {
                 let (m, f) = crossing(i as f64 + sh);
-                *o = *o + T::of_f64((1.0 - f) * tr[m] + f * tr[m + 1]);
+                *a += (1.0 - f) * tr[m] + f * tr[m + 1];
             }
+        }
+        for (o, &a) in dst.iter_mut().zip(&acc) {
+            *o = T::of_f64(a);
         }
     }
 }
@@ -94,8 +103,9 @@ pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: 
 /// around it by the weights the stack reads with.
 pub fn adjoint<T: Real>(m: &[T], p: &[f64], x: &[f64], n1: usize, d1: f64, out: &mut [T]) {
     let w = n1 + 2;
-    // each output trace with a sample beyond each end, dropped after
-    let mut acc = vec![T::zero(); x.len() * w];
+    // each output trace in double with a sample beyond each end, dropped
+    // after
+    let mut acc = vec![0.0f64; x.len() * w];
     for (src, &pk) in m.chunks_exact(n1).zip(p) {
         for (dst, &xj) in acc.chunks_exact_mut(w).zip(x) {
             let sh = pk * xj / d1;
@@ -103,13 +113,15 @@ pub fn adjoint<T: Real>(m: &[T], p: &[f64], x: &[f64], n1: usize, d1: f64, out: 
             for (i, s) in src.iter().enumerate().take(hi).skip(lo) {
                 let (k, f) = crossing(i as f64 + sh);
                 let v: f64 = s.as_();
-                dst[k] = dst[k] + T::of_f64((1.0 - f) * v);
-                dst[k + 1] = dst[k + 1] + T::of_f64(f * v);
+                dst[k] += (1.0 - f) * v;
+                dst[k + 1] += f * v;
             }
         }
     }
     for (o, a) in out.chunks_exact_mut(n1).zip(acc.chunks_exact(w)) {
-        o.copy_from_slice(&a[1..=n1]);
+        for (o, &a) in o.iter_mut().zip(&a[1..=n1]) {
+            *o = T::of_f64(a);
+        }
     }
 }
 
@@ -160,13 +172,40 @@ mod tests {
     }
 
     #[test]
-    fn a_float_trace_sums_each_line_narrowed() {
+    fn a_float_panel_sums_its_lines_in_double_and_rounds_once() {
         // half a sample along: each line's value is the mean of two
-        // samples in double, narrowed, and the two lines add in float
+        // samples in double, and the two lines add in double
         let d = [0.1f32, 0.7, 0.3, 0.2, 0.9, 0.4];
         let mut out = [0.0f32; 3];
         forward(&d, &[1.0, 1.0], &[0.5], 3, 1.0, &mut out);
-        let line = |a: f32, b: f32| (0.5 * a as f64 + 0.5 * b as f64) as f32;
-        assert_eq!(out[0], 0.0f32 + line(0.1, 0.7) + line(0.2, 0.9));
+        let line = |a: f32, b: f32| 0.5 * a as f64 + 0.5 * b as f64;
+        assert_eq!(out[0], (0.0 + line(0.1, 0.7) + line(0.2, 0.9)) as f32);
+        // a loud trace and 64 of ones: at slope 0 the ones add to the
+        // loud one in double (100000064, a float), where adding each to a
+        // float sum kept 1e8; and the adjoint the same way, 64 slopes of
+        // ones into one offset beside a loud slope
+        let n1 = 4;
+        let mut d = vec![1.0f32; 65 * n1];
+        d[..n1].fill(1e8);
+        let x: Vec<f64> = (0..65).map(|j| j as f64).collect();
+        let mut out = vec![0.0f32; n1];
+        forward(&d, &x, &[0.0], n1, 1.0, &mut out);
+        assert_eq!(out, vec![100000064.0f32; n1]);
+        let p = vec![0.0; 65];
+        let mut out = vec![0.0f32; n1];
+        adjoint(&d, &p, &[0.0], n1, 1.0, &mut out);
+        assert_eq!(out, vec![100000064.0f32; n1]);
+        // and either way a float panel is the double one narrowed
+        let d: Vec<f32> = (0..7 * 4).map(|k| ((k * 37 % 11) as f32 - 5.0) / 3.0 + if k % 9 == 0 { 3e7 } else { 0.0 }).collect();
+        let dd: Vec<f64> = d.iter().map(|&v| v as f64).collect();
+        let (xs, ps) = ([0.0, 0.7, 1.9, 3.1], [-0.6, 0.0, 0.45]);
+        let (mut f, mut g) = (vec![0.0f32; 21], vec![0.0f64; 21]);
+        forward(&d, &xs, &ps, 7, 0.5, &mut f);
+        forward(&dd, &xs, &ps, 7, 0.5, &mut g);
+        assert!(f.iter().zip(&g).all(|(&a, &b)| a == b as f32), "{f:?}");
+        let (mut f, mut g) = (vec![0.0f32; 28], vec![0.0f64; 28]);
+        adjoint(&d[..21], &ps, &xs, 7, 0.5, &mut f);
+        adjoint(&dd[..21], &ps, &xs, 7, 0.5, &mut g);
+        assert!(f.iter().zip(&g).all(|(&a, &b)| a == b as f32), "{f:?}");
     }
 }

@@ -30,10 +30,9 @@ use crate::tools::ToolArgs;
                   is nmo's: time on axis 1 starting at or after zero, offset on axis 2; a third axis means one \
                   panel per gather. The whole gather is held in memory, and the panel beside it. Float or \
                   double data; run dd first for anything else. The stack, the energy and their sums are double \
-                  either way, and the panel keeps the gather's type: double in, double out. With a double \
-                  gather each window is summed from its own samples alone, so a quiet window late in a \
-                  decaying trace keeps double accuracy; a float gather's window sums are differences of running \
-                  sums over the whole trace and lose accuracy there.\n\n\
+                  either way, and the panel keeps the gather's type: double in, double out. Each window is summed \
+                  from its own samples alone, so a quiet window late in a decaying trace keeps double accuracy, \
+                  float gather or double.\n\n\
                   When axis 2 is still the trace number of a SEG-Y or SU read (label2=\"Trace\" and no unit2), \
                   the tool says so in one line on stderr and runs on it as it is, o2 and d2 taken for the \
                   offsets; put o2= d2= label2=Offset unit2= sets the offsets first, or --x gives them, and then \
