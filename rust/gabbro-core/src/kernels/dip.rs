@@ -25,7 +25,7 @@ fn taps_on(n1: usize, i: usize, s: f64) -> bool {
 /// holding the box's first sample plus the prefix of the next, or one
 /// of the two where the box is clipped at the line's end. Every sum adds
 /// the samples of its own box and no others. `pre` and `suf` hold n.
-fn box_line(v: &mut [f64], base: usize, stride: usize, n: usize, r: usize, pre: &mut [f64], suf: &mut [f64]) {
+pub(crate) fn box_line(v: &mut [f64], base: usize, stride: usize, n: usize, r: usize, pre: &mut [f64], suf: &mut [f64]) {
     let w = 2 * r - 1;
     for b in (0..n).step_by(w) {
         let e = (b + w).min(n);
