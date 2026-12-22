@@ -2022,7 +2022,7 @@ impl StepSpec for SlantSpec {
         let gathers: usize = m.counts()[2..].iter().product();
         let bytes = gathers.checked_mul(n1).and_then(|s| s.checked_mul(nout)).and_then(|s| s.checked_mul(dtype.size()));
         if bytes.is_none_or(|b| b > isize::MAX as usize) {
-            bail!("{nout} {what} of {n1} samples for each of {gathers} gathers are more than memory can hold");
+            bail!("{nout} {what} of {n1} samples each, for a gather count of {gathers}, are more than memory can hold");
         }
 
         let steps = |o: f64, d: f64, n: usize| (0..n).map(|k| o + k as f64 * d).collect::<Vec<f64>>();
