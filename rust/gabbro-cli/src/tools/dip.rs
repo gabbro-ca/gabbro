@@ -25,8 +25,8 @@ use crate::tools::ToolArgs;
                   to |p| <= --pmax, the field then averaged over a triangle of the same half-widths. A residual \
                   that reads a sample that is not finite is left out of the update, and said once; so is one \
                   whose taps fall off the trace, unless its box holds no other. The last trace takes the slope \
-                  of the one before. Float or double data; run dd first for anything else. The sums are double, \
-                  and the output keeps the input's type. The whole input is held in memory, and its slope field \
+                  of the one before. Float or double data; run dd first for anything else. The sums and the \
+                  slope field are double through every pass, and the output keeps the input's type. The whole input is held in memory, and its slope field \
                   beside it."
 )]
 pub struct Args {

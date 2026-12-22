@@ -5,7 +5,9 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/dip/main.c, and of pw_taps_on in
 // tools/pwd/plane.h; the rest of the read it shares with pwd
-// (pw_coef, pw_tap, pw_norm, pw_resid) is kernels::plane's.
+// (pw_coef, pw_tap, pw_norm, pw_resid) is kernels::plane's. The slope
+// field stays double through the passes, where C stores a float one as
+// float after each.
 
 use rayon::prelude::*;
 
@@ -124,6 +126,8 @@ pub struct Dip {
 /// The scratch of one panel.
 #[derive(Default)]
 struct Work {
+    /// the slope field, double whatever the input
+    sl: Vec<f64>,
     num: Vec<f64>,
     den: Vec<f64>,
     nfb: Vec<f64>,
@@ -161,8 +165,8 @@ impl Dip {
         }
     }
 
-    /// The slope field of one panel `x` into `s`, as the C tool computes
-    /// it: in double, the field stored as `T` between passes.
+    /// The slope field of one panel `x` into `s`: in double through every
+    /// pass, and rounded to `T` once at the end.
     fn panel<T: Real>(&self, x: &[T], s: &mut [T], wk: &mut Work) {
         let (n1, w) = (self.n1, self.n2 - 1);
         let len = n1 * w;
@@ -173,7 +177,8 @@ impl Dip {
         let m = n1.max(self.n2) + 1;
         wk.a.resize(m, 0.0);
         wk.b.resize(2 * m, 0.0);
-        s.fill(T::of_f64(self.p0));
+        wk.sl.clear();
+        wk.sl.resize(len, self.p0);
         for _ in 0..self.niter {
             // the residual and its slope derivative per sample: the update
             // is the smoothed gauss-newton step. a residual that reads a
@@ -183,7 +188,7 @@ impl Dip {
                 let (left, right) = (j * n1, j * n1 + n1);
                 for i in 0..n1 {
                     let k = j * n1 + i;
-                    let sv: f64 = s[k].as_();
+                    let sv = wk.sl[k];
                     let (r, g) = resid_d(x, left, right, n1, i, sv);
                     let (nm, dn) = (-r * g, g * g);
                     let ok = nm.is_finite() && dn.is_finite();
@@ -196,7 +201,7 @@ impl Dip {
                     }
                 }
             }
-            let Work { num, den, nfb, dfb, a, b } = wk;
+            let Work { sl, num, den, nfb, dfb, a, b } = wk;
             self.smooth2(num, false, a, b);
             self.smooth2(den, false, a, b);
             if self.fb {
@@ -209,7 +214,7 @@ impl Dip {
                     (d, nm) = (dfb[k], nfb[k]);
                 }
                 let ds = if d > 0.0 && d.is_finite() && nm.is_finite() { nm / d } else { 0.0 };
-                let sk: f64 = s[k].as_() + ds.clamp(-1.0, 1.0);
+                let sk = sl[k] + ds.clamp(-1.0, 1.0);
                 num[k] = sk.clamp(-self.pmax, self.pmax);
             }
             // the slope field itself, averaged over a triangle of the same
@@ -218,9 +223,12 @@ impl Dip {
             for j in 0..w {
                 for i in 0..n1 {
                     let k = j * n1 + i;
-                    s[k] = T::of_f64(num[k] / (tri_wsum(i, n1, self.rect1) * tri_wsum(j, w, self.rect2)));
+                    sl[k] = num[k] / (tri_wsum(i, n1, self.rect1) * tri_wsum(j, w, self.rect2));
                 }
             }
+        }
+        for (s, &v) in s.iter_mut().zip(&wk.sl) {
+            *s = T::of_f64(v);
         }
         // the last trace has no residual of its own
         let (head, last) = s.split_at_mut(w * n1);
@@ -254,6 +262,24 @@ mod tests {
         let ramp: Vec<f32> = (0..3).flat_map(|j| (0..8).map(move |i| i as f32 - 0.5 * j as f32)).collect();
         let s = Dip::new(8, 3, 1, 1, 5, 0.0, 2.0).field(&ramp);
         assert!(s.iter().all(|&v| v == 0.5), "{s:?}");
+    }
+
+    #[test]
+    fn a_float_panel_is_the_double_one_rounded_once() {
+        // the slope stays double through the passes, so a float input's
+        // field is its double twin's narrowed once, bit for bit
+        let (n1, n2) = (50, 12);
+        let x: Vec<f32> = (0..n2)
+            .flat_map(|j| (0..n1).map(move |i| ((0.3 * (i as f64 - 0.7 * j as f64)).sin() + 0.2 * (0.11 * (i * j) as f64).cos()) as f32))
+            .collect();
+        let xd: Vec<f64> = x.iter().map(|&v| v as f64).collect();
+        for (rect1, rect2, niter, p0) in [(3, 2, 5, 0.0), (5, 1, 8, 0.1), (2, 3, 3, -0.3)] {
+            let d = Dip::new(n1, n2, rect1, rect2, niter, p0, 2.0);
+            let (sf, sd) = (d.field(&x), d.field(&xd));
+            for (k, (&f, &v)) in sf.iter().zip(&sd).enumerate() {
+                assert_eq!(f.to_bits(), (v as f32).to_bits(), "rect {rect1} {rect2} niter {niter} at {k}: {f} vs {v}");
+            }
+        }
     }
 
     #[test]
