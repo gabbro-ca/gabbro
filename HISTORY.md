@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `dd8c5d55` (2026-12-21) ci: rerun a macos job github's hosted pool never placed
 - `970e5478` (2026-12-21) Merge adr-active-scope: adr: 0082, gabbro-active widens to the active processing of a land reflection line, and all migration and imaging go to gabbro-image (#605)
 - `ff8cb643` (2026-12-21) adr: 0082, gabbro-active widens to the active processing of a land reflection line, and all migration and imaging go to gabbro-image (the maintainer's rulings of 2026-12-21)
 - `f3fb2af2` (2026-12-21) Merge help-doi: docs: help.md cites gabbro by its Zenodo DOI (#603)
