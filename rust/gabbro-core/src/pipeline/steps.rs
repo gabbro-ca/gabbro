@@ -21,6 +21,7 @@ use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::filter::{FilterPlan, Response};
+use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
@@ -108,6 +109,56 @@ impl RealOp for FilterRun {
 impl TraceRun for FilterRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("filter", self)
+    }
+}
+
+// ---- psd ----------------------------------------------------------------------
+
+struct PsdSpec(PsdTaper);
+
+/// `gb psd`: the one-sided power spectral density of every trace, axis 1
+/// becoming frequency.
+pub fn psd(taper: PsdTaper) -> Step {
+    Box::new(PsdSpec(taper))
+}
+
+impl StepSpec for PsdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            bail!("psd works on real samples (float or double), and this input is {}", dtype.name());
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+        // settles every refusal on the axis before the output exists
+        let plan = PsdPlan::new(ax1.n, ax1.d, self.0)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to transform");
+        }
+        let mut meta = m.clone();
+        // the frequency axis fft1 gives the same trace: 0 by 1/(n d1), in
+        // Hz for seconds and 1/unit for any other unit
+        meta.axes[0] = crate::kernels::fft1::forward_axis(ax1, ax1.n)?.0;
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(PsdRun(plan))) })
+    }
+}
+
+struct PsdRun(PsdPlan);
+
+impl TraceRun for PsdRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let p = &self.0;
+        Ok(match b {
+            Block::F32(v) => {
+                let mut out = vec![0f32; v.len() / p.n1() * p.bins()];
+                p.apply(&v, &mut out)?;
+                Block::F32(out)
+            }
+            Block::F64(v) => {
+                let mut out = vec![0f64; v.len() / p.n1() * p.bins()];
+                p.apply(&v, &mut out)?;
+                Block::F64(out)
+            }
+            _ => bail!("psd was handed samples of the wrong type"),
+        })
     }
 }
 

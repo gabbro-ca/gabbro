@@ -27,6 +27,7 @@ pub mod nmo;
 pub mod noise;
 pub mod pad;
 pub mod plane;
+pub mod psd;
 pub mod put;
 pub mod pwd;
 pub mod pwsmooth;

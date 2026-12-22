@@ -32,6 +32,7 @@ pub mod mutter;
 pub mod nmo;
 pub mod noise;
 pub mod pad;
+pub mod psd;
 pub mod put;
 pub mod pwd;
 pub mod pwsmooth;
@@ -142,6 +143,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<nmo::Args>(),
     tool::<noise::Args>(),
     tool::<pad::Args>(),
+    tool::<psd::Args>(),
     tool::<put::Args>(),
     tool::<pwd::Args>(),
     tool::<pwsmooth::Args>(),

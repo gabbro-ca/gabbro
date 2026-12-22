@@ -42,3 +42,4 @@ velan: A scan with no velocity axis is refused
 # is needed (--p or --dip)
 pwd: A destructor with no dip is refused
 pwsmooth: A smoother with no slope is refused
+psd: A taper must be hann or none
