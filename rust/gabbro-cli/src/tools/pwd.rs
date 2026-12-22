@@ -8,9 +8,9 @@
 use std::path::PathBuf;
 
 use clap::ArgMatches;
-use gabbro_core::pipeline::steps::{self, SlopeArgs};
+use gabbro_core::pipeline::steps::{self, SlopeBy};
 use gabbro_core::pipeline::Step;
-use gabbro_core::Result;
+use gabbro_core::{bail, Result};
 
 use crate::cli;
 use crate::tools::nmo::run_whole;
@@ -44,19 +44,35 @@ use crate::tools::ToolArgs;
                   input or --dip is double, a float one promoted, and float when both are float."
 )]
 pub struct Args {
+    #[command(flatten)]
+    pub slope: Slope,
+    #[command(flatten)]
+    pub common: cli::Common,
+}
+
+/// The slope of pwd and pwsmooth: --p or --dip, and clap refuses a call
+/// that gives both or neither.
+#[derive(clap::Args, Debug, Clone)]
+#[group(id = "slope", required = true, multiple = false)]
+pub struct Slope {
     /// one grid slope for the whole panel, in time samples per trace; nan, inf, or a slope past n1-1 is refused
     #[arg(long)]
     pub p: Option<f64>,
     /// a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis)
     #[arg(long, value_name = "FILE")]
     pub dip: Option<PathBuf>,
-    #[command(flatten)]
-    pub common: cli::Common,
 }
 
-impl Args {
-    fn args(&self) -> SlopeArgs {
-        SlopeArgs { p: self.p, dip: self.dip.clone() }
+impl Slope {
+    /// The one slope given, as the step takes it.
+    pub fn by(&self) -> Result<SlopeBy> {
+        match (self.p, &self.dip) {
+            (Some(p), None) => Ok(SlopeBy::P(p)),
+            (None, Some(dip)) => Ok(SlopeBy::Dip(dip.clone())),
+            // the slope group refuses these as the command line is read
+            (Some(_), Some(_)) => bail!("--p and --dip say the slope twice; use one"),
+            (None, None) => bail!("no --p or --dip names the slope"),
+        }
     }
 }
 
@@ -70,10 +86,10 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        steps::pwd(self.args())
+        steps::pwd(self.slope.by()?)
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        run_whole(Self::NAME, m, &self.common, &[self.dip.as_deref()], |_| self.step())
+        run_whole(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |_| self.step())
     }
 }

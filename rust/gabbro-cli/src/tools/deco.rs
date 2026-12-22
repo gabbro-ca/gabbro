@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/deco/main.c.
 
+use std::num::NonZeroUsize;
+
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
 
@@ -27,11 +29,11 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// prediction filter taps; must be given and positive
-    #[arg(long)]
-    pub nf: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub nf: Option<NonZeroUsize>,
     /// prediction distance in samples; 1 is spiking deconvolution [default: 1]
-    #[arg(long)]
-    pub gap: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub gap: Option<NonZeroUsize>,
     /// prewhitening: this fraction of the zero lag is added to it; 0 turns it off [default: 0.001]
     #[arg(long)]
     pub eps: Option<f64>,
@@ -52,6 +54,6 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        steps::deco(self.nf, self.gap.unwrap_or(1), self.eps.unwrap_or(0.001), self.ensemble)
+        steps::deco(self.nf, self.gap.unwrap_or(NonZeroUsize::MIN), self.eps.unwrap_or(0.001), self.ensemble)
     }
 }

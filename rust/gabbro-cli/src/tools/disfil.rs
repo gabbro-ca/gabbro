@@ -7,6 +7,7 @@
 
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
 use clap::ArgMatches;
@@ -28,20 +29,26 @@ const CHUNK: usize = 4096;
     allow_negative_numbers = true,
     long_about = "Values are printed in storage order, axis 1 varying fastest, each line led by the index of its \
                   first element: a float as the fewest digits that name it, never an exponent, an integer as an \
-                  integer, and a complex value as (re,im). A negative --count and a --number below one are \
-                  refused. The input streams through a block at a time; nothing is held whole. The listing is \
-                  text on the standard output, or in the file --out (-o) names. It is of one file: a second is \
-                  refused."
+                  integer, and a complex value as (re,im). --count stops the listing after that many elements, \
+                  and without it every element is listed; a --count or a --number below one is refused. The \
+                  input streams through a block at a time; nothing is held whole. The listing is text on the \
+                  standard output, or in the file --out (-o) names. It is of one file: a second is refused."
 )]
 pub struct Args {
     /// values per line, at least one [default: 5 for real data, 3 for complex]
-    #[arg(long)]
-    pub number: Option<i64>,
-    /// stop after this many elements; 0 means all [default: 0]
-    #[arg(long)]
-    pub count: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub number: Option<NonZeroUsize>,
+    /// stop after this many elements, at least one [default: every element]
+    #[arg(long, value_parser = count)]
+    pub count: Option<NonZeroUsize>,
     #[command(flatten)]
     pub common: cli::Common,
+}
+
+/// --count: a count, as cli::count reads one, whose refusal says how to
+/// ask for every element (C's count=0).
+fn count(s: &str) -> std::result::Result<NonZeroUsize, String> {
+    cli::count(s).map_err(|e| format!("{e}, or left out to list every element"))
 }
 
 /// Each sample of `bytes` (host order, of `dtype`), in order.
@@ -148,19 +155,12 @@ impl ToolArgs for Args {
             eprintln!("disfil: {note}");
         }
         let dtype = inp.dtype();
-        let number = self.number.unwrap_or(Listing::default_per_line(dtype.is_complex()) as i64);
-        if number < 1 {
-            bail!("--number={number} must be positive");
-        }
-        let count = self.count.unwrap_or(0);
-        if count < 0 {
-            bail!("--count={count} must not be negative; 0 means all");
-        }
+        let number = self.number.map_or(Listing::default_per_line(dtype.is_complex()), NonZeroUsize::get);
         let size = inp.meta().counts().iter().product::<usize>();
-        let whole = count == 0 || count as usize >= size;
-        let mut left = if whole { size } else { count as usize };
+        let mut left = self.count.map_or(size, |c| c.get().min(size));
+        let whole = left == size;
         let mut w = report_begin(out.as_deref())?;
-        let mut list = Listing::new(number as usize);
+        let mut list = Listing::new(number);
         let esize = dtype.size();
         let mut buf = vec![0u8; CHUNK.min(left) * esize];
         let mut text = String::new();
