@@ -1,0 +1,49 @@
+## macos rerun: a run of ci, nightly or rust whose macos job github's
+## hosted pool never placed is run again, up to three reruns in all.
+## since the afternoon of 2026-12-21 github has cancelled such a job
+## after 15 minutes in its queue, with the note "not acquired by Runner
+## of type hosted" and no step run (7 of 30 c core (macos) legs that
+## day, none of 36 the day before), which turns a required check red
+## for nothing. scripts/ci_macos_rerun.sh tells such a job from one a
+## newer push cancelled, and leaves alone a run a newer one replaced.
+##
+## workflow_run runs from main with a token that can rerun. the job
+## checks out main for the script and only reads and reruns through the
+## api, so no code of the triggering run, a fork's included, runs here.
+## the maintainer's word of 2026-12-21, which keeps the leg on github's
+## machines rather than falling back to his own, where a pull request's
+## code would run as him.
+
+name: macos rerun
+
+on:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] checks out main only; runs no code of the triggering run
+    workflows: [ci, nightly, rust]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: macos-rerun-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: rerun a macos job github did not place
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - name: rerun and wait, up to three times
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: sh scripts/ci_macos_rerun.sh "$REPO" "$RUN"
