@@ -4,16 +4,15 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/pwsmooth/main.c.
 
-use std::path::PathBuf;
-
 use clap::ArgMatches;
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::steps::{self, SlopeArgs};
+use gabbro_core::pipeline::steps;
 use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
 use crate::tools::nmo::run_whole;
+use crate::tools::pwd::Slope;
 use crate::tools::ToolArgs;
 
 /// Triangle smoothing along the local dip
@@ -50,20 +49,15 @@ pub struct Args {
     /// triangle half-width plus one across traces; 1 changes nothing and is refused [default: 3]
     #[arg(long)]
     pub rect: Option<i32>,
-    /// one grid slope for the whole panel, in time samples per trace; nan, inf, or a slope past n1-1 is refused
-    #[arg(long)]
-    pub p: Option<f64>,
-    /// a dip file: grid slope per sample, the input's exact shape and axes (n, d and o of every axis)
-    #[arg(long, value_name = "FILE")]
-    pub dip: Option<PathBuf>,
+    #[command(flatten)]
+    pub slope: Slope,
     #[command(flatten)]
     pub common: cli::Common,
 }
 
 impl Args {
     fn step_with(&self, notes: Notes) -> Result<Step> {
-        let args = SlopeArgs { p: self.p, dip: self.dip.clone() };
-        steps::pwsmooth(args, self.rect.unwrap_or(3).into(), notes)
+        steps::pwsmooth(self.slope.by()?, self.rect.unwrap_or(3).into(), notes)
     }
 }
 
@@ -82,6 +76,6 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        run_whole(Self::NAME, m, &self.common, &[self.dip.as_deref()], |notes| self.step_with(notes))
+        run_whole(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |notes| self.step_with(notes))
     }
 }

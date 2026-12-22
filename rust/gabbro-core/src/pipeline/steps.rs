@@ -2383,24 +2383,19 @@ impl WholeRun for VelanRun {
 /// The slope a plane-wave tool is given, in time samples per trace: one
 /// for every sample (`--p`), or a file of one a sample, of the input's
 /// exact shape and axes (`--dip`).
-#[derive(Debug, Clone, Default)]
-pub struct SlopeArgs {
-    pub p: Option<f64>,
-    pub dip: Option<PathBuf>,
+#[derive(Debug, Clone, PartialEq)]
+pub enum SlopeBy {
+    P(f64),
+    Dip(PathBuf),
 }
 
-impl SlopeArgs {
-    /// The checks before any input: one slope, and a finite one.
+impl SlopeBy {
+    /// The check before any input: a finite --p.
     fn check(&self) -> Result<()> {
-        match (self.p, &self.dip) {
-            (Some(_), Some(_)) => bail!("--p and --dip say the slope twice; use one"),
-            (None, None) => bail!("no --p or --dip names the slope"),
-            _ => {}
-        }
-        if let Some(p) = self.p
+        if let SlopeBy::P(p) = self
             && !p.is_finite()
         {
-            bail!("--p={} is not finite", dix::num(p));
+            bail!("--p={} is not finite", dix::num(*p));
         }
         Ok(())
     }
@@ -2427,12 +2422,12 @@ impl SlopeArgs {
         // a slope past n1-1 samples per trace steps past the whole trace
         // and reads nothing of it
         let lim = (n1 - 1) as f64;
-        if let Some(p) = self.p
+        if let SlopeBy::P(p) = self
             && p.abs() > lim
         {
             bail!(
                 "--p={} steps past the whole trace; |p| must be at most n1-1 = {} samples per trace",
-                dix::num(p),
+                dix::num(*p),
                 n1 - 1
             );
         }
@@ -2440,8 +2435,9 @@ impl SlopeArgs {
         if total == 0 {
             bail!("the input holds nothing to {does}");
         }
-        let Some(path) = &self.dip else {
-            return Ok((n1, n2, Slope::Const(self.p.unwrap_or(0.0)), false));
+        let path = match self {
+            SlopeBy::P(p) => return Ok((n1, n2, Slope::Const(*p), false)),
+            SlopeBy::Dip(path) => path,
         };
         let s = side::read_real("dip", path)?;
         if s.values.len() != total || !same_axes(m, &s.meta) {
@@ -2483,12 +2479,12 @@ fn plane_out(dtype: Dtype, dbl: bool) -> Dtype {
 
 // ---- pwd ----------------------------------------------------------------------
 
-struct PwdSpec(SlopeArgs);
+struct PwdSpec(SlopeBy);
 
 /// `gb pwd`: each trace's residual against the one before it, shifted
 /// along the slope by the three-point all-pass destructor, the last trace
 /// of each panel zero. The whole input is held, as the C tool holds it.
-pub fn pwd(args: SlopeArgs) -> Result<Step> {
+pub fn pwd(args: SlopeBy) -> Result<Step> {
     args.check()?;
     Ok(Box::new(PwdSpec(args)))
 }
@@ -2535,7 +2531,7 @@ impl WholeRun for PwdRun {
 // ---- pwsmooth -----------------------------------------------------------------
 
 struct PwsmoothSpec {
-    args: SlopeArgs,
+    args: SlopeBy,
     rect: usize,
     notes: Notes,
 }
@@ -2546,7 +2542,7 @@ struct PwsmoothSpec {
 /// by the explicit form of pwd's shift. Input samples that are not finite
 /// are said in `notes` once the input is read. The whole input is held,
 /// as the C tool holds it.
-pub fn pwsmooth(args: SlopeArgs, rect: i64, notes: Notes) -> Result<Step> {
+pub fn pwsmooth(args: SlopeBy, rect: i64, notes: Notes) -> Result<Step> {
     args.check()?;
     if rect < 2 {
         bail!("--rect={rect} reaches no neighbour and changes nothing");
