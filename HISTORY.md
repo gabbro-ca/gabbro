@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f021ff8b` (2026-12-21) rust: dix's forward step no longer cancels on close velocities
 - `65b4ed3a` (2026-12-21) rust: attr's sums of squares hold past 1e154 and below 1e-154
 - `07b103ae` (2026-12-21) rust: taper and dip carry double through their passes and round once
 - `363051ff` (2026-12-21) rust: agc sums each box from its own samples
