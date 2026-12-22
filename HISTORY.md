@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ee08ae46` (2026-12-22) rust: the README names the C issues, #617 to #623
 - `86515ff3` (2026-12-22) rust: the README says where the numerics now differ from C
 - `24a99017` (2026-12-21) rust: attr's scaled sums keep a nan part nan
 - `9ceb1be3` (2026-12-21) rust: velan and slant sum a float gather in double, from its own terms
