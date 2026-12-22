@@ -6,9 +6,10 @@
 
 use std::io::Write;
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::io::{Reader, Source};
-use gabbro_core::kernels::attr::{Stats, WANTS};
+use gabbro_core::kernels::attr::{Stats, Want};
 use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Result};
 
@@ -34,8 +35,8 @@ const CHUNK: usize = 4096;
 )]
 pub struct Args {
     /// print one statistic bare: rms, mean, norm, variance, stddev, min, max, nonzero, or total
-    #[arg(long)]
-    pub want: Option<String>,
+    #[arg(long, value_parser = PossibleValuesParser::new(Want::NAMES).try_map(|s| s.parse::<Want>()))]
+    pub want: Option<Want>,
     /// emit a json object instead
     #[arg(long)]
     pub json: bool,
@@ -56,11 +57,6 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, _m: &ArgMatches) -> Result<()> {
-        if let Some(w) = self.want.as_deref()
-            && !WANTS.contains(&w)
-        {
-            bail!("--want={w} is not one of {}, or {}", WANTS[..WANTS.len() - 1].join(", "), WANTS[WANTS.len() - 1]);
-        }
         let (inputs, out) = report_files(&self.common, true)?;
         let mut inp = Reader::open(inputs[0].as_deref())?;
         for note in inp.notes() {
@@ -82,8 +78,8 @@ impl ToolArgs for Args {
         if stats.n == 0 {
             bail!("file holds no elements");
         }
-        let report = match self.want.as_deref() {
-            Some(w) => format!("{}\n", stats.one(w).unwrap_or_default()),
+        let report = match self.want {
+            Some(w) => format!("{}\n", stats.one(w)),
             None if self.json => stats.json("gabbro.attr/1"),
             None => stats.text(&counts),
         };

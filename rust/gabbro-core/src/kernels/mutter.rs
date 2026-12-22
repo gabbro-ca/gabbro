@@ -7,7 +7,7 @@
 
 use std::f64::consts::PI;
 
-use crate::Real;
+use crate::{bail, Error, Real, Result};
 
 /// The shape of the taper over `tlen` past the mute time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -17,6 +17,29 @@ pub enum Taper {
     Linear,
     /// 0.5 (1 - cos(pi u))
     Cosine,
+}
+
+impl Taper {
+    pub const NAMES: [&'static str; 2] = ["linear", "cosine"];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Taper::Linear => "linear",
+            Taper::Cosine => "cosine",
+        }
+    }
+}
+
+impl std::str::FromStr for Taper {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Taper> {
+        match s {
+            "linear" => Ok(Taper::Linear),
+            "cosine" => Ok(Taper::Cosine),
+            _ => bail!("--taper={s} is not linear or cosine"),
+        }
+    }
 }
 
 /// The weight of a sample by its time against its trace's mute time:
