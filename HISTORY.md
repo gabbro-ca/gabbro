@@ -131,6 +131,26 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b1e3f515` (2026-12-22) Merge rust-types: rust: option names and counts as clap types (#534's types) (#627)
+- `4ac1e7c3` (2026-12-22) rust: the README says disfil --count=0 is refused
+- `757dbe63` (2026-12-21) rust: slant's refusal of a panel past memory reads for a single gather
+- `57a773d6` (2026-12-21) rust: a python test of the typed options, names and counts given as keywords
+- `c222c8fb` (2026-12-21) rust: disfil --count left out lists every element, and --count=0 is refused
+- `35183dbe` (2026-12-21) rust: counts are cli::count, refused below one as the command line is read
+- `716d0005` (2026-12-21) rust: pwd and pwsmooth take --p or --dip as one clap group
+- `f1dbf84b` (2026-12-21) rust: stack --op, wavelet --type, attr --want and mutter --taper take names clap checks
+- `55535bb9` (2026-12-22) Merge rust-numerics: rust: agc, taper, dip, attr, dix, velan and slant sum and round in double (#534's numerics) (#625)
+- `ee08ae46` (2026-12-22) rust: the README names the C issues, #617 to #623
+- `86515ff3` (2026-12-22) rust: the README says where the numerics now differ from C
+- `24a99017` (2026-12-21) rust: attr's scaled sums keep a nan part nan
+- `9ceb1be3` (2026-12-21) rust: velan and slant sum a float gather in double, from its own terms
+- `f021ff8b` (2026-12-21) rust: dix's forward step no longer cancels on close velocities
+- `65b4ed3a` (2026-12-21) rust: attr's sums of squares hold past 1e154 and below 1e-154
+- `07b103ae` (2026-12-21) rust: taper and dip carry double through their passes and round once
+- `363051ff` (2026-12-21) rust: agc sums each box from its own samples
+- `19957559` (2026-12-22) Merge rust-minimums: rust: resamp, stretch and bandpass take a one-sample trace, and bandpass --pad is held to --mem (#626)
+- `86093029` (2026-12-21) rust: bandpass --pad is held to --mem
+- `5a066dbe` (2026-12-21) rust: resamp, stretch and bandpass take a one-sample trace
 - `1212ba6d` (2026-12-20) Merge step0-wave-suite: docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0 (#584)
 - `8cf22d1f` (2026-12-20) Merge main into step0-wave-suite: main at fd01ca33 (#582); the branch adds two documents and changes no file of main
 - `2fc19986` (2026-12-20) docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0

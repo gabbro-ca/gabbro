@@ -20,9 +20,11 @@ of its tool.toml is mapped to the rust option the shim would give it
 (n1= to --n, squeeze= to --no-squeeze), and has to be one of the options
 `gb <tool> --help` lists. every option the help lists has to come from a
 param too, apart from the ones every tool has (--out, --format, the RSF
-datapaths, --verbose and --help). a tool.toml that gains a param the
-port lacks, or a port that gains an option tool.toml doesn't document,
-fails the run. the Rust gb is GB_RUST, as for the shim, or --gb.
+datapaths, --verbose and --help), and the few in PORT_ONLY, which the
+port takes on purpose where C has no param. a tool.toml that gains a
+param the port lacks, or a port that gains an option tool.toml doesn't
+document and PORT_ONLY doesn't list, fails the run. the Rust gb is
+GB_RUST, as for the shim, or --gb.
 '''
 import argparse
 import re
@@ -34,6 +36,11 @@ from check_reference import HERE, shim
 
 TOOLS = HERE.parent.parent / 'tools'
 EVERY_TOOL = {'--out', '--format', '--rsf-reldatapath', '--rsf-absdatapath', '--verbose', '--help'}
+## options the port takes where the C tool has no param, each on purpose:
+## (tool, option) and why
+PORT_ONLY = {
+    ('bandpass', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
+}
 OPTION = re.compile(r'^\s+(?:-\w, )?(--[a-z0-9][a-z0-9-]*)')
 
 
@@ -70,11 +77,13 @@ def main():
                 print(f'check_params: {tool}: {row["name"]}= in tool.toml has no rust option'
                       + (f' ({", ".join(sorted(missing))} is not one)' if missing else ''))
                 bad += 1
-        for opt in sorted(have - reached - EVERY_TOOL):
+        own = {opt for (t, opt) in PORT_ONLY if t == tool}
+        for opt in sorted(have - reached - EVERY_TOOL - own):
             print(f'check_params: {tool}: {opt} has no [[param]] in tool.toml')
             bad += 1
         if bad == before:
-            print(f'check_params: {tool}: {len(rows)} params, {len(have - EVERY_TOOL)} options, the same')
+            mine = f', and {", ".join(sorted(own))} the port\'s own' if own else ''
+            print(f'check_params: {tool}: {len(rows)} params, {len(have - EVERY_TOOL - own)} options, the same{mine}')
     return 1 if bad else 0
 
 

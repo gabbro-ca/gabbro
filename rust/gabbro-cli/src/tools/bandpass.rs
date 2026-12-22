@@ -31,7 +31,13 @@ use crate::tools::ToolArgs;
                   1/(2 d1), or flo at or above fhi is refused. Without --pad the product is a circular \
                   convolution and the trace's end wraps onto its start; --pad zero-pads each trace to a fast \
                   length at least n1 plus the filter's effective length and trims back, the linear \
-                  convolution. Traces stream through block by block. Float or double data; the output keeps the input's format."
+                  convolution. That transform is held to --mem: one whose buffers (two rows of its length in \
+                  doubles for each thread, and three and a half more for the plans and the response) do not fit \
+                  is refused before anything is written, naming its length, the memory it needs, and what \
+                  shortens it. A one-sample trace is filtered too: its spectrum is the one bin at f=0, so it comes \
+                  out scaled by |H(0)|^passes (zero under --flo or --design=band, unchanged under --fhi alone), and \
+                  with --pad by the zero lag of the filter's impulse response. Traces stream through block by \
+                  block. Float or double data; the output keeps the input's format."
 )]
 pub struct Args {
     /// low corner, in cycles per axis-1 unit: cut below it
@@ -58,6 +64,10 @@ pub struct Args {
     /// its corners at one half [default: 1]
     #[arg(long, value_parser = cli::count)]
     pub passes: Option<NonZeroUsize>,
+    /// gigabytes --pad's transform may hold, every thread's rows and the plans together [default: 70 percent of
+    /// the tightest of the cgroup, SLURM, and node limits]
+    #[arg(long)]
+    pub mem: Option<f64>,
     #[command(flatten)]
     pub common: cli::Common,
 }
@@ -69,6 +79,10 @@ impl ToolArgs for Args {
 
     fn common(&self) -> &cli::Common {
         &self.common
+    }
+
+    fn mem(&self) -> Option<f64> {
+        self.mem
     }
 
     fn step(&self) -> Result<Step> {
