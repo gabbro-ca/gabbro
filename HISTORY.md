@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b1e3f515` (2026-12-22) Merge rust-types: rust: option names and counts as clap types (#534's types) (#627)
 - `4ac1e7c3` (2026-12-22) rust: the README says disfil --count=0 is refused
 - `757dbe63` (2026-12-21) rust: slant's refusal of a panel past memory reads for a single gather
 - `57a773d6` (2026-12-21) rust: a python test of the typed options, names and counts given as keywords
