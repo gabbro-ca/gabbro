@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c222c8fb` (2026-12-21) rust: disfil --count left out lists every element, and --count=0 is refused
 - `35183dbe` (2026-12-21) rust: counts are cli::count, refused below one as the command line is read
 - `716d0005` (2026-12-21) rust: pwd and pwsmooth take --p or --dip as one clap group
 - `f1dbf84b` (2026-12-21) rust: stack --op, wavelet --type, attr --want and mutter --taper take names clap checks
