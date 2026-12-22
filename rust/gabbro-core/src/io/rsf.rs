@@ -1050,6 +1050,20 @@ impl RsfIn {
         }
     }
 
+    /// Back to the first sample of a binary held whole, mapped or parsed,
+    /// so that a second read takes the very bytes the first did, whatever
+    /// the file's name is given to meanwhile. False for a stream, which
+    /// cannot go back.
+    pub fn rewind(&mut self) -> bool {
+        match &mut self.src {
+            Source::Mapped(_, pos) | Source::Parsed(_, pos) => {
+                *pos = 0;
+                true
+            }
+            Source::Stream(_) => false,
+        }
+    }
+
     /// The precision of a real-valued input, or an error naming its type.
     pub fn precision(&self) -> Result<Precision> {
         let d = self.header.dtype;
@@ -1569,6 +1583,42 @@ mod tests {
         let mapped = inp.mapped().is_some();
         fs::remove_dir_all(&dir).unwrap();
         (v, mapped)
+    }
+
+    #[test]
+    fn a_rewound_file_reads_what_it_read_before_after_its_name_is_reused() {
+        let dir = std::env::temp_dir().join(format!("gb-rsf-rewind-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, v: [f32; 3]| {
+            let mut raw = b"n1=3 data_format=\"native_float\" in=\"stdin\"\n".to_vec();
+            raw.extend_from_slice(SEP);
+            raw.extend_from_slice(bytemuck::cast_slice(&v));
+            fs::write(dir.join(name), raw).unwrap();
+        };
+        file("x.rsf", [1.0, 2.0, 3.0]);
+        let mut inp = RsfIn::open(Some(&dir.join("x.rsf"))).unwrap();
+        let mut first = [0.0f32; 3];
+        inp.read_exact(bytemuck::cast_slice_mut(&mut first)).unwrap();
+        // another file moved onto the name between the two reads (windows
+        // refuses to replace a file that is mapped, so it cannot happen there)
+        if cfg!(unix) {
+            file("y.rsf", [7.0, 8.0, 9.0]);
+            fs::rename(dir.join("y.rsf"), dir.join("x.rsf")).unwrap();
+        }
+        assert!(inp.rewind());
+        let mut again = [0.0f32; 3];
+        inp.read_exact(bytemuck::cast_slice_mut(&mut again)).unwrap();
+        assert_eq!((first, again), ([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]));
+        // a text binary is parsed whole, and goes back the same way
+        let text = dir.join("t.rsf");
+        fs::write(&text, [&b"n1=2 data_format=\"ascii_float\" in=\"stdin\"\n"[..], SEP, &b"4 5"[..]].concat()).unwrap();
+        let mut inp = RsfIn::open(Some(&text)).unwrap();
+        let mut v = [0.0f32; 2];
+        inp.read_exact(bytemuck::cast_slice_mut(&mut v)).unwrap();
+        assert!(inp.rewind());
+        inp.read_exact(bytemuck::cast_slice_mut(&mut v)).unwrap();
+        assert_eq!(v, [4.0, 5.0]);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

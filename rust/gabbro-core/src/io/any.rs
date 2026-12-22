@@ -139,6 +139,16 @@ impl Reader {
         }
     }
 
+    /// Back to the first sample of an RSF binary held whole (mapped or
+    /// parsed), for a second read of the same bytes; false for any other
+    /// input, which would have to be opened again.
+    pub fn rewind(&mut self) -> bool {
+        match self {
+            Reader::Rsf(i) => i.rewind(),
+            _ => false,
+        }
+    }
+
     /// The files this input reads, which an output must not overwrite.
     pub fn files(&self) -> Vec<PathBuf> {
         match self {
