@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/slant/main.c.
 
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use clap::ArgMatches;
@@ -34,8 +35,8 @@ use crate::tools::ToolArgs;
                   wanted). The forward records the offset axis it replaced as slant_ keys and --inv restores it \
                   as typed, or takes --x0, --dx and --nx when the keys are absent; a contradiction is refused. \
                   The whole input is held in memory, and the output beside it. Float or double data, and the \
-                  output keeps the input's type: a double input is held and its lines summed in double, where a \
-                  float one sums them into float traces. Run dd first for anything else.\n\n\
+                  output keeps the input's type: the lines are summed in double either way, and a float output \
+                  rounds each sum once. Run dd first for anything else.\n\n\
                   When axis 2 of the forward's input is still the trace number of a SEG-Y or SU read \
                   (label2=\"Trace\" and no unit2), the tool says so in one line on stderr and runs on it as it \
                   is, o2 and d2 taken for the offsets; put o2= d2= label2=Offset unit2= sets the offsets first, \
@@ -57,8 +58,8 @@ pub struct Args {
     #[arg(long)]
     pub dp: Option<f64>,
     /// how many slopes; forward only
-    #[arg(long)]
-    pub np: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub np: Option<NonZeroUsize>,
     /// the adjoint: spread the tau-p panel back to offset
     #[arg(long)]
     pub inv: bool,
@@ -71,8 +72,8 @@ pub struct Args {
     #[arg(long)]
     pub dx: Option<f64>,
     /// --inv: offset count to restore when the header does not say [default: the recorded slant_n2]
-    #[arg(long)]
-    pub nx: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub nx: Option<NonZeroUsize>,
     /// a float or double file of one offset per trace: the forward's input traces in place of o2 + j d2, or
     /// under --inv the output traces in place of x0 + j dx; a count other than the traces' is refused
     #[arg(long, value_name = "FILE")]

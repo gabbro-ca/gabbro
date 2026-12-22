@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/taper/main.c.
+// Provenance: port of tools/taper/main.c; the product is rounded once,
+// where C rounds a float sample after each factor.
 
 use std::f64::consts::PI;
 use std::str::FromStr;
@@ -75,13 +76,15 @@ impl AxisTaper {
     }
 }
 
-/// Every factor of `fs` into `x` in turn, each product rounded to `T`
-/// once, as the C tool stores one.
+/// Every factor of `fs` into `x` in turn, in double, and the product
+/// rounded to `T` once.
 #[inline]
-fn mul<T: Real>(x: &mut T, fs: [Option<f64>; 2]) {
-    for w in fs.into_iter().flatten() {
-        *x = T::of_f64(x.as_() * w);
+fn mul<T: Real>(x: &mut T, fs: impl Iterator<Item = f64>) {
+    let mut v: f64 = x.as_();
+    for w in fs {
+        v *= w;
     }
+    *x = T::of_f64(v);
 }
 
 /// The taper of a cube of the given axis counts (axis 1 first).
@@ -110,24 +113,35 @@ impl Taper {
     /// The traces of `v` in place, `first` the index of its first among
     /// all of them. Each sample meets its factors in the order the C
     /// tool's passes over the whole cube give them: axis 1's, then axis
-    /// 2's, and so on, the product rounded to `T` after each.
+    /// 2's, and so on, the product carried in double and rounded to `T`
+    /// once, so a float sample tapered on two axes is not rounded twice.
     pub fn apply<T: Real>(&self, v: &mut [T], first: usize) {
         let n1 = self.counts.first().copied().unwrap_or(1).max(1);
+        let a1 = self.axes.first().and_then(Option::as_ref);
+        let mut slow = Vec::new();
         for (k, tr) in v.chunks_exact_mut(n1).enumerate() {
-            if let Some(Some(a)) = self.axes.first() {
-                for p in a.reach() {
-                    mul(&mut tr[p], a.factors(p));
-                }
-            }
-            // the trace's index on each slower axis
+            // the factors of the trace's index on each slower axis, in order
+            slow.clear();
             let mut rest = first + k;
             for (a, &n) in self.axes.iter().zip(&self.counts).skip(1) {
                 let i = rest % n.max(1);
                 rest /= n.max(1);
-                let Some(a) = a else { continue };
-                let fs = a.factors(i);
-                if fs.iter().any(Option::is_some) {
-                    tr.iter_mut().for_each(|x| mul(x, fs));
+                if let Some(a) = a {
+                    slow.extend(a.factors(i).into_iter().flatten());
+                }
+            }
+            match a1 {
+                Some(a) if slow.is_empty() => {
+                    for p in a.reach() {
+                        mul(&mut tr[p], a.factors(p).into_iter().flatten());
+                    }
+                }
+                _ if slow.is_empty() => {}
+                _ => {
+                    for (p, x) in tr.iter_mut().enumerate() {
+                        let own = a1.map_or([None, None], |a| a.factors(p));
+                        mul(x, own.into_iter().flatten().chain(slow.iter().copied()));
+                    }
                 }
             }
         }
@@ -139,7 +153,9 @@ mod tests {
     use super::*;
 
     /// the C tool's passes, straight: each axis in turn over the whole
-    /// cube, and on each line i = 0..len, the near end then the far end
+    /// cube, and on each line i = 0..len, the near end then the far end,
+    /// each product rounded to `T` (in double, the port's single rounding
+    /// is this narrowed at the end)
     fn passes<T: Real>(v: &mut [T], counts: &[usize], lens: &[usize], shape: Shape, beg: bool, end: bool) {
         let total = v.len();
         for (ax, &len) in lens.iter().enumerate() {
@@ -182,8 +198,9 @@ mod tests {
             (vec![8, 2], Shape::Linear, true, true),
         ] {
             let t = Taper::new(shape, &counts, &lens, beg, end);
-            let mut want: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+            let mut want: Vec<f64> = x.iter().map(|&v| v as f32 as f64).collect();
             passes(&mut want, &counts, &lens, shape, beg, end);
+            let want: Vec<f32> = want.iter().map(|&v| v as f32).collect();
             // a block that starts part-way, as the pipeline hands them
             let mut got: Vec<f32> = x.iter().map(|&v| v as f32).collect();
             let (a, b) = got.split_at_mut(5 * 9);
@@ -196,6 +213,24 @@ mod tests {
             t.apply(&mut got, 0);
             assert!(got.iter().zip(&want).all(|(g, w)| g.to_bits() == w.to_bits()), "{lens:?} double");
         }
+    }
+
+    #[test]
+    fn a_float_sample_tapered_on_two_axes_is_rounded_once() {
+        // the corner of ones tapered by 4 on both axes is w0^2, w0 =
+        // sin^2(pi/10): rounded once it is 0.009118627, where a rounding
+        // after each axis gave 0.009118628
+        let w0 = weight(Shape::Hann, 0, 4);
+        let mut v = [1.0f32; 64];
+        Taper::new(Shape::Hann, &[8, 8], &[4, 4], true, true).apply(&mut v, 0);
+        assert_eq!(v[0], (w0 * w0) as f32);
+        assert_ne!(v[0], ((w0 as f32) as f64 * w0) as f32);
+        let mut v = [1.0f32; 64];
+        let t = Taper::new(Shape::Hann, &[8, 8], &[4, 4], true, true);
+        let (a, b) = v.split_at_mut(8 * 3);
+        t.apply(a, 0);
+        t.apply(b, 3);
+        assert_eq!(v[63], (w0 * w0) as f32);
     }
 
     #[test]

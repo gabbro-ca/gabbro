@@ -23,8 +23,8 @@ use crate::tools::ToolArgs;
                   reaches 1 just past it. It repeats for more axes (--len=1=10 --len=2=3), the weights \
                   multiplying where they overlap, as at a corner or in a taper longer than half its axis. \
                   --no-beg or --no-end tapers one end only. Float or double data; run dd first for anything \
-                  else. The output keeps the input's type: a double input is tapered in double, and a float one \
-                  rounded to float after each factor. The traces stream through a block at a time."
+                  else. The output keeps the input's type; the factors multiply in double, and a float sample is \
+                  rounded to float once. The traces stream through a block at a time."
 )]
 pub struct Args {
     /// the shape of the taper

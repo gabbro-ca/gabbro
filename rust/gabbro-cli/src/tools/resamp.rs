@@ -23,7 +23,8 @@ use crate::tools::ToolArgs;
                   (as many as fit inside the input's span unless said); each output value is linearly \
                   interpolated between the two input samples around it. The grid must lie inside the input: \
                   resamp interpolates, it never extrapolates, and a grid that reaches outside is refused before \
-                  anything is written.\n\n\
+                  anything is written. A one-sample trace spans the one point o1, so its grid is that point \
+                  (one sample, at the input's o1) and the sample is copied; a second sample would extrapolate.\n\n\
                   Interpolation is not protection: sampling coarser than the data's bandwidth aliases. Nothing \
                   here filters first, and whenever the output samples coarser than the input stderr says so and \
                   names the remedy: run bandpass --fhi at or below the new Nyquist, 1/(2 d1), before \
