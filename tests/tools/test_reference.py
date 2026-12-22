@@ -2271,6 +2271,17 @@ def test_same_file_param(build, work):
         out.unlink(missing_ok=True)
 
 
+## the two sentences of the same-file rule, as src/cli/gbcli.c writes
+## them: an output that is an input, and a side output (key=) that is an
+## input, the output, or another side output. the checks of every tool
+## are made from these, not from one tool's call, so they hold whichever
+## tool says them
+OUT_SENTENCE = ("output '{path}' is also an input; a tool cannot read and overwrite one file. "
+                "write to another name, then mv\n")
+SIDE_SENTENCE = ("{key}='{path}' is also an input or the output; a tool cannot read and overwrite one file, "
+                 "or write one file twice. write to another name, then mv\n")
+
+
 def side_outputs():
     '''
     The python-backed tools with side outputs, by the OUTPUTS of each
@@ -2318,11 +2329,10 @@ def test_same_file_side(build, work):
     ## the sentence is the C tools': detrend says it of trendout=
     v = ns_field(12)
     ns_write(work / 'so_c.rsf', v, ns_axes(v.shape))
+    said = SIDE_SENTENCE.format(key='trendout', path='so_c.rsf')
     p    = call([build / 'gbdetrend', 'so_c.rsf', 'so_c_out.rsf', 'trendout=so_c.rsf'])
-    said = p.stderr.partition(': ')[2]
     check('[control] detrend refuses a trendout= that is its input, in one sentence',
-          p.returncode == 1 and said.startswith("trendout='so_c.rsf' is also an input or the output; ")
-          and said.endswith('\n') and said.count('\n') == 1 and not (work / 'so_c_out.rsf').exists(),
+          p.returncode == 1 and p.stderr == 'detrend: ' + said and not (work / 'so_c_out.rsf').exists(),
           f'exit {p.returncode}: {p.stderr!r}')
 
     ## every side output of every tool, named as the input, as the
@@ -2722,14 +2732,12 @@ def test_file_key_tools(build, work):
     (work / 'ft_x_link.rsf').symlink_to('ft_x.rsf')
     x, src = work / 'ft_x.rsf', work / 'ft_in.rsf'
     keep   = {f: f.read_bytes() for f in (x, src)}
+    s_out  = OUT_SENTENCE.format(path='ft_x.rsf')
+    s_side = SIDE_SENTENCE.format(key='trendout', path='ft_x.rsf')
     p      = call([build / 'gbscale', 'dscale=2', 'ft_x.rsf', 'ft_x.rsf'])
-    s_out  = p.stderr.partition(': ')[2]
-    p      = call([build / 'gbdetrend', 'ft_in.rsf', 'ft_o.rsf', 'trendout=ft_x.rsf', 'out=ft_x.rsf'])
-    s_side = p.stderr.partition(': ')[2]
+    q      = call([build / 'gbdetrend', 'ft_in.rsf', 'ft_o.rsf', 'trendout=ft_x.rsf', 'out=ft_x.rsf'])
     check('[control] scale and detrend say the two sentences of the same-file rule',
-          s_out.startswith("output 'ft_x.rsf' is also an input; ") and s_out.count('\n') == 1
-          and s_side.startswith("trendout='ft_x.rsf' is also an input or the output; ")
-          and s_side.count('\n') == 1, f'{s_out!r} {s_side!r}')
+          p.stderr == 'scale: ' + s_out and q.stderr == 'detrend: ' + s_side, f'{p.stderr!r} {q.stderr!r}')
     before = sorted(f.name for f in work.iterdir())
 
     def refused(what, argv, want, stdin=None):
