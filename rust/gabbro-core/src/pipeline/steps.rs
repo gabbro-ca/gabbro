@@ -20,6 +20,7 @@ use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::envelope::{EnvelopePlan, Output};
+use crate::kernels::filter::{FilterPlan, Response};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
@@ -61,6 +62,54 @@ use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::spike;
 use crate::kernels::winselect::Select;
+
+// ---- filter -------------------------------------------------------------------
+
+struct FilterSpec {
+    resp: Response,
+    pad: bool,
+}
+
+/// `gb filter`: each trace's spectrum scaled by a piecewise-linear
+/// amplitude response, along axis 1.
+pub fn filter(resp: Response, pad: bool) -> Step {
+    Box::new(FilterSpec { resp, pad })
+}
+
+impl StepSpec for FilterSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// --pad's transform is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to shape)" } else { "" };
+            bail!("filter works on real samples (float or double), and this input is {}{more}", dtype.name());
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
+        // settles every refusal on the axis before the output exists
+        let plan = FilterPlan::new(ax1.n, ax1.d, &self.resp, self.pad, budget)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to filter");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(FilterRun(plan))) })
+    }
+}
+
+struct FilterRun(FilterPlan);
+
+impl RealOp for FilterRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v)
+    }
+}
+
+impl TraceRun for FilterRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("filter", self)
+    }
+}
 
 // ---- envelope -----------------------------------------------------------------
 

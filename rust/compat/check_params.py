@@ -40,6 +40,7 @@ EVERY_TOOL = {'--out', '--format', '--rsf-reldatapath', '--rsf-absdatapath', '--
 ## (tool, option) and why
 PORT_ONLY = {
     ('bandpass', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
+    ('filter', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
 }
 OPTION = re.compile(r'^\s+(?:-\w, )?(--[a-z0-9][a-z0-9-]*)')
 
