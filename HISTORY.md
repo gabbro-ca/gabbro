@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `24a99017` (2026-12-21) rust: attr's scaled sums keep a nan part nan
 - `9ceb1be3` (2026-12-21) rust: velan and slant sum a float gather in double, from its own terms
 - `f021ff8b` (2026-12-21) rust: dix's forward step no longer cancels on close velocities
 - `65b4ed3a` (2026-12-21) rust: attr's sums of squares hold past 1e154 and below 1e-154
