@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e79ec518` (2026-12-22) Merge macos-rerun: ci: rerun a macos job github's hosted pool never placed (#624)
 - `27f1cf41` (2026-12-21) Merge suite-side-sentence: tests: the same-file sentences are written out, not taken from detrend's call (#615)
 - `5532fdb7` (2026-12-21) tests: the same-file sentences are written out, not taken from detrend's call
 - `dd8c5d55` (2026-12-21) ci: rerun a macos job github's hosted pool never placed
