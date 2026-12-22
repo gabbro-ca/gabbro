@@ -5,6 +5,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/stretch/main.c.
 
+use std::num::NonZeroUsize;
 use std::str::FromStr;
 
 use crate::axis::snap;
@@ -74,7 +75,7 @@ impl Map {
 pub struct StretchArgs {
     pub rule: Option<Rule>,
     pub power: Option<f64>,
-    pub n1: Option<i64>,
+    pub n1: Option<NonZeroUsize>,
     pub inverse: bool,
 }
 
@@ -138,11 +139,10 @@ impl StretchArgs {
             if !map.log && (t0.is_nan() || t0 < 0.0) {
                 bail!("--rule=pow needs an axis that starts at or after t=0");
             }
-            let nout = self.n1.unwrap_or(nin as i64);
+            let nout = self.n1.map_or(nin, NonZeroUsize::get);
             if nout < 2 {
                 bail!("--n1={nout} leaves nothing to sample");
             }
-            let nout = nout as usize;
             let s0 = snap(map.fwd(t0));
             let s1 = map.fwd(t1);
             let ds = snap((s1 - s0) / (nout - 1) as f64);
@@ -200,9 +200,11 @@ impl StretchArgs {
                 Value::Str(s) => parse_int(s),
                 Value::Float(_) => None,
             });
-            let nout = match (rec_n, self.n1) {
-                (Some(r), Some(n)) if n != r as i64 => bail!("--n1 contradicts the stretch_n the forward recorded"),
-                (Some(r), _) => r as i64,
+            // a recorded count and --n1 compare as numbers, so a recorded 0
+            // or a negative one is refused below
+            let nout = match (rec_n.map(i128::from), self.n1.map(|n| n.get() as i128)) {
+                (Some(r), Some(n)) if n != r => bail!("--n1 contradicts the stretch_n the forward recorded"),
+                (Some(r), _) => r,
                 (None, Some(n)) => n,
                 (None, None) => bail!("--inv on a file with no stretch_ keys needs --n1 to say the count to restore"),
             };
@@ -308,7 +310,7 @@ mod tests {
         assert_eq!(s.nout(), 48);
         let e = |a: StretchArgs| a.plan(&mid).unwrap_err().message().to_string();
         assert_eq!(e(StretchArgs { inverse: true, rule: Some(Rule::Pow), ..Default::default() }), "--rule contradicts the stretch_rule the forward recorded");
-        assert_eq!(e(StretchArgs { inverse: true, n1: Some(7), ..Default::default() }), "--n1 contradicts the stretch_n the forward recorded");
+        assert_eq!(e(StretchArgs { inverse: true, n1: NonZeroUsize::new(7), ..Default::default() }), "--n1 contradicts the stretch_n the forward recorded");
     }
 
     #[test]

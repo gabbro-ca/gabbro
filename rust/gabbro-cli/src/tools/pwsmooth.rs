@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/pwsmooth/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::ArgMatches;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::steps;
@@ -47,17 +49,20 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// triangle half-width plus one across traces; 1 changes nothing and is refused [default: 3]
-    #[arg(long)]
-    pub rect: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub rect: Option<NonZeroUsize>,
     #[command(flatten)]
     pub slope: Slope,
     #[command(flatten)]
     pub common: cli::Common,
 }
 
+/// The triangle's half-width plus one when --rect is not given.
+const RECT: NonZeroUsize = NonZeroUsize::new(3).unwrap();
+
 impl Args {
     fn step_with(&self, notes: Notes) -> Result<Step> {
-        steps::pwsmooth(self.slope.by()?, self.rect.unwrap_or(3).into(), notes)
+        steps::pwsmooth(self.slope.by()?, self.rect.unwrap_or(RECT), notes)
     }
 }
 

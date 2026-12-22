@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/wavelet/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::io::{Block, Sink};
@@ -29,8 +31,8 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// samples in the trace; must be given
-    #[arg(long)]
-    pub n1: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub n1: Option<NonZeroUsize>,
     /// sampling interval in seconds [default: 0.004]
     #[arg(long)]
     pub d1: Option<f64>,

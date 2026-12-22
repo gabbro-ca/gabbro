@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/stretch/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::stretch::{Rule, StretchArgs};
 use gabbro_core::pipeline::{steps, Step};
@@ -37,8 +39,8 @@ pub struct Args {
     pub power: Option<f64>,
     /// forward: output samples across the stretched axis; inverse: the count to restore when the header does
     /// not say [default: the input's n1]
-    #[arg(long)]
-    pub n1: Option<i64>,
+    #[arg(long, value_parser = cli::count)]
+    pub n1: Option<NonZeroUsize>,
     /// inverse: back from the stretched coordinate to the recorded grid
     #[arg(long)]
     pub inv: bool,

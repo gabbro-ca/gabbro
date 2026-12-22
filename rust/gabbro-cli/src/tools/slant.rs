@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/slant/main.c.
 
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use clap::ArgMatches;
@@ -57,8 +58,8 @@ pub struct Args {
     #[arg(long)]
     pub dp: Option<f64>,
     /// how many slopes; forward only
-    #[arg(long)]
-    pub np: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub np: Option<NonZeroUsize>,
     /// the adjoint: spread the tau-p panel back to offset
     #[arg(long)]
     pub inv: bool,
@@ -71,8 +72,8 @@ pub struct Args {
     #[arg(long)]
     pub dx: Option<f64>,
     /// --inv: offset count to restore when the header does not say [default: the recorded slant_n2]
-    #[arg(long)]
-    pub nx: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub nx: Option<NonZeroUsize>,
     /// a float or double file of one offset per trace: the forward's input traces in place of o2 + j d2, or
     /// under --inv the output traces in place of x0 + j dx; a count other than the traces' is refused
     #[arg(long, value_name = "FILE")]

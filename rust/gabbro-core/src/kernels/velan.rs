@@ -5,6 +5,8 @@
 // Provenance: port of tools/velan/main.c, and gbcli_warn_trace_axis in
 // src/cli/gbutil.c.
 
+use std::num::NonZeroUsize;
+
 use crate::axis::Axis;
 use crate::kernels::quantile::num;
 use crate::{bail, Real, Result};
@@ -15,13 +17,13 @@ use crate::{bail, Real, Result};
 pub struct Velan {
     pub v0: f64,
     pub dv: f64,
-    pub nv: i64,
-    pub rect: i64,
+    pub nv: NonZeroUsize,
+    pub rect: NonZeroUsize,
 }
 
 impl Velan {
-    /// Refuses a velocity that is not finite, a velocity axis that is not
-    /// positive or holds no velocity, and a window of no samples.
+    /// Refuses a velocity that is not finite, and a velocity axis that is
+    /// not positive.
     pub fn validate(&self) -> Result<()> {
         for (key, v) in [("v0", self.v0), ("dv", self.dv)] {
             if !v.is_finite() {
@@ -29,11 +31,8 @@ impl Velan {
             }
         }
         // both are finite here, so not positive is at or below zero
-        if self.v0 <= 0.0 || self.dv <= 0.0 || self.nv < 1 {
-            bail!("--v0 and --dv must be positive and --nv at least 1");
-        }
-        if self.rect < 1 {
-            bail!("--rect={} must be positive", self.rect);
+        if self.v0 <= 0.0 || self.dv <= 0.0 {
+            bail!("--v0 and --dv must be positive");
         }
         Ok(())
     }
@@ -46,7 +45,7 @@ impl Velan {
             (Some(x), Some(t)) if !x.is_empty() && !t.is_empty() => Some(format!("{x}/{t}")),
             _ => None,
         };
-        Axis { n: self.nv as usize, d: self.dv, o: self.v0, label: Some("Velocity".into()), unit }
+        Axis { n: self.nv.get(), d: self.dv, o: self.v0, label: Some("Velocity".into()), unit }
     }
 }
 
@@ -80,14 +79,17 @@ impl Scan {
     /// at the ends of the axis. A window with no energy scores zero. The
     /// result is rounded once to the data's type.
     pub fn panels<T: Real>(&self, data: &[T], sums: Sums) -> Vec<T> {
-        let (n1, n2, nv) = (self.n1, self.offsets.len(), self.v.nv as usize);
+        let (n1, n2, nv) = (self.n1, self.offsets.len(), self.v.nv.get());
+        // a window past the axis is clipped to the whole axis, as one that
+        // reaches just to its ends is
+        let rect = self.v.rect.get().min(n1);
         let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
-        let mut w = Work::new(n1, (2 * self.v.rect - 1) as usize);
+        let mut w = Work::new(n1, 2 * rect - 1);
         for (gather, panel) in data.chunks_exact(n1 * n2).zip(out.chunks_exact_mut(nv * n1)) {
             for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
                 let v = self.v.v0 + k as f64 * self.v.dv;
                 self.moveout(gather, v, &mut w);
-                w.semblance(n2, self.v.rect as usize, sums, row);
+                w.semblance(n2, rect, sums, row);
             }
         }
         out
@@ -215,8 +217,12 @@ impl Work {
 mod tests {
     use super::*;
 
-    fn scan(n1: usize, offsets: Vec<f64>, v0: f64, dv: f64, nv: i64, rect: i64) -> Scan {
-        Scan { n1, o1: 0.0, d1: 1.0, offsets, v: Velan { v0, dv, nv, rect } }
+    fn nz(n: usize) -> NonZeroUsize {
+        NonZeroUsize::new(n).unwrap()
+    }
+
+    fn scan(n1: usize, offsets: Vec<f64>, v0: f64, dv: f64, nv: usize, rect: usize) -> Scan {
+        Scan { n1, o1: 0.0, d1: 1.0, offsets, v: Velan { v0, dv, nv: nz(nv), rect: nz(rect) } }
     }
 
     #[test]
@@ -262,7 +268,7 @@ mod tests {
 
     #[test]
     fn the_velocity_axis_and_its_unit() {
-        let v = Velan { v0: 1400.0, dv: 25.0, nv: 60, rect: 5 };
+        let v = Velan { v0: 1400.0, dv: 25.0, nv: nz(60), rect: nz(5) };
         let a = v.axis(Some("m"), Some("s"));
         assert_eq!((a.n, a.d, a.o, a.label.as_deref(), a.unit.as_deref()), (60, 25.0, 1400.0, Some("Velocity"), Some("m/s")));
         assert_eq!(v.axis(Some(""), Some("s")).unit, None);
@@ -270,14 +276,19 @@ mod tests {
     }
 
     #[test]
-    fn a_bad_velocity_axis_or_window_is_refused() {
-        let ok = Velan { v0: 1.0, dv: 1.0, nv: 1, rect: 1 };
+    fn a_bad_velocity_axis_is_refused() {
+        let ok = Velan { v0: 1.0, dv: 1.0, nv: nz(1), rect: nz(1) };
         assert!(ok.validate().is_ok());
         let e = Velan { v0: f64::NAN, ..ok }.validate().unwrap_err().to_string();
         assert!(e.contains("--v0=nan is not finite"), "{e}");
         assert!(Velan { dv: 0.0, ..ok }.validate().is_err());
-        assert!(Velan { nv: 0, ..ok }.validate().is_err());
-        let e = Velan { rect: 0, ..ok }.validate().unwrap_err().to_string();
-        assert!(e.contains("--rect=0 must be positive"), "{e}");
+    }
+
+    #[test]
+    fn a_window_past_the_axis_is_the_whole_axis() {
+        let g: Vec<f64> = (0..12).map(|i| ((i * 7) % 5) as f64).collect();
+        let whole = scan(6, vec![0.0, 1.0], 1.0, 1.0, 2, 6).panels(&g, Sums::Blocks);
+        assert_eq!(scan(6, vec![0.0, 1.0], 1.0, 1.0, 2, usize::MAX).panels(&g, Sums::Blocks), whole);
+        assert_eq!(scan(6, vec![0.0, 1.0], 1.0, 1.0, 2, usize::MAX).panels(&g, Sums::Prefix), whole);
     }
 }
