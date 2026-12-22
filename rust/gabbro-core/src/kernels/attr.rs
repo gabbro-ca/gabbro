@@ -9,8 +9,8 @@
 
 use crate::kernels::disfil::{fmt_double, fmt_float, Sample};
 
-/// 2^-511 and 2^486: the square of a term below the first underflows,
-/// and squares of terms past the second can overflow once added.
+/// 2^-511 and 2^486: the square of a term below the first is subnormal
+/// or zero, and squares of terms past the second can overflow once added.
 const TSML: f64 = f64::from_bits((1023 - 511) << 52);
 const TBIG: f64 = f64::from_bits((1023 + 486) << 52);
 /// 2^537 and 2^-538, what a term below TSML and one past TBIG are
@@ -47,10 +47,13 @@ impl Squares {
     /// The sum as `(c, s)`, the sum being c^2 s, with s of a size that
     /// neither overflows nor underflows wherever the sum's root does not.
     /// The small sum is lost below the rounding of a big one; against a
-    /// middle one the two roots add as hi^2 (1 + (lo/hi)^2).
+    /// middle one the two roots add as hi^2 (1 + (lo/hi)^2). A nan in
+    /// any part (Welford's inf - inf) makes the sum nan.
     fn parts(&self) -> (f64, f64) {
         let med = self.med > 0.0 || self.med.is_nan();
-        if self.big > 0.0 {
+        if self.big.is_nan() || self.sml.is_nan() {
+            (1.0, f64::NAN)
+        } else if self.big > 0.0 {
             (1.0 / SBIG, if med { self.big + (self.med * SBIG) * SBIG } else { self.big })
         } else if self.sml > 0.0 && med {
             let (a, b) = (self.med.sqrt(), self.sml.sqrt() / SSML);
@@ -330,6 +333,10 @@ mod tests {
         v.iter().for_each(|&x| s.scalar(x));
         let plain = v.iter().fold(0.0, |a, &x| a + x * x);
         assert_eq!(s.norm().to_bits(), plain.sqrt().to_bits());
+        // an infinity: the rms is inf, and the deviation (inf - inf) nan
+        let mut s = Stats::new(false);
+        [1.0, f64::INFINITY].iter().for_each(|&v| s.scalar(v));
+        assert!(s.rms() == f64::INFINITY && s.stddev().is_nan() && s.variance().is_nan());
     }
 
     #[test]
