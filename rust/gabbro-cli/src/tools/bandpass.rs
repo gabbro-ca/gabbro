@@ -31,7 +31,10 @@ use crate::tools::ToolArgs;
                   1/(2 d1), or flo at or above fhi is refused. Without --pad the product is a circular \
                   convolution and the trace's end wraps onto its start; --pad zero-pads each trace to a fast \
                   length at least n1 plus the filter's effective length and trims back, the linear \
-                  convolution. Traces stream through block by block. Float or double data; the output keeps the input's format."
+                  convolution. A one-sample trace is filtered too: its spectrum is the one bin at f=0, so it comes \
+                  out scaled by |H(0)|^passes (zero under --flo or --design=band, unchanged under --fhi alone), and \
+                  with --pad by the zero lag of the filter's impulse response. Traces stream through block by \
+                  block. Float or double data; the output keeps the input's format."
 )]
 pub struct Args {
     /// low corner, in cycles per axis-1 unit: cut below it

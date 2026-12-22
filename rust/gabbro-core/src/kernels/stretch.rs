@@ -110,9 +110,14 @@ impl StretchArgs {
 
     /// The output's header and the resampling for an input of header `m`
     /// (float or double, its type already checked), every refusal made.
+    /// A one-sample trace lies at one point, so it maps to one sample,
+    /// itself, at the mapped point, and the interval is the mapped width
+    /// of its own step d1 (the C tool refused it); more samples than one
+    /// over that point have no interval and are refused, as is one sample
+    /// for a longer trace, which cannot hold both ends of the axis.
     pub fn plan(&self, m: &Meta) -> Result<(Meta, Stretch)> {
-        let Some(ax1) = m.axes.first().filter(|a| a.n >= 2) else {
-            bail!("axis 1 needs at least two samples to interpolate between")
+        let Some(ax1) = m.axes.first().filter(|a| a.n > 0) else {
+            bail!("axis 1 is empty, so there is no trace to stretch")
         };
         if ax1.d.is_nan() || ax1.d <= 0.0 {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
@@ -139,18 +144,37 @@ impl StretchArgs {
                 bail!("--rule=pow needs an axis that starts at or after t=0");
             }
             let nout = self.n1.unwrap_or(nin as i64);
-            if nout < 2 {
+            if nout < 1 {
                 bail!("--n1={nout} leaves nothing to sample");
+            }
+            if nin == 1 && nout > 1 {
+                bail!(
+                    "a one-sample trace lies at the one point t={}, and --n1={nout} samples over one point have no \
+                     interval; leave --n1 out, or give 1",
+                    num(t0)
+                );
             }
             let nout = nout as usize;
             let s0 = snap(map.fwd(t0));
             let s1 = map.fwd(t1);
-            let ds = snap((s1 - s0) / (nout - 1) as f64);
+            if nout == 1 && nin > 1 {
+                bail!(
+                    "--n1=1 is one sample, and the stretched axis runs from s={} to s={}, two ends one sample \
+                     cannot hold; give 2 or more",
+                    num(s0),
+                    num(s1)
+                );
+            }
+            // a one-sample trace takes the mapped width of its own step
+            let ds = if nin == 1 { snap(map.fwd(t0 + d) - map.fwd(t0)) } else { snap((s1 - s0) / (nout - 1) as f64) };
             if !s0.is_finite() || !s1.is_finite() || !ds.is_finite() {
                 bail!(
                     "--power={} maps the axis past the largest double; the stretched interval is not finite",
                     num(map.power)
                 );
+            }
+            if nin == 1 && ds <= 0.0 {
+                bail!("d1={} at t={} maps to no width under the stretch, so the one sample has no interval", num(d), num(t0));
             }
             let at = (0..nout).map(|j| (map.inv(s0 + j as f64 * ds) - o) / d).collect();
             let t = ax1.label.as_deref().unwrap_or("t");
@@ -206,21 +230,38 @@ impl StretchArgs {
                 (None, Some(n)) => n,
                 (None, None) => bail!("--inv on a file with no stretch_ keys needs --n1 to say the count to restore"),
             };
-            if nout < 2 {
+            if nout < 1 {
                 bail!("the recorded count leaves nothing to sample");
+            }
+            if nin == 1 && nout > 1 {
+                bail!(
+                    "a one-sample trace lies at the one point s={}, and {nout} samples to restore over one point have \
+                     no interval; it restores to one (--n1=1)",
+                    num(o)
+                );
             }
             let nout = nout as usize;
             let map = Map { log, power };
             // the grid to restore: as typed when recorded, else derived from
-            // the mapped ends of the stretched axis and snapped
+            // the mapped ends of the stretched axis and snapped (a one-sample
+            // trace's from the mapped width of its own step)
             let (t0, td) = match m.get(KEY_O).and_then(Value::as_f64) {
                 Some(t0) => match m.get(KEY_D).and_then(Value::as_f64) {
                     Some(td) => (t0, td),
                     None => bail!("the header records stretch_o1 without stretch_d1"),
                 },
+                None if nin == 1 => (snap(map.inv(o)), snap(map.inv(o + d) - map.inv(o))),
                 None => {
                     let s1 = o + (nin - 1) as f64 * d;
                     let t0 = snap(map.inv(o));
+                    if nout == 1 {
+                        bail!(
+                            "--n1=1 is one sample, and the axis to restore runs from t={} to t={}, two ends one \
+                             sample cannot hold; give 2 or more",
+                            num(t0),
+                            num(map.inv(s1))
+                        );
+                    }
                     (t0, snap((map.inv(s1) - t0) / (nout - 1) as f64))
                 }
             };
@@ -256,10 +297,15 @@ impl Stretch {
 
     /// Every trace of `v` resampled into `out` by linear interpolation at
     /// its fractional indices, clamped to the trace, in double; a float
-    /// sample takes the result narrowed once.
+    /// sample takes the result narrowed once. A one-sample trace is its
+    /// own value.
     pub fn apply<T: Real>(&self, v: &[T], out: &mut [T]) {
         let n = self.nin;
         for (src, dst) in v.chunks_exact(n).zip(out.chunks_exact_mut(self.at.len())) {
+            if n == 1 {
+                dst.fill(src[0]);
+                continue;
+            }
             for (o, &p) in dst.iter_mut().zip(&self.at) {
                 // as C clamps: a NaN index stays NaN, and reads as 0
                 let p = if p < 0.0 { 0.0 } else { p };
@@ -320,6 +366,52 @@ mod tests {
         let p = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
         assert_eq!(p(StretchArgs { rule: Some(Rule::Log), ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--rule=log needs an axis that starts after t=0");
         assert_eq!(p(StretchArgs { inverse: true, ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--inv on a file with no stretch_ keys needs --n1 to say the count to restore");
-        assert_eq!(p(StretchArgs::default(), &ramp_meta(1, 1.0, 0.0)), "axis 1 needs at least two samples to interpolate between");
+        assert_eq!(p(StretchArgs::default(), &ramp_meta(0, 1.0, 0.0)), "axis 1 is empty, so there is no trace to stretch");
+        assert_eq!(p(StretchArgs { n1: Some(0), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)), "--n1=0 leaves nothing to sample");
+        assert_eq!(
+            p(StretchArgs { n1: Some(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
+            "--n1=1 is one sample, and the stretched axis runs from s=1 to s=16, two ends one sample cannot hold; give 2 or more"
+        );
+        assert_eq!(
+            p(StretchArgs { inverse: true, n1: Some(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
+            "--n1=1 is one sample, and the axis to restore runs from t=1 to t=2, two ends one sample cannot hold; give 2 or more"
+        );
+    }
+
+    #[test]
+    fn a_one_sample_trace_is_itself_at_the_mapped_point() {
+        // t=0.1 under t^2 is s=0.01, and its step 0.004 maps to 0.104^2 - 0.1^2
+        let one = ramp_meta(1, 0.004, 0.1);
+        let (m, s) = StretchArgs::default().plan(&one).unwrap();
+        let ax = &m.axes[0];
+        let width = snap((0.1f64 + 0.004).powf(2.0) - 0.1f64.powf(2.0));
+        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref()), (1, 0.01, width, Some("Time^2")));
+        assert!((width - 0.000816).abs() < 1e-15, "{width}");
+        let mut out = [0.0f32; 2];
+        s.apply(&[-3.5f32, 8.0], &mut out);
+        assert_eq!(out, [-3.5, 8.0]);
+        // under log the point is ln 0.1, the width ln(0.104/0.1)
+        let (m, _) = StretchArgs { rule: Some(Rule::Log), ..Default::default() }.plan(&one).unwrap();
+        assert_eq!((m.axes[0].n, m.axes[0].o, m.axes[0].d), (1, snap(0.1f64.ln()), snap((0.1f64 + 0.004).ln() - 0.1f64.ln())));
+        // and back to the axis as typed, the sample unchanged
+        let (back, s) = StretchArgs { inverse: true, ..Default::default() }.plan(&m).unwrap();
+        let ax = &back.axes[0];
+        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()), (1, 0.1, 0.004, Some("Time"), Some("s")));
+        let mut out = [0.0f64; 2];
+        s.apply(&[6.25f64, -1.0], &mut out);
+        assert_eq!(out, [6.25, -1.0]);
+        // with no stretch_ keys --n1=1 restores the mapped width of the step
+        let (back, _) = StretchArgs { inverse: true, n1: Some(1), ..Default::default() }.plan(&ramp_meta(1, 0.5, 4.0)).unwrap();
+        assert_eq!((back.axes[0].n, back.axes[0].o, back.axes[0].d), (1, 2.0, snap((4.0f64 + 0.5).powf(0.5) - 4.0f64.powf(0.5))));
+        // more samples than one over one point have no interval
+        let e = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
+        assert_eq!(
+            e(StretchArgs { n1: Some(3), ..Default::default() }, &one),
+            "a one-sample trace lies at the one point t=0.1, and --n1=3 samples over one point have no interval; leave --n1 out, or give 1"
+        );
+        assert_eq!(
+            e(StretchArgs { inverse: true, n1: Some(3), ..Default::default() }, &ramp_meta(1, 0.5, 4.0)),
+            "a one-sample trace lies at the one point s=4, and 3 samples to restore over one point have no interval; it restores to one (--n1=1)"
+        );
     }
 }

@@ -116,7 +116,7 @@ impl StepSpec for BandpassSpec {
             let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to window)" } else { "" };
             bail!("bandpass filters real samples (float or double), and this input is {}{more}", dtype.name());
         }
-        let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples to filter") };
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
         // settles every refusal on the axis before the output exists
         let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0)?;
         if m.counts().iter().product::<usize>() == 0 {
@@ -926,7 +926,7 @@ pub fn resamp(r: Resamp, notes: Notes) -> Result<Step> {
 impl StepSpec for ResampSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("resamp", dtype)?;
-        let Some(a) = m.axes.first() else { bail!("axis 1 needs at least two samples to interpolate between") };
+        let Some(a) = m.axes.first() else { bail!("the input has no axis 1 to resample along") };
         let g = self.r.grid(a, &self.notes)?;
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to resample");

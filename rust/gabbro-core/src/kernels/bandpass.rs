@@ -20,6 +20,13 @@
 //! to a fast length at least n1 plus the filter's effective length and
 //! trimmed back, which makes it the linear convolution.
 //!
+//! A one-sample trace is filtered too, where the C tool refused anything
+//! under two samples: its spectrum is the one bin at f=0, so without
+//! `pad` it comes out scaled by the response there, |H(0)|^passes (zero
+//! under a low cut or the band design, unchanged under a high cut alone),
+//! and with `pad` by the zero lag of the filter's impulse response, the
+//! linear convolution at its one sample.
+//!
 //! The kernel is generic over the sample type (`f32` or `f64`); the
 //! arithmetic is the C tool's, in f64 whatever the samples: the response,
 //! the padded length, the 1/nfft scale after the inverse transform, then
@@ -215,13 +222,13 @@ pub struct BandpassPlan {
 
 impl BandpassPlan {
     /// Settle `params` for traces of `n1` samples at interval `d1`.
-    /// Refuses what the C tool refuses: fewer than two samples, a
-    /// non-positive d1, a corner at or past the Nyquist 1/(2 d1), and a
-    /// padded length past what a C int counts.
+    /// Refuses an empty axis 1 (one sample is a trace, see the module
+    /// docs), a non-positive d1, a corner at or past the Nyquist 1/(2
+    /// d1), and a padded length past what memory can address.
     pub fn new(n1: usize, d1: f64, params: &Bandpass) -> Result<BandpassPlan> {
         params.validate()?;
-        if n1 < 2 {
-            bail!("axis 1 needs at least two samples to filter");
+        if n1 == 0 {
+            bail!("axis 1 is empty, so there is no trace to filter");
         }
         if d1.is_nan() || d1 <= 0.0 {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
@@ -331,13 +338,56 @@ mod tests {
     }
 
     #[test]
+    fn a_one_sample_trace_is_scaled_by_the_response_at_zero() {
+        // its spectrum is the bin at f=0: a high cut alone passes it, a low
+        // cut and the band design take it to zero, passes raise |H(0)|
+        let one = |p: Bandpass| {
+            let mut x = vec![2.5f32, -4.0, 0.75];
+            bandpass(&mut x, 1, 0.004, &p).unwrap();
+            x
+        };
+        assert_eq!(one(Bandpass { fhi: Some(40.0), ..Default::default() }), [2.5, -4.0, 0.75]);
+        assert_eq!(one(Bandpass { fhi: Some(40.0), passes: NonZeroUsize::new(3).unwrap(), ..Default::default() }), [2.5, -4.0, 0.75]);
+        assert_eq!(one(Bandpass { flo: Some(5.0), fhi: Some(40.0), ..Default::default() }), [0.0; 3]);
+        assert_eq!(one(Bandpass { flo: Some(5.0), fhi: Some(40.0), design: Design::Band, ..Default::default() }), [0.0; 3]);
+    }
+
+    #[test]
+    fn a_one_sample_trace_padded_takes_the_impulse_response_at_zero_lag() {
+        // the linear convolution at the one sample: x times h[0], the mean of
+        // the response over every bin of the padded transform, both halves
+        let p = Bandpass { fhi: Some(40.0), pad: true, ..Default::default() };
+        let plan = BandpassPlan::new(1, 0.004, &p).unwrap();
+        let n = plan.nfft();
+        assert!(n > 1, "the pad reaches past the one sample");
+        let whole: f64 = (0..n).map(|k| plan.h[k.min(n - k)]).sum();
+        let h0 = whole / n as f64;
+        let mut x = vec![2.0f64, -3.0];
+        plan.apply(&mut x).unwrap();
+        for (got, want) in x.iter().zip([2.0 * h0, -3.0 * h0]) {
+            assert!((got - want).abs() < 1e-12, "{got} vs {want}");
+        }
+        // which is 2 d1 times the area of |H| from 0 to the Nyquist
+        let m = 100_000;
+        let df = 125.0 / m as f64;
+        let area: f64 = (0..=m)
+            .map(|k| {
+                let w = if k == 0 || k == m { 0.5 } else { 1.0 };
+                w * df / (1.0 + (k as f64 * df / 40.0).powi(8)).sqrt()
+            })
+            .sum();
+        assert!((h0 - 2.0 * 0.004 * area).abs() < 1e-3, "h0={h0}, 2 d1 area={}", 2.0 * 0.004 * area);
+    }
+
+    #[test]
     fn refusals() {
         let p = |flo, fhi| Bandpass { flo, fhi, ..Default::default() };
         assert!(p(None, None).validate().is_err());
         assert!(p(Some(-1.0), None).validate().is_err());
         assert!(p(Some(0.3), Some(0.2)).validate().is_err());
         assert!(BandpassPlan::new(8, 1.0, &p(None, Some(0.5))).is_err()); // Nyquist
-        assert!(BandpassPlan::new(1, 1.0, &p(None, Some(0.2))).is_err());
+        let e = BandpassPlan::new(0, 1.0, &p(None, Some(0.2))).err().map(|e| e.to_string());
+        assert_eq!(e.as_deref(), Some("axis 1 is empty, so there is no trace to filter"));
         assert!(BandpassPlan::new(8, 0.0, &p(None, Some(0.2))).is_err());
         assert_eq!(good_size(13), 14);
         assert_eq!(good_size(17), 18);

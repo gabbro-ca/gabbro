@@ -328,6 +328,35 @@ fn an_empty_axis_1_gives_an_empty_output() {
 }
 
 #[test]
+fn a_one_sample_trace_is_resampled_stretched_and_filtered() {
+    // three traces of one sample each at t=0.1: resamp and stretch keep the
+    // samples, a high cut alone passes them, a low cut takes them to zero
+    let dir = workdir("one-sample");
+    let mut v = b"n1=1\nd1=0.004\no1=0.1\nn2=3\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    [2.5f32, -4.0, 0.75].iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    fs::write(dir.join("one.rsf"), v).unwrap();
+    for (args, want) in [
+        (&["resamp", "--d1=0.002"][..], [2.5f32, -4.0, 0.75]),
+        (&["stretch"][..], [2.5, -4.0, 0.75]),
+        (&["bandpass", "--fhi=40"][..], [2.5, -4.0, 0.75]),
+        (&["bandpass", "--flo=5", "--fhi=40"][..], [0.0, 0.0, 0.0]),
+    ] {
+        let o = gb(&dir, &[args, &["one.rsf", "out.rsf"][..]].concat()).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(o.stderr.is_empty(), "{args:?} says nothing: {}", String::from_utf8_lossy(&o.stderr));
+        let (hdr, _, data) = read_rsf(&dir.join("out.rsf"));
+        assert_eq!(data, want, "{args:?}");
+        assert!(hdr.contains("n1=1"), "{args:?}: {hdr}");
+    }
+    // a second sample over the one point is still refused, saying why
+    let o = gb(&dir, &["stretch", "--n1=2", "one.rsf", "s2.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("over one point have no interval"), "{err}");
+    assert!(!dir.join("s2.rsf").exists());
+}
+
+#[test]
 fn transp_drops_stray_axis_keys_and_swaps_in_a_unit_axis() {
     // d3=, o3= and label3= with no n3=: keys of no axis, which a reader drops
     let dir = workdir("stray");
