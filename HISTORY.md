@@ -131,6 +131,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ee08ae46` (2026-12-22) rust: the README names the C issues, #617 to #623
+- `86515ff3` (2026-12-22) rust: the README says where the numerics now differ from C
+- `24a99017` (2026-12-21) rust: attr's scaled sums keep a nan part nan
+- `9ceb1be3` (2026-12-21) rust: velan and slant sum a float gather in double, from its own terms
+- `f021ff8b` (2026-12-21) rust: dix's forward step no longer cancels on close velocities
+- `65b4ed3a` (2026-12-21) rust: attr's sums of squares hold past 1e154 and below 1e-154
+- `07b103ae` (2026-12-21) rust: taper and dip carry double through their passes and round once
+- `363051ff` (2026-12-21) rust: agc sums each box from its own samples
 - `19957559` (2026-12-22) Merge rust-minimums: rust: resamp, stretch and bandpass take a one-sample trace, and bandpass --pad is held to --mem (#626)
 - `86093029` (2026-12-21) rust: bandpass --pad is held to --mem
 - `5a066dbe` (2026-12-21) rust: resamp, stretch and bandpass take a one-sample trace

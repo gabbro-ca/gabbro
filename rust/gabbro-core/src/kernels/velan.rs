@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/velan/main.c, and gbcli_warn_trace_axis in
-// src/cli/gbutil.c.
+// src/cli/gbutil.c; a float gather's windows are summed in blocks as a
+// double one's are, where C's are differences of running sums.
 
 use crate::axis::Axis;
 use crate::kernels::quantile::num;
@@ -50,16 +51,6 @@ impl Velan {
     }
 }
 
-/// How a window's sums are made: a float gather's as differences of
-/// running sums over the whole trace, a double one's from the window's
-/// own terms, through running sums inside blocks of the window's length,
-/// so a quiet window after a loud one keeps double accuracy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Sums {
-    Prefix,
-    Blocks,
-}
-
 /// A scan fitted to its gathers: `n1` time samples from `o1` in steps of
 /// `d1`, one offset per trace, and the velocities and window of `v`.
 #[derive(Debug, Clone, PartialEq)]
@@ -77,9 +68,11 @@ impl Scan {
     /// every trial velocity the gather moveout-corrected by linear
     /// interpolation, its stack and energy summed over offset in double,
     /// and the squared stack over the energy across the window, clipped
-    /// at the ends of the axis. A window with no energy scores zero. The
-    /// result is rounded once to the data's type.
-    pub fn panels<T: Real>(&self, data: &[T], sums: Sums) -> Vec<T> {
+    /// at the ends of the axis, each window summed from its own terms
+    /// alone (in blocks of its length), so a quiet window after a loud
+    /// one keeps double accuracy. A window with no energy scores zero.
+    /// The result is rounded once to the data's type.
+    pub fn panels<T: Real>(&self, data: &[T]) -> Vec<T> {
         let (n1, n2, nv) = (self.n1, self.offsets.len(), self.v.nv as usize);
         let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
         let mut w = Work::new(n1, (2 * self.v.rect - 1) as usize);
@@ -87,7 +80,7 @@ impl Scan {
             for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
                 let v = self.v.v0 + k as f64 * self.v.dv;
                 self.moveout(gather, v, &mut w);
-                w.semblance(n2, self.v.rect as usize, sums, row);
+                w.semblance(n2, self.v.rect as usize, row);
             }
         }
         out
@@ -124,8 +117,7 @@ impl Scan {
 
 /// A scan's working rows: the stack and the energy of one velocity, and
 /// the running sums of their window sums (`hx`, `hy` forward, `tx`, `ty`
-/// back within each block of `len` samples; `hx`, `hy` alone, one longer,
-/// as the prefix sums).
+/// back within each block of `len` samples).
 struct Work {
     stk: Vec<f64>,
     nrg: Vec<f64>,
@@ -139,34 +131,20 @@ struct Work {
 impl Work {
     fn new(n1: usize, len: usize) -> Work {
         let z = |n| vec![0.0; n];
-        Work { stk: z(n1), nrg: z(n1), hx: z(n1 + 1), hy: z(n1 + 1), tx: z(n1), ty: z(n1), len }
+        Work { stk: z(n1), nrg: z(n1), hx: z(n1), hy: z(n1), tx: z(n1), ty: z(n1), len }
     }
 
     /// The semblance of each time sample into `row`: the squared stack
     /// over `n2` times the energy, each summed over the window
     /// [i - rect + 1, i + rect - 1] clipped to the axis.
-    fn semblance<T: Real>(&mut self, n2: usize, rect: usize, sums: Sums, row: &mut [T]) {
+    fn semblance<T: Real>(&mut self, n2: usize, rect: usize, row: &mut [T]) {
         let n1 = self.stk.len();
-        match sums {
-            Sums::Prefix => {
-                self.hx[0] = 0.0;
-                self.hy[0] = 0.0;
-                for i in 0..n1 {
-                    self.hx[i + 1] = self.hx[i] + self.stk[i] * self.stk[i];
-                    self.hy[i + 1] = self.hy[i] + self.nrg[i];
-                }
-            }
-            Sums::Blocks => self.block_sums(),
-        }
+        self.block_sums();
         for (i, y) in row.iter_mut().enumerate() {
             let lo = i.saturating_sub(rect - 1);
             let hi = (i + rect - 1).min(n1 - 1);
-            let (ssq, den) = match sums {
-                Sums::Prefix => (self.hx[hi + 1] - self.hx[lo], n2 as f64 * (self.hy[hi + 1] - self.hy[lo])),
-                Sums::Blocks => {
-                    (self.win_sum(&self.hx, &self.tx, lo, hi), n2 as f64 * self.win_sum(&self.hy, &self.ty, lo, hi))
-                }
-            };
+            let ssq = self.win_sum(&self.hx, &self.tx, lo, hi);
+            let den = n2 as f64 * self.win_sum(&self.hy, &self.ty, lo, hi);
             *y = T::of_f64(if den > 0.0 { ssq / den } else { 0.0 });
         }
     }
@@ -227,19 +205,34 @@ mod tests {
         g[3] = 1.0;
         g[8 + 5] = 1.0;
         let s = scan(8, vec![0.0, 4.0], 0.5, 0.5, 2, 1);
-        let p = s.panels(&g, Sums::Prefix);
+        let p = s.panels(&g);
         assert_eq!(p.len(), 16);
         assert_eq!(p[8 + 3], 1.0);
         assert!(p[3] < 1.0);
         let g64: Vec<f64> = g.iter().map(|&x| x as f64).collect();
-        assert_eq!(s.panels(&g64, Sums::Blocks)[8 + 3], 1.0);
+        assert_eq!(s.panels(&g64)[8 + 3], 1.0);
     }
 
     #[test]
     fn a_window_with_no_energy_scores_zero() {
         let s = scan(6, vec![0.0, 1.0], 1.0, 1.0, 1, 2);
-        assert!(s.panels(&[0.0f64; 12], Sums::Blocks).iter().all(|&x| x == 0.0));
-        assert!(s.panels(&[0.0f32; 12], Sums::Prefix).iter().all(|&x| x == 0.0));
+        assert!(s.panels(&[0.0f64; 12]).iter().all(|&x| x == 0.0));
+        assert!(s.panels(&[0.0f32; 12]).iter().all(|&x| x == 0.0));
+    }
+
+    #[test]
+    fn a_quiet_float_window_after_a_loud_one_keeps_its_semblance() {
+        // four equal traces, 1e9 for the first 100 samples and 1 after:
+        // every window of the quiet part scores one, in float as in
+        // double, and the float panel is the double one narrowed
+        let n1 = 400;
+        let tr: Vec<f32> = (0..n1).map(|i| if i < 100 { 1e9 } else { 1.0 }).collect();
+        let g: Vec<f32> = tr.iter().cycle().take(4 * n1).copied().collect();
+        let g64: Vec<f64> = g.iter().map(|&x| x as f64).collect();
+        let s = scan(n1, vec![0.0; 4], 1.0, 1.0, 1, 5);
+        let (p, p64) = (s.panels(&g), s.panels(&g64));
+        assert!(p[110..].iter().all(|&x| x == 1.0), "{:?}", &p[110..120]);
+        assert!(p.iter().zip(&p64).all(|(&a, &b)| a == b as f32));
     }
 
     #[test]

@@ -34,8 +34,8 @@ use crate::tools::ToolArgs;
                   wanted). The forward records the offset axis it replaced as slant_ keys and --inv restores it \
                   as typed, or takes --x0, --dx and --nx when the keys are absent; a contradiction is refused. \
                   The whole input is held in memory, and the output beside it. Float or double data, and the \
-                  output keeps the input's type: a double input is held and its lines summed in double, where a \
-                  float one sums them into float traces. Run dd first for anything else.\n\n\
+                  output keeps the input's type: the lines are summed in double either way, and a float output \
+                  rounds each sum once. Run dd first for anything else.\n\n\
                   When axis 2 of the forward's input is still the trace number of a SEG-Y or SU read \
                   (label2=\"Trace\" and no unit2), the tool says so in one line on stderr and runs on it as it \
                   is, o2 and d2 taken for the offsets; put o2= d2= label2=Offset unit2= sets the offsets first, \
