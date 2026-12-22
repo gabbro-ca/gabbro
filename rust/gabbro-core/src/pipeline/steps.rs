@@ -33,7 +33,7 @@ use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::axis::Axis;
 use crate::meta::Meta;
-use crate::{bail, Error, Real, Result};
+use crate::{bail, mem, Error, Real, Result};
 use crate::kernels::gain::Gain;
 use crate::kernels::mask::Mask;
 use crate::kernels::noise::{Draws, Noise};
@@ -112,13 +112,18 @@ pub fn bandpass(params: Bandpass) -> Result<Step> {
 
 impl StepSpec for BandpassSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// --pad's transform is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         if Precision::of(dtype).is_none() {
             let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to window)" } else { "" };
             bail!("bandpass filters real samples (float or double), and this input is {}{more}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
         // settles every refusal on the axis before the output exists
-        let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0)?;
+        let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0, budget)?;
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to filter");
         }
@@ -2672,6 +2677,22 @@ mod tests {
         let err = |d| step.start(&m, d).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(err(Dtype::C64).ends_with("is complex128 (a complex spectrum already has fft1's axis to window)"), "{}", err(Dtype::C64));
         assert!(err(Dtype::I32).ends_with("is int32"), "{}", err(Dtype::I32));
+    }
+
+    #[test]
+    fn bandpass_pad_is_held_to_the_pipelines_budget() {
+        // flo=5 at d1=0.004 pads 1000 samples to a few hundred more: tens of
+        // kilobytes, past a kilobyte budget and within a megabyte one
+        let meta = Meta { axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)], ..Meta::default() };
+        let plan = |budget: u64| {
+            let mut p = crate::pipeline::Pipeline::new();
+            p.push("bandpass", bandpass(Bandpass { flo: Some(5.0), pad: true, ..Bandpass::default() }).unwrap(), "# bandpass");
+            p.budget(budget);
+            p.plan(&meta, Dtype::F32).err().map(|e| e.to_string())
+        };
+        let e = plan(1 << 10).unwrap_or_default();
+        assert!(e.starts_with("--pad needs a transform of ") && e.contains("--mem"), "{e}");
+        assert_eq!(plan(1 << 20), None);
     }
 
     #[test]

@@ -317,6 +317,35 @@ fn whole_cube_budget_is_refused_before_any_output() {
 }
 
 #[test]
+fn bandpass_pad_past_mem_is_refused_before_any_output() {
+    // flo=1e-11 at d1=0.004 asks the 4 samples and 1.4e14 more: refused
+    // against the default budget, where it used to abort on the allocation,
+    // and an existing output is left as it was
+    let dir = workdir("pad-mem");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    fs::write(dir.join("out.rsf"), b"keep me").unwrap();
+    let o = gb(&dir, &["bandpass", "--flo=1e-11", "--pad", "in.rsf", "out.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(1), "{err}");
+    assert!(err.starts_with("bandpass: --pad needs a transform of 143643976370307 samples"), "{err}");
+    assert!(err.trim_end().ends_with("GB budget; raise --flo or lower --nlo, give a larger --mem (gigabytes), or leave out --pad"), "{err}");
+    assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
+    // flo=5 pads to a few hundred samples: past --mem=1e-6, within --mem=1
+    let o = gb(&dir, &["bandpass", "--flo=5", "--pad", "--mem=1e-6", "in.rsf", "b.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("GB budget; raise --flo"), "{err}");
+    assert!(!dir.join("b.rsf").exists());
+    ok(gb(&dir, &["bandpass", "--flo=5", "--pad", "--mem=1", "in.rsf", "b.rsf"]).output().unwrap());
+    // in a chain the chain's --mem holds the step
+    let chain = |mem: &str| gb(&dir, &["chain", "in.rsf", "c.rsf", mem, "--", "window", "--n=1=3", ":", "bandpass", "--flo=5", "--pad"]);
+    let o = chain("--mem=1e-6").output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("bandpass: --pad needs a transform of"), "{err}");
+    assert!(!dir.join("c.rsf").exists());
+    ok(chain("--mem=1").output().unwrap());
+}
+
+#[test]
 fn an_empty_axis_1_gives_an_empty_output() {
     let dir = workdir("empty1");
     let mut v = b"n1=0\nn2=5\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
