@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `19957559` (2026-12-22) Merge rust-minimums: rust: resamp, stretch and bandpass take a one-sample trace, and bandpass --pad is held to --mem (#626)
 - `86093029` (2026-12-21) rust: bandpass --pad is held to --mem
 - `5a066dbe` (2026-12-21) rust: resamp, stretch and bandpass take a one-sample trace
 - `1212ba6d` (2026-12-20) Merge step0-wave-suite: docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0 (#584)
