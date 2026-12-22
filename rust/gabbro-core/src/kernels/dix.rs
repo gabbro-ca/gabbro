@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/dix/main.c.
+// Provenance: port of tools/dix/main.c; the forward step is written so
+// close velocities do not cancel, where C's t1 a^2 - t0 b^2 does.
 
 use crate::{bail, Real, Result};
 
@@ -31,8 +32,8 @@ pub struct Dix {
 impl Dix {
     /// Each trace of `v` in place, in order; `first` is the index of its
     /// first trace among all the input's, for the refusals. The arithmetic
-    /// is double for either type, in the C tool's order, and a float
-    /// sample takes its value narrowed once. Refused, by trace and sample
+    /// is double for either type, and a float sample takes its value
+    /// narrowed once. Refused, by trace and sample
     /// (counted from 1): a sample that is not a positive velocity, and an
     /// rms profile that falls fast enough to make a squared interval
     /// velocity negative.
@@ -45,19 +46,21 @@ impl Dix {
             }
             if !self.inverse {
                 // w = t vrms^2, and vint^2 its slope; from the deep end, so
-                // each step still reads the rms pair
+                // each step still reads the rms pair. the slope (t1 a^2 -
+                // t0 b^2) / d, t0 = t1 - d, is b^2 + (t1/d)(a - b)(a + b):
+                // a - b is exact for close velocities, where the two
+                // products t1 a^2 and t0 b^2 cancel to their rounding
                 for i in (1..n1).rev() {
                     let t1 = o + i as f64 * d;
-                    let t0 = t1 - d;
                     let (a, b): (f64, f64) = (tr[i].as_(), tr[i - 1].as_());
-                    let dw = t1 * a * a - t0 * b * b;
-                    if dw.is_nan() || dw <= 0.0 {
+                    let v2 = b * b + (t1 / d) * ((a - b) * (a + b));
+                    if v2.is_nan() || v2 <= 0.0 {
                         bail!(
                             "trace {at} falls too fast into sample {}: Dix gives a negative squared interval velocity there",
                             i + 1
                         );
                     }
-                    tr[i] = T::of_f64((dw / d).sqrt());
+                    tr[i] = T::of_f64(v2.sqrt());
                 }
             } else {
                 // accumulate w and read it back; the first sample is its own rms
@@ -89,6 +92,23 @@ mod tests {
         let inv = Dix { inverse: true, ..fwd };
         inv.apply(&mut v, 0).unwrap();
         assert!((v[1] - 2.5f64.sqrt()).abs() < 1e-15, "{v:?}");
+    }
+
+    #[test]
+    fn a_constant_rms_velocity_is_its_own_interval_velocity() {
+        // 2001 samples of 1500 at 4 ms: every step is b^2 exactly, where
+        // t1 a^2 - t0 b^2 left up to 3e-10 of rounding
+        let fwd = Dix { n1: 2001, o: 0.0, d: 0.004, inverse: false };
+        let mut v = vec![1500.0f64; 2001];
+        fwd.apply(&mut v, 0).unwrap();
+        assert!(v.iter().all(|&x| x == 1500.0), "{:?}", v.iter().copied().fold(f64::NAN, f64::min));
+        // a rise of one part in 1e9 at 8 s: vint^2 = b^2 + 2000 (a - b)(a + b)
+        let fwd = Dix { n1: 2, o: 7.996, d: 0.004, inverse: false };
+        let (a, b) = (1500.0f64 * (1.0 + 1e-9), 1500.0f64);
+        let mut v = [b, a];
+        fwd.apply(&mut v, 0).unwrap();
+        let want = (b * b + 2000.0 * (a - b) * (a + b)).sqrt();
+        assert!((v[1] - want).abs() <= 2.0 * f64::EPSILON * want, "{} vs {want}", v[1]);
     }
 
     #[test]

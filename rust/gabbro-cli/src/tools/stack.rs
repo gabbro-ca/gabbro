@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/stack/main.c.
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::stack::{Op, Stack};
 use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
@@ -36,8 +37,8 @@ pub struct Args {
     pub axis: Option<usize>,
     /// mean, sum, rms, min, max, prod, median, or argmax and argmin: the coordinate along the axis of the
     /// largest or least value, the first of equal ones [default: mean]
-    #[arg(long)]
-    pub op: Option<String>,
+    #[arg(long, value_parser = PossibleValuesParser::new(Op::NAMES).try_map(|s| s.parse::<Op>()))]
+    pub op: Option<Op>,
     /// which samples mean, rms, and median take: all, or live, the samples that are not exactly zero,
     /// dividing by the fold at each sample [default: all]
     #[arg(long)]
@@ -55,7 +56,7 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        let op: Op = self.op.as_deref().unwrap_or("mean").parse()?;
+        let op = self.op.unwrap_or(Op::Mean);
         let live = match self.count.as_deref().unwrap_or("all") {
             "all" => false,
             "live" => true,

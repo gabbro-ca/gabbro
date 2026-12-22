@@ -6,9 +6,10 @@
 
 use std::io::Write;
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::io::{Reader, Source};
-use gabbro_core::kernels::attr::{Stats, WANTS};
+use gabbro_core::kernels::attr::{Stats, Want};
 use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Result};
 
@@ -27,15 +28,17 @@ const CHUNK: usize = 4096;
                   smallest with where they are, and the counts of nonzero and of all values. For complex data the \
                   statistics are taken over the amplitude, and the extremes are reported apart for the real and \
                   the imaginary part. The variance is accumulated in one pass (Welford, 1962), so a mean large \
-                  against the spread does not cancel it. The text report gives the nine digits a float holds; \
+                  against the spread does not cancel it, and the sums of squares are kept in three parts by size \
+                  (Blue, 1978), so double data past 1e154 or below 1e-154 keeps its rms, 2-norm and standard \
+                  deviation. The text report gives the nine digits a float holds; \
                   --json gives every number in full. The input streams through a block at a time; nothing is \
                   held whole. The report is text on the standard output, or in the file --out (-o) names. It is \
                   of one file: a second is refused."
 )]
 pub struct Args {
     /// print one statistic bare: rms, mean, norm, variance, stddev, min, max, nonzero, or total
-    #[arg(long)]
-    pub want: Option<String>,
+    #[arg(long, value_parser = PossibleValuesParser::new(Want::NAMES).try_map(|s| s.parse::<Want>()))]
+    pub want: Option<Want>,
     /// emit a json object instead
     #[arg(long)]
     pub json: bool,
@@ -56,11 +59,6 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, _m: &ArgMatches) -> Result<()> {
-        if let Some(w) = self.want.as_deref()
-            && !WANTS.contains(&w)
-        {
-            bail!("--want={w} is not one of {}, or {}", WANTS[..WANTS.len() - 1].join(", "), WANTS[WANTS.len() - 1]);
-        }
         let (inputs, out) = report_files(&self.common, true)?;
         let mut inp = Reader::open(inputs[0].as_deref())?;
         for note in inp.notes() {
@@ -82,8 +80,8 @@ impl ToolArgs for Args {
         if stats.n == 0 {
             bail!("file holds no elements");
         }
-        let report = match self.want.as_deref() {
-            Some(w) => format!("{}\n", stats.one(w).unwrap_or_default()),
+        let report = match self.want {
+            Some(w) => format!("{}\n", stats.one(w)),
             None if self.json => stats.json("gabbro.attr/1"),
             None => stats.text(&counts),
         };

@@ -34,7 +34,7 @@ use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::axis::Axis;
 use crate::meta::Meta;
-use crate::{bail, Error, Real, Result};
+use crate::{bail, mem, Error, Real, Result};
 use crate::kernels::gain::Gain;
 use crate::kernels::mask::Mask;
 use crate::kernels::noise::{Draws, Noise};
@@ -51,7 +51,7 @@ use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
-use crate::kernels::velan::{Scan, Sums, Velan};
+use crate::kernels::velan::{Scan, Velan};
 use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
@@ -164,13 +164,18 @@ pub fn bandpass(params: Bandpass) -> Result<Step> {
 
 impl StepSpec for BandpassSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// --pad's transform is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         if Precision::of(dtype).is_none() {
             let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to window)" } else { "" };
             bail!("bandpass filters real samples (float or double), and this input is {}{more}", dtype.name());
         }
-        let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples to filter") };
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
         // settles every refusal on the axis before the output exists
-        let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0)?;
+        let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0, budget)?;
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to filter");
         }
@@ -978,7 +983,7 @@ pub fn resamp(r: Resamp, notes: Notes) -> Result<Step> {
 impl StepSpec for ResampSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("resamp", dtype)?;
-        let Some(a) = m.axes.first() else { bail!("axis 1 needs at least two samples to interpolate between") };
+        let Some(a) = m.axes.first() else { bail!("the input has no axis 1 to resample along") };
         let g = self.r.grid(a, &self.notes)?;
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to resample");
@@ -1603,18 +1608,12 @@ struct DecoSpec {
 /// `gb deco`: a prediction-error filter of `nf` taps at prediction
 /// distance `gap`, prewhitened by `eps`, designed per trace or, with
 /// `ensemble`, once from every trace (which needs the whole cube).
-pub fn deco(nf: Option<i64>, gap: i64, eps: f64, ensemble: bool) -> Result<Step> {
+pub fn deco(nf: Option<NonZeroUsize>, gap: NonZeroUsize, eps: f64, ensemble: bool) -> Result<Step> {
     let Some(nf) = nf else { bail!("no --nf says how many taps the filter has") };
-    if nf < 1 {
-        bail!("--nf={nf} must be positive");
-    }
-    if gap < 1 {
-        bail!("--gap={gap} must be at least 1");
-    }
     if !(eps >= 0.0 && eps.is_finite()) {
         bail!("--eps={} must be finite and not negative", dix::num(eps));
     }
-    let deco = Deco { nf: nf as usize, gap: gap as usize, eps };
+    let deco = Deco { nf: nf.get(), gap: gap.get(), eps };
     Ok(Box::new(DecoSpec { deco, ensemble }))
 }
 
@@ -1683,13 +1682,7 @@ struct DipSpec {
 /// `p0` over boxes and triangles of half-widths `rect1 - 1` and `rect2 -
 /// 1`, held to |p| <= `pmax`. Each panel is the whole of its passes, so
 /// the step holds the whole cube, as the C tool does.
-pub fn dip(rect1: i64, rect2: i64, niter: i64, p0: f64, pmax: f64) -> Result<Step> {
-    if rect1 < 1 || rect2 < 1 {
-        bail!("--rect1 and --rect2 must be positive");
-    }
-    if niter < 1 {
-        bail!("--niter must be at least 1");
-    }
+pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f64, pmax: f64) -> Result<Step> {
     for (key, v) in [("p0", p0), ("pmax", pmax)] {
         if !v.is_finite() {
             bail!("--{key}={} is not finite", dix::num(v));
@@ -1701,7 +1694,7 @@ pub fn dip(rect1: i64, rect2: i64, niter: i64, p0: f64, pmax: f64) -> Result<Ste
     if p0.abs() > pmax {
         bail!("--p0={} starts outside |p| <= --pmax={}", dix::num(p0), dix::num(pmax));
     }
-    Ok(Box::new(DipSpec { rect1: rect1 as usize, rect2: rect2 as usize, niter: niter as usize, p0, pmax }))
+    Ok(Box::new(DipSpec { rect1: rect1.get(), rect2: rect2.get(), niter: niter.get(), p0, pmax }))
 }
 
 impl StepSpec for DipSpec {
@@ -1942,10 +1935,10 @@ pub struct SlantArgs {
     pub inv: bool,
     pub p0: Option<f64>,
     pub dp: Option<f64>,
-    pub np: Option<i32>,
+    pub np: Option<NonZeroUsize>,
     pub x0: Option<f64>,
     pub dx: Option<f64>,
-    pub nx: Option<i32>,
+    pub nx: Option<NonZeroUsize>,
     pub x: Option<PathBuf>,
 }
 
@@ -1977,8 +1970,8 @@ pub fn slant(a: SlantArgs, notes: Notes) -> Result<Step> {
                 bail!("--{key}={} is not finite", spike::num(v));
             }
         }
-        if a.dp.unwrap_or(0.0) <= 0.0 || a.np.unwrap_or(0) < 1 {
-            bail!("--dp must be positive and --np at least 1");
+        if a.dp.unwrap_or(0.0) <= 0.0 {
+            bail!("--dp must be positive");
         }
     }
     Ok(Box::new(SlantSpec { a, notes }))
@@ -2028,10 +2021,12 @@ impl StepSpec for SlantSpec {
         // the offset axis to restore: recorded keys win, options fill in
         // for a foreign panel, contradictions are refused
         let (nx, x0, dx) = if a.inv {
-            let key_int = |k: &str| m.get(k).and_then(Value::as_int).and_then(|v| i32::try_from(v).ok());
+            // a recorded count and --nx compare as numbers, so a recorded 0
+            // or a negative one is refused below as an empty axis
+            let key_int = |k: &str| m.get(k).and_then(Value::as_int).map(i128::from);
             let key_f64 = |k: &str| m.get(k).and_then(Value::as_f64);
             let none = "--inv on a panel with no slant_ keys needs --x0, --dx, and --nx to say the offsets";
-            let nx = recorded(key_int("slant_n2"), a.nx, "slant_n2", "nx", none)?;
+            let nx = recorded(key_int("slant_n2"), a.nx.map(|n| n.get() as i128), "slant_n2", "nx", none)?;
             let x0 = recorded(key_f64("slant_o2"), a.x0, "slant_o2", "x0", "--inv needs --x0 when the header does not record it")?;
             let dx = recorded(key_f64("slant_d2"), a.dx, "slant_d2", "dx", "--inv needs --dx when the header does not record it")?;
             for (key, v) in [("x0", x0), ("dx", dx)] {
@@ -2078,6 +2073,14 @@ impl StepSpec for SlantSpec {
         {
             self.notes.say(note);
         }
+        // --np and --nx are counts of any size, and the panel they lay
+        // out must be one memory can be asked for
+        let (nout, what) = if a.inv { (nx, "offsets to restore") } else { (a.np.map_or(0, NonZeroUsize::get), "slopes") };
+        let gathers: usize = m.counts()[2..].iter().product();
+        let bytes = gathers.checked_mul(n1).and_then(|s| s.checked_mul(nout)).and_then(|s| s.checked_mul(dtype.size()));
+        if bytes.is_none_or(|b| b > isize::MAX as usize) {
+            bail!("{nout} {what} of {n1} samples each, for a gather count of {gathers}, are more than memory can hold");
+        }
 
         let steps = |o: f64, d: f64, n: usize| (0..n).map(|k| o + k as f64 * d).collect::<Vec<f64>>();
         let mut meta = m.clone();
@@ -2089,7 +2092,7 @@ impl StepSpec for SlantSpec {
             let x = xoff.unwrap_or_else(|| steps(x0, dx, nx));
             SlantRun { inv: true, n1, d1: a1.d, nin: n2, p: steps(a2.o, a2.d, n2), x }
         } else {
-            let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.unwrap_or(0.0), a.np.unwrap_or(0) as usize);
+            let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.unwrap_or(0.0), a.np.map_or(0, NonZeroUsize::get));
             let unit = match (a1.unit.as_deref(), xunit.as_deref()) {
                 (Some(t), Some(x)) if !t.is_empty() && !x.is_empty() => Some(format!("{t}/{x}")),
                 _ => None,
@@ -2399,7 +2402,7 @@ impl StepSpec for VelanSpec {
             }
             None => ((0..a2.n).map(|j| a2.o + j as f64 * a2.d).collect(), a2.unit.clone(), trace_axis_note(m)),
         };
-        let nv = self.v.nv as usize;
+        let nv = self.v.nv.get();
         if m.counts()[2..].iter().product::<usize>().checked_mul(a1.n).and_then(|s| s.checked_mul(nv)).is_none() {
             bail!("out of memory");
         }
@@ -2423,8 +2426,8 @@ impl WholeRun for VelanRun {
             self.notes.say(note.clone());
         }
         Ok(match b {
-            Block::F32(v) => Block::F32(self.scan.panels(&v, Sums::Prefix)),
-            Block::F64(v) => Block::F64(self.scan.panels(&v, Sums::Blocks)),
+            Block::F32(v) => Block::F32(self.scan.panels(&v)),
+            Block::F64(v) => Block::F64(self.scan.panels(&v)),
             _ => bail!("velan was handed samples of the wrong type"),
         })
     }
@@ -2435,24 +2438,19 @@ impl WholeRun for VelanRun {
 /// The slope a plane-wave tool is given, in time samples per trace: one
 /// for every sample (`--p`), or a file of one a sample, of the input's
 /// exact shape and axes (`--dip`).
-#[derive(Debug, Clone, Default)]
-pub struct SlopeArgs {
-    pub p: Option<f64>,
-    pub dip: Option<PathBuf>,
+#[derive(Debug, Clone, PartialEq)]
+pub enum SlopeBy {
+    P(f64),
+    Dip(PathBuf),
 }
 
-impl SlopeArgs {
-    /// The checks before any input: one slope, and a finite one.
+impl SlopeBy {
+    /// The check before any input: a finite --p.
     fn check(&self) -> Result<()> {
-        match (self.p, &self.dip) {
-            (Some(_), Some(_)) => bail!("--p and --dip say the slope twice; use one"),
-            (None, None) => bail!("no --p or --dip names the slope"),
-            _ => {}
-        }
-        if let Some(p) = self.p
+        if let SlopeBy::P(p) = self
             && !p.is_finite()
         {
-            bail!("--p={} is not finite", dix::num(p));
+            bail!("--p={} is not finite", dix::num(*p));
         }
         Ok(())
     }
@@ -2479,12 +2477,12 @@ impl SlopeArgs {
         // a slope past n1-1 samples per trace steps past the whole trace
         // and reads nothing of it
         let lim = (n1 - 1) as f64;
-        if let Some(p) = self.p
+        if let SlopeBy::P(p) = self
             && p.abs() > lim
         {
             bail!(
                 "--p={} steps past the whole trace; |p| must be at most n1-1 = {} samples per trace",
-                dix::num(p),
+                dix::num(*p),
                 n1 - 1
             );
         }
@@ -2492,8 +2490,9 @@ impl SlopeArgs {
         if total == 0 {
             bail!("the input holds nothing to {does}");
         }
-        let Some(path) = &self.dip else {
-            return Ok((n1, n2, Slope::Const(self.p.unwrap_or(0.0)), false));
+        let path = match self {
+            SlopeBy::P(p) => return Ok((n1, n2, Slope::Const(*p), false)),
+            SlopeBy::Dip(path) => path,
         };
         let s = side::read_real("dip", path)?;
         if s.values.len() != total || !same_axes(m, &s.meta) {
@@ -2535,12 +2534,12 @@ fn plane_out(dtype: Dtype, dbl: bool) -> Dtype {
 
 // ---- pwd ----------------------------------------------------------------------
 
-struct PwdSpec(SlopeArgs);
+struct PwdSpec(SlopeBy);
 
 /// `gb pwd`: each trace's residual against the one before it, shifted
 /// along the slope by the three-point all-pass destructor, the last trace
 /// of each panel zero. The whole input is held, as the C tool holds it.
-pub fn pwd(args: SlopeArgs) -> Result<Step> {
+pub fn pwd(args: SlopeBy) -> Result<Step> {
     args.check()?;
     Ok(Box::new(PwdSpec(args)))
 }
@@ -2587,7 +2586,7 @@ impl WholeRun for PwdRun {
 // ---- pwsmooth -----------------------------------------------------------------
 
 struct PwsmoothSpec {
-    args: SlopeArgs,
+    args: SlopeBy,
     rect: usize,
     notes: Notes,
 }
@@ -2598,12 +2597,12 @@ struct PwsmoothSpec {
 /// by the explicit form of pwd's shift. Input samples that are not finite
 /// are said in `notes` once the input is read. The whole input is held,
 /// as the C tool holds it.
-pub fn pwsmooth(args: SlopeArgs, rect: i64, notes: Notes) -> Result<Step> {
+pub fn pwsmooth(args: SlopeBy, rect: NonZeroUsize, notes: Notes) -> Result<Step> {
     args.check()?;
-    if rect < 2 {
+    if rect.get() < 2 {
         bail!("--rect={rect} reaches no neighbour and changes nothing");
     }
-    Ok(Box::new(PwsmoothSpec { args, rect: rect as usize, notes }))
+    Ok(Box::new(PwsmoothSpec { args, rect: rect.get(), notes }))
 }
 
 impl StepSpec for PwsmoothSpec {
@@ -2724,6 +2723,22 @@ mod tests {
         let err = |d| step.start(&m, d).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(err(Dtype::C64).ends_with("is complex128 (a complex spectrum already has fft1's axis to window)"), "{}", err(Dtype::C64));
         assert!(err(Dtype::I32).ends_with("is int32"), "{}", err(Dtype::I32));
+    }
+
+    #[test]
+    fn bandpass_pad_is_held_to_the_pipelines_budget() {
+        // flo=5 at d1=0.004 pads 1000 samples to a few hundred more: tens of
+        // kilobytes, past a kilobyte budget and within a megabyte one
+        let meta = Meta { axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)], ..Meta::default() };
+        let plan = |budget: u64| {
+            let mut p = crate::pipeline::Pipeline::new();
+            p.push("bandpass", bandpass(Bandpass { flo: Some(5.0), pad: true, ..Bandpass::default() }).unwrap(), "# bandpass");
+            p.budget(budget);
+            p.plan(&meta, Dtype::F32).err().map(|e| e.to_string())
+        };
+        let e = plan(1 << 10).unwrap_or_default();
+        assert!(e.starts_with("--pad needs a transform of ") && e.contains("--mem"), "{e}");
+        assert_eq!(plan(1 << 20), None);
     }
 
     #[test]
