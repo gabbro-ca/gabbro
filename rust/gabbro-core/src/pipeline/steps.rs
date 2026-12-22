@@ -76,8 +76,7 @@ pub fn psd(taper: PsdTaper) -> Step {
 impl StepSpec for PsdSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            let more = if dtype.is_complex() { " (a complex spectrum's power is a math step, not a transform)" } else { "" };
-            bail!("psd works on real samples (float or double), and this input is {}{more}", dtype.name());
+            bail!("psd works on real samples (float or double), and this input is {}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
         // settles every refusal on the axis before the output exists
