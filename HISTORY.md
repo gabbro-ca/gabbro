@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f1dbf84b` (2026-12-21) rust: stack --op, wavelet --type, attr --want and mutter --taper take names clap checks
 - `1212ba6d` (2026-12-20) Merge step0-wave-suite: docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0 (#584)
 - `8cf22d1f` (2026-12-20) Merge main into step0-wave-suite: main at fd01ca33 (#582); the branch adds two documents and changes no file of main
 - `2fc19986` (2026-12-20) docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0
