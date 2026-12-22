@@ -20,6 +20,13 @@
 //! to a fast length at least n1 plus the filter's effective length and
 //! trimmed back, which makes it the linear convolution.
 //!
+//! A one-sample trace is filtered too, where the C tool refused anything
+//! under two samples: its spectrum is the one bin at f=0, so without
+//! `pad` it comes out scaled by the response there, |H(0)|^passes (zero
+//! under a low cut or the band design, unchanged under a high cut alone),
+//! and with `pad` by the zero lag of the filter's impulse response, the
+//! linear convolution at its one sample.
+//!
 //! The kernel is generic over the sample type (`f32` or `f64`); the
 //! arithmetic is the C tool's, in f64 whatever the samples: the response,
 //! the padded length, the 1/nfft scale after the inverse transform, then
@@ -32,8 +39,8 @@ use std::num::NonZeroUsize;
 use std::f64::consts::PI;
 use rayon::prelude::*;
 
-use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
-use crate::{bail, Real, Result};
+use crate::kernels::fft::{padded_len, Complex, RealFft, RealScratch, SCRATCH_ROWS};
+use crate::{bail, mem, Real, Result};
 
 /// How the two corners make one response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -204,6 +211,21 @@ fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
     len
 }
 
+/// What shortens the padded transform among the options: the corner whose
+/// envelope decays slowest sets its length ([`effective_len`], a tie
+/// going to the low one), so that corner farther from zero or its order
+/// lower; under the band design, its poles, so a wider band or a lower
+/// order.
+fn shorter(p: &Bandpass) -> &'static str {
+    let rate = |f: f64, n: NonZeroUsize| f * (PI / (2.0 * n.get() as f64)).sin();
+    match (p.design, p.flo, p.fhi) {
+        (Design::Band, ..) => "widen the band or lower its order",
+        (_, Some(lo), Some(hi)) if rate(hi, p.nhi) < rate(lo, p.nlo) => "raise --fhi or lower --nhi",
+        (_, Some(_), _) => "raise --flo or lower --nlo",
+        _ => "raise --fhi or lower --nhi",
+    }
+}
+
 /// A filter settled for one trace length and interval: the response on
 /// the transform's bins and the transforms, built once and applied to
 /// any number of traces.
@@ -215,13 +237,15 @@ pub struct BandpassPlan {
 
 impl BandpassPlan {
     /// Settle `params` for traces of `n1` samples at interval `d1`.
-    /// Refuses what the C tool refuses: fewer than two samples, a
-    /// non-positive d1, a corner at or past the Nyquist 1/(2 d1), and a
-    /// padded length past what a C int counts.
-    pub fn new(n1: usize, d1: f64, params: &Bandpass) -> Result<BandpassPlan> {
+    /// Refuses an empty axis 1 (one sample is a trace, see the module
+    /// docs), a non-positive d1, a corner at or past the Nyquist 1/(2
+    /// d1), and a padded transform whose buffers, every worker's scratch
+    /// and the plans, do not fit `budget` bytes ([`padded_len`]), before
+    /// any of them is allocated.
+    pub fn new(n1: usize, d1: f64, params: &Bandpass, budget: u64) -> Result<BandpassPlan> {
         params.validate()?;
-        if n1 < 2 {
-            bail!("axis 1 needs at least two samples to filter");
+        if n1 == 0 {
+            bail!("axis 1 is empty, so there is no trace to filter");
         }
         if d1.is_nan() || d1 <= 0.0 {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
@@ -232,14 +256,10 @@ impl BandpassPlan {
         }
         let mut nfft = n1;
         if params.pad {
+            // a transform past the budget is refused here, not by a failed
+            // allocation later
             let len = effective_len(params, d1, n1);
-            // a transform past what memory can address is refused here, not
-            // by a failed allocation later
-            let cap = (isize::MAX as usize / 16) as f64 - n1 as f64;
-            if len.is_nan() || len > cap {
-                bail!("pad needs a transform of {} samples, more than memory can address", len + n1 as f64);
-            }
-            nfft = good_size(n1 + len as usize);
+            nfft = padded_len(n1 as f64 + len, SCRATCH_ROWS, budget, shorter(params))?;
         }
         let h = (0..nfft / 2 + 1)
             .map(|k| response(k as f64 / (nfft as f64 * d1), params))
@@ -281,14 +301,18 @@ impl BandpassPlan {
 /// Filter `data`, traces of `n1` samples at interval `d1` laid end to end
 /// (axis 1 fastest), along axis 1 in place. See the module
 /// docs for the filter; the refusals are [`Bandpass::validate`]'s and
-/// [`BandpassPlan::new`]'s.
+/// [`BandpassPlan::new`]'s, a padded transform held to the node's
+/// default budget.
 pub fn bandpass<T: Real>(data: &mut [T], n1: usize, d1: f64, params: &Bandpass) -> Result<()> {
-    BandpassPlan::new(n1, d1, params)?.apply(data)
+    BandpassPlan::new(n1, d1, params, mem::default_budget())?.apply(data)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kernels::fft::good_size;
+
+    const GIB: u64 = 1 << 30;
 
     #[test]
     fn cosine_at_the_high_corner() {
@@ -306,7 +330,7 @@ mod tests {
         let n1 = 37;
         let mut x = vec![3.0f32; 2 * n1];
         let p = Bandpass { flo: Some(0.05), pad: true, ..Default::default() };
-        let plan = BandpassPlan::new(n1, 1.0, &p).unwrap();
+        let plan = BandpassPlan::new(n1, 1.0, &p, GIB).unwrap();
         assert!(plan.nfft() >= n1 && good_size(plan.nfft()) == plan.nfft());
         plan.apply(&mut x).unwrap();
         assert_eq!(x.len(), 2 * n1);
@@ -331,14 +355,75 @@ mod tests {
     }
 
     #[test]
+    fn a_one_sample_trace_is_scaled_by_the_response_at_zero() {
+        // its spectrum is the bin at f=0: a high cut alone passes it, a low
+        // cut and the band design take it to zero, passes raise |H(0)|
+        let one = |p: Bandpass| {
+            let mut x = vec![2.5f32, -4.0, 0.75];
+            bandpass(&mut x, 1, 0.004, &p).unwrap();
+            x
+        };
+        assert_eq!(one(Bandpass { fhi: Some(40.0), ..Default::default() }), [2.5, -4.0, 0.75]);
+        assert_eq!(one(Bandpass { fhi: Some(40.0), passes: NonZeroUsize::new(3).unwrap(), ..Default::default() }), [2.5, -4.0, 0.75]);
+        assert_eq!(one(Bandpass { flo: Some(5.0), fhi: Some(40.0), ..Default::default() }), [0.0; 3]);
+        assert_eq!(one(Bandpass { flo: Some(5.0), fhi: Some(40.0), design: Design::Band, ..Default::default() }), [0.0; 3]);
+    }
+
+    #[test]
+    fn a_one_sample_trace_padded_takes_the_impulse_response_at_zero_lag() {
+        // the linear convolution at the one sample: x times h[0], the mean of
+        // the response over every bin of the padded transform, both halves
+        let p = Bandpass { fhi: Some(40.0), pad: true, ..Default::default() };
+        let plan = BandpassPlan::new(1, 0.004, &p, GIB).unwrap();
+        let n = plan.nfft();
+        assert!(n > 1, "the pad reaches past the one sample");
+        let whole: f64 = (0..n).map(|k| plan.h[k.min(n - k)]).sum();
+        let h0 = whole / n as f64;
+        let mut x = vec![2.0f64, -3.0];
+        plan.apply(&mut x).unwrap();
+        for (got, want) in x.iter().zip([2.0 * h0, -3.0 * h0]) {
+            assert!((got - want).abs() < 1e-12, "{got} vs {want}");
+        }
+        // which is 2 d1 times the area of |H| from 0 to the Nyquist
+        let m = 100_000;
+        let df = 125.0 / m as f64;
+        let area: f64 = (0..=m)
+            .map(|k| {
+                let w = if k == 0 || k == m { 0.5 } else { 1.0 };
+                w * df / (1.0 + (k as f64 * df / 40.0).powi(8)).sqrt()
+            })
+            .sum();
+        assert!((h0 - 2.0 * 0.004 * area).abs() < 1e-3, "h0={h0}, 2 d1 area={}", 2.0 * 0.004 * area);
+    }
+
+    #[test]
+    fn a_padded_transform_past_the_budget_is_refused_naming_what_shortens_it() {
+        let err = |p: Bandpass, budget: u64| BandpassPlan::new(1000, 0.004, &p, budget).err().map(|e| e.to_string()).unwrap_or_default();
+        // flo=1e-11 at d1=0.004 asks the trace and 1.4e14 samples more
+        let e = err(Bandpass { flo: Some(1e-11), pad: true, ..Default::default() }, GIB);
+        assert!(e.starts_with("--pad needs a transform of 143643976371303 samples (the trace and the filter's effective length), about "), "{e}");
+        assert!(e.ends_with(" GB budget; raise --flo or lower --nlo, give a larger --mem (gigabytes), or leave out --pad"), "{e}");
+        // the slow corner is the one named, and under the band design its width
+        let e = err(Bandpass { flo: Some(1e-9), fhi: Some(1e-8), pad: true, nhi: NonZeroUsize::new(100).unwrap(), ..Default::default() }, GIB);
+        assert!(e.contains("; raise --fhi or lower --nhi, "), "{e}");
+        let e = err(Bandpass { flo: Some(10.0), fhi: Some(10.0 + 1e-6), pad: true, design: Design::Band, ..Default::default() }, GIB);
+        assert!(e.contains("; widen the band or lower its order, "), "{e}");
+        // flo=5 pads to a few hundred samples: within a megabyte, not a kilobyte
+        let p = Bandpass { flo: Some(5.0), pad: true, ..Default::default() };
+        assert!(BandpassPlan::new(1000, 0.004, &p, 1 << 20).is_ok());
+        assert!(err(p, 1 << 10).contains(" GB budget; raise --flo or lower --nlo, "));
+    }
+
+    #[test]
     fn refusals() {
         let p = |flo, fhi| Bandpass { flo, fhi, ..Default::default() };
         assert!(p(None, None).validate().is_err());
         assert!(p(Some(-1.0), None).validate().is_err());
         assert!(p(Some(0.3), Some(0.2)).validate().is_err());
-        assert!(BandpassPlan::new(8, 1.0, &p(None, Some(0.5))).is_err()); // Nyquist
-        assert!(BandpassPlan::new(1, 1.0, &p(None, Some(0.2))).is_err());
-        assert!(BandpassPlan::new(8, 0.0, &p(None, Some(0.2))).is_err());
+        assert!(BandpassPlan::new(8, 1.0, &p(None, Some(0.5)), GIB).is_err()); // Nyquist
+        let e = BandpassPlan::new(0, 1.0, &p(None, Some(0.2)), GIB).err().map(|e| e.to_string());
+        assert_eq!(e.as_deref(), Some("axis 1 is empty, so there is no trace to filter"));
+        assert!(BandpassPlan::new(8, 0.0, &p(None, Some(0.2)), GIB).is_err());
         assert_eq!(good_size(13), 14);
         assert_eq!(good_size(17), 18);
     }

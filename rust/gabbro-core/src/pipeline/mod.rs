@@ -35,6 +35,15 @@ use crate::{bail, mem, Error, Result};
 /// header and format and the running step, built for that input.
 pub trait StepSpec: Send + Sync {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started>;
+
+    /// [`start`](StepSpec::start) in a pipeline whose steps may hold
+    /// `budget` bytes (`--mem`): a step whose working memory its options
+    /// set (bandpass --pad) refuses here what does not fit, before any
+    /// output exists; every other step starts as `start` does.
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        let _ = budget;
+        self.start(m, dtype)
+    }
 }
 
 /// A step as the user asked for it.
@@ -249,8 +258,9 @@ impl Pipeline {
         self
     }
 
-    /// The bytes the steps that need the whole cube may hold at once
-    /// (default: the node's memory budget, `mem::default_budget`).
+    /// The bytes the steps that need the whole cube may hold at once, and
+    /// a step's own working memory (default: the node's memory budget,
+    /// `mem::default_budget`).
     pub fn budget(&mut self, bytes: u64) -> &mut Self {
         self.budget = Some(bytes);
         self
@@ -281,10 +291,11 @@ impl Pipeline {
     /// that need the whole cube will hold.
     pub fn plan(&self, meta: &Meta, dtype: Dtype) -> Result<Plan> {
         let blame = |e: Error, name: &str| if self.named { e.from_step(name) } else { e };
+        let budget = self.budget.unwrap_or_else(mem::default_budget);
         let (mut m, mut f) = (meta.clone(), dtype);
         let mut steps = Vec::with_capacity(self.entries.len());
         for e in &self.entries {
-            let started = e.spec.start(&m, f).map_err(|err| blame(err, &e.name))?;
+            let started = e.spec.start_within(&m, f, budget).map_err(|err| blame(err, &e.name))?;
             steps.push((started.run, Stage { counts: m.counts(), dtype: f }));
             m = started.meta;
             m.history.push(e.stamp.clone());
@@ -296,7 +307,7 @@ impl Pipeline {
         // a step that needs the whole cube holds its input and its output
         // (or working copy) at once, and while a run of trace steps sits
         // between it and an earlier one, that one's result too
-        let budget = self.budget.unwrap_or_else(mem::default_budget) as usize;
+        let budget = budget as usize;
         let mut feeding = 0;
         let mut after_whole = false;
         for ((run, stage), e) in plan.steps.iter().zip(&self.entries) {

@@ -24,7 +24,11 @@ use crate::tools::ToolArgs;
                   records the rule, the power, and the axis it replaced as stretch_ keys, and --inv reads them \
                   to restore that grid as typed; given again they must agree, and a file with no stretch_ keys \
                   needs --n1 for the count to restore. A log stretch needs an axis that starts after zero, a \
-                  power one an axis at or after zero. Float or double data; run dd first for anything else. The \
+                  power one an axis at or after zero. A one-sample trace lies at one point, so it stretches to one \
+                  sample, itself, at the mapped point, with the mapped width of its own d1 as the interval, and \
+                  back the same way; more samples than one over one point have no interval and are refused, as \
+                  is --n1=1 for a longer trace, since one sample cannot hold both ends of the stretched axis. \
+                  Float or double data; run dd first for anything else. The \
                   interpolation is double, and the output keeps the input's type. The traces stream through a \
                   block at a time."
 )]
