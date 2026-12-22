@@ -42,6 +42,14 @@ def test_pad_is_the_linear_convolution(f, a, n):
     assert np.abs(y - ref).max() < 2e-2 * np.sqrt(np.mean(ref**2))
 
 
+def test_the_breakpoints_may_be_a_numpy_array():
+    x = np.random.default_rng(7).standard_normal((2, 64))
+    kw = dict(d={1: D})
+    want = g.filter(x, f=[5, 10, 40, 50], a=[0, 1, 1, 0], **kw)
+    got = g.filter(x, f=np.array([5.0, 10, 40, 50]), a=np.array([0, 1, 1, 0]), **kw)
+    np.testing.assert_array_equal(got, want)
+
+
 def test_a_single_sample_is_scaled_by_the_response_at_zero():
     x = np.array([[4.0], [-2.0]])
     np.testing.assert_array_equal(g.filter(x, d={1: D}, f=[0, 10], a=[0.5, 1]), x / 2)

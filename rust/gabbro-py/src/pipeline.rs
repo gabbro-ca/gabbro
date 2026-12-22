@@ -15,7 +15,7 @@ use numpy::{PyArrayDescr, PyArrayDescrMethods, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use clap::ArgAction;
-use pyo3::types::{PyBool, PyDict, PyList, PyString, PyTuple};
+use pyo3::types::{PyBool, PyBytes, PyDict, PyString};
 
 use crate::arrays::{from_bytes, mapped_files, raw_bytes};
 use crate::cube::{counts_of, is_storage, to_cube, Cube};
@@ -233,7 +233,9 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
             for (ax, x) in axis_items(&key, &v)? {
                 w.push(format!("{long}={ax}={}", word(&key, &x)?));
             }
-        } else if v.is_instance_of::<PyList>() || v.is_instance_of::<PyTuple>() {
+        } else if !v.is_instance_of::<PyString>() && !v.is_instance_of::<PyBytes>() && !v.is_instance_of::<PyDict>() && v.try_iter().is_ok() {
+            // any sequence of values, a list, a tuple or a numpy array, as
+            // one comma-separated word
             let items: Vec<String> = v.try_iter()?.map(|x| word(&key, &x?)).collect::<PyResult<_>>()?;
             w.push(format!("{long}={}", items.join(",")));
         } else {

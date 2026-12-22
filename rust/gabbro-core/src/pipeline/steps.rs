@@ -78,13 +78,18 @@ pub fn filter(resp: Response, pad: bool) -> Step {
 
 impl StepSpec for FilterSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// --pad's transform is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         if Precision::of(dtype).is_none() {
             let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to shape)" } else { "" };
             bail!("filter works on real samples (float or double), and this input is {}{more}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
         // settles every refusal on the axis before the output exists
-        let plan = FilterPlan::new(ax1.n, ax1.d, &self.resp, self.pad)?;
+        let plan = FilterPlan::new(ax1.n, ax1.d, &self.resp, self.pad, budget)?;
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to filter");
         }

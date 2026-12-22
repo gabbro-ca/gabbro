@@ -23,7 +23,7 @@
 
 use rayon::prelude::*;
 
-use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
+use crate::kernels::fft::{padded_len, Complex, RealFft, RealScratch, SCRATCH_ROWS};
 use crate::kernels::spike::num;
 use crate::{bail, Real, Result};
 
@@ -115,10 +115,13 @@ impl FilterPlan {
     /// Settle `resp` for traces of `n1` samples at interval `d1`, zero
     /// padded past the filter's effective length when `pad`. Refuses an
     /// empty axis, a non-positive d1, a breakpoint past the Nyquist
-    /// 1/(2 d1), and a padded length past what memory can address. A
-    /// one-sample trace is taken: its one bin is the zero frequency, so it
-    /// comes out scaled by the response there.
-    pub fn new(n1: usize, d1: f64, resp: &Response, pad: bool) -> Result<FilterPlan> {
+    /// 1/(2 d1), and a padded transform whose buffers, every worker's
+    /// scratch and the plans, do not fit `budget` bytes ([`padded_len`]),
+    /// before any of them is allocated. A one-sample trace is taken:
+    /// unpadded its one bin is the zero frequency, so it comes out scaled
+    /// by the response there; padded it is the zero lag of the filter's
+    /// impulse response, the linear convolution at its one sample.
+    pub fn new(n1: usize, d1: f64, resp: &Response, pad: bool, budget: u64) -> Result<FilterPlan> {
         if n1 == 0 {
             bail!("axis 1 is empty, so there is no trace to filter");
         }
@@ -135,14 +138,11 @@ impl FilterPlan {
         }
         let mut nfft = n1;
         if pad {
+            // a transform whose buffers, every worker's scratch and the
+            // plans, do not fit the budget is refused here, not by a failed
+            // allocation later
             let len = resp.effective_len(d1, n1);
-            // a transform past what memory can address is refused here, not
-            // by a failed allocation later
-            let cap = (isize::MAX as usize / 16) as f64 - n1 as f64;
-            if len.is_nan() || len > cap {
-                bail!("--pad needs a transform of {} samples, more than memory can address", num(len + n1 as f64));
-            }
-            nfft = good_size(n1 + len as usize);
+            nfft = padded_len(n1 as f64 + len, SCRATCH_ROWS, budget, "widen the narrowest interval between breakpoints")?;
         }
         let h = (0..nfft / 2 + 1).map(|k| resp.at(k as f64 / (nfft as f64 * d1))).collect();
         Ok(FilterPlan { n1, h, fft: RealFft::new(nfft) })
@@ -180,9 +180,10 @@ impl FilterPlan {
 }
 
 /// Filter `data`, traces of `n1` samples at interval `d1` laid end to end
-/// (axis 1 fastest), along axis 1 in place: see [`FilterPlan`].
+/// (axis 1 fastest), along axis 1 in place: see [`FilterPlan`], a padded
+/// transform held to the node's default budget.
 pub fn filter<T: Real>(data: &mut [T], n1: usize, d1: f64, resp: &Response, pad: bool) -> Result<()> {
-    FilterPlan::new(n1, d1, resp, pad)?.apply(data)
+    FilterPlan::new(n1, d1, resp, pad, crate::mem::default_budget())?.apply(data)
 }
 
 #[cfg(test)]
@@ -230,8 +231,8 @@ mod tests {
         let mut one = x[n1..2 * n1].to_vec();
         filter(&mut one, n1, 0.004, &r, true).unwrap();
         assert_eq!(&all[n1..2 * n1], &one[..]);
-        let plan = FilterPlan::new(n1, 0.004, &r, true).unwrap();
-        assert!(plan.nfft() >= 2 * n1 && good_size(plan.nfft()) == plan.nfft());
+        let plan = FilterPlan::new(n1, 0.004, &r, true, 1 << 30).unwrap();
+        assert!(plan.nfft() >= 2 * n1 && crate::kernels::fft::good_size(plan.nfft()) == plan.nfft());
     }
 
     #[test]
@@ -252,9 +253,25 @@ mod tests {
         assert!(refused(&[1.0, 2.0], &[3.0, 3.0]).contains("a plain scale"));
         assert!(refused(&[1.0, f64::NAN], &[0.0, 1.0]).contains("--f holds nan"));
         let r = resp(&[0.0, 200.0], &[1.0, 0.0]);
-        let e = FilterPlan::new(64, 0.004, &r, false).err().unwrap().to_string();
+        let e = FilterPlan::new(64, 0.004, &r, false, 1 << 30).err().unwrap().to_string();
         assert!(e.contains("--f=200 is past the Nyquist 1/(2 d1) = 125"), "{e}");
-        assert!(FilterPlan::new(0, 0.004, &resp(&[0.0, 1.0], &[1.0, 0.0]), false).is_err());
-        assert!(FilterPlan::new(8, 0.0, &resp(&[0.0, 1.0], &[1.0, 0.0]), false).is_err());
+        assert!(FilterPlan::new(0, 0.004, &resp(&[0.0, 1.0], &[1.0, 0.0]), false, 1 << 30).is_err());
+        assert!(FilterPlan::new(8, 0.0, &resp(&[0.0, 1.0], &[1.0, 0.0]), false, 1 << 30).is_err());
+        // a narrow interval pads to more than the budget holds, refused
+        // before anything is allocated (C refused past an int)
+        let narrow = resp(&[10.0, 10.000001], &[1.0, 0.0]);
+        let e = FilterPlan::new(1000, 0.001, &narrow, true, 1 << 30).err().unwrap().to_string();
+        assert!(e.starts_with("--pad needs a transform of") && e.contains("widen the narrowest interval"), "{e}");
+        assert!(FilterPlan::new(1000, 0.001, &narrow, false, 1 << 30).is_ok());
+    }
+
+    #[test]
+    fn a_padded_one_sample_trace_is_the_impulse_responses_zero_lag() {
+        // the spike n1=1 mag=4 | filter --f=0,10 --a=0.5,1 --pad of the review:
+        // not the zero-frequency scale (2), the linear convolution at lag 0
+        let r = resp(&[0.0, 10.0], &[0.5, 1.0]);
+        let mut v = [4.0f64];
+        filter(&mut v, 1, 0.004, &r, true).unwrap();
+        assert!((v[0] - 2.0).abs() > 1.0, "{v:?}");
     }
 }
