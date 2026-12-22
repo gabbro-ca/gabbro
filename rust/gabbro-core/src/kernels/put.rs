@@ -54,14 +54,19 @@ pub fn typed(v: &str) -> Value {
     if let Ok(i) = t.parse::<i64>() {
         return Value::Int(i);
     }
-    let body = t.strip_prefix(['+', '-']).unwrap_or(t);
-    if !body.is_empty() && body.bytes().all(|b| b.is_ascii_digit()) {
+    if all_digits(t) {
         return Value::Str(v.to_string());
     }
     match t.parse::<f64>() {
         Ok(x) => Value::Float(x),
         Err(_) => Value::Str(v.to_string()),
     }
+}
+
+/// `t` is a sign at most and then digits alone: an integer, of any size.
+fn all_digits(t: &str) -> bool {
+    let body = t.strip_prefix(['+', '-']).unwrap_or(t);
+    !body.is_empty() && body.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// A float as a header writes it: the shortest token that reads back,
@@ -77,10 +82,13 @@ fn token(v: f64) -> String {
 }
 
 /// A value as the history line carries it: a number that is not an
-/// integer as the header would write it, anything else as given.
+/// integer as the header would write it, anything else as given. An
+/// integer past int64 is given as its digits, as [`typed`] keeps it in
+/// the header, not through a double.
 pub fn stamp_value(v: &str) -> String {
+    let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     match (parse_int64(v), parse_double(v)) {
-        (None, Some(x)) => token(x),
+        (None, Some(x)) if !(all_digits(t) && t.parse::<i64>().is_err()) => token(x),
         _ => v.to_string(),
     }
 }
@@ -200,6 +208,9 @@ mod tests {
         assert_eq!(stamp_value("1e-3"), "0.001");
         assert_eq!(stamp_value("+5"), "5");
         assert_eq!(stamp_value("ZZ,RT"), "ZZ,RT");
+        // past int64, the digits in the history line as in the header
+        assert_eq!(stamp_value("12345678901234567891"), "12345678901234567891");
+        assert_eq!(stamp_value("-99999999999999999999"), "-99999999999999999999");
     }
 
     #[test]
