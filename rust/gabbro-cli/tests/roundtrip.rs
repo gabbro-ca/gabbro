@@ -334,12 +334,14 @@ fn no_tool_writes_over_a_side_inputs_binary() {
 }
 
 /// The packed bytes of the RSF file `name` in `dir`, as a pipe carries it.
+#[cfg(unix)]
 fn packed_bytes(dir: &Path, name: &str) -> Vec<u8> {
     ok(gb(dir, &["cp", name]).output().unwrap()).stdout
 }
 
 /// `c` run to its end, or killed and failed after a minute: a side read
 /// that waits on a pipe hangs.
+#[cfg(unix)]
 fn within_a_minute(mut c: Command, what: &str) -> Output {
     let mut child = c.stderr(Stdio::piped()).spawn().unwrap();
     let start = std::time::Instant::now();
