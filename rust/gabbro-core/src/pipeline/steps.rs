@@ -78,8 +78,8 @@ impl StepSpec for EnvelopeSpec {
             bail!("envelope works on real samples (float or double), and this input is {}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform along") };
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to transform");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         let plan = EnvelopePlan::new(ax1.n, self.0)?;
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(EnvelopeRun(plan))) })
@@ -122,10 +122,14 @@ impl StepSpec for BandpassSpec {
             bail!("bandpass filters real samples (float or double), and this input is {}{more}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
+        // traces of no samples are their own filtered traces
+        if ax1.n == 0 {
+            return Ok(nothing(m.clone(), dtype));
+        }
         // settles every refusal on the axis before the output exists
         let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0, budget)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to filter");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(BandpassRun(plan))) })
     }
@@ -201,10 +205,6 @@ impl StepSpec for Fft1Spec {
             // gives back the typed values; a spectrum from elsewhere is derived
             Fft1::Inverse { n1 } => inverse_meta(m, n1.map(NonZeroUsize::get))?,
         };
-        if m.counts().iter().skip(1).product::<usize>() < 1 {
-            bail!("the input holds no traces");
-        }
-        let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::new(nfft) };
         // double stays double: a double spectrum (which an RSF writer
         // refuses, having no double complex) and a double inverse
         let double = matches!(dtype, Dtype::F64 | Dtype::C64);
@@ -214,6 +214,10 @@ impl StepSpec for Fft1Spec {
             (false, false) => Dtype::C32,
             (false, true) => Dtype::C64,
         };
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
+        let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::new(nfft) };
         Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
     }
 }
@@ -366,10 +370,10 @@ impl StepSpec for SmoothSpec {
         if let Some(k) = self.rect.iter().skip(nd).position(Option::is_some) {
             bail!("axis {} outside the input's {nd}", nd + k + 1);
         }
-        let counts = m.counts();
-        if counts.iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to smooth");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
+        let counts = m.counts();
         let rect: Vec<NonZeroUsize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(NonZeroUsize::MIN)).collect();
         let run = SmoothRun { counts, rect, repeat: self.repeat };
         let run = if self.along_1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) };
@@ -426,8 +430,8 @@ impl StepSpec for TranspSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let mut counts = m.counts();
         counts.resize(counts.len().max(self.plane.hi()), 1);
-        if counts.iter().product::<usize>() == 0 || dtype.size() == 0 {
-            bail!("the input holds nothing to move");
+        if holds_nothing(m) {
+            return Ok(nothing(transp_meta(m, self.plane), dtype));
         }
         let run = TranspRun { plane: self.plane, counts };
         Ok(Started { meta: transp_meta(m, self.plane), dtype, run: Run::Whole(Box::new(run)) })
@@ -459,6 +463,34 @@ fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
     Ok(())
 }
 
+// ---- an input of no samples ----------------------------------------------------
+
+/// Whether a header holds no samples (an axis of length 0).
+fn holds_nothing(m: &Meta) -> bool {
+    m.counts().iter().product::<usize>() == 0
+}
+
+/// The run of a step whose input holds no samples, and whose output then
+/// holds none either: the empty block it is handed comes back as an
+/// empty block of the output's type. It is a whole run, as a tool that
+/// reads its whole input itself (nmo, dip) expects of its step, and a
+/// whole run of no samples holds no memory.
+struct Nothing(Dtype);
+
+impl WholeRun for Nothing {
+    fn run(&self, _b: Block) -> Result<Block> {
+        Ok(Block::empty(self.0))
+    }
+}
+
+/// A step started on an input of no samples: its output header `meta`
+/// (which holds none either) and type, and nothing to do. Every refusal
+/// of the step's options comes before it, as on any other input.
+fn nothing(meta: Meta, dtype: Dtype) -> Started {
+    debug_assert!(holds_nothing(&meta), "an empty input's output holds samples");
+    Started { meta, dtype, run: Run::Whole(Box::new(Nothing(dtype))) }
+}
+
 // ---- clip ---------------------------------------------------------------------
 
 struct ClipSpec(Clip);
@@ -472,8 +504,8 @@ pub fn clip(c: Clip) -> Result<Step> {
 impl StepSpec for ClipSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("clip", dtype)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to clip");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ClipRun(self.0))) })
     }
@@ -692,6 +724,10 @@ impl StepSpec for StackSpec {
             move_rows(&mut meta, |_| None);
         }
         meta.axes[axis - 1].n = 1;
+        // another axis empty: no places to stack
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
         let counts = m.counts();
         let (n1, na) = (counts[0], sax.n);
         let inner: usize = counts[..axis - 1].iter().product();
@@ -900,6 +936,9 @@ pub fn rotate(rot: Vec<Option<i64>>) -> Step {
 impl StepSpec for RotateSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let r = Rotate::new(m, &self.0)?;
+        if holds_nothing(m) {
+            return Ok(nothing(r.meta(m), dtype));
+        }
         Ok(Started { meta: r.meta(m), dtype, run: Run::Whole(Box::new(RotateRun(r))) })
     }
 }
@@ -933,11 +972,13 @@ impl StepSpec for ResampSpec {
         real_only("resamp", dtype)?;
         let Some(a) = m.axes.first() else { bail!("the input has no axis 1 to resample along") };
         let g = self.r.grid(a, &self.notes)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to resample");
-        }
         let mut meta = m.clone();
         meta.axes[0] = Axis { n: g.n, d: g.dnew, o: g.onew, ..a.clone() };
+        // no traces: none to resample (an empty axis 1 is refused by the
+        // grid, which has no samples to take its new ones from)
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
         Ok(Started { meta, dtype, run: Run::Trace(Box::new(ResampRun(g))) })
     }
 }
@@ -980,8 +1021,8 @@ pub fn threshold(t: Threshold) -> Result<Step> {
 impl StepSpec for ThresholdSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("threshold", dtype)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to threshold");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ThresholdRun(self.0))) })
     }
@@ -1030,8 +1071,8 @@ impl StepSpec for ScaleSpec {
                 if axis.get() > nd {
                     bail!("--axis={axis} outside the input's {nd}");
                 }
-                if let Some(k) = m.axes.iter().take(axis.get()).position(|a| a.n == 0) {
-                    bail!("axis {} is empty, so there is no block to normalize", k + 1);
+                if holds_nothing(m) {
+                    return Ok(nothing(m.clone(), dtype));
                 }
                 let run = ScaleRun::Normalize(scale_block(m, axis), norm);
                 if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) }
@@ -1083,11 +1124,11 @@ pub fn gain(g: Gain) -> Result<Step> {
 impl StepSpec for GainSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("gain", dtype)?;
-        let Some(ax1) = m.axes.first().filter(|a| a.n >= 1) else {
+        let Some(ax1) = m.axes.first() else {
             bail!("the input has no axis 1 to gain along");
         };
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to gain");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         let run = GainRun { gain: self.0, fac: self.0.factors(ax1) };
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
@@ -1162,10 +1203,13 @@ impl StepSpec for ReverseSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let flip = flips(self.which, m.axes.len())?;
         let counts = m.counts();
-        if counts.is_empty() || counts.iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to flip");
+        if counts.is_empty() {
+            bail!("the input has no axis to flip");
         }
         let meta = reverse_meta(m, &flip, self.opt);
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
         let whole = flip.iter().skip(1).any(|f| *f);
         let run = ReverseRun(Reverse { counts, flip });
         let run = if whole { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
@@ -1245,8 +1289,8 @@ pub fn sort_step(order: Order, absolute: bool) -> Step {
 impl StepSpec for SortSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("sort", dtype)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to sort");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         let run = SortRun { order: self.order, absolute: self.absolute };
         Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(run)) })
@@ -1327,15 +1371,15 @@ pub fn dix(inverse: bool) -> Step {
 impl StepSpec for DixSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("dix", dtype)?;
-        let Some(ax1) = m.axes.first().filter(|a| a.n >= 1) else { bail!("the input has no axis 1 to invert along") };
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to invert along") };
         if ax1.d.is_nan() || ax1.d <= 0.0 {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
         }
         if ax1.o.is_nan() || ax1.o < 0.0 {
             bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", dix::num(ax1.o));
         }
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to invert");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         let run = Dix { n1: ax1.n, o: ax1.o, d: ax1.d, inverse: self.inverse };
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DixRun(run))) })
@@ -1402,8 +1446,8 @@ impl StepSpec for TaperSpec {
         if lens.iter().all(|&l| l == 0) {
             bail!("no --len names an axis to taper");
         }
-        if counts.iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to taper");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         let run = TaperRun(Taper::new(self.shape, &counts, &lens, self.beg, self.end));
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
@@ -1446,9 +1490,9 @@ pub fn agc(rect: Vec<Option<NonZeroUsize>>, level: f64) -> Step {
 
 /// The gain `gb agc` makes of an input of header `m` and type `dtype`,
 /// every refusal made: a type it does not take, a box on an axis the
-/// input lacks or wider than its axis, no box wider than one sample, and
-/// an empty input.
-pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dtype) -> Result<Agc> {
+/// input lacks or wider than its axis, and no box wider than one sample.
+/// None when the input holds no samples, which leaves nothing to gain.
+pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dtype) -> Result<Option<Agc>> {
     if !level.is_finite() {
         bail!("--level={} must be finite", dix::num(level));
     }
@@ -1461,22 +1505,25 @@ pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dt
     let rect: Vec<usize> = (0..nd).map(|k| rect.get(k).copied().flatten().map_or(1, NonZeroUsize::get)).collect();
     for (k, (&r, &n)) in rect.iter().zip(&counts).enumerate() {
         let width = 2 * r as u128 - 1;
-        if width > n as u128 {
+        // an empty axis has no window to fit
+        if n > 0 && width > n as u128 {
             bail!("--rect={}={r} puts a {width}-sample window on an axis of {n}", k + 1);
         }
     }
     if rect.iter().all(|&r| r < 2) {
         bail!("no --rect is 2 or more, so the window is one sample and the output would be all --level");
     }
-    if counts.iter().product::<usize>() == 0 {
-        bail!("the input holds nothing to gain");
+    if holds_nothing(m) {
+        return Ok(None);
     }
-    Ok(Agc::new(&counts, &rect, level))
+    Ok(Some(Agc::new(&counts, &rect, level)))
 }
 
 impl StepSpec for AgcSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
-        let a = agc_kernel(&self.rect, self.level, m, dtype)?;
+        let Some(a) = agc_kernel(&self.rect, self.level, m, dtype)? else {
+            return Ok(nothing(m.clone(), dtype));
+        };
         let run = if a.along_1() { Run::Trace(Box::new(AgcRun(a))) } else { Run::Whole(Box::new(AgcRun(a))) };
         Ok(Started { meta: m.clone(), dtype, run })
     }
@@ -1521,6 +1568,9 @@ impl StepSpec for StretchSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("stretch", dtype)?;
         let (meta, plan) = self.0.plan(m)?;
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
         Ok(Started { meta, dtype, run: Run::Trace(Box::new(StretchRun(plan))) })
     }
 }
@@ -1574,8 +1624,8 @@ impl StepSpec for DecoSpec {
         if m.axes.is_empty() || (nin as u128) < nlag {
             bail!("--nf={nf} with --gap={gap} needs {nlag} lags of autocorrelation, and the traces hold only {nin} samples");
         }
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to deconvolve");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         let run = DecoRun { deco: self.deco, n1: nin };
         let run = if self.ensemble { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
@@ -1675,8 +1725,8 @@ impl StepSpec for DipSpec {
                 self.rect2
             );
         }
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to estimate from");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         let run = Dip::new(n1, n2, self.rect1, self.rect2, self.niter, self.p0, self.pmax);
         Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(DipRun(run))) })
@@ -1828,10 +1878,10 @@ impl StepSpec for MutterSpec {
         if m.axes.len() < 2 {
             bail!("the input has no axis 2 to carry offsets");
         }
-        let total: usize = m.counts().iter().product();
-        if total == 0 {
-            bail!("the input holds nothing to mute");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
+        let total: usize = m.counts().iter().product();
         let (a1, a2) = (&m.axes[0], &m.axes[1]);
         let times = match &self.by {
             MuteBy::Line { t0, slope, x0, x } => {
@@ -2012,9 +2062,6 @@ impl StepSpec for SlantSpec {
                 None
             }
         };
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to stack");
-        }
         if !a.inv
             && a.x.is_none()
             && let Some(note) = trace_axis_note(m)
@@ -2061,6 +2108,13 @@ impl StepSpec for SlantSpec {
             let x = xoff.unwrap_or_else(|| steps(a2.o, a2.d, n2));
             SlantRun { inv: false, n1, d1: a1.d, nin: n2, p: steps(p0, dp, np), x }
         };
+        // no samples in: none out, unless the panel would be made of none
+        if holds_nothing(m) {
+            if !holds_nothing(&meta) {
+                bail!("the input holds nothing to stack");
+            }
+            return Ok(nothing(meta, dtype));
+        }
         Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
     }
 }
@@ -2238,12 +2292,12 @@ impl StepSpec for MoveoutSpec {
         let tool = if self.inverse { "inmo" } else { "nmo" };
         real_only(tool, dtype)?;
         let (mo, dbl) = self.args.moveout(m, !self.inverse)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to {}", if self.inverse { "restore" } else { "correct" });
-        }
-        let trace = if self.args.x.is_none() { trace_axis_note(m) } else { None };
         // the output is double when the gather or --vel is
         let out = if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 };
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), out));
+        }
+        let trace = if self.args.x.is_none() { trace_axis_note(m) } else { None };
         let notes = self.notes.clone();
         let run: Box<dyn WholeRun> = if self.inverse {
             Box::new(MoveoutRun { kern: Inmo { mo }, tool, notes, trace, out })
@@ -2338,9 +2392,6 @@ impl StepSpec for VelanSpec {
                 dix::num(a1.o)
             );
         }
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to scan");
-        }
         // --x gives one offset per trace in place of o2 + j d2, and its
         // unit1 names the velocity unit in place of unit2 (issue #285)
         let (offsets, xunit, note) = match &self.x {
@@ -2356,6 +2407,14 @@ impl StepSpec for VelanSpec {
         }
         let mut meta = m.clone();
         meta.axes[1] = self.v.axis(xunit.as_deref(), a1.unit.as_deref());
+        // no gathers: no panels; gathers of no offsets would make panels
+        // of nothing, which is refused
+        if holds_nothing(m) {
+            if !holds_nothing(&meta) {
+                bail!("the input holds nothing to scan");
+            }
+            return Ok(nothing(meta, dtype));
+        }
         let scan = Scan { n1: a1.n, o1: a1.o, d1: a1.d, offsets, v: self.v };
         let run = VelanRun { scan, note, notes: self.notes.clone() };
         Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
@@ -2405,13 +2464,13 @@ impl SlopeBy {
 
     /// The panels of an input whose header is `m`, n1 by n2, and their
     /// slope, checked in the C tools' order: the panel's axes, a --p that
-    /// steps past the whole trace, an empty input, then --dip read whole
-    /// and held to the input's every axis and, sample by sample, to the
-    /// trace. `words` end the refusals: what the tool does along axis 2,
-    /// between two traces, and to the input. The flag is whether --dip
-    /// was double, which makes the output double.
-    fn slope(&self, m: &Meta, words: [&str; 3]) -> Result<(usize, usize, Slope, bool)> {
-        let [along, between, does] = words;
+    /// steps past the whole trace, then --dip read whole and held to the
+    /// input's every axis and, sample by sample, to the trace (an input of
+    /// no panels takes a --dip of none). `words` end the refusals: what
+    /// the tool does along axis 2 and between two traces. The flag is
+    /// whether --dip was double, which makes the output double.
+    fn slope(&self, m: &Meta, words: [&str; 2]) -> Result<(usize, usize, Slope, bool)> {
+        let [along, between] = words;
         if m.axes.len() < 2 {
             bail!("the input has no axis 2 to {along}");
         }
@@ -2435,9 +2494,6 @@ impl SlopeBy {
             );
         }
         let total: usize = m.counts().iter().product();
-        if total == 0 {
-            bail!("the input holds nothing to {does}");
-        }
         let path = match self {
             SlopeBy::P(p) => return Ok((n1, n2, Slope::Const(*p), false)),
             SlopeBy::Dip(path) => path,
@@ -2495,8 +2551,11 @@ pub fn pwd(args: SlopeBy) -> Result<Step> {
 impl StepSpec for PwdSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("pwd", dtype)?;
-        let (n1, n2, slope, dbl) = self.0.slope(m, ["predict along", "predict", "destruct"])?;
+        let (n1, n2, slope, dbl) = self.0.slope(m, ["predict along", "predict"])?;
         let out = plane_out(dtype, dbl);
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), out));
+        }
         let run = PwdRun { kern: Pwd { n1, n2, slope }, out };
         Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
     }
@@ -2556,8 +2615,11 @@ pub fn pwsmooth(args: SlopeBy, rect: NonZeroUsize, notes: Notes) -> Result<Step>
 impl StepSpec for PwsmoothSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("pwsmooth", dtype)?;
-        let (n1, n2, slope, dbl) = self.args.slope(m, ["smooth across", "smooth", "smooth"])?;
+        let (n1, n2, slope, dbl) = self.args.slope(m, ["smooth across", "smooth"])?;
         let out = plane_out(dtype, dbl);
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), out));
+        }
         let run = PwsmoothRun { kern: Pwsmooth { n1, n2, rect: self.rect, slope }, out, notes: self.notes.clone() };
         Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
     }

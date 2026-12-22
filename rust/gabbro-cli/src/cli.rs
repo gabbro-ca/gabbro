@@ -413,16 +413,24 @@ pub fn mem_bytes(mem: Option<f64>) -> Result<Option<u64>> {
 /// Run `pipeline` from this call's input to its output: every step is
 /// started (and every refusal made) before the output exists. `mem` is
 /// --mem, for the tools that hold a whole cube (smooth, chain).
-pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, mut pipeline: Pipeline) -> Result<()> {
-    let (inputs, output) = common.files(1)?;
-    if let Some(bytes) = mem_bytes(mem)? {
-        pipeline.budget(bytes);
-    }
-    let mut inp = Reader::open(inputs[0].as_deref())?;
+pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, pipeline: Pipeline) -> Result<()> {
+    let (inputs, _) = common.files(1)?;
+    let inp = Reader::open(inputs[0].as_deref())?;
     // said by the step that read it, which in a chain is the first
     let reader = pipeline.first_name().unwrap_or(tool);
     for note in inp.notes() {
         eprintln!("{reader}: {note}");
+    }
+    run_pipeline_on(tool, common, mem, pipeline, inp)
+}
+
+/// [`run_pipeline`] on an input the tool has opened already (and said its
+/// notes of): a tool that looks at the header before it picks its own
+/// run hands over the reader, since stdin cannot be read a second time.
+pub fn run_pipeline_on(tool: &str, common: &Common, mem: Option<f64>, mut pipeline: Pipeline, mut inp: Reader) -> Result<()> {
+    let (_, output) = common.files(1)?;
+    if let Some(bytes) = mem_bytes(mem)? {
+        pipeline.budget(bytes);
     }
     let plan = pipeline.plan(&inp.meta(), inp.dtype())?;
     let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
@@ -439,6 +447,14 @@ pub fn run_step(tool: &str, m: &ArgMatches, common: &Common, mem: Option<f64>, s
     let mut p = Pipeline::new();
     p.push(tool, step, stamp(tool, m, &inputs));
     run_pipeline(tool, common, mem, p)
+}
+
+/// [`run_step`] on an input the tool has opened already.
+pub fn run_step_on(tool: &str, m: &ArgMatches, common: &Common, mem: Option<f64>, step: Step, inp: Reader) -> Result<()> {
+    let (inputs, _) = common.files(1)?;
+    let mut p = Pipeline::new();
+    p.push(tool, step, stamp(tool, m, &inputs));
+    run_pipeline_on(tool, common, mem, p, inp)
 }
 
 #[cfg(test)]

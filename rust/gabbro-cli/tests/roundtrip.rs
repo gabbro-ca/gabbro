@@ -356,6 +356,113 @@ fn an_empty_axis_1_gives_an_empty_output() {
     assert!(data.is_empty() && hdr.contains("n1=0"), "{hdr}");
 }
 
+/// An RSF header of no samples, axes `n` (d1=0.004, d2=0.1, o2=0.1),
+/// whose binary is an empty file beside it.
+fn empty_rsf(dir: &Path, name: &str, n: &[usize]) {
+    let mut h = String::new();
+    for (k, n) in n.iter().enumerate() {
+        let d = if k == 0 { 0.004 } else { 0.1 };
+        h += &format!("n{0}={n}\nd{0}={d}\no{0}={1}\n", k + 1, if k == 1 { 0.1 } else { 0.0 });
+    }
+    fs::write(dir.join(format!("{name}.rsf@")), b"").unwrap();
+    h += &format!("esize=4\ndata_format=\"native_float\"\nin=\"{name}.rsf@\"\n");
+    fs::write(dir.join(format!("{name}.rsf")), h).unwrap();
+}
+
+/// The n1.. of an RSF header, in order.
+fn counts(hdr: &str) -> Vec<usize> {
+    let mut dict = Dict::new();
+    parse(&mut dict, hdr.as_bytes()).unwrap();
+    (1..).map_while(|k| dict.get(&format!("n{k}")).map(|v| v.parse().unwrap())).collect()
+}
+
+#[test]
+fn an_empty_input_gives_an_empty_output_where_the_tool_has_one() {
+    let dir = workdir("empty_tools");
+    // no traces, traces of no samples, and no gathers
+    let shapes: [(&str, &[usize]); 3] = [("e", &[4, 0]), ("z1", &[0, 3]), ("g3", &[50, 6, 0])];
+    for (name, n) in shapes {
+        empty_rsf(&dir, name, n);
+    }
+    // each tool's output counts for the three shapes, or the refusal it
+    // still makes (a step that needs samples there to make its output)
+    type Want = Result<&'static [usize], &'static str>;
+    let tools: &[(&[&str], [Want; 3])] = &[
+        (&["clip", "--clip=1"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["bandpass", "--flo=5"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["envelope"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["fft1"], [Ok(&[3, 0]), Err("no axis 1"), Ok(&[26, 6, 0])]),
+        (&["transp"], [Ok(&[0, 4]), Ok(&[3, 0]), Ok(&[6, 50, 0])]),
+        (&["transp", "--plane=13"], [Ok(&[1, 0, 4]), Ok(&[1, 3, 0]), Ok(&[0, 6, 50])]),
+        (&["smooth", "--rect=2=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["reverse", "--which=3"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["rotate", "--rot=1=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["agc", "--rect=1=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["agc", "--rect=2=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["gain", "--tpow=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["sort"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["dix"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["deco", "--nf=1", "--gap=1"], [Ok(&[4, 0]), Err("needs 2 lags"), Ok(&[50, 6, 0])]),
+        (&["dip"], [Err("two traces"), Err("three samples"), Ok(&[50, 6, 0])]),
+        (&["mutter", "--v0=1000"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["nmo", "--v=2000"], [Ok(&[4, 0]), Err("two samples"), Ok(&[50, 6, 0])]),
+        (&["inmo", "--v=2000"], [Ok(&[4, 0]), Err("two samples"), Ok(&[50, 6, 0])]),
+        (&["velan", "--v0=1000", "--dv=100", "--nv=5"], [Err("nothing to scan"), Err("two samples"), Ok(&[50, 5, 0])]),
+        (&["slant", "--p0=0", "--dp=0.001", "--np=4"], [Err("nothing to stack"), Err("two samples"), Ok(&[50, 4, 0])]),
+        (&["pwd", "--p=0"], [Err("two traces"), Err("three samples"), Ok(&[50, 6, 0])]),
+        (&["pwsmooth", "--p=0", "--rect=2"], [Err("two traces"), Err("three samples"), Ok(&[50, 6, 0])]),
+        (&["stack", "--axis=2"], [Err("no samples to stack"), Ok(&[0, 1]), Ok(&[50, 1, 0])]),
+        (&["scale", "--axis=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["resamp", "--d1=0.002"], [Ok(&[7, 0]), Err("axis 1 is empty"), Ok(&[99, 6, 0])]),
+        (&["stretch", "--rule=pow", "--power=2"], [Ok(&[4, 0]), Err("axis 1 is empty"), Ok(&[50, 6, 0])]),
+    ];
+    for (args, wants) in tools {
+        for ((name, _), want) in shapes.iter().zip(wants) {
+            // a named input, and the same header on a redirected stdin,
+            // which a tool that looks at the header first must not reread
+            for stdin in [false, true] {
+                let _ = fs::remove_file(dir.join("o.rsf"));
+                let input = format!("{name}.rsf");
+                let mut cmd = gb(&dir, args);
+                if stdin {
+                    cmd.stdin(File::open(dir.join(&input)).unwrap());
+                } else {
+                    cmd.arg(&input);
+                }
+                let o = cmd.arg("--out=o.rsf").output().unwrap();
+                let err = String::from_utf8_lossy(&o.stderr);
+                let what = format!("{args:?} on {name} (stdin {stdin})");
+                match want {
+                    Ok(n) => {
+                        assert!(o.status.success(), "{what}: {err}");
+                        let (hdr, _, data) = read_rsf(&dir.join("o.rsf"));
+                        assert_eq!((counts(&hdr).as_slice(), data.len()), (*n, 0), "{what}");
+                    }
+                    Err(said) => assert!(!o.status.success() && err.contains(said), "{what}: {err}"),
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_empty_input_runs_through_a_chain_and_an_arrow_stream() {
+    let dir = workdir("empty_chain");
+    empty_rsf(&dir, "z1", &[0, 3]);
+    // a trace step, a whole one, then a trace step on what it made
+    let args = ["chain", "z1.rsf", "o.rsf", "--", "clip", "--clip=1", ":", "transp", ":", "gain", "--tpow=1"];
+    ok(gb(&dir, &args).output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("o.rsf"));
+    assert_eq!((counts(&hdr), data.len()), (vec![3, 0], 0));
+    // traces of no samples as an arrow stream, and read back
+    let o = ok(gb(&dir, &["clip", "--clip=1", "z1.rsf", "--format=arrow"]).output().unwrap());
+    let mut child = gb(&dir, &["cp", "--out=back.rsf"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(&o.stdout).unwrap();
+    ok(child.wait_with_output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("back.rsf"));
+    assert_eq!((counts(&hdr), data.len()), (vec![0, 3], 0));
+}
+
 #[test]
 fn a_one_sample_trace_is_resampled_stretched_and_filtered() {
     // three traces of one sample each at t=0.1: resamp and stretch keep the

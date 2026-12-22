@@ -128,9 +128,6 @@ impl StretchArgs {
                 bail!("{key}={} is not finite", num(v));
             }
         }
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to stretch");
-        }
         let (nin, o, d) = (ax1.n, ax1.o, ax1.d);
         let mut out = m.clone();
         let (nout, at) = if !self.inverse {

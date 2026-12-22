@@ -90,6 +90,9 @@ pub struct ArrowIn {
     buf: Buffer,
     at: usize,
     end: usize,
+    /// Traces of no samples the stream may carry: the header's count when
+    /// n1 is 0, whose rows no read takes, and 0 otherwise.
+    empty_rows: u64,
 }
 
 impl ArrowIn {
@@ -126,7 +129,9 @@ impl ArrowIn {
         if *size as u64 != counts[0] * per {
             return Err(bad(&format!("lists of {size} values for n1={}", counts[0])));
         }
-        Ok(ArrowIn { name: name.to_string(), path: None, meta, dtype, reader, buf: Buffer::from_vec(Vec::<u8>::new()), at: 0, end: 0 })
+        let empty_rows = if counts[0] == 0 { counts[1..].iter().product() } else { 0 };
+        let buf = Buffer::from_vec(Vec::<u8>::new());
+        Ok(ArrowIn { name: name.to_string(), path: None, meta, dtype, reader, buf, at: 0, end: 0, empty_rows })
     }
 
     /// The next batch's samples, as bytes.
@@ -180,8 +185,11 @@ impl Source for ArrowIn {
         if self.at != self.end {
             return Err(more());
         }
+        // traces of no samples are rows no read took
+        let mut rows = 0u64;
         while let Some(b) = self.reader.next() {
-            if b.map_err(|e| aerr(&self.name, e))?.num_rows() > 0 {
+            rows += b.map_err(|e| aerr(&self.name, e))?.num_rows() as u64;
+            if rows > self.empty_rows {
                 return Err(more());
             }
         }
@@ -286,7 +294,9 @@ impl ArrowOut {
             let list = FixedSizeListArray::try_new_with_length(
                 w.child.clone(),
                 0,
-                Self::values(w.dtype, Buffer::from_vec(Vec::<u8>::new())),
+                // an empty buffer still needs its pointer aligned to the
+                // sample type, which an empty Vec<u8>'s is not
+                Self::values(w.dtype, Buffer::from_vec(Vec::<u64>::new())),
                 None,
                 w.total as usize,
             )
