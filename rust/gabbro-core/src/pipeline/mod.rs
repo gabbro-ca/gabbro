@@ -91,6 +91,17 @@ pub trait SlabRun: Send {
     fn finish(&self) -> Result<()> {
         Ok(())
     }
+
+    /// The run failed (here or anywhere else in the pipeline) before its
+    /// last block: what the step says of the data it saw, said anyway.
+    fn abandon(&self) {}
+
+    /// Bytes it holds past a slab in and its slab out, running `n` slabs
+    /// at once (a side file's panel, working copies).
+    fn more(&self, n: usize) -> usize {
+        let _ = n;
+        0
+    }
 }
 
 /// A step that needs the whole cube at once.
@@ -206,6 +217,11 @@ struct Stage {
     dtype: Dtype,
 }
 
+/// The product of `counts`, saturating at usize::MAX.
+fn product<'a>(counts: impl Iterator<Item = &'a usize>) -> usize {
+    counts.fold(1, |a, &n| a.saturating_mul(n))
+}
+
 impl Stage {
     /// Samples along axis 1 (0 for an empty axis).
     fn n1(&self) -> usize {
@@ -218,17 +234,18 @@ impl Stage {
 
     /// Bytes of one trace.
     fn trace_bytes(&self) -> usize {
-        self.n1() * self.dtype.size()
+        self.n1().saturating_mul(self.dtype.size())
     }
 
-    /// Bytes of the whole cube.
+    /// Bytes of the whole cube (saturating: a header's counts can claim
+    /// more than memory can count, which the budget then refuses).
     fn bytes(&self) -> usize {
-        self.counts.iter().product::<usize>() * self.dtype.size()
+        product(self.counts.iter()).saturating_mul(self.dtype.size())
     }
 
     /// Samples in one slab of the first `k` axes.
     fn slab(&self, k: usize) -> usize {
-        self.counts.iter().take(k).product()
+        product(self.counts.iter().take(k))
     }
 
     /// How many slabs of the first `k` axes.
@@ -317,9 +334,9 @@ impl Pipeline {
         let outs: Vec<&Stage> = plan.steps.iter().skip(1).map(|(_, s)| s).chain([&plan.out]).collect();
         for (((run, stage), e), after) in plan.steps.iter().zip(&self.entries).zip(outs) {
             let held = match run {
-                Run::Whole(_) => Some((2 * stage.bytes() + feeding, "the whole cube", "its working copy")),
-                Run::Slab(k, _) => {
-                    let slab = stage.slab(*k) * stage.dtype.size() + after.slab(*k) * after.dtype.size();
+                Run::Whole(_) => Some((stage.bytes().saturating_mul(2).saturating_add(feeding), "the whole cube", "its working copy")),
+                Run::Slab(k, run) => {
+                    let slab = slab_bytes(stage, after, *k).saturating_add(run.more(1));
                     Some((slab, if *k == 2 { "a whole panel" } else { "a whole slab of its first axes" }, "its output"))
                 }
                 Run::Trace(_) => None,
@@ -385,10 +402,12 @@ impl Plan {
             down = match run {
                 Run::Trace(run) => Box::new(TraceStage { run, n1: stage.n1(), seen: 0, next: down }),
                 Run::Slab(k, run) => {
-                    let (slab, out) = (stage.slab(k), after.slab(k));
+                    let slab = stage.slab(k);
                     // at least one slab a call, as many as fill a block or
-                    // keep every thread busy, within the budget
-                    let bytes = (slab * stage.dtype.size() + out * after.dtype.size()).max(1);
+                    // keep every thread busy, within the budget (what the
+                    // step holds past its slabs counted as if it grew with
+                    // them, which only ever runs fewer at once)
+                    let bytes = slab_bytes(&stage, &after, k).saturating_add(run.more(1)).max(1);
                     let fill = (BLOCK_BYTES / bytes).max(rayon::current_num_threads());
                     let group = fill.min(budget / 2 / bytes).clamp(1, stage.slabs(k).max(1));
                     Box::new(SlabStage { run, slab, group, pending: Block::empty(stage.dtype), seen: 0, next: down })
@@ -402,11 +421,24 @@ impl Plan {
         }
         let (n1, ntr) = (input.n1(), input.traces());
         let per = per.clamp(1, ntr.max(1));
-        for done in (0..ntr).step_by(per) {
-            down.push(Block::read(src, input.dtype, per.min(ntr - done) * n1)?)?;
+        let mut feed = || -> Result<()> {
+            for done in (0..ntr).step_by(per) {
+                down.push(Block::read(src, input.dtype, per.min(ntr - done) * n1)?)?;
+            }
+            down.finish()
+        };
+        let done = feed();
+        if done.is_err() {
+            // what the steps saw before the failure is still said
+            down.abandon();
         }
-        down.finish()
+        done
     }
+}
+
+/// Bytes of a slab of the first `k` axes into a step and of its slab out.
+fn slab_bytes(stage: &Stage, after: &Stage, k: usize) -> usize {
+    stage.slab(k).saturating_mul(stage.dtype.size()).saturating_add(after.slab(k).saturating_mul(after.dtype.size()))
 }
 
 /// Where a running step's output goes: the next step, or the sink.
@@ -415,6 +447,9 @@ trait Down {
 
     /// The input has all been pushed.
     fn finish(&mut self) -> Result<()>;
+
+    /// The run failed: every slab step says what it saw.
+    fn abandon(&mut self);
 
     /// Whether it takes a whole step's result in one piece (it holds all
     /// of it anyway) rather than block by block.
@@ -433,6 +468,8 @@ impl Down for ToSink<'_> {
     fn finish(&mut self) -> Result<()> {
         Ok(())
     }
+
+    fn abandon(&mut self) {}
 
     fn takes_whole(&self) -> bool {
         true
@@ -458,6 +495,10 @@ impl Down for TraceStage<'_> {
 
     fn finish(&mut self) -> Result<()> {
         self.next.finish()
+    }
+
+    fn abandon(&mut self) {
+        self.next.abandon()
     }
 }
 
@@ -504,6 +545,11 @@ impl Down for SlabStage<'_> {
         self.run.finish()?;
         self.next.finish()
     }
+
+    fn abandon(&mut self) {
+        self.run.abandon();
+        self.next.abandon()
+    }
 }
 
 /// A whole step: everything it is pushed is held, run at the end, and the
@@ -523,22 +569,22 @@ impl Down for WholeStage<'_> {
 
     fn finish(&mut self) -> Result<()> {
         let held = std::mem::replace(&mut self.held, Block::F32(Vec::new()));
-        let mut result = self.run.run(held)?;
+        let result = self.run.run(held)?;
         if self.next.takes_whole() || result.len() <= self.chunk || self.chunk == 0 {
             self.next.push(result)?;
         } else {
-            // from the end back, so each piece is split off what is left
-            let mut pieces = Vec::new();
-            while result.len() > self.chunk {
-                let at = (result.len() - 1) / self.chunk * self.chunk;
-                pieces.push(result.split_off(at));
+            // a copied piece at a time, so the result and one piece are
+            // all that is held
+            for at in (0..result.len()).step_by(self.chunk) {
+                self.next.push(result.slice(at, self.chunk.min(result.len() - at)))?;
             }
-            pieces.push(result);
-            while let Some(p) = pieces.pop() {
-                self.next.push(p)?;
-            }
+            drop(result);
         }
         self.next.finish()
+    }
+
+    fn abandon(&mut self) {
+        self.next.abandon()
     }
 
     fn takes_whole(&self) -> bool {

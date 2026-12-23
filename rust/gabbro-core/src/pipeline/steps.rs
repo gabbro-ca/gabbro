@@ -606,26 +606,39 @@ fn nothing(meta: Meta, dtype: Dtype) -> Started {
 /// blocks: how many, and the first one's place in the whole input, for a
 /// note said once the run is done.
 #[derive(Default)]
-struct NonFinite(Mutex<(usize, Option<usize>)>);
+struct NonFinite(Mutex<Seen>);
+
+/// The samples that are not finite seen so far: how many, and the first.
+#[derive(Default)]
+struct Seen {
+    count: usize,
+    first: Option<usize>,
+}
 
 impl NonFinite {
+    /// The counts, whole even if a thread panicked holding them (each
+    /// update is one add and one set, never left half done).
+    fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// Count those of `v`, whose first sample is sample `at` of the input;
     /// whether it holds any.
     fn count<T: Real>(&self, v: &[T], at: usize) -> bool {
         let mut bad = v.iter().enumerate().filter(|(_, x)| !x.is_finite());
         let Some((first, _)) = bad.next() else { return false };
         let n = 1 + bad.count();
-        if let Ok(mut c) = self.0.lock() {
-            c.0 += n;
-            c.1.get_or_insert(at + first);
-        }
+        let mut s = self.seen();
+        s.count += n;
+        s.first.get_or_insert(at + first);
         true
     }
 
-    /// How many, and the first, when there were any.
+    /// How many, and the first, when there were any, and none after: what
+    /// is said once is not said again.
     fn take(&self) -> Option<(usize, usize)> {
-        let c = self.0.lock().ok()?;
-        c.1.map(|first| (c.0, first))
+        let s = std::mem::take(&mut *self.seen());
+        s.first.map(|first| (s.count, first))
     }
 }
 
@@ -1916,10 +1929,15 @@ impl SlabRun for DipRun {
     }
 
     fn finish(&self) -> Result<()> {
+        self.abandon();
+        Ok(())
+    }
+
+    /// The samples that are not finite among those it saw.
+    fn abandon(&self) {
         if let Some((n, first)) = self.bad.take() {
             self.notes.say(crate::kernels::dip::nonfinite_line(n, first, self.n1));
         }
-        Ok(())
     }
 }
 
@@ -2653,12 +2671,11 @@ impl SlopeBy {
 
     /// The panels of an input whose header is `m`, n1 by n2, and their
     /// slope, checked in the C tools' order: the panel's axes, a --p that
-    /// steps past the whole trace, then --dip read whole and held to the
-    /// input's every axis and, sample by sample, to the trace (an input of
-    /// no panels takes a --dip of none). `words` end the refusals: what
-    /// the tool does along axis 2 and between two traces. The flag is
-    /// whether --dip was double, which makes the output double.
-    fn slope(&self, m: &Meta, words: [&str; 2]) -> Result<(usize, usize, SlopeSrc, bool)> {
+    /// steps past the whole trace, then --dip's type and its every axis
+    /// against the input's (its samples are held to the trace as each
+    /// panel reads them). `words` end the refusals: what the tool does
+    /// along axis 2 and between two traces.
+    fn slope(&self, m: &Meta, words: [&str; 2]) -> Result<Panels> {
         let [along, between] = words;
         if m.axes.len() < 2 {
             bail!("the input has no axis 2 to {along}");
@@ -2683,7 +2700,7 @@ impl SlopeBy {
             );
         }
         let path = match self {
-            SlopeBy::P(p) => return Ok((n1, n2, SlopeSrc::Const(*p), false)),
+            SlopeBy::P(p) => return Ok(Panels { n1, n2, slope: SlopeSrc::Const(*p) }),
             SlopeBy::Dip(path) => path,
         };
         let file = crate::io::Reader::open(Some(path))?;
@@ -2694,9 +2711,16 @@ impl SlopeBy {
         if !same_axes(m, &file.meta()) {
             bail!("--dip must have the input's exact shape and axes");
         }
-        let dbl = dtype == Dtype::F64;
-        Ok((n1, n2, SlopeSrc::Dip { file: Box::new(Mutex::new(file)), dtype, n1, lim }, dbl))
+        Ok(Panels { n1, n2, slope: SlopeSrc::Dip { file: Box::new(Mutex::new(file)), dtype, n1, lim } })
     }
+}
+
+/// A plane-wave tool's panels, `n1` samples by `n2` traces, and where
+/// their slopes come from.
+struct Panels {
+    n1: usize,
+    n2: usize,
+    slope: SlopeSrc,
 }
 
 /// Where a plane-wave tool's slopes come from as its panels run: one --p,
@@ -2712,9 +2736,9 @@ impl SlopeSrc {
     /// to the trace: a slope past n1-1 samples per trace, or nan, is
     /// refused, naming where it is.
     fn take(&self, at: usize, n: usize) -> Result<Slope> {
-        let SlopeSrc::Dip { file, dtype, n1, lim } = self else {
-            let SlopeSrc::Const(p) = self else { unreachable!() };
-            return Ok(Slope::Const(*p));
+        let (file, dtype, n1, lim) = match self {
+            SlopeSrc::Const(p) => return Ok(Slope::Const(*p)),
+            SlopeSrc::Dip { file, dtype, n1, lim } => (file, dtype, n1, lim),
         };
         let mut bytes = vec![0u8; n * dtype.size()];
         file.lock().map_err(|_| Error::new("--dip was left unreadable"))?.read(&mut bytes)?;
@@ -2736,6 +2760,20 @@ impl SlopeSrc {
             bail!("--dip holds {} at sample {i} of trace {j}; a slope must be finite", dix::num(v));
         }
         Ok(Slope::Field(values))
+    }
+
+    /// Whether the slopes are double, which makes the output double.
+    fn double(&self) -> bool {
+        matches!(self, SlopeSrc::Dip { dtype: Dtype::F64, .. })
+    }
+
+    /// Bytes held for each sample's slope as a block runs: --dip's own
+    /// and its double copy.
+    fn bytes_per_sample(&self) -> usize {
+        match self {
+            SlopeSrc::Const(_) => 0,
+            SlopeSrc::Dip { dtype, .. } => dtype.size() + 8,
+        }
     }
 
     /// Every slope has been taken: --dip must end there.
@@ -2770,7 +2808,7 @@ struct PwdSpec(SlopeBy);
 
 /// `gb pwd`: each trace's residual against the one before it, shifted
 /// along the slope by the three-point all-pass destructor, the last trace
-/// of each panel zero. The whole input is held, as the C tool holds it.
+/// of each panel zero. A few panels are held at a time.
 pub fn pwd(args: SlopeBy) -> Result<Step> {
     args.check()?;
     Ok(Box::new(PwdSpec(args)))
@@ -2779,8 +2817,8 @@ pub fn pwd(args: SlopeBy) -> Result<Step> {
 impl StepSpec for PwdSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("pwd", dtype)?;
-        let (n1, n2, slope, dbl) = self.0.slope(m, ["predict along", "predict"])?;
-        let out = plane_out(dtype, dbl);
+        let Panels { n1, n2, slope } = self.0.slope(m, ["predict along", "predict"])?;
+        let out = plane_out(dtype, slope.double());
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
         }
@@ -2799,6 +2837,11 @@ struct PwdRun {
 impl SlabRun for PwdRun {
     fn finish(&self) -> Result<()> {
         self.slope.end()
+    }
+
+    /// The panels of --dip.
+    fn more(&self, n: usize) -> usize {
+        n * self.n1 * self.n2 * self.slope.bytes_per_sample()
     }
 
     fn block(&self, first: usize, b: Block) -> Result<Block> {
@@ -2838,8 +2881,8 @@ struct PwsmoothSpec {
 /// neighbours along the local plane, `rect` reaching rect-1 traces to
 /// each side, each neighbour moved to the output trace one trace a step
 /// by the explicit form of pwd's shift. Input samples that are not finite
-/// are said in `notes` once the input is read. The whole input is held,
-/// as the C tool holds it.
+/// are said in `notes` once the output is written (or the run fails). A
+/// few panels are held at a time.
 pub fn pwsmooth(args: SlopeBy, rect: NonZeroUsize, notes: Notes) -> Result<Step> {
     args.check()?;
     if rect.get() < 2 {
@@ -2851,8 +2894,8 @@ pub fn pwsmooth(args: SlopeBy, rect: NonZeroUsize, notes: Notes) -> Result<Step>
 impl StepSpec for PwsmoothSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("pwsmooth", dtype)?;
-        let (n1, n2, slope, dbl) = self.args.slope(m, ["smooth across", "smooth"])?;
-        let out = plane_out(dtype, dbl);
+        let Panels { n1, n2, slope } = self.args.slope(m, ["smooth across", "smooth"])?;
+        let out = plane_out(dtype, slope.double());
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
         }
@@ -2872,11 +2915,9 @@ struct PwsmoothRun {
 }
 
 impl PwsmoothRun {
-    /// `x`, whole panels from sample `at` of the input, smoothed along
-    /// `slope` into a new block of type `U`, its samples that are not
-    /// finite counted for the note.
-    fn smooth<T: Real, U: Real>(&self, x: &[T], at: usize, slope: Slope) -> Vec<U> {
-        let bad = self.bad.count(x, at);
+    /// `x`, whole panels, smoothed along `slope` into a new block of type
+    /// `U`; `bad` when it holds samples that are not finite.
+    fn smooth<T: Real, U: Real>(&self, x: &[T], bad: bool, slope: Slope) -> Vec<U> {
         let kern = Pwsmooth { n1: self.n1, n2: self.n2, rect: self.rect, slope };
         let mut o = vec![U::zero(); x.len()];
         kern.apply(x, &mut o, bad);
@@ -2887,21 +2928,39 @@ impl PwsmoothRun {
 impl SlabRun for PwsmoothRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         let at = first * self.n1 * self.n2;
+        // counted before --dip is read, so a refused slope still finds
+        // these samples said
+        let bad = match &b {
+            Block::F32(v) => self.bad.count(v, at),
+            Block::F64(v) => self.bad.count(v, at),
+            _ => false,
+        };
         let slope = self.slope.take(at, b.len())?;
         Ok(match (b, self.out) {
-            (Block::F32(v), Dtype::F32) => Block::F32(self.smooth(&v, at, slope)),
-            (Block::F32(v), _) => Block::F64(self.smooth(&v, at, slope)),
-            (Block::F64(v), _) => Block::F64(self.smooth(&v, at, slope)),
+            (Block::F32(v), Dtype::F32) => Block::F32(self.smooth(&v, bad, slope)),
+            (Block::F32(v), _) => Block::F64(self.smooth(&v, bad, slope)),
+            (Block::F64(v), _) => Block::F64(self.smooth(&v, bad, slope)),
             _ => bail!("pwsmooth was handed samples of the wrong type"),
         })
     }
 
     /// The input's samples that are not finite, said once for them all.
     fn finish(&self) -> Result<()> {
+        self.abandon();
+        self.slope.end()
+    }
+
+    fn abandon(&self) {
         if let Some((n, first)) = self.bad.take() {
             self.notes.say(pwsmooth::nonfinite_line(n, first, self.n1));
         }
-        self.slope.end()
+    }
+
+    /// The panels of --dip, and four panels of double work for each panel
+    /// smoothed at once (one a thread).
+    fn more(&self, n: usize) -> usize {
+        let panel = self.n1 * self.n2;
+        n * panel * self.slope.bytes_per_sample() + n.min(rayon::current_num_threads()) * 4 * 8 * panel
     }
 }
 

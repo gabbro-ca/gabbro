@@ -670,7 +670,16 @@ fn a_dip_file_is_read_in_step_with_the_panels_it_slopes() {
         assert!(!o.status.success());
         assert!(err.contains("--dip holds nan at sample 13 of trace 199"), "{tool}: {err}");
         assert!(!dir.join("c.rsf").exists(), "{tool}");
-    }
+    }    // the input's own samples that are not finite, seen before the
+    // refusal, are still said
+    let mut y = x.clone();
+    y[3] = f32::NAN;
+    cube(&dir, "y.rsf", &n, &y);
+    let o = gb(&dir, &["pwsmooth", "--dip=bad.rsf", "y.rsf", "--out=c.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success());
+    assert!(err.contains("1 input sample is not finite, at sample 3 of trace 0"), "{err}");
+    assert!(err.contains("--dip holds nan"), "{err}");
 }
 
 #[test]

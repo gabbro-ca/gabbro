@@ -42,7 +42,8 @@ use crate::tools::ToolArgs;
                   wave at the given dip passes through unchanged wherever the data is a quadratic along the walk. \
                   A slope past n1-1 samples per trace steps past the whole trace, so --p past that bound is \
                   refused, and so is a --dip holding such a slope or one that is not finite, named by sample and \
-                  trace. Axes beyond the second index panels. One panel is held in memory at a time, with its output \
+                  trace when its panel is reached (a named output is then removed, and what went to stdout stays \
+                  sent). Axes beyond the second index panels. One panel is held in memory at a time, with its output \
                   and the same panel of any --dip, read in step with the input, and four panels of double work for \
                   each panel smoothed at once. \
                   Float or double data; run dd first for anything else. The output is double when the input or \

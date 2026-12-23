@@ -37,7 +37,8 @@ use crate::tools::ToolArgs;
                   end, so a dipping ramp leaves exactly (s - p)/N(f), edges included, and nothing at its own \
                   slope; those reads pass more noise, the more the steeper. A slope past n1-1 samples per trace \
                   steps past the whole trace and reads nothing of it, so --p past that bound is refused, and so \
-                  is a --dip holding such a slope or one that is not finite, named by sample and trace. The last \
+                  is a --dip holding such a slope or one that is not finite, named by sample and trace when its \
+                  panel is reached (a named output is then removed, and what went to stdout stays sent). The last \
                   trace of each panel has no right neighbour to predict and is written as zero. Axes beyond the \
                   second index panels. One panel is held in memory at a time, with its output and \
                   the same panel of any --dip, which is read in step with the input. Float or double data; run dd first for anything else. The output is double when the \
