@@ -14,8 +14,8 @@
 //! `gabbro:element` metadata.
 
 use std::collections::HashMap;
-use std::fs;
-use std::io::{Read, Write};
+use std::fs::{self, File};
+use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -224,9 +224,11 @@ impl Read for Tail {
 }
 
 /// A stream being written, to stdout or a named `.arrows` file. Dropped
-/// without `finish`, a named file is removed.
+/// without `finish`, a named file this run made is removed and a regular
+/// file it overwrote is emptied; a pipe or a device is left alone.
 pub struct ArrowOut {
-    path: Option<PathBuf>,
+    /// The named file, and whether this run made it.
+    file: Option<(PathBuf, bool)>,
     out: Option<Box<dyn Write + Send>>,
     state: Option<Writing>,
     done: bool,
@@ -249,10 +251,18 @@ struct Writing {
 }
 
 impl ArrowOut {
-    /// A stream to `out`; `path` names it when it is a file (removed if
-    /// the write fails).
-    pub fn new(out: Box<dyn Write + Send>, path: Option<&Path>) -> ArrowOut {
-        ArrowOut { path: path.map(Path::to_path_buf), out: Some(out), state: None, done: false }
+    /// A stream to `out` (standard output), left as it is if the write
+    /// fails.
+    pub fn new(out: Box<dyn Write + Send>) -> ArrowOut {
+        ArrowOut { file: None, out: Some(out), state: None, done: false }
+    }
+
+    /// A stream to the file at `path`, created (or emptied) now.
+    pub fn create(path: &Path) -> Result<ArrowOut> {
+        let made = fs::metadata(path).is_err();
+        let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
+        let out = Box::new(BufWriter::with_capacity(1 << 20, f));
+        Ok(ArrowOut { file: Some((path.to_path_buf(), made)), out: Some(out), state: None, done: false })
     }
 
     /// The values array over `buf` (arrow's memory, shared, not copied).
@@ -405,9 +415,17 @@ impl Sink for ArrowOut {
 
 impl Drop for ArrowOut {
     fn drop(&mut self) {
-        if let (false, Some(p)) = (self.done, &self.path) {
-            let _ = fs::remove_file(p);
+        let Some((p, made)) = self.file.take().filter(|_| !self.done) else { return };
+        // the streams first, so nothing they buffered reaches the file after
+        self.state = None;
+        self.out = None;
+        if !fs::metadata(&p).is_ok_and(|m| m.is_file()) {
+            return;
         }
+        if made && fs::remove_file(&p).is_ok() {
+            return;
+        }
+        let _ = fs::OpenOptions::new().write(true).open(&p).and_then(|f| f.set_len(0));
     }
 }
 
@@ -438,7 +456,7 @@ mod tests {
     /// A whole stream of `n2` traces of 4 samples.
     fn stream(n2: usize) -> Vec<u8> {
         let buf = Shared::default();
-        let mut out = ArrowOut::new(Box::new(buf.clone()), None);
+        let mut out = ArrowOut::new(Box::new(buf.clone()));
         out.start(&meta(n2), Dtype::F32).unwrap();
         let v: Vec<f32> = (0..4 * n2).map(|i| i as f32).collect();
         out.write(bytemuck::cast_slice(&v)).unwrap();
@@ -498,5 +516,44 @@ mod tests {
         drop(w);
         let e = ArrowIn::new(Box::new(std::io::Cursor::new(bytes)), "s").err().expect("refused");
         assert!(e.message().contains("no axes"), "{}", e.message());
+    }
+
+    /// A fresh directory for one test's files.
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("gabbro-arrow-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// A stream to `p` that fails part way: the header, then no traces.
+    fn fail_into(p: &Path) {
+        let mut out = ArrowOut::create(p).unwrap();
+        out.start(&meta(3), Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
+    }
+
+    #[test]
+    fn a_failed_run_removes_only_a_file_it_made() {
+        let d = scratch("made");
+        let p = d.join("new.arrows");
+        fail_into(&p);
+        assert!(!p.exists());
+        let old = d.join("old.arrows");
+        fs::write(&old, b"the user's file").unwrap();
+        fail_into(&old);
+        assert_eq!(fs::metadata(&old).unwrap().len(), 0, "an overwritten file is emptied, not removed");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_run_leaves_a_device_and_its_link_alone() {
+        let d = scratch("device");
+        let link = d.join("null.arrows");
+        std::os::unix::fs::symlink("/dev/null", &link).unwrap();
+        fail_into(&link);
+        assert!(fs::symlink_metadata(&link).is_ok(), "the link to /dev/null is still there");
+        let _ = fs::remove_dir_all(&d);
     }
 }

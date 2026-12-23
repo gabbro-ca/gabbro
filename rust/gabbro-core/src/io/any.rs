@@ -224,15 +224,14 @@ impl Writer {
             }
             (Container::Arrow, Some(p)) => {
                 refuse_input(p)?;
-                let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
-                Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, f)), Some(p))))
+                Ok(Writer::Arrow(ArrowOut::create(p)?))
             }
             (Container::Arrow, None) => {
                 refuse_terminal()?;
                 if let Some(r) = Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
                     refuse_input(&r)?;
                 }
-                Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, io::stdout())), None)))
+                Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, io::stdout())))))
             }
         }
     }
