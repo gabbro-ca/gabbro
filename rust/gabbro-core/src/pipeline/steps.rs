@@ -374,6 +374,13 @@ pub fn fft3(f: Fft3) -> Step {
 
 impl StepSpec for Fft3Spec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// Along axis 1 the threads' lines and scratch are held to the
+    /// pipeline's budget (--mem), on as many threads as it holds; along
+    /// another axis the plan holds them to it with the slabs.
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         if !matches!(dtype, Dtype::C32 | Dtype::C64) {
             bail!(
                 "complex samples only, and this input is {}; run dd first to make it complex, or fft1 for a \
@@ -381,9 +388,12 @@ impl StepSpec for Fft3Spec {
                 dtype.name()
             );
         }
-        let planned = self.0.plan(m)?;
+        let mut planned = self.0.plan(m)?;
         if holds_nothing(m) {
             return Ok(nothing(planned.meta, dtype));
+        }
+        if self.0.axis == 1 {
+            planned.workers = planned.workers_within(self.0.dir, budget)?;
         }
         let meta = planned.meta.clone();
         let run = Fft3Run { plan: OnceLock::new(), esize: dtype.size(), planned };

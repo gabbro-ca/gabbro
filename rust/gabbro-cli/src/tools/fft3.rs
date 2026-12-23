@@ -64,6 +64,11 @@ pub struct Args {
     /// choice)
     #[arg(id = "no-shift", long = "no-shift")]
     pub no_shift: bool,
+    /// gigabytes the transform may hold: the slabs along a slower axis, and each thread's line and
+    /// scratch (a line too long for every thread's runs on fewer) [default: 70 percent of the tightest of
+    /// the cgroup, SLURM, and node limits]
+    #[arg(long)]
+    pub mem: Option<f64>,
     #[command(flatten)]
     pub common: cli::Common,
 }
@@ -75,6 +80,10 @@ impl ToolArgs for Args {
 
     fn common(&self) -> &cli::Common {
         &self.common
+    }
+
+    fn mem(&self) -> Option<f64> {
+        self.mem
     }
 
     fn step(&self) -> Result<Step> {

@@ -9,10 +9,10 @@ use std::num::NonZeroUsize;
 
 use rayon::prelude::*;
 
-use super::fft::{good_complex_size, scale, spectrum_unit, Complex, ComplexFft, ComplexScratch, Norm};
+use super::fft::{good_complex_size, scale, smooth, spectrum_unit, Complex, ComplexFft, ComplexScratch, Norm};
 use crate::axis::snap;
 use crate::meta::Value;
-use crate::{bail, Axis, Meta, Real, Result};
+use crate::{bail, mem, Axis, Meta, Real, Result};
 
 /// Which way `fft3` goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +91,9 @@ pub struct Planned {
     pub shift: bool,
     pub inverse: bool,
     pub scale: f64,
+    /// the most lines transformed at once, each a thread's line and
+    /// scratch: every thread unless [`Planned::workers_within`] says fewer
+    pub workers: usize,
 }
 
 impl Fft3 {
@@ -172,6 +175,7 @@ impl Fft3 {
             shift,
             inverse,
             scale: scale(self.norm, inverse, nfft),
+            workers: rayon::current_num_threads(),
         })
     }
 }
@@ -195,6 +199,39 @@ impl Planned {
         let gathered = if self.below > 1 { n.saturating_mul(self.slab_out()).saturating_mul(esize) } else { 0 };
         let line = ComplexFft::scratch_len(self.nfft).saturating_mul(size_of::<Complex<f64>>());
         gathered.saturating_add(rayon::current_num_threads().saturating_mul(line))
+    }
+
+    /// The threads whose lines and scratch in double fit `budget` bytes
+    /// (and what memory can address): every thread when they fit, as
+    /// many as fit when not, so a long line runs on fewer threads. Refused
+    /// when not even one fits, naming what among `dir`'s options makes
+    /// the line need less.
+    pub fn workers_within(&self, dir: Dir, budget: u64) -> Result<usize> {
+        let room = budget.min(isize::MAX as u64) as f64;
+        let line = ComplexFft::scratch_len(self.nfft) as f64 * size_of::<Complex<f64>>() as f64;
+        let threads = rayon::current_num_threads();
+        let fits = ((room / line) as usize).min(threads);
+        if fits >= 1 {
+            return Ok(fits);
+        }
+        let mut give = Vec::new();
+        if let Dir::Forward { n, opt } = dir {
+            if n.is_some() {
+                give.push("a shorter --n");
+            }
+            if !opt && !smooth(self.nfft) {
+                give.push("--opt (a length with no prime factor past 31 needs far less)");
+            }
+        }
+        give.push("a larger --mem (gigabytes)");
+        let last = give.pop().unwrap_or_default();
+        let give = if give.is_empty() { last.to_string() } else { format!("{}, or {last}", give.join(", ")) };
+        bail!(
+            "a transform of {} samples needs about {} GB of buffers on 1 thread, more than the {} GB budget; give {give}",
+            self.nfft,
+            mem::gigabytes(line, true),
+            mem::gigabytes(room, false)
+        );
     }
 
     /// One line in `w.data`, from `src` at a stride of `below`: widened,
@@ -231,7 +268,10 @@ impl Planned {
         // lines in order, one after another: axis 1's are already
         let mut gathered = if below > 1 { vec![Complex::new(T::zero(), T::zero()); out.len()] } else { Vec::new() };
         let lines = if below > 1 { &mut gathered[..] } else { &mut out[..] };
-        lines.par_chunks_mut(nfft).enumerate().for_each_init(
+        // no more than `workers` scratches at once: each job takes at
+        // least its share of the lines
+        let share = if self.workers < rayon::current_num_threads() { (lines.len() / nfft).div_ceil(self.workers.max(1)) } else { 1 };
+        lines.par_chunks_mut(nfft).enumerate().with_min_len(share.max(1)).for_each_init(
             || plan.scratch(),
             |w, (l, line)| {
                 let (s, b) = (l / below, l % below);
@@ -331,6 +371,30 @@ mod tests {
         for nfft in [5, 6, 7] {
             lines_along_axis_2(nfft);
         }
+    }
+
+    #[test]
+    fn lines_past_the_budget_run_on_fewer_threads_or_are_refused() {
+        let m = meta(&[1000, 3], 1.0);
+        let p = fwd(1).plan(&m).unwrap();
+        // 1000 is smooth: a line and its scratch are 2000 complex doubles
+        let line = 2000 * 16;
+        let threads = rayon::current_num_threads();
+        assert_eq!(p.workers_within(fwd(1).dir, (threads * line) as u64), Ok(threads));
+        assert_eq!(p.workers_within(fwd(1).dir, line as u64), Ok(1));
+        let e = p.workers_within(fwd(1).dir, line as u64 - 1).unwrap_err().to_string();
+        assert!(e.starts_with("a transform of 1000 samples needs about") && e.ends_with("give a larger --mem (gigabytes)"), "{e}");
+        // a prime length takes Bluestein's transform, which --opt avoids
+        let f = Fft3 { dir: Dir::Forward { n: NonZeroUsize::new(1009), opt: false }, ..fwd(1) };
+        let e = f.plan(&m).unwrap().workers_within(f.dir, 1 << 10).unwrap_err().to_string();
+        assert!(e.ends_with("give a shorter --n, --opt (a length with no prime factor past 31 needs far less), or a larger --mem (gigabytes)"), "{e}");
+        // one worker transforms every line, as all of them do
+        let x: Vec<Complex<f32>> = (0..3000).map(|i| Complex::new((i as f32 * 0.7).sin(), 0.0)).collect();
+        let plan = ComplexFft::new(p.nfft);
+        let (mut a, mut b) = (vec![Complex::new(0.0f32, 0.0); 3000], vec![Complex::new(0.0f32, 0.0); 3000]);
+        p.slabs(&plan, &x, &mut a);
+        Planned { workers: 1, ..p }.slabs(&plan, &x, &mut b);
+        assert_eq!(a, b);
     }
 
     /// Two slabs of three lines of five along axis 2, padded to `nfft`.

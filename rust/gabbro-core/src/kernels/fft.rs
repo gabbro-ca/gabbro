@@ -100,13 +100,32 @@ pub fn good_size(n: usize) -> usize {
 
 /// The next length at or above `n` with no prime factor beyond 31, for
 /// a complex transform, which needs no even length (1 stays 1); None
-/// when there is none below `usize::MAX`.
+/// when there is none below `usize::MAX`. Built from products of the
+/// primes, so a length near `usize::MAX` is found as fast as a short one
+/// (a scan one integer at a time takes hours there).
 pub fn good_complex_size(n: usize) -> Option<usize> {
-    (n.max(1)..usize::MAX).find(|&n| smooth(n))
+    const ODD: [u128; 10] = [31, 29, 23, 19, 17, 13, 11, 7, 5, 3];
+    // the least product at or above n of prod and powers of primes and of
+    // two, when below best; the power of two is found at once
+    fn least(primes: &[u128], prod: u128, n: u128, best: &mut u128) {
+        let Some((&p, rest)) = primes.split_first() else {
+            *best = (*best).min(prod * n.div_ceil(prod).next_power_of_two());
+            return;
+        };
+        let mut q = prod;
+        while q < *best {
+            least(rest, q, n, best);
+            q *= p;
+        }
+    }
+    let n = n.max(1) as u128;
+    let mut best = n.next_power_of_two();
+    least(&ODD, 1, n, &mut best);
+    usize::try_from(best).ok().filter(|&b| b < usize::MAX)
 }
 
 /// Whether `n` has no prime factor beyond 31.
-fn smooth(n: usize) -> bool {
+pub(crate) fn smooth(n: usize) -> bool {
     let mut m = n;
     for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
         while m.is_multiple_of(p) {
@@ -334,6 +353,15 @@ mod tests {
         assert_eq!(good_complex_size(1013), Some(1014));
         assert_eq!(good_complex_size(961), Some(961));
         assert_eq!(good_complex_size(usize::MAX), None);
+        // the least such length, as a scan finds it, near and far
+        for n in (0..3000).chain([1_000_000_007, 4_294_967_311]) {
+            let scan = (n.max(1)..).find(|&k| smooth(k)).unwrap();
+            assert_eq!(good_complex_size(n), Some(scan), "{n}");
+        }
+        // past 1e18 at once: a scan there takes hours
+        let far = good_complex_size(1_000_000_000_000_000_001).unwrap();
+        assert!(smooth(far) && far > 1_000_000_000_000_000_000 && far < 1_000_100_000_000_000_000, "{far}");
+        assert_eq!(good_complex_size(1 << 63), Some(1 << 63));
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
     }
