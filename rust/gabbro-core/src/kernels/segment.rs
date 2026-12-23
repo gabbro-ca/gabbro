@@ -49,10 +49,11 @@ impl Segment {
         out.axes = [own, win].into_iter().chain(m.axes.iter().skip(1).cloned()).collect();
         let (epochs, mut keys): (Vec<_>, Vec<_>) = out.keys.drain(..).partition(|kv| kv.key.starts_with("epoch"));
         for mut kv in epochs {
-            // an epoch of an axis of the input moves up one, as its axis
-            // does; one that names no axis stays as it is
-            if let Some(i) = numbered(&kv.key, "epoch").filter(|&i| i <= m.axes.len()) {
-                kv.key = format!("epoch{}", i + 1);
+            // every numbered epoch moves up one, as its axis does, so one
+            // that names no axis of the input names none of the output
+            // either and no two take one name
+            if let Some(i) = numbered(&kv.key, "epoch").and_then(|i| i.checked_add(1)) {
+                kv.key = format!("epoch{i}");
             }
             keys.push(kv);
         }
@@ -105,5 +106,11 @@ mod tests {
         assert_eq!(out.axes[1].unit.as_deref(), Some("s"));
         let keys: Vec<_> = out.keys.iter().map(|kv| kv.key.as_str()).collect();
         assert_eq!(keys, ["x", "epoch2", "epoch3", "epochal"]);
+        // an epoch naming no axis of the input (a stale epoch3 here) moves
+        // past the output's axes too, never onto the name epoch2 takes
+        let stale = Meta { keys: vec![Kv::new("epoch2", "t2"), Kv::new("epoch3", "old"), Kv::new(format!("epoch{}", usize::MAX), "z")], ..m };
+        let out = seg(4, 2).meta(&stale).unwrap();
+        let keys: Vec<_> = out.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect();
+        assert_eq!(keys, ["epoch3=t2", "epoch4=old", format!("epoch{}=z", usize::MAX).as_str()]);
     }
 }
