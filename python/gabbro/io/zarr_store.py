@@ -126,15 +126,9 @@ class ChunkStore:
         except zarr.errors.BaseZarrError as exc:
             raise RsfError(f'{path}: not a zarr array this reader can '
                            f'open: {exc}') from None
-        ## a chunk never written reads as the fill value, so a partial
-        ## copy or an object-store loss would convert to a cube of the
-        ## right shape with zeros where the chunk was. the spec promises
-        ## the values bit for bit, so an incomplete store is refused.
-        have, want = self._arr.nchunks_initialized, self._arr.nchunks
-        if have < want:
-            raise RsfError(f'{path}: {want - have} of {want} chunks are '
-                           f'missing; the store is incomplete and would '
-                           f'read as zeros there')
+        ## a chunk never written reads as the fill value, as zarr has
+        ## it: zarr-python leaves out a chunk that is all fill, so a
+        ## store with chunks absent is a store (the spec).
         meta = self._arr.attrs.get(PKG)
         if meta is not None and not isinstance(meta, dict):
             raise RsfError(f'{path}: the {PKG} attribute is not a mapping; '

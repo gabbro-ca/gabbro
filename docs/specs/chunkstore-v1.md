@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-19 12:40 MST
+Updated 2026-12-23 14:20 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -58,12 +58,17 @@ The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
 datapath rules govern the destination as for every writer.
 
-"Bit for bit" holds only for a store whose every chunk is present:
-a chunk that was never written, or was lost in a partial copy,
-reads back from Zarr as the fill value, so the reader counts the
-initialized chunks against the chunk grid and refuses an incomplete
-store by name rather than convert it to a cube with zeros where the
-chunk was.
+A chunk that was never written reads as the array's fill value, as
+Zarr has it. zarr-python leaves out a chunk whose samples are all
+the fill value (zero, for a store this writer makes), and it reads
+back as those same bytes, so a store with chunks absent is a store
+and converts bit for bit. The reader cannot tell a chunk lost in a
+partial copy, or by an object store, from one never written: it
+reads as the fill value too, so a copy is checked against its
+source (a checksum, or the object store's own), not by reading it.
+Changed 2026-12-23 14:20 MST: the reader refused a store with a
+chunk absent (the 2026-09-26 review, F7), and so refused one this
+writer had made whenever a chunk was all zeros.
 
 An axis of zero samples is a store of no samples, as it is an RSF
 file of none (`rsf-v1.md`): a table of no rows, as `pickphase
@@ -104,8 +109,6 @@ apply a default to data.
   type; it converts to SEG-Y where a format code exists for it.
 - A `chunk=` list that does not match the axis count, or a chunk
   of zero, is refused before anything is written.
-- A store with a chunk missing is refused, naming how many of the
-  grid are absent (the round-trip section above).
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
   strings, whose `history` is not a list of lines, or whose `axes`
