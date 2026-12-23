@@ -19,6 +19,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
+use crate::kernels::deburst::{Deburst, DeburstPlan};
 use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::filter::{FilterPlan, Response};
 use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
@@ -197,6 +198,45 @@ impl RealOp for EnvelopeRun {
 impl TraceRun for EnvelopeRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("envelope", self)
+    }
+}
+
+// ---- deburst ------------------------------------------------------------------
+
+struct DeburstSpec(Deburst);
+
+/// `gb deburst`: each trace's envelope, or its spectral magnitude,
+/// brought down to a threshold; every value is checked here.
+pub fn deburst(op: Deburst) -> Result<Step> {
+    op.check()?;
+    Ok(Box::new(DeburstSpec(op)))
+}
+
+impl StepSpec for DeburstSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            bail!("deburst works on real samples (float or double), and this input is {}; run dd first", dtype.name());
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to deburst along") };
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
+        }
+        let plan = DeburstPlan::new(ax1.n, self.0)?;
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DeburstRun(plan))) })
+    }
+}
+
+struct DeburstRun(DeburstPlan);
+
+impl RealOp for DeburstRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v)
+    }
+}
+
+impl TraceRun for DeburstRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("deburst", self)
     }
 }
 

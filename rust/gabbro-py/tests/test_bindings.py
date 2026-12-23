@@ -9,6 +9,8 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 
+import re
+
 import numpy as np
 import pytest
 
@@ -27,6 +29,8 @@ KERNELS = {
     "hilbert": lambda x: g.envelope(x, hilbert=True),
     "filter": lambda x: g.filter(x, d={1: 0.004}, f=[5, 10, 40, 50], a=[0, 1, 1, 0]),
     "psd": lambda x: g.psd(x, d={1: 0.004}),
+    "deburst": lambda x: g.deburst(x, domain="time"),
+    "deburst-freq": lambda x: g.deburst(x, domain="freq", back="local", rect=4),
 }
 
 
@@ -145,3 +149,41 @@ def test_an_empty_array_gives_an_empty_one(name, shape):
         pytest.skip("asks for samples the empty axis doesn't have")
     out = np.asarray(KERNELS[name](np.zeros(shape, dtype=np.float32)))
     assert out.size == 0
+
+
+def test_deburst_brings_the_spectrum_and_the_envelope_to_the_threshold():
+    a = A.astype("f8")
+    # one pass in frequency: every bin's magnitude at most r, the phase kept
+    x = np.fft.rfft(a, axis=-1)
+    r = np.percentile(np.abs(x), 70, axis=-1, keepdims=True)
+    want = np.fft.irfft(x * np.minimum(1, r / np.maximum(np.abs(x), 1e-300)), n=a.shape[-1], axis=-1)
+    got = g.deburst(a, domain="freq")
+    assert got.dtype == a.dtype
+    assert np.max(np.abs(got - want)) < 1e-12
+    # in time, one pass gains each sample by min(1, r / its envelope)
+    def envelope(v):
+        n = v.shape[-1]
+        h = np.zeros(n)
+        h[0] = 1
+        h[1 : (n + 1) // 2] = 2
+        if n % 2 == 0:
+            h[n // 2] = 1
+        return np.abs(np.fft.ifft(np.fft.fft(v, axis=-1) * h, axis=-1))
+    e = envelope(a)
+    want = a * np.minimum(1, 0.5 / np.maximum(e, 1e-300))
+    assert np.max(np.abs(g.deburst(a, domain="time", thresh=0.5) - want)) < 1e-12
+    r = np.percentile(e, 70, axis=-1, keepdims=True)
+    want = a / np.sqrt(1 + (e / r) ** 2)
+    assert np.max(np.abs(g.deburst(a, domain="time", clip="soft") - want)) < 1e-12
+    assert np.array_equal(g.deburst(a, domain="time", thresh=100), a)
+
+
+def test_deburst_refuses_what_its_domain_does_not_use():
+    for kw, says in [
+        ({"domain": "freq", "niter": 3}, "--niter is --domain=time's"),
+        ({"domain": "freq", "back": "local", "rect": 3, "pct": 50}, "--pct sets one threshold a trace, which --back=local replaces"),
+        ({"domain": "time", "rect": 3}, "--rect sets the running median"),
+        ({"domain": "time", "back": "local", "rect": 3}, "--back is --domain=freq's"),
+    ]:
+        with pytest.raises(ValueError, match=re.escape(says)):
+            g.deburst(A, **kw)
