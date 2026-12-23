@@ -17,6 +17,8 @@
 //! rounded to the type once, so a float panel is the double one
 //! narrowed.
 
+use multiversion::multiversion;
+
 use crate::Real;
 
 /// Whether the line from sample `i`, shifted by `sh` samples, crosses
@@ -70,6 +72,7 @@ fn crossing(q: f64) -> (usize, f64) {
 /// each offset of `x`, and `out` (zeroed, a trace for each slope of `p`)
 /// gets at sample i of slope k the sum over the traces of each one read
 /// at i + p_k x_j / d1 samples.
+#[multiversion(targets = "simd")]
 pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: &mut [T]) {
     let w = n1 + 2;
     // each trace in double with a zero at each end
@@ -88,7 +91,7 @@ pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: 
             let (lo, hi) = reach(sh, n1);
             for (i, a) in acc.iter_mut().enumerate().take(hi).skip(lo) {
                 let (m, f) = crossing(i as f64 + sh);
-                *a += (1.0 - f) * tr[m] + f * tr[m + 1];
+                *a = a.fadd((1.0 - f).fmul(tr[m]).fadd(f.fmul(tr[m + 1])));
             }
         }
         for (o, &a) in dst.iter_mut().zip(&acc) {

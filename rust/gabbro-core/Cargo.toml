@@ -35,6 +35,13 @@ arrow-array  = { workspace = true }
 arrow-buffer = { workspace = true }
 arrow-ipc    = { workspace = true }
 arrow-schema = { workspace = true }
+multiversion = { workspace = true }
+
+[features]
+default = ["algebraic"]
+# hot loops may reorder and fuse their float operations (Real::fadd);
+# without it they keep every IEEE rounding in order
+algebraic = []
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = { workspace = true }

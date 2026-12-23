@@ -8,6 +8,8 @@
 
 use rayon::prelude::*;
 
+use multiversion::multiversion;
+
 use crate::{bail, Real, Result};
 
 /// The symmetric Toeplitz system `sum_k p[k] r[|j-k|] = g[j]`, j = 0..n-1,
@@ -48,12 +50,32 @@ fn levinson(r: &[f64], g: &[f64], p: &mut [f64], a: &mut [f64], tmp: &mut [f64])
 }
 
 /// The lags 0..r.len() of one trace's autocorrelation, added into `r`.
+#[multiversion(targets = "simd")]
 fn autocorr<T: Real>(x: &[T], r: &mut [f64]) {
     for (j, r) in r.iter_mut().enumerate() {
-        for t in 0..x.len().saturating_sub(j) {
-            let (a, b): (f64, f64) = (x[t].as_(), x[t + j].as_());
-            *r += a * b;
+        for (a, b) in x.iter().zip(x.get(j..).unwrap_or_default()) {
+            let (a, b): (f64, f64) = (a.as_(), b.as_());
+            *r = r.fadd(a.fmul(b));
         }
+    }
+}
+
+/// The prediction error of the trace `y` (a copy of it in `x`, in
+/// double) under the filter `p` at a prediction distance of `gap`,
+/// causal, zeros before the trace starts, a float sample narrowed once.
+#[multiversion(targets = "simd")]
+fn apply_trace<T: Real>(y: &mut [T], x: &mut Vec<f64>, p: &[f64], gap: usize) {
+    x.clear();
+    x.extend(y.iter().map(|&v| -> f64 { v.as_() }));
+    for (t, y) in y.iter_mut().enumerate() {
+        let mut acc = x[t];
+        // the taps k that reach back to a sample, x[t - gap - k]
+        let end = (t + 1).saturating_sub(gap);
+        let taps = end.min(p.len());
+        for (&pk, &xj) in p[..taps].iter().zip(x[end - taps..end].iter().rev()) {
+            acc = acc.fsub(pk.fmul(xj));
+        }
+        *y = T::of_f64(acc);
     }
 }
 
@@ -95,23 +117,6 @@ impl Deco {
         }
     }
 
-    /// The prediction error of the trace `y` (a copy of it in `x`, in
-    /// double) under the filter `p`, causal, zeros before the trace starts,
-    /// a float sample narrowed once.
-    fn apply_trace<T: Real>(&self, y: &mut [T], x: &mut Vec<f64>, p: &[f64]) {
-        x.clear();
-        x.extend(y.iter().map(|&v| -> f64 { v.as_() }));
-        for (t, y) in y.iter_mut().enumerate() {
-            let mut acc = x[t];
-            for (k, &pk) in p.iter().enumerate() {
-                if let Some(j) = t.checked_sub(self.gap + k) {
-                    acc -= pk * x[j];
-                }
-            }
-            *y = T::of_f64(acc);
-        }
-    }
-
     /// Each trace of `v` (of `n1` samples) deconvolved by its own filter,
     /// in place; `first` is the index of its first trace among all the
     /// input's, for the refusal of a singular one.
@@ -126,7 +131,7 @@ impl Deco {
                     w.r.resize(self.nlag(), 0.0);
                     autocorr(y, &mut w.r);
                     self.design(&mut w.r, p, &mut w.a, &mut w.tmp).ok_or(k)?;
-                    self.apply_trace(y, &mut w.x, p);
+                    apply_trace(y, &mut w.x, p, self.gap);
                     Ok(())
                 },
             )
@@ -149,7 +154,7 @@ impl Deco {
         if self.design(&mut w.r, &mut p, &mut w.a, &mut w.tmp).is_none() {
             bail!("the normal equations are singular; raise --eps");
         }
-        v.par_chunks_mut(n1).for_each_init(Vec::new, |x, y| self.apply_trace(y, x, &p));
+        v.par_chunks_mut(n1).for_each_init(Vec::new, |x, y| apply_trace(y, x, &p, self.gap));
         Ok(())
     }
 }
@@ -191,6 +196,34 @@ mod tests {
     }
 
     #[test]
+    fn the_filter_reaches_back_only_to_samples_of_the_trace() {
+        for n1 in [0, 1, 2, 7] {
+            for gap in [0, 1, 3] {
+                for nf in [1, 3, 9] {
+                    let p: Vec<f64> = (0..nf).map(|k| 0.5 - 0.1 * k as f64).collect();
+                    let x: Vec<f64> = (0..n1).map(|t| ((t * 37) % 11) as f64 - 5.0).collect();
+                    let want: Vec<f64> = (0..n1)
+                        .map(|t| {
+                            let mut acc = x[t];
+                            for (k, &pk) in p.iter().enumerate() {
+                                if let Some(j) = t.checked_sub(gap + k) {
+                                    acc -= pk * x[j];
+                                }
+                            }
+                            acc
+                        })
+                        .collect();
+                    let mut got = x.clone();
+                    apply_trace(&mut got, &mut Vec::new(), &p, gap);
+                    for (g, w) in got.iter().zip(&want) {
+                        assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "n1 {n1} gap {gap} nf {nf}: {got:?} {want:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_ensemble_filter_is_the_summed_one() {
         let x: Vec<f64> = (0..40).map(|k| ((k * 7919) % 101) as f64 * 0.1 - 5.0).collect();
         let d = Deco { nf: 3, gap: 2, eps: 0.01 };
@@ -205,7 +238,7 @@ mod tests {
         d.design(&mut r, &mut p, &mut a, &mut t).unwrap();
         let mut want = x.clone();
         for tr in want.chunks_mut(10) {
-            d.apply_trace(tr, &mut Vec::new(), &p);
+            apply_trace(tr, &mut Vec::new(), &p, d.gap);
         }
         assert_eq!(e, want);
     }

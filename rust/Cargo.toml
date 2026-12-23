@@ -22,7 +22,7 @@ license      = "Apache-2.0"
 rust-version = "1.98"
 
 [workspace.dependencies]
-gabbro-core = { path = "gabbro-core" }
+gabbro-core = { path = "gabbro-core", default-features = false }
 gabbro-cli  = { path = "gabbro-cli" }
 bytemuck    = { version = "1.25", features = ["extern_crate_alloc"] }
 clap        = { version = "4.6", features = ["derive", "string"] }
@@ -44,6 +44,7 @@ arrow-array  = { version = "60", default-features = false }
 arrow-buffer = { version = "60", default-features = false }
 arrow-ipc    = { version = "60", default-features = false }
 arrow-schema = { version = "60", default-features = false }
+multiversion = "0.9"
 
 [profile.release]
 opt-level     = 3

@@ -28,3 +28,8 @@ gabbro-cli  = { workspace = true }
 clap        = { workspace = true }
 numpy       = { workspace = true }
 pyo3        = { workspace = true }
+
+[features]
+default = ["algebraic"]
+# the hot sums reorder and fuse (gabbro-core's algebraic)
+algebraic = ["gabbro-core/algebraic"]
