@@ -147,6 +147,18 @@ fn weight(i: f64, c: f64, sig: f64) -> f64 {
     (-0.5 * u * u).exp()
 }
 
+/// The weights of samples `l..=h` about `c`, scaled by the nearest
+/// sample's (a constant that the mean divides out), so a width far
+/// narrower than the distance to every sample still weighs the nearest
+/// one rather than underflowing to no weight at all.
+fn row(l: usize, h: usize, c: f64, sig: f64) -> impl Iterator<Item = f64> {
+    let near = (l..=h).map(|i| (i as f64 - c).abs()).fold(f64::INFINITY, f64::min);
+    (l..=h).map(move |i| {
+        let d = (i as f64 - c).abs();
+        if d == near { 1.0 } else { (-0.5 * (d - near) * (d + near) / (sig * sig)).exp() }
+    })
+}
+
 impl KnotMeans {
     /// The doubles a table for knots `x` (on `n` samples) would hold.
     fn size(x: &[f64], n: usize, sig: f64) -> usize {
@@ -184,7 +196,7 @@ impl KnotMeans {
                 (l as isize - c as isize - jmin) as usize
             } else {
                 let o = w.len();
-                w.extend((l..=h).map(|i| weight(i as f64, c, sig)));
+                w.extend(row(l, h, c, sig));
                 o
             };
             lo.push(l);
@@ -215,8 +227,7 @@ fn mean_at(v: &[f64], c: f64, sig: f64) -> f64 {
     }
     let (lo, hi) = knot_window(c, sig, v.len());
     let (mut ws, mut vs) = (0.0, 0.0);
-    for (i, &x) in v.iter().enumerate().take(hi + 1).skip(lo) {
-        let w = weight(i as f64, c, sig);
+    for (w, &x) in row(lo, hi, c, sig).zip(&v[lo..=hi]) {
         ws += w;
         vs += w * x;
     }
@@ -233,7 +244,8 @@ fn extend_ends(v: &[f64], h: usize, ext: &mut [f64]) {
         return;
     }
     let m = (h + 1).min(n);
-    for start in [0, n - m] {
+    // each end by name: a trace no longer than h+1 starts both at 0
+    for (left, start) in [(true, 0), (false, n - m)] {
         let xb = (start..start + m).map(|i| i as f64).sum::<f64>() / m as f64;
         let yb = v[start..start + m].iter().sum::<f64>() / m as f64;
         let (mut sxy, mut sxx) = (0.0, 0.0);
@@ -243,12 +255,13 @@ fn extend_ends(v: &[f64], h: usize, ext: &mut [f64]) {
             sxx += dx * dx;
         }
         let b = if sxx > 0.0 { sxy / sxx } else { 0.0 };
-        let a = yb - b * xb;
+        // about the samples' mean, which a long trace would cancel in
+        // an intercept at 0
         for i in 1..=h {
-            if start == 0 {
-                ext[h - i] = a - b * i as f64;
+            if left {
+                ext[h - i] = yb + b * (-(i as f64) - xb);
             } else {
-                ext[h + n - 1 + i] = a + b * (n - 1 + i) as f64;
+                ext[h + n - 1 + i] = yb + b * ((n - 1 + i) as f64 - xb);
             }
         }
     }
@@ -312,14 +325,22 @@ impl DetrendPlan {
     /// whatever the budget).
     pub fn new(n1: usize, d1: f64, p: &Params, budget: u64) -> Result<DetrendPlan> {
         let (knot, smooth) = p.check()?;
-        if n1 < 2 || d1.is_nan() || d1 <= 0.0 {
-            bail!("axis 1 needs at least two samples and a positive d1");
+        if !(d1.is_finite() && d1 > 0.0) {
+            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
+        }
+        // a spline's knots need a span; a running mean takes a lone sample
+        if n1 < 2 && p.kind == Kind::Spline {
+            bail!("a spline trend needs at least two samples on axis 1; --type=gauss takes one");
         }
         let ntap = (p.taper / d1).floor();
         if 2.0 * ntap > n1 as f64 {
             bail!("--taper covers more than the trace");
         }
         let sig = smooth / d1;
+        // a running mean of no width in samples has nothing to weigh
+        if p.kind == Kind::Gauss && sig <= 0.0 {
+            bail!("--smooth={} is no width at d1={}; give a wider --smooth", num(smooth), num(d1));
+        }
         // the extension and the transform are counted in usize, with room
         if 3.0 * sig > (isize::MAX as usize / 32 - n1) as f64 {
             bail!("--smooth={} reaches further than memory can count samples", num(smooth));
@@ -687,6 +708,32 @@ mod tests {
     }
 
     #[test]
+    fn a_narrow_mean_between_samples_takes_the_nearest_sample() {
+        // weights far below the smallest double at every sample: the
+        // nearest one still counts, where they once summed to 0 and the
+        // knot read 0
+        let v: Vec<f64> = (0..20).map(|i| 10.0 + i as f64).collect();
+        assert_eq!(mean_at(&v, 13.7, 0.005), v[14]);
+        assert_eq!(mean_at(&v, 13.2, 0.005), v[13]);
+        let m = KnotMeans::new(&[13.7, 4.0], v.len(), 0.005);
+        assert_eq!(m.mean(&v, 0), v[14]);
+        assert_eq!(m.mean(&v, 1), v[4]);
+    }
+
+    #[test]
+    fn a_running_mean_takes_a_trace_shorter_than_its_reach() {
+        // a line comes off whole, a lone sample included, and the right
+        // end is extended as well as the left
+        for n in 1..8 {
+            for s in [0.5, 2.0] {
+                let mut v: Vec<f64> = (0..n).map(|i| 3.5 - 0.25 * i as f64).collect();
+                DetrendPlan::new(n, 1.0, &gauss(s), BIG).unwrap().apply(&mut v, None).unwrap();
+                assert!(v.iter().all(|r| r.abs() < 1e-12), "n={n} s={s}: {v:?}");
+            }
+        }
+    }
+
+    #[test]
     fn refusals() {
         let e = |n: usize, d: f64, p: Params| DetrendPlan::new(n, d, &p, BIG).err().unwrap().to_string();
         assert!(e(10, 1.0, spline(20.0, Some(0.0))).contains("a trace of 9 is shorter than two knots at --knot=20"));
@@ -698,7 +745,9 @@ mod tests {
         assert!(e(10, 1.0, Params { npass: 0, ..spline(2.0, None) }).contains("--npass must be at least 1"));
         assert!(e(10, 1.0, Params { taper: 6.0, ..spline(2.0, None) }).contains("--taper covers more"));
         assert!(e(1, 1.0, spline(2.0, None)).contains("at least two samples"));
-        assert!(e(10, 0.0, spline(2.0, None)).contains("positive d1"));
+        assert!(e(10, 0.0, spline(2.0, None)).contains("finite, positive sampling interval"));
+        assert!(e(10, f64::INFINITY, gauss(2.0)).contains("finite, positive sampling interval"));
+        assert!(e(10, 2.0, gauss(5e-324)).contains("is no width at d1=2"));
         assert!(e(10, 1.0, spline(0.5, None)).contains("closer than a sample"));
         assert!(e(10, 1.0, gauss(1e300)).contains("reaches further"));
         // a wide --smooth that memory could count but the budget can't hold

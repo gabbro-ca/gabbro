@@ -36,7 +36,10 @@ const BLOCK_BYTES: usize = 8 << 20;
                   times the data rms (0 never stops early). --taper of cosine at both ends shapes the trend \
                   estimate only; the subtraction uses the untapered trace. The output is the residual, or the \
                   trend with --no-subtract; --trendout writes the trend beside it. A trace shorter than two knots \
-                  is refused, and so is a knot closer than a sample. Traces stream through, detrended in parallel \
+                  is refused, and so is a knot closer than a sample; --type=gauss takes any trace, one sample \
+                  included. A --smooth far narrower than a sample takes the nearest sample. A sample that is not \
+                  finite spoils its trace's trend (the spline's knots are solved together, and the running mean \
+                  is a transform), so that trace's output is nan. Traces stream through, detrended in parallel \
                   with as many scratch sets as --mem allows, the same bytes at any thread count. Each trace is \
                   extended by three --smooth at both ends, and a --smooth so wide that one scratch set doesn't \
                   fit --mem is refused before anything is written. Float or double \
@@ -145,6 +148,12 @@ impl ToolArgs for Args {
         }
         out.start(&out_meta, dtype)?;
         tout.start(&out_meta, dtype)?;
+        // no samples in: both outputs are the header alone
+        let Some(plan) = plan else {
+            inp.end()?;
+            tout.finish()?;
+            return out.finish();
+        };
         let n1 = plan.n1();
         let ntr = meta.counts().iter().product::<usize>() / n1;
         let per = (BLOCK_BYTES / (n1 * dtype.size())).clamp(1, ntr);

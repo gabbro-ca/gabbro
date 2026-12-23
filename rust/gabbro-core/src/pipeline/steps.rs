@@ -219,7 +219,7 @@ impl StepSpec for DetrendSpec {
 
     /// The threads' scratch is held to the pipeline's budget (--mem).
     fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
-        let plan = detrend_plan(&self.0, budget, m, dtype)?;
+        let Some(plan) = detrend_plan(&self.0, budget, m, dtype)? else { return Ok(nothing(m.clone(), dtype)) };
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DetrendRun(plan))) })
     }
 }
@@ -240,16 +240,18 @@ impl TraceRun for DetrendRun {
 
 /// The plan of [`detrend`]'s step for an input `m` of `dtype`, with its
 /// refusals: `gb detrend --trendout` runs it itself, writing two outputs.
-pub fn detrend_plan(params: &Detrend, budget: u64, m: &Meta, dtype: Dtype) -> Result<DetrendPlan> {
+/// None for an input of no samples, which has nothing to detrend.
+pub fn detrend_plan(params: &Detrend, budget: u64, m: &Meta, dtype: Dtype) -> Result<Option<DetrendPlan>> {
     if Precision::of(dtype).is_none() {
         bail!("detrend works on real samples (float or double), and this input is {}", dtype.name());
     }
     let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples and a positive d1") };
-    let plan = DetrendPlan::new(ax1.n, ax1.d, params, budget)?;
-    if m.counts().iter().product::<usize>() == 0 {
-        bail!("the input holds nothing to detrend");
+    // traces of no samples: none out, as bandpass
+    if ax1.n == 0 {
+        return Ok(None);
     }
-    Ok(plan)
+    let plan = DetrendPlan::new(ax1.n, ax1.d, params, budget)?;
+    Ok((!holds_nothing(m)).then_some(plan))
 }
 
 // ---- bandpass -----------------------------------------------------------------
