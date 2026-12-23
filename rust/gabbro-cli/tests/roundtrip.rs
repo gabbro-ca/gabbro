@@ -463,6 +463,48 @@ fn an_empty_input_runs_through_a_chain_and_an_arrow_stream() {
     assert_eq!((counts(&hdr), data.len()), (vec![0, 3], 0));
 }
 
+/// A packed float RSF file of `data` on the axes `n` (d1=0.004, d=0.1 on
+/// the rest, every o zero).
+fn cube(dir: &Path, name: &str, n: &[usize], data: &[f32]) {
+    let mut v = String::new();
+    for (k, n) in n.iter().enumerate() {
+        v += &format!("n{0}={n}\nd{0}={1}\no{0}=0\n", k + 1, if k == 0 { 0.004 } else { 0.1 });
+    }
+    let mut v = (v + "data_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
+    v.extend_from_slice(SEP);
+    data.iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    fs::write(dir.join(name), v).unwrap();
+}
+
+#[test]
+fn a_dip_file_is_read_in_step_with_the_panels_it_slopes() {
+    // forty panels: a --dip of one slope everywhere gives what --p does in
+    // every panel, so each panel took its own part of the field
+    let dir = workdir("dip_in_step");
+    let n = [16, 5, 40];
+    let len = n.iter().product::<usize>();
+    let x: Vec<f32> = (0..len).map(|k| ((k * 7919) % 101) as f32 / 50.0 - 1.0).collect();
+    cube(&dir, "x.rsf", &n, &x);
+    cube(&dir, "p.rsf", &n, &vec![0.5; len]);
+    for tool in ["pwd", "pwsmooth"] {
+        ok(gb(&dir, &[tool, "--p=0.5", "x.rsf", "a.rsf"]).output().unwrap());
+        ok(gb(&dir, &[tool, "--dip=p.rsf", "x.rsf", "b.rsf"]).output().unwrap());
+        assert_eq!(read_rsf(&dir.join("a.rsf")).2, read_rsf(&dir.join("b.rsf")).2, "{tool}");
+    }
+    // a slope that is not finite in the last panel is named there, and the
+    // output it stopped is removed
+    let mut p = vec![0.5f32; len];
+    p[len - 3] = f32::NAN;
+    cube(&dir, "bad.rsf", &n, &p);
+    for tool in ["pwd", "pwsmooth"] {
+        let o = gb(&dir, &[tool, "--dip=bad.rsf", "x.rsf", "--out=c.rsf"]).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success());
+        assert!(err.contains("--dip holds nan at sample 13 of trace 199"), "{tool}: {err}");
+        assert!(!dir.join("c.rsf").exists(), "{tool}");
+    }
+}
+
 #[test]
 fn a_one_sample_trace_is_resampled_stretched_and_filtered() {
     // three traces of one sample each at t=0.1: resamp and stretch keep the

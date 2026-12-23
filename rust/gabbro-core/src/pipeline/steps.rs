@@ -14,7 +14,7 @@ use std::sync::Mutex;
 use num_complex::Complex;
 
 use super::side;
-use super::{Block, GatherOp, RealOp, Run, Source, Started, Step, StepSpec, TraceRun, WholeRun};
+use super::{Block, GatherOp, RealOp, Run, SlabRun, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
@@ -352,7 +352,7 @@ struct SmoothSpec {
 
 /// `gb smooth`: triangle smoothing of radius `rect[i]` along axis i+1
 /// (None where not asked). Along axis 1 alone it works trace by trace;
-/// along a slower axis it needs the whole cube.
+/// along a slower axis it takes whole slabs of the axes up to it.
 pub fn smooth_step(rect: Vec<Option<NonZeroUsize>>, repeat: NonZeroUsize) -> Step {
     let along_1 = rect.iter().skip(1).all(|r| r.is_none_or(|r| r.get() == 1));
     Box::new(SmoothSpec { rect, repeat, along_1 })
@@ -375,8 +375,14 @@ impl StepSpec for SmoothSpec {
         }
         let counts = m.counts();
         let rect: Vec<NonZeroUsize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(NonZeroUsize::MIN)).collect();
-        let run = SmoothRun { counts, rect, repeat: self.repeat };
-        let run = if self.along_1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) };
+        let run = if self.along_1 {
+            Run::Trace(Box::new(SmoothRun { counts, rect, repeat: self.repeat }))
+        } else {
+            // slabs of the axes up to the slowest one smoothed along
+            let k = rect.iter().rposition(|r| r.get() > 1).map_or(1, |k| k + 1);
+            let (counts, rect) = (counts[..k].to_vec(), rect[..k].to_vec());
+            Run::Slab(k, Box::new(SmoothRun { counts, rect, repeat: self.repeat }))
+        };
         Ok(Started { meta: m.clone(), dtype, run })
     }
 }
@@ -409,9 +415,14 @@ impl TraceRun for SmoothRun {
     }
 }
 
-impl WholeRun for SmoothRun {
-    fn run(&self, b: Block) -> Result<Block> {
-        b.apply_real("smooth", &SmoothOp { shape: &self.counts, rect: &self.rect, repeat: self.repeat })
+/// `counts` and `rect` here are the slab's axes alone: a block of slabs
+/// is one more axis, smoothed along by nothing.
+impl SlabRun for SmoothRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let slab: usize = self.counts.iter().product();
+        let shape: Vec<usize> = self.counts.iter().copied().chain([b.len() / slab.max(1)]).collect();
+        let rect: Vec<NonZeroUsize> = self.rect.iter().copied().chain([NonZeroUsize::MIN]).collect();
+        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &rect, repeat: self.repeat })
     }
 }
 
@@ -489,6 +500,33 @@ impl WholeRun for Nothing {
 fn nothing(meta: Meta, dtype: Dtype) -> Started {
     debug_assert!(holds_nothing(&meta), "an empty input's output holds samples");
     Started { meta, dtype, run: Run::Whole(Box::new(Nothing(dtype))) }
+}
+
+/// The samples of a slab run that are not finite, over all of its
+/// blocks: how many, and the first one's place in the whole input, for a
+/// note said once the run is done.
+#[derive(Default)]
+struct NonFinite(Mutex<(usize, Option<usize>)>);
+
+impl NonFinite {
+    /// Count those of `v`, whose first sample is sample `at` of the input;
+    /// whether it holds any.
+    fn count<T: Real>(&self, v: &[T], at: usize) -> bool {
+        let mut bad = v.iter().enumerate().filter(|(_, x)| !x.is_finite());
+        let Some((first, _)) = bad.next() else { return false };
+        let n = 1 + bad.count();
+        if let Ok(mut c) = self.0.lock() {
+            c.0 += n;
+            c.1.get_or_insert(at + first);
+        }
+        true
+    }
+
+    /// How many, and the first, when there were any.
+    fn take(&self) -> Option<(usize, usize)> {
+        let c = self.0.lock().ok()?;
+        c.1.map(|first| (c.0, first))
+    }
 }
 
 // ---- clip ---------------------------------------------------------------------
@@ -939,17 +977,34 @@ impl StepSpec for RotateSpec {
         if holds_nothing(m) {
             return Ok(nothing(r.meta(m), dtype));
         }
-        Ok(Started { meta: r.meta(m), dtype, run: Run::Whole(Box::new(RotateRun(r))) })
+        let meta = r.meta(m);
+        // slabs of the axes up to the slowest one turned
+        let k = r.rot.iter().rposition(|&x| x != 0).map_or(1, |k| k + 1);
+        let r = Rotate { nin: r.nin[..k].to_vec(), rot: r.rot[..k].to_vec() };
+        let run = if k == 1 { Run::Trace(Box::new(RotateRun(r))) } else { Run::Slab(k, Box::new(RotateRun(r))) };
+        Ok(Started { meta, dtype, run })
     }
 }
 
 struct RotateRun(Rotate);
 
-impl WholeRun for RotateRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl RotateRun {
+    fn turn(&self, b: Block) -> Block {
         let mut out = b.zeroed_like();
         self.0.apply(b.bytes(), b.esize(), out.bytes_mut());
-        Ok(out)
+        out
+    }
+}
+
+impl TraceRun for RotateRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(self.turn(b))
+    }
+}
+
+impl SlabRun for RotateRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(self.turn(b))
     }
 }
 
@@ -1075,7 +1130,7 @@ impl StepSpec for ScaleSpec {
                     return Ok(nothing(m.clone(), dtype));
                 }
                 let run = ScaleRun::Normalize(scale_block(m, axis), norm);
-                if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Whole(Box::new(run)) }
+                if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Slab(axis.get(), Box::new(run)) }
             }
         };
         Ok(Started { meta: m.clone(), dtype, run })
@@ -1104,8 +1159,8 @@ impl TraceRun for ScaleRun {
     }
 }
 
-impl WholeRun for ScaleRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl SlabRun for ScaleRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("scale", self)
     }
 }
@@ -1210,9 +1265,10 @@ impl StepSpec for ReverseSpec {
         if holds_nothing(m) {
             return Ok(nothing(meta, dtype));
         }
-        let whole = flip.iter().skip(1).any(|f| *f);
-        let run = ReverseRun(Reverse { counts, flip });
-        let run = if whole { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
+        // slabs of the axes up to the slowest one flipped
+        let k = flip.iter().rposition(|f| *f).map_or(1, |k| k + 1);
+        let run = ReverseRun(Reverse { counts: counts[..k].to_vec(), flip: flip[..k].to_vec() });
+        let run = if k == 1 { Run::Trace(Box::new(run)) } else { Run::Slab(k, Box::new(run)) };
         Ok(Started { meta, dtype, run })
     }
 }
@@ -1231,8 +1287,8 @@ impl TraceRun for ReverseRun {
     }
 }
 
-impl WholeRun for ReverseRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl SlabRun for ReverseRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
         Ok(b.gather(self))
     }
 }
@@ -1524,7 +1580,7 @@ impl StepSpec for AgcSpec {
         let Some(a) = agc_kernel(&self.rect, self.level, m, dtype)? else {
             return Ok(nothing(m.clone(), dtype));
         };
-        let run = if a.along_1() { Run::Trace(Box::new(AgcRun(a))) } else { Run::Whole(Box::new(AgcRun(a))) };
+        let run = if a.along_1() { Run::Trace(Box::new(AgcRun(a))) } else { Run::Slab(a.axes(), Box::new(AgcRun(a))) };
         Ok(Started { meta: m.clone(), dtype, run })
     }
 }
@@ -1544,8 +1600,8 @@ impl TraceRun for AgcRun {
     }
 }
 
-impl WholeRun for AgcRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl SlabRun for AgcRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
         Ok(match b {
             Block::F32(v) => Block::F32(self.0.whole(&v)?),
             Block::F64(v) => Block::F64(self.0.whole(&v)?),
@@ -1673,14 +1729,15 @@ struct DipSpec {
     niter: usize,
     p0: f64,
     pmax: f64,
+    notes: Notes,
 }
 
 /// `gb dip`: the local slope of every sample, in samples per trace, of
 /// each panel of axes 1 and 2: `niter` smoothed Gauss-Newton passes from
 /// `p0` over boxes and triangles of half-widths `rect1 - 1` and `rect2 -
-/// 1`, held to |p| <= `pmax`. Each panel is the whole of its passes, so
-/// the step holds the whole cube, as the C tool does.
-pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f64, pmax: f64) -> Result<Step> {
+/// 1`, held to |p| <= `pmax`, a few panels at a time. The input's samples
+/// that are not finite are said in `notes` once every panel has run.
+pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f64, pmax: f64, notes: Notes) -> Result<Step> {
     for (key, v) in [("p0", p0), ("pmax", pmax)] {
         if !v.is_finite() {
             bail!("--{key}={} is not finite", dix::num(v));
@@ -1692,7 +1749,7 @@ pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f6
     if p0.abs() > pmax {
         bail!("--p0={} starts outside |p| <= --pmax={}", dix::num(p0), dix::num(pmax));
     }
-    Ok(Box::new(DipSpec { rect1: rect1.get(), rect2: rect2.get(), niter: niter.get(), p0, pmax }))
+    Ok(Box::new(DipSpec { rect1: rect1.get(), rect2: rect2.get(), niter: niter.get(), p0, pmax, notes }))
 }
 
 impl StepSpec for DipSpec {
@@ -1728,20 +1785,41 @@ impl StepSpec for DipSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = Dip::new(n1, n2, self.rect1, self.rect2, self.niter, self.p0, self.pmax);
-        Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(DipRun(run))) })
+        let dip = Dip::new(n1, n2, self.rect1, self.rect2, self.niter, self.p0, self.pmax);
+        let run = DipRun { dip, n1, np: n1 * n2, bad: NonFinite::default(), notes: self.notes.clone() };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Slab(2, Box::new(run)) })
     }
 }
 
-struct DipRun(Dip);
+struct DipRun {
+    dip: Dip,
+    n1: usize,
+    np: usize,
+    bad: NonFinite,
+    notes: Notes,
+}
 
-impl WholeRun for DipRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl SlabRun for DipRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        let at = first * self.np;
         Ok(match b {
-            Block::F32(v) => Block::F32(self.0.field(&v)),
-            Block::F64(v) => Block::F64(self.0.field(&v)),
+            Block::F32(v) => {
+                self.bad.count(&v, at);
+                Block::F32(self.dip.field(&v))
+            }
+            Block::F64(v) => {
+                self.bad.count(&v, at);
+                Block::F64(self.dip.field(&v))
+            }
             _ => bail!("dip was handed samples of the wrong type"),
         })
+    }
+
+    fn finish(&self) -> Result<()> {
+        if let Some((n, first)) = self.bad.take() {
+            self.notes.say(crate::kernels::dip::nonfinite_line(n, first, self.n1));
+        }
+        Ok(())
     }
 }
 
@@ -2115,7 +2193,7 @@ impl StepSpec for SlantSpec {
             }
             return Ok(nothing(meta, dtype));
         }
-        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+        Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(run)) })
     }
 }
 
@@ -2147,8 +2225,8 @@ impl SlantRun {
     }
 }
 
-impl WholeRun for SlantRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl SlabRun for SlantRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
         Ok(match b {
             Block::F32(v) => Block::F32(self.gathers(&v)),
             Block::F64(v) => Block::F64(self.gathers(&v)),
@@ -2299,12 +2377,13 @@ impl StepSpec for MoveoutSpec {
         }
         let trace = if self.args.x.is_none() { trace_axis_note(m) } else { None };
         let notes = self.notes.clone();
-        let run: Box<dyn WholeRun> = if self.inverse {
-            Box::new(MoveoutRun { kern: Inmo { mo }, tool, notes, trace, out })
+        let gathers = m.counts().iter().skip(2).product();
+        let run: Box<dyn SlabRun> = if self.inverse {
+            Box::new(MoveoutRun { kern: Inmo { mo }, tool, notes, trace, out, gathers })
         } else {
-            Box::new(MoveoutRun { kern: Nmo { mo, stretch: self.args.stretch }, tool, notes, trace, out })
+            Box::new(MoveoutRun { kern: Nmo { mo, stretch: self.args.stretch }, tool, notes, trace, out, gathers })
         };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(run) })
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Slab(2, run) })
     }
 }
 
@@ -2314,17 +2393,21 @@ struct MoveoutRun<K> {
     notes: Notes,
     trace: Option<String>,
     out: Dtype,
+    gathers: usize,
 }
 
-impl<K: Correction> WholeRun for MoveoutRun<K> {
-    fn run(&self, b: Block) -> Result<Block> {
+/// A few gathers at a time; what the moveout makes of the geometry (the
+/// same for every gather) is said with the first, for all of them.
+impl<K: Correction> SlabRun for MoveoutRun<K> {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
         let n = b.len();
-        let mo = self.kern.moveout();
-        if let Some(line) = &self.trace {
-            self.notes.say(line.clone());
-        }
-        for line in self.kern.notes(n / (mo.n1 * mo.n2)) {
-            self.notes.say(line);
+        if first == 0 {
+            if let Some(line) = &self.trace {
+                self.notes.say(line.clone());
+            }
+            for line in self.kern.notes(self.gathers) {
+                self.notes.say(line);
+            }
         }
         Ok(match (b, self.out) {
             (Block::F32(v), Dtype::F32) => {
@@ -2417,7 +2500,7 @@ impl StepSpec for VelanSpec {
         }
         let scan = Scan { n1: a1.n, o1: a1.o, d1: a1.d, offsets, v: self.v };
         let run = VelanRun { scan, note, notes: self.notes.clone() };
-        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+        Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(run)) })
     }
 }
 
@@ -2427,9 +2510,11 @@ struct VelanRun {
     notes: Notes,
 }
 
-impl WholeRun for VelanRun {
-    fn run(&self, b: Block) -> Result<Block> {
-        if let Some(note) = &self.note {
+impl SlabRun for VelanRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        if first == 0
+            && let Some(note) = &self.note
+        {
             self.notes.say(note.clone());
         }
         Ok(match b {
@@ -2469,7 +2554,7 @@ impl SlopeBy {
     /// no panels takes a --dip of none). `words` end the refusals: what
     /// the tool does along axis 2 and between two traces. The flag is
     /// whether --dip was double, which makes the output double.
-    fn slope(&self, m: &Meta, words: [&str; 2]) -> Result<(usize, usize, Slope, bool)> {
+    fn slope(&self, m: &Meta, words: [&str; 2]) -> Result<(usize, usize, SlopeSrc, bool)> {
         let [along, between] = words;
         if m.axes.len() < 2 {
             bail!("the input has no axis 2 to {along}");
@@ -2493,17 +2578,49 @@ impl SlopeBy {
                 n1 - 1
             );
         }
-        let total: usize = m.counts().iter().product();
         let path = match self {
-            SlopeBy::P(p) => return Ok((n1, n2, Slope::Const(*p), false)),
+            SlopeBy::P(p) => return Ok((n1, n2, SlopeSrc::Const(*p), false)),
             SlopeBy::Dip(path) => path,
         };
-        let s = side::read_real("dip", path)?;
-        if s.values.len() != total || !same_axes(m, &s.meta) {
+        let file = crate::io::Reader::open(Some(path))?;
+        let dtype = file.dtype();
+        if Precision::of(dtype).is_none() {
+            bail!("--dip must be float or double, and {} is {}", path.display(), dtype.name());
+        }
+        if !same_axes(m, &file.meta()) {
             bail!("--dip must have the input's exact shape and axes");
         }
-        if let Some(k) = s.values.iter().position(|v| v.is_nan() || v.abs() > lim) {
-            let (v, i, j) = (s.values[k], k % n1, k / n1);
+        let dbl = dtype == Dtype::F64;
+        Ok((n1, n2, SlopeSrc::Dip { file: Box::new(Mutex::new(file)), dtype, n1, lim }, dbl))
+    }
+}
+
+/// Where a plane-wave tool's slopes come from as its panels run: one --p,
+/// or --dip read in step with the input, a block at a time, so the field
+/// is never held whole.
+enum SlopeSrc {
+    Const(f64),
+    Dip { file: Box<Mutex<crate::io::Reader>>, dtype: Dtype, n1: usize, lim: f64 },
+}
+
+impl SlopeSrc {
+    /// The slopes of `n` samples from sample `at` of the input, each held
+    /// to the trace: a slope past n1-1 samples per trace, or nan, is
+    /// refused, naming where it is.
+    fn take(&self, at: usize, n: usize) -> Result<Slope> {
+        let SlopeSrc::Dip { file, dtype, n1, lim } = self else {
+            let SlopeSrc::Const(p) = self else { unreachable!() };
+            return Ok(Slope::Const(*p));
+        };
+        let mut bytes = vec![0u8; n * dtype.size()];
+        file.lock().map_err(|_| Error::new("--dip was left unreadable"))?.read(&mut bytes)?;
+        let values: Vec<f64> = match Block::decode(*dtype, &bytes) {
+            Block::F32(v) => v.into_iter().map(f64::from).collect(),
+            Block::F64(v) => v,
+            _ => bail!("--dip was read as samples of the wrong type"),
+        };
+        if let Some(k) = values.iter().position(|v| v.is_nan() || v.abs() > *lim) {
+            let (v, i, j) = (values[k], (at + k) % n1, (at + k) / n1);
             if v.is_finite() {
                 bail!(
                     "--dip holds {} at sample {i} of trace {j}, past the whole trace; |p| must be at most n1-1 = \
@@ -2514,8 +2631,15 @@ impl SlopeBy {
             }
             bail!("--dip holds {} at sample {i} of trace {j}; a slope must be finite", dix::num(v));
         }
-        let dbl = s.is_double();
-        Ok((n1, n2, Slope::Field(s.values), dbl))
+        Ok(Slope::Field(values))
+    }
+
+    /// Every slope has been taken: --dip must end there.
+    fn end(&self) -> Result<()> {
+        match self {
+            SlopeSrc::Dip { file, .. } => file.lock().map_err(|_| Error::new("--dip was left unreadable"))?.end(),
+            SlopeSrc::Const(_) => Ok(()),
+        }
     }
 }
 
@@ -2556,33 +2680,41 @@ impl StepSpec for PwdSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
         }
-        let run = PwdRun { kern: Pwd { n1, n2, slope }, out };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
+        let run = PwdRun { n1, n2, slope, out };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Slab(2, Box::new(run)) })
     }
 }
 
 struct PwdRun {
-    kern: Pwd,
+    n1: usize,
+    n2: usize,
+    slope: SlopeSrc,
     out: Dtype,
 }
 
-impl WholeRun for PwdRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl SlabRun for PwdRun {
+    fn finish(&self) -> Result<()> {
+        self.slope.end()
+    }
+
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
         let n = b.len();
+        let (n1, n2) = (self.n1, self.n2);
+        let kern = Pwd { n1, n2, slope: self.slope.take(first * n1 * n2, n)? };
         Ok(match (b, self.out) {
             (Block::F32(v), Dtype::F32) => {
                 let mut o = vec![0.0f32; n];
-                self.kern.apply(&v, &mut o);
+                kern.apply(&v, &mut o);
                 Block::F32(o)
             }
             (Block::F32(v), _) => {
                 let mut o = vec![0.0f64; n];
-                self.kern.apply(&v, &mut o);
+                kern.apply(&v, &mut o);
                 Block::F64(o)
             }
             (Block::F64(v), _) => {
                 let mut o = vec![0.0f64; n];
-                self.kern.apply(&v, &mut o);
+                kern.apply(&v, &mut o);
                 Block::F64(o)
             }
             _ => bail!("pwd was handed samples of the wrong type"),
@@ -2620,40 +2752,52 @@ impl StepSpec for PwsmoothSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
         }
-        let run = PwsmoothRun { kern: Pwsmooth { n1, n2, rect: self.rect, slope }, out, notes: self.notes.clone() };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Whole(Box::new(run)) })
+        let run = PwsmoothRun { n1, n2, rect: self.rect, slope, out, notes: self.notes.clone(), bad: NonFinite::default() };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Slab(2, Box::new(run)) })
     }
 }
 
 struct PwsmoothRun {
-    kern: Pwsmooth,
+    n1: usize,
+    n2: usize,
+    rect: usize,
+    slope: SlopeSrc,
     out: Dtype,
     notes: Notes,
+    bad: NonFinite,
 }
 
 impl PwsmoothRun {
-    /// `x` smoothed into a new block of type `U`, its samples that are not
-    /// finite said first.
-    fn smooth<T: Real, U: Real>(&self, x: &[T]) -> Vec<U> {
-        let note = pwsmooth::nonfinite_note(x, self.kern.n1);
-        let bad = note.is_some();
-        if let Some(line) = note {
-            self.notes.say(line);
-        }
+    /// `x`, whole panels from sample `at` of the input, smoothed along
+    /// `slope` into a new block of type `U`, its samples that are not
+    /// finite counted for the note.
+    fn smooth<T: Real, U: Real>(&self, x: &[T], at: usize, slope: Slope) -> Vec<U> {
+        let bad = self.bad.count(x, at);
+        let kern = Pwsmooth { n1: self.n1, n2: self.n2, rect: self.rect, slope };
         let mut o = vec![U::zero(); x.len()];
-        self.kern.apply(x, &mut o, bad);
+        kern.apply(x, &mut o, bad);
         o
     }
 }
 
-impl WholeRun for PwsmoothRun {
-    fn run(&self, b: Block) -> Result<Block> {
+impl SlabRun for PwsmoothRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        let at = first * self.n1 * self.n2;
+        let slope = self.slope.take(at, b.len())?;
         Ok(match (b, self.out) {
-            (Block::F32(v), Dtype::F32) => Block::F32(self.smooth(&v)),
-            (Block::F32(v), _) => Block::F64(self.smooth(&v)),
-            (Block::F64(v), _) => Block::F64(self.smooth(&v)),
+            (Block::F32(v), Dtype::F32) => Block::F32(self.smooth(&v, at, slope)),
+            (Block::F32(v), _) => Block::F64(self.smooth(&v, at, slope)),
+            (Block::F64(v), _) => Block::F64(self.smooth(&v, at, slope)),
             _ => bail!("pwsmooth was handed samples of the wrong type"),
         })
+    }
+
+    /// The input's samples that are not finite, said once for them all.
+    fn finish(&self) -> Result<()> {
+        if let Some((n, first)) = self.bad.take() {
+            self.notes.say(pwsmooth::nonfinite_line(n, first, self.n1));
+        }
+        self.slope.end()
     }
 }
 

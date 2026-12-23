@@ -29,7 +29,7 @@ use crate::tools::ToolArgs;
                   elsewhere; a window with no energy scores zero, not nan. --v0, --dv and --nv lay out the \
                   velocity axis and must all be given, positive; --rect is 5 unless said. The gather's grammar \
                   is nmo's: time on axis 1 starting at or after zero, offset on axis 2; a third axis means one \
-                  panel per gather. The whole gather is held in memory, and the panel beside it. Float or \
+                  panel per gather. One gather is held in memory at a time, and its panel beside it. Float or \
                   double data; run dd first for anything else. The stack, the energy and their sums are double \
                   either way, and the panel keeps the gather's type: double in, double out. Each window is summed \
                   from its own samples alone, so a quiet window late in a decaying trace keeps double accuracy, \
@@ -77,8 +77,8 @@ impl Args {
     }
 }
 
-/// The whole input at once, as the C tool holds it; a trace-number axis 2
-/// taken for offsets is said once the input is read. An output that is
+/// A gather at a time; a trace-number axis 2 taken for offsets is said
+/// once the output is written. An output that is
 /// the --x file is refused as C refuses it: before anything else when
 /// --out or -o names it, and once the input's checks are made when it is
 /// named by position.
