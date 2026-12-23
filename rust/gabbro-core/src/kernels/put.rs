@@ -6,16 +6,9 @@
 // bind() in src/cli/gbcli.c and gb_hdr_key_ok in src/libgb/hdr.c.
 
 use crate::axis::Axis;
-use crate::meta::{parse_double, parse_int, parse_int64, Meta, Value};
+use crate::meta::{numbered, parse_double, parse_int64, Meta, Value, MAX_AXES};
 use crate::token;
 use crate::{bail, Result};
-
-/// The longest header key, less one: a key this long or longer is
-/// refused, as the C header writer refuses it.
-const KEY_MAX: usize = 255;
-
-/// The axes an axis key can name: it names its axis with one digit.
-const AXES: usize = 9;
 
 /// The header keys `gb put` binds, in the order given, each with its
 /// value as typed. A value of None is a key given with no value.
@@ -28,20 +21,13 @@ pub struct Put {
 /// underscores, not starting with a digit.
 pub fn key_ok(k: &str) -> bool {
     !k.is_empty()
-        && k.len() < KEY_MAX
         && k.bytes().enumerate().all(|(i, c)| c == b'_' || c.is_ascii_alphabetic() || (i > 0 && c.is_ascii_digit()))
-}
-
-/// The keys that say where the binary is and how it is laid out.
-fn describes_binary(k: &str) -> bool {
-    matches!(k, "in" | "esize" | "data_format")
 }
 
 /// The axis an axis key names (`n3`, `label1`), and its stem.
 fn axis_key(k: &str) -> Option<(&str, usize)> {
     ["n", "d", "o", "label", "unit"].into_iter().find_map(|stem| {
-        let r = k.strip_prefix(stem)?;
-        (r.len() == 1 && (b'1'..=b'9').contains(&r.as_bytes()[0])).then(|| (stem, usize::from(r.as_bytes()[0] - b'0')))
+        numbered(k, stem).filter(|&ax| ax <= MAX_AXES).map(|ax| (stem, ax))
     })
 }
 
@@ -84,10 +70,11 @@ pub fn stamp_value(v: &str) -> String {
 
 impl Put {
     /// Refuse what no input could take: a name that is not a key, a key
-    /// given twice or with no value, a key that describes the binary, a
-    /// d or o that is not a number, and an n that is not a positive
-    /// count. (That each value is one plain header line is the header
-    /// format's to check: steps::put_check.)
+    /// given twice or with no value, a d or o that is not a number, and
+    /// an n that is not a positive count. What a format can't hold (a
+    /// key RSF keeps for the binary, a key it would read as prose) is
+    /// its writer's to refuse, and what the reference RSF reader would
+    /// read wrong in a value is steps::put_check's.
     pub fn validate(&self) -> Result<()> {
         for (i, (key, val)) in self.keys.iter().enumerate() {
             if !key_ok(key) {
@@ -103,16 +90,13 @@ impl Put {
         }
         for (key, val) in &self.keys {
             let val = val.as_deref().unwrap_or_default();
-            if describes_binary(key) {
-                bail!("--{key} describes the binary; dd changes that");
-            }
             if matches!(axis_key(key), Some(("d" | "o", _))) && parse_double(val).is_none() {
                 bail!("--{key}={val} is not a number");
             }
         }
-        for ax in 1..=AXES {
+        for ax in 1..=MAX_AXES {
             if let Some(v) = self.value(&format!("n{ax}"))
-                && parse_int(v).is_none_or(|n| n < 1)
+                && parse_int64(v).is_none_or(|n| n < 1)
             {
                 bail!("--n{ax} must be a positive count");
             }
@@ -131,8 +115,8 @@ impl Put {
     pub fn apply(&self, m: &Meta) -> Result<Meta> {
         let mut out = m.clone();
         let mut total: u128 = 1;
-        for ax in 1..=AXES {
-            let n = match self.value(&format!("n{ax}")).and_then(parse_int) {
+        for ax in 1..=MAX_AXES {
+            let n = match self.value(&format!("n{ax}")).and_then(parse_int64) {
                 Some(n) => n as u128,
                 None => m.axes.get(ax - 1).map_or(1, |a| a.n as u128),
             };
@@ -142,7 +126,7 @@ impl Put {
         if total != size {
             bail!("the axes multiply to {total} elements but the binary holds {size}; put never resizes");
         }
-        let ndim = (1..=AXES).rev().find(|ax| self.value(&format!("n{ax}")).is_some()).unwrap_or(0);
+        let ndim = (1..=MAX_AXES).rev().find(|ax| self.value(&format!("n{ax}")).is_some()).unwrap_or(0);
         if ndim > out.axes.len() {
             out.axes.resize(ndim, Axis::default());
         }
@@ -158,22 +142,14 @@ impl Put {
                         "n" => a.n = v.as_int().and_then(|n| usize::try_from(n).ok()).unwrap_or(a.n),
                         "d" => a.d = v.as_f64().unwrap_or(a.d),
                         "o" => a.o = v.as_f64().unwrap_or(a.o),
-                        "label" => a.label = Some(text(&v)),
-                        _ => a.unit = Some(text(&v)),
+                        "label" => a.label = Some(v.to_string()),
+                        _ => a.unit = Some(v.to_string()),
                     }
                 }
                 None => out.set(key, v)?,
             }
         }
         Ok(out)
-    }
-}
-
-/// A value as the text a header line holds for it.
-fn text(v: &Value) -> String {
-    match v {
-        Value::Float(x) => token::double(*x),
-        v => v.to_string(),
     }
 }
 
@@ -218,7 +194,6 @@ mod tests {
     fn what_no_input_could_take_is_refused() {
         for (kv, why) in [
             (("foo n2", "3"), "a parameter name"),
-            (("in", "x"), "describes the binary"),
             (("d1", "abc"), "is not a number"),
             (("n2", "0"), "must be a positive count"),
         ] {
@@ -228,5 +203,22 @@ mod tests {
         assert!(put(&[("shot", "7"), ("shot", "8")]).validate().unwrap_err().message().contains("given twice"));
         assert!(Put { keys: vec![("shot".into(), None)] }.validate().is_err());
         assert!(put(&[("d1", "0.002"), ("label2", "Offset")]).validate().is_ok());
+        // a key RSF keeps for the binary is its writer's to refuse
+        assert!(put(&[("in", "x")]).validate().is_ok());
+    }
+
+    #[test]
+    fn an_axis_key_names_any_axis_a_cube_may_have() {
+        assert_eq!(axis_key("n12"), Some(("n", 12)));
+        assert_eq!(axis_key("label64"), Some(("label", 64)));
+        for k in ["n0", "n012", "n65", "n", "nx", "dd1"] {
+            assert_eq!(axis_key(k), None, "{k}");
+        }
+        let m = Meta::of_shape(&[6]);
+        let out = put(&[("n12", "1"), ("d12", "2")]).apply(&m).unwrap();
+        assert_eq!((out.axes.len(), out.axes[11].d), (12, 2.0));
+        // a count is any int64, not only what an RSF header holds
+        let m = Meta::of_shape(&[3_000_000_000]);
+        assert_eq!(put(&[("n1", "1"), ("n2", "3000000000")]).apply(&m).unwrap().counts(), [1, 3_000_000_000]);
     }
 }

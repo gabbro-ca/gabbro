@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/in/main.c.
 
+use crate::io::rsf::quote;
 use crate::meta::parse_double;
 use crate::token;
 
@@ -31,8 +32,9 @@ pub struct Report {
     pub name: String,
     /// The `in=` of the header, if any.
     pub in_val: Option<String>,
-    /// The data_format, and the type and form it names.
-    pub data_format: String,
+    /// The RSF data_format (None for a store or a stream, which have
+    /// none), and the type and form.
+    pub data_format: Option<String>,
     pub kind: String,
     pub form: String,
     /// Bytes an element takes; 0 for a text binary, which has no width.
@@ -140,7 +142,7 @@ impl Report {
     pub fn text(&self) -> String {
         let mut s = format!("{}:\n", self.name);
         if let Some(v) = &self.in_val {
-            s.push_str(&format!("    in=\"{v}\"\n"));
+            s.push_str(&format!("    in={}\n", quote(v)));
         }
         s.push_str(&format!("    esize={} type={} form={} \n", self.esize, self.kind, self.form));
         for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
@@ -151,10 +153,10 @@ impl Report {
             line.push_str(&format!("o{i}={}", axis_num(ax.o.as_deref())));
             pad_to(&mut line, COL_LABEL);
             if let Some(l) = &ax.label {
-                line.push_str(&format!("label{i}=\"{l}\" "));
+                line.push_str(&format!("label{i}={} ", quote(l)));
             }
             if let Some(u) = &ax.unit {
-                line.push_str(&format!("unit{i}=\"{u}\" "));
+                line.push_str(&format!("unit{i}={} ", quote(u)));
             }
             s.push_str(&line);
             s.push('\n');
@@ -163,7 +165,7 @@ impl Report {
             if parse_double(v).is_some() {
                 s.push_str(&format!("    {k}={v}\n"));
             } else {
-                s.push_str(&format!("    {k}=\"{v}\"\n"));
+                s.push_str(&format!("    {k}={}\n", quote(v)));
             }
         }
         match self.bytes {
@@ -180,8 +182,8 @@ impl Report {
         let mut s = format!("{{\"schema\":\"{schema}\",\"file\":{}", json_str(&self.name));
         s.push_str(&format!(",\"in\":{}", self.in_val.as_deref().map_or("null".into(), json_str)));
         s.push_str(&format!(
-            ",\"data_format\":\"{}\",\"type\":\"{}\",\"form\":\"{}\",\"esize\":{},\"ndim\":{},\"elements\":{}",
-            self.data_format,
+            ",\"data_format\":{},\"type\":\"{}\",\"form\":\"{}\",\"esize\":{},\"ndim\":{},\"elements\":{}",
+            self.data_format.as_deref().map_or("null".into(), json_str),
             self.kind,
             self.form,
             self.esize,
@@ -227,7 +229,7 @@ mod tests {
         Report {
             name: "a.rsf".into(),
             in_val: Some("stdin".into()),
-            data_format: "native_float".into(),
+            data_format: Some("native_float".into()),
             kind: "float".into(),
             form: "native".into(),
             esize: 4,

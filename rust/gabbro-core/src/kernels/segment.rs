@@ -8,7 +8,7 @@
 use std::num::NonZeroUsize;
 
 use crate::axis::snap;
-use crate::meta::parse_int;
+use crate::meta::numbered;
 use crate::{bail, Axis, Meta, Result};
 
 /// A cut of axis 1: `len` samples a segment, one starting every `hop`.
@@ -49,10 +49,9 @@ impl Segment {
         out.axes = [own, win].into_iter().chain(m.axes.iter().skip(1).cloned()).collect();
         let (epochs, mut keys): (Vec<_>, Vec<_>) = out.keys.drain(..).partition(|kv| kv.key.starts_with("epoch"));
         for mut kv in epochs {
-            let digits = &kv.key[5..];
-            if digits.starts_with(|c: char| ('1'..='9').contains(&c))
-                && let Some(i) = parse_int(digits)
-            {
+            // an epoch of an axis of the input moves up one, as its axis
+            // does; one that names no axis stays as it is
+            if let Some(i) = numbered(&kv.key, "epoch").filter(|&i| i <= m.axes.len()) {
                 kv.key = format!("epoch{}", i + 1);
             }
             keys.push(kv);

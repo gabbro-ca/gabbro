@@ -19,7 +19,7 @@ use memmap2::Mmap;
 use same_file::Handle;
 
 use crate::axis::Axis;
-use crate::meta::{parse_double, parse_int};
+use crate::meta::{parse_double, parse_int64};
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
 use crate::meta::{Kv, Meta, Value};
@@ -42,6 +42,11 @@ pub fn is_reserved(k: &str) -> bool {
             .map(|r| r.len() == 1 && (b'1'..=b'9').contains(&r.as_bytes()[0]))
             .unwrap_or(false)
     })
+}
+
+/// An integer as an RSF header counts one: within a C int.
+fn parse_int(s: &str) -> Option<i32> {
+    parse_int64(s).and_then(|v| i32::try_from(v).ok())
 }
 
 /// The most axes a header holds: a key names its axis with one digit
@@ -91,14 +96,36 @@ pub fn check_writable(m: &Meta, dtype: Dtype) -> Result<()> {
     if native_name(dtype).is_none() {
         bail!("RSF has no data_format for {dtype} samples; write a zarr store instead");
     }
+    check_meta(m)
+}
+
+/// Refuse a header RSF can't write: past MAX_DIM axes, a count past a C
+/// int, a free key named like one RSF uses for the shape or one its
+/// reader takes as prose, and a value, label, unit or history line that
+/// is not one line without the binary separator.
+fn check_meta(m: &Meta) -> Result<()> {
     if m.axes.len() > MAX_DIM {
         bail!("RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead", m.axes.len());
     }
     if let Some(kv) = m.keys.iter().find(|kv| is_reserved(&kv.key)) {
         bail!("RSF uses the key '{}' for the shape or the binary, so it can't be a free key; rename it, or write a zarr store", kv.key);
     }
-    if let Some((i, a)) = m.axes.iter().enumerate().find(|(_, a)| a.n > i32::MAX as usize) {
-        bail!("axis {} has {} samples, past the {} an RSF header holds; write a zarr store instead", i + 1, a.n, i32::MAX);
+    if let Some(kv) = m.keys.iter().find(|kv| kv.key.len() >= KEY_MAX) {
+        bail!("RSF reads a key of {KEY_MAX} bytes or more as prose, so '{}...' can't be written; shorten it, or write a zarr store", &kv.key[..kv.key.floor_char_boundary(32)]);
+    }
+    for (i, ax) in m.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
+        if ax.n > i32::MAX as usize {
+            bail!("axis {i} has {} samples, past the {} an RSF header holds; write a zarr store instead", ax.n, i32::MAX);
+        }
+        if [&ax.label, &ax.unit].into_iter().flatten().any(|s| !value_ok(s)) {
+            bail!("the label or unit of axis {i} holds a newline or the binary separator, which an RSF header can't carry");
+        }
+    }
+    if let Some(kv) = m.keys.iter().find(|kv| matches!(&kv.val, Value::Str(s) if !value_ok(s))) {
+        bail!("the value of '{}' holds a newline or the binary separator, which an RSF header can't carry; write a zarr store", kv.key);
+    }
+    if m.history.iter().any(|line| !value_ok(line)) {
+        bail!("a history line holds a newline or the binary separator, which an RSF header can't carry");
     }
     Ok(())
 }
@@ -626,31 +653,7 @@ impl Header {
     /// integer as its digits and a float as the shortest positional token
     /// that reads back.
     pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
-        if m.axes.len() > MAX_DIM {
-            bail!("axis {} outside 1..{MAX_DIM}", m.axes.len());
-        }
-        if let Some(kv) = m.keys.iter().find(|kv| is_reserved(&kv.key)) {
-            bail!("RSF uses the key '{}' for the shape or the binary, so it can't be a free key", kv.key);
-        }
-        for (i, ax) in m.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
-            if ax.n > i32::MAX as usize {
-                bail!("axis {i} has {} samples, past the {} a header holds", ax.n, i32::MAX);
-            }
-            if [&ax.label, &ax.unit].into_iter().flatten().any(|s| !value_ok(s)) {
-                bail!("the label or unit of axis {i} holds a newline or the binary separator");
-            }
-        }
-        for kv in &m.keys {
-            if let Value::Str(s) = &kv.val
-                && !value_ok(s) {
-                    bail!("the value of '{}' holds a newline or the binary separator", kv.key);
-                }
-        }
-        for line in &m.history {
-            if !value_ok(line) {
-                bail!("a history line is one line, without the binary separator");
-            }
-        }
+        check_meta(m)?;
         self.axes = m.axes.clone();
         for kv in &m.keys {
             match self.keys.iter_mut().find(|k| k.key == kv.key) {
@@ -1580,6 +1583,15 @@ mod tests {
         let mut keyed = Meta::of_shape(&[4]);
         keyed.set("d1", 0.5).unwrap();
         assert!(check_writable(&keyed, f).is_err_and(|e| e.to_string().contains("can't be a free key")));
+        let mut long = Meta::of_shape(&[4]);
+        long.set(&"k".repeat(KEY_MAX), 1).unwrap();
+        assert!(check_writable(&long, f).is_err_and(|e| e.to_string().contains("as prose")));
+        let mut sep = Meta::of_shape(&[4]);
+        sep.set("note", "a\x0c\x0c\x04b").unwrap();
+        assert!(check_writable(&sep, f).is_err_and(|e| e.to_string().contains("binary separator")));
+        let mut label = Meta::of_shape(&[4]);
+        label.axes[0].label = Some("a\x0c\x0c\x04b".into());
+        assert!(check_writable(&label, f).is_err_and(|e| e.to_string().contains("label or unit of axis 1")));
         let dir = std::env::temp_dir().join(format!("gb-rsf-ten-{}", std::process::id()));
         let path = dir.join("ten.rsf");
         let ten = Meta::of_shape(&[2; 10]);

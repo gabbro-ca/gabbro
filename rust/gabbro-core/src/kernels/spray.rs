@@ -6,10 +6,7 @@
 
 use crate::axis::Axis;
 use crate::kernels::pad::move_rows;
-use crate::{bail, Meta, Result};
-
-/// The most axes a header holds, as the C tools count them.
-pub const MAX_DIM: usize = 9;
+use crate::{bail, Meta, Result, MAX_AXES};
 
 /// The new axis and where it goes (1-based): the axes from `axis` up
 /// move up by one.
@@ -20,10 +17,13 @@ pub struct Spray {
 }
 
 impl Spray {
-    /// Refuses a place outside 1 to one past the input's last axis (and
-    /// never past the ninth).
+    /// Refuses a place outside 1 to one past the input's last axis, and
+    /// an input that already has the most axes a cube may have.
     pub fn check(&self, m: &Meta) -> Result<()> {
-        let top = (m.axes.len() + 1).min(MAX_DIM);
+        if m.axes.len() >= MAX_AXES {
+            bail!("the input has {} axes, the most a cube may have, so there is no room for another", m.axes.len());
+        }
+        let top = m.axes.len() + 1;
         if self.axis < 1 || self.axis > top {
             bail!("--axis={} outside 1..{top}", self.axis);
         }
@@ -78,6 +78,15 @@ mod tests {
 
     fn spray(axis: usize, n: usize) -> Spray {
         Spray { axis, new: Axis::new(n, 1.0, 0.0) }
+    }
+
+    #[test]
+    fn any_axis_a_cube_may_have_is_a_place() {
+        assert!(spray(10, 2).check(&Meta::of_shape(&[2; 9])).is_ok());
+        let full = Meta::of_shape(&[1; MAX_AXES]);
+        for axis in [1, MAX_AXES, MAX_AXES + 1] {
+            assert!(spray(axis, 2).check(&full).is_err_and(|e| e.to_string().contains("no room")));
+        }
     }
 
     #[test]
