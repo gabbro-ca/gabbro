@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `508258bc` (2026-12-23) rust: zarr and arrow outputs leave groups and pipes alone, and zarr buffers stay bounded
 - `a4859ed9` (2026-12-22) rust: the pipe tests' two helpers are unix-only, as the tests are
 - `635600fc` (2026-12-22) Merge rust-empty-input: rust: an input of no samples gives an output of none (#632)
 - `8ae58c86` (2026-12-22) Merge rust-psd: rust: port psd (#613)
