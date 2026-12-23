@@ -211,6 +211,10 @@ pub fn scale(norm: Norm, inverse: bool, nfft: usize) -> f64 {
 
 /// The length `--opt` pads `n` to: [`good_size`].
 pub fn opt_len(n: usize) -> Result<usize> {
+    // a power of two lies below 2n, so a length past half of usize has none
+    if n > usize::MAX / 2 {
+        bail!("--opt finds no length at or past {n} to pad to");
+    }
     Ok(good_size(n))
 }
 

@@ -22,6 +22,7 @@ use crate::kernels::cut::Cut;
 use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::filter::{FilterPlan, Response};
 use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
+use crate::kernels::fft::{real_transform_bytes, within};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
@@ -274,6 +275,12 @@ pub fn fft1(dir: Fft1, norm: Norm) -> Step {
 
 impl StepSpec for Fft1Spec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The transform's buffers, every thread's, are held to the
+    /// pipeline's budget (--mem) before the transform is planned.
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         let inverse = matches!(self.dir, Fft1::Inverse { .. });
         if inverse {
             if !matches!(dtype, Dtype::C32 | Dtype::C64) {
@@ -316,6 +323,18 @@ impl StepSpec for Fft1Spec {
         };
         if holds_nothing(m) {
             return Ok(nothing(meta, dtype));
+        }
+        let workers = rayon::current_num_threads();
+        if let Err(over) = within(real_transform_bytes(nfft, workers), workers, budget) {
+            // what makes the transform shorter, among the options given
+            let shorter = match self.dir {
+                Fft1::Forward { n1: Some(_), opt: true } => "a shorter --n1, leave out --opt, or ",
+                Fft1::Forward { n1: Some(_), opt: false } => "a shorter --n1 or ",
+                Fft1::Forward { n1: None, opt: true } => "leave out --opt, or ",
+                Fft1::Inverse { n1: Some(_) } => "a shorter --n1 or ",
+                _ => "",
+            };
+            bail!("a transform of {nfft} samples needs {over}; give {shorter}a larger --mem (gigabytes)");
         }
         let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::new(nfft) };
         Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
@@ -3058,6 +3077,24 @@ mod tests {
         let e = plan(1 << 10).unwrap_or_default();
         assert!(e.starts_with("--pad needs a transform of ") && e.contains("--mem"), "{e}");
         assert_eq!(plan(1 << 20), None);
+    }
+
+    #[test]
+    fn an_fft1_length_is_held_to_the_pipelines_budget_before_it_is_planned() {
+        let meta = Meta { axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)], ..Meta::default() };
+        let plan = |n1: usize, budget: u64| {
+            let mut p = crate::pipeline::Pipeline::new();
+            p.push("fft1", fft1(Fft1::Forward { n1: NonZeroUsize::new(n1), opt: false }, Norm::Backward), "# fft1");
+            p.budget(budget);
+            p.plan(&meta, Dtype::F32).err().map(|e| e.to_string())
+        };
+        // a length that could not be addressed, let alone planned
+        let e = plan(1 << 60, u64::MAX).unwrap_or_default();
+        assert!(e.contains("a transform of 1152921504606846976 samples") && e.contains("a shorter --n1 or a larger --mem"), "{e}");
+        // and one that could, past the budget but within a larger one
+        assert!(plan(1 << 24, 64 << 20).is_some_and(|e| e.contains("more than the 0.0625 GB budget")));
+        assert_eq!(plan(1 << 24, 1 << 34), None);
+        assert_eq!(plan(4099, 1 << 30), None);
     }
 
     #[test]

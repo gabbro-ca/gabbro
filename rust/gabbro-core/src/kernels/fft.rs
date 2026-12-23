@@ -51,28 +51,89 @@ pub fn padded_len(asked: f64, per_worker: usize, budget: u64, shorter: &str) -> 
 /// [`padded_len`] for `workers` threads.
 fn padded_len_on(asked: f64, per_worker: usize, workers: usize, budget: u64, shorter: &str) -> Result<usize> {
     let rows = (per_worker * workers) as f64 + SHARED_ROWS;
-    // no allocation may pass what memory can address, whatever --mem says
-    let room = budget.min(isize::MAX as u64) as f64;
     let bytes = |n: f64| rows * n * size_of::<f64>() as f64;
-    let refuse = |n: f64| {
+    let refuse = |n: f64, over: String| {
         Error::new(format!(
-            "--pad needs a transform of {n} samples (the trace and the filter's effective length), about {} GB of \
-             buffers on {workers} thread{}, more than the {} GB budget; {shorter}, give a larger --mem (gigabytes), \
-             or leave out --pad",
-            mem::gigabytes(bytes(n), true),
-            if workers == 1 { "" } else { "s" },
-            mem::gigabytes(room, false)
+            "--pad needs a transform of {n} samples (the trace and the filter's effective length), {over}; \
+             {shorter}, give a larger --mem (gigabytes), or leave out --pad"
         ))
     };
-    // a length that is not a number never fits
-    if asked.is_nan() || bytes(asked) > room {
-        return Err(refuse(asked));
+    if let Err(over) = within(bytes(asked), workers, budget) {
+        return Err(refuse(asked, over));
     }
     let n = good_size(asked.max(1.0) as usize);
-    if bytes(n as f64) > room {
-        return Err(refuse(n as f64));
-    }
+    within(bytes(n as f64), workers, budget).map_err(|over| refuse(n as f64, over))?;
     Ok(n)
+}
+
+/// Whether a transform's buffers of `need` bytes on `workers` threads fit
+/// `budget` (and what memory can address, whatever --mem says); if not,
+/// the words for the refusal ("about 2.1 GB of buffers on 8 threads, more
+/// than the 1 GB budget"). A need that is not a number never fits.
+pub fn within(need: f64, workers: usize, budget: u64) -> std::result::Result<(), String> {
+    let room = budget.min(isize::MAX as u64) as f64;
+    if need <= room {
+        return Ok(());
+    }
+    Err(format!(
+        "about {} GB of buffers on {workers} thread{}, more than the {} GB budget",
+        mem::gigabytes(need, true),
+        if workers == 1 { "" } else { "s" },
+        mem::gigabytes(room, false)
+    ))
+}
+
+/// What realfft holds for a length, by its factors, as measured on
+/// realfft 3.5 (allocations counted while planning and after): rows of
+/// `n` complex values of a worker's working space, and rows of `n`
+/// doubles of the plans every worker shares, at their peak while they are
+/// made.
+struct Holds {
+    work: f64,
+    shared: f64,
+}
+
+impl Holds {
+    fn of(n: usize) -> Holds {
+        if !small_factors(n) {
+            // a long prime factor takes Bluestein's transform, padded past
+            // 2n to a power of two: up to 7 rows of work (at 4099) and 34
+            // shared (at primes just past a power of two)
+            Holds { work: 7.0, shared: 34.0 }
+        } else if n.is_multiple_of(2) {
+            Holds { work: 0.0, shared: SHARED_ROWS }
+        } else {
+            // an odd length is a full complex transform: 2 rows at 21 or
+            // 3125, one at a prime such as 31
+            Holds { work: 2.0, shared: 4.0 }
+        }
+    }
+}
+
+/// The doubles one worker's [`RealScratch`] holds at most for a
+/// transform of any length `n`: the samples, the half spectrum, and
+/// realfft's working space ([`Holds`]).
+pub fn real_scratch_doubles(n: usize) -> f64 {
+    let work = Holds::of(n).work;
+    let n = n as f64;
+    n + 2.0 * (n / 2.0 + 1.0) + 2.0 * work * n
+}
+
+/// The bytes a real transform of `n` holds at most on `workers` threads:
+/// each worker's [`RealScratch`], and the plans they share.
+pub fn real_transform_bytes(n: usize, workers: usize) -> f64 {
+    (workers as f64 * real_scratch_doubles(n) + Holds::of(n).shared * n as f64) * size_of::<f64>() as f64
+}
+
+/// Whether `n` has no prime factor beyond 31.
+fn small_factors(n: usize) -> bool {
+    let mut m = n;
+    for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
+        while m.is_multiple_of(p) {
+            m /= p;
+        }
+    }
+    m == 1
 }
 
 /// The next even length at or above `n` with no prime factor beyond 31 (1
@@ -84,18 +145,10 @@ pub fn good_size(n: usize) -> usize {
         return 1;
     }
     let mut n = n + n % 2;
-    loop {
-        let mut m = n;
-        for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
-            while m.is_multiple_of(p) {
-                m /= p;
-            }
-        }
-        if m == 1 {
-            return n;
-        }
+    while !small_factors(n) {
         n += 2;
     }
+    n
 }
 
 /// The bins of a half spectrum of a real length `n`.
@@ -240,6 +293,15 @@ mod tests {
         assert_eq!(good_size(1009), 1012);
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
+    }
+
+    #[test]
+    fn a_workers_scratch_is_never_more_than_counted() {
+        for n in [1, 2, 7, 21, 31, 37, 64, 101, 1009, 1013, 2018, 3125, 4099, 8198, 1517, 65537, 12288, 531_441, 1_000_003, 2_000_006] {
+            let w = RealFft::new(n).scratch();
+            let doubles = w.real.len() + 2 * (w.spec.len() + w.work.len());
+            assert!(doubles as f64 <= real_scratch_doubles(n), "{n}: {doubles}");
+        }
     }
 
     #[test]
