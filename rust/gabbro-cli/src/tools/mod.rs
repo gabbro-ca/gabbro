@@ -22,6 +22,7 @@ pub mod dip;
 pub mod disfil;
 pub mod dix;
 pub mod envelope;
+pub mod eventmask;
 pub mod fft1;
 pub mod filter;
 pub mod gain;
@@ -133,6 +134,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<disfil::Args>(),
     tool::<dix::Args>(),
     tool::<envelope::Args>(),
+    tool::<eventmask::Args>(),
     tool::<fft1::Args>(),
     tool::<filter::Args>(),
     tool::<gain::Args>(),

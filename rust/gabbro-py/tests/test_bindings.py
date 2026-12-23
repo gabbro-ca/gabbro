@@ -27,6 +27,7 @@ KERNELS = {
     "hilbert": lambda x: g.envelope(x, hilbert=True),
     "filter": lambda x: g.filter(x, d={1: 0.004}, f=[5, 10, 40, 50], a=[0, 1, 1, 0]),
     "psd": lambda x: g.psd(x, d={1: 0.004}),
+    "eventmask": lambda x: g.eventmask(x, len=10, rect=3),
 }
 
 
@@ -141,7 +142,36 @@ def test_per_axis_arguments_are_checked(call, err):
 @pytest.mark.parametrize("shape", [(0, 4), (3, 0), (0, 6, 50)])
 @pytest.mark.parametrize("name", list(KERNELS))
 def test_an_empty_array_gives_an_empty_one(name, shape):
-    if name == "window" or (name == "fft1" and shape[-1] == 0):
+    if name == "window" or (name == "fft1" and shape[-1] == 0) or (name == "eventmask" and shape[-1] < 20):
         pytest.skip("asks for samples the empty axis doesn't have")
     out = np.asarray(KERNELS[name](np.zeros(shape, dtype=np.float32)))
     assert out.size == 0
+
+
+def test_eventmask_masks_each_window_by_its_stacked_envelope():
+    a = A.astype("f8")
+    n1, ln, pct, ramp = a.shape[-1], 10, 20.0, 10.0
+    h = np.zeros(n1)
+    h[0] = 1
+    h[1 : (n1 + 1) // 2] = 2
+    if n1 % 2 == 0:
+        h[n1 // 2] = 1
+    env = np.abs(np.fft.ifft(np.fft.fft(a, axis=-1) * h, axis=-1))
+    stk = env.mean(axis=-2)
+    stk = np.maximum(stk - np.sqrt((stk**2).mean(axis=-1, keepdims=True)), 0)
+    t = np.sin(np.pi * np.arange(1, ln + 1) / (2 * (ln + 1))) ** 2
+    stk[:, :ln] *= t
+    stk[:, n1 - ln :] *= t[::-1]
+    lo = np.percentile(stk, 100 - pct - ramp, axis=-1, keepdims=True)
+    hi = np.percentile(stk, 100 - pct, axis=-1, keepdims=True)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ramped = 0.5 * (1 + np.cos(np.pi * (stk - lo) / (hi - lo)))
+    mask = np.where(stk <= lo, 1.0, np.where(stk >= hi, 0.0, ramped))
+    got = g.eventmask(a, len=ln)
+    assert got.dtype == a.dtype
+    assert np.max(np.abs(got - a * mask[:, None, :])) < 1e-12
+
+
+def test_eventmask_leaves_maskout_to_the_tool():
+    with pytest.raises(ValueError, match="--maskout is written by gb eventmask itself"):
+        g.eventmask(A, len=10, maskout="m.rsf")

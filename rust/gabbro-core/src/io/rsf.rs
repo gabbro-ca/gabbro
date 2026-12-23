@@ -1109,7 +1109,7 @@ struct Target {
     made: bool,
 }
 
-type Stream = BufWriter<Box<dyn Write>>;
+type Stream = BufWriter<Box<dyn Write + Send>>;
 
 /// How far the writer has got.
 enum Stage {
@@ -1145,7 +1145,7 @@ fn mkdir_parents(p: &Path) -> Result<()> {
     Ok(())
 }
 
-fn stream(w: impl Write + 'static) -> Stream {
+fn stream(w: impl Write + Send + 'static) -> Stream {
     BufWriter::with_capacity(1 << 20, Box::new(w))
 }
 
