@@ -60,17 +60,33 @@ pub fn multiply<T: Real>(v: &mut [T], factor: f64) {
 /// under `BlockNorm::L2` by the square root of its sum of squares summed
 /// in order, in double; an all-zero block stays zero. A NaN is passed
 /// over in finding the largest, and leaves its block as it is under L2,
-/// as in the C tool.
+/// as in the C tool. Where the plain sum of squares overflows or falls
+/// below the smallest normal double (samples past about 1e154, or below
+/// about 1e-154), the samples are divided by their peak before squaring,
+/// and then by the root of those squares: the norm itself is never
+/// formed, since it can overflow (two samples of 1.5e308) or lose digits
+/// as a subnormal (two of 1e-320). Every other block is summed and
+/// divided as before, bit for bit.
 pub fn normalize<T: Real>(v: &mut [T], block: usize, norm: BlockNorm) {
     v.par_chunks_mut(block.max(1)).for_each(|b| {
-        let top = match norm {
+        // the block is divided by `first`, then by `then`
+        let (first, then) = match norm {
             // f64::max keeps the running peak when handed a NaN
-            BlockNorm::Max => b.iter().fold(0.0f64, |top, x| top.max(x.as_().abs())),
-            BlockNorm::L2 => b.iter().fold(0.0f64, |s, x| s + x.as_() * x.as_()).sqrt(),
+            BlockNorm::Max => (b.iter().fold(0.0f64, |top, x| top.max(x.as_().abs())), 1.0),
+            BlockNorm::L2 => {
+                let ss = b.iter().fold(0.0f64, |s, x| s + x.as_() * x.as_());
+                let peak = b.iter().fold(0.0f64, |top, x| top.max(x.as_().abs()));
+                if (ss.is_infinite() || ss < f64::MIN_POSITIVE) && peak > 0.0 && peak.is_finite() {
+                    (peak, b.iter().fold(0.0f64, |s, x| s + (x.as_() / peak).powi(2)).sqrt())
+                } else {
+                    (ss.sqrt(), 1.0)
+                }
+            }
         };
-        if top > 0.0 {
+        if first > 0.0 {
             for x in b.iter_mut() {
-                *x = T::of_f64(x.as_() / top);
+                let y = x.as_() / first;
+                *x = T::of_f64(if then == 1.0 { y } else { y / then });
             }
         }
     });
@@ -88,6 +104,16 @@ mod tests {
         let mut v = [0.1f64];
         multiply(&mut v, 0.3);
         assert_eq!(v, [0.3 * 0.1]);
+    }
+
+    #[test]
+    fn under_l2_a_huge_or_tiny_block_still_has_unit_energy() {
+        // the ends too: a norm past the largest double, and samples that are subnormal
+        for x in [1e200, 1e-170, 1.5e308, f64::MAX, 1e-320, 5e-324] {
+            let mut d = [x, x];
+            normalize(&mut d, 2, BlockNorm::L2);
+            assert!((d[0] - 0.5f64.sqrt()).abs() < 1e-15 && d[0] == d[1], "{x}: {d:?}");
+        }
     }
 
     #[test]

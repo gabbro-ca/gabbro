@@ -46,17 +46,27 @@ fn axis_key(k: &str) -> Option<(&str, usize)> {
 
 /// A value as the header is to carry it: an integer when the whole text
 /// reads as one that an int64 holds (a sign and leading blanks allowed),
-/// else a number when it reads as one (so an integer past int64 is kept
-/// as the nearest double, not cut to the end of the range), else the text.
+/// else a number when it reads as one, else the text. An integer past
+/// int64 is kept as its text, since a double would drop its digits past
+/// the 17th (a long ID would not come back as given).
 pub fn typed(v: &str) -> Value {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     if let Ok(i) = t.parse::<i64>() {
         return Value::Int(i);
     }
+    if all_digits(t) {
+        return Value::Str(v.to_string());
+    }
     match t.parse::<f64>() {
         Ok(x) => Value::Float(x),
         Err(_) => Value::Str(v.to_string()),
     }
+}
+
+/// `t` is a sign at most and then digits alone: an integer, of any size.
+fn all_digits(t: &str) -> bool {
+    let body = t.strip_prefix(['+', '-']).unwrap_or(t);
+    !body.is_empty() && body.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// A float as a header writes it: the shortest token that reads back,
@@ -72,10 +82,13 @@ fn token(v: f64) -> String {
 }
 
 /// A value as the history line carries it: a number that is not an
-/// integer as the header would write it, anything else as given.
+/// integer as the header would write it, anything else as given. An
+/// integer past int64 is given as its digits, as [`typed`] keeps it in
+/// the header, not through a double.
 pub fn stamp_value(v: &str) -> String {
+    let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     match (parse_int64(v), parse_double(v)) {
-        (None, Some(x)) => token(x),
+        (None, Some(x)) if !(all_digits(t) && t.parse::<i64>().is_err()) => token(x),
         _ => v.to_string(),
     }
 }
@@ -187,7 +200,7 @@ mod tests {
     fn values_are_typed_as_the_header_carries_them() {
         assert_eq!(typed("7"), Value::Int(7));
         assert_eq!(typed(" +7"), Value::Int(7));
-        assert_eq!(typed("99999999999999999999"), Value::Float(1e20));
+        assert_eq!(typed("12345678901234567891"), Value::Str("12345678901234567891".into()));
         assert_eq!(typed("-9223372036854775808"), Value::Int(i64::MIN));
         assert_eq!(typed("1e3"), Value::Float(1000.0));
         assert_eq!(typed("7 "), Value::Str("7 ".into()));
@@ -195,6 +208,9 @@ mod tests {
         assert_eq!(stamp_value("1e-3"), "0.001");
         assert_eq!(stamp_value("+5"), "5");
         assert_eq!(stamp_value("ZZ,RT"), "ZZ,RT");
+        // past int64, the digits in the history line as in the header
+        assert_eq!(stamp_value("12345678901234567891"), "12345678901234567891");
+        assert_eq!(stamp_value("-99999999999999999999"), "-99999999999999999999");
     }
 
     #[test]

@@ -149,6 +149,24 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
     Ok((ax, v))
 }
 
+/// The files the side inputs `sides` read (an RSF header and its binary,
+/// or a store), which no output may overwrite: the reader's own list, so
+/// a header's binary elsewhere is held as the input's is. A file that
+/// does not open is held by its name, and its own read says why.
+pub fn side_files(sides: &[Option<&Path>]) -> Vec<PathBuf> {
+    sides
+        .iter()
+        .flatten()
+        .flat_map(|p| {
+            // a file or a store is opened for the files it is made of; a
+            // named pipe or the file on standard input is held by its name,
+            // since an open would wait for a writer or take its reader's bytes
+            let opens = std::fs::metadata(p).is_ok_and(|m| m.is_file() || m.is_dir()) && !gabbro_core::pipeline::side::names_stdin(p);
+            opens.then(|| Reader::open(Some(p)).ok().map(|r| r.files())).flatten().unwrap_or_else(|| vec![p.to_path_buf()])
+        })
+        .collect()
+}
+
 /// A file a side option reads is no output, as a positional input is
 /// not: refused in the sentence of the input's own rule, which the
 /// options every tool takes give when the file is named as an input.
@@ -172,6 +190,8 @@ pub fn side_clash(output: Option<&Path>, sides: &[Option<&Path>]) -> Result<()> 
 /// no file and is refused too.
 pub fn side_outputs(common: &Common, ins: &[Option<&Path>], outs: &[(&str, Option<&Path>)]) -> Result<()> {
     let named: Vec<&Path> = common.files.iter().chain(&common.out).chain(&common.o).map(PathBuf::as_path).collect();
+    // the output goes to standard output, so a file stdout is redirected to is the output too
+    let to_stdout = matches!(common.files(1), Ok((_, None)));
     for (k, &(key, path)) in outs.iter().enumerate() {
         let Some(v) = path else { continue };
         if v.as_os_str().is_empty() {
@@ -179,6 +199,7 @@ pub fn side_outputs(common: &Common, ins: &[Option<&Path>], outs: &[(&str, Optio
         }
         let clash = named.iter().any(|f| one_file(f, v))
             || gabbro_core::pipeline::side::names_stdin(v)
+            || (to_stdout && gabbro_core::pipeline::side::names_stdout(v))
             || ins.iter().flatten().any(|f| one_file(f, v))
             || outs[..k].iter().filter_map(|&(_, w)| w).any(|w| one_file(w, v));
         if clash {
@@ -234,6 +255,11 @@ pub fn one_file(a: &Path, b: &Path) -> bool {
             _ => false,
         };
     }
+    // a link to a file not there yet names the file it will make
+    let (a, b) = (&follow(a), &follow(b));
+    if a == b {
+        return true;
+    }
     if a.symlink_metadata().is_ok() || b.symlink_metadata().is_ok() {
         return false;
     }
@@ -250,6 +276,22 @@ pub fn one_file(a: &Path, b: &Path) -> bool {
         _ => false,
     };
     one_dir && (na == nb || folds_case(&da))
+}
+
+/// `p` with its symbolic links followed as far as they go, each target
+/// taken from the link's own directory when it is relative: for a link
+/// that does not resolve, the name of the file a write through it makes.
+/// A loop of links stops after 40, as the system's own lookup does.
+fn follow(p: &Path) -> PathBuf {
+    let mut p = p.to_path_buf();
+    for _ in 0..40 {
+        let Ok(t) = std::fs::read_link(&p) else { break };
+        p = match p.parent() {
+            Some(d) if t.is_relative() => d.join(t),
+            _ => t,
+        };
+    }
+    p
 }
 
 /// The directory a name is in (`.` for a bare name) and its last part,
@@ -375,8 +417,8 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
         .filter_map(|id| {
             let id = id.as_str();
             let at = m.index_of(id)?;
-            let val = if let Ok(Some(v)) = m.try_get_one::<f64>(id) {
-                v.to_string()
+            let val = if let Ok(Some(vs)) = m.try_get_many::<f64>(id) {
+                vs.map(f64::to_string).collect::<Vec<_>>().join(",")
             } else if let Ok(Some(v)) = m.try_get_one::<bool>(id) {
                 (if *v { "y" } else { "n" }).to_string()
             } else {
@@ -470,6 +512,22 @@ mod axis_tests {
 }
 
 #[cfg(test)]
+mod stamp_tests {
+    use super::*;
+    use clap::FromArgMatches;
+
+    #[test]
+    fn a_list_of_numbers_is_stamped_whole_and_given_once() {
+        let cmd = <crate::tools::filter::Args as clap::CommandFactory>::command();
+        let m = cmd.clone().try_get_matches_from(["filter", "--f=0,0.25", "--a=1,0", "--pad"]).unwrap();
+        crate::tools::filter::Args::from_arg_matches(&m).unwrap();
+        assert_eq!(stamp("filter", &m, &[None]), format!("# filter {VERSION} f:0,0.25 a:1,0 pad:y < -"));
+        let e = cmd.try_get_matches_from(["filter", "--f=0", "--f=0.5", "--a=1,0"]).unwrap_err();
+        assert_eq!(e.kind(), clap::error::ErrorKind::ArgumentConflict, "{e}");
+    }
+}
+
+#[cfg(test)]
 mod side_output_tests {
     use super::*;
 
@@ -495,6 +553,13 @@ mod side_output_tests {
         let folds = dir.join("X.RSF").exists();
         assert_eq!(one_file(&dir.join("c.rsf"), &dir.join("C.rsf")), folds);
         assert_eq!(one_file(&dir.join("new/c.rsf"), &dir.join("new/C.rsf")), folds);
+        // a link to a file not there yet names that file
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("m.rsf", dir.join("lk.rsf")).unwrap();
+            assert!(one_file(&dir.join("m.rsf"), &dir.join("lk.rsf")));
+            assert!(!one_file(&dir.join("n.rsf"), &dir.join("lk.rsf")));
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

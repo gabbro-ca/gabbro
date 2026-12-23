@@ -20,6 +20,8 @@ use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::envelope::{EnvelopePlan, Output};
+use crate::kernels::filter::{FilterPlan, Response};
+use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
@@ -61,6 +63,104 @@ use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::spike;
 use crate::kernels::winselect::Select;
+
+// ---- filter -------------------------------------------------------------------
+
+struct FilterSpec {
+    resp: Response,
+    pad: bool,
+}
+
+/// `gb filter`: each trace's spectrum scaled by a piecewise-linear
+/// amplitude response, along axis 1.
+pub fn filter(resp: Response, pad: bool) -> Step {
+    Box::new(FilterSpec { resp, pad })
+}
+
+impl StepSpec for FilterSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// --pad's transform is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to shape)" } else { "" };
+            bail!("filter works on real samples (float or double), and this input is {}{more}", dtype.name());
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
+        // settles every refusal on the axis before the output exists
+        let plan = FilterPlan::new(ax1.n, ax1.d, &self.resp, self.pad, budget)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to filter");
+        }
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(FilterRun(plan))) })
+    }
+}
+
+struct FilterRun(FilterPlan);
+
+impl RealOp for FilterRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v)
+    }
+}
+
+impl TraceRun for FilterRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("filter", self)
+    }
+}
+
+// ---- psd ----------------------------------------------------------------------
+
+struct PsdSpec(PsdTaper);
+
+/// `gb psd`: the one-sided power spectral density of every trace, axis 1
+/// becoming frequency.
+pub fn psd(taper: PsdTaper) -> Step {
+    Box::new(PsdSpec(taper))
+}
+
+impl StepSpec for PsdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            bail!("psd works on real samples (float or double), and this input is {}", dtype.name());
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+        // settles every refusal on the axis before the output exists
+        let plan = PsdPlan::new(ax1.n, ax1.d, self.0)?;
+        if m.counts().iter().product::<usize>() == 0 {
+            bail!("the input holds nothing to transform");
+        }
+        let mut meta = m.clone();
+        // the frequency axis fft1 gives the same trace: 0 by 1/(n d1), in
+        // Hz for seconds and 1/unit for any other unit
+        meta.axes[0] = crate::kernels::fft1::forward_axis(ax1, ax1.n)?.0;
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(PsdRun(plan))) })
+    }
+}
+
+struct PsdRun(PsdPlan);
+
+impl TraceRun for PsdRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let p = &self.0;
+        Ok(match b {
+            Block::F32(v) => {
+                let mut out = vec![0f32; v.len() / p.n1() * p.bins()];
+                p.apply(&v, &mut out)?;
+                Block::F32(out)
+            }
+            Block::F64(v) => {
+                let mut out = vec![0f64; v.len() / p.n1() * p.bins()];
+                p.apply(&v, &mut out)?;
+                Block::F64(out)
+            }
+            _ => bail!("psd was handed samples of the wrong type"),
+        })
+    }
+}
 
 // ---- envelope -----------------------------------------------------------------
 
@@ -2110,8 +2210,12 @@ impl StepSpec for SlantSpec {
                     bail!("--{key}={} is not finite", spike::num(v));
                 }
             }
-            if nx < 1 || dx == 0.0 {
+            if nx < 1 {
                 bail!("the offset axis to restore is empty");
+            }
+            // with --x each trace has its offset, and dx is only the header's
+            if dx == 0.0 && a.x.is_none() {
+                bail!("the offsets to restore are x0 + j dx with dx 0, one offset for every trace; give --x with the offsets");
             }
             (nx as usize, x0, dx)
         } else {

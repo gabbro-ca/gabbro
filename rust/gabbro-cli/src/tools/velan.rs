@@ -108,7 +108,9 @@ impl ToolArgs for Args {
         p.push(Self::NAME, step, cli::stamp(Self::NAME, m, &inputs));
         let plan = p.plan(&inp.meta(), inp.dtype())?;
         cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
-        let mut out = self.common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
+        let mut files = inp.files();
+        files.extend(cli::side_files(&[self.x.as_deref()]));
+        let mut out = self.common.writer(output.as_deref(), plan.meta(), plan.dtype(), &files)?;
         if let Some(note) = out.note() {
             eprintln!("velan: {note}");
         }

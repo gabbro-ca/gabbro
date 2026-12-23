@@ -13,6 +13,7 @@
 window: A name no key holds is refused
 fft1: The inverse wants a spectrum, and says so
 bandpass: A filter with no corner is refused
+filter: Mismatched lists are refused
 scale: norm= with no block to normalize is refused
 clip: The two grammars do not mix
 quantile: A percentile past 100 is refused
@@ -41,3 +42,4 @@ velan: A scan with no velocity axis is refused
 # is needed (--p or --dip)
 pwd: A destructor with no dip is refused
 pwsmooth: A smoother with no slope is refused
+psd: A taper must be hann or none

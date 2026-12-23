@@ -104,6 +104,12 @@ pub fn names_stdin(path: &Path) -> bool {
     crate::io::stream::is_stdin(path)
 }
 
+/// Whether `path` names the regular file standard output is redirected
+/// to, which a side output may not be when the output goes there.
+pub fn names_stdout(path: &Path) -> bool {
+    crate::io::stream::is_stdout(path)
+}
+
 /// `v` as a block of int samples, for a side output of indices.
 pub fn int_block(v: &[i32]) -> Block {
     Block::decode(Dtype::I32, bytemuck::cast_slice(v))

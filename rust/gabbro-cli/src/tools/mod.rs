@@ -23,6 +23,7 @@ pub mod disfil;
 pub mod dix;
 pub mod envelope;
 pub mod fft1;
+pub mod filter;
 pub mod gain;
 pub mod histogram;
 pub mod inmo;
@@ -31,6 +32,7 @@ pub mod mutter;
 pub mod nmo;
 pub mod noise;
 pub mod pad;
+pub mod psd;
 pub mod put;
 pub mod pwd;
 pub mod pwsmooth;
@@ -132,6 +134,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<dix::Args>(),
     tool::<envelope::Args>(),
     tool::<fft1::Args>(),
+    tool::<filter::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),
     tool::<inmo::Args>(),
@@ -140,6 +143,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<nmo::Args>(),
     tool::<noise::Args>(),
     tool::<pad::Args>(),
+    tool::<psd::Args>(),
     tool::<put::Args>(),
     tool::<pwd::Args>(),
     tool::<pwsmooth::Args>(),

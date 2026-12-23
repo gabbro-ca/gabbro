@@ -61,7 +61,9 @@ impl EnvelopePlan {
         let s = 1.0 / n as f64;
         for (v, c) in t.iter_mut().zip(&w.data) {
             *v = T::of_f64(match self.output {
-                // hypot, so no sample overflows on the way to its modulus
+                // hypot, so a double sample above about 1e154 doesn't overflow
+                // on the way to its modulus (float samples never could, squared
+                // in f64 as C squares them)
                 Output::Envelope => (c * s).norm(),
                 Output::Quadrature => c.im * s,
             });

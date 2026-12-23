@@ -81,7 +81,7 @@ pub(crate) fn run_sided(
     cli::side_clash(output.as_deref(), sides)?;
     let notes = Notes::default();
     let step = step(notes.clone())?;
-    run_noted(tool, m, common, step, &notes)
+    run_noted(tool, m, common, step, &notes, sides)
 }
 
 /// A gather at a time; what it has to say of the moveout is said once the

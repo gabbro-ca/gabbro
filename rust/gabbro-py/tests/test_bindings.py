@@ -25,6 +25,8 @@ KERNELS = {
     "transp": lambda x: g.transp(x, plane=13),
     "envelope": g.envelope,
     "hilbert": lambda x: g.envelope(x, hilbert=True),
+    "filter": lambda x: g.filter(x, d={1: 0.004}, f=[5, 10, 40, 50], a=[0, 1, 1, 0]),
+    "psd": lambda x: g.psd(x, d={1: 0.004}),
 }
 
 

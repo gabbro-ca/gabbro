@@ -118,7 +118,12 @@ impl Args {
                 if finite("v0", v0)? == 0.0 {
                     bail!("--v0=0 is not a velocity");
                 }
-                1.0 / v0
+                // a subnormal v0 is finite, and its slope is not
+                let slope = 1.0 / v0;
+                if !slope.is_finite() {
+                    bail!("--v0={v0:e} is too small a velocity: its slope 1/v0 is not finite");
+                }
+                slope
             }
             None => finite("slope", self.slope.unwrap_or(0.0))?,
         };
@@ -156,9 +161,10 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let (_, output) = self.common.files(1)?;
-        cli::side_clash(output.as_deref(), &[self.x.as_deref(), self.tmute.as_deref()])?;
+        let sides = [self.x.as_deref(), self.tmute.as_deref()];
+        cli::side_clash(output.as_deref(), &sides)?;
         let (by, w) = self.mute()?;
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes)
+        run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes, &sides)
     }
 }
