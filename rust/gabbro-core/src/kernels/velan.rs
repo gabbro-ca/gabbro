@@ -9,6 +9,7 @@
 use std::num::NonZeroUsize;
 
 use multiversion::multiversion;
+use rayon::prelude::*;
 
 use crate::axis::Axis;
 use crate::kernels::quantile::num;
@@ -79,14 +80,17 @@ impl Scan {
         // reaches just to its ends is
         let rect = self.v.rect.get().min(n1);
         let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
-        let mut w = Work::new(n1, 2 * rect - 1);
-        for (gather, panel) in data.chunks_exact(n1 * n2).zip(out.chunks_exact_mut(nv * n1)) {
-            for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
-                let v = self.v.v0 + k as f64 * self.v.dv;
-                moveout(self, gather, v, &mut w);
-                w.semblance(n2, rect, row);
-            }
-        }
+        // the gathers in parallel, each one's panel as on one thread
+        out.par_chunks_exact_mut(nv * n1).zip(data.par_chunks_exact(n1 * n2)).for_each_init(
+            || Work::new(n1, 2 * rect - 1),
+            |w, (panel, gather)| {
+                for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
+                    let v = self.v.v0 + k as f64 * self.v.dv;
+                    moveout(self, gather, v, w);
+                    w.semblance(n2, rect, row);
+                }
+            },
+        );
         out
     }
 }
