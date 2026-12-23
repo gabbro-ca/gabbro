@@ -70,11 +70,11 @@ impl ToolArgs for Args {
         }
         let (meta, dtype) = (inp.meta(), inp.dtype());
         let agc = steps::agc_kernel(&rect, self.level.unwrap_or(1.0), &meta, dtype)?;
-        if agc.along_1() {
-            // the box on axis 1 after all (a --rect of 1 on a slower axis)
-            drop(inp);
-            return cli::run_step(Self::NAME, m, &self.common, None, self.step()?);
-        }
+        let Some(agc) = agc.filter(|a| !a.along_1()) else {
+            // the box on axis 1 after all (a --rect of 1 on a slower axis),
+            // or an input of no samples: the step streams it
+            return cli::run_step_on(Self::NAME, m, &self.common, None, self.step()?, inp);
+        };
         let mut out_meta = meta.clone();
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
         let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;

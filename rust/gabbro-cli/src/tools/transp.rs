@@ -84,7 +84,8 @@ impl ToolArgs for Args {
         shape.resize(shape.len().max(plane.hi()), 1);
         let esize = dtype.size();
         if shape.iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to move");
+            // no samples to move: the step writes the swapped header alone
+            return cli::run_step_on(Self::NAME, m, &self.common, self.mem, self.step()?, inp);
         }
 
         // an RSF file of native samples is mapped and read out of order;

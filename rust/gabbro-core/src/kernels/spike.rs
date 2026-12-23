@@ -6,11 +6,8 @@
 // src/cli/gbcli.c.
 
 use crate::axis::Axis;
-use crate::meta::Meta;
+use crate::meta::{Meta, MAX_AXES};
 use crate::{bail, Result};
-
-/// The most axes a cube has: a key names its axis with one digit.
-const MAX_DIM: usize = 9;
 
 /// A number as a message gives it: positional, and nan, inf and -inf.
 pub fn num(v: f64) -> String {
@@ -81,8 +78,8 @@ impl Spike {
         if at(&self.n, 1).is_none() {
             bail!("--n=1=N is required: how many samples axis 1 has");
         }
-        if self.n.len() > MAX_DIM {
-            bail!("--n names axis {}, past the {MAX_DIM} axes a cube has", self.n.len());
+        if self.n.len() > MAX_AXES {
+            bail!("--n names axis {}, past the {MAX_AXES} axes a cube may have", self.n.len());
         }
         let nd = (1..=self.n.len()).rev().find(|&ax| at(&self.n, ax).is_some()).unwrap_or(1);
         for (key, len) in [

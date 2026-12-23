@@ -20,7 +20,8 @@ pub fn flips(which: usize, nd: usize) -> Result<Vec<bool>> {
 /// The header of the flipped cube: with `opt` a flipped axis keeps its
 /// coordinates (o moves to the far end, d changes sign); the names
 /// key1..keyN of a header table follow their rows when axis 1 is
-/// flipped, whatever `opt` says. Every axis is at least one sample.
+/// flipped, whatever `opt` says. An empty axis has no far end, so it
+/// keeps its coordinates.
 pub fn reverse_meta(m: &Meta, flip: &[bool], opt: bool) -> Meta {
     let mut out = m.clone();
     if flip.first() == Some(&true) && m.has_row_names() {
@@ -34,7 +35,7 @@ pub fn reverse_meta(m: &Meta, flip: &[bool], opt: bool) -> Meta {
         out.keys = other.into_iter().chain(keyish).chain(rows).collect();
     }
     if opt {
-        for (ax, _) in out.axes.iter_mut().zip(flip).filter(|(_, f)| **f) {
+        for (ax, _) in out.axes.iter_mut().zip(flip).filter(|(a, f)| **f && a.n > 0) {
             ax.o = snap_sum(ax.o, (ax.n - 1) as f64 * ax.d);
             ax.d = -ax.d;
         }

@@ -98,7 +98,8 @@ pub(crate) fn run_whole(
         _ => Block::F64(vec![0.0; n]),
     };
     inp.read(b.bytes_mut())?;
-    let files = inp.files();
+    let mut files = inp.files();
+    files.extend(cli::side_files(sides));
     inp.end()?;
     let done = run.run(b);
     for line in notes.take() {

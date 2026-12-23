@@ -260,6 +260,174 @@ fn refuses_to_overwrite_its_input() {
     assert_eq!(fs::read(dir.join("in.rsf")).unwrap(), bytes);
 }
 
+/// A side input's RSF binary is held as an input's is: neither the
+/// output nor a side output may be written over it.
+#[test]
+fn a_side_inputs_binary_is_never_written_over() {
+    let dir = workdir("side-binary");
+    fs::create_dir_all(dir.join("dd")).unwrap();
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    ok(gb(&dir, &["spike", "--n=1=4", "--n=2=2", "--n=3=5", "--out=in.rsf"]).output().unwrap());
+    let drop: Vec<u8> = [0i32, 1].iter().flat_map(|v| v.to_ne_bytes()).collect();
+    fs::write(dir.join("dd/kk.rsf@"), &drop).unwrap();
+    fs::write(dir.join("kk.rsf"), "n1=2\nin=\"dd/kk.rsf@\"\ndata_format=\"native_int\"\nesize=4\n").unwrap();
+    for args in [
+        ["winselect", "in.rsf", "--drop=kk.rsf", "--rmsout=sub/kk.rsf", "--rsf-reldatapath=../dd", "--out=o.rsf"],
+        ["winselect", "in.rsf", "--drop=kk.rsf", "--keep=60", "--rsf-reldatapath=../dd", "--out=sub/kk.rsf"],
+    ] {
+        let o = gb(&dir, &args).output().unwrap();
+        assert!(!o.status.success(), "{args:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("is also an input"), "{}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(fs::read(dir.join("dd/kk.rsf@")).unwrap(), drop, "{args:?}");
+    }
+}
+
+/// A gather (50 samples by 4 traces) and the side files every tool with a
+/// side input reads, each an RSF header in `dir` with its binary in
+/// `dir/dd`: offsets `x.rsf`, velocities `vel.rsf`, and a dip field
+/// `dip.rsf` of the gather's shape.
+fn side_inputs(dir: &Path) {
+    fs::create_dir_all(dir.join("dd")).unwrap();
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    let gather = ["--n=1=50", "--d=1=0.004", "--n=2=4", "--d=2=100"];
+    ok(gb(dir, &[&["spike", "--k=1=20", "--out=in.rsf"][..], &gather].concat()).output().unwrap());
+    ok(gb(dir, &[&["spike", "--mag=0", "--out=dip.rsf", "--rsf-reldatapath=dd"][..], &gather].concat()).output().unwrap());
+    for (name, v) in [("x.rsf", vec![100.0f32, 200.0, 300.0, 400.0]), ("vel.rsf", vec![2000.0; 50])] {
+        fs::write(dir.join("dd").join(format!("{name}@")), v.iter().flat_map(|x| x.to_ne_bytes()).collect::<Vec<_>>()).unwrap();
+        let h = format!("n1={} d1=0.004\nin=\"dd/{name}@\"\ndata_format=\"native_float\"\nesize=4\n", v.len());
+        fs::write(dir.join(name), h).unwrap();
+    }
+}
+
+/// Every tool with a side input, as `(call, the side's option, its file)`.
+const SIDE_CALLS: &[(&[&str], &str, &str)] = &[
+    (&["mutter", "in.rsf", "--v0=2000"], "x", "x.rsf"),
+    (&["slant", "in.rsf", "--p0=0", "--dp=0.0001", "--np=3"], "x", "x.rsf"),
+    (&["nmo", "in.rsf", "--v=2000"], "x", "x.rsf"),
+    (&["nmo", "in.rsf"], "vel", "vel.rsf"),
+    (&["inmo", "in.rsf", "--v=2000"], "x", "x.rsf"),
+    (&["inmo", "in.rsf"], "vel", "vel.rsf"),
+    (&["velan", "in.rsf", "--v0=1500", "--dv=100", "--nv=5"], "x", "x.rsf"),
+    (&["pwd", "in.rsf"], "dip", "dip.rsf"),
+    (&["pwsmooth", "in.rsf", "--rect=2"], "dip", "dip.rsf"),
+];
+
+/// No tool writes its output over the binary of a file a side option
+/// reads, wherever that binary is: here an output in sub/ whose datapath
+/// is the side file's directory.
+#[test]
+fn no_tool_writes_over_a_side_inputs_binary() {
+    let dir = workdir("side-binary-every");
+    side_inputs(&dir);
+    for &(call, key, file) in SIDE_CALLS {
+        let side = format!("--{key}={file}");
+        let to = format!("--out=sub/{file}");
+        let args = [call, &[&side, &to, "--rsf-reldatapath=../dd"]].concat();
+        let keep = fs::read(dir.join("dd").join(format!("{file}@"))).unwrap();
+        // the plain call runs, so the refusal below is the rule's
+        ok(gb(&dir, &[call, &[side.as_str(), "--out=o.rsf"]].concat()).output().unwrap());
+        let o = gb(&dir, &args).output().unwrap();
+        assert!(!o.status.success(), "{args:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("is also an input"), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(fs::read(dir.join("dd").join(format!("{file}@"))).unwrap(), keep, "{args:?}");
+    }
+}
+
+/// The packed bytes of the RSF file `name` in `dir`, as a pipe carries it.
+#[cfg(unix)]
+fn packed_bytes(dir: &Path, name: &str) -> Vec<u8> {
+    ok(gb(dir, &["cp", name]).output().unwrap()).stdout
+}
+
+/// `c` run to its end, or killed and failed after a minute: a side read
+/// that waits on a pipe hangs.
+#[cfg(unix)]
+fn within_a_minute(mut c: Command, what: &str) -> Output {
+    let mut child = c.stderr(Stdio::piped()).spawn().unwrap();
+    let start = std::time::Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() > std::time::Duration::from_secs(60) {
+            child.kill().unwrap();
+            panic!("{what} hung");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    child.wait_with_output().unwrap()
+}
+
+/// A named pipe as a side input is read once, by the tool's side read: a
+/// check that opened it first would wait for a writer or take its bytes.
+/// So is standard input named as /dev/stdin.
+#[cfg(unix)]
+#[test]
+fn a_side_input_may_be_a_named_pipe_or_standard_input() {
+    let dir = workdir("side-fifo");
+    side_inputs(&dir);
+    for &(call, key, file) in SIDE_CALLS {
+        // the samples: the history line names the file the side was read from
+        ok(gb(&dir, &[call, &[&format!("--{key}={file}"), "--out=want.rsf"]].concat()).output().unwrap());
+        let want = read_rsf(&dir.join("want.rsf")).2;
+        let bytes = packed_bytes(&dir, file);
+        // a named pipe
+        let fifo = dir.join("side.fifo");
+        let _ = fs::remove_file(&fifo);
+        assert!(Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+        let writer = {
+            let (fifo, bytes) = (fifo.clone(), bytes.clone());
+            std::thread::spawn(move || {
+                let _ = File::create(fifo).and_then(|mut f| f.write_all(&bytes));
+            })
+        };
+        let on_fifo = format!("--{key}=side.fifo");
+        let args = [call, &[on_fifo.as_str()]].concat();
+        let o = within_a_minute(gb(&dir, &[&args[..], &["--out=got.rsf"]].concat()), &format!("{args:?}"));
+        writer.join().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(read_rsf(&dir.join("got.rsf")).2, want, "{args:?}");
+        // standard input, a pipe, named as /dev/stdin
+        let side = format!("--{key}=/dev/stdin");
+        let mut child =
+            gb(&dir, &[call, &[side.as_str(), "--out=got.rsf"]].concat()).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        let feed = std::thread::spawn(move || {
+            let _ = pipe.write_all(&bytes);
+        });
+        let o = child.wait_with_output().unwrap();
+        feed.join().unwrap();
+        assert!(o.status.success(), "{call:?} {side}: {}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(read_rsf(&dir.join("got.rsf")).2, want, "{call:?} {side}");
+    }
+}
+
+/// A named pipe as a side output beside a redirected standard output is
+/// written, not opened by the check that it is not the output.
+#[cfg(unix)]
+#[test]
+fn a_side_output_may_be_a_named_pipe() {
+    let dir = workdir("side-out-fifo");
+    ok(gb(&dir, &["spike", "--n=1=4", "--n=2=2", "--n=3=5", "--out=in.rsf"]).output().unwrap());
+    let fifo = dir.join("r.fifo");
+    assert!(Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+    let reader = std::thread::spawn(move || fs::read(fifo).unwrap());
+    let mut c = gb(&dir, &["winselect", "in.rsf", "--rmsout=r.fifo"]);
+    c.stdout(File::create(dir.join("o.rsf")).unwrap());
+    let o = within_a_minute(c, "winselect --rmsout=r.fifo");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(!reader.join().unwrap().is_empty());
+}
+
+/// A side output may not be the file standard output, the output, is
+/// redirected to.
+#[test]
+fn a_side_output_is_not_the_redirected_stdout() {
+    let dir = workdir("side-stdout");
+    ok(gb(&dir, &["spike", "--n=1=4", "--n=2=2", "--n=3=5", "--out=in.rsf"]).output().unwrap());
+    let to = File::create(dir.join("s.arrows")).unwrap();
+    let o = gb(&dir, &["winselect", "in.rsf", "--rmsout=s.arrows"]).stdout(to).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("--rmsout='s.arrows' is also an input or the output"));
+}
+
 #[test]
 fn failure_leaves_nothing_behind() {
     // the header promises three traces and the pipe holds two
@@ -354,6 +522,113 @@ fn an_empty_axis_1_gives_an_empty_output() {
     ok(gb(&dir, &["window", "e.rsf", "w.rsf"]).output().unwrap());
     let (hdr, _, data) = read_rsf(&dir.join("w.rsf"));
     assert!(data.is_empty() && hdr.contains("n1=0"), "{hdr}");
+}
+
+/// An RSF header of no samples, axes `n` (d1=0.004, d2=0.1, o2=0.1),
+/// whose binary is an empty file beside it.
+fn empty_rsf(dir: &Path, name: &str, n: &[usize]) {
+    let mut h = String::new();
+    for (k, n) in n.iter().enumerate() {
+        let d = if k == 0 { 0.004 } else { 0.1 };
+        h += &format!("n{0}={n}\nd{0}={d}\no{0}={1}\n", k + 1, if k == 1 { 0.1 } else { 0.0 });
+    }
+    fs::write(dir.join(format!("{name}.rsf@")), b"").unwrap();
+    h += &format!("esize=4\ndata_format=\"native_float\"\nin=\"{name}.rsf@\"\n");
+    fs::write(dir.join(format!("{name}.rsf")), h).unwrap();
+}
+
+/// The n1.. of an RSF header, in order.
+fn counts(hdr: &str) -> Vec<usize> {
+    let mut dict = Dict::new();
+    parse(&mut dict, hdr.as_bytes()).unwrap();
+    (1..).map_while(|k| dict.get(&format!("n{k}")).map(|v| v.parse().unwrap())).collect()
+}
+
+#[test]
+fn an_empty_input_gives_an_empty_output_where_the_tool_has_one() {
+    let dir = workdir("empty_tools");
+    // no traces, traces of no samples, and no gathers
+    let shapes: [(&str, &[usize]); 3] = [("e", &[4, 0]), ("z1", &[0, 3]), ("g3", &[50, 6, 0])];
+    for (name, n) in shapes {
+        empty_rsf(&dir, name, n);
+    }
+    // each tool's output counts for the three shapes, or the refusal it
+    // still makes (a step that needs samples there to make its output)
+    type Want = Result<&'static [usize], &'static str>;
+    let tools: &[(&[&str], [Want; 3])] = &[
+        (&["clip", "--clip=1"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["bandpass", "--flo=5"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["envelope"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["fft1"], [Ok(&[3, 0]), Err("no axis 1"), Ok(&[26, 6, 0])]),
+        (&["transp"], [Ok(&[0, 4]), Ok(&[3, 0]), Ok(&[6, 50, 0])]),
+        (&["transp", "--plane=13"], [Ok(&[1, 0, 4]), Ok(&[1, 3, 0]), Ok(&[0, 6, 50])]),
+        (&["smooth", "--rect=2=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["reverse", "--which=3"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["rotate", "--rot=1=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["agc", "--rect=1=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["agc", "--rect=2=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["gain", "--tpow=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["sort"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["dix"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["deco", "--nf=1", "--gap=1"], [Ok(&[4, 0]), Err("needs 2 lags"), Ok(&[50, 6, 0])]),
+        (&["dip"], [Err("two traces"), Err("three samples"), Ok(&[50, 6, 0])]),
+        (&["mutter", "--v0=1000"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["nmo", "--v=2000"], [Ok(&[4, 0]), Err("two samples"), Ok(&[50, 6, 0])]),
+        (&["inmo", "--v=2000"], [Ok(&[4, 0]), Err("two samples"), Ok(&[50, 6, 0])]),
+        (&["velan", "--v0=1000", "--dv=100", "--nv=5"], [Err("nothing to scan"), Err("two samples"), Ok(&[50, 5, 0])]),
+        (&["slant", "--p0=0", "--dp=0.001", "--np=4"], [Err("nothing to stack"), Err("two samples"), Ok(&[50, 4, 0])]),
+        (&["pwd", "--p=0"], [Err("two traces"), Err("three samples"), Ok(&[50, 6, 0])]),
+        (&["pwsmooth", "--p=0", "--rect=2"], [Err("two traces"), Err("three samples"), Ok(&[50, 6, 0])]),
+        (&["stack", "--axis=2"], [Err("no samples to stack"), Ok(&[0, 1]), Ok(&[50, 1, 0])]),
+        (&["scale", "--axis=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["resamp", "--d1=0.002"], [Ok(&[7, 0]), Err("axis 1 is empty"), Ok(&[99, 6, 0])]),
+        (&["stretch", "--rule=pow", "--power=2"], [Ok(&[4, 0]), Err("axis 1 is empty"), Ok(&[50, 6, 0])]),
+    ];
+    for (args, wants) in tools {
+        for ((name, _), want) in shapes.iter().zip(wants) {
+            // a named input, and the same header on a redirected stdin,
+            // which a tool that looks at the header first must not reread
+            for stdin in [false, true] {
+                let _ = fs::remove_file(dir.join("o.rsf"));
+                let input = format!("{name}.rsf");
+                let mut cmd = gb(&dir, args);
+                if stdin {
+                    cmd.stdin(File::open(dir.join(&input)).unwrap());
+                } else {
+                    cmd.arg(&input);
+                }
+                let o = cmd.arg("--out=o.rsf").output().unwrap();
+                let err = String::from_utf8_lossy(&o.stderr);
+                let what = format!("{args:?} on {name} (stdin {stdin})");
+                match want {
+                    Ok(n) => {
+                        assert!(o.status.success(), "{what}: {err}");
+                        let (hdr, _, data) = read_rsf(&dir.join("o.rsf"));
+                        assert_eq!((counts(&hdr).as_slice(), data.len()), (*n, 0), "{what}");
+                    }
+                    Err(said) => assert!(!o.status.success() && err.contains(said), "{what}: {err}"),
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_empty_input_runs_through_a_chain_and_an_arrow_stream() {
+    let dir = workdir("empty_chain");
+    empty_rsf(&dir, "z1", &[0, 3]);
+    // a trace step, a whole one, then a trace step on what it made
+    let args = ["chain", "z1.rsf", "o.rsf", "--", "clip", "--clip=1", ":", "transp", ":", "gain", "--tpow=1"];
+    ok(gb(&dir, &args).output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("o.rsf"));
+    assert_eq!((counts(&hdr), data.len()), (vec![3, 0], 0));
+    // traces of no samples as an arrow stream, and read back
+    let o = ok(gb(&dir, &["clip", "--clip=1", "z1.rsf", "--format=arrow"]).output().unwrap());
+    let mut child = gb(&dir, &["cp", "--out=back.rsf"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(&o.stdout).unwrap();
+    ok(child.wait_with_output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("back.rsf"));
+    assert_eq!((counts(&hdr), data.len()), (vec![0, 3], 0));
 }
 
 #[test]

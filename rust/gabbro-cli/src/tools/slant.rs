@@ -115,6 +115,6 @@ impl ToolArgs for Args {
         let (_, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::slant(self.slant(), notes.clone())?, &notes)
+        run_noted(Self::NAME, m, &self.common, steps::slant(self.slant(), notes.clone())?, &notes, &[self.x.as_deref()])
     }
 }

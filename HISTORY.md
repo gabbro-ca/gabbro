@@ -131,6 +131,13 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a4859ed9` (2026-12-22) rust: the pipe tests' two helpers are unix-only, as the tests are
+- `635600fc` (2026-12-22) Merge rust-empty-input: rust: an input of no samples gives an output of none (#632)
+- `8ae58c86` (2026-12-22) Merge rust-psd: rust: port psd (#613)
+- `4ed0cd5d` (2026-12-22) Merge rust-filter: rust: port filter (#612)
+- `1eee7ebe` (2026-12-22) Merge rust-review-fixes-2: rust: bugs from a review of the gather tools, winselect and side outputs (#611)
+- `135ec411` (2026-12-22) Merge rust-review-notes: rust: Aaron's notes on #579 and #580 (#606)
+- `5500d960` (2026-12-22) Merge rust-same-file-sentences: tests: #615's same-file sentences on rust, ahead of the next merge of main (#631)
 - `b1e3f515` (2026-12-22) Merge rust-types: rust: option names and counts as clap types (#534's types) (#627)
 - `4ac1e7c3` (2026-12-22) rust: the README says disfil --count=0 is refused
 - `757dbe63` (2026-12-21) rust: slant's refusal of a panel past memory reads for a single gather

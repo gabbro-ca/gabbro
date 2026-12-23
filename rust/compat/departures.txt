@@ -53,6 +53,8 @@ agc (float or double data only): a native_int file still gets "run dd first"
 agc (float or double data only): a complex file is refused with the truth, never "run dd first"
 envelope (float or double data only): a native_int file still gets "run dd first"
 envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
+psd (float or double data only): a native_int file still gets "run dd first"
+psd (float or double data only): a complex file is refused with the truth, never "run dd first"
 
 # the type refusal of a side file is pipeline::side's, which names the
 # option and the file's type where C's names the file's role

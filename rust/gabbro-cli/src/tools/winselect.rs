@@ -276,7 +276,7 @@ impl ToolArgs for Args {
         let Windows { nwin, per } = steps::winselect_input(&meta, dtype, &name)?;
         let bytes = per * dtype.size();
         let mut files = inp.files();
-        files.extend(self.drop.iter().cloned());
+        files.extend(cli::side_files(&[drop]));
 
         // a file is read again; a pipe is held whole, or spilled past --mem
         let mut again = match inputs[0].clone().filter(|p| p.is_file() || reads_store(p)) {

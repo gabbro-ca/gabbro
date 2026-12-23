@@ -290,9 +290,10 @@ impl Stats {
     }
 
     /// The json report, `schema` naming it, every number in full. A nan
-    /// or an infinity, which json has no number for, is `null`.
+    /// or an infinity, which json has no number for, is the string
+    /// `"nan"`, `"inf"` or `"-inf"`, so a reader can still tell them apart.
     pub fn json(&self, schema: &str) -> String {
-        let d = |v: f64| if v.is_finite() { fmt_double(v) } else { "null".to_string() };
+        let d = |v: f64| if v.is_finite() { fmt_double(v) } else { format!("\"{}\"", fmt_double(v)) };
         let mut s = format!("{{\"schema\":\"{schema}\"");
         for (name, v) in [("rms", self.rms()), ("mean", self.mean()), ("norm", self.norm()), ("variance", self.variance()), ("stddev", self.stddev())] {
             s.push_str(&format!(",\"{name}\":{}", d(v)));
@@ -387,9 +388,8 @@ mod tests {
     }
 
     #[test]
-    fn a_nan_in_the_json_is_null() {
-        let j = of(&[1.0, f32::NAN, f32::INFINITY]).json("gabbro.attr/1");
-        assert!(!j.contains("nan") && !j.contains("inf"), "{j}");
-        assert!(j.contains("\"max\":null"), "{j}");
+    fn a_nan_or_an_infinity_in_the_json_is_a_string() {
+        let j = of(&[1.0, f32::NAN, f32::INFINITY, -2.0]).json("gabbro.attr/1");
+        assert!(j.contains("\"max\":\"inf\"") && j.contains("\"rms\":\"nan\"") && j.contains("\"min\":-2"), "{j}");
     }
 }
