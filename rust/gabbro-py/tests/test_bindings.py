@@ -168,17 +168,6 @@ def test_fft3_is_numpy_fft_along_its_axis_centred(dt, tol):
     assert np.max(np.abs(g.fft3(g.fft3(odd), inv=True) - odd)) <= tol * np.max(np.abs(odd))
 
 
-def test_fft3_holds_its_lines_to_mem():
-    # a prime length along axis 1 takes Bluestein's transform, whose
-    # scratch is refused before anything runs, naming --opt; a fast
-    # length of about the same size runs within the same budget
-    a = (A[0, 0] + 1j * A[0, 1]).astype("c8")
-    with pytest.raises(ValueError, match=r"needs about .* on 1 thread.*--opt \(a length"):
-        g.fft3(a, axis=1, n=1_000_003, mem=0.1)
-    got = g.fft3(a, axis=1, n=1_000_003, opt=True, mem=0.1)
-    assert got.shape == (1_000_065,)
-
-
 def test_fft3_takes_complex_samples_only():
     with pytest.raises(ValueError, match="complex samples only"):
         g.fft3(A)

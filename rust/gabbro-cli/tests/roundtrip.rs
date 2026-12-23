@@ -1332,3 +1332,25 @@ fn arrow_to_a_terminal_is_refused() {
     assert!(!shown_text.contains("ARROW1"), "no arrow stream should reach a terminal:\n{shown_text}");
     assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
 }
+
+/// gb fft3 holds each thread's line and scratch along axis 1 to --mem: a
+/// prime length past it is refused before the output exists, naming
+/// --opt, and --opt's fast length then runs within the same budget.
+#[test]
+fn fft3_holds_its_lines_along_axis_1_to_mem() {
+    let dir = workdir("fft3-mem");
+    let mut v = b"n1=64\nd1=0.004\nn2=2\ndata_format=\"native_complex\"\nesize=8\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    for i in 0..128 {
+        v.extend_from_slice(&(i as f32 * 0.3).sin().to_ne_bytes());
+        v.extend_from_slice(&0f32.to_ne_bytes());
+    }
+    fs::write(dir.join("c.rsf"), v).unwrap();
+    let o = gb(&dir, &["fft3", "--axis=1", "--n=1000003", "--mem=0.1", "c.rsf", "s.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("on 1 thread") && err.contains("--opt (a length"), "{err}");
+    assert!(!dir.join("s.rsf").exists());
+    ok(gb(&dir, &["fft3", "--axis=1", "--n=1000003", "--opt", "--mem=0.1", "c.rsf", "s.rsf"]).output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("s.rsf"));
+    assert!(hdr.contains("n1=1000065") && data.len() == 2 * 2 * 1000065, "{hdr}");
+}
