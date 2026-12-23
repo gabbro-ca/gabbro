@@ -85,6 +85,14 @@ pub(crate) fn parts(sml: f64, med: f64, big: f64) -> (f64, f64) {
     }
 }
 
+/// Whether the square of `x` adds as it is: `x` in the middle part, zero
+/// or nan. Sums of these squares alone are the three parts' sums to the
+/// bit, the small and big parts being zero.
+#[inline]
+pub(crate) fn middle(x: f64) -> bool {
+    x.is_nan() || x == 0.0 || (TSML..=TBIG).contains(&x.abs())
+}
+
 /// The part of three, small, middle or big (0, 1 or 2), that the square
 /// of `x` goes in, and the square scaled for that part: a sum of these
 /// per part is a [`Squares`] whose parts can be summed apart (over boxes,

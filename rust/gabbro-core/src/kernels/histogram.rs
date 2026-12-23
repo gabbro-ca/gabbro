@@ -9,7 +9,7 @@ use std::num::NonZeroUsize;
 use crate::axis::{snap, Axis};
 use crate::kernels::quantile::Notes;
 use crate::token;
-use crate::{bail, Meta, Real, Result};
+use crate::{bail, mem, Meta, Real, Result};
 
 /// The bins asked for: how many, and the range they span (the data's
 /// own extremes where not given).
@@ -19,6 +19,10 @@ pub struct Histogram {
     pub min: Option<f64>,
     pub max: Option<f64>,
 }
+
+/// Bytes a bin holds while the input is counted: its 64-bit counter, its
+/// int32 count, and that count's copy in the output block.
+const BIN_BYTES: f64 = 16.0;
 
 /// The range the bins span, and the width of one.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,6 +56,23 @@ impl Histogram {
             bail!("the range {} to {} is too wide to bin; give --min and --max", token::double(lo), token::double(hi));
         }
         Ok(Range { lo, hi, width })
+    }
+
+    /// The bins refused before any is made when they do not fit `budget`
+    /// bytes (and what memory can address), so a mistyped --n1 is said,
+    /// not run out of memory on.
+    pub fn fits(&self, budget: u64) -> Result<()> {
+        let room = budget.min(isize::MAX as u64) as f64;
+        let need = self.nbin.get() as f64 * BIN_BYTES;
+        if need > room {
+            bail!(
+                "--n1={} bins need about {} GB to count, more than the {} GB budget; give a smaller --n1",
+                self.nbin,
+                mem::gigabytes(need, true),
+                mem::gigabytes(room, false)
+            );
+        }
+        Ok(())
     }
 
     /// The output's header: one axis of the bin centres. A float input's
@@ -153,5 +174,14 @@ mod tests {
         assert_eq!(err(hist(2, None, Some(f64::INFINITY)), &v), "--max=inf is not finite");
         assert_eq!(err(hist(2, None, None), &[f64::NAN]), "every value is nan; nothing to count");
         assert_eq!(err(hist(1, None, None), &[-1e308, 1e308]), "the range -1".to_string() + &"0".repeat(308) + " to 1" + &"0".repeat(308) + " is too wide to bin; give --min and --max");
+    }
+
+    #[test]
+    fn bins_past_the_budget_are_refused_before_any_is_made() {
+        assert!(hist(1 << 20, None, None).fits(16 << 20).is_ok());
+        let e = hist((1 << 20) + 1, None, None).fits(16 << 20).unwrap_err().to_string();
+        assert!(e.starts_with("--n1=1048577 bins need about 0.0157 GB to count, more than the 0.0156 GB budget"), "{e}");
+        let e = hist(usize::MAX, None, None).fits(u64::MAX).unwrap_err().to_string();
+        assert!(e.contains("give a smaller --n1"), "{e}");
     }
 }

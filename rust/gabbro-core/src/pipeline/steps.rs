@@ -1030,6 +1030,7 @@ fn histogram_counts(h: &Histogram, b: &Block, r: &Range, notes: &Notes) -> Resul
 /// `notes`.
 pub fn histogram_of(h: &Histogram, m: &Meta, dtype: Dtype, src: &mut dyn Source, notes: &Notes) -> Result<(Meta, Block)> {
     histogram_input(m, dtype)?;
+    h.fits(mem::default_budget())?;
     let b = Block::read(src, dtype, m.counts().iter().product())?;
     let r = match &b {
         Block::F32(v) => h.range_of(v)?,
@@ -1052,11 +1053,17 @@ pub fn histogram(h: Histogram, notes: Notes) -> Step {
 
 impl StepSpec for HistogramSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The bins are held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         histogram_input(m, dtype)?;
         let (Some(lo), Some(hi)) = (self.h.min, self.h.max) else {
             bail!("in a chain the bins need --min and --max, since the data's own extremes are not known before it is read; run histogram alone for those");
         };
         let r = self.h.range(lo, hi)?;
+        self.h.fits(budget)?;
         let run = HistogramRun { h: self.h, r, notes: self.notes.clone() };
         Ok(Started { meta: self.h.meta(&r, dtype == Dtype::F64), dtype: Dtype::I32, run: Run::Whole(Box::new(run)) })
     }

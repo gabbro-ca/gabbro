@@ -682,6 +682,24 @@ fn a_dip_file_is_read_in_step_with_the_panels_it_slopes() {
     assert!(err.contains("--dip holds nan"), "{err}");
 }
 
+/// A count of bins past what memory holds (a mistyped --n1) is refused
+/// before any bin is made, alone and in a chain, and nothing is written.
+#[test]
+fn histogram_bins_past_memory_are_refused_before_counting() {
+    let dir = workdir("histogram-bins");
+    cube(&dir, "x.rsf", &[4, 2], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+    let many = "--n1=1000000000000000";
+    for args in [
+        &["histogram", many, "x.rsf", "o.rsf"][..],
+        &["chain", "x.rsf", "o.rsf", "--", "histogram", many, "--min=0", "--max=9"],
+    ] {
+        let o = gb(&dir, args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("bins need about") && err.contains("give a smaller --n1"), "{args:?}: {err}");
+        assert!(!dir.join("o.rsf").exists(), "{args:?}");
+    }
+}
+
 #[test]
 fn a_one_sample_trace_is_resampled_stretched_and_filtered() {
     // three traces of one sample each at t=0.1: resamp and stretch keep the
