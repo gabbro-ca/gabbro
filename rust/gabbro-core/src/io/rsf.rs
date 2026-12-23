@@ -55,8 +55,19 @@ pub enum Encoding {
     Ascii,
 }
 
+impl Encoding {
+    /// The name `data_format` gives it, before the type.
+    pub fn name(self) -> &'static str {
+        match self {
+            Encoding::Native => "native",
+            Encoding::Xdr => "xdr",
+            Encoding::Ascii => "ascii",
+        }
+    }
+}
+
 /// RSF's `data_format` names, with the element type and encoding each
-/// gives. A writer only uses the native ones.
+/// gives. Only float has an xdr and an ascii form.
 const DATA_FORMATS: [(&str, Dtype, Encoding); 8] = [
     ("native_float", Dtype::F32, Encoding::Native),
     ("native_double", Dtype::F64, Encoding::Native),
@@ -78,7 +89,33 @@ fn data_format(name: &str) -> Result<(Dtype, Encoding)> {
 
 /// The native `data_format` of `dtype`, if RSF has one.
 fn native_name(dtype: Dtype) -> Option<&'static str> {
-    DATA_FORMATS.iter().find(|(_, d, e)| *d == dtype && *e == Encoding::Native).map(|(n, ..)| *n)
+    format_name(dtype, Encoding::Native)
+}
+
+/// The `data_format` of `dtype` in `encoding`, if RSF has one.
+fn format_name(dtype: Dtype, encoding: Encoding) -> Option<&'static str> {
+    DATA_FORMATS.iter().find(|&&(_, d, e)| d == dtype && e == encoding).map(|(n, ..)| *n)
+}
+
+/// The element type and encoding a `data_format` names, with the names
+/// there are when it names none.
+pub fn parse_data_format(name: &str) -> std::result::Result<(Dtype, Encoding), String> {
+    DATA_FORMATS.iter().find(|(n, ..)| *n == name).map(|&(_, d, e)| (d, e)).ok_or_else(|| {
+        let names: Vec<&str> = DATA_FORMATS.iter().map(|(n, ..)| *n).collect();
+        format!("no data_format named '{name}' (there are {})", names.join(", "))
+    })
+}
+
+/// Refuse samples of `dtype` in a binary of `encoding`: only float has an
+/// xdr and an ascii form (a native one is [`check_writable`]'s to refuse).
+pub fn check_encoding(dtype: Dtype, encoding: Encoding) -> Result<()> {
+    if encoding != Encoding::Native && format_name(dtype, encoding).is_none() {
+        bail!(
+            "an RSF {} binary holds float samples only, not {dtype}; convert them to float first (gb dd --type=float)",
+            encoding.name()
+        );
+    }
+    Ok(())
 }
 
 /// Refuse a cube RSF can't hold: more than MAX_DIM axes, an axis with more
@@ -584,8 +621,7 @@ impl Header {
     }
 
     /// The header text as a writer emits it: history, free keys, then
-    /// the axes' keys, esize, data_format and in. A writer's header is
-    /// always native.
+    /// the axes' keys, esize, data_format and in.
     pub(crate) fn compose(&self, stamp: Option<&str>) -> Vec<u8> {
         let mut b = Vec::with_capacity(512);
         for line in self.history.iter().map(String::as_str).chain(stamp) {
@@ -624,7 +660,7 @@ impl Header {
             }
         }
         kv(&mut b, "esize", &self.esize().to_string(), false);
-        kv(&mut b, "data_format", native_name(self.dtype).unwrap_or("native_float"), true);
+        kv(&mut b, "data_format", format_name(self.dtype, self.encoding).unwrap_or("native_float"), true);
         if let Some(v) = &self.data_in {
             kv(&mut b, "in", v, true);
         }
@@ -774,6 +810,81 @@ fn slurp(r: &mut dyn Read) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
         }
         if buf.len() > HDR_MAX {
             bail!("header exceeds 1 MiB, the cap, before any binary separator");
+        }
+    }
+}
+
+/// The floats in `bytes`, host order, refused when they hold part of one.
+fn floats(bytes: &[u8]) -> Result<impl Iterator<Item = f32> + '_> {
+    let (whole, part) = bytes.as_chunks::<4>();
+    if !part.is_empty() {
+        bail!("an xdr or ascii binary is written a whole float at a time");
+    }
+    Ok(whole.iter().map(|&c| f32::from_ne_bytes(c)))
+}
+
+/// The numbers on a line of an ascii_float binary.
+const ASCII_PER_LINE: usize = 8;
+
+/// How a writer spells its samples, with what an ascii binary needs to
+/// know of its line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Spelling {
+    Native,
+    Xdr,
+    /// `column` numbers are on the line being written.
+    Ascii { column: usize },
+}
+
+impl Spelling {
+    fn of(e: Encoding) -> Spelling {
+        match e {
+            Encoding::Native => Spelling::Native,
+            Encoding::Xdr => Spelling::Xdr,
+            Encoding::Ascii => Spelling::Ascii { column: 0 },
+        }
+    }
+
+    fn encoding(self) -> Encoding {
+        match self {
+            Spelling::Native => Encoding::Native,
+            Spelling::Xdr => Encoding::Xdr,
+            Spelling::Ascii { .. } => Encoding::Ascii,
+        }
+    }
+
+    /// Write `bytes`, samples in host order, to `w` as this spells them:
+    /// as they are, big-endian floats, or ascii text, each number the
+    /// shortest that reads back as it (with an exponent past 1e16 or below
+    /// 1e-4, as %g has it) and a space, [`ASCII_PER_LINE`] to a line.
+    fn write(&mut self, w: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
+        let bad = |e: Error| io::Error::new(io::ErrorKind::InvalidInput, e.to_string());
+        match self {
+            Spelling::Native => w.write_all(bytes),
+            Spelling::Xdr => floats(bytes).map_err(bad)?.try_for_each(|v| w.write_all(&v.to_be_bytes())),
+            Spelling::Ascii { column } => {
+                for v in floats(bytes).map_err(bad)? {
+                    match v.abs() {
+                        a if !a.is_finite() => write!(w, "{} ", nonfinite(v.into()))?,
+                        a if a != 0.0 && !(1e-4..1e16).contains(&a) => write!(w, "{v:e} ")?,
+                        _ => write!(w, "{v} ")?,
+                    }
+                    *column += 1;
+                    if *column == ASCII_PER_LINE {
+                        w.write_all(b"\n")?;
+                        *column = 0;
+                    }
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// End the last line of an ascii binary, if it is part written.
+    fn finish(self, w: &mut impl Write) -> io::Result<()> {
+        match self {
+            Spelling::Ascii { column } if column != 0 => w.write_all(b"\n"),
+            _ => Ok(()),
         }
     }
 }
@@ -1134,6 +1245,8 @@ pub struct RsfOut {
     /// The binary's file once the header is out (a split output only).
     bin_file: Option<Target>,
     stage: Stage,
+    /// How the samples are spelled, which the header says from the start.
+    spelling: Spelling,
     /// A caution about where the output landed, for the tool to print.
     pub note: Option<String>,
 }
@@ -1153,7 +1266,7 @@ impl RsfOut {
     /// Plan `path`'s binary (or stdout's, when None) by `layout` and
     /// create the header file.
     pub fn create(path: Option<&Path>, layout: Layout) -> Result<RsfOut> {
-        Self::create_guarded(path, layout, &[])
+        Self::create_guarded(path, layout, Encoding::Native, &[])
     }
 
     /// [`RsfOut::create`], refusing first an output whose header or binary
@@ -1161,7 +1274,10 @@ impl RsfOut {
     /// mapped input would be cut from under its reader). Every check is
     /// made before the output exists, so a refusal leaves nothing to
     /// clean up and touches no file.
-    pub fn create_guarded(path: Option<&Path>, layout: Layout, inputs: &[PathBuf]) -> Result<RsfOut> {
+    /// The samples are spelled as `form` says (an xdr or ascii form holds
+    /// float samples only, which [`Sink::start`](crate::io::Sink::start)
+    /// checks).
+    pub fn create_guarded(path: Option<&Path>, layout: Layout, form: Encoding, inputs: &[PathBuf]) -> Result<RsfOut> {
         let mut note = None;
         let (hdr_file, binary, hdr): (Option<Target>, Binary, Stream) = match path {
             None => match Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
@@ -1202,7 +1318,7 @@ impl RsfOut {
                 (Some(Target { path: p.to_path_buf(), made: meta.is_none() }), binary, stream(f))
             }
         };
-        Ok(RsfOut { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), note })
+        Ok(RsfOut { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), spelling: Spelling::of(form), note })
     }
 
     /// This writer's own history line, emitted after the inherited ones.
@@ -1252,17 +1368,19 @@ impl RsfOut {
         Ok(())
     }
 
-    /// Write raw binary bytes, emitting the header first if it is not out.
+    /// Write samples' bytes in host order, emitting the header first if it
+    /// is not out. An xdr or ascii binary takes whole floats.
     pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
         self.start_samples()?;
         let Stage::Samples { hdr, bin } = &mut self.stage else { bail!("the output is closed") };
-        bin.as_mut().unwrap_or(hdr).write_all(bytes).map_err(|e| Error::io(format!("cannot write binary: {e}")))
+        self.spelling.write(bin.as_mut().unwrap_or(hdr), bytes).map_err(|e| Error::io(format!("cannot write binary: {e}")))
     }
 
     /// Flush and close; the output is kept.
     pub fn finish(mut self) -> Result<()> {
         self.start_samples()?;
         if let Stage::Samples { hdr, bin } = &mut self.stage {
+            self.spelling.finish(bin.as_mut().unwrap_or(hdr)).map_err(|e| Error::io(format!("cannot write binary: {e}")))?;
             for w in bin.iter_mut().chain([hdr]) {
                 w.flush().map_err(|e| Error::io(format!("cannot flush output: {e}")))?;
             }
@@ -1310,7 +1428,10 @@ impl crate::io::Sink for RsfOut {
         // the writer refused this when it was made; a caller that made an
         // RsfOut directly gets the same refusal here
         check_writable(m, dtype)?;
+        let form = self.spelling.encoding();
+        check_encoding(dtype, form)?;
         self.header.set_dtype(dtype)?;
+        self.header.encoding = form;
         self.header.set_meta(m)
     }
 
@@ -1583,6 +1704,39 @@ mod tests {
         assert!(parse_ascii(b"1 2 x", 3).is_err_and(|e| e.to_string().contains("'x'")));
         assert!(parse_ascii(b"1 2", 3).is_err());
         assert!(parse_ascii(b"1 2 3 4", 3).is_err());
+    }
+
+    #[test]
+    fn xdr_and_ascii_write_and_read_back() {
+        use crate::io::Sink;
+        let want: Vec<f32> = vec![1.0, -2.5, 0.1, 1e-30, 3e38, f32::INFINITY, -0.0, 7.0, 8.0, f32::MIN_POSITIVE];
+        let m = Meta { axes: vec![crate::Axis::new(want.len(), 1.0, 0.0)], ..Default::default() };
+        let dir = std::env::temp_dir().join(format!("gb-rsf-forms-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        for (form, name) in [(Encoding::Xdr, "xdr_float"), (Encoding::Ascii, "ascii_float")] {
+            let path = dir.join(format!("{name}.rsf"));
+            let mut out = RsfOut::create_guarded(Some(&path), Layout::Packed, form, &[]).unwrap();
+            out.start(&m, Dtype::F32).unwrap();
+            // in two writes, the second starting part way along an ascii line
+            out.write(bytemuck::cast_slice(&want[..3])).unwrap();
+            out.write(bytemuck::cast_slice(&want[3..])).unwrap();
+            out.finish().unwrap();
+            let raw = fs::read(&path).unwrap();
+            let at = raw.windows(SEP.len()).position(|w| w == SEP).unwrap();
+            assert!(String::from_utf8_lossy(&raw[..at]).contains(&format!("data_format=\"{name}\"")));
+            if form == Encoding::Ascii {
+                let text = String::from_utf8(raw[at + SEP.len()..].to_vec()).unwrap();
+                assert_eq!(text, "1 -2.5 0.1 1e-30 3e38 inf -0 7 \n8 1.1754944e-38 \n");
+            }
+            let mut inp = RsfIn::open(Some(&path)).unwrap();
+            let mut got = vec![0.0f32; want.len()];
+            inp.read_exact(bytemuck::cast_slice_mut(&mut got)).unwrap();
+            assert_eq!(bytemuck::cast_slice::<f32, u32>(&got), bytemuck::cast_slice::<f32, u32>(&want), "{name}");
+        }
+        let mut out = RsfOut::create_guarded(Some(&dir.join("int.rsf")), Layout::Packed, Encoding::Xdr, &[]).unwrap();
+        assert!(out.start(&m, Dtype::I32).is_err_and(|e| e.to_string().contains("float samples only, not int32")));
+        drop(out);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

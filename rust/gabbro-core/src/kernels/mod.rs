@@ -11,6 +11,7 @@ pub mod attr;
 pub mod bandpass;
 pub mod clip;
 pub mod cut;
+pub mod dd;
 pub mod deco;
 pub mod dip;
 pub mod disfil;

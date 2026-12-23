@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'dd'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -38,6 +38,9 @@ FLAGS = {
 ## rust, whose long options take their values after an =
 SIDE_FILES = {('mutter', 'x'), ('mutter', 'tmute'), ('slant', 'x'), ('nmo', 'vel'), ('nmo', 'x'), ('inmo', 'vel'), ('inmo', 'x'), ('velan', 'x'), ('pwd', 'dip'), ('pwsmooth', 'dip'),
               ('winselect', 'drop'), ('winselect', 'keepout'), ('winselect', 'rmsout')}
+## a C param the port spells another way: dd's form= is the --rsf-form
+## every tool takes
+RENAMED = {('dd', 'form'): 'rsf-form', ('dd', 'data_format'): 'data-format'}
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included
 REPORTS = {'disfil', 'attr', 'in'}
@@ -70,6 +73,8 @@ def translate(tool, args):
         elif key == 'verbose':
             if on:
                 out.append('--verbose')
+        elif (tool, key) in RENAMED:
+            out.append(f'--{RENAMED[(tool, key)]}={val}')
         elif (tool, key) in FLAGS:
             flag = FLAGS[(tool, key)]
             if flag is None:

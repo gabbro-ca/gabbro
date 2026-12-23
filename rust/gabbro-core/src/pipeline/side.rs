@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use crate::io::any::writes_store;
 use crate::io::dtype::{Dtype, Precision};
-use crate::io::{Block, Layout, Reader, Sink, Source, Writer};
+use crate::io::{Block, Encoding, Layout, Reader, Sink, Source, Writer};
 use crate::meta::Meta;
 use crate::{bail, Result};
 
@@ -127,7 +127,7 @@ pub fn int_block(v: &[i32]) -> Block {
 /// returns, so it is kept whatever the run does next; a failure leaves
 /// nothing behind. Returns the writer's note on where an RSF binary went,
 /// when it has one, for the tool to say.
-pub fn write(path: &Path, meta: &Meta, dtype: Dtype, block: Block, layout: Layout, inputs: &[PathBuf]) -> Result<Option<String>> {
+pub fn write(path: &Path, meta: &Meta, dtype: Dtype, block: Block, layout: Layout, form: Encoding, inputs: &[PathBuf]) -> Result<Option<String>> {
     let count: usize = meta.counts().iter().product();
     if block.bytes().len() != count * dtype.size() {
         bail!(
@@ -138,8 +138,9 @@ pub fn write(path: &Path, meta: &Meta, dtype: Dtype, block: Block, layout: Layou
         );
     }
     let stream = path.extension().is_some_and(|e| e == "arrows" || e == "arrow");
-    let layout = if writes_store(path) || stream { Layout::Auto } else { layout };
-    let mut out = Writer::create_as(Some(path), meta, dtype, None, layout, inputs)?;
+    // a store or a stream has no datapath and no form
+    let (layout, form) = if writes_store(path) || stream { (Layout::Auto, Encoding::Native) } else { (layout, form) };
+    let mut out = Writer::create_as(Some(path), meta, dtype, None, layout, form, inputs)?;
     let note = out.note().map(str::to_string);
     out.start(meta, dtype)?;
     out.write_block(block)?;
@@ -194,7 +195,7 @@ mod tests {
         for name in ["k.rsf", "k.zarr", "k.arrows"] {
             let p = dir.join(name);
             // a layout is the RSF file's alone: a store or a stream ignores it
-            let note = super::write(&p, &m, Dtype::I32, int_block(&[0, 2, 5]), Layout::Packed, &[]).unwrap();
+            let note = super::write(&p, &m, Dtype::I32, int_block(&[0, 2, 5]), Layout::Packed, Encoding::Native, &[]).unwrap();
             assert!(note.is_none());
             let mut r = Reader::open(Some(&p)).unwrap();
             assert_eq!((r.dtype(), r.meta().counts()), (Dtype::I32, vec![3]));
@@ -207,13 +208,13 @@ mod tests {
         }
         // a block that is not what the header says is refused, and nothing is made
         let p = dir.join("short.rsf");
-        let e = super::write(&p, &m, Dtype::F32, Block::F32(vec![1.0]), Layout::Auto, &[]).unwrap_err().to_string();
+        let e = super::write(&p, &m, Dtype::F32, Block::F32(vec![1.0]), Layout::Auto, Encoding::Native, &[]).unwrap_err().to_string();
         assert!(e.contains("was handed 4 bytes for 3 samples of float32"), "{e}");
         assert!(!p.exists());
         // an input is never written over
         let x = dir.join("k.rsf");
         let held = std::fs::read(&x).unwrap();
-        assert!(super::write(&x, &m, Dtype::I32, int_block(&[1, 1, 1]), Layout::Auto, std::slice::from_ref(&x)).is_err());
+        assert!(super::write(&x, &m, Dtype::I32, int_block(&[1, 1, 1]), Layout::Auto, Encoding::Native, std::slice::from_ref(&x)).is_err());
         assert_eq!(std::fs::read(&x).unwrap(), held);
         // read back as a side input of ints, and a float file refused
         assert_eq!(read_ints("drop", &x, "window indices").unwrap(), vec![0, 2, 5]);
