@@ -4,15 +4,18 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/histogram/main.c.
 
+use std::num::NonZeroUsize;
+
 use crate::axis::{snap, Axis};
-use crate::kernels::quantile::{num, Notes};
+use crate::kernels::quantile::Notes;
+use crate::token;
 use crate::{bail, Meta, Real, Result};
 
 /// The bins asked for: how many, and the range they span (the data's
 /// own extremes where not given).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Histogram {
-    pub nbin: usize,
+    pub nbin: NonZeroUsize,
     pub min: Option<f64>,
     pub max: Option<f64>,
 }
@@ -32,21 +35,21 @@ impl Histogram {
         let lo = self.min.unwrap_or(lo);
         let hi = self.max.unwrap_or(hi);
         if self.min.is_some() && !lo.is_finite() {
-            bail!("--min={} is not finite", num(lo));
+            bail!("--min={} is not finite", token::double(lo));
         }
         if self.max.is_some() && !hi.is_finite() {
-            bail!("--max={} is not finite", num(hi));
+            bail!("--max={} is not finite", token::double(hi));
         }
         // a nan on either side is no range either
         if lo.partial_cmp(&hi) != Some(std::cmp::Ordering::Less) {
             if self.min.is_some() || self.max.is_some() {
-                bail!("--min={} is not below --max={}", num(lo), num(hi));
+                bail!("--min={} is not below --max={}", token::double(lo), token::double(hi));
             }
-            bail!("the data is constant at {}; give --min and --max to bin it", num(lo));
+            bail!("the data is constant at {}; give --min and --max to bin it", token::double(lo));
         }
-        let width = (hi - lo) / self.nbin as f64;
+        let width = (hi - lo) / self.nbin.get() as f64;
         if !width.is_finite() {
-            bail!("the range {} to {} is too wide to bin; give --min and --max", num(lo), num(hi));
+            bail!("the range {} to {} is too wide to bin; give --min and --max", token::double(lo), token::double(hi));
         }
         Ok(Range { lo, hi, width })
     }
@@ -57,7 +60,7 @@ impl Histogram {
     pub fn meta(&self, r: &Range, double: bool) -> Meta {
         let (d, o) = (r.width, r.lo + r.width / 2.0);
         let (d, o) = if double { (d, o) } else { (snap(d), snap(o)) };
-        let axis = Axis { label: Some("Value".into()), ..Axis::new(self.nbin, d, o) };
+        let axis = Axis { label: Some("Value".into()), ..Axis::new(self.nbin.get(), d, o) };
         Meta { axes: vec![axis], ..Meta::default() }
     }
 
@@ -90,7 +93,7 @@ impl Histogram {
     /// said in `notes`. A bin holding more values than an int32 counts is
     /// refused, where it would otherwise wrap.
     pub fn count<T: Real>(&self, v: &[T], r: &Range, notes: &Notes) -> Result<Vec<i32>> {
-        let mut cnt = vec![0u64; self.nbin];
+        let mut cnt = vec![0u64; self.nbin.get()];
         let (mut dropped, mut nan) = (0usize, 0usize);
         for x in v {
             let x: f64 = x.as_();
@@ -102,11 +105,11 @@ impl Histogram {
                 dropped += 1;
                 continue;
             }
-            let k = (((x - r.lo) / r.width) as usize).min(self.nbin - 1);
+            let k = (((x - r.lo) / r.width) as usize).min(self.nbin.get() - 1);
             cnt[k] += 1;
         }
         if dropped > 0 {
-            notes.say(format!("{dropped} values outside [{}, {}] dropped", num(r.lo), num(r.hi)));
+            notes.say(format!("{dropped} values outside [{}, {}] dropped", token::double(r.lo), token::double(r.hi)));
         }
         if nan > 0 {
             notes.say(format!("{nan} nan values dropped"));
@@ -125,7 +128,7 @@ mod tests {
     use super::*;
 
     fn hist(nbin: usize, min: Option<f64>, max: Option<f64>) -> Histogram {
-        Histogram { nbin, min, max }
+        Histogram { nbin: NonZeroUsize::new(nbin).unwrap(), min, max }
     }
 
     #[test]

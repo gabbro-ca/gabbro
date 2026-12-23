@@ -23,6 +23,7 @@ use crate::meta::{parse_double, parse_int};
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
 use crate::meta::{Kv, Meta, Value};
+use crate::token;
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
 /// The stems of an axis's keys: `n1`, `d1`, `o1`, `label1`, `unit1`.
@@ -414,26 +415,6 @@ pub fn quote(val: &str) -> String {
     String::from_utf8(out).expect("quoting keeps utf-8")
 }
 
-/// A float as RSF writes it (ADR 0006), C's `nan` and `inf` included:
-/// the shortest positional token that reads back as exactly `v`: Rust's
-/// own formatting, which never uses exponent form. Where two shortest
-/// tokens read back alike (an exact tie, past 1e14 or so) it may pick
-/// the other one from C's fmt.c, which rounds half to even; both read
-/// back as `v`.
-fn fmt_double(v: f64) -> String {
-    if v.is_finite() { v.to_string() } else { nonfinite(v) }
-}
-
-fn nonfinite(v: f64) -> String {
-    if v.is_nan() {
-        "nan".into()
-    } else if v > 0.0 {
-        "inf".into()
-    } else {
-        "-inf".into()
-    }
-}
-
 // ---- the header ----------------------------------------------------------
 
 /// An RSF header, typed: its axes, its free keys, its history lines, its
@@ -610,13 +591,13 @@ impl Header {
             match &k.val {
                 Value::Str(s) => kv(&mut b, &k.key, s, true),
                 Value::Int(i) => kv(&mut b, &k.key, &i.to_string(), false),
-                Value::Float(f) => kv(&mut b, &k.key, &fmt_double(*f), false),
+                Value::Float(f) => kv(&mut b, &k.key, &token::double(*f), false),
             }
         }
         for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
             kv(&mut b, &format!("n{i}"), &ax.n.to_string(), false);
-            kv(&mut b, &format!("d{i}"), &fmt_double(ax.d), false);
-            kv(&mut b, &format!("o{i}"), &fmt_double(ax.o), false);
+            kv(&mut b, &format!("d{i}"), &token::double(ax.d), false);
+            kv(&mut b, &format!("o{i}"), &token::double(ax.o), false);
             for (stem, v) in [("label", &ax.label), ("unit", &ax.unit)] {
                 if let Some(s) = v {
                     kv(&mut b, &format!("{stem}{i}"), s, true);
@@ -1527,13 +1508,13 @@ mod tests {
 
     #[test]
     fn shortest_tokens() {
-        assert_eq!(fmt_double(1.0), "1");
-        assert_eq!(fmt_double(0.5), "0.5");
-        assert_eq!(fmt_double(0.004), "0.004");
-        assert_eq!(fmt_double(1e-5), "0.00001");
-        assert_eq!(fmt_double(1234567.0), "1234567");
-        assert_eq!(fmt_double(-0.0), "-0");
-        assert_eq!(fmt_double(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(token::double(1.0), "1");
+        assert_eq!(token::double(0.5), "0.5");
+        assert_eq!(token::double(0.004), "0.004");
+        assert_eq!(token::double(1e-5), "0.00001");
+        assert_eq!(token::double(1234567.0), "1234567");
+        assert_eq!(token::double(-0.0), "-0");
+        assert_eq!(token::double(0.1 + 0.2), "0.30000000000000004");
     }
 
     #[test]
@@ -1545,12 +1526,12 @@ mod tests {
             x ^= x << 17;
             let d = f64::from_bits(x);
             if d.is_finite() {
-                let t = fmt_double(d);
+                let t = token::double(d);
                 assert!(!t.contains(['e', 'E']), "{t} is in exponent form");
                 assert_eq!(parse_double(&t).map(f64::to_bits), Some(d.to_bits()), "{t}");
             }
         }
-        assert_eq!((fmt_double(f64::NAN), fmt_double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
+        assert_eq!((token::double(f64::NAN), token::double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
     }
 
     /// Read every sample of `hdr` (then `bin`, packed after it) as floats.

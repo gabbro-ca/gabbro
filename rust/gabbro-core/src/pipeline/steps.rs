@@ -35,6 +35,7 @@ use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::axis::Axis;
 use crate::meta::Meta;
+use crate::token;
 use crate::{bail, mem, Error, Real, Result};
 use crate::kernels::gain::Gain;
 use crate::kernels::mask::Mask;
@@ -47,7 +48,7 @@ use crate::kernels::threshold::Threshold;
 use crate::kernels::agc::Agc;
 use crate::kernels::deco::Deco;
 use crate::kernels::dip::Dip;
-use crate::kernels::dix::{self, Dix};
+use crate::kernels::dix::Dix;
 use crate::kernels::stretch::{Stretch, StretchArgs};
 use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
@@ -61,7 +62,6 @@ use crate::kernels::plane::Slope;
 use crate::kernels::pwd::Pwd;
 use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
-use crate::kernels::spike;
 use crate::kernels::winselect::Select;
 
 // ---- filter -------------------------------------------------------------------
@@ -1541,11 +1541,11 @@ impl StepSpec for DixSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("dix", dtype)?;
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to invert along") };
-        if ax1.d.is_nan() || ax1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        if !(ax1.d.is_finite() && ax1.d > 0.0) {
+            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
         }
-        if ax1.o.is_nan() || ax1.o < 0.0 {
-            bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", dix::num(ax1.o));
+        if !(ax1.o.is_finite() && ax1.o >= 0.0) {
+            bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", token::double(ax1.o));
         }
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
@@ -1663,7 +1663,7 @@ pub fn agc(rect: Vec<Option<NonZeroUsize>>, level: f64) -> Step {
 /// None when the input holds no samples, which leaves nothing to gain.
 pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dtype) -> Result<Option<Agc>> {
     if !level.is_finite() {
-        bail!("--level={} must be finite", dix::num(level));
+        bail!("--level={} must be finite", token::double(level));
     }
     real_only("agc", dtype)?;
     let counts = m.counts();
@@ -1778,7 +1778,7 @@ struct DecoSpec {
 pub fn deco(nf: Option<NonZeroUsize>, gap: NonZeroUsize, eps: f64, ensemble: bool) -> Result<Step> {
     let Some(nf) = nf else { bail!("no --nf says how many taps the filter has") };
     if !(eps >= 0.0 && eps.is_finite()) {
-        bail!("--eps={} must be finite and not negative", dix::num(eps));
+        bail!("--eps={} must be finite and not negative", token::double(eps));
     }
     let deco = Deco { nf: nf.get(), gap: gap.get(), eps };
     Ok(Box::new(DecoSpec { deco, ensemble }))
@@ -1853,14 +1853,14 @@ struct DipSpec {
 pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f64, pmax: f64, notes: Notes) -> Result<Step> {
     for (key, v) in [("p0", p0), ("pmax", pmax)] {
         if !v.is_finite() {
-            bail!("--{key}={} is not finite", dix::num(v));
+            bail!("--{key}={} is not finite", token::double(v));
         }
     }
     if pmax <= 0.0 {
         bail!("--pmax must be positive");
     }
     if p0.abs() > pmax {
-        bail!("--p0={} starts outside |p| <= --pmax={}", dix::num(p0), dix::num(pmax));
+        bail!("--p0={} starts outside |p| <= --pmax={}", token::double(p0), token::double(pmax));
     }
     Ok(Box::new(DipSpec { rect1: rect1.get(), rect2: rect2.get(), niter: niter.get(), p0, pmax, notes }))
 }
@@ -1883,7 +1883,7 @@ impl StepSpec for DipSpec {
         if self.p0.abs() > (n1 - 1) as f64 {
             bail!(
                 "--p0={} steps past the whole trace; |p0| must be at most n1-1 = {} samples per trace",
-                dix::num(self.p0),
+                token::double(self.p0),
                 n1 - 1
             );
         }
@@ -2063,7 +2063,7 @@ fn mute_times(path: &Path, ntr: usize, n2: usize) -> Result<Vec<f64>> {
         );
     }
     if let Some(k) = t.iter().position(|v| !v.is_finite()) {
-        bail!("--tmute holds {} at trace {}, not a time", spike::num(t[k]), k + 1);
+        bail!("--tmute holds {} at trace {}, not a time", token::double(t[k]), k + 1);
     }
     Ok(t)
 }
@@ -2161,7 +2161,7 @@ pub fn slant(a: SlantArgs, notes: Notes) -> Result<Step> {
         for (key, v) in [("p0", a.p0), ("dp", a.dp)] {
             let v = v.unwrap_or(0.0);
             if !v.is_finite() {
-                bail!("--{key}={} is not finite", spike::num(v));
+                bail!("--{key}={} is not finite", token::double(v));
             }
         }
         if a.dp.unwrap_or(0.0) <= 0.0 {
@@ -2174,7 +2174,7 @@ pub fn slant(a: SlantArgs, notes: Notes) -> Result<Step> {
 /// A header value the stack indexes with: nan or inf is refused.
 fn header_finite(key: &str, v: f64) -> Result<()> {
     if !v.is_finite() {
-        bail!("{key}={} is not finite", spike::num(v));
+        bail!("{key}={} is not finite", token::double(v));
     }
     Ok(())
 }
@@ -2225,7 +2225,7 @@ impl StepSpec for SlantSpec {
             let dx = recorded(key_f64("slant_d2"), a.dx, "slant_d2", "dx", "--inv needs --dx when the header does not record it")?;
             for (key, v) in [("x0", x0), ("dx", dx)] {
                 if !v.is_finite() {
-                    bail!("--{key}={} is not finite", spike::num(v));
+                    bail!("--{key}={} is not finite", token::double(v));
                 }
             }
             if nx < 1 {
@@ -2382,17 +2382,17 @@ impl MoveoutArgs {
         }
         if let Some(v) = self.v {
             if !v.is_finite() {
-                bail!("--v={} is not finite", dix::num(v));
+                bail!("--v={} is not finite", token::double(v));
             }
             if v.is_nan() || v <= 0.0 {
-                bail!("--v={} is not a velocity", dix::num(v));
+                bail!("--v={} is not a velocity", token::double(v));
             }
         }
         if !self.stretch.is_finite() {
-            bail!("--str={} is not finite", dix::num(self.stretch));
+            bail!("--str={} is not finite", token::double(self.stretch));
         }
         if self.stretch != 0.0 && self.stretch <= 1.0 {
-            bail!("--str={} must be above 1 (0 mutes nothing)", dix::num(self.stretch));
+            bail!("--str={} must be above 1 (0 mutes nothing)", token::double(self.stretch));
         }
         Ok(())
     }
@@ -2421,13 +2421,13 @@ impl MoveoutArgs {
         }
         for (key, v) in keys {
             if !v.is_finite() {
-                bail!("{key}={} is not finite", dix::num(v));
+                bail!("{key}={} is not finite", token::double(v));
             }
         }
         if a1.o.is_nan() || a1.o < 0.0 {
             bail!(
                 "the time axis starts at o1={}; moveout wants zero-offset time, at or after zero",
-                dix::num(a1.o)
+                token::double(a1.o)
             );
         }
         let x = match &self.x {
@@ -2452,7 +2452,7 @@ impl MoveoutArgs {
                     bail!("--vel must hold a single trace on the input's exact time axis (same n1, d1, o1)");
                 }
                 if let Some(i) = s.values.iter().position(|v| v.is_nan() || *v <= 0.0) {
-                    bail!("--vel holds {} at sample {}, not a velocity", dix::num(s.values[i]), i + 1);
+                    bail!("--vel holds {} at sample {}, not a velocity", token::double(s.values[i]), i + 1);
                 }
                 let dbl = s.is_double();
                 (s.values, dbl)
@@ -2588,13 +2588,13 @@ impl StepSpec for VelanSpec {
             header.extend([("d2", a2.d), ("o2", a2.o)]);
         }
         if let Some((key, v)) = header.into_iter().find(|(_, v)| !v.is_finite()) {
-            bail!("{key}={} is not finite", dix::num(v));
+            bail!("{key}={} is not finite", token::double(v));
         }
         // o1 is finite here
         if a1.o < 0.0 {
             bail!(
                 "the time axis starts at o1={}; moveout wants zero-offset time, at or after zero",
-                dix::num(a1.o)
+                token::double(a1.o)
             );
         }
         // --x gives one offset per trace in place of o2 + j d2, and its
@@ -2664,7 +2664,7 @@ impl SlopeBy {
         if let SlopeBy::P(p) = self
             && !p.is_finite()
         {
-            bail!("--p={} is not finite", dix::num(*p));
+            bail!("--p={} is not finite", token::double(*p));
         }
         Ok(())
     }
@@ -2695,7 +2695,7 @@ impl SlopeBy {
         {
             bail!(
                 "--p={} steps past the whole trace; |p| must be at most n1-1 = {} samples per trace",
-                dix::num(*p),
+                token::double(*p),
                 n1 - 1
             );
         }
@@ -2753,11 +2753,11 @@ impl SlopeSrc {
                 bail!(
                     "--dip holds {} at sample {i} of trace {j}, past the whole trace; |p| must be at most n1-1 = \
                      {} samples per trace",
-                    dix::num(v),
+                    token::double(v),
                     n1 - 1
                 );
             }
-            bail!("--dip holds {} at sample {i} of trace {j}; a slope must be finite", dix::num(v));
+            bail!("--dip holds {} at sample {i} of trace {j}; a slope must be finite", token::double(v));
         }
         Ok(Slope::Field(values))
     }

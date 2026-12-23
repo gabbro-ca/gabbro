@@ -7,6 +7,7 @@
 
 use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int, parse_int64, Meta, Value};
+use crate::token;
 use crate::{bail, Result};
 
 /// The longest header key, less one: a key this long or longer is
@@ -69,18 +70,6 @@ fn all_digits(t: &str) -> bool {
     !body.is_empty() && body.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// A float as a header writes it: the shortest token that reads back,
-/// positional, and nan, inf and -inf.
-fn token(v: f64) -> String {
-    if v.is_nan() {
-        "nan".into()
-    } else if v.is_infinite() {
-        (if v > 0.0 { "inf" } else { "-inf" }).into()
-    } else {
-        v.to_string()
-    }
-}
-
 /// A value as the history line carries it: a number that is not an
 /// integer as the header would write it, anything else as given. An
 /// integer past int64 is given as its digits, as [`typed`] keeps it in
@@ -88,7 +77,7 @@ fn token(v: f64) -> String {
 pub fn stamp_value(v: &str) -> String {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     match (parse_int64(v), parse_double(v)) {
-        (None, Some(x)) if !(all_digits(t) && t.parse::<i64>().is_err()) => token(x),
+        (None, Some(x)) if !(all_digits(t) && t.parse::<i64>().is_err()) => token::double(x),
         _ => v.to_string(),
     }
 }
@@ -183,7 +172,7 @@ impl Put {
 /// A value as the text a header line holds for it.
 fn text(v: &Value) -> String {
     match v {
-        Value::Float(x) => token(*x),
+        Value::Float(x) => token::double(*x),
         v => v.to_string(),
     }
 }
