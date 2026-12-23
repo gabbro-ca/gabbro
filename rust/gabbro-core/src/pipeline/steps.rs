@@ -2783,6 +2783,15 @@ impl SlopeSrc {
             SlopeSrc::Const(_) => Ok(()),
         }
     }
+
+    /// The files --dip reads, which no output may overwrite while the
+    /// slopes are taken from them.
+    fn files(&self) -> Vec<PathBuf> {
+        match self {
+            SlopeSrc::Dip { file, .. } => file.lock().unwrap_or_else(|e| e.into_inner()).files(),
+            SlopeSrc::Const(_) => Vec::new(),
+        }
+    }
 }
 
 /// Whether two headers have the same axes, n, d and o alike on every one:
@@ -2837,6 +2846,10 @@ struct PwdRun {
 impl SlabRun for PwdRun {
     fn finish(&self) -> Result<()> {
         self.slope.end()
+    }
+
+    fn reads(&self) -> Vec<PathBuf> {
+        self.slope.files()
     }
 
     /// The panels of --dip.
@@ -2961,6 +2974,10 @@ impl SlabRun for PwsmoothRun {
     fn more(&self, n: usize) -> usize {
         let panel = self.n1 * self.n2;
         n * panel * self.slope.bytes_per_sample() + n.min(rayon::current_num_threads()) * 4 * 8 * panel
+    }
+
+    fn reads(&self) -> Vec<PathBuf> {
+        self.slope.files()
     }
 }
 

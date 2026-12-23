@@ -682,6 +682,25 @@ fn a_dip_file_is_read_in_step_with_the_panels_it_slopes() {
     assert!(err.contains("--dip holds nan"), "{err}");
 }
 
+/// A chain never writes over the file --dip reads a panel at a time as it
+/// runs: refused before the output exists, as the tool alone refuses it,
+/// and the dip is left as it was.
+#[test]
+fn a_chain_never_writes_over_the_dip_it_reads() {
+    let dir = workdir("chain-dip-output");
+    let n = [16, 5, 4];
+    let len = n.iter().product::<usize>();
+    cube(&dir, "x.rsf", &n, &vec![1.0; len]);
+    cube(&dir, "p.rsf", &n, &vec![0.5; len]);
+    let keep = fs::read(dir.join("p.rsf")).unwrap();
+    for step in [&["pwd", "--dip=p.rsf"][..], &["pwsmooth", "--dip=p.rsf", "--rect=2"]] {
+        let o = gb(&dir, &[&["chain", "x.rsf", "p.rsf", "--"][..], step].concat()).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("is also an input"), "{step:?}: {err}");
+        assert_eq!(fs::read(dir.join("p.rsf")).unwrap(), keep, "{step:?}");
+    }
+}
+
 #[test]
 fn a_one_sample_trace_is_resampled_stretched_and_filtered() {
     // three traces of one sample each at t=0.1: resamp and stretch keep the

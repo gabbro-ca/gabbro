@@ -26,6 +26,8 @@
 pub mod side;
 pub mod steps;
 
+use std::path::PathBuf;
+
 
 
 use crate::io::dtype::Dtype;
@@ -101,6 +103,12 @@ pub trait SlabRun: Send {
     fn more(&self, n: usize) -> usize {
         let _ = n;
         0
+    }
+
+    /// The files it reads as it runs (a side file opened at its start
+    /// and read a slab at a time), which no output may overwrite.
+    fn reads(&self) -> Vec<PathBuf> {
+        Vec::new()
     }
 }
 
@@ -381,6 +389,19 @@ impl Plan {
     /// The output's format.
     pub fn dtype(&self) -> Dtype {
         self.out.dtype
+    }
+
+    /// The files the steps read as the run goes (pwd's --dip, read a
+    /// panel at a time), which an output must not overwrite, as the
+    /// input's own files.
+    pub fn reads(&self) -> Vec<PathBuf> {
+        self.steps
+            .iter()
+            .flat_map(|(run, _)| match run {
+                Run::Slab(_, r) => r.reads(),
+                _ => Vec::new(),
+            })
+            .collect()
     }
 
     /// Run the steps over the samples of `src` (the input this plan was
