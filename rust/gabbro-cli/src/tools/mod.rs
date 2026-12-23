@@ -19,6 +19,7 @@ pub mod cp;
 pub mod cut;
 pub mod deco;
 pub mod dip;
+pub mod dispersion;
 pub mod disfil;
 pub mod dix;
 pub mod envelope;
@@ -130,6 +131,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<cut::Args>(),
     tool::<deco::Args>(),
     tool::<dip::Args>(),
+    tool::<dispersion::Args>(),
     tool::<disfil::Args>(),
     tool::<dix::Args>(),
     tool::<envelope::Args>(),

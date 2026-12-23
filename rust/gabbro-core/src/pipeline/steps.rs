@@ -14,7 +14,7 @@ use std::sync::Mutex;
 use num_complex::Complex;
 
 use super::side;
-use super::{Block, GatherOp, RealOp, Run, SlabRun, Source, Started, Step, StepSpec, TraceRun, WholeRun};
+use super::{Block, GatherOp, RealOp, Run, PENDING, SlabRun, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
@@ -53,6 +53,7 @@ use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
 use crate::kernels::velan::{Scan, Velan};
+use crate::kernels::dispersion::{frequency_axis, Dispersion, Transform};
 use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
@@ -2644,6 +2645,173 @@ impl SlabRun for VelanRun {
             Block::F64(v) => Block::F64(self.scan.panels(&v)),
             _ => bail!("velan was handed samples of the wrong type"),
         })
+    }
+}
+
+// ---- dispersion ---------------------------------------------------------------
+
+struct DispersionSpec {
+    d: Dispersion,
+    x: Option<PathBuf>,
+    notes: Notes,
+}
+
+/// `gb dispersion`: the phase-shift panel of each gather (time on axis 1,
+/// traces at offsets on axis 2, gathers on axes 3 and up), the offsets
+/// `o2 + j d2` or those of the file `x` (`--x`), a row for every gather
+/// or a row per gather. An axis 2 with no unit read as the offsets is said in
+/// `notes`. The whole input is held, as the C tool holds it, since the
+/// header counts the live traces of every gather.
+pub fn dispersion(d: Dispersion, x: Option<PathBuf>, notes: Notes) -> Result<Step> {
+    d.check()?;
+    Ok(Box::new(DispersionSpec { d, x, notes }))
+}
+
+impl StepSpec for DispersionSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The panels, the transform's rows and the gathers' spectra are held
+    /// to the pipeline's budget (--mem) beside the input, before the
+    /// transform is planned.
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        real_only("dispersion", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("a gather needs traces on axis 2");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let (n1, n2) = (a1.n, a2.n);
+        if n1 < 2 || n2 < 2 {
+            bail!("a gather needs at least two samples and two traces");
+        }
+        let Some(ng) = m.counts()[2..].iter().try_fold(1usize, |p, &n| p.checked_mul(n)) else {
+            bail!("the input holds more gathers than can be counted")
+        };
+        if !a1.d.is_finite() || a1.d <= 0.0 {
+            bail!("d1={} must be positive and finite", dix::num(a1.d));
+        }
+        // time runs from the source: a two-sided lag gather starts before
+        // zero, and its acausal lags would be taken for arrivals
+        if a1.o < 0.0 {
+            bail!(
+                "axis 1 starts at o1={}, before zero, as a two-sided lag gather does; run window --min=1=0 first",
+                dix::num(a1.o)
+            );
+        }
+        let band = self.d.band(n1, a1.d)?;
+        // --x holds one row of n2 offsets for every gather, or a row per
+        // gather; it is a table of offsets, so its type does not set the
+        // output's
+        let (xs, xunit, note) = match &self.x {
+            Some(p) => {
+                let s = side::read_real("x", p)?;
+                let nx = s.values.len();
+                let per = n2.checked_mul(ng);
+                if nx != n2 && (ng < 2 || Some(nx) != per) {
+                    if ng < 2 {
+                        bail!("--x holds {nx} offsets for {n2} traces");
+                    }
+                    bail!(
+                        "--x holds {nx} offsets for {ng} gathers of {n2} traces; give {n2}, one row for every \
+                         gather, or {}, a row per gather",
+                        n2 as u128 * ng as u128
+                    );
+                }
+                let unit = s.unit1();
+                (s.values, Some(unit), None)
+            }
+            None => {
+                // a float gather's offsets are held as float, as C holds
+                // them, so offsets that one float cannot tell apart are two
+                // traces at one offset
+                let at = |j: usize| a2.o + j as f64 * a2.d;
+                let xs = if dtype == Dtype::F32 {
+                    (0..n2).map(|j| at(j) as f32 as f64).collect()
+                } else {
+                    (0..n2).map(at).collect()
+                };
+                // an axis 2 with no unit is not known to hold offsets (a
+                // Receiver or Trace axis counts traces): say what is read
+                let note = a2.unit.as_deref().is_none_or(str::is_empty).then(|| {
+                    let label = match a2.label.as_deref() {
+                        Some(l) if !l.is_empty() => format!("label2=\"{l}\""),
+                        _ => "no label2".into(),
+                    };
+                    format!(
+                        "axis 2 of the input ({label}, o2={}, d2={}, no unit2) is read as the offsets; if it does not \
+                         hold them, give one offset per trace with --x",
+                        dix::num(a2.o),
+                        dix::num(a2.d)
+                    )
+                });
+                (xs, a2.unit.clone(), note)
+            }
+        };
+        let offsets = self.d.rows(&xs, n2)?;
+        // every panel at once beside the input, and per thread a gather's
+        // panel in double, spectra and transform rows
+        let nv = self.d.nv.get();
+        let Some(out) = band.nk.checked_mul(nv).and_then(|p| p.checked_mul(ng)) else {
+            bail!("{ng} panels of {} frequencies by {nv} velocities are more samples than can be counted", band.nk)
+        };
+        let threads = rayon::current_num_threads().min(ng.max(1));
+        let need = out as f64 * dtype.size() as f64 + self.d.working_bytes(band, offsets.widest(), threads);
+        let room = budget.min(isize::MAX as u64) as f64;
+        if need > room {
+            bail!(
+                "the panels and transforms need about {} GB beside the input ({ng} panels of {} frequencies by {nv} \
+                 velocities, a transform of {} samples), more than the {} GB budget; narrow the band or the \
+                 velocities, shorten --pad, or give a larger --mem (gigabytes)",
+                mem::gigabytes(need, true),
+                band.nk,
+                band.nfft,
+                mem::gigabytes(room, false)
+            );
+        }
+        let mut meta = m.clone();
+        meta.axes[0] = frequency_axis(band, a1.unit.as_deref());
+        meta.axes[1] = self.d.axis(xunit.as_deref(), a1.unit.as_deref());
+        // how the panel was normalized goes with it, so a reader knows
+        // whether it is a coherence; the live count comes once the data has
+        meta.set("dispersion_live", PENDING)?;
+        meta.set("dispersion_norm", if self.d.norm { "y" } else { "n" })?;
+        meta.set("dispersion_fnorm", if self.d.fnorm { "y" } else { "n" })?;
+        let run = DispersionRun { t: self.d.plan(n1, a1.d, n2, band, offsets), note, notes: self.notes.clone() };
+        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct DispersionRun {
+    t: Transform,
+    note: Option<String>,
+    notes: Notes,
+}
+
+/// Every gather at once, in parallel; the header's live count is the
+/// fewest over all of them.
+impl WholeRun for DispersionRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(self.run_keyed(b)?.0)
+    }
+
+    fn run_keyed(&self, b: Block) -> Result<(Block, Vec<(String, Value)>)> {
+        if let Some(note) = &self.note {
+            self.notes.say(note.clone());
+        }
+        let (out, live) = match b {
+            Block::F32(v) => {
+                let (p, l) = self.t.panels(&v);
+                (Block::F32(p), l)
+            }
+            Block::F64(v) => {
+                let (p, l) = self.t.panels(&v);
+                (Block::F64(p), l)
+            }
+            _ => bail!("dispersion was handed samples of the wrong type"),
+        };
+        // a count of traces, which an axis bounds far below i64's range
+        Ok((out, vec![("dispersion_live".into(), Value::Int(live as i64))]))
     }
 }
 

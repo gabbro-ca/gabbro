@@ -13,6 +13,7 @@ pub mod clip;
 pub mod cut;
 pub mod deco;
 pub mod dip;
+pub mod dispersion;
 pub mod disfil;
 pub mod dix;
 pub mod envelope;
