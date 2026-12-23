@@ -324,8 +324,12 @@ impl StepSpec for Fft1Spec {
         if holds_nothing(m) {
             return Ok(nothing(meta, dtype));
         }
-        let workers = rayon::current_num_threads();
-        if let Err(over) = within(real_transform_bytes(nfft, workers), workers, budget) {
+        // every thread holds a transform's buffers when they fit, and as
+        // many as fit when not (a block's traces then run on that many):
+        // refused only when one thread's do not fit
+        let threads = rayon::current_num_threads();
+        let Some(workers) = (1..=threads).rev().find(|&w| within(real_transform_bytes(nfft, w), w, budget).is_ok()) else {
+            let over = within(real_transform_bytes(nfft, 1), 1, budget).err().unwrap_or_default();
             // what makes the transform shorter, among the options given
             let shorter = match self.dir {
                 Fft1::Forward { n1: Some(_), opt: true } => "a shorter --n1, leave out --opt, or ",
@@ -335,8 +339,8 @@ impl StepSpec for Fft1Spec {
                 _ => "",
             };
             bail!("a transform of {nfft} samples needs {over}; give {shorter}a larger --mem (gigabytes)");
-        }
-        let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::new(nfft) };
+        };
+        let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::on(nfft, workers) };
         Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
     }
 }
@@ -3095,6 +3099,11 @@ mod tests {
         assert!(plan(1 << 24, 64 << 20).is_some_and(|e| e.contains("more than the 0.0625 GB budget")));
         assert_eq!(plan(1 << 24, 1 << 34), None);
         assert_eq!(plan(4099, 1 << 30), None);
+        // a budget that holds one thread's buffers runs on one thread,
+        // never refused for the threads it would otherwise use
+        assert_eq!(plan(1 << 24, real_transform_bytes(1 << 24, 1) as u64), None);
+        let e = plan(1 << 24, real_transform_bytes(1 << 24, 1) as u64 - 1).unwrap_or_default();
+        assert!(e.contains("of buffers on 1 thread, more than"), "{e}");
     }
 
     #[test]
