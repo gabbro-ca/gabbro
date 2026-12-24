@@ -313,6 +313,33 @@ def main():
         check(pr.exists() and np.asarray(rsf.open(pr).array[:]).tobytes()
               == svals.tobytes(),
               'a store with a chunk left out did not come back bit for bit')
+
+        ## a store whose writer never closed (a run killed part way)
+        ## keeps its unfinished mark and is refused, quoting the line;
+        ## so is one whose write raised, which with no history gets a
+        ## line of its own for the mark. written whole, it reads.
+        died = tmp / 'died.zarr'
+        w = zarr_store.create(died, axes, dtype='float32',
+                              history='# spike 1.2 n1:5', chunks=(2, 2, 2))
+        w.array[0:1] = vals[0:1]
+        refuses('a run that died', "didn't finish (# spike 1.2 n1:5 "
+                "(unfinished)), so samples it had not written yet would "
+                "read as zeros", 'from=zarr', 'to=rsf', str(died),
+                str(tmp / 'died.rsf'), 'pack=y')
+        bare = tmp / 'bare.zarr'
+        try:
+            with zarr_store.create(bare, axes, dtype='float32'):
+                raise RuntimeError('a write that fails')
+        except RuntimeError:
+            pass
+        refuses('a write that raised', "didn't finish (# a write "
+                "(unfinished))", 'from=zarr', 'to=rsf', str(bare),
+                str(tmp / 'bare.rsf'), 'pack=y')
+        with zarr_store.create(bare, axes, dtype='float32') as w:
+            w.array[:] = vals
+        fb = zarr_store.open(bare)
+        check(fb.history == [] and (np.asarray(fb.array[:]) == vals).all(),
+              f'a store written whole after a failed write: {fb.history}')
         grp = tmp / 'grp.zarr'
         zarr.create_group(str(grp), overwrite=True)
         refuses('a zarr group', 'not a zarr array',

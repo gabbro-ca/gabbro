@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-23 14:20 MST
+Updated 2026-12-23 21:51 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -70,6 +70,21 @@ Changed 2026-12-23 14:20 MST: the reader refused a store with a
 chunk absent (the 2026-09-26 review, F7), and so refused one this
 writer had made whenever a chunk was all zeros.
 
+A run that dies part way leaves chunks it had not written yet, and
+those read as the fill value too, so a writer marks the store until
+its last sample is in: the last history line ends in
+` (unfinished)` (a store with no history gets the line
+`# a write (unfinished)`), and the mark comes off when the writer
+closes. A write that raises keeps the mark. A reader refuses a store
+still marked, quoting the line:
+
+    <path>: the run writing it didn't finish (<line>), so samples it
+    had not written yet would read as zeros; run it again
+    (docs/specs/chunkstore-v1.md, Round trip)
+
+Added 2026-12-23 21:51 MST, with the change above; the Rust writer
+on the rust branch makes the same mark.
+
 An axis of zero samples is a store of no samples, as it is an RSF
 file of none (`rsf-v1.md`): a table of no rows, as `pickphase
 none=empty` writes one, converts both ways with its axes, keys and
@@ -109,6 +124,9 @@ apply a default to data.
   type; it converts to SEG-Y where a format code exists for it.
 - A `chunk=` list that does not match the axis count, or a chunk
   of zero, is refused before anything is written.
+- A store whose last history line ends in ` (unfinished)` is
+  refused, quoting the line: the run writing it died (the round-trip
+  section above).
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
   strings, whose `history` is not a list of lines, or whose `axes`
