@@ -7,8 +7,8 @@
 use rayon::prelude::*;
 
 use crate::axis::snap_sum;
-use crate::kernels::spike::num;
 use crate::Real;
+use crate::token;
 
 /// The moveout of a gather: its time axis, the rms velocity at each
 /// zero-offset time, and the offset of each of its traces, o2 + j d2 or
@@ -108,12 +108,12 @@ fn samples(n: u64) -> &'static str {
 /// The end of a line that names the longest band: `wide` samples from
 /// sample `iwide` of the trace at offset `at`.
 pub fn band_place(mo: &Moveout, wide: usize, iwide: usize, at: f64) -> String {
-    let b1 = num(snap_sum(mo.o1, iwide as f64 * mo.d1));
+    let b1 = token::double(snap_sum(mo.o1, iwide as f64 * mo.d1));
     if wide == 1 {
-        format!("at zero-offset time {b1} at offset {}", num(at))
+        format!("at zero-offset time {b1} at offset {}", token::double(at))
     } else {
-        let b2 = num(snap_sum(mo.o1, (iwide + wide - 1) as f64 * mo.d1));
-        format!("from zero-offset time {b1} to {b2} at offset {}", num(at))
+        let b2 = token::double(snap_sum(mo.o1, (iwide + wide - 1) as f64 * mo.d1));
+        format!("from zero-offset time {b1} to {b2} at offset {}", token::double(at))
     }
 }
 
@@ -216,8 +216,8 @@ impl Nmo {
                  {nturn} of {} offsets, up to zero-offset time {} at offset {}",
                 samples(ncorn),
                 mo.n2,
-                num(snap_sum(mo.o1, ideep as f64 * mo.d1)),
-                num(mo.shown(jdeep))
+                token::double(snap_sum(mo.o1, ideep as f64 * mo.d1)),
+                token::double(mo.shown(jdeep))
             ));
         }
         if nback > 0 {
@@ -384,8 +384,8 @@ impl Correction for Inmo {
                  to zero-offset time {} at offset {}",
                 samples(nzero),
                 mo.n2,
-                num(snap_sum(mo.o1, ideep as f64 * mo.d1)),
-                num(mo.shown(jdeep))
+                token::double(snap_sum(mo.o1, ideep as f64 * mo.d1)),
+                token::double(mo.shown(jdeep))
             ));
         }
         if nback > 0 {

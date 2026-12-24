@@ -7,13 +7,13 @@
 use std::path::{Path, PathBuf};
 
 use clap::ArgMatches;
-use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::steps::{self, MoveoutArgs};
-use gabbro_core::pipeline::{Run, Started, Step};
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::pipeline::Step;
+use gabbro_core::Result;
 
 use crate::cli;
+use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// Normal moveout correction of a CMP gather
@@ -38,8 +38,9 @@ use crate::tools::ToolArgs;
                   trace in place of o2 + j d2, from a float or double file of n2 values, for every gather of the \
                   input; a file of another count, or one that holds a nan or inf, is refused. Float or double \
                   data, the gather and --vel alike; run dd first for anything else. The moveout is double either \
-                  way; the output is double when the gather or --vel is, and float when both are float. The whole \
-                  input is held in memory, and the output beside it."
+                  way; the output is double when the gather or --vel is, and float when both are float. One gather \
+                  (the first two axes) is held in memory at a time, with its output; several at once when they are \
+                  small, to keep every thread busy."
 )]
 pub struct Args {
     /// one rms velocity for the whole gather, in offset units per time unit
@@ -65,62 +66,26 @@ impl Args {
     }
 }
 
-/// Run `step` (made with the notes it says) as `tool`, the whole input
-/// at once, in the C tools' order: a file a side option reads is refused
-/// as the output when --out or -o names it, before anything is read,
-/// and when a positional does, where the output is made; the lines the
-/// step says of the data come after it is read, before the output
-/// exists.
-pub(crate) fn run_whole(
+/// Run `step` (made with the notes it says) as `tool`, a gather at a
+/// time: a file a side option reads is refused as the output before
+/// anything is read, and the lines the step says of the data come once
+/// the output is written.
+pub(crate) fn run_sided(
     tool: &str,
     m: &ArgMatches,
     common: &cli::Common,
     sides: &[Option<&Path>],
     step: impl FnOnce(Notes) -> Result<Step>,
 ) -> Result<()> {
-    let (inputs, output) = common.files(1)?;
-    let named = common.out.is_some() || common.o.is_some();
-    if named {
-        cli::side_clash(output.as_deref(), sides)?;
-    }
+    let (_, output) = common.files(1)?;
+    cli::side_clash(output.as_deref(), sides)?;
     let notes = Notes::default();
     let step = step(notes.clone())?;
-    let mut inp = Reader::open(inputs[0].as_deref())?;
-    for note in inp.notes() {
-        eprintln!("{tool}: {note}");
-    }
-    let (meta, dtype) = (inp.meta(), inp.dtype());
-    let Started { meta: mut out_meta, dtype: out_type, run } = step.start(&meta, dtype)?;
-    let Run::Whole(run) = run else { bail!("{tool} runs on the whole input") };
-    let n = meta.counts().iter().product::<usize>();
-    let mut b = match dtype {
-        Dtype::F32 => Block::F32(vec![0.0; n]),
-        _ => Block::F64(vec![0.0; n]),
-    };
-    inp.read(b.bytes_mut())?;
-    let mut files = inp.files();
-    files.extend(cli::side_files(sides));
-    inp.end()?;
-    let done = run.run(b);
-    for line in notes.take() {
-        eprintln!("{tool}: {line}");
-    }
-    let res = done?;
-    if !named {
-        cli::side_clash(output.as_deref(), sides)?;
-    }
-    out_meta.history.push(cli::stamp(tool, m, &inputs));
-    let mut out = common.writer(output.as_deref(), &out_meta, out_type, &files)?;
-    if let Some(note) = out.note() {
-        eprintln!("{tool}: {note}");
-    }
-    out.start(&out_meta, out_type)?;
-    out.write_block(res)?;
-    out.finish()
+    run_noted(tool, m, common, step, &notes, sides)
 }
 
-/// The whole input at once, as the C tool holds it; what it has to say of
-/// the moveout is said before the output is written.
+/// A gather at a time; what it has to say of the moveout is said once the
+/// output is written.
 impl ToolArgs for Args {
     const NAME: &'static str = "nmo";
 
@@ -134,6 +99,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let sides = [self.vel.as_deref().map(Path::new), self.x.as_deref()];
-        run_whole(Self::NAME, m, &self.common, &sides, |notes| steps::nmo(self.args(), notes))
+        run_sided(Self::NAME, m, &self.common, &sides, |notes| steps::nmo(self.args(), notes))
     }
 }
