@@ -14,9 +14,9 @@
 
 use std::f64::consts::PI;
 
-use super::dix::num;
 use super::fft::{good_size, Complex, RealFft, RealScratch};
 use crate::{bail, Real, Result};
+use crate::token;
 
 /// Samples of zeros kept on each side of a trace for the tails of the
 /// shift theorem's interpolation.
@@ -74,7 +74,7 @@ impl Shifts {
                 }
                 let s = s / d;
                 if s.abs() > 9.0e15 {
-                    bail!("the shift of trace {j}, {}, is past any trace's length", num(s * d));
+                    bail!("the shift of trace {j}, {}, is past any trace's length", token::double(s * d));
                 }
                 let m = s.round_ties_even();
                 let f = s - m;

@@ -2975,7 +2975,7 @@ struct TimeshiftSpec(TimeshiftArgs, Notes);
 /// are shifted wholly past their ends is said to `notes`.
 pub fn timeshift(a: TimeshiftArgs, notes: Notes) -> Result<Step> {
     if !a.scale.is_finite() {
-        bail!("--scale={} is not finite", dix::num(a.scale));
+        bail!("--scale={} is not finite", token::double(a.scale));
     }
     Ok(Box::new(TimeshiftSpec(a, notes)))
 }
@@ -3007,7 +3007,7 @@ impl StepSpec for TimeshiftSpec {
         if gone > 0 {
             self.1.say(format!(
                 "note: {gone} of {ntr} traces are shifted past their ends by more than {}, and are zero",
-                dix::num(a1.n as f64 * a1.d)
+                token::double(a1.n as f64 * a1.d)
             ));
         }
         let run = TimeshiftRun { shifter, n: a1.n };
