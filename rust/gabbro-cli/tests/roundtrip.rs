@@ -933,11 +933,11 @@ fn a_store_of_zeros_keeps_every_chunk() {
 }
 
 #[test]
-fn a_store_missing_a_chunk_its_writer_stored_is_refused() {
+fn a_store_missing_a_chunk_its_writer_stored_is_read_with_a_note() {
     // a chunk never written holds the fill value, as zarr has it, but gb
     // stores every chunk and counts them, so one lost since (a partial
-    // copy) is refused rather than read as zeros; a store without the
-    // count reads the fill value (zarr.rs's tests)
+    // copy) is said on stderr; the store is read all the same, since
+    // zarr-python deletes a chunk another writer fills with zeros
     let dir = workdir("store_missing");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     ok(gb(&dir, &["window", "in.rsf", "s.zarr"]).output().unwrap());
@@ -947,8 +947,8 @@ fn a_store_missing_a_chunk_its_writer_stored_is_refused() {
     fs::remove_file(&chunks[0]).unwrap();
     let o = gb(&dir, &["window", "s.zarr", "t.rsf"]).output().unwrap();
     let err = String::from_utf8_lossy(&o.stderr);
-    assert!(!o.status.success() && err.contains("1 of the 1 chunks its writer stored are missing"), "{err}");
-    assert!(!dir.join("t.rsf").exists());
+    assert!(o.status.success() && err.contains("1 of the 1 chunks its writer stored are not there"), "{err}");
+    assert_eq!(read_rsf(&dir.join("t.rsf")).2, vec![0.0; N1 * N2]);
 }
 
 #[test]

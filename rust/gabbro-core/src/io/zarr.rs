@@ -163,20 +163,23 @@ fn stored_chunks(path: &Path) -> Result<u64> {
     Ok(n)
 }
 
-/// Refuses a store holding fewer chunks than its writer stored: one lost
-/// since (a partial copy, an object store's loss), which would read as
-/// zeros.
-fn check_chunks(path: &Path, want: u64) -> Result<()> {
+/// The note for a store holding fewer chunks than its writer stored: a
+/// chunk lost since (a partial copy, an object store's loss), or one
+/// another writer filled with zeros and zarr-python then deleted, which
+/// the count cannot tell apart, so the store is read and the tool says
+/// so once.
+fn check_chunks(path: &Path, want: u64) -> Result<Option<String>> {
     let have = stored_chunks(path)?;
-    if have < want {
-        bail!(
-            "{}: {} of the {want} chunks its writer stored are missing (a partial copy, or lost by an object store), \
-             and would read as zeros; copy it again from its source (docs/specs/chunkstore-v1.md, Round trip)",
-            path.display(),
-            want - have
-        );
+    if have >= want {
+        return Ok(None);
     }
-    Ok(())
+    Ok(Some(format!(
+        "{}: {} of the {want} chunks its writer stored are not there, and read as zeros: lost in a partial copy or by \
+         an object store, or left out by another writer that filled them with zeros (zarr-python does); check a copy \
+         against its source (docs/specs/chunkstore-v1.md, Round trip)",
+        path.display(),
+        want - have
+    )))
 }
 
 /// Writes the array's `zarr.json` (the store writes it to a temporary
@@ -375,6 +378,9 @@ pub struct ZarrIn {
     pub path: PathBuf,
     pub meta: Meta,
     pub dtype: Dtype,
+    /// What the store lacks that was read all the same (fewer chunks
+    /// than its writer stored), for the tool to say once.
+    pub notes: Vec<String>,
     array: Array<Store>,
     /// Rows of the slowest axis read so far, and how many a read takes.
     next: u64,
@@ -399,12 +405,14 @@ impl ZarrIn {
         };
         let meta = meta_of(path, &shape, array.attributes())?;
         // a chunk never written reads as the fill value, as zarr has it;
-        // a run that died, or a chunk lost since, is refused
-        if let Some(want) = check_finished(path, array.attributes())? {
-            check_chunks(path, want)?;
-        }
+        // a run that died is refused, and fewer chunks than the writer
+        // stored is a note
+        let notes = match check_finished(path, array.attributes())? {
+            Some(want) => check_chunks(path, want)?.into_iter().collect(),
+            None => Vec::new(),
+        };
         let rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get() * batch();
-        Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, array, next: 0, rows, buf: Vec::new(), at: 0 })
+        Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, notes, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
 
     /// The next run of rows of the slowest axis (a batch of whole chunks
@@ -737,7 +745,7 @@ mod tests {
     }
 
     #[test]
-    fn a_chunk_lost_after_the_store_finished_is_refused() {
+    fn a_chunk_lost_after_the_store_finished_is_a_note() {
         let p = store_path("lost");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
         out.start(&meta(), Dtype::F32).unwrap();
@@ -746,8 +754,14 @@ mod tests {
         let files = chunk_files(&p);
         assert_eq!(files.len(), 1, "a chunk of zeros is stored too");
         fs::remove_file(&files[0]).unwrap();
-        let e = ZarrIn::open(&p).err().expect("a store missing a chunk is refused");
-        assert!(e.message().contains("1 of the 1 chunks its writer stored are missing"), "{}", e.message());
+        // read all the same: zarr-python deletes a chunk another writer
+        // fills with zeros, and the count cannot tell that from a loss
+        let mut back = ZarrIn::open(&p).unwrap();
+        assert_eq!(back.notes.len(), 1);
+        assert!(back.notes[0].contains("1 of the 1 chunks its writer stored are not there"), "{}", back.notes[0]);
+        let mut buf = vec![1u8; 48];
+        back.read(&mut buf).unwrap();
+        assert!(buf.iter().all(|&b| b == 0));
         let _ = fs::remove_dir_all(&p);
     }
 

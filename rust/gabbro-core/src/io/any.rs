@@ -126,6 +126,7 @@ impl Reader {
     pub fn notes(&self) -> Vec<String> {
         match self {
             Reader::Rsf(i) => i.notes(),
+            Reader::Zarr(z) => z.notes.clone(),
             _ => Vec::new(),
         }
     }
