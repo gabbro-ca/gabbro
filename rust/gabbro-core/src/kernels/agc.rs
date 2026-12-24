@@ -9,14 +9,41 @@
 use rayon::prelude::*;
 
 use crate::kernels::dip::box_line;
-use crate::{Real, Result};
+use crate::kernels::squares;
+use crate::{Dtype, Real, Result};
 
-/// The gain of a sample `x` whose box holds the squares summing to `ss`
-/// over `cnt` samples: `x level / sqrt(ss / cnt)`, and zero where the box
-/// holds only zeros (or a NaN).
+/// The gain of a sample `x` whose box holds the squares summing to
+/// `c^2 s` over `cnt` samples: `x level / (c sqrt(s / cnt))`, and zero
+/// where the box holds only zeros (or a NaN).
 #[inline]
-fn gain(x: f64, ss: f64, cnt: f64, level: f64) -> f64 {
-    if ss > 0.0 { x * level / (ss / cnt).sqrt() } else { 0.0 }
+fn gain(x: f64, (c, s): (f64, f64), cnt: f64, level: f64) -> f64 {
+    if s > 0.0 { x * level / (c * (s / cnt).sqrt()) } else { 0.0 }
+}
+
+/// The parts the squares are summed in: the plain squares alone, or for
+/// double data the three of [`squares::square`], so a box of samples past
+/// 2^486 or below 2^-511 neither overflows nor underflows (a float
+/// sample's square always fits). Double data takes the three only where
+/// a trace, or a line of a slide from that slab on, holds such a sample.
+fn nparts<T: Real>() -> usize {
+    let top: f64 = T::max_value().as_();
+    if (top * top).is_finite() { 1 } else { 3 }
+}
+
+/// Sample `x`'s share of part `p` of `np`.
+#[inline]
+fn share(x: f64, p: usize, np: usize) -> f64 {
+    if np == 1 {
+        return x * x;
+    }
+    let (q, s) = squares::square(x);
+    if q == p { s } else { 0.0 }
+}
+
+/// A box's sum `at` of each part, joined.
+#[inline]
+fn joined(np: usize, at: impl Fn(usize) -> f64) -> (f64, f64) {
+    if np == 1 { (1.0, at(0)) } else { squares::parts(at(0), at(1), at(2)) }
 }
 
 /// Automatic gain control over boxes of half-width `rect[k] - 1` on axis
@@ -59,6 +86,11 @@ impl Agc {
         self.top == 0
     }
 
+    /// The axes of one line: up to the box's slowest axis.
+    pub fn axes(&self) -> usize {
+        self.top + 1
+    }
+
     /// Samples of a slab, the block of the axes below the highest
     /// windowed one (a trace when that is axis 1).
     pub fn slab(&self) -> usize {
@@ -95,17 +127,24 @@ impl Agc {
 
     /// With the box on axis 1 alone: every trace of `v` in place.
     pub fn traces<T: Real>(&self, v: &mut [T]) {
-        let n1 = self.slab();
+        let (n1, np) = (self.slab(), nparts::<T>());
         v.par_chunks_mut(n1).for_each_init(
-            || (vec![0.0f64; n1], Lines::default()),
+            || (Vec::<Vec<f64>>::new(), Lines::default()),
             |(ss, lines), x| {
-                for (s, &x) in ss.iter_mut().zip(x.iter()) {
-                    let x: f64 = x.as_();
-                    *s = x * x;
+                // a trace whose squares all add as they are takes the
+                // plain ones, which the three parts would give to the bit
+                let np = if np > 1 && x.iter().all(|&x| squares::middle(x.as_())) { 1 } else { np };
+                if ss.len() < np {
+                    ss.resize(np, vec![0.0f64; n1]);
                 }
-                self.box_block(ss, lines);
-                for ((x, &s), &c) in x.iter_mut().zip(ss.iter()).zip(&self.cnt) {
-                    *x = T::of_f64(gain(x.as_(), s, c, self.level));
+                for (p, ss) in ss.iter_mut().take(np).enumerate() {
+                    for (s, &x) in ss.iter_mut().zip(x.iter()) {
+                        *s = share(x.as_(), p, np);
+                    }
+                    self.box_block(ss, lines);
+                }
+                for (i, (x, &c)) in x.iter_mut().zip(&self.cnt).enumerate() {
+                    *x = T::of_f64(gain(x.as_(), joined(np, |p| ss[p][i]), c, self.level));
                 }
             },
         );
@@ -122,14 +161,43 @@ impl Agc {
     /// sums takes the block being read at its k-th slab once the block
     /// before has given its suffix there, and a whole block turns into
     /// its suffix sums in place.
-    pub fn slide(&self, mut read: impl FnMut(&mut [f64]) -> Result<()>, mut write: impl FnMut(&[f64]) -> Result<()>) -> Result<()> {
+    /// `dtype` is the type the samples came in as, since double ones may
+    /// square past what a double holds (see [`nparts`]).
+    pub fn slide(
+        &self,
+        dtype: Dtype,
+        read: impl FnMut(&mut [f64]) -> Result<()>,
+        write: impl FnMut(&[f64]) -> Result<()>,
+    ) -> Result<()> {
+        let lines = self.counts.iter().product::<usize>() / self.line();
+        let np = if dtype == Dtype::F64 { nparts::<f64>() } else { nparts::<f32>() };
+        self.slide_lines(lines, np, read, write)
+    }
+
+    /// Samples in one line along the box's slowest axis: its slabs, every
+    /// one of them.
+    pub fn line(&self) -> usize {
+        self.slab() * self.counts[self.top]
+    }
+
+    /// [`slide`](Agc::slide) over `lines` lines of it, the squares summed
+    /// in `np` parts.
+    fn slide_lines(
+        &self,
+        lines: usize,
+        np: usize,
+        mut read: impl FnMut(&mut [f64]) -> Result<()>,
+        mut write: impl FnMut(&[f64]) -> Result<()>,
+    ) -> Result<()> {
         let slab = self.slab();
         let (nk, r) = (self.counts[self.top], self.rect[self.top]);
         let w = 2 * r - 1;
-        let lines = self.counts.iter().product::<usize>() / (slab * nk);
         let mut xs = vec![0.0f64; r * slab];
-        let mut sums = vec![0.0f64; w * slab];
-        let mut run = vec![0.0f64; slab];
+        // part 0 holds the plain squares until a slab of the line holds a
+        // sample whose square does not add as it is; from there on the
+        // `np` parts, the plain sums so far being the middle part's
+        let mut sums = vec![vec![0.0f64; w * slab]];
+        let mut run = vec![vec![0.0f64; slab]];
         let mut scratch = Lines::default();
         // the suffix sums of the slots 0..len, the block before them
         // holding its own past len
@@ -142,65 +210,87 @@ impl Agc {
             }
         };
         // slab jo of a line whose slabs are in up to its box's last
-        let mut emit = |xs: &mut [f64], sums: &[f64], run: &[f64], jo: usize| {
+        let mut emit = |xs: &mut [f64], sums: &[Vec<f64>], run: &[Vec<f64>], now: usize, jo: usize| {
             let lo = (jo + 1).saturating_sub(r);
             let hi = (jo + r - 1).min(nk - 1);
             let x = &mut xs[(jo % r) * slab..][..slab];
-            let suf = &sums[(lo % w) * slab..][..slab];
+            let suf = (lo % w) * slab;
             let (two, head) = (lo / w != hi / w, lo.is_multiple_of(w));
             let span = (hi - lo + 1) as f64;
-            for (((x, &s), &p), &c) in x.iter_mut().zip(suf).zip(run).zip(&self.cnt) {
-                let ss = if two {
-                    s + p
+            // a box's sum of one part: the suffix of the block its first
+            // slab is in, the running prefix of the next, or both
+            let sum = |p: usize, i: usize| {
+                let (s, q) = (sums[p][suf + i], run[p][i]);
+                if two {
+                    s + q
                 } else if head {
-                    p
+                    q
                 } else {
                     s
-                };
-                *x = gain(*x, ss, c * span, self.level);
+                }
+            };
+            for (i, (x, &c)) in x.iter_mut().zip(&self.cnt).enumerate() {
+                *x = gain(*x, joined(now, |p| sum(p, i)), c * span, self.level);
             }
             write(x)
         };
         for _ in 0..lines {
+            let mut now = 1;
             for j in 0..nk {
                 let x = &mut xs[(j % r) * slab..][..slab];
                 read(x)?;
+                if now < np && !x.iter().all(|&x| squares::middle(x)) {
+                    sums.resize_with(np, || vec![0.0f64; w * slab]);
+                    run.resize_with(np, || vec![0.0f64; slab]);
+                    sums.swap(0, 1);
+                    run.swap(0, 1);
+                    for p in [0, 2] {
+                        sums[p].fill(0.0);
+                        run[p].fill(0.0);
+                    }
+                    now = np;
+                }
                 let k = j % w;
-                let next = &mut sums[k * slab..][..slab];
-                for (n, &x) in next.iter_mut().zip(x.iter()) {
-                    *n = x * x;
-                }
-                self.box_block(next, &mut scratch);
-                if k == 0 {
-                    run.copy_from_slice(next);
-                } else {
-                    run.iter_mut().zip(next.iter()).for_each(|(p, &n)| *p += n);
-                }
-                if k == w - 1 {
-                    suffix(&mut sums, w);
+                for (p, (sums, run)) in sums.iter_mut().zip(run.iter_mut()).take(now).enumerate() {
+                    let next = &mut sums[k * slab..][..slab];
+                    for (n, &x) in next.iter_mut().zip(x.iter()) {
+                        *n = share(x, p, now);
+                    }
+                    self.box_block(next, &mut scratch);
+                    if k == 0 {
+                        run.copy_from_slice(next);
+                    } else {
+                        run.iter_mut().zip(next.iter()).for_each(|(a, &b)| *a += b);
+                    }
+                    if k == w - 1 {
+                        suffix(sums, w);
+                    }
                 }
                 if j + 1 >= r {
-                    emit(&mut xs, &sums, &run, j + 1 - r)?;
+                    emit(&mut xs, &sums, &run, now, j + 1 - r)?;
                 }
             }
             // the last block, when short, gives its suffix sums now
             let len = nk - (nk - 1) / w * w;
             if len < w {
-                suffix(&mut sums, len);
+                sums.iter_mut().take(now).for_each(|s| suffix(s, len));
             }
             for j in nk + 1 - r..nk {
-                emit(&mut xs, &sums, &run, j)?;
+                emit(&mut xs, &sums, &run, now, j)?;
             }
         }
         Ok(())
     }
 
-    /// The whole cube `v` (with a box on a slower axis), its gain into a
-    /// new array of the same type.
+    /// Whole lines `v` of the cube (with a box on a slower axis), the
+    /// whole cube or any run of them, their gain into a new array of the
+    /// same type.
     pub fn whole<T: Real>(&self, v: &[T]) -> Result<Vec<T>> {
         let mut src = v.chunks_exact(self.slab());
         let mut out = Vec::with_capacity(v.len());
-        self.slide(
+        self.slide_lines(
+            v.len() / self.line(),
+            nparts::<T>(),
             |x| {
                 let s = src.next().expect("one slab for each read");
                 x.iter_mut().zip(s).for_each(|(a, &b)| *a = b.as_());
@@ -303,6 +393,58 @@ mod tests {
             }
             let last = got.len() - got.len() / n;
             assert!(got[last..].iter().all(|&g| g.abs() == 1.0), "{rect:?}: {:?}", &got[last..]);
+        }
+    }
+
+    #[test]
+    fn double_samples_past_what_their_squares_hold_keep_their_gain() {
+        // a constant comes out at the level whatever its size, and a loud
+        // spike only lowers the boxes that hold it, along axis 1 and
+        // along the slow axis of a slide
+        for c in [1e200, -1e200, 1e-200, 1e-300] {
+            let mut v = vec![c; 40];
+            Agc::new(&[40], &[5], 2.0).traces(&mut v);
+            assert!(v.iter().all(|&x| (x - 2.0f64.copysign(c)).abs() < 1e-12), "{c}: {v:?}");
+            let w = Agc::new(&[4, 10], &[1, 3], 2.0).whole(&vec![c; 40]).unwrap();
+            assert!(w.iter().all(|&x| (x - 2.0f64.copysign(c)).abs() < 1e-12), "{c}: {w:?}");
+        }
+        let mut v = vec![1.0f64; 40];
+        v[20] = 1e160;
+        let mut g = v.clone();
+        Agc::new(&[40], &[3], 1.0).traces(&mut g);
+        assert!((g[20] - 5f64.sqrt()).abs() < 1e-12, "{}", g[20]);
+        assert!(g[19] > 0.0 && g[19] < 1e-150 && g[21] > 0.0, "{} {}", g[19], g[21]);
+        assert!(g.iter().enumerate().all(|(i, &x)| (18..=22).contains(&i) || (x - 1.0).abs() < 1e-12), "{g:?}");
+        // a float trace takes the plain squares, the same as before
+        let f: Vec<f32> = (0..40).map(|i| (i as f32 * 0.3).sin()).collect();
+        let (mut a, b) = (f.clone(), Agc::new(&[40], &[4], 1.0));
+        b.traces(&mut a);
+        let mut d: Vec<f64> = f.iter().map(|&x| f64::from(x)).collect();
+        b.traces(&mut d);
+        assert!(a.iter().zip(&d).all(|(&x, &y)| x == y as f32));
+    }
+
+    #[test]
+    fn a_loud_double_sample_takes_the_three_parts_where_it_is() {
+        // 1e150 squares past the middle part (2^486) but within a double,
+        // so the definition's plain squares still give the gain: in one
+        // trace of three, and partway along one line of three of a slide,
+        // between slabs of samples that square as they are
+        let mut x: Vec<f64> = (0..120).map(|k| ((k * 7919) % 101) as f64 * 0.11 - 5.0).collect();
+        x[66] = 1e150;
+        x[67] = -3e149;
+        for (counts, rect) in [(vec![40, 3], vec![5, 1]), (vec![4, 10, 3], vec![1, 3, 1]), (vec![4, 10, 3], vec![2, 4, 1])] {
+            let a = Agc::new(&counts, &rect, 1.5);
+            let got = if a.along_1() {
+                let mut v = x.clone();
+                a.traces(&mut v);
+                v
+            } else {
+                a.whole(&x).unwrap()
+            };
+            for (k, (g, w)) in got.iter().zip(brute(&x, &counts, &rect, 1.5)).enumerate() {
+                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{rect:?} at {k}: {g} vs {w}");
+            }
         }
     }
 

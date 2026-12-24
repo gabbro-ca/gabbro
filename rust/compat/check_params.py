@@ -41,6 +41,8 @@ EVERY_TOOL = {'--out', '--format', '--rsf-reldatapath', '--rsf-absdatapath', '--
 PORT_ONLY = {
     ('bandpass', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
     ('filter', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
+    ('fft1', '--mem'): 'each thread\'s transform buffers are held to it, where C takes no mem=',
+    ('fft3', '--mem'): 'the slabs and each thread\'s line and scratch are held to it, where C takes no mem=',
     ('convolve', '--filter'): 'the filter, for a step of gb chain or a call from python, which name no positional',
     ('correlate', '--with'): 'the second input, for a step of gb chain or a call from python, which name no positional',
 }
