@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `72c5add8` (2026-12-24) rust: the README names #655, the C issue of zerocross's reads past its buffers
 - `c7dac250` (2026-12-23) rust: the README says what zerocross does where C reads past its buffers
 - `d2e6a324` (2026-12-23) rust: firstmotion and zerocross on the rust they now join
 - `a7992bd2` (2026-12-23) Merge port-zerocross: rust: zerocross, ported
