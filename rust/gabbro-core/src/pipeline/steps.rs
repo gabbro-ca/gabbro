@@ -2814,14 +2814,14 @@ impl StepSpec for DispersionSpec {
             bail!("the input holds more gathers than can be counted")
         };
         if !a1.d.is_finite() || a1.d <= 0.0 {
-            bail!("d1={} must be positive and finite", dix::num(a1.d));
+            bail!("d1={} must be positive and finite", token::double(a1.d));
         }
         // time runs from the source: a two-sided lag gather starts before
         // zero, and its acausal lags would be taken for arrivals
         if a1.o < 0.0 {
             bail!(
                 "axis 1 starts at o1={}, before zero, as a two-sided lag gather does; run window --min=1=0 first",
-                dix::num(a1.o)
+                token::double(a1.o)
             );
         }
         let band = self.d.band(n1, a1.d)?;
@@ -2866,8 +2866,8 @@ impl StepSpec for DispersionSpec {
                     format!(
                         "axis 2 of the input ({label}, o2={}, d2={}, no unit2) is read as the offsets; if it does not \
                          hold them, give one offset per trace with --x",
-                        dix::num(a2.o),
-                        dix::num(a2.d)
+                        token::double(a2.o),
+                        token::double(a2.d)
                     )
                 });
                 (xs, a2.unit.clone(), note)

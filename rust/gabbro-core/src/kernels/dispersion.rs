@@ -13,8 +13,8 @@ use rayon::prelude::*;
 
 use crate::axis::{snap, Axis};
 use crate::kernels::fft::{half_len, Complex, RealFft};
-use crate::kernels::quantile::num;
 use crate::{bail, Real, Result};
+use crate::token;
 
 /// Which offsets of a gather whose offsets carry both signs are imaged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,17 +93,17 @@ impl Dispersion {
     pub fn check(&self) -> Result<()> {
         for (key, v) in [("vmin", self.vmin), ("vmax", self.vmax), ("fmin", self.fmin)] {
             if !v.is_finite() {
-                bail!("--{key}={} is not finite", num(v));
+                bail!("--{key}={} is not finite", token::double(v));
             }
         }
         if self.vmin <= 0.0 || self.vmax <= self.vmin {
-            bail!("need 0 < --vmin={} < --vmax={}", num(self.vmin), num(self.vmax));
+            bail!("need 0 < --vmin={} < --vmax={}", token::double(self.vmin), token::double(self.vmax));
         }
         if self.nv.get() < 2 {
             bail!("--nv={} must be at least 2", self.nv);
         }
         if self.fmin < 0.0 {
-            bail!("--fmin={} must not be negative", num(self.fmin));
+            bail!("--fmin={} must not be negative", token::double(self.fmin));
         }
         Ok(())
     }
@@ -124,10 +124,10 @@ impl Dispersion {
         let df = 1.0 / (nfft as f64 * d1);
         let fmax = self.fmax.unwrap_or(0.5 / d1);
         if !fmax.is_finite() {
-            bail!("--fmax={} is not finite", num(fmax));
+            bail!("--fmax={} is not finite", token::double(fmax));
         }
         if fmax < self.fmin {
-            bail!("--fmax={} is below --fmin={}", num(fmax), num(self.fmin));
+            bail!("--fmax={} is below --fmin={}", token::double(fmax), token::double(self.fmin));
         }
         // the first bin at or above fmin to the last at or below fmax, a
         // hair of slack each way for an edge on a bin's own frequency;
@@ -213,7 +213,7 @@ impl Dispersion {
                 .map(|run| (run[0], run[1]))
                 .min();
             if let Some((a, b)) = tie {
-                bail!("{}traces {} and {} are at the same offset {}", at(r), keep[a], keep[b], num(ax[a]));
+                bail!("{}traces {} and {} are at the same offset {}", at(r), keep[a], keep[b], token::double(ax[a]));
             }
             rows.push(Row { keep, ax });
         }
