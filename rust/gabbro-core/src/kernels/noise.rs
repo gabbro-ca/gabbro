@@ -39,7 +39,7 @@ impl std::str::FromStr for Kind {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Noise {
     pub kind: Kind,
-    /// the seed, sign-extended to the generator's 64 bits
+    /// the seed, which is the generator's 64 bits of state as they start
     pub seed: i64,
     /// variance of the normal noise
     pub var: f64,

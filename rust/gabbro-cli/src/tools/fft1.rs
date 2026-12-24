@@ -50,6 +50,10 @@ pub struct Args {
     /// forward: round the length up to the next even one with no prime factor beyond 31
     #[arg(long)]
     pub opt: bool,
+    /// gigabytes the transforms' buffers may hold, each thread's (a transform too long for every
+    /// thread's runs on fewer) [default: 70 percent of the tightest of the cgroup, SLURM, and node limits]
+    #[arg(long)]
+    pub mem: Option<f64>,
     #[command(flatten)]
     pub common: cli::Common,
 }
@@ -62,6 +66,10 @@ impl ToolArgs for Args {
 
     fn common(&self) -> &cli::Common {
         &self.common
+    }
+
+    fn mem(&self) -> Option<f64> {
+        self.mem
     }
 
     fn step(&self) -> Result<Step> {

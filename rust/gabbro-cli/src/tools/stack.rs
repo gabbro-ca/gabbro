@@ -7,7 +7,7 @@
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::stack::{Op, Stack};
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::Result;
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -41,10 +41,19 @@ pub struct Args {
     pub op: Option<Op>,
     /// which samples mean, rms, and median take: all, or live, the samples that are not exactly zero,
     /// dividing by the fold at each sample [default: all]
-    #[arg(long)]
-    pub count: Option<String>,
+    #[arg(long, value_enum)]
+    pub count: Option<Count>,
     #[command(flatten)]
     pub common: cli::Common,
+}
+
+/// Which samples `--count` takes.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Count {
+    /// every sample
+    All,
+    /// the samples that are not exactly zero
+    Live,
 }
 
 /// The traces stream through in order; the output keeps the input's type.
@@ -57,11 +66,7 @@ impl ToolArgs for Args {
 
     fn step(&self) -> Result<Step> {
         let op = self.op.unwrap_or(Op::Mean);
-        let live = match self.count.as_deref().unwrap_or("all") {
-            "all" => false,
-            "live" => true,
-            other => bail!("--count={other} is not one of all or live"),
-        };
+        let live = self.count == Some(Count::Live);
         steps::stack(Stack { op, live }, self.axis.unwrap_or(2))
     }
 }
