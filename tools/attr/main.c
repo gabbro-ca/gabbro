@@ -253,23 +253,34 @@ static void report_text(gb_file *f, const stats *s)
     printf("%9s = %lld\n", "total",   (long long)s->n);
 }
 
+/* a number for the json report: a non-finite one as the strings
+ * "nan", "inf" and "-inf", since json has no such numbers; bare nan
+ * and inf made the whole report unparseable (issue #599), and null
+ * would lose which it was. */
+static const char *json_num(char *buf, double v)
+{
+    if (isnan(v)) return "\"nan\"";
+    if (isinf(v)) return v > 0.0 ? "\"inf\"" : "\"-inf\"";
+    return num_full(buf, v);
+}
+
 static void report_json(const stats *s)
 {
     char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
     printf("{\"schema\":\"" GB_SCHEMA("attr") "\"");
-    printf(",\"rms\":%s",      num_full(b1, st_rms(s)));
-    printf(",\"mean\":%s",     num_full(b1, st_mean(s)));
-    printf(",\"norm\":%s",     num_full(b1, st_norm(s)));
-    printf(",\"variance\":%s", num_full(b1, st_var(s)));
-    printf(",\"stddev\":%s",   num_full(b1, sqrt(st_var(s))));
+    printf(",\"rms\":%s",      json_num(b1, st_rms(s)));
+    printf(",\"mean\":%s",     json_num(b1, st_mean(s)));
+    printf(",\"norm\":%s",     json_num(b1, st_norm(s)));
+    printf(",\"variance\":%s", json_num(b1, st_var(s)));
+    printf(",\"stddev\":%s",   json_num(b1, sqrt(st_var(s))));
     if (s->complex) {
-        printf(",\"max_real\":[%s,%s]", num_full(b1, s->re_at_max_re), num_full(b2, s->im_at_max_re));
-        printf(",\"max_imag\":[%s,%s]", num_full(b1, s->re_at_max_im), num_full(b2, s->im_at_max_im));
-        printf(",\"min_real\":[%s,%s]", num_full(b1, s->re_at_min_re), num_full(b2, s->im_at_min_re));
-        printf(",\"min_imag\":[%s,%s]", num_full(b1, s->re_at_min_im), num_full(b2, s->im_at_min_im));
+        printf(",\"max_real\":[%s,%s]", json_num(b1, s->re_at_max_re), json_num(b2, s->im_at_max_re));
+        printf(",\"max_imag\":[%s,%s]", json_num(b1, s->re_at_max_im), json_num(b2, s->im_at_max_im));
+        printf(",\"min_real\":[%s,%s]", json_num(b1, s->re_at_min_re), json_num(b2, s->im_at_min_re));
+        printf(",\"min_imag\":[%s,%s]", json_num(b1, s->re_at_min_im), json_num(b2, s->im_at_min_im));
     } else {
-        printf(",\"max\":%s,\"min\":%s", num_full(b1, s->vmax), num_full(b2, s->vmin));
+        printf(",\"max\":%s,\"min\":%s", json_num(b1, s->vmax), json_num(b2, s->vmin));
     }
     printf(",\"nonzero\":%lld,\"total\":%lld}\n",
            (long long)s->nonzero, (long long)s->n);

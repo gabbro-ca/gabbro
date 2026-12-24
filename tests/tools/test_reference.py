@@ -949,6 +949,35 @@ def test_report_output(build, work):
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
 
+def test_attr_json_nonfinite(build, work):
+    '''
+    attr json=y wrote bare nan and inf, so one non-finite sample made
+    the whole report unparseable (issue #599). A statistic that is not
+    finite is now the string "nan", "inf" or "-inf", and the report is
+    json a strict parser reads.
+    '''
+    src = work / 'ajn_in.rsf'
+    write_input(src, np.array([1.0, np.nan, np.inf, -2.0], dtype='=f4'), [rsf.Axis(4, 1.0, 0.0, None, None)])
+    p   = run(build, 'attr', 'json=y', src)
+    why = ''
+    try:
+        rep = json.loads(p.stdout, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    except ValueError as exc:
+        rep = None
+        why = str(exc)
+    check('attr json=y on 1 nan inf -2 is strict json',
+          p.returncode == 0 and rep is not None, p.stderr if p.returncode else f'{why}: {p.stdout!r}')
+    if rep is None:
+        return
+    check('attr json=y writes nan and inf as the strings "nan" and "inf", and the finite ones as numbers',
+          rep['rms'] == 'nan' and rep['max'] == 'inf' and rep['min'] == -2 and rep['total'] == 4,
+          str(rep))
+    write_input(src, np.array([1.0, -np.inf], dtype='=f4'), [rsf.Axis(2, 1.0, 0.0, None, None)])
+    p = run(build, 'attr', 'json=y', src)
+    check('attr json=y writes -inf as the string "-inf"',
+          p.returncode == 0 and json.loads(p.stdout)['min'] == '-inf', p.stdout + p.stderr)
+
+
 def test_attr(build, work):
     rng = np.random.default_rng(20260828)
     arr = rng.standard_normal((3, 50)).astype('=f4')
@@ -1656,6 +1685,26 @@ def test_derived_origins(build, work):
 
 
 ## ---- put -----------------------------------------------------------
+
+def test_put_long_int(build, work):
+    '''
+    put read an integer with strtoll and did not check ERANGE, so one
+    past int64 was stored as 9223372036854775807 (issue #601). It is
+    now kept as typed, every digit, unquoted.
+    '''
+    src, out = work / 'pli_in.rsf', work / 'pli_out.rsf'
+    write_input(src, np.zeros((2, 8), dtype='=f4'),
+                [rsf.Axis(8, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, None, None)])
+    p = run(build, 'put', 'x=12345678901234567891', 'y=-99999999999999999999', 'z=42', src, out=out)
+    hdr = out.read_text(errors='replace') if p.returncode == 0 else ''
+    check('put keeps an integer past int64 as typed, and one inside it as before',
+          p.returncode == 0 and all(re.search(rf'(^|\s){re.escape(kv)}(\s|$)', hdr) for kv in
+                                    ('x=12345678901234567891', 'y=-99999999999999999999', 'z=42')),
+          p.stderr if p.returncode else hdr[-400:])
+    h = rsf.RsfFile(out).header if p.returncode == 0 else {}
+    check('the python reader reads the long integer back with every digit',
+          str(h.get('x')) == '12345678901234567891', str(h.get('x')))
+
 
 def test_put(build, work):
     rng = np.random.default_rng(20260902)
@@ -22604,6 +22653,7 @@ def main():
         test_smooth(build, work)
         test_in_keys(build, work)
         test_attr(build, work)
+        test_attr_json_nonfinite(build, work)
         test_report_output(build, work)
         test_cat(build, work)
         test_transp(build, work)
@@ -22611,6 +22661,7 @@ def main():
         test_reverse(build, work)
         test_derived_origins(build, work)
         test_put(build, work)
+        test_put_long_int(build, work)
         test_scale(build, work)
         test_scale_l2(build, work)
         test_add(build, work)

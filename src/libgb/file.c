@@ -473,6 +473,22 @@ int gb_put_string(gb_file *f, const char *key, const char *val, gb_error *err)
     return gb_dict_set(&f->dict, key, val, 1, err);
 }
 
+int gb_put_text(gb_file *f, const char *key, const char *val, gb_error *err)
+{
+    const char *c;
+
+    if (put_guard(f, key, err) != 0) return -1;
+    if (val == NULL || val[0] == '\0' || !gb_hdr_value_ok(val))
+        return gb_error_set(err, GB_E_USAGE, "the value of '%s' is not one "
+                            "bare token", key);
+    for (c = val; *c != '\0'; c++) {
+        if (isspace((unsigned char)*c) || *c == '"' || *c == '\'' || *c == '=')
+            return gb_error_set(err, GB_E_USAGE, "the value of '%s' is not "
+                                "one bare token", key);
+    }
+    return gb_dict_set(&f->dict, key, val, 0, err);
+}
+
 int gb_put_int(gb_file *f, const char *key, int val, gb_error *err)
 {
     char num[GB_NUM_MAX];

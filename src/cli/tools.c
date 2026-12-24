@@ -155,7 +155,10 @@ static const gb_param params_attr[] = {
     { "want", "enum", NULL,
       "print one statistic bare: rms, mean, norm, variance, stddev, "
       "min, max, nonzero, or total", "rms,mean,norm,variance,stddev,min,max,nonzero,total", NULL },
-    { "json", "bool", "false", "emit a json object instead", NULL, NULL },
+    { "json", "bool", "false",
+      "emit a json object instead; a statistic that is nan or "
+      "infinite is the string \"nan\", \"inf\" or \"-inf\", since json "
+      "has no such number", NULL, NULL },
 };
 static const char desc_attr[] =
     "For complex data the scalar statistics are taken over\n"
