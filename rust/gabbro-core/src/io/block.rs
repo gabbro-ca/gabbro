@@ -125,6 +125,28 @@ impl Block {
         Ok(())
     }
 
+    /// The samples from `at` on, moved to a new block, leaving the first
+    /// `at` here (the tail is copied, the head stays where it is).
+    pub(crate) fn split_off(&mut self, at: usize) -> Block {
+        match self {
+            Block::F32(v) => Block::F32(v.split_off(at)),
+            Block::F64(v) => Block::F64(v.split_off(at)),
+            Block::C32(v) => Block::C32(v.split_off(at)),
+            Block::C64(v) => Block::C64(v.split_off(at)),
+            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: bytes.split_off(at * *esize) },
+        }
+    }
+
+    /// `other` onto the end of this block, moved in whole when this one is
+    /// empty.
+    pub(crate) fn extend(&mut self, other: Block) -> Result<()> {
+        if self.is_empty() {
+            *self = other;
+            return Ok(());
+        }
+        self.append(other)
+    }
+
     /// A copy of `n` samples from sample `at` (fewer at the end).
     pub(crate) fn slice(&self, at: usize, n: usize) -> Block {
         fn part<T: Clone>(v: &[T], at: usize, n: usize) -> Vec<T> {

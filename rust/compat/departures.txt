@@ -124,6 +124,10 @@ detrend new/c.rsf trendout=new/C.rsf in an empty directory is refused, nothing i
 [control] detrend refuses a trendout= that is its input, in one sentence
 [control] scale and detrend say the two sentences of the same-file rule
 
+# an option of fixed choices is refused by clap, which names the option
+# and lists its values, where C's sentence says "is not one of"
+stack count=most is refused by name
+
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
 smooth mem=9.4e-5 refuses the 108 kB input in one line that says to raise mem=
