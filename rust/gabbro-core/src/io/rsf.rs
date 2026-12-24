@@ -723,7 +723,7 @@ enum Source {
     Parsed(Vec<u8>, usize),
     /// A pipe: the bytes already read past the header, then the rest of
     /// the stream, chained into one reader.
-    Stream(Box<dyn Read>),
+    Stream(Box<dyn Read + Send>),
 }
 
 /// A file mapped whole (None for an empty one, which can't be mapped) and
@@ -918,9 +918,9 @@ impl RsfIn {
             // packed on a pipe: the bytes past the separator, then the rest
             // of that same pipe (a named one, or stdin)
             Some(rest) => {
-                let tail: Box<dyn Read> = match path {
+                let tail: Box<dyn Read + Send> = match path {
                     Some(_) => Box::new(file.try_clone()?),
-                    None => Box::new(io::stdin().lock()),
+                    None => Box::new(io::stdin()),
                 };
                 Source::Stream(Box::new(io::Cursor::new(rest).chain(tail)))
             }

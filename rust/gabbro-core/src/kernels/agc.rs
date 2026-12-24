@@ -59,6 +59,11 @@ impl Agc {
         self.top == 0
     }
 
+    /// The axes of one line: up to the box's slowest axis.
+    pub fn axes(&self) -> usize {
+        self.top + 1
+    }
+
     /// Samples of a slab, the block of the axes below the highest
     /// windowed one (a trace when that is axis 1).
     pub fn slab(&self) -> usize {
@@ -122,11 +127,27 @@ impl Agc {
     /// sums takes the block being read at its k-th slab once the block
     /// before has given its suffix there, and a whole block turns into
     /// its suffix sums in place.
-    pub fn slide(&self, mut read: impl FnMut(&mut [f64]) -> Result<()>, mut write: impl FnMut(&[f64]) -> Result<()>) -> Result<()> {
+    pub fn slide(&self, read: impl FnMut(&mut [f64]) -> Result<()>, write: impl FnMut(&[f64]) -> Result<()>) -> Result<()> {
+        let lines = self.counts.iter().product::<usize>() / self.line();
+        self.slide_lines(lines, read, write)
+    }
+
+    /// Samples in one line along the box's slowest axis: its slabs, every
+    /// one of them.
+    pub fn line(&self) -> usize {
+        self.slab() * self.counts[self.top]
+    }
+
+    /// [`slide`](Agc::slide) over `lines` lines of it.
+    fn slide_lines(
+        &self,
+        lines: usize,
+        mut read: impl FnMut(&mut [f64]) -> Result<()>,
+        mut write: impl FnMut(&[f64]) -> Result<()>,
+    ) -> Result<()> {
         let slab = self.slab();
         let (nk, r) = (self.counts[self.top], self.rect[self.top]);
         let w = 2 * r - 1;
-        let lines = self.counts.iter().product::<usize>() / (slab * nk);
         let mut xs = vec![0.0f64; r * slab];
         let mut sums = vec![0.0f64; w * slab];
         let mut run = vec![0.0f64; slab];
@@ -195,12 +216,14 @@ impl Agc {
         Ok(())
     }
 
-    /// The whole cube `v` (with a box on a slower axis), its gain into a
-    /// new array of the same type.
+    /// Whole lines `v` of the cube (with a box on a slower axis), the
+    /// whole cube or any run of them, their gain into a new array of the
+    /// same type.
     pub fn whole<T: Real>(&self, v: &[T]) -> Result<Vec<T>> {
         let mut src = v.chunks_exact(self.slab());
         let mut out = Vec::with_capacity(v.len());
-        self.slide(
+        self.slide_lines(
+            v.len() / self.line(),
             |x| {
                 let s = src.next().expect("one slab for each read");
                 x.iter_mut().zip(s).for_each(|(a, &b)| *a = b.as_());
