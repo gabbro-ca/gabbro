@@ -2805,7 +2805,7 @@ impl StepSpec for BeamsteerSpec {
             bail!("a window needs at least two samples and two receivers");
         }
         if !a1.d.is_finite() || a1.d <= 0.0 {
-            bail!("d1={} must be positive and finite", dix::num(a1.d));
+            bail!("d1={} must be positive and finite", token::double(a1.d));
         }
         // recs is a table of coordinates, not samples: its type does not
         // set the output's
