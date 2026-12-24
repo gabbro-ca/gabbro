@@ -265,8 +265,9 @@ def side_clash(opt, pos, outputs, reads=()):
     or its output, or None: the C front end's rule for an output a
     parameter names (gbcli_output_named). the file may be no
     positional (the inputs and the primary output alike), not input=,
-    output= or out=, not the file on standard input or the one
-    standard output is redirected to, and not the file a parameter of
+    output= or out=, not the file on standard input or, when the
+    primary output goes there, the one standard output is redirected
+    to, and not the file a parameter of
     reads names, and not the file of a side output
     before it in outputs: two side outputs that name one file could
     never both be given, and the second written won at exit 0
@@ -286,11 +287,19 @@ def side_clash(opt, pos, outputs, reads=()):
     '''
     files  = [opt[k] for k in ROUTES if opt.get(k)] + list(pos)
     files += [opt[k] for k in reads if opt.get(k)]
+    ## standard output carries the primary output only when no file
+    ## takes it (stdout_carries_output of gbcli.c)
+    given = ([opt['input']] if opt.get('input') else []) + list(pos)
+    prim  = next((opt[k] for k in ('output', 'out') if opt.get(k)), None)
+    if prim is None and len(given) > 1:
+        prim = given[-1]
+    to_stdout = prim is None or prim == '-'
     for key in outputs:
         dst = opt.get(key)
         if not dst or dst == '-':
             continue
-        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst) or _same_as_stdout(dst):
+        if (any(_same_file(f, dst) for f in files) or _same_as_stdin(dst)
+                or (to_stdout and _same_as_stdout(dst))):
             return key, dst
         files.append(dst)
     return None

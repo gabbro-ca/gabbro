@@ -938,6 +938,23 @@ static int same_as_stdout(const char *path)
     return sp.st_dev == so.st_dev && sp.st_ino == so.st_ino;
 }
 
+/* whether the primary output goes to standard output: output= or out=
+ * names - or nothing, and with neither, the call names fewer than two
+ * files by position and input= (the destination is then the last of
+ * them, as every tool with a side output reads it, and as the python
+ * tools' side_clash does). with the output in a file, stdout carries
+ * no data, and `rmsout=/dev/stdout > r.rsf` is one file written once
+ * (the ultrareview of 2026-12-24). */
+static int stdout_carries_output(const gb_args *a)
+{
+    const char *v = gb_dict_get(&a->opt, "output");
+    int         n = a->npos + (gbcli_has(a, "input") ? 1 : 0);
+
+    if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    if (v == NULL && n >= 2) v = a->pos[a->npos - 1];
+    return v == NULL || strcmp(v, "-") == 0;
+}
+
 /* whether a parameter of the call names the file as one the tool
  * reads, by the registry: a parameter whose tool.toml says file = "in"
  * (the tool schema under docs/specs, issue #306), as nmo reads vel=
@@ -1146,7 +1163,8 @@ int gbcli_report_begin(const char *path, gb_error *err)
 /* whether the file a parameter names as an output is also a
  * positional (the inputs and the primary output alike), a routed
  * name, the file on standard input, the file standard output is
- * redirected to, or a file a parameter names as an input: fopen("wb")
+ * redirected to when the primary output goes there, or a file a
+ * parameter names as an input: fopen("wb")
  * on an input truncates it while it is being read, and two handles on
  * one output write one header in turn. */
 static int named_clash(const gb_tool *tool, const gb_args *a, const char *v)
@@ -1163,7 +1181,9 @@ static int named_clash(const gb_tool *tool, const gb_args *a, const char *v)
 
         if (o != NULL && same_file(o, v)) return 1;
     }
-    return same_as_stdin(v) || same_as_stdout(v) || read_by_param(tool, a, v);
+    return same_as_stdin(v) ||
+           (stdout_carries_output(a) && same_as_stdout(v)) ||
+           read_by_param(tool, a, v);
 }
 
 /* the refusal of an output a parameter names, in one place. */

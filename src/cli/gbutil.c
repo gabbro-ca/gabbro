@@ -827,3 +827,17 @@ int gb_refuse_type(const char *prog, const gb_file *f, const char *hint,
     fputc('\n', stderr);
     return 1;
 }
+
+void gb_block_sums(const double *x, int64_t n, int64_t w, double *head,
+                   double *tail)
+{
+    int64_t b, e, i;
+
+    for (b = 0; b < n; b = e) {
+        e       = b + w < n ? b + w : n;
+        head[b] = x[b];
+        for (i = b + 1; i < e; i++)      head[i] = head[i - 1] + x[i];
+        tail[e - 1] = x[e - 1];
+        for (i = e - 2; i >= b; i--)     tail[i] = tail[i + 1] + x[i];
+    }
+}

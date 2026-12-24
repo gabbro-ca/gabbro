@@ -22,6 +22,7 @@ import contextlib
 import io
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -322,17 +323,48 @@ def main():
               == svals.tobytes(),
               'a store with a chunk left out did not come back bit for bit')
 
+        ## a chunk lost after the store was finished (a partial copy, an
+        ## object store's loss) is said on stderr against the count its
+        ## writer stored, never read as zeros without a word (F7, the
+        ## ultrareview of 2026-12-24); a chunk left out because it was
+        ## all zeros is not. a warning, not a refusal: zarr-python drops
+        ## a chunk another writer fills with zeros, and the count cannot
+        ## tell the two apart.
+        chunks = sorted(q for q in part.glob('c/**/*') if q.is_file())
+        chunks[len(chunks) // 2].unlink()
+        rc, err = run('from=zarr', 'to=rsf', str(part), str(tmp / 'lost.rsf'),
+                      'pack=y')
+        check(rc == 0 and f'1 of the {len(chunks)} chunks its writer stored '
+              f'are not there, and read as zeros' in err,
+              f'a chunk lost since: rc={rc}, stderr={err.strip()!r}')
+        muted = tmp / 'muted.zarr'
+        with zarr_store.create(muted, axes, dtype='float32',
+                               chunks=(2, 2, 2)) as w:
+            w.array[:] = vals
+        za = zarr.open_array(str(muted), mode='r+')
+        za[0:2, 0:2, 0:2] = 0.0
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter('always')
+            fm = zarr_store.open(muted)
+            mv = np.asarray(fm.array[:])
+        want = vals.copy()
+        want[0:2, 0:2, 0:2] = 0.0
+        check(mv.tobytes() == want.tobytes() and len(said) == 1
+              and 'filled them with zeros' in str(said[0].message),
+              f'a store another writer zeroed a chunk of: {[str(x.message) for x in said]}')
+
         ## a store whose writer never closed (a run killed part way)
-        ## keeps its unfinished mark and is refused, quoting the line;
-        ## so is one whose write raised, which with no history gets a
-        ## line of its own for the mark. written whole, it reads.
+        ## keeps finished: false and is refused; so is one whose write
+        ## raised. written whole, it reads. the state is not in the
+        ## history, so a last line that ends in ' (unfinished)' is
+        ## only a line (the ultrareview of 2026-12-24).
         died = tmp / 'died.zarr'
         w = zarr_store.create(died, axes, dtype='float32',
                               history='# spike 1.2 n1:5', chunks=(2, 2, 2))
         w.array[0:1] = vals[0:1]
-        refuses('a run that died', "didn't finish (# spike 1.2 n1:5 "
-                "(unfinished)), so samples it had not written yet would "
-                "read as zeros", 'from=zarr', 'to=rsf', str(died),
+        refuses('a run that died', f"didn't finish (its {zarr_store.PKG} "
+                "attribute says finished: false), so samples it had not "
+                "written yet would read as zeros", 'from=zarr', 'to=rsf', str(died),
                 str(tmp / 'died.rsf'), 'pack=y')
         bare = tmp / 'bare.zarr'
         try:
@@ -340,14 +372,22 @@ def main():
                 raise RuntimeError('a write that fails')
         except RuntimeError:
             pass
-        refuses('a write that raised', "didn't finish (# a write "
-                "(unfinished))", 'from=zarr', 'to=rsf', str(bare),
-                str(tmp / 'bare.rsf'), 'pack=y')
+        refuses('a write that raised', "didn't finish", 'from=zarr',
+                'to=rsf', str(bare), str(tmp / 'bare.rsf'), 'pack=y')
         with zarr_store.create(bare, axes, dtype='float32') as w:
             w.array[:] = vals
         fb = zarr_store.open(bare)
         check(fb.history == [] and (np.asarray(fb.array[:]) == vals).all(),
               f'a store written whole after a failed write: {fb.history}')
+        named = tmp / 'named.zarr'
+        line = '# convert from=rsf to=zarr < shots (unfinished)'
+        with zarr_store.create(named, axes, dtype='float32',
+                               history=[line]) as w:
+            w.array[:] = vals
+        fn = zarr_store.open(named)
+        check(fn.history == [line] and (np.asarray(fn.array[:]) == vals).all(),
+              f'a finished store whose last line ends in (unfinished): '
+              f'{fn.history}')
         grp = tmp / 'grp.zarr'
         zarr.create_group(str(grp), overwrite=True)
         refuses('a zarr group', 'not a zarr array',

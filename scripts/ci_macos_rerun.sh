@@ -15,13 +15,15 @@
 ## a job github could not place ends cancelled, with no runner and
 ## github's note "not acquired by Runner of type hosted" on its check.
 ## a job cancelled because a newer push superseded its run has no such
-## note and is left alone, and so is a run that a newer run of the same
-## workflow, event and head has replaced: rerunning it would cancel the
-## newer one through the workflows' concurrency groups. otherwise the
-## run's failed and cancelled jobs are rerun and waited on, up to
-## GB_MACOS_RERUNS reruns of one run in all (3), each wait up to
-## GB_MACOS_WAIT seconds (2400). everything goes through gh: nothing of
-## the run is checked out or run.
+## note and is left alone, and so is a run that a newer run of its
+## concurrency group (the same workflow and ref, whatever the event) has
+## replaced: rerunning it would cancel the newer one. a run with another
+## job failed or cancelled is left alone too, so a rerun never turns a
+## real failure green. otherwise the run's failed and cancelled jobs,
+## all of them unplaced, are rerun and waited on, up to GB_MACOS_RERUNS
+## reruns of one run in all (3), each wait up to GB_MACOS_WAIT seconds
+## (2400). everything goes through gh: nothing of the run is checked out
+## or run.
 
 set -eu
 
@@ -33,36 +35,62 @@ max=${GB_MACOS_RERUNS:-3}        # reruns of one run, in all
 wait=${GB_MACOS_WAIT:-2400}      # [s] longest wait for one rerun
 note='not acquired by Runner of type hosted'
 
-## the macos jobs of the run's latest attempt that no runner took
-unplaced() {
-    att=$(gh api "repos/$repo/actions/runs/$run" --jq .run_attempt)
+## the run's latest attempt, workflow, event, head branch and head
+## repository, one to a line, read once a pass
+run_info() {
+    gh api "repos/$repo/actions/runs/$run" \
+        --jq '.run_attempt, .workflow_id, .event, .head_branch, (.head_repository.full_name // "-")'
+}
+
+## the jobs of the run's latest attempt that failed or were cancelled
+failed() {
     gh api --paginate "repos/$repo/actions/runs/$run/attempts/$att/jobs?per_page=100" \
-        --jq '.jobs[] | select(.conclusion == "cancelled" and (.runner_name // "") == ""
-              and any(.labels[]; startswith("macos"))) | .id' |
-    while read -r id; do
+        --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled"
+              or .conclusion == "timed_out" or .conclusion == "startup_failure")
+              | [.id, .conclusion, (if (.runner_name // "") == "" then "-" else .runner_name end),
+                 (any(.labels[]; startswith("macos")) | tostring)] | @tsv'
+}
+
+## of those, the macos jobs that no runner took
+unplaced() {
+    printf '%s\n' "$1" | while IFS="$(printf '\t')" read -r id con rn mac; do
+        [ -n "$id" ] && [ "$con" = cancelled ] && [ "$rn" = - ] && [ "$mac" = true ] || continue
         if gh api "repos/$repo/check-runs/$id/annotations" --jq '.[].message' | grep -q "$note"; then
             echo "$id"
         fi
     done
 }
 
-## the newest run of the same workflow, event and head
+## the newest run of the same concurrency group: the workflows group on
+## workflow and ref, so a push, a dispatch and a schedule on one branch
+## share a group, and a pull request's runs have one of their own
 newest() {
-    wf=$(gh api "repos/$repo/actions/runs/$run" --jq .workflow_id)
-    ev=$(gh api "repos/$repo/actions/runs/$run" --jq .event)
-    br=$(gh api "repos/$repo/actions/runs/$run" --jq .head_branch)
-    hr=$(gh api "repos/$repo/actions/runs/$run" --jq .head_repository.full_name)
-    gh api -X GET "repos/$repo/actions/workflows/$wf/runs" -f event="$ev" -f branch="$br" -F per_page=30 \
-        --jq "[.workflow_runs[] | select(.head_repository.full_name == \"$hr\") | .id] | max"
+    pr=false
+    [ "$ev" = pull_request ] && pr=true
+    gh api -X GET "repos/$repo/actions/workflows/$wf/runs" -f branch="$br" -F per_page=30 \
+        --jq "[.workflow_runs[] | select(.head_repository.full_name == \"$hr\"
+              and ((.event == \"pull_request\") == $pr)) | .id] | max"
 }
 
 while :; do
-    ids=$(unplaced)
+    info=$(run_info)
+    att=$(printf '%s\n' "$info" | sed -n 1p)
+    wf=$(printf '%s\n' "$info" | sed -n 2p)
+    ev=$(printf '%s\n' "$info" | sed -n 3p)
+    br=$(printf '%s\n' "$info" | sed -n 4p)
+    hr=$(printf '%s\n' "$info" | sed -n 5p)
+    bad=$(failed)
+    ids=$(unplaced "$bad")
     if [ -z "$ids" ]; then
         echo "macos rerun: run $run has no macos job that github left unplaced"
         exit 0
     fi
-    att=$(gh api "repos/$repo/actions/runs/$run" --jq .run_attempt)
+    nbad=$(printf '%s\n' "$bad" | grep -c .)
+    nids=$(printf '%s\n' "$ids" | grep -c .)
+    if [ "$nbad" -ne "$nids" ]; then
+        echo "macos rerun: run $run has $((nbad - nids)) other job(s) failed or cancelled; left as it is, for a person to look at"
+        exit 0
+    fi
     if [ "$att" -gt "$max" ]; then
         echo "macos rerun: run $run was rerun $((att - 1)) times already; left as it is"
         exit 0

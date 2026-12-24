@@ -2797,6 +2797,33 @@ def test_file_key_tools(build, work):
           and (work / 'ft_st_trend.rsf').exists(), f'exit {p.returncode}: {p.stderr[-300:]!r}')
     for name in ('ft_st_out.rsf', 'ft_st_trend.rsf'):
         (work / name).unlink(missing_ok=True)
+    ## [control] with the output in a file, standard output carries no
+    ## data, and a side output named as the file it is redirected to is
+    ## one file written once, by out= or by position, in C and in the
+    ## python tools' side_clash (the ultrareview of 2026-12-24). the
+    ## file's own name, since on macOS /dev/stdout stats as the device
+    for how in (['out=ft_st_out.rsf'], ['ft_st_out.rsf']):
+        with open(work / 'ft_st_trend.rsf', 'wb') as fh:
+            p = subprocess.run([str(build / 'gbdetrend'), 'ft_in.rsf', *how, 'trendout=ft_st_trend.rsf', 'knot=2'],
+                               stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.PIPE, text=True, env=env,
+                               cwd=work)
+        check(f'[control] detrend {how[0]} trendout=t > t writes the trend to t',
+              p.returncode == 0 and (work / 'ft_st_out.rsf').stat().st_size > 0
+              and (work / 'ft_st_trend.rsf').stat().st_size > 0, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+        for name in ('ft_st_out.rsf', 'ft_st_trend.rsf'):
+            (work / name).unlink(missing_ok=True)
+    probe = ('import sys; from gabbro.cliargs import side_clash; '
+             'sys.stderr.write(repr([side_clash(o, p, ["qout"]) for o, p in ('
+             '({"out": "o.rsf", "qout": "ft_st_py.txt"}, ["in.rsf"]), '
+             '({"qout": "ft_st_py.txt"}, ["in.rsf", "o.rsf"]), '
+             '({"qout": "ft_st_py.txt"}, ["in.rsf"]))]))')
+    with open(work / 'ft_st_py.txt', 'wb') as fh:
+        p = subprocess.run([sys.executable, '-B', '-c', probe], stdin=subprocess.DEVNULL, stdout=fh,
+                           stderr=subprocess.PIPE, text=True, cwd=work,
+                           env=dict(env, PYTHONPATH=str(HERE.parent.parent / 'python')))
+    check('[control] side_clash refuses the file stdout goes to only when the output goes there too',
+          p.returncode == 0 and p.stderr == "[None, None, ('qout', 'ft_st_py.txt')]", p.stderr[-300:])
+    (work / 'ft_st_py.txt').unlink(missing_ok=True)
     before = sorted(f.name for f in work.iterdir())
 
     def refused(what, argv, want, stdin=None):
