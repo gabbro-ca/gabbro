@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d2e6a324` (2026-12-23) rust: firstmotion and zerocross on the rust they now join
 - `a7992bd2` (2026-12-23) Merge port-zerocross: rust: zerocross, ported
 - `c0d5e189` (2026-12-20) rust: zerocross, ported
 - `80686310` (2026-12-23) Merge port-firstmotion: rust: firstmotion, ported
