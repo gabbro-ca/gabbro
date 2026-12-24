@@ -37,6 +37,7 @@ pub mod gain;
 pub mod histogram;
 pub mod inmo;
 pub mod mask;
+pub mod matchfilter;
 pub mod mutter;
 pub mod nmo;
 pub mod noise;
@@ -158,6 +159,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<histogram::Args>(),
     tool::<inmo::Args>(),
     tool::<mask::Args>(),
+    tool::<matchfilter::Args>(),
     tool::<mutter::Args>(),
     tool::<nmo::Args>(),
     tool::<noise::Args>(),

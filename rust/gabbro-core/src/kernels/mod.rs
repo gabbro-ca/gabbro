@@ -31,6 +31,7 @@ pub mod filter;
 pub mod gain;
 pub mod histogram;
 pub mod mask;
+pub mod matchfilter;
 pub mod mutter;
 pub mod nmo;
 pub mod noise;
