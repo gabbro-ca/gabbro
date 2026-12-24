@@ -116,7 +116,7 @@ impl Common {
             None => pos.get(n).and_then(|p| dash(p)),
         };
         if let Some(o) = &output
-            && inputs.iter().flatten().any(|i| same_file(i, o))
+            && inputs.iter().flatten().any(|i| one_file(i, o))
         {
             bail!(
                 "output '{}' is also an input; a tool cannot read and overwrite one file. write to another \
@@ -397,14 +397,6 @@ fn dash(p: &Path) -> Option<PathBuf> {
     (p != Path::new("-")).then(|| p.to_path_buf())
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
-    a == b
-        || match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
-            (Ok(x), Ok(y)) => x == y,
-            _ => false,
-        }
-}
-
 /// The history line: "# <tool> <version> <key>:<value> ... < <inputs>",
 /// parameters in the order given, floats as the header carries them, and
 /// nothing from a clock or the environment.
@@ -562,6 +554,32 @@ mod side_output_tests {
             assert!(one_file(&dir.join("m.rsf"), &dir.join("lk.rsf")));
             assert!(!one_file(&dir.join("n.rsf"), &dir.join("lk.rsf")));
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_output_is_held_to_the_inputs_by_the_whole_same_file_rule() {
+        let dir = std::env::temp_dir().join(format!("gb-files-one-file-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let x = dir.join("x.rsf");
+        std::fs::write(&x, b"x").unwrap();
+        std::fs::hard_link(&x, dir.join("hard.rsf")).unwrap();
+        let refused = |c: Common| c.files(1).err().map(|e| e.to_string()).unwrap_or_default();
+        // a hard link is the input by device and inode, which unix alone gives
+        let e = refused(common(&[&x, &dir.join("hard.rsf")], None));
+        assert_eq!(e.starts_with("output '") && e.contains("is also an input"), cfg!(unix), "{e}");
+        let e = refused(common(&[&x], Some(&dir.join("hard.rsf"))));
+        assert_eq!(e.contains("is also an input"), cfg!(unix), "{e}");
+        // alike but for case: the input exactly where the directory folds case
+        let folds = dir.join("X.RSF").exists();
+        assert_eq!(refused(common(&[&x, &dir.join("X.rsf")], None)).contains("is also an input"), folds);
+        // a link to a file not there yet names that file
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("y.rsf", dir.join("lk.rsf")).unwrap();
+            assert!(refused(common(&[&dir.join("y.rsf"), &dir.join("lk.rsf")], None)).contains("is also an input"));
+        }
+        assert!(common(&[&x, &dir.join("o.rsf")], None).files(1).is_ok());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
