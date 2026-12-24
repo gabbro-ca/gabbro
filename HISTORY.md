@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `255ea05b` (2026-12-24) Merge c-nan: agc and winselect: a nan or a loud stretch reaches only the boxes and windows that hold it (#672)
 - `d3453da2` (2026-12-24) Merge c-input-checks: agc, deco, mutter, histogram, slant: refuse what wrote inf or nan, or was refused for the wrong cause (#671)
 - `eae91ef3` (2026-12-24) Merge c-stdout-side: cli: a side output may not be the file stdout is redirected to (#670)
 - `9b6eef56` (2026-12-24) cli: a side output may not be the file stdout is redirected to
