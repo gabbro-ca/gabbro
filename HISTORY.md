@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2990410f` (2026-12-24) rust: the steps that share positive_d1 refuse an infinite d1 too
 - `93d224ea` (2026-12-24) rust: beamsteer, dd, dispersion and timeshift call cli's runners, where #658 moved them
 - `6c629ad7` (2026-12-24) Merge rust-cleanups: rust: the output held by C's whole same-file rule, and one runner in cli.rs (#658)
 - `f46112e8` (2026-12-24) Merge rust-port-fm-zc: rust: port firstmotion and zerocross (#657)
