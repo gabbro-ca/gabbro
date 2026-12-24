@@ -138,6 +138,7 @@ Newest entries appear at the top of each section.
 - `bd0c859a` (2026-12-24) cli: a side output is the stdout file's only clash when the output goes to stdout
 - `048ef876` (2026-12-24) ci: the macos rerun looks at the run's whole concurrency group, and leaves a run with other failures alone
 - `31546590` (2026-12-24) io: a zarr store keeps its finished state out of the history, and counts its chunks
+- `7b6f0a8b` (2026-12-24) Merge wave-rulings-2026-12-21: ADR 0070, ADR 0079 and wave-suite.md: the four gabbro-wave rulings of 2026-12-21 (#659)
 - `55c86b37` (2026-12-24) Merge ci-runner-comment: ci: the runner comment says the jobs run on github's runners (#675)
 - `1ba81de1` (2026-12-24) Merge c-output-forms: attr json writes a non-finite value as a string, and put keeps a long integer as typed (#674)
 - `5f371f78` (2026-12-24) Merge c-sums: detrend, velan, slant: a knot between samples, and float sums kept in double (#673)
@@ -150,6 +151,10 @@ Newest entries appear at the top of each section.
 - `84b41798` (2026-12-24) detrend, velan, slant: a knot between samples, and float sums kept in double
 - `bb803cd6` (2026-12-24) attr json writes a non-finite value as a string, and put keeps a long integer as typed
 - `6ce66870` (2026-12-24) ci: the runner comment says the jobs run on github's runners
+- `04ba2b80` (2026-12-24) wave-suite: items 1 to 3 merged in gabbro-wave, and the head and TL;DR say the re-pin is done
+- `af1f9859` (2026-12-24) Merge main into wave-rulings-2026-12-21: main at f8c43c08 (#651); HISTORY keeps both sides, the branch's entries first
+- `b9afc123` (2026-12-24) wave-suite: item 4's tools named, and the re-pin of sect. 6 marked done
+- `dfeca246` (2026-12-23) docs: ADR 0070, ADR 0079 and wave-suite.md record the four gabbro-wave rulings of 2026-12-21
 - `258b4700` (2026-12-24) Merge zarr-missing-chunk-fill: io: a zarr chunk never written reads as the fill value, and a store whose run didn't finish is refused (#651)
 - `2dbc64d3` (2026-12-23) Merge zarr-group-refuse: io: the zarr writer refuses to replace a Zarr group (#645)
 - `3cac2c3c` (2026-12-23) io: a zarr store whose run didn't finish is refused by its mark
