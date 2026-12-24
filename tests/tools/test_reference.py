@@ -3648,6 +3648,29 @@ def test_structure2(build, work):
               seen[2] == {'lat': (c2, [4.0, 5.0, 6.0, 7.0])},
               f'{bound_keys(rsf.RsfFile(out).header)}, {seen}, {warned}')
 
+    ## a key naming an axis past the last moves up by one too, so the
+    ## moved last axis keeps its own epoch and the new axis takes no stale
+    ## one (issue #653).
+    e0 = '2020-01-01T00:00:00Z'
+    tsrc = work / 's2_times.rsf'
+    write_input(tsrc, arr, [rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+                            rsf.Axis(4, 2.0, 10.0, 'Time', 's')])
+    ssrc = work / 's2_stale.rsf'
+    p = run(build, 'put', f'epoch2={e1}', f'epoch3={e0}', tsrc, out=ssrc)
+    check('put writes a stale epoch3 past the last axis', p.returncode == 0,
+          p.stderr)
+    for axis, want in [(2, {'epoch3': e1, 'epoch4': e0}),
+                       (3, {'epoch2': e1, 'epoch4': e0})]:
+        p = run(build, 'spray', f'axis={axis}', 'n=3', ssrc, out=out)
+        got = p.stderr
+        if p.returncode == 0:
+            ## the stale epoch4 names no axis, which the reader warns of
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                got = bound_keys(rsf.RsfFile(out).header)
+        check(f'spray axis={axis} moves a key past the last axis up too, '
+              f'onto no name in use', got == want, f'{got}')
+
     p = run(build, 'rotate', 'rot1=2', 'rot2=-1', src, out=out)
     check('rotate runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
