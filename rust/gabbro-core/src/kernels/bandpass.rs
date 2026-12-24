@@ -37,9 +37,8 @@
 use std::num::NonZeroUsize;
 
 use std::f64::consts::PI;
-use rayon::prelude::*;
 
-use crate::kernels::fft::{padded_len, Complex, RealFft, RealScratch, SCRATCH_ROWS};
+use crate::kernels::fft::{padded_len, ZeroPhase, SCRATCH_ROWS};
 use crate::{bail, mem, Real, Result};
 
 /// How the two corners make one response.
@@ -229,11 +228,7 @@ fn shorter(p: &Bandpass) -> &'static str {
 /// A filter settled for one trace length and interval: the response on
 /// the transform's bins and the transforms, built once and applied to
 /// any number of traces.
-pub struct BandpassPlan {
-    n1: usize,
-    h: Vec<f64>,
-    fft: RealFft,
-}
+pub struct BandpassPlan(ZeroPhase);
 
 impl BandpassPlan {
     /// Settle `params` for traces of `n1` samples at interval `d1`.
@@ -247,8 +242,8 @@ impl BandpassPlan {
         if n1 == 0 {
             bail!("axis 1 is empty, so there is no trace to filter");
         }
-        if d1.is_nan() || d1 <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        if !(d1.is_finite() && d1 > 0.0) {
+            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
         }
         let nyq = 1.0 / (2.0 * d1);
         if [params.flo, params.fhi].into_iter().flatten().any(|f| f >= nyq) {
@@ -261,40 +256,18 @@ impl BandpassPlan {
             let len = effective_len(params, d1, n1);
             nfft = padded_len(n1 as f64 + len, SCRATCH_ROWS, budget, shorter(params))?;
         }
-        let h = (0..nfft / 2 + 1)
-            .map(|k| response(k as f64 / (nfft as f64 * d1), params))
-            .collect();
-        Ok(BandpassPlan { n1, h, fft: RealFft::new(nfft) })
+        Ok(BandpassPlan(ZeroPhase::new(n1, nfft, d1, |f| response(f, params))))
     }
 
     /// The transform length: n1, or the padded length.
     pub fn nfft(&self) -> usize {
-        self.fft.len()
-    }
-
-    fn trace<T: Real>(&self, t: &mut [T], w: &mut RealScratch) {
-        self.fft.load(w, t);
-        self.fft.forward(w);
-        for (c, &h) in w.spec.iter_mut().zip(&self.h) {
-            *c = Complex::new(c.re * h, c.im * h);
-        }
-        // the inverse drops the imaginary parts at 0 and Nyquist
-        self.fft.inverse(w);
-        let scale = 1.0 / self.nfft() as f64;
-        for (v, &x) in t.iter_mut().zip(&w.real[..self.n1]) {
-            *v = T::of_f64(x * scale);
-        }
+        self.0.nfft()
     }
 
     /// Filter every trace of `data` (a whole number of n1-sample traces,
-    /// axis 1 fastest) in place, traces in parallel. Each trace is
-    /// computed alone, so the result does not depend on the threads.
+    /// axis 1 fastest) in place, traces in parallel.
     pub fn apply<T: Real>(&self, data: &mut [T]) -> Result<()> {
-        if !data.len().is_multiple_of(self.n1) {
-            bail!("{} samples are not a whole number of traces of {}", data.len(), self.n1);
-        }
-        data.par_chunks_mut(self.n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
-        Ok(())
+        self.0.apply(data)
     }
 }
 
@@ -377,7 +350,7 @@ mod tests {
         let plan = BandpassPlan::new(1, 0.004, &p, GIB).unwrap();
         let n = plan.nfft();
         assert!(n > 1, "the pad reaches past the one sample");
-        let whole: f64 = (0..n).map(|k| plan.h[k.min(n - k)]).sum();
+        let whole: f64 = (0..n).map(|k| plan.0.response()[k.min(n - k)]).sum();
         let h0 = whole / n as f64;
         let mut x = vec![2.0f64, -3.0];
         plan.apply(&mut x).unwrap();

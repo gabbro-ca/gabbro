@@ -31,7 +31,7 @@ pub struct Args {
     /// random seed; the same seed always makes the same noise, and with no --seed given it is 0 every run: two
     /// runs without a seed are identical, so give each realisation its own seed [default: 0]
     #[arg(long)]
-    pub seed: Option<i32>,
+    pub seed: Option<i64>,
     /// normal or uniform
     #[arg(long = "type", id = "type", value_name = "TYPE", default_value = "normal",
           value_parser = PossibleValuesParser::new(Kind::NAMES).try_map(|s| s.parse::<Kind>()))]
@@ -70,7 +70,7 @@ impl ToolArgs for Args {
         }
         steps::noise(Noise {
             kind: self.kind,
-            seed: i64::from(self.seed.unwrap_or(0)),
+            seed: self.seed.unwrap_or(0),
             var: self.var.unwrap_or(1.0),
             range: self.range.unwrap_or(1.0),
             mean: self.mean.unwrap_or(0.0),

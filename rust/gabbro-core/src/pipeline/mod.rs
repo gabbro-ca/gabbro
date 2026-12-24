@@ -1,6 +1,6 @@
 // a chain of tools run in one pass: each step's header rule, then the data
-// a block of whole traces at a time through every step that works on
-// traces, materializing only where a step needs the whole cube.
+// a block of whole traces (or whole panels) at a time through the steps,
+// materializing only where a step needs the whole cube.
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -15,12 +15,18 @@
 //! Steps that work on whole traces ([`TraceRun`]: bandpass, fft1, window,
 //! smooth along axis 1) are fused: a block of traces is read once, passed
 //! through each of them, and written, so no intermediate ever exists
-//! whole. A step that needs the whole cube ([`WholeRun`]: transp, smooth
-//! along a slow axis) is a barrier: what comes before it is collected in
-//! memory (within the memory budget), and streaming resumes after it.
+//! whole. A step that works on whole slabs of its first k axes
+//! ([`SlabRun`]: nmo on a gather, dip on a panel, smooth along axis 2)
+//! holds what reaches it until it has whole slabs, and passes on what it
+//! makes of them, so it holds a few slabs, never the cube. A step that
+//! needs the whole cube ([`WholeRun`]: transp, sort) is a barrier: what
+//! comes before it is collected in memory (within the memory budget), and
+//! streaming resumes after it.
 
 pub mod side;
 pub mod steps;
+
+use std::path::PathBuf;
 
 
 
@@ -60,6 +66,9 @@ pub struct Started {
 pub enum Run {
     /// A block of whole traces at a time, so these steps are fused.
     Trace(Box<dyn TraceRun>),
+    /// Blocks of whole slabs of the input's first `k` axes (k = 2, a panel
+    /// or a gather), so the step holds a few slabs at a time.
+    Slab(usize, Box<dyn SlabRun>),
     /// The whole cube at once: a barrier in the stream.
     Whole(Box<dyn WholeRun>),
 }
@@ -70,6 +79,37 @@ pub trait TraceRun: Send {
     /// `first` is the index, among all the traces this step sees, of the
     /// block's first trace.
     fn block(&self, first: usize, b: Block) -> Result<Block>;
+}
+
+/// A step that works on whole slabs of its input's first k axes: each
+/// block it is given is a number of complete slabs, and it returns their
+/// output slabs, the axes past k untouched.
+pub trait SlabRun: Send {
+    /// `first` is the index, among all the slabs this step sees, of the
+    /// block's first slab.
+    fn block(&self, first: usize, b: Block) -> Result<Block>;
+
+    /// After the last block: what the step says of all of its data.
+    fn finish(&self) -> Result<()> {
+        Ok(())
+    }
+
+    /// The run failed (here or anywhere else in the pipeline) before its
+    /// last block: what the step says of the data it saw, said anyway.
+    fn abandon(&self) {}
+
+    /// Bytes it holds past a slab in and its slab out, running `n` slabs
+    /// at once (a side file's panel, working copies).
+    fn more(&self, n: usize) -> usize {
+        let _ = n;
+        0
+    }
+
+    /// The files it reads as it runs (a side file opened at its start
+    /// and read a slab at a time), which no output may overwrite.
+    fn reads(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
 }
 
 /// A step that needs the whole cube at once.
@@ -179,9 +219,15 @@ pub struct Pipeline {
 }
 
 /// What a step sees: its input's counts and format.
+#[derive(Clone)]
 struct Stage {
     counts: Vec<usize>,
     dtype: Dtype,
+}
+
+/// The product of `counts`, saturating at usize::MAX.
+fn product<'a>(counts: impl Iterator<Item = &'a usize>) -> usize {
+    counts.fold(1, |a, &n| a.saturating_mul(n))
 }
 
 impl Stage {
@@ -196,16 +242,23 @@ impl Stage {
 
     /// Bytes of one trace.
     fn trace_bytes(&self) -> usize {
-        self.n1() * self.dtype.size()
+        self.n1().saturating_mul(self.dtype.size())
     }
 
-    /// Bytes of the whole cube.
+    /// Bytes of the whole cube (saturating: a header's counts can claim
+    /// more than memory can count, which the budget then refuses).
     fn bytes(&self) -> usize {
-        self.counts.iter().product::<usize>() * self.dtype.size()
+        product(self.counts.iter()).saturating_mul(self.dtype.size())
     }
 
-    fn samples(&self) -> usize {
-        self.counts.iter().product()
+    /// Samples in one slab of the first `k` axes.
+    fn slab(&self, k: usize) -> usize {
+        product(self.counts.iter().take(k))
+    }
+
+    /// How many slabs of the first `k` axes.
+    fn slabs(&self, k: usize) -> usize {
+        self.counts.iter().skip(k).product()
     }
 }
 
@@ -219,32 +272,7 @@ pub struct Plan {
     steps: Vec<(Run, Stage)>,
     out: Stage,
     meta: Meta,
-}
-
-/// Where the next blocks come from: the source, or a whole step's result
-/// and how far into it the blocks have got.
-enum Feed<'s> {
-    Source(&'s mut dyn Source),
-    Memory(Block, usize),
-}
-
-impl Feed<'_> {
-    fn next(&mut self, dtype: Dtype, n: usize) -> Result<Block> {
-        match self {
-            Feed::Source(s) => Block::read(&mut **s, dtype, n),
-            // all of a whole step's result at once (the next whole step's
-            // input): handed over, not copied, so it is not held twice
-            Feed::Memory(b, at) if *at == 0 && n == b.len() => {
-                *at = n;
-                Ok(std::mem::replace(b, Block::empty(dtype)))
-            }
-            Feed::Memory(b, at) => {
-                let out = b.slice(*at, n);
-                *at += n;
-                Ok(out)
-            }
-        }
-    }
+    budget: usize,
 }
 
 impl Pipeline {
@@ -302,36 +330,47 @@ impl Pipeline {
             f = started.dtype;
         }
         let input = Stage { counts: meta.counts(), dtype };
-        let plan = Plan { input, steps, out: Stage { counts: m.counts(), dtype: f }, meta: m };
+        let plan = Plan { input, steps, out: Stage { counts: m.counts(), dtype: f }, meta: m, budget: 0 };
 
         // a step that needs the whole cube holds its input and its output
         // (or working copy) at once, and while a run of trace steps sits
-        // between it and an earlier one, that one's result too
+        // between it and an earlier one, that one's result too; a slab
+        // step holds a slab in and its slab out at the least, and a trace
+        // step a trace in and its trace out
         let budget = budget as usize;
         let mut feeding = 0;
         let mut after_whole = false;
-        for ((run, stage), e) in plan.steps.iter().zip(&self.entries) {
-            match run {
-                Run::Whole(_) => {
-                    let need = 2 * stage.bytes() + feeding;
-                    if need > budget {
-                        let what = format!(
-                            "needs the whole cube in memory, about {} GB with its working copy, more than the {} GB budget",
-                            mem::gigabytes(need as f64, true),
-                            mem::gigabytes(budget as f64, false)
-                        );
-                        return Err(if self.named {
-                            Error::new(format!("{what}; raise it with --mem, or split the chain here")).from_step(&e.name)
-                        } else {
-                            Error::new(format!("{what}; raise it with --mem (gigabytes)"))
-                        });
-                    }
-                    (feeding, after_whole) = (0, true);
+        let outs: Vec<&Stage> = plan.steps.iter().skip(1).map(|(_, s)| s).chain([&plan.out]).collect();
+        for (((run, stage), e), after) in plan.steps.iter().zip(&self.entries).zip(outs) {
+            let held = match run {
+                Run::Whole(_) => Some((stage.bytes().saturating_mul(2).saturating_add(feeding), "the whole cube", "its working copy")),
+                Run::Slab(k, run) => {
+                    let slab = slab_bytes(stage, after, *k).saturating_add(run.more(1));
+                    Some((slab, if *k == 2 { "a whole panel" } else { "a whole slab of its first axes" }, "its output"))
                 }
-                Run::Trace(_) if after_whole => (feeding, after_whole) = (stage.bytes(), false),
-                Run::Trace(_) => {}
+                Run::Trace(_) => Some((slab_bytes(stage, after, 1), "a whole trace", "its output")),
+            };
+            if let Some((need, what, with)) = held
+                && need > budget
+            {
+                let what = format!(
+                    "needs {what} in memory, about {} GB with {with}, more than the {} GB budget",
+                    mem::gigabytes(need as f64, true),
+                    mem::gigabytes(budget as f64, false)
+                );
+                return Err(if self.named {
+                    Error::new(format!("{what}; raise it with --mem, or split the chain here")).from_step(&e.name)
+                } else {
+                    Error::new(format!("{what}; raise it with --mem (gigabytes)"))
+                });
+            }
+            match run {
+                Run::Whole(_) => (feeding, after_whole) = (0, true),
+                _ if after_whole => (feeding, after_whole) = (stage.bytes(), false),
+                _ => {}
             }
         }
+        let plan = Plan { budget, ..plan };
         Ok(plan)
     }
 
@@ -353,67 +392,225 @@ impl Plan {
         self.out.dtype
     }
 
+    /// The files the steps read as the run goes (pwd's --dip, read a
+    /// panel at a time), which an output must not overwrite, as the
+    /// input's own files.
+    pub fn reads(&self) -> Vec<PathBuf> {
+        self.steps
+            .iter()
+            .flat_map(|(run, _)| match run {
+                Run::Slab(_, r) => r.reads(),
+                _ => Vec::new(),
+            })
+            .collect()
+    }
+
     /// Run the steps over the samples of `src` (the input this plan was
-    /// made for) into `sink`: each run of trace steps streams a block at a
-    /// time, into the sink or into the whole step that ends the run, whose
-    /// result then feeds what follows.
+    /// made for) into `sink`: the input is read a block of whole traces at
+    /// a time and pushed through the steps, each passing what it makes to
+    /// the next, a whole step once it has all of its input.
     pub fn run(self, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
-        let Plan { input, steps, out, meta: out_meta } = self;
+        let Plan { input, steps, out, meta: out_meta, budget } = self;
         sink.start(&out_meta, out.dtype)?;
-        let mut feed = Feed::Source(src);
-        let mut steps = steps.into_iter().peekable();
-        if steps.peek().is_none() {
-            return sink.write_block(feed.next(input.dtype, input.samples())?);
-        }
-        loop {
-            // a segment: the trace steps up to the next whole step (or the end)
-            let mut traces = Vec::new();
-            while let Some((Run::Trace(t), stage)) = steps.next_if(|(run, _)| matches!(run, Run::Trace(_))) {
-                traces.push((t, stage));
-            }
-            // the next step, if any, is the whole step that ends the segment
-            let whole = steps.next().map(|(run, stage)| match run {
-                Run::Whole(w) => (w, stage),
-                Run::Trace(_) => unreachable!("next_if took every trace step"),
-            });
-            let after = whole.as_ref().map(|(_, s)| s).unwrap_or(&out);
-            let mut collected = whole.as_ref().map(|(_, s)| Block::empty(s.dtype));
-            if let Some((_, first)) = traces.first() {
-                // traces per block: sized by the widest trace anywhere in the
-                // segment (fft1 --n1 can make each far wider than it came in),
-                // so a block stays near BLOCK_BYTES at every step
-                let widest = traces.iter().map(|(_, s)| s.trace_bytes()).chain([after.trace_bytes()]).max().unwrap_or(1);
-                let (n1, ntr) = (first.n1(), first.traces());
-                let per = (BLOCK_BYTES / widest.max(1)).clamp(1, ntr.max(1));
-                let mut seen = vec![0usize; traces.len()];
-                for done in (0..ntr).step_by(per) {
-                    let k = per.min(ntr - done);
-                    let mut b = feed.next(first.dtype, k * n1)?;
-                    for ((step, stage), seen) in traces.iter().zip(seen.iter_mut()) {
-                        // an empty axis 1 still has its traces, of no samples
-                        let n = b.len().checked_div(stage.n1()).unwrap_or(k);
-                        b = step.block(*seen, b)?;
-                        *seen += n;
-                    }
-                    match &mut collected {
-                        Some(c) => c.append(b)?,
-                        None => sink.write_block(b)?,
-                    }
+        // traces per block: sized by the widest trace anywhere (fft1 --n1
+        // can make each far wider than it came in), so a block stays near
+        // BLOCK_BYTES at every step
+        let widest = steps.iter().map(|(_, s)| s.trace_bytes()).chain([input.trace_bytes(), out.trace_bytes()]).max().unwrap_or(1);
+        let per = (BLOCK_BYTES / widest.max(1)).max(1);
+        // the stages, from the sink back to the first step
+        let mut down: Box<dyn Down + '_> = Box::new(ToSink(sink));
+        let mut after = out;
+        for (run, stage) in steps.into_iter().rev() {
+            down = match run {
+                Run::Trace(run) => Box::new(TraceStage { run, n1: stage.n1(), seen: 0, next: down }),
+                Run::Slab(k, run) => {
+                    let slab = stage.slab(k);
+                    // at least one slab a call, as many as fill a block or
+                    // keep every thread busy, within the budget (what the
+                    // step holds past its slabs counted as if it grew with
+                    // them, which only ever runs fewer at once)
+                    let bytes = slab_bytes(&stage, &after, k).saturating_add(run.more(1)).max(1);
+                    let fill = (BLOCK_BYTES / bytes).max(rayon::current_num_threads());
+                    let group = fill.min(budget / 2 / bytes).clamp(1, stage.slabs(k).max(1));
+                    Box::new(SlabStage { run, slab, group, pending: Block::empty(stage.dtype), seen: 0, next: down })
                 }
-            }
-            let Some((step, stage)) = whole else { return Ok(()) };
-            // the whole step (its memory checked in start): all of its input,
-            // then its result feeds whatever follows
-            let input = match collected {
-                Some(c) if !traces.is_empty() => c,
-                _ => feed.next(stage.dtype, stage.samples())?,
+                Run::Whole(run) => {
+                    let chunk = per.max(1) * after.n1();
+                    Box::new(WholeStage { run, held: Block::empty(stage.dtype), chunk, next: down })
+                }
             };
-            let result = step.run(input)?;
-            if steps.peek().is_none() {
-                return sink.write_block(result);
-            }
-            feed = Feed::Memory(result, 0);
+            after = stage;
         }
+        let (n1, ntr) = (input.n1(), input.traces());
+        let per = per.clamp(1, ntr.max(1));
+        let mut feed = || -> Result<()> {
+            for done in (0..ntr).step_by(per) {
+                down.push(Block::read(src, input.dtype, per.min(ntr - done) * n1)?)?;
+            }
+            down.finish()
+        };
+        let done = feed();
+        if done.is_err() {
+            // what the steps saw before the failure is still said
+            down.abandon();
+        }
+        done
+    }
+}
+
+/// Bytes of a slab of the first `k` axes into a step and of its slab out.
+fn slab_bytes(stage: &Stage, after: &Stage, k: usize) -> usize {
+    stage.slab(k).saturating_mul(stage.dtype.size()).saturating_add(after.slab(k).saturating_mul(after.dtype.size()))
+}
+
+/// Where a running step's output goes: the next step, or the sink.
+trait Down {
+    fn push(&mut self, b: Block) -> Result<()>;
+
+    /// The input has all been pushed.
+    fn finish(&mut self) -> Result<()>;
+
+    /// The run failed: every slab step says what it saw.
+    fn abandon(&mut self);
+
+    /// Whether it takes a whole step's result in one piece (it holds all
+    /// of it anyway) rather than block by block.
+    fn takes_whole(&self) -> bool {
+        false
+    }
+}
+
+struct ToSink<'s>(&'s mut dyn Sink);
+
+impl Down for ToSink<'_> {
+    fn push(&mut self, b: Block) -> Result<()> {
+        self.0.write_block(b)
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        Ok(())
+    }
+
+    fn abandon(&mut self) {}
+
+    fn takes_whole(&self) -> bool {
+        true
+    }
+}
+
+/// A trace step: each block it is pushed is whole traces of `n1`.
+struct TraceStage<'s> {
+    run: Box<dyn TraceRun>,
+    n1: usize,
+    seen: usize,
+    next: Box<dyn Down + 's>,
+}
+
+impl Down for TraceStage<'_> {
+    fn push(&mut self, b: Block) -> Result<()> {
+        // traces of no samples are only ever empty blocks
+        let n = b.len().checked_div(self.n1).unwrap_or(0);
+        let out = self.run.block(self.seen, b)?;
+        self.seen += n;
+        self.next.push(out)
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        self.next.finish()
+    }
+
+    fn abandon(&mut self) {
+        self.next.abandon()
+    }
+}
+
+/// A slab step: what it is pushed is held until there are `group` whole
+/// slabs of `slab` samples, and then every whole slab held is run.
+struct SlabStage<'s> {
+    run: Box<dyn SlabRun>,
+    slab: usize,
+    group: usize,
+    pending: Block,
+    seen: usize,
+    next: Box<dyn Down + 's>,
+}
+
+impl SlabStage<'_> {
+    /// Run the first `n` slabs held.
+    fn run_slabs(&mut self, n: usize) -> Result<()> {
+        let rest = self.pending.split_off(n * self.slab);
+        let these = std::mem::replace(&mut self.pending, rest);
+        let out = self.run.block(self.seen, these)?;
+        self.seen += n;
+        self.next.push(out)
+    }
+}
+
+impl Down for SlabStage<'_> {
+    fn push(&mut self, b: Block) -> Result<()> {
+        self.pending.extend(b)?;
+        let whole = self.pending.len().checked_div(self.slab).unwrap_or(0);
+        if whole >= self.group {
+            self.run_slabs(whole)?;
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        let whole = self.pending.len().checked_div(self.slab).unwrap_or(0);
+        if whole > 0 {
+            self.run_slabs(whole)?;
+        }
+        if !self.pending.is_empty() {
+            bail!("the input ended inside a slab");
+        }
+        self.run.finish()?;
+        self.next.finish()
+    }
+
+    fn abandon(&mut self) {
+        self.run.abandon();
+        self.next.abandon()
+    }
+}
+
+/// A whole step: everything it is pushed is held, run at the end, and the
+/// result passed on in blocks of `chunk` samples (whole output traces),
+/// or in one piece to a step that holds it all anyway.
+struct WholeStage<'s> {
+    run: Box<dyn WholeRun>,
+    held: Block,
+    chunk: usize,
+    next: Box<dyn Down + 's>,
+}
+
+impl Down for WholeStage<'_> {
+    fn push(&mut self, b: Block) -> Result<()> {
+        self.held.extend(b)
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        let held = std::mem::replace(&mut self.held, Block::F32(Vec::new()));
+        let result = self.run.run(held)?;
+        if self.next.takes_whole() || result.len() <= self.chunk || self.chunk == 0 {
+            self.next.push(result)?;
+        } else {
+            // a copied piece at a time, so the result and one piece are
+            // all that is held
+            for at in (0..result.len()).step_by(self.chunk) {
+                self.next.push(result.slice(at, self.chunk.min(result.len() - at)))?;
+            }
+            drop(result);
+        }
+        self.next.finish()
+    }
+
+    fn abandon(&mut self) {
+        self.next.abandon()
+    }
+
+    fn takes_whole(&self) -> bool {
+        true
     }
 }
 
@@ -461,22 +658,91 @@ mod tests {
         assert_eq!(starts.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
-    #[test]
-    fn a_whole_result_taken_whole_is_moved_not_copied() {
-        let b = Block::F32(vec![1.0, 2.0, 3.0, 4.0]);
-        let at = b.bytes().as_ptr();
-        let mut feed = Feed::Memory(b, 0);
-        let got = feed.next(Dtype::F32, 4).unwrap();
-        assert_eq!(got.bytes().as_ptr(), at);
-        assert_eq!(got.len(), 4);
+    /// A whole step that passes its input on as it is.
+    struct Held;
+
+    impl WholeRun for Held {
+        fn run(&self, b: Block) -> Result<Block> {
+            Ok(b)
+        }
+    }
+
+    /// A slab step that tags each slab with its index, and records the
+    /// size of every block it is given.
+    struct Tag(usize, std::sync::Arc<std::sync::Mutex<Vec<usize>>>);
+
+    impl SlabRun for Tag {
+        fn block(&self, first: usize, b: Block) -> Result<Block> {
+            self.1.lock().unwrap().push(b.len() / self.0);
+            let Block::F32(mut v) = b else { bail!("not float") };
+            for (k, s) in v.chunks_mut(self.0).enumerate() {
+                s.iter_mut().for_each(|x| *x += 1000.0 * (first + k) as f32);
+            }
+            Ok(Block::F32(v))
+        }
+    }
+
+    struct Spec(fn(&Meta) -> Run);
+
+    impl StepSpec for Spec {
+        fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+            Ok(Started { meta: m.clone(), dtype, run: (self.0)(m) })
+        }
+    }
+
+    fn run(p: &Pipeline, shape: &[usize]) -> Vec<f32> {
+        let meta = Meta::of_shape(shape);
+        let n: usize = shape.iter().product();
+        let data: Vec<u8> = (0..n).flat_map(|v| (v as f32).to_ne_bytes()).collect();
+        let mut sink = Collect::default();
+        p.run(&meta, Dtype::F32, &mut Bytes::new(&data), &mut sink).unwrap();
+        bytemuck::pod_collect_to_vec(&sink.bytes)
     }
 
     #[test]
-    fn a_whole_result_read_in_parts_comes_in_order() {
-        let mut feed = Feed::Memory(Block::F32(vec![1.0, 2.0, 3.0, 4.0]), 0);
-        let a = feed.next(Dtype::F32, 2).unwrap();
-        let b = feed.next(Dtype::F32, 2).unwrap();
-        assert_eq!(a.bytes(), Block::F32(vec![1.0, 2.0]).bytes());
-        assert_eq!(b.bytes(), Block::F32(vec![3.0, 4.0]).bytes());
+    fn a_slab_step_sees_whole_slabs_in_order_whatever_the_blocks() {
+        // panels of 3 traces of 5, more panels than a block holds
+        let shape = [5, 3, 200_000];
+        let sizes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let s2 = sizes.clone();
+        let mut p = Pipeline::new();
+        p.push("t", Box::new(Spec(|_| Run::Trace(Box::new(Through)))), "#");
+        let tag: Box<dyn StepSpec> = Box::new(TagSpec(s2));
+        p.push("s", tag, "#").push("w", Box::new(Spec(|_| Run::Whole(Box::new(Held)))), "#");
+        let got = run(&p, &shape);
+        assert_eq!(got.len(), 15 * 200_000);
+        for (i, x) in got.iter().enumerate() {
+            assert_eq!(*x, i as f32 + 1000.0 * (i / 15) as f32, "sample {i}");
+        }
+        let sizes = sizes.lock().unwrap();
+        assert!(sizes.len() > 1 && sizes.iter().sum::<usize>() == 200_000, "{sizes:?}");
+    }
+
+    struct TagSpec(std::sync::Arc<std::sync::Mutex<Vec<usize>>>);
+
+    impl StepSpec for TagSpec {
+        fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+            Ok(Started { meta: m.clone(), dtype, run: Run::Slab(2, Box::new(Tag(15, self.0.clone()))) })
+        }
+    }
+
+    #[test]
+    fn a_whole_result_flows_on_through_trace_and_whole_steps() {
+        let mut p = Pipeline::new();
+        p.push("w", Box::new(Spec(|_| Run::Whole(Box::new(Held)))), "#")
+            .push("t", Box::new(Spec(|_| Run::Trace(Box::new(Through)))), "#")
+            .push("w2", Box::new(Spec(|_| Run::Whole(Box::new(Held)))), "#")
+            .push("t2", Box::new(Spec(|_| Run::Trace(Box::new(Through)))), "#");
+        let shape = [300, 20_000];
+        let got = run(&p, &shape);
+        assert!(got.iter().enumerate().all(|(i, &x)| x == i as f32));
+    }
+
+    #[test]
+    fn a_slab_past_the_budget_is_refused_before_any_output() {
+        let mut p = Pipeline::new();
+        p.push("s", Box::new(TagSpec(Default::default())), "#").budget(100);
+        let e = p.plan(&Meta::of_shape(&[5, 3, 4]), Dtype::F32).err().unwrap().to_string();
+        assert!(e.contains("needs a whole panel in memory"), "{e}");
     }
 }

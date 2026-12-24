@@ -90,20 +90,19 @@ fn tri_wsum(i: usize, n: usize, r: usize) -> f64 {
     s
 }
 
-/// The note when samples of `v` (traces of `n1`) are not finite: how
-/// many, and where the first is (sample and trace, from 0).
-pub fn nonfinite_note<T: Real>(v: &[T], n1: usize) -> Option<String> {
-    let mut bad = v.iter().enumerate().filter(|(_, x)| !x.is_finite());
-    let (first, _) = bad.next()?;
+/// The line said when `n` samples of the input (traces of `n1`) are not
+/// finite, the first sample `first` of the input: how many, and where the
+/// first is (sample and trace, from 0).
+pub fn nonfinite_line(n: usize, first: usize, n1: usize) -> String {
     let (at, tr) = (first % n1.max(1), first / n1.max(1));
-    Some(match bad.count() + 1 {
+    match n {
         1 => format!(
             "1 input sample is not finite, at sample {at} of trace {tr}; the residuals that read it are left out of the update"
         ),
         n => format!(
             "{n} input samples are not finite, the first at sample {at} of trace {tr}; the residuals that read them are left out of the update"
         ),
-    })
+    }
 }
 
 /// The slope estimate over panels of `n1` samples by `n2` traces: boxes
@@ -314,10 +313,8 @@ mod tests {
 
     #[test]
     fn the_note_counts_and_places_the_first() {
-        assert_eq!(nonfinite_note(&[1.0f32, 2.0], 2), None);
-        let v = [0.0f64, 0.0, 0.0, f64::NAN, 0.0, f64::INFINITY];
         assert_eq!(
-            nonfinite_note(&v, 2).unwrap(),
+            nonfinite_line(2, 3, 2),
             "2 input samples are not finite, the first at sample 1 of trace 1; the residuals that read them are left out of the update"
         );
     }
