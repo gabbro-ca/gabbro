@@ -123,9 +123,9 @@ static const char desc_agc[] =
     "zero, not inf. At least one rect must be 2 or more; a window\n"
     "wider than its axis is refused. The input streams. With rect1\n"
     "alone it is held a block of traces at a time; a window on a\n"
-    "higher axis k holds rectk blocks of axes 1..k-1, each sample\n"
-    "held in double with two running sums in double, twenty-four\n"
-    "bytes a sample, so memory grows with rectk and not with the\n"
+    "higher axis k holds rectk blocks of axes 1..k-1 in double and\n"
+    "4 rectk - 1 blocks of running sums in double, about forty bytes\n"
+    "a held sample, so memory grows with rectk and not with the\n"
     "length of axis k. Float or double data; run dd first for\n"
     "anything else. The arithmetic is double either way, and the\n"
     "output keeps the input's type: double in, double out.\n";

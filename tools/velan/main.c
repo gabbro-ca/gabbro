@@ -63,42 +63,6 @@ static void put(float *fv, double *dv, int64_t k, double x)
     else            fv[k] = (float)x;
 }
 
-/* running sums of stk^2 (hx, tx) and of nrg (hy, ty) inside blocks of
- * w samples: h* forward from each block's start, t* back from its end,
- * the axis end closing the last block. */
-static void block_sums(const double *stk, const double *nrg, int n1,
-                       int64_t w, double *hx, double *hy, double *tx,
-                       double *ty)
-{
-    int64_t b, e, i;
-
-    for (b = 0; b < n1; b = e) {
-        e     = b + w < n1 ? b + w : n1;
-        hx[b] = stk[b] * stk[b];
-        hy[b] = nrg[b];
-        for (i = b + 1; i < e; i++) {
-            hx[i] = hx[i - 1] + stk[i] * stk[i];
-            hy[i] = hy[i - 1] + nrg[i];
-        }
-        tx[e - 1] = stk[e - 1] * stk[e - 1];
-        ty[e - 1] = nrg[e - 1];
-        for (i = e - 2; i >= b; i--) {
-            tx[i] = tx[i + 1] + stk[i] * stk[i];
-            ty[i] = ty[i + 1] + nrg[i];
-        }
-    }
-}
-
-/* the sum over [lo, hi], at most w samples, from those samples' terms
- * alone: the tail of one block and the head of the next, or inside
- * one block a head from its start or a tail to the axis end. */
-static double win_sum(const double *h, const double *t, int64_t lo,
-                      int64_t hi, int64_t w)
-{
-    if (lo / w != hi / w) return t[lo] + h[hi];
-    return lo % w == 0 ? h[hi] : t[lo];
-}
-
 int gb_tool_velan(int argc, char **argv)
 {
     gb_args   a;
@@ -312,7 +276,9 @@ int gb_tool_velan(int argc, char **argv)
              * sums over the whole trace, and such a window scored 0
              * (issue #622); a float panel is now the double one
              * narrowed. */
-            block_sums(stk, nrg, n1, w, pfx, pfy, tlx, tly);
+            for (i = 0; i < n1; i++) stk[i] *= stk[i];
+            gb_block_sums(stk, n1, w, pfx, tlx);
+            gb_block_sums(nrg, n1, w, pfy, tly);
             for (i = 0; i < n1; i++) {
                 int64_t lo  = (int64_t)i - rect + 1;
                 int64_t hi  = (int64_t)i + rect - 1;
@@ -320,8 +286,8 @@ int gb_tool_velan(int argc, char **argv)
 
                 if (lo < 0)      lo = 0;
                 if (hi > n1 - 1) hi = n1 - 1;
-                ssq   = win_sum(pfx, tlx, lo, hi, w);
-                nrg_w = (double)n2 * win_sum(pfy, tly, lo, hi, w);
+                ssq   = gb_win_sum(pfx, tlx, lo, hi, w);
+                nrg_w = (double)n2 * gb_win_sum(pfy, tly, lo, hi, w);
                 put(res, dres, (rest * nv + k) * n1 + i,
                     nrg_w > 0.0 ? ssq / nrg_w : 0.0);
             }

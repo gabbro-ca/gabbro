@@ -135,6 +135,14 @@ Newest entries appear at the top of each section.
 - `594c0abf` (2026-12-24) Merge adr-0083-repro-machines: ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#688)
 - `fd920dc9` (2026-12-24) ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#685)
 - `eeb47e6c` (2026-12-24) wave-suite: the explosion, elastic2d's cuda backend and the five additions for the adjoints merged in gabbro-wave (#7 to #14)
+- `b4b8ba20` (2026-12-24) Merge ultrareview-fixes: fixes from the ultrareview of 2026-12-24: zarr completeness, the macos rerun, side outputs on stdout, agc (#686)
+- `6ce70fa6` (2026-12-24) io: a zarr store short of the chunks its writer stored is read, with a warning
+- `652b5471` (2026-12-24) docs: the chunkstore spec says the Rust writer makes the same two keys
+- `646d5d6a` (2026-12-24) agc, velan: one helper for the window sums from blocks
+- `01457225` (2026-12-24) agc: the manual states the memory a window on a higher axis holds
+- `bd0c859a` (2026-12-24) cli: a side output is the stdout file's only clash when the output goes to stdout
+- `048ef876` (2026-12-24) ci: the macos rerun looks at the run's whole concurrency group, and leaves a run with other failures alone
+- `31546590` (2026-12-24) io: a zarr store keeps its finished state out of the history, and counts its chunks
 - `7b6f0a8b` (2026-12-24) Merge wave-rulings-2026-12-21: ADR 0070, ADR 0079 and wave-suite.md: the four gabbro-wave rulings of 2026-12-21 (#659)
 - `55c86b37` (2026-12-24) Merge ci-runner-comment: ci: the runner comment says the jobs run on github's runners (#675)
 - `1ba81de1` (2026-12-24) Merge c-output-forms: attr json writes a non-finite value as a string, and put keeps a long integer as typed (#674)

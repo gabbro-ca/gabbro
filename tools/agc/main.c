@@ -24,46 +24,26 @@
 #define CHUNK 65536     /* samples a block of traces fills, at least one trace */
 
 /* replace the values along one line by their clipped box sums: out[i]
- * is the sum over lo = max(0,i-r+1) .. hi = min(n-1,i+r-1). the line
- * is cut into blocks of L = 2r - 1, a whole window's length: a whole
- * window is the end of one block (suf, from lo to that block's end)
- * and the start of the next (run, from its start up to hi), and a
- * window clipped by an end of the line lies in one block, from its
- * start or to the line's end. additions alone, each box from its own
- * samples, so a nan or a loud stretch reaches only the boxes that
- * hold it; the difference of two prefix sums over the whole line that
- * this replaces carried both to every later box (issue #617). tmp
- * holds 2n doubles: the line and its suffix sums. */
+ * is the sum over lo = max(0,i-r+1) .. hi = min(n-1,i+r-1), from the
+ * box's own samples through gb_block_sums in blocks of 2r - 1, a whole
+ * window's length (issue #617). tmp holds 3n doubles: the line and
+ * its head and tail sums. */
 static void box_line(double *v, int64_t base, int64_t stride, int n,
                      int r, double *tmp)
 {
-    const int L   = 2 * r - 1;
-    double   *u   = tmp;
-    double   *suf = tmp + n;
-    double    run = 0.0;
-    int       i, c, j, hi = -1;
+    const int64_t L    = 2 * (int64_t)r - 1;
+    double       *u    = tmp;
+    double       *head = tmp + n;
+    double       *tail = tmp + 2 * (int64_t)n;
+    int           i;
 
     for (i = 0; i < n; i++) u[i] = v[base + (int64_t)i * stride];
-    for (c = 0; c < n; c += L) {
-        const int end = c + L < n ? c + L : n;
-        double    acc = 0.0;
-
-        for (j = end - 1; j >= c; j--) {
-            acc   += u[j];
-            suf[j] = acc;
-        }
-    }
+    gb_block_sums(u, n, L, head, tail);
     for (i = 0; i < n; i++) {
-        const int lo = i - r + 1 < 0     ? 0     : i - r + 1;
-        const int h  = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+        const int64_t lo = i - r + 1 < 0     ? 0     : i - r + 1;
+        const int64_t hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
 
-        while (hi < h) {
-            hi++;
-            run = hi % L == 0 ? u[hi] : run + u[hi];
-        }
-        if (lo / L != hi / L)  v[base + (int64_t)i * stride] = suf[lo] + run;
-        else if (lo % L == 0)  v[base + (int64_t)i * stride] = run;
-        else                   v[base + (int64_t)i * stride] = suf[lo];
+        v[base + (int64_t)i * stride] = gb_win_sum(head, tail, lo, hi, L);
     }
 }
 
@@ -384,7 +364,7 @@ int gb_tool_agc(int argc, char **argv)
     data = malloc((size_t)nkeep * (size_t)slab * sizeof *data);
     ss   = malloc((size_t)nsum  * (size_t)slab * sizeof *ss);
     cnt  = malloc((size_t)slab * sizeof *cnt);
-    pfx  = malloc(2 * (size_t)maxn * sizeof *pfx);
+    pfx  = malloc(3 * (size_t)maxn * sizeof *pfx);
     if (data == NULL || ss == NULL || cnt == NULL || pfx == NULL) {
         fprintf(stderr, "agc: out of memory\n");
         rc = 1;

@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-23 21:51 MST
+Updated 2026-12-24 11:54 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -38,6 +38,10 @@ holds:
     strings the RSF header grammar binds (`{"segy_lino": "41"}`).
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
+  - `finished`: `false` while a writer runs, `true` once it has
+    closed (the round-trip section below).
+  - `stored_chunks`: the count of chunks the writer stored, set
+    when it closes.
 - **Chunking and compression** are the store's own business, set at
   write time (`chunk=` on the converter, in RSF axis order;
   unstated means the library's automatic chunking) and invisible to
@@ -62,28 +66,47 @@ A chunk that was never written reads as the array's fill value, as
 Zarr has it. zarr-python leaves out a chunk whose samples are all
 the fill value (zero, for a store this writer makes), and it reads
 back as those same bytes, so a store with chunks absent is a store
-and converts bit for bit. The reader cannot tell a chunk lost in a
-partial copy, or by an object store, from one never written: it
-reads as the fill value too, so a copy is checked against its
-source (a checksum, or the object store's own), not by reading it.
-Changed 2026-12-23 14:20 MST: the reader refused a store with a
-chunk absent (the 2026-09-26 review, F7), and so refused one this
-writer had made whenever a chunk was all zeros.
+and converts bit for bit. Changed 2026-12-23 14:20 MST: the reader
+refused a store with a chunk absent (the 2026-09-26 review, F7),
+and so refused one this writer had made whenever a chunk was all
+zeros.
 
-A run that dies part way leaves chunks it had not written yet, and
-those read as the fill value too, so a writer marks the store until
-its last sample is in: the last history line ends in
-` (unfinished)` (a store with no history gets the line
-`# a write (unfinished)`), and the mark comes off when the writer
-closes. A write that raises keeps the mark. A reader refuses a store
-still marked, quoting the line:
+A chunk lost after the store was finished (a partial copy, or an
+object store's loss) reads as the fill value too, so when it closes
+the writer sets `stored_chunks` to the chunks it holds, and a reader
+that finds fewer says so on stderr and reads the store:
 
-    <path>: the run writing it didn't finish (<line>), so samples it
-    had not written yet would read as zeros; run it again
+    <path>: <k> of the <n> chunks its writer stored are not there, and
+    read as zeros: lost in a partial copy or by an object store, or
+    left out by another writer that filled them with zeros
+    (zarr-python does); check a copy against its source
     (docs/specs/chunkstore-v1.md, Round trip)
 
-Added 2026-12-23 21:51 MST, with the change above; the Rust writer
-on the rust branch makes the same mark.
+It is a warning, not a refusal: zarr-python deletes a chunk that
+another writer fills with the fill value (`a[:6] = 0` muting
+traces), and the store is then whole, so the count cannot tell that
+from a loss. A store without `stored_chunks` (one another program
+wrote) reads as Zarr has it, and a copy of it is checked against its
+source. Changed 2026-12-24 11:54 MST: the short count was a refusal, which
+refused a store zarr-python had edited.
+
+A run that dies part way leaves chunks it had not written yet, and
+those read as the fill value too, so a writer sets `finished` to
+`false` when it creates the store and to `true` when it closes. A
+write that raises leaves it `false`. A reader refuses a store whose
+`finished` is `false`:
+
+    <path>: the run writing it didn't finish (its <project> attribute
+    says finished: false), so samples it had not written yet would
+    read as zeros; run it again (docs/specs/chunkstore-v1.md, Round
+    trip)
+
+A store without `finished` reads as finished. Changed 2026-12-24 10:46 MST
+(the ultrareview of 2026-12-24): the writer marked the last history
+line ` (unfinished)` instead, so a finished store whose last line
+ended that way was refused, and a store that lost chunks after it was
+finished read as zeros. The Rust writer on the rust branch writes
+and reads the same two keys (branch rust-zarr-finished).
 
 An axis of zero samples is a store of no samples, as it is an RSF
 file of none (`rsf-v1.md`): a table of no rows, as `pickphase
@@ -124,9 +147,10 @@ apply a default to data.
   type; it converts to SEG-Y where a format code exists for it.
 - A `chunk=` list that does not match the axis count, or a chunk
   of zero, is refused before anything is written.
-- A store whose last history line ends in ` (unfinished)` is
-  refused, quoting the line: the run writing it died (the round-trip
-  section above).
+- A store whose `finished` is `false` is refused: the run writing
+  it died (the round-trip section above). A store holding fewer
+  chunks than its `stored_chunks` is read, with a line on stderr
+  naming how many are not there.
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
   strings, whose `history` is not a list of lines, or whose `axes`
