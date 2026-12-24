@@ -42,6 +42,7 @@ velan: A scan with no velocity axis is refused
 # is needed (--p or --dip)
 pwd: A destructor with no dip is refused
 pwsmooth: A smoother with no slope is refused
+detrend: A trace needs two knots
 psd: A taper must be hann or none
 
 # a refusal of a sample type names the type the input has, and leaves the

@@ -137,14 +137,22 @@ pub fn write(path: &Path, meta: &Meta, dtype: Dtype, block: Block, layout: Layou
             dtype.name()
         );
     }
-    let stream = path.extension().is_some_and(|e| e == "arrows" || e == "arrow");
-    let layout = if writes_store(path) || stream { Layout::Auto } else { layout };
-    let mut out = Writer::create_as(Some(path), meta, dtype, None, layout, inputs)?;
+    let mut out = writer(path, meta, dtype, layout, inputs)?;
     let note = out.note().map(str::to_string);
     out.start(meta, dtype)?;
     out.write_block(block)?;
     out.finish()?;
     Ok(note)
+}
+
+/// The side output `path` opened for samples of `dtype` that `meta`
+/// describes, to be written a block at a time (detrend's `--trendout`,
+/// as large as the output), its format and placement as [`write`]'s. The
+/// caller starts, writes and finishes it.
+pub fn writer(path: &Path, meta: &Meta, dtype: Dtype, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+    let stream = path.extension().is_some_and(|e| e == "arrows" || e == "arrow");
+    let layout = if writes_store(path) || stream { Layout::Auto } else { layout };
+    Writer::create_as(Some(path), meta, dtype, None, layout, inputs)
 }
 
 #[cfg(test)]

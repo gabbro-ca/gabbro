@@ -19,6 +19,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
+use crate::kernels::detrend::{DetrendPlan, Params as Detrend};
 use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::filter::{FilterPlan, Response};
 use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
@@ -205,6 +206,59 @@ impl TraceRun for EnvelopeRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("envelope", self)
     }
+}
+
+// ---- detrend ------------------------------------------------------------------
+
+struct DetrendSpec(Detrend);
+
+/// `gb detrend`: a slow trend off each trace along axis 1 (or the trend
+/// alone).
+pub fn detrend(params: Detrend) -> Result<Step> {
+    params.check()?;
+    Ok(Box::new(DetrendSpec(params)))
+}
+
+impl StepSpec for DetrendSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The threads' scratch is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        let Some(plan) = detrend_plan(&self.0, budget, m, dtype)? else { return Ok(nothing(m.clone(), dtype)) };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DetrendRun(plan))) })
+    }
+}
+
+struct DetrendRun(DetrendPlan);
+
+impl RealOp for DetrendRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, None)
+    }
+}
+
+impl TraceRun for DetrendRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("detrend", self)
+    }
+}
+
+/// The plan of [`detrend`]'s step for an input `m` of `dtype`, with its
+/// refusals: `gb detrend --trendout` runs it itself, writing two outputs.
+/// None for an input of no samples, which has nothing to detrend.
+pub fn detrend_plan(params: &Detrend, budget: u64, m: &Meta, dtype: Dtype) -> Result<Option<DetrendPlan>> {
+    if Precision::of(dtype).is_none() {
+        bail!("detrend works on real samples (float or double), and this input is {}", dtype.name());
+    }
+    let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples and a positive d1") };
+    // traces of no samples: none out, as bandpass
+    if ax1.n == 0 {
+        return Ok(None);
+    }
+    let plan = DetrendPlan::new(ax1.n, ax1.d, params, budget)?;
+    Ok((!holds_nothing(m)).then_some(plan))
 }
 
 // ---- bandpass -----------------------------------------------------------------

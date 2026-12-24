@@ -25,6 +25,8 @@ KERNELS = {
     "transp": lambda x: g.transp(x, plane=13),
     "envelope": g.envelope,
     "hilbert": lambda x: g.envelope(x, hilbert=True),
+    "detrend": lambda x: g.detrend(x, knot=7),
+    "detrend-gauss": lambda x: g.detrend(x, type="gauss", smooth=4),
     "filter": lambda x: g.filter(x, d={1: 0.004}, f=[5, 10, 40, 50], a=[0, 1, 1, 0]),
     "psd": lambda x: g.psd(x, d={1: 0.004}),
 }
@@ -143,6 +145,8 @@ def test_per_axis_arguments_are_checked(call, err):
 def test_an_empty_array_gives_an_empty_one(name, shape):
     if name == "window" or (name in ("fft1", "psd") and shape[-1] == 0):
         pytest.skip("asks for samples the empty axis doesn't have")
+    if name == "detrend" and 0 < shape[-1] < 14:
+        pytest.skip("a trace of 4 samples is shorter than two knots of 7, refused before the input is looked at")
     out = np.asarray(KERNELS[name](np.zeros(shape, dtype=np.float32)))
     assert out.size == 0
 

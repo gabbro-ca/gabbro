@@ -587,6 +587,7 @@ fn an_empty_input_gives_an_empty_output_where_the_tool_has_one() {
         (&["fft1"], [Ok(&[3, 0]), Err("axis 1 is empty"), Ok(&[26, 6, 0])]),
         (&["filter", "--f=5,10,40,50", "--a=0,1,1,0"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
         (&["psd"], [Ok(&[3, 0]), Err("axis 1 is empty"), Ok(&[26, 6, 0])]),
+        (&["detrend", "--knot=0.004"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
         (&["transp"], [Ok(&[0, 4]), Ok(&[3, 0]), Ok(&[6, 50, 0])]),
         (&["transp", "--plane=13"], [Ok(&[1, 0, 4]), Ok(&[1, 3, 0]), Ok(&[0, 6, 50])]),
         (&["smooth", "--rect=2=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
@@ -636,6 +637,21 @@ fn an_empty_input_gives_an_empty_output_where_the_tool_has_one() {
                     Err(said) => assert!(!o.status.success() && err.contains(said), "{what}: {err}"),
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn detrend_writes_an_empty_trend_beside_an_empty_output() {
+    let dir = workdir("empty_trendout");
+    for (name, n) in [("e", &[4usize, 0][..]), ("z1", &[0, 3])] {
+        empty_rsf(&dir, name, n);
+        let input = format!("{name}.rsf");
+        ok(gb(&dir, &["detrend", "--knot=0.004", &input, "--out=d.rsf", "--trendout=t.rsf"]).output().unwrap());
+        for out in ["d.rsf", "t.rsf"] {
+            let (hdr, _, data) = read_rsf(&dir.join(out));
+            assert_eq!(counts(&hdr), n, "{name} {out}");
+            assert!(data.is_empty(), "{name} {out}");
         }
     }
 }
