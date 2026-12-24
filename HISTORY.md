@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `af1f9859` (2026-12-24) Merge main into wave-rulings-2026-12-21: main at f8c43c08 (#651); HISTORY keeps both sides, the branch's entries first
 - `b9afc123` (2026-12-24) wave-suite: item 4's tools named, and the re-pin of sect. 6 marked done
 - `dfeca246` (2026-12-23) docs: ADR 0070, ADR 0079 and wave-suite.md record the four gabbro-wave rulings of 2026-12-21
 - `258b4700` (2026-12-24) Merge zarr-missing-chunk-fill: io: a zarr chunk never written reads as the fill value, and a store whose run didn't finish is refused (#651)
