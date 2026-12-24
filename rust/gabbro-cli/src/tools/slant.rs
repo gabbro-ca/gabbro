@@ -34,7 +34,7 @@ use crate::tools::ToolArgs;
                   in the frequency domain (run slant --inv, then bandpass, when an approximate inverse is \
                   wanted). The forward records the offset axis it replaced as slant_ keys and --inv restores it \
                   as typed, or takes --x0, --dx and --nx when the keys are absent; a contradiction is refused. \
-                  The whole input is held in memory, and the output beside it. Float or double data, and the \
+                  One panel (the first two axes) is held in memory at a time, and its output beside it. Float or double data, and the \
                   output keeps the input's type: the lines are summed in double either way, and a float output \
                   rounds each sum once. Run dd first for anything else.\n\n\
                   When axis 2 of the forward's input is still the trace number of a SEG-Y or SU read \
@@ -97,9 +97,8 @@ impl Args {
     }
 }
 
-/// The whole input at once, as the C tool holds it; the side file is
-/// read once the input is open, and what the tool notes is said before
-/// the output exists.
+/// A panel at a time; the side file is read once the input is open, and
+/// what the tool notes is said once the output is written.
 impl ToolArgs for Args {
     const NAME: &'static str = "slant";
 

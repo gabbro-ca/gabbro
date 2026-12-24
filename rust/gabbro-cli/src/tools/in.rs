@@ -10,11 +10,12 @@ use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use clap::ArgMatches;
-use gabbro_core::io::any::reads_store;
+use gabbro_core::io::any::{reads_store, Reader};
+use gabbro_core::io::arrow::MAGIC;
 use gabbro_core::io::rsf::{parse, Dict, Encoding, Header, HDR_MAX, SEP};
 use gabbro_core::kernels::r#in::{AxisTokens, Report};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Error, Result};
+use gabbro_core::{bail, token, Dtype, Error, Meta, Result};
 
 use crate::cli;
 use crate::tools::disfil::{report_begin, report_files};
@@ -30,9 +31,10 @@ use crate::tools::ToolArgs;
                   anything else quoted, each at its last binding), and the element and byte counts. --json gives \
                   one object a file, with the free keys under \"keys\" and the history lines under \"history\". \
                   Only the header is read; the binary is measured, never loaded, and one that is missing or not \
-                  the size the header declares is said after the report, with exit status 1. The report is text \
-                  on the standard output, or in the file --out (-o) names. A zarr store is not described by this \
-                  gb yet."
+                  the size the header declares is said after the report, with exit status 1. A zarr store or an \
+                  arrow file is described from its metadata, its type by its numpy name, its form zarr or arrow, \
+                  and its bytes the samples' uncompressed size. The report is text on the standard output, or in \
+                  the file --out (-o) names."
 )]
 pub struct Args {
     /// emit one json object per file instead of the text report
@@ -177,6 +179,9 @@ fn describe(path: Option<&Path>) -> Result<Described> {
     let name = path.map_or("in".to_string(), |p| p.display().to_string());
     let src = path.map_or("stdin".to_string(), |p| p.display().to_string());
     let h = open_text(path)?;
+    if h.text.starts_with(&MAGIC) {
+        bail!("'{src}' is an arrow stream, which gb in describes by its file name, not on the standard input");
+    }
     if let Some(nul) = h.text.iter().position(|&c| c == 0) {
         bail!("header holds a NUL byte at offset {nul}");
     }
@@ -248,7 +253,7 @@ fn describe(path: Option<&Path>) -> Result<Described> {
     let report = Report {
         name,
         in_val: dict.get("in").map(str::to_string),
-        data_format: data_format.into(),
+        data_format: Some(data_format.into()),
         kind: kind.into(),
         form: form.into(),
         esize: if ascii { 0 } else { esize },
@@ -259,6 +264,55 @@ fn describe(path: Option<&Path>) -> Result<Described> {
         history,
     };
     Ok(Described { report, problem })
+}
+
+/// Whether `p` is a zarr store or an arrow file, which `describe_meta`
+/// reports on: an RSF header is described from its own text.
+fn not_rsf(p: &Path) -> bool {
+    if reads_store(p) {
+        return true;
+    }
+    // only a regular file is read twice: a pipe's first bytes would be
+    // gone before its header is, and an arrow stream on one is refused
+    // by name when the header is read
+    let mut head = Vec::with_capacity(4);
+    p.is_file() && File::open(p).is_ok_and(|f| f.take(4).read_to_end(&mut head).is_ok()) && head == MAGIC
+}
+
+/// Describe a zarr store or an arrow file `p` from the header it opens
+/// with: every axis states its d and o, there is no in=, and the bytes
+/// are the samples' own, uncompressed.
+fn describe_meta(p: &Path) -> Result<Described> {
+    let r = Reader::open(Some(p))?;
+    let (m, dtype): (Meta, Dtype) = (r.meta(), r.dtype());
+    let form = if matches!(r, Reader::Zarr(_)) { "zarr" } else { "arrow" };
+    let Some(elements) = m.counts().iter().try_fold(1i64, |acc, &n| acc.checked_mul(i64::try_from(n).ok()?)) else {
+        bail!("'{}' holds more elements than an int64 counts", p.display());
+    };
+    let report = Report {
+        name: p.display().to_string(),
+        in_val: None,
+        data_format: None,
+        kind: dtype.name().into(),
+        form: form.into(),
+        esize: dtype.size(),
+        elements,
+        bytes: elements.checked_mul(dtype.size() as i64),
+        axes: m
+            .axes
+            .iter()
+            .map(|a| AxisTokens {
+                n: a.n,
+                d: Some(token::double(a.d)),
+                o: Some(token::double(a.o)),
+                label: a.label.clone(),
+                unit: a.unit.clone(),
+            })
+            .collect(),
+        keys: m.keys.iter().map(|kv| (kv.key.clone(), kv.val.to_string())).collect(),
+        history: m.history.clone(),
+    };
+    Ok(Described { report, problem: None })
 }
 
 /// Each file in turn; one that cannot be read is said and the rest go on.
@@ -278,14 +332,11 @@ impl ToolArgs for Args {
         let mut w: Option<Box<dyn Write>> = None;
         let mut failed = false;
         for input in &inputs {
-            if let Some(p) = input
-                && reads_store(p)
-            {
-                eprintln!("in: '{}' is a zarr store, which this gb does not describe yet", p.display());
-                failed = true;
-                continue;
-            }
-            let d = match describe(input.as_deref()) {
+            let described = match input.as_deref() {
+                Some(p) if not_rsf(p) => describe_meta(p),
+                path => describe(path),
+            };
+            let d = match described {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("in: {e}");

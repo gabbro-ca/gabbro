@@ -11,7 +11,7 @@ use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::kernels::mutter::{Taper, Weight};
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::kernels::spike::num;
+use gabbro_core::token;
 use gabbro_core::pipeline::steps::{self, MuteBy};
 use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Result};
@@ -88,7 +88,7 @@ pub struct Args {
 /// A value the mute computes with: nan or inf is refused.
 fn finite(key: &str, v: f64) -> Result<f64> {
     if !v.is_finite() {
-        bail!("--{key}={} is not finite", num(v));
+        bail!("--{key}={} is not finite", token::double(v));
     }
     Ok(v)
 }
@@ -128,7 +128,7 @@ impl Args {
             None => finite("slope", self.slope.unwrap_or(0.0))?,
         };
         if tlen < 0.0 {
-            bail!("--tlen={} must not be negative", num(tlen));
+            bail!("--tlen={} must not be negative", token::double(tlen));
         }
         let taper = self.taper.unwrap_or_default();
         if let Some(t) = self.taper
