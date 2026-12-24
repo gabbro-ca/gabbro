@@ -33,7 +33,7 @@ use crate::kernels::spray::{repeat_groups, Spray};
 use crate::kernels::stack::{Acc, Stack};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
-use crate::axis::Axis;
+use crate::axis::{snap, Axis};
 use crate::meta::Meta;
 use crate::{bail, mem, Error, Real, Result};
 use crate::kernels::gain::Gain;
@@ -57,6 +57,7 @@ use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
+use crate::kernels::correlate::{self, Lags};
 use crate::kernels::plane::Slope;
 use crate::kernels::pwd::Pwd;
 use crate::kernels::pwsmooth::{self, Pwsmooth};
@@ -559,6 +560,14 @@ impl WholeRun for TranspRun {
 fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
     if Precision::of(dtype).is_none() {
         bail!("{tool} works on real samples (float or double), and this input is {}", dtype.name());
+    }
+    Ok(())
+}
+
+/// Refuses an axis 1 with no positive sampling interval.
+fn positive_d1(a1: &Axis) -> Result<()> {
+    if a1.d.is_nan() || a1.d <= 0.0 {
+        bail!("axis 1 has no positive sampling interval (d1); put d1= first");
     }
     Ok(())
 }
@@ -1472,9 +1481,7 @@ impl StepSpec for DixSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("dix", dtype)?;
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to invert along") };
-        if ax1.d.is_nan() || ax1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        positive_d1(ax1)?;
         if ax1.o.is_nan() || ax1.o < 0.0 {
             bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", dix::num(ax1.o));
         }
@@ -2107,9 +2114,7 @@ impl StepSpec for SlantSpec {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to share a line between");
         }
-        if a1.d.is_nan() || a1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        positive_d1(a1)?;
         header_finite("d1", a1.d)?;
         if a.inv || a.x.is_none() {
             header_finite("d2", a2.d)?;
@@ -2316,9 +2321,7 @@ impl MoveoutArgs {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        if a1.d.is_nan() || a1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        positive_d1(a1)?;
         let mut keys = vec![("d1", a1.d), ("o1", a1.o)];
         if self.x.is_none() {
             keys.extend([("d2", a2.d), ("o2", a2.o)]);
@@ -2479,9 +2482,7 @@ impl StepSpec for VelanSpec {
         if a1.n < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        if a1.d.is_nan() || a1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        positive_d1(a1)?;
         let mut header = vec![("d1", a1.d), ("o1", a1.o)];
         if self.x.is_none() {
             header.extend([("d2", a2.d), ("o2", a2.o)]);
@@ -2540,6 +2541,110 @@ impl WholeRun for VelanRun {
             Block::F32(v) => Block::F32(self.scan.panels(&v)),
             Block::F64(v) => Block::F64(self.scan.panels(&v)),
             _ => bail!("velan was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- correlate ----------------------------------------------------------------
+
+/// What `gb correlate` is asked: the second input and the window of lags
+/// (in samples; left out, every lag at which the traces overlap).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CorrelateArgs {
+    pub with: PathBuf,
+    pub maxlag: Option<i64>,
+    pub minlag: Option<i64>,
+}
+
+struct CorrelateSpec(CorrelateArgs);
+
+/// `gb correlate`: each trace of the input correlated along axis 1 with
+/// the second input onto a lag axis, with its one trace or with its trace
+/// of the same place. The second input is read whole when the step
+/// starts; the first streams.
+pub fn correlate(a: CorrelateArgs) -> Result<Step> {
+    Ok(Box::new(CorrelateSpec(a)))
+}
+
+impl StepSpec for CorrelateSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("correlate", dtype)?;
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the first input has no axis 1 to correlate along"),
+        };
+        positive_d1(&a1)?;
+        let b = side::read_real_or_stdin("with", &self.0.with)?;
+        let b1 = match b.meta.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the second input has no axis 1 to correlate along"),
+        };
+        if b1.d != a1.d {
+            bail!("the second input's d1={} is not the first's d1={}", dix::num(b1.d), dix::num(a1.d));
+        }
+        let (na, nb) = (a1.n, b1.n);
+        // pairwise: as many traces as the first, every axis but axis 1 the
+        // same; axis 1 may differ in length
+        let one_b = b.values.len() == nb;
+        if !one_b {
+            for k in 1..m.axes.len().max(b.meta.axes.len()) {
+                let (ka, kb) = (m.axes.get(k).map_or(1, |x| x.n), b.meta.axes.get(k).map_or(1, |x| x.n));
+                if ka != kb {
+                    bail!(
+                        "the second input must be one trace, or as many traces as the first with every axis but \
+                         axis 1 the same; its axis {} has {kb} samples where the first's has {ka}",
+                        k + 1
+                    );
+                }
+            }
+        }
+        let lags = Lags::new(na, nb, self.0.maxlag, self.0.minlag)?;
+        let out = if dtype == Dtype::F64 || b.is_double() { Dtype::F64 } else { Dtype::F32 };
+        let mut meta = m.clone();
+        let o = snap(a1.o - b1.o + lags.min() as f64 * a1.d);
+        meta.axes[0] = Axis { n: lags.len(), o, label: Some("Lag".into()), ..a1 };
+        if holds_nothing(m) {
+            return Ok(nothing(meta, out));
+        }
+        Ok(Started { meta, dtype: out, run: Run::Trace(Box::new(CorrelateRun { b: b.values, nb, one_b, na, lags, wide: out == Dtype::F64 })) })
+    }
+}
+
+/// The correlation of every trace: the second input's samples in double,
+/// `nb` to a trace, one trace for all or one for each.
+struct CorrelateRun {
+    b: Vec<f64>,
+    nb: usize,
+    one_b: bool,
+    na: usize,
+    lags: Lags,
+    /// Whether the output is double, as it is for a float input when the
+    /// second input is double.
+    wide: bool,
+}
+
+impl CorrelateRun {
+    /// The traces of `v`, the first of them the input's trace `first`,
+    /// in parallel, each one's lags summed as on one thread.
+    fn traces<T: Real, U: Real>(&self, v: &[T], first: usize) -> Vec<U> {
+        use rayon::prelude::*;
+        let (na, nb, nl) = (self.na, self.nb, self.lags.len());
+        let mut out = vec![U::zero(); v.len() / na * nl];
+        out.par_chunks_exact_mut(nl).zip(v.par_chunks_exact(na)).enumerate().for_each(|(j, (o, a))| {
+            let b = if self.one_b { &self.b[..] } else { &self.b[(first + j) * nb..][..nb] };
+            correlate::lags(a, b, self.lags.min(), o);
+        });
+        out
+    }
+}
+
+impl TraceRun for CorrelateRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) if self.wide => Block::F64(self.traces(&v, first)),
+            Block::F32(v) => Block::F32(self.traces(&v, first)),
+            Block::F64(v) => Block::F64(self.traces(&v, first)),
+            _ => bail!("correlate was handed samples of the wrong type"),
         })
     }
 }

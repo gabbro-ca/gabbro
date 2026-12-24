@@ -15,6 +15,7 @@ pub mod attr;
 pub mod bandpass;
 pub mod chain;
 pub mod clip;
+pub mod correlate;
 pub mod cp;
 pub mod cut;
 pub mod deco;
@@ -126,6 +127,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<attr::Args>(),
     tool::<bandpass::Args>(),
     tool::<clip::Args>(),
+    tool::<correlate::Args>(),
     tool::<cp::Args>(),
     tool::<cut::Args>(),
     tool::<deco::Args>(),

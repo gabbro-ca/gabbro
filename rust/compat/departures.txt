@@ -146,3 +146,17 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
+
+# correlate: the lag options are named as the port spells them
+# (--maxlag=-1 where C says maxlag=-1), a type refusal has the port's
+# sentence rather than "run dd first", a third positional beside out=
+# is refused as one file too many where C reads two and notes it, and
+# the shim turns -i x into the first positional, so -i x f out reads
+# two inputs where C's grammar takes -i as the only one
+correlate refuses maxlag=-1 in one line
+correlate refuses minlag=-130 in one line
+correlate refuses minlag=5 maxlag=4 in one line
+correlate (float or double data only): a complex file is refused with the truth, never "run dd first"
+correlate (float or double data only): a native_int file still gets "run dd first"
+correlate a f b out=o runs, writes the bytes of the plain call, and says in one line that b is not read
+[control] correlate -i x f out is refused as before
