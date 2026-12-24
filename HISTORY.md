@@ -144,6 +144,7 @@ Newest entries appear at the top of each section.
 - `31546590` (2026-12-24) io: a zarr store keeps its finished state out of the history, and counts its chunks
 - `cfb48bce` (2026-12-24) eikonal: the registry and tools.json carry the manual of 2247f292
 - `2247f292` (2026-12-24) eikonal: hitsout= and nmin= count sources, not station fits
+- `fed00e6e` (2026-12-24) pickheatmap: a zero bin of ref= is outside the curve and left out
 - `7b6f0a8b` (2026-12-24) Merge wave-rulings-2026-12-21: ADR 0070, ADR 0079 and wave-suite.md: the four gabbro-wave rulings of 2026-12-21 (#659)
 - `55c86b37` (2026-12-24) Merge ci-runner-comment: ci: the runner comment says the jobs run on github's runners (#675)
 - `1ba81de1` (2026-12-24) Merge c-output-forms: attr json writes a non-finite value as a string, and put keeps a long integer as typed (#674)

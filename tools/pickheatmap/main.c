@@ -1115,6 +1115,27 @@ int gb_tool_pickheatmap(int argc, char **argv)
             rc = fail_msg("ref= must be finite, its frequencies increasing");
             goto done;
         }
+        /* a bin of zero is outside the curve, as pickpanel writes it, and
+         * is left out as ftan, eikonal and pickdisp leave it (issue #680) */
+        {
+            int nk = 0;
+
+            for (i = 0; i < nref; i++) {
+                if (ref_c[i] == 0.0f) continue;
+                ref_f[nk] = ref_f[i];
+                ref_c[nk] = ref_c[i];
+                nk++;
+            }
+            if (nk == 0) {
+                free(ref_f); free(ref_c);
+                rc = fail_msg("ref= is zero at every frequency: no curve to follow");
+                goto done;
+            }
+            if (nk < nref)
+                fprintf(stderr, PROG ": ref=%s: %d of its %d frequency bins are zero, outside "
+                        "the curve, and left out\n", gbcli_str(&a, "ref", NULL), nref - nk, nref);
+            nref = nk;
+        }
         rscl = (rmx < 50.0f) ? 1000.0f : 1.0f;
         if (rscl > 1.0f)
             fprintf(stderr, PROG ": ref= peaks below 50, so it is read as km/s\n");
