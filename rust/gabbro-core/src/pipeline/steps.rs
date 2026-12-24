@@ -75,6 +75,8 @@ use crate::kernels::pwd::Pwd;
 use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::winselect::Select;
+use crate::kernels::firstmotion;
+use crate::kernels::zerocross::{self, Fold, Kernel, Pairs, Sides, Zerocross};
 
 // ---- filter -------------------------------------------------------------------
 
@@ -4106,6 +4108,333 @@ impl StepSpec for WinselectSpec {
     }
 }
 
+// ---- firstmotion --------------------------------------------------------------
+
+/// What `gb firstmotion` is asked: its parameters, and the files of
+/// `--picks` (pickphase's picks) and `--events` (its `--eventsout`).
+#[derive(Debug, Clone)]
+pub struct FirstmotionArgs {
+    pub params: firstmotion::Params,
+    pub picks: PathBuf,
+    pub events: PathBuf,
+}
+
+/// `gb firstmotion` fitted to its record: the P picks by station, the
+/// samples of a trace, and the headers of the labels and of `--polout`.
+pub struct FirstmotionPlan {
+    pub picks: firstmotion::Picks,
+    /// samples in a trace
+    pub n1: usize,
+    /// the labels' header: n1 = 6, n2 = events, double
+    pub meta: Meta,
+    /// `--polout`'s header: n1 = 4, n2 = P picks, double
+    pub pol_meta: Meta,
+    nmin: i32,
+    frac: f64,
+}
+
+impl FirstmotionPlan {
+    /// The labels and first motions of the picks whose motions `m` holds.
+    pub fn labels(&self, m: &firstmotion::Motions) -> firstmotion::Labels {
+        self.picks.labels(m, self.nmin, self.frac)
+    }
+}
+
+/// A table of `n` columns of pickphase's, `--key` names its file: read
+/// whole, float or double, and refused unless it is n1 = `n` with a row
+/// or more, its columns not those another table of pickphase's or
+/// stalta's names.
+fn fm_table(key: &str, path: &Path, n: usize, cols: &str, layout: &str) -> Result<side::Side> {
+    let t = side::read_real(key, path)?;
+    if t.meta.axes.first().map_or(1, |a| a.n) != n {
+        bail!("--{key} must be n1 = {n} ({layout}), as pickphase writes it");
+    }
+    if t.values.len() < n {
+        bail!(
+            "--{key} holds no rows, so there is no pick to label (pickphase --none=empty writes it so for a record \
+             with no event)"
+        );
+    }
+    let pc = firstmotion::text(&t.meta, "pickphase_columns");
+    let sc = firstmotion::text(&t.meta, "stalta_columns");
+    if pc.as_deref().is_some_and(|p| p != cols) || sc.is_some() {
+        let which = if pc.is_some() { "pickphase" } else { "stalta" };
+        let named = pc.or(sc).unwrap_or_default();
+        bail!("--{key} is a table of {which}_columns={named}, not the {key} pickphase writes, n1 = {n} ({layout})");
+    }
+    if t.values.len() / n > 2147483647 / n {
+        bail!("a table holds more rows than this tool counts");
+    }
+    Ok(t)
+}
+
+/// The checks `gb firstmotion` makes once its record is open, in C's
+/// order: real samples, time in seconds on axis 1, one trace per station
+/// on axis 2 and nothing beyond, a positive d1, and `--after` a sample or
+/// more; then `--events` and `--picks` read whole, each held to the
+/// record (where it is not checked, a line in `notes` says so) and its
+/// rows checked. The tables carry the record's epoch1 and mseed_ids into
+/// the headers, or else those of whichever table binds them.
+pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Notes) -> Result<FirstmotionPlan> {
+    real_only("firstmotion", dtype)?;
+    let epoch = firstmotion::text(m, "epoch1");
+    let ids = firstmotion::text(m, "mseed_ids");
+    let ax1 = m.axes.first().cloned().unwrap_or_default();
+    let n1 = ax1.n;
+    if let Some(u) = ax1.unit.as_deref().filter(|u| !u.is_empty() && *u != "s") {
+        bail!("axis 1 is in unit1=\"{u}\", not seconds; --before, --after and the picks need time in seconds, unit1=\"s\"");
+    }
+    if let Some((k, ax)) = m.axes.iter().enumerate().skip(2).find(|(_, ax)| ax.n > 1) {
+        bail!(
+            "axis {} has {} indices; the record is time on axis 1 and one trace per station on axis 2, nothing beyond",
+            k + 1,
+            ax.n
+        );
+    }
+    let ntr = m.axes.get(1).map_or(1, |ax| ax.n);
+    if !(ax1.d.is_finite() && ax1.d > 0.0) {
+        bail!("d1={} must be positive, the sampling of the record", token::double(ax1.d));
+    }
+    let p = &a.params;
+    let nb = firstmotion::span(p.before, ax1.d, n1 + 1);
+    let na = firstmotion::span(p.after, ax1.d, n1 + 1);
+    if na < 1 {
+        bail!(
+            "--after={} is shorter than one sample of {}; the first motion is searched for in the samples it spans \
+             from each pick",
+            token::double(p.after),
+            token::double(ax1.d)
+        );
+    }
+    if nb < firstmotion::NNOISE {
+        notes.say(format!(
+            "--before={} spans fewer than three samples of {}, so no pick has a noise window and every event is \
+             unknown",
+            token::double(p.before),
+            token::double(ax1.d)
+        ));
+    }
+    let ev = fm_table("events", &a.events, 3, "event,start,picks", "event, start, picks")?;
+    firstmotion::hold(&ev.meta, "events", epoch.as_deref(), ids.as_deref(), true, false, notes)?;
+    firstmotion::check_events(&ev.values, ax1.o, ax1.d, n1)?;
+    let pk = fm_table("picks", &a.picks, 5, "event,station,phase,time,unc", "event, station, phase, time, unc")?;
+    firstmotion::hold(&pk.meta, "picks", epoch.as_deref(), ids.as_deref(), false, true, notes)?;
+    let bound = |key: &str, own: Option<String>| {
+        own.or_else(|| firstmotion::text(&ev.meta, key)).or_else(|| firstmotion::text(&pk.meta, key))
+    };
+    let (oepoch, oids) = (bound("record_epoch1", epoch), bound("record_mseed_ids", ids));
+    let nev = ev.values.len() / 3;
+    let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, ax1.d, nb, na, p)?;
+    let table = |n1: usize, n2: usize, key: &str, cols: &str| {
+        firstmotion::table_meta(n1, n2, key, cols, oepoch.as_deref(), oids.as_deref())
+    };
+    let meta = table(6, nev, "firstmotion_columns", "event,start,label,up,down,frac")?;
+    let pol_meta = table(4, picks.np0, "firstmotion_polcolumns", "event,station,motion,ratio")?;
+    Ok(FirstmotionPlan { picks, n1, meta, pol_meta, nmin: p.nmin, frac: p.frac })
+}
+
+struct FirstmotionSpec {
+    args: FirstmotionArgs,
+    notes: Notes,
+}
+
+/// `gb firstmotion` as a step: the record whole, and the labels out, the
+/// line that ends the run said in `notes`. `--polout` is the command's
+/// alone.
+pub fn firstmotion(args: FirstmotionArgs, notes: Notes) -> Result<Step> {
+    args.params.check()?;
+    Ok(Box::new(FirstmotionSpec { args, notes }))
+}
+
+impl StepSpec for FirstmotionSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let plan = firstmotion_plan(&self.args, m, dtype, &self.notes)?;
+        let meta = plan.meta.clone();
+        let run = FirstmotionRun { plan, notes: self.notes.clone() };
+        Ok(Started { meta, dtype: Dtype::F64, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct FirstmotionRun {
+    plan: FirstmotionPlan,
+    notes: Notes,
+}
+
+impl WholeRun for FirstmotionRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let t0 = std::time::Instant::now();
+        let n1 = self.plan.n1;
+        let mut x = vec![0.0; n1];
+        let mut m = self.plan.picks.motions();
+        for tr in 0..self.plan.picks.ntr {
+            let at = tr * n1;
+            match &b {
+                Block::F32(v) => x.iter_mut().zip(&v[at..at + n1]).for_each(|(x, &s)| *x = f64::from(s)),
+                Block::F64(v) => x.copy_from_slice(&v[at..at + n1]),
+                _ => bail!("firstmotion was handed samples of the wrong type"),
+            }
+            self.plan.picks.trace(tr, &x, &mut m);
+        }
+        let lab = self.plan.labels(&m);
+        self.notes.say(lab.summary(t0.elapsed().as_secs_f64()));
+        Ok(Block::F64(lab.rows))
+    }
+}
+
+// ---- zerocross ----------------------------------------------------------------
+
+/// What `gb zerocross` reads of its correlation volume: nt lags from o1
+/// in steps of d1 on axis 1, nrec receivers on axis 2 and as many masters
+/// on axis 3, the block chosen on the axes past them, and that block's
+/// kernel and fold.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Correlations {
+    pub nt: usize,
+    pub o1: f64,
+    pub d1: f64,
+    pub nrec: usize,
+    pub block: usize,
+    /// the block as given, or its name (or 0) when not
+    pub label: String,
+    pub kernel: Kernel,
+    pub fold: Fold,
+    /// the line to say when the fold cancels the kernel
+    pub note: Option<String>,
+}
+
+/// The checks `gb zerocross` makes of its volume `name` (a file, or
+/// stdin) once it is open, in C's order: real samples, the three axes,
+/// every station a master, a lag axis of 2 to 2^26 samples d1 apart,
+/// fmax below its Nyquist frequency; then the block (by name or index in
+/// xcorr_blocks=, issues #270 and #368) and its kernel and fold (ADR
+/// 0072).
+pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Result<Correlations> {
+    real_only("zerocross", dtype)?;
+    if m.axes.len() < 3 {
+        bail!("the volume needs lag, receiver, and master axes");
+    }
+    let (a1, nrec, n3) = (&m.axes[0], m.axes[1].n, m.axes[2].n);
+    if n3 != nrec {
+        bail!("every station must be a master: n3={n3} but n2={nrec}");
+    }
+    if !(a1.d.is_finite() && a1.d > 0.0) || !a1.o.is_finite() {
+        bail!("axis 1 must be lag, d1 > 0");
+    }
+    if a1.n < 2 || a1.n > 1 << 26 {
+        bail!("the lag axis is too short or too long");
+    }
+    if z.fmax.is_nan() || z.fmax >= 0.5 / a1.d {
+        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(0.5 / a1.d));
+    }
+    let names = m.get("xcorr_blocks").map(|v| v.to_string());
+    let nblk = m.axes[3..].iter().map(|a| a.n).product();
+    let n4 = m.axes.get(3).map_or(1, |a| a.n);
+    let (block, bname) = zerocross::block(name, names.as_deref(), z.block.as_deref(), nblk, n4)?;
+    let label = z.block.clone().unwrap_or_else(|| if names.is_some() { bname.clone() } else { "0".into() });
+    let (kernel, fold, note) = zerocross::kernel_of(names.is_some(), &label, &bname, z.kernel, z.fold)?;
+    Ok(Correlations { nt: a1.n, o1: a1.o, d1: a1.d, nrec, block, label, kernel, fold, note })
+}
+
+/// zerocross's `--recs`, `path`: the x and y in metres of each of the
+/// `nrec` stations (n1 = 2), float or double and held in double, every
+/// one finite; and the pairs between `z.dmin` and `z.dmax`.
+pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f64>, Pairs)> {
+    let s = side::read_real("recs", path)?;
+    if s.meta.axes.first().map_or(1, |a| a.n) != 2 || s.values.len() != 2 * nrec {
+        bail!("--recs must hold n1 = 2 and n2 = {nrec} stations");
+    }
+    if let Some(k) = (0..nrec).find(|&k| !s.values[2 * k].is_finite() || !s.values[2 * k + 1].is_finite()) {
+        bail!("station {k} of --recs is not finite");
+    }
+    let pairs = Pairs::of(&s.values, z.dmin, z.dmax)?;
+    Ok((s.values, pairs))
+}
+
+/// The line `gb zerocross` says when its volume `name` is double: it is
+/// read as float, as the program's arithmetic is binary32 (spec D1, D11).
+pub fn zerocross_double_note(name: &str) -> String {
+    format!(
+        "{name} is double and is read as float, as gbdd type=float would narrow it: the dots are the program's \
+         binary32 arithmetic, written as complex float (docs/specs/crossing-heatmap-v1.md D1, D11)"
+    )
+}
+
+struct ZerocrossSpec {
+    z: Zerocross,
+    recs: PathBuf,
+    notes: Notes,
+}
+
+/// `gb zerocross` as a step: the dots of every pair of the stations of
+/// `recs` (`--recs`, which must be given), complex float, from the whole
+/// volume, float or double (narrowed to float, as C reads it). The side
+/// outputs are the command's alone. What the tool says on stderr goes to
+/// `notes`. The options are checked here, before any file is opened.
+pub fn zerocross(z: Zerocross, recs: Option<PathBuf>, notes: Notes) -> Result<Step> {
+    let Some(recs) = recs else { bail!("--recs must be given") };
+    z.check()?;
+    Ok(Box::new(ZerocrossSpec { z, recs, notes }))
+}
+
+impl StepSpec for ZerocrossSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let vol = zerocross_input(m, dtype, "the input", &self.z)?;
+        if let Some(note) = &vol.note {
+            self.notes.say(note.clone());
+        }
+        let (_, pairs) = zerocross_recs(&self.recs, vol.nrec, &self.z)?;
+        if pairs.same > 0 {
+            self.notes.say(zerocross::same_note(pairs.same));
+        }
+        let scan = zerocross::Scan::new(&self.z, vol.kernel, vol.fold, vol.nt, vol.o1, vol.d1, Sides::default())?;
+        let meta = scan.dots_meta(pairs.len());
+        let run = ZerocrossRun { scan, pairs, vol, smin: self.z.smin, notes: self.notes.clone() };
+        Ok(Started { meta, dtype: Dtype::C32, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct ZerocrossRun {
+    scan: zerocross::Scan,
+    pairs: Pairs,
+    vol: Correlations,
+    smin: f64,
+    notes: Notes,
+}
+
+impl WholeRun for ZerocrossRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let slabn = self.vol.nrec * self.vol.nt;
+        let at = self.vol.block * self.vol.nrec * slabn;
+        if b.len() < at + self.vol.nrec * slabn {
+            bail!("zerocross was handed fewer samples than its volume holds");
+        }
+        let mut all = zerocross::Master::default();
+        let mut narrow = Vec::new();
+        if matches!(b, Block::F64(_)) {
+            self.notes.say(zerocross_double_note("the input"));
+        }
+        for m in 0..self.vol.nrec {
+            let span = at + m * slabn..at + (m + 1) * slabn;
+            let slab: &[f32] = match &b {
+                Block::F32(v) => &v[span],
+                Block::F64(v) => {
+                    narrow.clear();
+                    narrow.extend(v[span].iter().map(|&x| x as f32));
+                    &narrow
+                }
+                _ => bail!("zerocross was handed samples of the wrong type"),
+            };
+            let one = self.scan.master(slab, &self.pairs.of_master(m));
+            all.dots.extend(one.dots);
+            all.crossings += one.crossings;
+            all.low += one.low;
+            all.kept += one.kept;
+        }
+        self.notes.say(zerocross::summary(self.pairs.len(), &all, self.smin));
+        Ok(Block::C32(all.dots))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4186,5 +4515,131 @@ mod tests {
         let e = step.start(&Meta::of_shape(&[4, 2, 3]), Dtype::F32).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(e.starts_with("in a chain the windows kept are not known"), "{e}");
         assert!(winselect(Select { keep: 0.0, ..Select::default() }).is_err());
+    }
+
+    /// A table of `n1` columns written whole to `dir/name`, double, with
+    /// the keys `keys`.
+    fn fm_write(dir: &Path, name: &str, n1: usize, v: &[f64], keys: &[(&str, &str)]) -> PathBuf {
+        use crate::io::rsf::{Layout, RsfOut};
+        use crate::io::Sink;
+        let p = dir.join(name);
+        let mut m = Meta::of_shape(&[n1, v.len() / n1]);
+        for (k, x) in keys {
+            m.set(k, *x).unwrap();
+        }
+        let mut out = RsfOut::create(Some(&p), Layout::Packed).unwrap();
+        out.start(&m, Dtype::F64).unwrap();
+        out.write_block(Block::F64(v.to_vec())).unwrap();
+        out.finish().unwrap();
+        p
+    }
+
+    #[test]
+    fn firstmotion_labels_a_record_as_a_step_and_refuses_tables_not_pickphase_s() {
+        let dir = std::env::temp_dir().join(format!("gb-firstmotion-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cols = [("pickphase_columns", "event,start,picks")];
+        let ev = fm_write(&dir, "ev.rsf", 3, &[4.0, 1.0, 2.0], &cols);
+        let pcols = [("pickphase_columns", "event,station,phase,time,unc")];
+        let pk = fm_write(&dir, "pk.rsf", 5, &[0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 1.0, 0.0, 0.0, 0.05], &pcols);
+        let params = firstmotion::Params { up: -1, before: 0.1, after: 0.02, snr: 3.0, nmin: 2, frac: 0.78 };
+        let args = FirstmotionArgs { params, picks: pk.clone(), events: ev.clone() };
+
+        // two stations at 0.01 s, a downward onset at 1 s on each, read with up=-1
+        let mut m = Meta::of_shape(&[300, 2]);
+        m.axes[0].d = 0.01;
+        m.axes[0].unit = Some("s".into());
+        m.set("epoch1", "2013-03-01T06:00:00Z").unwrap();
+        let mut x: Vec<f32> = (0..600).map(|k| if k % 2 == 0 { -1.0 } else { 1.0 }).collect();
+        x[100] = -10.0;
+        x[400] = -10.0;
+        let notes = Notes::default();
+        let step = firstmotion(args.clone(), notes.clone()).unwrap();
+        let started = step.start(&m, Dtype::F32).unwrap();
+        assert_eq!((started.meta.counts(), started.dtype), (vec![6, 1], Dtype::F64));
+        assert_eq!(started.meta.get("record_epoch1").map(|v| v.to_string()).as_deref(), Some("2013-03-01T06:00:00Z"));
+        assert_eq!(notes.take(), ["the record has epoch1 and events= no record_epoch1, so whether events= was made on \
+                                   this record's times is not checked"]);
+        let Run::Whole(run) = started.run else { panic!("firstmotion is a whole step") };
+        let Block::F64(lab) = run.run(Block::F32(x.clone())).unwrap() else { panic!("the labels are double") };
+        assert_eq!(lab, [0.0, 1.0, 1.0, 2.0, 0.0, 1.0]);
+        assert!(notes.take()[0].starts_with("1 event labelled, 1 blast, 0 not blasts and 0 unknown; 2 of 2 P picks"));
+        // a double record gives the float record's labels
+        let xd: Vec<f64> = x.iter().map(|&v| f64::from(v)).collect();
+        let Run::Whole(run) = step.start(&m, Dtype::F64).unwrap().run else { panic!("firstmotion is a whole step") };
+        assert!(matches!(run.run(Block::F64(xd)).unwrap(), Block::F64(v) if v == lab));
+
+        // the record's checks, then the tables'
+        let err = |a: &FirstmotionArgs, m: &Meta| firstmotion_plan(a, m, Dtype::F32, &Notes::default()).err().map(|e| e.to_string()).unwrap_or_default();
+        let mut ms = m.clone();
+        ms.axes[0].unit = Some("ms".into());
+        assert!(err(&args, &ms).starts_with("axis 1 is in unit1=\"ms\", not seconds"));
+        let mut m3 = m.clone();
+        m3.axes.push(Axis::new(2, 1.0, 0.0));
+        assert!(err(&args, &m3).starts_with("axis 3 has 2 indices"));
+        let short = FirstmotionArgs { params: firstmotion::Params { after: 0.0099, ..params }, ..args.clone() };
+        assert!(err(&short, &m).starts_with("--after=0.0099 is shorter than one sample of 0.01"));
+        let swapped = FirstmotionArgs { picks: ev.clone(), events: pk.clone(), ..args.clone() };
+        assert_eq!(err(&swapped, &m), "--events must be n1 = 3 (event, start, picks), as pickphase writes it");
+        let none = fm_write(&dir, "none.rsf", 3, &[], &cols);
+        let empty = FirstmotionArgs { events: none, ..args.clone() };
+        assert!(err(&empty, &m).starts_with("--events holds no rows, so there is no pick to label"));
+        let sev = fm_write(&dir, "sev.rsf", 3, &[2.0, 2.5, 4.0], &[("stalta_columns", "start,end,stations")]);
+        let stalta = FirstmotionArgs { events: sev, ..args.clone() };
+        assert_eq!(
+            err(&stalta, &m),
+            "--events is a table of stalta_columns=start,end,stations, not the events pickphase writes, n1 = 3 (event, \
+             start, picks)"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn zerocross_checks_its_volume_and_gives_the_dots_as_a_step() {
+        use crate::io::rsf::{Layout, RsfOut};
+        use crate::io::Sink;
+        let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 4, nbranch: 2, pad: Some(1024), ..Zerocross::default() };
+        let mut m = Meta::of_shape(&[201, 2, 2]);
+        (m.axes[0].d, m.axes[0].o) = (0.01, -1.0);
+        let err = |m: &Meta, z: &Zerocross| zerocross_input(m, Dtype::F32, "v.rsf", z).unwrap_err().to_string();
+        assert_eq!(err(&Meta::of_shape(&[201, 2, 3]), &z), "every station must be a master: n3=3 but n2=2");
+        assert_eq!(err(&m, &Zerocross { fmax: 60.0, ..z.clone() }), "--fmax=60 is not below the Nyquist frequency 50 Hz");
+        assert!(zerocross_input(&m, Dtype::I32, "v.rsf", &z).is_err());
+        let mut named = m.clone();
+        named.axes.push(Axis::new(2, 1.0, 0.0));
+        named.set("xcorr_blocks", "ZZ,RR").unwrap();
+        let vol = zerocross_input(&named, Dtype::F32, "v.rsf", &Zerocross { block: Some("1".into()), ..z.clone() }).unwrap();
+        assert_eq!((vol.block, vol.kernel, vol.fold, vol.label.as_str()), (1, Kernel::Dj1, Fold::Even, "1"));
+        assert!(err(&named, &Zerocross { kernel: Some(Kernel::J0), block: Some("RR".into()), ..z.clone() })
+            .ends_with("reads with --kernel=dj1, not --kernel=j0"));
+
+        // two stations 1 km apart, the pair's trace two spikes 0.1 s either side of zero lag
+        let dir = std::env::temp_dir().join(format!("gb-zerocross-step-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let recs = dir.join("recs.rsf");
+        let rm = Meta::of_shape(&[2, 2]);
+        let mut out = RsfOut::create(Some(&recs), Layout::Packed).unwrap();
+        out.start(&rm, Dtype::F32).unwrap();
+        out.write_block(Block::F32(vec![0.0, 0.0, 1000.0, 0.0])).unwrap();
+        out.finish().unwrap();
+        let mut v = vec![0.0f32; 2 * 2 * 201];
+        // master 1, receiver 0
+        v[2 * 201 + 90] = 1.0;
+        v[2 * 201 + 110] = 1.0;
+        let notes = Notes::default();
+        let step = zerocross(z.clone(), Some(recs), notes.clone()).unwrap();
+        let st = step.start(&m, Dtype::F32).unwrap();
+        assert_eq!((st.meta.counts(), st.dtype, st.meta.get("kernel")), (vec![4, 2, 1], Dtype::C32, Some(&"j0".into())));
+        let Run::Whole(run) = st.run else { panic!("zerocross runs on the whole volume") };
+        let Block::C32(d) = run.run(Block::F64(v.iter().map(|&x| f64::from(x)).collect())).unwrap() else {
+            panic!("the dots are complex float")
+        };
+        // the crossings of cos(2 pi f 0.1 s) between 1 and 20 Hz: 2.5, 7.5, 12.5 and 17.5 Hz
+        assert!(d[..4].iter().zip([2.5, 7.5, 12.5, 17.5]).all(|(c, f)| (c.re - f).abs() < 0.05), "{d:?}");
+        let said = notes.take();
+        assert!(said[0].starts_with("the input is double and is read as float"), "{said:?}");
+        assert_eq!(said[1], "1 pair(s), 4 crossings, 4 kept (no ratio gate)");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(zerocross(z, None, Notes::default()).err().map(|e| e.to_string()).unwrap_or_default(), "--recs must be given");
     }
 }

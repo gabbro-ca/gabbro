@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend', 'correlate', 'convolve', 'timeshift', 'matchfilter'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend', 'correlate', 'convolve', 'timeshift', 'matchfilter', 'firstmotion', 'zerocross'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -38,16 +38,23 @@ FLAGS = {
     ('beamsteer', 'stack'): '--stack',
     ('detrend', 'subtract'): None,
     ('matchfilter', 'norm'): '--norm',
+    ('zerocross', 't0half'): '--t0half',
 }
 ## the files a ported tool reads by key: C's --x a.rsf is --x=a.rsf in
 ## rust, whose long options take their values after an =
 SIDE_FILES = {('mutter', 'x'), ('mutter', 'tmute'), ('slant', 'x'), ('nmo', 'vel'), ('nmo', 'x'), ('inmo', 'vel'), ('inmo', 'x'), ('velan', 'x'), ('pwd', 'dip'), ('pwsmooth', 'dip'),
               ('winselect', 'drop'), ('winselect', 'keepout'), ('winselect', 'rmsout'), ('beamsteer', 'recs'), ('detrend', 'trendout'),
-              ('dispersion', 'x'), ('timeshift', 'shifts'), ('matchfilter', 'green'), ('matchfilter', 'specout')}
+              ('dispersion', 'x'), ('timeshift', 'shifts'), ('matchfilter', 'green'), ('matchfilter', 'specout'),
+              ('firstmotion', 'picks'), ('firstmotion', 'events'), ('firstmotion', 'polout'),
+              ('zerocross', 'recs'), ('zerocross', 'curvesout'), ('zerocross', 'maskout'), ('zerocross', 'pairout'),
+              ('zerocross', 'gvelout')}
 ## a C param the port spells another way, or an alias given as the param
 ## it names (the port takes no aliases until its options are renamed):
 ## dd's form= is the --rsf-form every tool takes
 RENAMED = {('dispersion', 'side'): 'offsets', ('dd', 'form'): 'rsf-form', ('dd', 'data_format'): 'data-format'}
+## the other options C binds the next word to that the suite calls so
+## (firstmotion --up -1): --key=value in rust too
+NEXT_WORD = {('firstmotion', 'up')}
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included
 REPORTS = {'disfil', 'attr', 'in'}
@@ -100,7 +107,7 @@ def translate(tool, args):
 
 
 def side_joined(tool, argv):
-    '''--key value as --key=value for a side file of SIDE_FILES, as C binds
+    '''--key value as --key=value for a key of SIDE_FILES or NEXT_WORD, as C binds
     the next word when it is no long option itself'''
     out, it = [], iter(argv)
     for a in it:
@@ -109,7 +116,7 @@ def side_joined(tool, argv):
             out.extend(it)
             break
         v = None
-        if a.startswith('--') and '=' not in a and (tool, a[2:]) in SIDE_FILES:
+        if a.startswith('--') and '=' not in a and (tool, a[2:]) in SIDE_FILES | NEXT_WORD:
             v = next(it, None)
         if v is None:
             out.append(a)

@@ -3,6 +3,7 @@
 # line, as the suite prints it after FAIL. a line that starts with "? "
 # names a check that may pass or fail, and either is fine. a line that
 # starts "@<platform> " (as @linux-aarch64) counts on that platform alone.
+# a # starts a note only at the start of a line.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -55,6 +56,8 @@ envelope (float or double data only): a native_int file still gets "run dd first
 envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
 psd (float or double data only): a native_int file still gets "run dd first"
 psd (float or double data only): a complex file is refused with the truth, never "run dd first"
+zerocross (float or double data only): a native_int file still gets "run dd first"
+zerocross (float or double data only): a complex file is refused with the truth, never "run dd first"
 eventmask (float or double data only): a native_int file still gets "run dd first"
 eventmask (float or double data only): a complex file is refused with the truth, never "run dd first"
 deburst (float or double data only): a native_int file still gets "run dd first"
@@ -119,6 +122,35 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+firstmotion S6 a run with no up= is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=2 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=0 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=-2 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=x is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=1.5 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=+1 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up= is refused with the line of sect. 3, word for word
+firstmotion refuses a run without picks= in one line
+firstmotion refuses a run without events= in one line
+firstmotion refuses a picks= that is not n1 = 5 in one line
+firstmotion refuses an events= that is not n1 = 3 in one line
+firstmotion refuses stalta's events as events= in one line
+firstmotion refuses a pick that names an event events= does not hold in one line
+firstmotion refuses a pick that names a station the record does not hold in one line
+firstmotion refuses a picks= that holds a nan in one line
+firstmotion refuses an events= start the record does not hold in one line
+firstmotion refuses an events= event that is not a whole number in one line
+firstmotion keys: an events= of another instant refused, both named
+firstmotion keys: a picks= of another station order refused, both named
+pickphase A9 firstmotion refuses the picks= of a record of another station order with its line
+pickphase A9 firstmotion refuses the events= of a record of another station order with its line
+pickphase A10 firstmotion refuses events of no rows in one line
+firstmotion polout= the output of out= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the input is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the input of -i is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the output is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file of picks= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file of events= is refused in the sentence of a side output, and nothing is written
 matchfilter specout= the output of out= is refused in the sentence of a side output, and nothing is written
 matchfilter specout= the input is refused in the sentence of a side output, and nothing is written
 matchfilter specout= the input of -i is refused in the sentence of a side output, and nothing is written
@@ -150,6 +182,41 @@ detrend ./o1.rsf trendout=o1.rsf, a file not there yet is refused, nothing is wr
 # an option of fixed choices is refused by clap, which names the option
 # and lists its values, where C's sentence says "is not one of"
 stack count=most is refused by name
+zerocross Z9 refuses: recs= must be given
+zerocross Z9 refuses: reads with kernel=j0
+zerocross Z9 refuses: ncross= and nbranch=
+zerocross Z10 refuses block=1, RR in the list, under kernel=j0
+zerocross Z10 refuses kernel=j0 for a lone RR block read with no block=
+zerocross refuses several blocks and no ZZ with no block=, and ends with the values to give (issue #270)
+zerocross curvesout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the input is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the output is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the input is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the output is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the input is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the output is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the input is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the output is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
@@ -186,9 +253,10 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
+[control] firstmotion picks=x out=x --help prints the help
+[control] zerocross recs=x out=x --help prints the help
 [control] timeshift shifts=x out=x --help prints the help
 [control] matchfilter green=x out=x --help prints the help
-
 # correlate: the lag options are named as the port spells them
 # (--maxlag=-1 where C says maxlag=-1), a type refusal has the port's
 # sentence rather than "run dd first", a third positional beside out=
@@ -202,7 +270,6 @@ correlate (float or double data only): a complex file is refused with the truth,
 correlate (float or double data only): a native_int file still gets "run dd first"
 correlate a f b out=o runs, writes the bytes of the plain call, and says in one line that b is not read
 [control] correlate -i x f out is refused as before
-
 # convolve: as correlate, a type refusal has the port's sentence rather
 # than "run dd first", and the shim turns -i x into the first
 # positional, so -i x f out reads two inputs where C's grammar takes -i
@@ -210,12 +277,10 @@ correlate a f b out=o runs, writes the bytes of the plain call, and says in one 
 convolve (float or double data only): a complex file is refused with the truth, never "run dd first"
 convolve (float or double data only): a native_int file still gets "run dd first"
 [control] convolve -i x f out is refused as before
-
 # timeshift: the table is named --shifts in the refusals, as the port
 # spells its options
 timeshift T6 a table of two shifts for three traces is refused in one sentence, nothing written
 timeshift T6 a call with no shifts= is refused
-
 # matchfilter: the options are named as the port spells them in the
 # refusals, and C's "eps= is not negative" says "must not be"
 matchfilter M4 refuses a negative eps=

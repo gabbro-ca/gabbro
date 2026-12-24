@@ -33,6 +33,7 @@ pub mod eventmask;
 pub mod fft1;
 pub mod fft3;
 pub mod filter;
+pub mod firstmotion;
 pub mod gain;
 pub mod histogram;
 pub mod inmo;
@@ -68,6 +69,7 @@ pub mod velan;
 pub mod wavelet;
 pub mod window;
 pub mod winselect;
+pub mod zerocross;
 
 /// A tool's parsed arguments, and what it does with them: one shape for
 /// every tool, where the C tools each had a main of their own.
@@ -155,6 +157,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<fft1::Args>(),
     tool::<fft3::Args>(),
     tool::<filter::Args>(),
+    tool::<firstmotion::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),
     tool::<inmo::Args>(),
@@ -190,4 +193,5 @@ pub const TOOLS: &[Tool] = &[
     tool::<wavelet::Args>(),
     tool::<window::Args>(),
     tool::<winselect::Args>(),
+    tool::<zerocross::Args>(),
 ];

@@ -36,6 +36,9 @@ mutter: A mute time file beside a mute line is refused
 mutter: A mute with no line is refused
 slant: A stack with no slope axis is refused
 velan: A scan with no velocity axis is refused
+firstmotion: The sense must be given, and the refusal says where to learn it
+zerocross: The stations are required
+zerocross: A window of axis 4 that kept every block name is refused
 correlate: A lag past any overlap is refused
 timeshift: One shift for each trace, or the call is refused
 matchfilter: The modelled gather must have the input's samples
