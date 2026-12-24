@@ -496,7 +496,10 @@ output opens before the work.
    $m \le k < 2m$, by $\tfrac12 [1 - \cos(\pi (k - m + \tfrac12)/m)]$.
    The ratio sees this trace; the transform sees it with $y_0$ halved
    under `t0half=y`, which removes the $y_0/2$ offset from the real
-   part of a folded trace's one-sided transform.
+   part of a folded trace's one-sided transform. A trace holding a
+   sample that is not finite is left out: it gives no dot, its pair
+   keeps its place with zeros, and stderr counts such traces in
+   `ftan`'s words (sect. 3 item 1, issue #681).
 2. **The crossings.** Every sign change of the real part (the
    imaginary part under `kernel=j1`) of the forward transform between
    the bins of `fmin=` and `fmax=` (one more at the top), linear

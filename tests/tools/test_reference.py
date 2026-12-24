@@ -19271,6 +19271,50 @@ def zc_true_crossings(d, zeros, fmin, fmax):
     return np.array(out)
 
 
+def test_zerocross_nonfinite(build, work):
+    ## a trace holding one nan made its spectrum nan, and its pair lost
+    ## every crossing at exit 0 with nothing on stderr; now the trace is
+    ## left out and counted in ftan's words (issue #681)
+    A   = rsf.Axis
+    xy  = np.array([[0.0, 0.0], [2000.0, 0.0], [0.0, 1500.0]])
+    dt, T = 0.05, 20.0
+    nt  = int(round(2 * T / dt)) + 1
+    lag = -T + dt * np.arange(nt)
+    v   = np.zeros((3, 3, nt))
+    for m in range(3):
+        for r in range(3):
+            if m != r:
+                tt = np.hypot(*(xy[r] - xy[m])) / 1000.0
+                for s in (1, -1):
+                    v[m, r] += np.cos(2 * np.pi * (lag - s * tt)) * \
+                        np.exp(-0.5 * ((lag - s * tt) / 1.0) ** 2)
+    rp  = sl_recs(work, 'zcn', xy)
+    axv = [A(nt, dt, -T, 'Lag', 's'), A(3, 1.0, 0.0, 'Receiver', None),
+           A(3, 1.0, 0.0, 'Master', None)]
+    vc, vn = work / 'zcn_clean.rsf', work / 'zcn_nan.rsf'
+    write_input(vc, v.astype('=f4'), axv)
+    v[2, 0, int(round((T + 15.0) / dt))] = np.nan
+    write_input(vn, v.astype('=f4'), axv)
+    zarg = ['fmin=0.2', 'fmax=2', 'smin=0']
+    p0, g0 = zc_run(build, work, 'zcn0', {'recs': rp, 'vol': vc}, *zarg)
+    p1, g1 = zc_run(build, work, 'zcn1', {'recs': rp, 'vol': vn}, *zarg)
+    line = 'zerocross: 1 trace(s) held a sample that is not finite and were left out\n'
+    ok = g0 is not None and g1 is not None
+    check('[control] zerocross on a clean volume says nothing of samples not finite',
+          g0 is not None and 'not finite' not in p0.stderr, p0.stderr)
+    check('zerocross counts a trace holding a nan on stderr, in ftan\'s words, at exit 0',
+          ok and line in p1.stderr, p1.stderr)
+    if ok:
+        pm, pr = g1['pairs'][:, 0].astype(int), g1['pairs'][:, 1].astype(int)
+        hit = (pm == 2) & (pr == 0)
+        check('zerocross gives the pair of that trace no dot, and every other pair its clean dots',
+              hit.sum() == 1 and not g1['dots'][hit].any() and g0['dots'][hit].any()
+              and np.array_equal(g1['dots'][~hit], g0['dots'][~hit]),
+              f'pairs {list(zip(pm, pr))}')
+        check('zerocross writes no sample that is not finite after a nan in its input',
+              all(np.all(np.isfinite(g1[k])) for k in ('dots', 'curves', 'mask', 'gvel')))
+
+
 def test_zerocross(build, work):
     from gabbro.passive.seislib_pick import j0_zeros, j02_zeros
     fmin, fmax = 0.1, 2.0
@@ -23110,6 +23154,7 @@ def main():
         test_pickpanel_nfac(build, work)
         test_pickpanel_double(build, work)
         test_zerocross(build, work)
+        test_zerocross_nonfinite(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)
         test_noisecorr(build, work)
