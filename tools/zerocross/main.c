@@ -564,7 +564,7 @@ int gb_tool_zerocross(int argc, char **argv)
     double       fmin, fmax, dmin, dmax, smin, vmin, v0min, slopemax, t0;
     int          nd, nt, nrec, nblk = 1, ib, kern, fold, t0mute, t0half, nfft, nz, nb;
     int          kmin, kmax, noff, npair = 0, m, q, nthr = 1, mode, it0, ntc, hn, nfs, dbl;
-    long long    ncross = 0, nlow = 0, nkept = 0;
+    long long    ncross = 0, nlow = 0, nkept = 0, nbad = 0;
     size_t       slabn;
     int          rc = 0;
 
@@ -892,27 +892,31 @@ int gb_tool_zerocross(int argc, char **argv)
             if (read_vol(in, dbl, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
             if (np == 0) { if (m % 50 == 0 || m == nrec - 1) progress(mode, m + 1, nrec, t0); continue; }
 #ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic, 4) reduction(+:ncross, nlow, nkept)
+#pragma omp parallel for schedule(dynamic, 4) reduction(+:ncross, nlow, nkept, nbad)
 #endif
             for (j = 0; j < np; j++) {
                 int          th = 0, p = p0 + j, k, kf, g, ngv = 0, ko;
                 zc_work     *w;
                 const float *x = slab + (size_t)pr[p] * (size_t)nt;
                 float        r_m = rr[p], prev;
-                int          kmv = nt - 1 - it0;
+                int          kmv = nt - 1 - it0, bad = 0;
 
 #ifdef _OPENMP
                 th = omp_get_thread_num();
 #endif
                 w = wk[th];
+                /* a trace holding a sample that is not finite is left out,
+                 * read as zeros, and counted, as ftan has it (issue #681) */
+                for (k = 0; k < nt && !bad; ++k) bad = !isfinite(x[k]);
+                if (bad) nbad++;
                 /* the causal trace, folded */
                 memset(w->tbuf, 0, (size_t)nfft * sizeof *w->tbuf);
                 if (kmv >= nfft) kmv = nfft - 1;
                 for (k = 0; k <= kmv; ++k) {
-                    float fwd = x[it0 + k], rev = 0.0f;
+                    float fwd = bad ? 0.0f : x[it0 + k], rev = 0.0f;
                     int   km  = it0 - k;
 
-                    if (fold != 0 && km >= 0 && km < nt) rev = x[km];
+                    if (!bad && fold != 0 && km >= 0 && km < nt) rev = x[km];
                     w->tbuf[k] = (fold != 0) ? 0.5f * (fwd + (float)fold * rev) : fwd;
                 }
                 if (t0mute > 0) {
@@ -1032,6 +1036,9 @@ int gb_tool_zerocross(int argc, char **argv)
             if (m % 50 == 0 || m == nrec - 1) progress(mode, m + 1, nrec, t0);
         }
     }
+    if (nbad > 0)
+        fprintf(stderr, PROG ": %lld trace(s) held a sample that is not finite and were "
+                "left out\n", nbad);
     fprintf(stderr, PROG ": %d pair(s), %lld crossings, %lld kept%s\n", npair, ncross, nkept,
             smin > 0.0 ? (nlow > 0 ? ", the rest below smin=" : "") : " (no ratio gate)");
 
