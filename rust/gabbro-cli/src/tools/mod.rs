@@ -24,6 +24,7 @@ pub mod dix;
 pub mod envelope;
 pub mod eventmask;
 pub mod fft1;
+pub mod fft3;
 pub mod filter;
 pub mod gain;
 pub mod histogram;
@@ -136,6 +137,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<envelope::Args>(),
     tool::<eventmask::Args>(),
     tool::<fft1::Args>(),
+    tool::<fft3::Args>(),
     tool::<filter::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),

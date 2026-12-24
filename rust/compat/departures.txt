@@ -117,6 +117,10 @@ eventmask maskout= the input is refused in the sentence of a side output, and no
 eventmask maskout= the input of -i is refused in the sentence of a side output, and nothing is written
 eventmask maskout= the output is refused in the sentence of a side output, and nothing is written
 
+# an option of fixed choices is refused by clap, which names the option
+# and lists its values, where C's sentence says "is not one of"
+stack count=most is refused by name
+
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
 smooth mem=9.4e-5 refuses the 108 kB input in one line that says to raise mem=
