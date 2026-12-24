@@ -9,8 +9,8 @@ use std::num::NonZeroUsize;
 use std::str::FromStr;
 
 use crate::axis::snap;
-use crate::kernels::dix::num;
-use crate::meta::{parse_int, Meta, Value};
+use crate::meta::{Meta, Value};
+use crate::token;
 use crate::{bail, Error, Real, Result};
 
 const KEY_RULE: &str = "stretch_rule";
@@ -97,7 +97,7 @@ impl StretchArgs {
     pub fn validate(&self) -> Result<()> {
         let power = self.power();
         if !power.is_finite() {
-            bail!("--power={} is not finite", num(power));
+            bail!("--power={} is not finite", token::double(power));
         }
         let rule = self.rule.unwrap_or_default();
         if rule == Rule::Log && self.power.is_some() {
@@ -125,7 +125,7 @@ impl StretchArgs {
         }
         for (key, v) in [("d1", ax1.d), ("o1", ax1.o)] {
             if !v.is_finite() {
-                bail!("{key}={} is not finite", num(v));
+                bail!("{key}={} is not finite", token::double(v));
             }
         }
         let (nin, o, d) = (ax1.n, ax1.o, ax1.d);
@@ -146,7 +146,7 @@ impl StretchArgs {
                 bail!(
                     "a one-sample trace lies at the one point t={}, and --n1={nout} samples over one point have no \
                      interval; leave --n1 out, or give 1",
-                    num(t0)
+                    token::double(t0)
                 );
             }
             let s0 = snap(map.fwd(t0));
@@ -155,8 +155,8 @@ impl StretchArgs {
                 bail!(
                     "--n1=1 is one sample, and the stretched axis runs from s={} to s={}, two ends one sample \
                      cannot hold; give 2 or more",
-                    num(s0),
-                    num(s1)
+                    token::double(s0),
+                    token::double(s1)
                 );
             }
             // a one-sample trace takes the mapped width of its own step
@@ -164,15 +164,15 @@ impl StretchArgs {
             if !s0.is_finite() || !s1.is_finite() || !ds.is_finite() {
                 bail!(
                     "--power={} maps the axis past the largest double; the stretched interval is not finite",
-                    num(map.power)
+                    token::double(map.power)
                 );
             }
             if nin == 1 && ds <= 0.0 {
-                bail!("d1={} at t={} maps to no width under the stretch, so the one sample has no interval", num(d), num(t0));
+                bail!("d1={} at t={} maps to no width under the stretch, so the one sample has no interval", token::double(d), token::double(t0));
             }
             let at = (0..nout).map(|j| (map.inv(s0 + j as f64 * ds) - o) / d).collect();
             let t = ax1.label.as_deref().unwrap_or("t");
-            let label = if map.log { format!("log({t})") } else { format!("{t}^{}", num(map.power)) };
+            let label = if map.log { format!("log({t})") } else { format!("{t}^{}", token::double(map.power)) };
             out.axes[0].n = nout;
             out.axes[0].o = s0;
             out.axes[0].d = ds;
@@ -208,16 +208,12 @@ impl StretchArgs {
                 if self.power.is_some() && p != power {
                     bail!("--power contradicts the stretch_power the forward recorded");
                 }
-                if p.is_nan() || p <= 0.0 || !p.is_finite() {
+                if !(p.is_finite() && p > 0.0) {
                     bail!("the recorded stretch_power is not a positive finite number");
                 }
                 power = p;
             }
-            let rec_n = m.get(KEY_N).and_then(|v| match v {
-                Value::Int(i) => i32::try_from(*i).ok(),
-                Value::Str(s) => parse_int(s),
-                Value::Float(_) => None,
-            });
+            let rec_n = m.get(KEY_N).and_then(Value::as_int);
             // a recorded count and --n1 compare as numbers, so a recorded 0
             // or a negative one is refused below
             let nout = match (rec_n.map(i128::from), self.n1.map(|n| n.get() as i128)) {
@@ -233,7 +229,7 @@ impl StretchArgs {
                 bail!(
                     "a one-sample trace lies at the one point s={}, and {nout} samples to restore over one point have \
                      no interval; it restores to one (--n1=1)",
-                    num(o)
+                    token::double(o)
                 );
             }
             let nout = nout as usize;
@@ -254,14 +250,14 @@ impl StretchArgs {
                         bail!(
                             "--n1=1 is one sample, and the axis to restore runs from t={} to t={}, two ends one \
                              sample cannot hold; give 2 or more",
-                            num(t0),
-                            num(map.inv(s1))
+                            token::double(t0),
+                            token::double(map.inv(s1))
                         );
                     }
                     (t0, snap((map.inv(s1) - t0) / (nout - 1) as f64))
                 }
             };
-            if !t0.is_finite() || td.is_nan() || td <= 0.0 || !td.is_finite() {
+            if !t0.is_finite() || !(td.is_finite() && td > 0.0) {
                 bail!("the grid to restore has no finite origin and positive finite interval");
             }
             let at = (0..nout).map(|j| (map.fwd(t0 + j as f64 * td) - o) / d).collect();
