@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a1ea5af6` (2026-12-24) rust: positive_d1's test takes the refusal with expect_err, as clippy asks
 - `2990410f` (2026-12-24) rust: the steps that share positive_d1 refuse an infinite d1 too
 - `93d224ea` (2026-12-24) rust: beamsteer, dd, dispersion and timeshift call cli's runners, where #658 moved them
 - `6c629ad7` (2026-12-24) Merge rust-cleanups: rust: the output held by C's whole same-file rule, and one runner in cli.rs (#658)
