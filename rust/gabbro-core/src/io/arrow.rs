@@ -227,11 +227,20 @@ impl Read for Tail {
 /// without `finish`, a named file this run made is removed and a regular
 /// file it overwrote is emptied; a pipe or a device is left alone.
 pub struct ArrowOut {
-    /// The named file, and whether this run made it.
-    file: Option<(PathBuf, bool)>,
+    file: Option<OutFile>,
     out: Option<Box<dyn Write + Send>>,
     state: Option<Writing>,
     done: bool,
+}
+
+/// The file a named stream is written to, by what a failed run does to it.
+enum OutFile {
+    /// This run made it: removed. Through a link to nothing, it is the
+    /// link's target, and the link is left.
+    Made(PathBuf),
+    /// It was there before: a regular file is emptied, a pipe or a device
+    /// left alone.
+    Overwrote(PathBuf),
 }
 
 struct Writing {
@@ -259,10 +268,17 @@ impl ArrowOut {
 
     /// A stream to the file at `path`, created (or emptied) now.
     pub fn create(path: &Path) -> Result<ArrowOut> {
-        let made = fs::metadata(path).is_err();
+        let existed = fs::metadata(path).is_ok();
+        let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
         let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
+        let file = match (existed, link) {
+            (true, _) => OutFile::Overwrote(path.to_path_buf()),
+            // a link to nothing: `File::create` made its target
+            (false, true) => fs::canonicalize(path).map_or_else(|_| OutFile::Overwrote(path.to_path_buf()), OutFile::Made),
+            (false, false) => OutFile::Made(path.to_path_buf()),
+        };
         let out = Box::new(BufWriter::with_capacity(1 << 20, f));
-        Ok(ArrowOut { file: Some((path.to_path_buf(), made)), out: Some(out), state: None, done: false })
+        Ok(ArrowOut { file: Some(file), out: Some(out), state: None, done: false })
     }
 
     /// The values array over `buf` (arrow's memory, shared, not copied).
@@ -415,17 +431,18 @@ impl Sink for ArrowOut {
 
 impl Drop for ArrowOut {
     fn drop(&mut self) {
-        let Some((p, made)) = self.file.take().filter(|_| !self.done) else { return };
+        let Some(file) = self.file.take().filter(|_| !self.done) else { return };
         // the streams first, so nothing they buffered reaches the file after
         self.state = None;
         self.out = None;
-        if !fs::metadata(&p).is_ok_and(|m| m.is_file()) {
+        let (OutFile::Made(p) | OutFile::Overwrote(p)) = &file;
+        if !fs::metadata(p).is_ok_and(|m| m.is_file()) {
             return;
         }
-        if made && fs::remove_file(&p).is_ok() {
+        if matches!(file, OutFile::Made(_)) && fs::remove_file(p).is_ok() {
             return;
         }
-        let _ = fs::OpenOptions::new().write(true).open(&p).and_then(|f| f.set_len(0));
+        let _ = fs::OpenOptions::new().write(true).open(p).and_then(|f| f.set_len(0));
     }
 }
 
@@ -554,6 +571,23 @@ mod tests {
         std::os::unix::fs::symlink("/dev/null", &link).unwrap();
         fail_into(&link);
         assert!(fs::symlink_metadata(&link).is_ok(), "the link to /dev/null is still there");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_run_through_a_link_removes_only_what_it_made_behind_it() {
+        let d = scratch("link");
+        let target = d.join("target.arrows");
+        let link = d.join("link.arrows");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        fail_into(&link);
+        assert!(fs::symlink_metadata(&link).is_ok(), "the link to nothing is the user's, and stays");
+        assert!(!target.exists(), "the file the run made behind the link is removed");
+        fs::write(&target, b"the user's file").unwrap();
+        fail_into(&link);
+        assert!(fs::symlink_metadata(&link).is_ok(), "the link stays");
+        assert_eq!(fs::metadata(&target).unwrap().len(), 0, "the file it names is emptied, not removed");
         let _ = fs::remove_dir_all(&d);
     }
 }

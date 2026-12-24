@@ -149,14 +149,22 @@ fn budget() -> usize {
 
 /// Rows of the slowest axis a read takes: a chunk per thread when that
 /// fits `budget` bytes, else as many whole chunks as fit, else as many
-/// rows as fit (at least one), which reads part of a chunk.
-fn read_rows(chunk_rows: u64, row_bytes: usize, budget: usize, batch: u64) -> u64 {
+/// rows as fit (at least one), which reads part of a chunk. A chunk that
+/// must be decoded `whole` for any part of it is read whole, one at least.
+fn read_rows(chunk_rows: u64, row_bytes: usize, budget: usize, batch: u64, whole: bool) -> u64 {
     let fit = (budget / row_bytes.max(1)).max(1) as u64;
     match chunk_rows * batch {
         all if all <= fit => all,
-        _ if fit >= chunk_rows => fit / chunk_rows * chunk_rows,
+        _ if fit >= chunk_rows || whole => (fit / chunk_rows).max(1) * chunk_rows,
         _ => fit,
     }
+}
+
+/// Whether zarrs decodes a whole chunk of `array` for any part of it
+/// read: a bytes-to-bytes codec (zstd, zarr-python's default) compresses
+/// the chunk as one, so reading it a part at a time decodes it once a part.
+fn decodes_whole(array: &Array<Store>) -> bool {
+    !array.codecs().bytes_to_bytes_codecs().is_empty()
 }
 
 /// Chunks of `chunk_bytes` a write stores per call: one per thread, or as
@@ -360,13 +368,13 @@ impl ZarrIn {
         check_finished(path, &meta)?;
         let chunk_rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get();
         let row_bytes = shape[1..].iter().product::<u64>() as usize * dtype.size();
-        let rows = read_rows(chunk_rows, row_bytes, budget(), batch());
+        let rows = read_rows(chunk_rows, row_bytes, budget(), batch(), decodes_whole(&array));
         Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
 
     /// The next run of rows of the slowest axis (a batch of whole chunks
-    /// of it, which zarrs decodes in parallel, or part of one large chunk),
-    /// as the decoded bytes themselves, host order.
+    /// of it, which zarrs decodes in parallel, or part of one large chunk
+    /// stored uncompressed), as the decoded bytes themselves, host order.
     fn fill(&mut self) -> Result<()> {
         let shape = self.array.shape();
         if self.next >= shape[0] {
@@ -741,18 +749,62 @@ mod tests {
     fn a_read_or_write_holds_at_most_its_budget() {
         let mib = 1usize << 20;
         // small chunks: one per thread, as before
-        assert_eq!(read_rows(4, 2 * mib, 256 * mib, 32), 128);
+        assert_eq!(read_rows(4, 2 * mib, 256 * mib, 32, false), 128);
         assert_eq!(write_chunks(8 * mib, 256 * mib, 32), 32);
         // 600 MiB rows: one row a read, one chunk a write
-        assert_eq!(read_rows(1, 600 * mib, 256 * mib, 32), 1);
+        assert_eq!(read_rows(1, 600 * mib, 256 * mib, 32, false), 1);
         assert_eq!(write_chunks(600 * mib, 256 * mib, 32), 1);
         // zarr-python's 125-row chunks of 12 MiB rows: part of one chunk
-        assert_eq!(read_rows(125, 12 * mib, 256 * mib, 32), 21);
+        assert_eq!(read_rows(125, 12 * mib, 256 * mib, 32, false), 21);
         // chunks that fit only a few at a time: whole ones
-        assert_eq!(read_rows(10, 8 * mib, 256 * mib, 32), 30);
+        assert_eq!(read_rows(10, 8 * mib, 256 * mib, 32, false), 30);
         assert_eq!(write_chunks(80 * mib, 256 * mib, 32), 3);
         // rows of no samples
-        assert_eq!(read_rows(4, 0, 256 * mib, 32), 128);
+        assert_eq!(read_rows(4, 0, 256 * mib, 32, false), 128);
+    }
+
+    #[test]
+    fn a_compressed_chunk_is_read_whole_however_large() {
+        let mib = 1usize << 20;
+        // zarr-python's 125-row chunks of 12 MiB rows, zstd: one whole chunk
+        assert_eq!(read_rows(125, 12 * mib, 256 * mib, 32, true), 125);
+        // one chunk of the whole cube (64 rows of 3.8 MiB): all of it
+        assert_eq!(read_rows(64, 4_000_000, 8 * mib, 1, true), 64);
+        // what fits does not change: small chunks, or a few whole ones
+        assert_eq!(read_rows(4, 2 * mib, 256 * mib, 32, true), 128);
+        assert_eq!(read_rows(10, 8 * mib, 256 * mib, 32, true), 30);
+    }
+
+    #[test]
+    fn a_zstd_store_decodes_whole_and_reads_back() {
+        let p = store_path("zstd");
+        fs::create_dir_all(&p).unwrap();
+        let m = Meta::of_shape(&[3, 10]);
+        let data: Vec<f32> = (0..30).map(|i| i as f32).collect();
+        let mut attrs = Map::new();
+        attrs.insert(ATTR.into(), attribute(&m));
+        let codec = Arc::new(zarrs::array::codec::ZstdCodec::new(3, false));
+        let array = ArrayBuilder::new(vec![10, 3], vec![10, 3], data_type(Dtype::F32), 0.0f32)
+            .bytes_to_bytes_codecs(vec![codec])
+            .attributes(attrs)
+            .build(Arc::new(LocalStore::new(&p).unwrap()), "/")
+            .unwrap();
+        array.store_metadata().unwrap();
+        array.store_chunk(&[0, 0], ArrayBytes::new_flen(bytemuck::cast_slice::<f32, u8>(&data))).unwrap();
+        let mut zin = ZarrIn::open(&p).unwrap();
+        assert!(decodes_whole(&zin.array));
+        let mut back = vec![0f32; 30];
+        zin.read(bytemuck::cast_slice_mut(&mut back)).unwrap();
+        assert_eq!(back, data);
+        // gb's own stores hold their chunks as they are
+        let q = store_path("plain");
+        let mut out = ZarrOut::create(&q, &[]).unwrap();
+        out.start(&m, Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&data)).unwrap();
+        out.finish().unwrap();
+        assert!(!decodes_whole(&ZarrIn::open(&q).unwrap().array));
+        let _ = fs::remove_dir_all(&p);
+        let _ = fs::remove_dir_all(&q);
     }
 
     #[test]
