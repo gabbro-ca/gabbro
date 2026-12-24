@@ -21,7 +21,8 @@ use crate::tools::ToolArgs;
     name = "spray",
     allow_negative_numbers = true,
     long_about = "Every value is copied --n times along a new axis, placed at --axis: the axes from there up \
-                  move up by one, and epoch<i>, coord<i>, and the axis coord_<name>_axis names move with them. \
+                  move up by one, and epoch<i>, coord<i>, and the axis coord_<name>_axis names move with them; \
+                  one naming an axis past the last moves up too, so it names no axis of the output either. \
                   Along axis 1 the rows of a header table move to axis 2, each repeated n times, so their names \
                   key1=, key2=, ... are dropped, and one line on stderr says so. Any element type; the samples \
                   below the new axis are held until the last of them is read, then written n times, so a new \

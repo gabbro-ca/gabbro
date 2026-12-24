@@ -43,7 +43,7 @@ impl Spray {
     /// axis's key takes.
     pub fn meta(&self, m: &Meta) -> Meta {
         let mut out = m.clone();
-        let to: Vec<usize> = (1..=m.axes.len().max(MAX_DIM)).map(|ax| if ax < self.axis { ax } else { ax + 1 }).collect();
+        let to: Vec<usize> = (1..=MAX_AXES).map(|ax| if ax < self.axis { ax } else { ax + 1 }).collect();
         out.move_axis_keys(&to);
         if self.axis == 1 {
             move_rows(&mut out, |_| None);
