@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bd0c859a` (2026-12-24) cli: a side output is the stdout file's only clash when the output goes to stdout
 - `048ef876` (2026-12-24) ci: the macos rerun looks at the run's whole concurrency group, and leaves a run with other failures alone
 - `31546590` (2026-12-24) io: a zarr store keeps its finished state out of the history, and counts its chunks
 - `55c86b37` (2026-12-24) Merge ci-runner-comment: ci: the runner comment says the jobs run on github's runners (#675)
