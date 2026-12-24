@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `420b9c64` (2026-12-24) Merge eikonal-source-count: eikonal: hitsout= and nmin= count sources, not station fits (#689)
 - `b4b8ba20` (2026-12-24) Merge ultrareview-fixes: fixes from the ultrareview of 2026-12-24: zarr completeness, the macos rerun, side outputs on stdout, agc (#686)
 - `594c0abf` (2026-12-24) Merge adr-0083-repro-machines: ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#688)
 - `fd920dc9` (2026-12-24) ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#685)
