@@ -131,6 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a7992bd2` (2026-12-23) Merge port-zerocross: rust: zerocross, ported
+- `c0d5e189` (2026-12-20) rust: zerocross, ported
+- `80686310` (2026-12-23) Merge port-firstmotion: rust: firstmotion, ported
+- `56e20135` (2026-12-20) rust: firstmotion, ported
 - `d82b0e89` (2026-12-23) rust: spray's key map runs over every axis a cube may have, as #636 allows
 - `217d3bb6` (2026-12-23) Merge rust-spray-stale-keys: rust: spray moves a key past the last axis up too, so no two take one name (#654)
 - `cb2297b3` (2026-12-23) rust: good_size finds its length as good_complex_size does, with no scan
