@@ -13,7 +13,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Result};
 
 use crate::cli;
-use crate::tools::nmo::run_sided;
 use crate::tools::ToolArgs;
 
 /// Plane-wave destruction: the residual a local plane wave cannot leave
@@ -91,6 +90,6 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        run_sided(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |_| self.step())
+        cli::run_sided(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |_| self.step())
     }
 }

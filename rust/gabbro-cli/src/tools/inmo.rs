@@ -13,7 +13,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
-use crate::tools::nmo::run_sided;
 use crate::tools::ToolArgs;
 
 /// Inverse normal moveout: put the hyperbolas back
@@ -78,6 +77,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let sides = [self.vel.as_deref().map(Path::new), self.x.as_deref()];
-        run_sided(Self::NAME, m, &self.common, &sides, |notes| steps::inmo(self.args(), notes))
+        cli::run_sided(Self::NAME, m, &self.common, &sides, |notes| steps::inmo(self.args(), notes))
     }
 }

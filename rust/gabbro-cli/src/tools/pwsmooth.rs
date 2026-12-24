@@ -13,7 +13,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
-use crate::tools::nmo::run_sided;
 use crate::tools::pwd::Slope;
 use crate::tools::ToolArgs;
 
@@ -83,6 +82,6 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        run_sided(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |notes| self.step_with(notes))
+        cli::run_sided(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |notes| self.step_with(notes))
     }
 }

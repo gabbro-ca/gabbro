@@ -17,7 +17,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Result};
 
 use crate::cli;
-use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// Mute above or below a linear time-offset line, or a time given per trace
@@ -165,6 +164,6 @@ impl ToolArgs for Args {
         cli::side_clash(output.as_deref(), &sides)?;
         let (by, w) = self.mute()?;
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes, &sides)
+        cli::run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes, &sides)
     }
 }

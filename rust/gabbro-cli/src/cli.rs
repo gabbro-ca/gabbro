@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::io::{Container, Reader, Writer};
+use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::{bail, Dtype, Error, Layout, Meta, Result, VERSION};
 
@@ -461,19 +462,77 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, pipeline: Pip
 /// [`run_pipeline`] on an input the tool has opened already (and said its
 /// notes of): a tool that looks at the header before it picks its own
 /// run hands over the reader, since stdin cannot be read a second time.
-pub fn run_pipeline_on(tool: &str, common: &Common, mem: Option<f64>, mut pipeline: Pipeline, mut inp: Reader) -> Result<()> {
+pub fn run_pipeline_on(tool: &str, common: &Common, mem: Option<f64>, pipeline: Pipeline, inp: Reader) -> Result<()> {
+    run_held(tool, common, mem, pipeline, inp, None, &[])
+}
+
+/// Run `step` as `tool` from this call's input to its output, as a
+/// pipeline of one, and say under the tool's name what the step notes:
+/// what it notes as it starts (on the input's header) before the output
+/// exists, and what it notes on the data once it has run, refused or not.
+/// `sides` are the files the step reads beside its input, which the
+/// output may not overwrite.
+pub fn run_noted(tool: &str, m: &ArgMatches, common: &Common, step: Step, notes: &Notes, sides: &[Option<&Path>]) -> Result<()> {
+    let (inputs, _) = common.files(1)?;
+    let inp = Reader::open(inputs[0].as_deref())?;
+    for note in inp.notes() {
+        eprintln!("{tool}: {note}");
+    }
+    let mut p = Pipeline::new();
+    p.push(tool, step, stamp(tool, m, &inputs));
+    run_held(tool, common, None, p, inp, Some(notes), sides)
+}
+
+/// [`run_noted`] with `step` made from the notes it says, after a file a
+/// side option reads is refused as the output, before anything is read.
+pub fn run_sided(
+    tool: &str,
+    m: &ArgMatches,
+    common: &Common,
+    sides: &[Option<&Path>],
+    step: impl FnOnce(Notes) -> Result<Step>,
+) -> Result<()> {
+    let (_, output) = common.files(1)?;
+    side_clash(output.as_deref(), sides)?;
+    let notes = Notes::default();
+    let step = step(notes.clone())?;
+    run_noted(tool, m, common, step, &notes, sides)
+}
+
+/// The one run of a planned pipeline from `inp` to this call's output:
+/// every step is started (and every refusal made) before the output
+/// exists, and the output never names the input, a file a step reads as
+/// it runs (pwd's --dip), or one of `sides`. What `notes` holds is said
+/// once the steps have started and again once they have run.
+fn run_held(
+    tool: &str,
+    common: &Common,
+    mem: Option<f64>,
+    mut pipeline: Pipeline,
+    mut inp: Reader,
+    notes: Option<&Notes>,
+    sides: &[Option<&Path>],
+) -> Result<()> {
+    let say = || {
+        for line in notes.map(Notes::take).unwrap_or_default() {
+            eprintln!("{tool}: {line}");
+        }
+    };
     let (_, output) = common.files(1)?;
     if let Some(bytes) = mem_bytes(mem)? {
         pipeline.budget(bytes);
     }
-    let plan = pipeline.plan(&inp.meta(), inp.dtype())?;
-    // never the input, nor a file a step reads as it runs (pwd's --dip)
-    let held: Vec<PathBuf> = inp.files().into_iter().chain(plan.reads()).collect();
+    let plan = pipeline.plan(&inp.meta(), inp.dtype());
+    say();
+    let plan = plan?;
+    let held: Vec<PathBuf> = inp.files().into_iter().chain(plan.reads()).chain(side_files(sides)).collect();
     let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &held)?;
     if let Some(note) = out.note() {
         eprintln!("{tool}: {note}");
     }
-    pipeline::run_files(plan, &mut inp, &mut out)?;
+    let done = pipeline::run_files(plan, &mut inp, &mut out);
+    say();
+    done?;
     out.finish()
 }
 
