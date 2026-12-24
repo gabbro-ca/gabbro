@@ -32,7 +32,7 @@ use std::path::PathBuf;
 
 use crate::io::dtype::Dtype;
 pub use crate::io::{Block, Sink, Source};
-use crate::meta::Meta;
+use crate::meta::{Meta, Value};
 use crate::{bail, mem, Error, Result};
 
 /// A step as the user asked for it: a tool and its options, not yet
@@ -115,7 +115,21 @@ pub trait SlabRun: Send {
 /// A step that needs the whole cube at once.
 pub trait WholeRun: Send {
     fn run(&self, b: Block) -> Result<Block>;
+
+    /// [`run`](WholeRun::run), and the header keys it could only know once
+    /// it had all of its data (dispersion's count of live traces). Each
+    /// is one the step's header gave the value [`PENDING`]; the output's
+    /// header, which is not started until they are known, takes them
+    /// where that key still holds it, so a step after this one that set
+    /// the key again or dropped it keeps what it did.
+    fn run_keyed(&self, b: Block) -> Result<(Block, Vec<(String, Value)>)> {
+        Ok((self.run(b)?, Vec::new()))
+    }
 }
+
+/// The value a step's header gives a key its whole run learns from the
+/// data ([`WholeRun::run_keyed`]), until it does.
+pub const PENDING: &str = "pending";
 
 /// An operation in place on real samples of either precision: the steps
 /// that only do arithmetic (bandpass, smooth) are this, once for both.
@@ -411,14 +425,14 @@ impl Plan {
     /// the next, a whole step once it has all of its input.
     pub fn run(self, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
         let Plan { input, steps, out, meta: out_meta, budget } = self;
-        sink.start(&out_meta, out.dtype)?;
+        let dtype = out.dtype;
         // traces per block: sized by the widest trace anywhere (fft1 --n1
         // can make each far wider than it came in), so a block stays near
         // BLOCK_BYTES at every step
         let widest = steps.iter().map(|(_, s)| s.trace_bytes()).chain([input.trace_bytes(), out.trace_bytes()]).max().unwrap_or(1);
         let per = (BLOCK_BYTES / widest.max(1)).max(1);
         // the stages, from the sink back to the first step
-        let mut down: Box<dyn Down + '_> = Box::new(ToSink(sink));
+        let mut down: Box<dyn Down + '_> = Box::new(ToSink { sink, start: Some((out_meta, dtype)) });
         let mut after = out;
         for (run, stage) in steps.into_iter().rev() {
             down = match run {
@@ -473,6 +487,10 @@ trait Down {
     /// The run failed: every slab step says what it saw.
     fn abandon(&mut self);
 
+    /// Header keys a whole step knows only once it has run, on their way
+    /// to the output's header.
+    fn late(&mut self, keys: Vec<(String, Value)>) -> Result<()>;
+
     /// Whether it takes a whole step's result in one piece (it holds all
     /// of it anyway) rather than block by block.
     fn takes_whole(&self) -> bool {
@@ -480,18 +498,44 @@ trait Down {
     }
 }
 
-struct ToSink<'s>(&'s mut dyn Sink);
+/// The sink, started with the output's header at its first block (or at
+/// the end, for an output of none), so the keys a whole step learns from
+/// its data are in it.
+struct ToSink<'s> {
+    sink: &'s mut dyn Sink,
+    start: Option<(Meta, Dtype)>,
+}
+
+impl ToSink<'_> {
+    fn started(&mut self) -> Result<()> {
+        if let Some((m, dtype)) = self.start.take() {
+            self.sink.start(&m, dtype)?;
+        }
+        Ok(())
+    }
+}
 
 impl Down for ToSink<'_> {
     fn push(&mut self, b: Block) -> Result<()> {
-        self.0.write_block(b)
+        self.started()?;
+        self.sink.write_block(b)
     }
 
     fn finish(&mut self) -> Result<()> {
-        Ok(())
+        self.started()
     }
 
     fn abandon(&mut self) {}
+
+    fn late(&mut self, keys: Vec<(String, Value)>) -> Result<()> {
+        let Some((m, _)) = &mut self.start else { bail!("a header key came after the output was started") };
+        for (key, val) in keys {
+            if m.get(&key) == Some(&Value::Str(PENDING.into())) {
+                m.set(&key, val)?;
+            }
+        }
+        Ok(())
+    }
 
     fn takes_whole(&self) -> bool {
         true
@@ -521,6 +565,10 @@ impl Down for TraceStage<'_> {
 
     fn abandon(&mut self) {
         self.next.abandon()
+    }
+
+    fn late(&mut self, keys: Vec<(String, Value)>) -> Result<()> {
+        self.next.late(keys)
     }
 }
 
@@ -572,6 +620,10 @@ impl Down for SlabStage<'_> {
         self.run.abandon();
         self.next.abandon()
     }
+
+    fn late(&mut self, keys: Vec<(String, Value)>) -> Result<()> {
+        self.next.late(keys)
+    }
 }
 
 /// A whole step: everything it is pushed is held, run at the end, and the
@@ -591,7 +643,8 @@ impl Down for WholeStage<'_> {
 
     fn finish(&mut self) -> Result<()> {
         let held = std::mem::replace(&mut self.held, Block::F32(Vec::new()));
-        let result = self.run.run(held)?;
+        let (result, keys) = self.run.run_keyed(held)?;
+        self.next.late(keys)?;
         if self.next.takes_whole() || result.len() <= self.chunk || self.chunk == 0 {
             self.next.push(result)?;
         } else {
@@ -607,6 +660,10 @@ impl Down for WholeStage<'_> {
 
     fn abandon(&mut self) {
         self.next.abandon()
+    }
+
+    fn late(&mut self, keys: Vec<(String, Value)>) -> Result<()> {
+        self.next.late(keys)
     }
 
     fn takes_whole(&self) -> bool {
@@ -736,6 +793,71 @@ mod tests {
         let shape = [300, 20_000];
         let got = run(&p, &shape);
         assert!(got.iter().enumerate().all(|(i, &x)| x == i as f32));
+    }
+
+    /// A whole step that passes its input on and then knows its count.
+    struct Counts;
+
+    impl WholeRun for Counts {
+        fn run(&self, b: Block) -> Result<Block> {
+            Ok(b)
+        }
+
+        fn run_keyed(&self, b: Block) -> Result<(Block, Vec<(String, Value)>)> {
+            Ok((b, vec![("seen".into(), Value::Int(7))]))
+        }
+    }
+
+    /// A step that sets the key `seen` to `v` (None drops every key).
+    struct Sets(Option<i64>);
+
+    impl StepSpec for Sets {
+        fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+            let mut meta = m.clone();
+            match self.0 {
+                Some(v) => meta.set("seen", v)?,
+                None => meta.keys.clear(),
+            }
+            Ok(Started { meta, dtype, run: Run::Trace(Box::new(Through)) })
+        }
+    }
+
+    struct Pends;
+
+    impl StepSpec for Pends {
+        fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+            let mut meta = m.clone();
+            meta.set("seen", PENDING)?;
+            Ok(Started { meta, dtype, run: Run::Whole(Box::new(Counts)) })
+        }
+    }
+
+    #[test]
+    fn a_key_a_whole_step_learns_from_its_data_reaches_the_header() {
+        // through the steps after it, and for an output of none too; a step
+        // after it that sets the key again or drops it keeps what it did
+        for (after, shape, want) in [
+            (Spec(|_| Run::Trace(Box::new(Through))), [300, 4], Some(Value::Int(7))),
+            (Spec(|_| Run::Trace(Box::new(Through))), [300, 0], Some(Value::Int(7))),
+        ] {
+            let mut p = Pipeline::new();
+            p.push("t", Box::new(Spec(|_| Run::Trace(Box::new(Through)))), "#")
+                .push("w", Box::new(Pends), "#")
+                .push("t2", Box::new(after), "#");
+            let meta = Meta::of_shape(&shape);
+            let data: Vec<u8> = (0..shape[0] * shape[1]).flat_map(|v| (v as f32).to_ne_bytes()).collect();
+            let mut sink = Collect::default();
+            p.run(&meta, Dtype::F32, &mut Bytes::new(&data), &mut sink).unwrap();
+            assert_eq!(sink.meta.get("seen"), want.as_ref(), "{shape:?}");
+            assert_eq!(sink.bytes, data);
+        }
+        for (after, want) in [(Sets(Some(99)), Some(Value::Int(99))), (Sets(None), None)] {
+            let mut p = Pipeline::new();
+            p.push("w", Box::new(Pends), "#").push("s", Box::new(after), "#");
+            let mut sink = Collect::default();
+            p.run(&Meta::of_shape(&[2, 2]), Dtype::F32, &mut Bytes::new(&[0u8; 16]), &mut sink).unwrap();
+            assert_eq!(sink.meta.get("seen"), want.as_ref());
+        }
     }
 
     #[test]

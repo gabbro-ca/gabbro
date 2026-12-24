@@ -7,6 +7,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use rayon::prelude::*;
+
 use crate::axis::Axis;
 use crate::token;
 use crate::{bail, Meta, Real, Result};
@@ -70,35 +72,37 @@ impl Quantile {
     }
 
     /// The percentiles of `v` (all of the input, which is sorted in
-    /// place): the finite values alone, how many others were left out
-    /// said in `notes`. A float input is interpolated in double and
-    /// rounded once; a double one in numpy's form.
+    /// place, in parallel, -0 as 0): the finite values alone, how many
+    /// others were left out said in `notes`. A float input is
+    /// interpolated in double and rounded once; a double one in numpy's
+    /// form.
     pub fn of<T: Real>(&self, v: &mut Vec<T>, notes: &Notes) -> Result<Vec<T>> {
         let total = v.len();
-        let mut kept = 0;
-        for i in 0..total {
-            let x = if self.abs { v[i].abs() } else { v[i] };
-            if x.is_finite() {
-                v[kept] = x;
-                kept += 1;
+        v.retain_mut(|x| {
+            if self.abs {
+                *x = x.abs();
             }
-        }
-        v.truncate(kept);
+            // -0 as 0, so values that compare equal are equal bits; a plain
+            // add, since an algebraic one (Real::fadd) may be dropped
+            *x = *x + T::zero();
+            x.is_finite()
+        });
+        let kept = v.len();
         if kept < total {
             notes.say(format!("{} nan or inf values left out; the percentiles are of the {kept} finite values", total - kept));
         }
         if kept == 0 {
             bail!("no value is finite; nothing to rank");
         }
-        v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        // equal values are equal bits, so an unstable sort orders them as a
+        // stable one would, whatever the threads
+        v.par_sort_unstable_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         let double = size_of::<T>() == size_of::<f64>();
         Ok(self
             .pct
             .iter()
             .map(|&p| {
-                let h = p / 100.0 * (kept - 1) as f64;
-                let lo = h as usize;
-                let f = h - lo as f64;
+                let (lo, f) = position(kept, p);
                 if lo + 1 >= kept {
                     v[lo]
                 } else if double {
@@ -108,6 +112,33 @@ impl Quantile {
                 }
             })
             .collect())
+    }
+}
+
+/// Where the `p`-th percentile (0 to 100) of `n` ranked values falls: the
+/// lower order statistic's index, and the fraction of the way to the next.
+fn position(n: usize, p: f64) -> (usize, f64) {
+    let h = p / 100.0 * (n - 1) as f64;
+    let lo = h as usize;
+    (lo, h - lo as f64)
+}
+
+/// The order of values to rank: a nan last whatever its sign, which an
+/// arithmetic nan (inf - inf) has negative on some machines and positive
+/// on others, so a rank never depends on the platform.
+pub fn ranked(a: &f64, b: &f64) -> std::cmp::Ordering {
+    a.is_nan().cmp(&b.is_nan()).then(a.total_cmp(b))
+}
+
+/// The `p`-th percentile (0 to 100) of `v`, which is reordered: linearly
+/// interpolated between order statistics as the tool's double path and
+/// numpy's percentile are. Wants `v` not empty; a nan ranks last.
+pub fn percentile(v: &mut [f64], p: f64) -> f64 {
+    let (lo, f) = position(v.len(), p);
+    let (_, &mut a, above) = v.select_nth_unstable_by(lo, ranked);
+    match above.iter().min_by(|a, b| ranked(a, b)) {
+        Some(&b) => lerp(a, b, f),
+        None => a,
     }
 }
 
@@ -125,6 +156,19 @@ fn lerp(a: f64, b: f64, f: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_percentile_is_numpys_and_ranks_a_nan_last_whatever_its_sign() {
+        let mut v = [4.0, 0.0, 2.0, 1.0, 3.0, 5.0];
+        // numpy.percentile([0, 1, 2, 3, 4, 5], [70, 50, 100])
+        assert_eq!(percentile(&mut v, 70.0), 3.5);
+        assert_eq!(percentile(&mut v, 50.0), 2.5);
+        assert_eq!(percentile(&mut v, 100.0), 5.0);
+        for nan in [f64::NAN, -f64::NAN] {
+            let mut v = [nan, 1.0, f64::NEG_INFINITY, 0.0];
+            assert_eq!(percentile(&mut v, 50.0), 0.5);
+        }
+    }
 
     #[test]
     fn percentiles_interpolate_between_order_statistics() {
@@ -145,6 +189,17 @@ mod tests {
         assert_eq!(notes.take(), ["2 nan or inf values left out; the percentiles are of the 2 finite values"]);
         let mut v = vec![f32::NAN];
         assert_eq!(q.of(&mut v, &notes).unwrap_err().to_string(), "no value is finite; nothing to rank");
+    }
+
+    #[test]
+    fn a_negative_zero_ranks_as_zero_and_the_threads_change_nothing() {
+        let q = Quantile::parse("0,25,50", false).unwrap();
+        let v: Vec<f64> = (0..10_000).map(|k| if k % 2 == 0 { -0.0 } else { 0.0 }).chain([1.0, -1.0]).collect();
+        let one = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+        let serial = one.install(|| q.of(&mut v.clone(), &Notes::default()).unwrap());
+        let parallel = q.of(&mut v.clone(), &Notes::default()).unwrap();
+        assert_eq!(serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), [(-1.0f64).to_bits(), 0, 0]);
+        assert_eq!(serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), parallel.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
     }
 
     #[test]

@@ -428,6 +428,30 @@ fn a_side_output_is_not_the_redirected_stdout() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("--rmsout='s.arrows' is also an input or the output"));
 }
 
+/// winselect reads a file twice, an RSF file through its one open and a
+/// store opened again, and holds a pipe: each keeps the same windows.
+#[test]
+fn winselect_keeps_the_same_windows_from_a_file_a_store_and_a_pipe() {
+    let dir = workdir("winselect_twice");
+    // five windows of 2 by 2, window w all w + 1
+    let mut v = b"n1=2\nn2=2\nn3=5\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    (0..5).flat_map(|w| [w as f32 + 1.0; 4]).for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    fs::write(dir.join("in.rsf"), &v).unwrap();
+    ok(gb(&dir, &["cp", "in.rsf", "in.zarr"]).output().unwrap());
+    let samples_of = |o: Output| {
+        let raw = ok(o).stdout;
+        let k = raw.windows(3).position(|w| w == SEP).expect("a packed output");
+        raw[k + 3..].as_chunks::<4>().0.iter().map(|&c| f32::from_ne_bytes(c)).collect::<Vec<f32>>()
+    };
+    let keep = ["--keep=50", "--format=rsf"];
+    let file = samples_of(gb(&dir, &[&["winselect", "in.rsf"][..], &keep].concat()).output().unwrap());
+    let store = samples_of(gb(&dir, &[&["winselect", "in.zarr"][..], &keep].concat()).output().unwrap());
+    let pipe = samples_of(gb(&dir, &[&["winselect"][..], &keep].concat()).stdin(File::open(dir.join("in.rsf")).unwrap()).output().unwrap());
+    let want: Vec<f32> = [1.0f32, 2.0, 3.0].iter().flat_map(|&x| [x; 4]).collect();
+    assert_eq!((&file, &store, &pipe), (&want, &want, &want));
+}
+
 #[test]
 fn failure_leaves_nothing_behind() {
     // the header promises three traces and the pipe holds two
@@ -587,6 +611,7 @@ fn an_empty_input_gives_an_empty_output_where_the_tool_has_one() {
         (&["fft1"], [Ok(&[3, 0]), Err("axis 1 is empty"), Ok(&[26, 6, 0])]),
         (&["filter", "--f=5,10,40,50", "--a=0,1,1,0"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
         (&["psd"], [Ok(&[3, 0]), Err("axis 1 is empty"), Ok(&[26, 6, 0])]),
+        (&["detrend", "--knot=0.004"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
         (&["transp"], [Ok(&[0, 4]), Ok(&[3, 0]), Ok(&[6, 50, 0])]),
         (&["transp", "--plane=13"], [Ok(&[1, 0, 4]), Ok(&[1, 3, 0]), Ok(&[0, 6, 50])]),
         (&["smooth", "--rect=2=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
@@ -636,6 +661,21 @@ fn an_empty_input_gives_an_empty_output_where_the_tool_has_one() {
                     Err(said) => assert!(!o.status.success() && err.contains(said), "{what}: {err}"),
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn detrend_writes_an_empty_trend_beside_an_empty_output() {
+    let dir = workdir("empty_trendout");
+    for (name, n) in [("e", &[4usize, 0][..]), ("z1", &[0, 3])] {
+        empty_rsf(&dir, name, n);
+        let input = format!("{name}.rsf");
+        ok(gb(&dir, &["detrend", "--knot=0.004", &input, "--out=d.rsf", "--trendout=t.rsf"]).output().unwrap());
+        for out in ["d.rsf", "t.rsf"] {
+            let (hdr, _, data) = read_rsf(&dir.join(out));
+            assert_eq!(counts(&hdr), n, "{name} {out}");
+            assert!(data.is_empty(), "{name} {out}");
         }
     }
 }
@@ -893,9 +933,11 @@ fn a_store_of_zeros_keeps_every_chunk() {
 }
 
 #[test]
-fn a_store_missing_a_chunk_reads_the_fill_value() {
-    // zarr's own rule: a chunk never written holds the fill value (zarr-python
-    // leaves out chunks of fill values, and a store made empty is filled later)
+fn a_store_missing_a_chunk_its_writer_stored_is_read_with_a_note() {
+    // a chunk never written holds the fill value, as zarr has it, but gb
+    // stores every chunk and counts them, so one lost since (a partial
+    // copy) is said on stderr; the store is read all the same, since
+    // zarr-python deletes a chunk another writer fills with zeros
     let dir = workdir("store_missing");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     ok(gb(&dir, &["window", "in.rsf", "s.zarr"]).output().unwrap());
@@ -903,7 +945,9 @@ fn a_store_missing_a_chunk_reads_the_fill_value() {
     let chunks = files_under(&dir.join("s.zarr").join("c"));
     assert_eq!(chunks.len(), 1);
     fs::remove_file(&chunks[0]).unwrap();
-    ok(gb(&dir, &["window", "s.zarr", "t.rsf"]).output().unwrap());
+    let o = gb(&dir, &["window", "s.zarr", "t.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(o.status.success() && err.contains("1 of the 1 chunks its writer stored are not there"), "{err}");
     assert_eq!(read_rsf(&dir.join("t.rsf")).2, vec![0.0; N1 * N2]);
 }
 

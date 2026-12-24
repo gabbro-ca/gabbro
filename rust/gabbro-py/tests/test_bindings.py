@@ -9,6 +9,8 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 
+import re
+
 import numpy as np
 import pytest
 
@@ -25,8 +27,13 @@ KERNELS = {
     "transp": lambda x: g.transp(x, plane=13),
     "envelope": g.envelope,
     "hilbert": lambda x: g.envelope(x, hilbert=True),
+    "detrend": lambda x: g.detrend(x, knot=7),
+    "detrend-gauss": lambda x: g.detrend(x, type="gauss", smooth=4),
     "filter": lambda x: g.filter(x, d={1: 0.004}, f=[5, 10, 40, 50], a=[0, 1, 1, 0]),
     "psd": lambda x: g.psd(x, d={1: 0.004}),
+    "deburst": lambda x: g.deburst(x, domain="time"),
+    "deburst-freq": lambda x: g.deburst(x, domain="freq", back="local", rect=4),
+    "eventmask": lambda x: g.eventmask(x, len=10, rect=3),
 }
 
 
@@ -141,8 +148,10 @@ def test_per_axis_arguments_are_checked(call, err):
 @pytest.mark.parametrize("shape", [(0, 4), (3, 0), (0, 6, 50)])
 @pytest.mark.parametrize("name", list(KERNELS))
 def test_an_empty_array_gives_an_empty_one(name, shape):
-    if name == "window" or (name in ("fft1", "psd") and shape[-1] == 0):
+    if name == "window" or (name in ("fft1", "psd") and shape[-1] == 0) or (name == "eventmask" and shape[-1] < 20):
         pytest.skip("asks for samples the empty axis doesn't have")
+    if name == "detrend" and 0 < shape[-1] < 14:
+        pytest.skip("a trace of 4 samples is shorter than two knots of 7, refused before the input is looked at")
     out = np.asarray(KERNELS[name](np.zeros(shape, dtype=np.float32)))
     assert out.size == 0
 
@@ -179,3 +188,70 @@ def test_fft3_of_an_empty_array_is_empty(shape):
     # an empty axis to transform has no spectrum axis to give
     with pytest.raises(ValueError, match="empty"):
         g.fft3(np.zeros((0, 4), "c8"))
+
+
+def test_deburst_brings_the_spectrum_and_the_envelope_to_the_threshold():
+    a = A.astype("f8")
+    # one pass in frequency: every bin's magnitude at most r, the phase kept
+    x = np.fft.rfft(a, axis=-1)
+    r = np.percentile(np.abs(x), 70, axis=-1, keepdims=True)
+    want = np.fft.irfft(x * np.minimum(1, r / np.maximum(np.abs(x), 1e-300)), n=a.shape[-1], axis=-1)
+    got = g.deburst(a, domain="freq")
+    assert got.dtype == a.dtype
+    assert np.max(np.abs(got - want)) < 1e-12
+    # in time, one pass gains each sample by min(1, r / its envelope)
+    def envelope(v):
+        n = v.shape[-1]
+        h = np.zeros(n)
+        h[0] = 1
+        h[1 : (n + 1) // 2] = 2
+        if n % 2 == 0:
+            h[n // 2] = 1
+        return np.abs(np.fft.ifft(np.fft.fft(v, axis=-1) * h, axis=-1))
+    e = envelope(a)
+    want = a * np.minimum(1, 0.5 / np.maximum(e, 1e-300))
+    assert np.max(np.abs(g.deburst(a, domain="time", thresh=0.5) - want)) < 1e-12
+    r = np.percentile(e, 70, axis=-1, keepdims=True)
+    want = a / np.sqrt(1 + (e / r) ** 2)
+    assert np.max(np.abs(g.deburst(a, domain="time", clip="soft") - want)) < 1e-12
+    assert np.array_equal(g.deburst(a, domain="time", thresh=100), a)
+
+
+def test_deburst_refuses_what_its_domain_does_not_use():
+    for kw, says in [
+        ({"domain": "freq", "niter": 3}, "--niter is --domain=time's"),
+        ({"domain": "freq", "back": "local", "rect": 3, "pct": 50}, "--pct sets one threshold a trace, which --back=local replaces"),
+        ({"domain": "time", "rect": 3}, "--rect sets the running median"),
+        ({"domain": "time", "back": "local", "rect": 3}, "--back is --domain=freq's"),
+    ]:
+        with pytest.raises(ValueError, match=re.escape(says)):
+            g.deburst(A, **kw)
+
+
+def test_eventmask_masks_each_window_by_its_stacked_envelope():
+    a = A.astype("f8")
+    n1, ln, pct, ramp = a.shape[-1], 10, 20.0, 10.0
+    h = np.zeros(n1)
+    h[0] = 1
+    h[1 : (n1 + 1) // 2] = 2
+    if n1 % 2 == 0:
+        h[n1 // 2] = 1
+    env = np.abs(np.fft.ifft(np.fft.fft(a, axis=-1) * h, axis=-1))
+    stk = env.mean(axis=-2)
+    stk = np.maximum(stk - np.sqrt((stk**2).mean(axis=-1, keepdims=True)), 0)
+    t = np.sin(np.pi * np.arange(1, ln + 1) / (2 * (ln + 1))) ** 2
+    stk[:, :ln] *= t
+    stk[:, n1 - ln :] *= t[::-1]
+    lo = np.percentile(stk, 100 - pct - ramp, axis=-1, keepdims=True)
+    hi = np.percentile(stk, 100 - pct, axis=-1, keepdims=True)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ramped = 0.5 * (1 + np.cos(np.pi * (stk - lo) / (hi - lo)))
+    mask = np.where(stk <= lo, 1.0, np.where(stk >= hi, 0.0, ramped))
+    got = g.eventmask(a, len=ln)
+    assert got.dtype == a.dtype
+    assert np.max(np.abs(got - a * mask[:, None, :])) < 1e-12
+
+
+def test_eventmask_leaves_maskout_to_the_tool():
+    with pytest.raises(ValueError, match="--maskout is written by gb eventmask itself"):
+        g.eventmask(A, len=10, maskout="m.rsf")

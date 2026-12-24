@@ -29,7 +29,7 @@ pub mod token;
 
 pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
-pub use io::{default_scratch, Dtype, Layout, Precision, RsfIn, RsfOut};
+pub use io::{default_scratch, Dtype, Encoding, Layout, Precision, RsfIn, RsfOut};
 pub use meta::{Kv, Meta, Value, MAX_AXES};
 pub use real::Real;
 

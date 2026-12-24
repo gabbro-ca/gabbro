@@ -73,6 +73,7 @@ allow_identifiers = {
     'rsf_reader_prototype': 'the phase 0 prototype, scripts/rsf_reader_prototype.py',
     'rsf_reldatapath':      "gb's --rsf-reldatapath output option, named by Joe Capriotti",
     'rsf_absdatapath':      "gb's --rsf-absdatapath output option, named by Joe Capriotti",
+    'rsf_form':             "gb's --rsf-form output option (how RSF spells its samples), named by Joe Capriotti",
     'rsf_datapaths':        "gb's roundtrip tests: the scratch folder of those options",
     'rsf_datapath_splits_under_the_directory_it_names':
                             "gb's roundtrip tests: a test of those options",

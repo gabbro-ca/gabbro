@@ -13,22 +13,32 @@ use crate::cli;
 pub mod agc;
 pub mod attr;
 pub mod bandpass;
+pub mod beamsteer;
 pub mod chain;
 pub mod clip;
+pub mod convolve;
+pub mod correlate;
 pub mod cp;
 pub mod cut;
+pub mod dd;
+pub mod deburst;
 pub mod deco;
+pub mod detrend;
 pub mod dip;
+pub mod dispersion;
 pub mod disfil;
 pub mod dix;
 pub mod envelope;
+pub mod eventmask;
 pub mod fft1;
 pub mod fft3;
 pub mod filter;
+pub mod firstmotion;
 pub mod gain;
 pub mod histogram;
 pub mod inmo;
 pub mod mask;
+pub mod matchfilter;
 pub mod mutter;
 pub mod nmo;
 pub mod noise;
@@ -53,11 +63,13 @@ pub mod stack;
 pub mod stretch;
 pub mod taper;
 pub mod threshold;
+pub mod timeshift;
 pub mod transp;
 pub mod velan;
 pub mod wavelet;
 pub mod window;
 pub mod winselect;
+pub mod zerocross;
 
 /// A tool's parsed arguments, and what it does with them: one shape for
 /// every tool, where the C tools each had a main of their own.
@@ -126,21 +138,31 @@ pub const TOOLS: &[Tool] = &[
     tool::<agc::Args>(),
     tool::<attr::Args>(),
     tool::<bandpass::Args>(),
+    tool::<beamsteer::Args>(),
     tool::<clip::Args>(),
+    tool::<convolve::Args>(),
+    tool::<correlate::Args>(),
     tool::<cp::Args>(),
     tool::<cut::Args>(),
+    tool::<dd::Args>(),
     tool::<deco::Args>(),
+    tool::<detrend::Args>(),
     tool::<dip::Args>(),
+    tool::<dispersion::Args>(),
     tool::<disfil::Args>(),
     tool::<dix::Args>(),
+    tool::<deburst::Args>(),
     tool::<envelope::Args>(),
+    tool::<eventmask::Args>(),
     tool::<fft1::Args>(),
     tool::<fft3::Args>(),
     tool::<filter::Args>(),
+    tool::<firstmotion::Args>(),
     tool::<gain::Args>(),
     tool::<histogram::Args>(),
     tool::<inmo::Args>(),
     tool::<mask::Args>(),
+    tool::<matchfilter::Args>(),
     tool::<mutter::Args>(),
     tool::<nmo::Args>(),
     tool::<noise::Args>(),
@@ -165,9 +187,11 @@ pub const TOOLS: &[Tool] = &[
     tool::<stretch::Args>(),
     tool::<taper::Args>(),
     tool::<threshold::Args>(),
+    tool::<timeshift::Args>(),
     tool::<transp::Args>(),
     tool::<velan::Args>(),
     tool::<wavelet::Args>(),
     tool::<window::Args>(),
     tool::<winselect::Args>(),
+    tool::<zerocross::Args>(),
 ];

@@ -13,7 +13,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
-use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// Normal moveout correction of a CMP gather
@@ -66,24 +65,6 @@ impl Args {
     }
 }
 
-/// Run `step` (made with the notes it says) as `tool`, a gather at a
-/// time: a file a side option reads is refused as the output before
-/// anything is read, and the lines the step says of the data come once
-/// the output is written.
-pub(crate) fn run_sided(
-    tool: &str,
-    m: &ArgMatches,
-    common: &cli::Common,
-    sides: &[Option<&Path>],
-    step: impl FnOnce(Notes) -> Result<Step>,
-) -> Result<()> {
-    let (_, output) = common.files(1)?;
-    cli::side_clash(output.as_deref(), sides)?;
-    let notes = Notes::default();
-    let step = step(notes.clone())?;
-    run_noted(tool, m, common, step, &notes, sides)
-}
-
 /// A gather at a time; what it has to say of the moveout is said once the
 /// output is written.
 impl ToolArgs for Args {
@@ -99,6 +80,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let sides = [self.vel.as_deref().map(Path::new), self.x.as_deref()];
-        run_sided(Self::NAME, m, &self.common, &sides, |notes| steps::nmo(self.args(), notes))
+        cli::run_sided(Self::NAME, m, &self.common, &sides, |notes| steps::nmo(self.args(), notes))
     }
 }

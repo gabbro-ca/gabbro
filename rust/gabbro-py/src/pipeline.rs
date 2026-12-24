@@ -188,7 +188,7 @@ fn axis_items<'py>(key: &str, v: &Bound<'py, PyAny>) -> PyResult<Vec<(usize, Bou
 }
 
 /// One value as a command-line word: an int as written, a float as the
-/// shortest token that reads back, a string as is.
+/// shortest token that reads back, a string or a path as is.
 fn word(key: &str, v: &Bound<'_, PyAny>) -> PyResult<String> {
     if v.is_instance_of::<PyBool>() {
         return Err(PyTypeError::new_err(format!("{key} takes a value, not True or False")));
@@ -202,11 +202,16 @@ fn word(key: &str, v: &Bound<'_, PyAny>) -> PyResult<String> {
     if let Ok(s) = v.extract::<String>() {
         return Ok(s);
     }
-    Err(PyTypeError::new_err(format!("{key} takes a number or a string, not {}", v.get_type().name()?)))
+    if v.hasattr("__fspath__")? {
+        let p: std::path::PathBuf = v.extract()?;
+        return p.into_os_string().into_string().map_err(|_| PyValueError::new_err(format!("{key}: the path is not valid UTF-8")));
+    }
+    Err(PyTypeError::new_err(format!("{key} takes a number, a string or a path, not {}", v.get_type().name()?)))
 }
 
 /// The tool's command-line words for these keywords, each found among the
-/// tool's own clap arguments (an underscore standing for a hyphen).
+/// tool's own clap arguments (an underscore standing for a hyphen, and a
+/// trailing one dropped, as `with_` for `--with`, which Python reserves).
 fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<String>> {
     let cmd = step_tool(name)?.cli();
     let mut w = vec![name.to_string()];
@@ -216,7 +221,7 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
         if v.is_none() {
             continue;
         }
-        let dashed = key.replace('_', "-");
+        let dashed = key.strip_suffix('_').unwrap_or(&key).replace('_', "-");
         let arg = cmd
             .get_arguments()
             .find(|a| a.get_id() == key.as_str() || a.get_id() == dashed.as_str())

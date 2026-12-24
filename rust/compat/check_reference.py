@@ -49,11 +49,12 @@ def listed(name='departures.txt'):
     '''the departures in `name` beside this file, one check name a line,
     # for the reason: the ones that must fail, and the ones ("? " in
     front) that may. a line that starts "@<platform> " counts on that
-    platform alone'''
+    platform alone. a comment is a line of its own, so a check named
+    after an issue ("(#366)") can be listed'''
     must, may = set(), set()
     text = (HERE / name).read_text(encoding='utf-8')
     for ln in text.splitlines():
-        s = ln.split('#', 1)[0].strip()
+        s = '' if ln.lstrip().startswith('#') else ln.strip()
         if s.startswith('@'):
             on, _, s = s[1:].partition(' ')
             if on != HERE_ON:

@@ -15,7 +15,7 @@ use same_file::Handle;
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
 use super::stream::{refuse_terminal, same_file, std_is_file, stream_path, Std};
 use super::zarr::{ZarrIn, ZarrOut};
-use super::rsf::check_writable;
+use super::rsf::{check_encoding, check_writable, Encoding};
 use super::{Block, Dtype, RsfIn, Layout, RsfOut, Sink, Source};
 use crate::meta::Meta;
 use crate::{bail, Error, Result};
@@ -126,6 +126,7 @@ impl Reader {
     pub fn notes(&self) -> Vec<String> {
         match self {
             Reader::Rsf(i) => i.notes(),
+            Reader::Zarr(z) => z.notes.clone(),
             _ => Vec::new(),
         }
     }
@@ -136,6 +137,16 @@ impl Reader {
             Reader::Rsf(i) => i.header.dtype,
             Reader::Zarr(z) => z.dtype,
             Reader::Arrow(a) => a.dtype,
+        }
+    }
+
+    /// Back to the first sample of an RSF binary held whole (mapped or
+    /// parsed), for a second read of the same bytes; false for any other
+    /// input, which would have to be opened again.
+    pub fn rewind(&mut self) -> bool {
+        match self {
+            Reader::Rsf(i) => i.rewind(),
+            _ => false,
         }
     }
 
@@ -181,23 +192,34 @@ impl Writer {
     /// refused when it would overwrite one of `inputs`, in the container
     /// its name gives: see [`Writer::create_as`].
     pub fn create(path: Option<&Path>, meta: &Meta, dtype: Dtype, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
-        Self::create_as(path, meta, dtype, None, layout, inputs)
+        Self::create_as(path, meta, dtype, None, layout, Encoding::Native, inputs)
     }
 
     /// The output at `path` (stdout for None) as `container`, refused when
     /// it would overwrite one of `inputs`. Without a container, a named
     /// output is a store, an arrow stream (`.arrows`) or RSF (`.rsf`), and
-    /// stdout is an arrow stream unless an RSF layout or `--format=rsf`
-    /// asks for RSF. Only RSF has
-    /// layouts, and a store can't go to stdout. RSF also refuses a cube
-    /// it can't hold (see [`check_writable`]), before anything is created.
-    pub fn create_as(path: Option<&Path>, meta: &Meta, dtype: Dtype, container: Option<Container>, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+    /// stdout is an arrow stream unless an RSF layout or form, or
+    /// `--format=rsf`, asks for RSF. Only RSF has
+    /// layouts and forms (`form`, how its samples are spelled), and a store
+    /// can't go to stdout. RSF also refuses a cube it can't hold (see
+    /// [`check_writable`]) or samples its form can't spell (see
+    /// [`check_encoding`]), before anything is created.
+    #[allow(clippy::too_many_arguments, reason = "each says where or how the output is written")]
+    pub fn create_as(
+        path: Option<&Path>,
+        meta: &Meta,
+        dtype: Dtype,
+        container: Option<Container>,
+        layout: Layout,
+        form: Encoding,
+        inputs: &[PathBuf],
+    ) -> Result<Writer> {
         let kind = match (container, path) {
             (Some(c), _) => c,
             (None, Some(p)) if is_stream_name(p) => Container::Arrow,
             (None, Some(p)) if writes_store(p) => Container::Zarr,
             (None, Some(_)) => Container::Rsf,
-            (None, None) if layout != Layout::Auto => Container::Rsf,
+            (None, None) if layout != Layout::Auto || form != Encoding::Native => Container::Rsf,
             (None, None) => Container::Arrow,
         };
         if layout != Layout::Auto && kind != Container::Rsf {
@@ -206,6 +228,9 @@ impl Writer {
                 (None, Some(p)) => bail!("{} is {what}, which has no RSF datapath; name it .rsf for one", p.display()),
                 _ => bail!("{what} has no RSF datapath; only RSF does"),
             }
+        }
+        if form != Encoding::Native && kind != Container::Rsf {
+            bail!("{} has no RSF form (xdr or ascii); only RSF does", kind.what());
         }
         let refuse_input = |p: &Path| -> Result<()> {
             if inputs.iter().any(|i| same_file(i, p)) {
@@ -216,7 +241,8 @@ impl Writer {
         match (kind, path) {
             (Container::Rsf, _) => {
                 check_writable(meta, dtype)?;
-                Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, inputs)?))
+                check_encoding(dtype, form)?;
+                Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, form, inputs)?))
             }
             (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
             (Container::Zarr, None) => {

@@ -36,14 +36,32 @@ mutter: A mute time file beside a mute line is refused
 mutter: A mute with no line is refused
 slant: A stack with no slope axis is refused
 velan: A scan with no velocity axis is refused
+firstmotion: The sense must be given, and the refusal says where to learn it
+zerocross: The stations are required
+zerocross: A window of axis 4 that kept every block name is refused
+correlate: A lag past any overlap is refused
+timeshift: One shift for each trace, or the call is refused
+matchfilter: The modelled gather must have the input's samples
+dispersion: The velocity axis must be said
+dispersion: A two-sided gather must say what to do with its branches
+beamsteer: The grid needs a centre, so np= is odd
+eventmask: The default taper needs a window of at least 300 samples
+eventmask: Windows cut by segment lie on axis 2 and are refused; transp plane=23 puts them last
+deburst: The domain must be said
 
 # clap refuses what it can check as the command line is read, in its own
 # words: here a call that gives neither of the two options one of which
 # is needed (--p or --dip)
 pwd: A destructor with no dip is refused
 pwsmooth: A smoother with no slope is refused
+detrend: A trace needs two knots
 psd: A taper must be hann or none
 
 # a refusal of a sample type names the type the input has, and leaves the
 # spelling of dd's option to dd, which is not ported yet
 fft3: Real data is refused, and told where to go
+
+# on x86-64 rustfft's AVX transforms leave round-off of about 1e-16 in
+# the lags around the spike, which disfil prints, where the example
+# expects exact zeros (macOS and Linux arm64 print them)
+@linux-x86_64 matchfilter: A trace and the same trace two samples later: the filter is a spike at a lag of two samples

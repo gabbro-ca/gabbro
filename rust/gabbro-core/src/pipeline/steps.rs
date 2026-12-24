@@ -9,17 +9,21 @@
 
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use num_complex::Complex;
 
 use super::side;
-use super::{Block, GatherOp, RealOp, Run, SlabRun, Source, Started, Step, StepSpec, TraceRun, WholeRun};
+use super::{Block, GatherOp, RealOp, Run, PENDING, SlabRun, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
+use crate::io::{Sink, Writer};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
+use crate::kernels::deburst::{Deburst, DeburstPlan};
+use crate::kernels::detrend::{DetrendPlan, Params as Detrend};
 use crate::kernels::envelope::{EnvelopePlan, Output};
+use crate::kernels::eventmask::{EventMask, MaskPlan};
 use crate::kernels::filter::{FilterPlan, Response};
 use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
 use crate::kernels::fft::{real_transform_bytes, within, ComplexFft};
@@ -35,7 +39,7 @@ use crate::kernels::spray::{repeat_groups, Spray};
 use crate::kernels::stack::{Acc, Stack};
 use crate::kernels::transp::{transp_meta, Plan, Plane};
 use crate::kernels::window::{pick, window_meta, AxisSel, Win};
-use crate::axis::Axis;
+use crate::axis::{snap, Axis};
 use crate::meta::Meta;
 use crate::token;
 use crate::{bail, mem, Error, Real, Result};
@@ -56,15 +60,23 @@ use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
 use crate::kernels::velan::{Scan, Velan};
+use crate::kernels::beamsteer::{Beamsteer, Steer};
+use crate::kernels::dispersion::{frequency_axis, Dispersion, Transform};
 use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
+use crate::kernels::convolve;
+use crate::kernels::matchfilter::{self, Params as MatchParams};
+use crate::kernels::timeshift::{Interp, Shifter, Shifts};
+use crate::kernels::correlate::{self, Lags};
 use crate::kernels::plane::Slope;
 use crate::kernels::pwd::Pwd;
 use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::winselect::Select;
+use crate::kernels::firstmotion;
+use crate::kernels::zerocross::{self, Fold, Kernel, Pairs, Sides, Zerocross};
 
 // ---- filter -------------------------------------------------------------------
 
@@ -204,6 +216,98 @@ impl RealOp for EnvelopeRun {
 impl TraceRun for EnvelopeRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         b.apply_real("envelope", self)
+    }
+}
+
+// ---- detrend ------------------------------------------------------------------
+
+struct DetrendSpec(Detrend);
+
+/// `gb detrend`: a slow trend off each trace along axis 1 (or the trend
+/// alone).
+pub fn detrend(params: Detrend) -> Result<Step> {
+    params.check()?;
+    Ok(Box::new(DetrendSpec(params)))
+}
+
+impl StepSpec for DetrendSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The threads' scratch is held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        let Some(plan) = detrend_plan(&self.0, budget, m, dtype)? else { return Ok(nothing(m.clone(), dtype)) };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DetrendRun(plan))) })
+    }
+}
+
+struct DetrendRun(DetrendPlan);
+
+impl RealOp for DetrendRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v, None)
+    }
+}
+
+impl TraceRun for DetrendRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("detrend", self)
+    }
+}
+
+/// The plan of [`detrend`]'s step for an input `m` of `dtype`, with its
+/// refusals: `gb detrend --trendout` runs it itself, writing two outputs.
+/// None for an input of no samples, which has nothing to detrend.
+pub fn detrend_plan(params: &Detrend, budget: u64, m: &Meta, dtype: Dtype) -> Result<Option<DetrendPlan>> {
+    if Precision::of(dtype).is_none() {
+        bail!("detrend works on real samples (float or double), and this input is {}", dtype.name());
+    }
+    let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples and a positive d1") };
+    // traces of no samples: none out, as bandpass
+    if ax1.n == 0 {
+        return Ok(None);
+    }
+    let plan = DetrendPlan::new(ax1.n, ax1.d, params, budget)?;
+    Ok((!holds_nothing(m)).then_some(plan))
+}
+
+// ---- deburst ------------------------------------------------------------------
+
+struct DeburstSpec(Deburst);
+
+/// `gb deburst`: each trace's envelope, or its spectral magnitude,
+/// brought down to a threshold; every value is checked here.
+pub fn deburst(op: Deburst) -> Result<Step> {
+    op.check()?;
+    Ok(Box::new(DeburstSpec(op)))
+}
+
+impl StepSpec for DeburstSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if Precision::of(dtype).is_none() {
+            bail!("deburst works on real samples (float or double), and this input is {}; run dd first", dtype.name());
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to deburst along") };
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
+        }
+        let plan = DeburstPlan::new(ax1.n, self.0)?;
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DeburstRun(plan))) })
+    }
+}
+
+struct DeburstRun(DeburstPlan);
+
+impl RealOp for DeburstRun {
+    fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
+        self.0.apply(v)
+    }
+}
+
+impl TraceRun for DeburstRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        b.apply_real("deburst", self)
     }
 }
 
@@ -686,6 +790,14 @@ impl WholeRun for TranspRun {
 fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
     if Precision::of(dtype).is_none() {
         bail!("{tool} works on real samples (float or double), and this input is {}", dtype.name());
+    }
+    Ok(())
+}
+
+/// Refuses an axis 1 with no positive sampling interval.
+fn positive_d1(a1: &Axis) -> Result<()> {
+    if !(a1.d.is_finite() && a1.d > 0.0) {
+        bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
     }
     Ok(())
 }
@@ -2094,6 +2206,43 @@ impl WholeRun for CpRun {
     }
 }
 
+// ---- dd -----------------------------------------------------------------------
+
+struct DdSpec {
+    to: Option<Dtype>,
+    notes: Notes,
+}
+
+/// `gb dd`: the samples as `to` (the input's type when None). A complex
+/// input made real is said in `notes`, since its imaginary part is gone.
+pub fn dd(to: Option<Dtype>, notes: Notes) -> Step {
+    Box::new(DdSpec { to, notes })
+}
+
+impl StepSpec for DdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let to = self.to.unwrap_or(dtype);
+        if dtype.is_complex() && !to.is_complex() {
+            self.notes.say(format!(
+                "complex data written as {} keeps the real part only; the imaginary part is dropped",
+                crate::kernels::dd::type_name(to)
+            ));
+        }
+        Ok(Started { meta: m.clone(), dtype: to, run: Run::Trace(Box::new(DdRun { from: dtype, to })) })
+    }
+}
+
+struct DdRun {
+    from: Dtype,
+    to: Dtype,
+}
+
+impl TraceRun for DdRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(crate::kernels::dd::convert(b, self.from, self.to))
+    }
+}
+
 // ---- put ----------------------------------------------------------------------
 
 struct PutSpec(Put);
@@ -2328,9 +2477,7 @@ impl StepSpec for SlantSpec {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to share a line between");
         }
-        if a1.d.is_nan() || a1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        positive_d1(a1)?;
         header_finite("d1", a1.d)?;
         if a.inv || a.x.is_none() {
             header_finite("d2", a2.d)?;
@@ -2537,9 +2684,7 @@ impl MoveoutArgs {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        if a1.d.is_nan() || a1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        positive_d1(a1)?;
         let mut keys = vec![("d1", a1.d), ("o1", a1.o)];
         if self.x.is_none() {
             keys.extend([("d2", a2.d), ("o2", a2.o)]);
@@ -2705,9 +2850,7 @@ impl StepSpec for VelanSpec {
         if a1.n < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        if a1.d.is_nan() || a1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        positive_d1(a1)?;
         let mut header = vec![("d1", a1.d), ("o1", a1.o)];
         if self.x.is_none() {
             header.extend([("d2", a2.d), ("o2", a2.o)]);
@@ -2768,6 +2911,702 @@ impl SlabRun for VelanRun {
             Block::F32(v) => Block::F32(self.scan.panels(&v)),
             Block::F64(v) => Block::F64(self.scan.panels(&v)),
             _ => bail!("velan was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- beamsteer ----------------------------------------------------------------
+
+struct BeamsteerSpec {
+    b: Beamsteer,
+    recs: PathBuf,
+    stack: bool,
+}
+
+/// `gb beamsteer`: the slowness panel of each window (time on axis 1,
+/// receivers on axis 2, windows on axis 3), the receivers at the
+/// coordinates of the file `recs` (`--recs`), or with `stack` the panels
+/// of every window summed into one. A window at a time, or with `stack`
+/// the whole input at once.
+pub fn beamsteer(b: Beamsteer, recs: PathBuf, stack: bool) -> Result<Step> {
+    b.check()?;
+    Ok(Box::new(BeamsteerSpec { b, recs, stack }))
+}
+
+impl StepSpec for BeamsteerSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("beamsteer", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("a window needs receivers on axis 2");
+        }
+        if let Some((i, a)) = m.axes.iter().enumerate().skip(3).find(|(_, a)| a.n > 1) {
+            bail!("axis {} has {} indices; windows live on axis 3, so put or transp first", i + 1, a.n);
+        }
+        let (a1, n2) = (&m.axes[0], m.axes[1].n);
+        if a1.n < 2 || n2 < 2 {
+            bail!("a window needs at least two samples and two receivers");
+        }
+        if !a1.d.is_finite() || a1.d <= 0.0 {
+            bail!("d1={} must be positive and finite", token::double(a1.d));
+        }
+        // recs is a table of coordinates, not samples: its type does not
+        // set the output's
+        let recs = side::read_real("recs", &self.recs)?;
+        if recs.meta.axes.first().is_none_or(|a| a.n != 2) || recs.values.len() != 2 * n2 {
+            bail!("--recs must be n1=2 by n2={n2}");
+        }
+        let steer = self.b.plan(a1.n, a1.d, recs.values.as_chunks::<2>().0)?;
+        let mut meta = m.clone();
+        meta.axes[0] = self.b.axis();
+        meta.axes[1] = self.b.axis();
+        // which way p points goes with the panel, so a reader need not
+        // assume it
+        meta.set("beamsteer_slowness", "propagation")?;
+        let nwin = m.axes.get(2).map_or(1, |a| a.n);
+        let npan = if self.stack { 1 } else { nwin };
+        match meta.axes.get_mut(2) {
+            Some(a) => a.n = npan,
+            None => meta.axes.push(Axis { n: npan, d: 1.0, o: 0.0, label: Some("Window".into()), unit: None }),
+        }
+        if self.stack {
+            // one panel, whatever the axes past 3 held (an empty one too)
+            for a in &mut meta.axes[3..] {
+                a.n = 1;
+            }
+            return Ok(Started { meta, dtype, run: Run::Whole(Box::new(BeamsteerRun(steer))) });
+        }
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
+        Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(BeamsteerRun(steer))) })
+    }
+}
+
+struct BeamsteerRun(Steer);
+
+/// A few windows at a time, each window's receivers transformed and its
+/// grid swept on every thread.
+impl SlabRun for BeamsteerRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.panels(&v)),
+            Block::F64(v) => Block::F64(self.0.panels(&v)),
+            _ => bail!("beamsteer was handed samples of the wrong type"),
+        })
+    }
+
+    fn more(&self, _n: usize) -> usize {
+        self.0.bytes(rayon::current_num_threads())
+    }
+}
+
+/// Every window at once, the panels summed into one.
+impl WholeRun for BeamsteerRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.stacked(&v)),
+            Block::F64(v) => Block::F64(self.0.stacked(&v)),
+            _ => bail!("beamsteer was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- dispersion ---------------------------------------------------------------
+
+struct DispersionSpec {
+    d: Dispersion,
+    x: Option<PathBuf>,
+    notes: Notes,
+}
+
+/// `gb dispersion`: the phase-shift panel of each gather (time on axis 1,
+/// traces at offsets on axis 2, gathers on axes 3 and up), the offsets
+/// `o2 + j d2` or those of the file `x` (`--x`), a row for every gather
+/// or a row per gather. An axis 2 with no unit read as the offsets is said in
+/// `notes`. The whole input is held, as the C tool holds it, since the
+/// header counts the live traces of every gather.
+pub fn dispersion(d: Dispersion, x: Option<PathBuf>, notes: Notes) -> Result<Step> {
+    d.check()?;
+    Ok(Box::new(DispersionSpec { d, x, notes }))
+}
+
+impl StepSpec for DispersionSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The panels, the transform's rows and the gathers' spectra are held
+    /// to the pipeline's budget (--mem) beside the input, before the
+    /// transform is planned.
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        real_only("dispersion", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("a gather needs traces on axis 2");
+        }
+        let (a1, a2) = (&m.axes[0], &m.axes[1]);
+        let (n1, n2) = (a1.n, a2.n);
+        if n1 < 2 || n2 < 2 {
+            bail!("a gather needs at least two samples and two traces");
+        }
+        let Some(ng) = m.counts()[2..].iter().try_fold(1usize, |p, &n| p.checked_mul(n)) else {
+            bail!("the input holds more gathers than can be counted")
+        };
+        if !a1.d.is_finite() || a1.d <= 0.0 {
+            bail!("d1={} must be positive and finite", token::double(a1.d));
+        }
+        // time runs from the source: a two-sided lag gather starts before
+        // zero, and its acausal lags would be taken for arrivals
+        if a1.o < 0.0 {
+            bail!(
+                "axis 1 starts at o1={}, before zero, as a two-sided lag gather does; run window --min=1=0 first",
+                token::double(a1.o)
+            );
+        }
+        let band = self.d.band(n1, a1.d)?;
+        // --x holds one row of n2 offsets for every gather, or a row per
+        // gather; it is a table of offsets, so its type does not set the
+        // output's
+        let (xs, xunit, note) = match &self.x {
+            Some(p) => {
+                let s = side::read_real("x", p)?;
+                let nx = s.values.len();
+                let per = n2.checked_mul(ng);
+                if nx != n2 && (ng < 2 || Some(nx) != per) {
+                    if ng < 2 {
+                        bail!("--x holds {nx} offsets for {n2} traces");
+                    }
+                    bail!(
+                        "--x holds {nx} offsets for {ng} gathers of {n2} traces; give {n2}, one row for every \
+                         gather, or {}, a row per gather",
+                        n2 as u128 * ng as u128
+                    );
+                }
+                let unit = s.unit1();
+                (s.values, Some(unit), None)
+            }
+            None => {
+                // a float gather's offsets are held as float, as C holds
+                // them, so offsets that one float cannot tell apart are two
+                // traces at one offset
+                let at = |j: usize| a2.o + j as f64 * a2.d;
+                let xs = if dtype == Dtype::F32 {
+                    (0..n2).map(|j| at(j) as f32 as f64).collect()
+                } else {
+                    (0..n2).map(at).collect()
+                };
+                // an axis 2 with no unit is not known to hold offsets (a
+                // Receiver or Trace axis counts traces): say what is read
+                let note = a2.unit.as_deref().is_none_or(str::is_empty).then(|| {
+                    let label = match a2.label.as_deref() {
+                        Some(l) if !l.is_empty() => format!("label2=\"{l}\""),
+                        _ => "no label2".into(),
+                    };
+                    format!(
+                        "axis 2 of the input ({label}, o2={}, d2={}, no unit2) is read as the offsets; if it does not \
+                         hold them, give one offset per trace with --x",
+                        token::double(a2.o),
+                        token::double(a2.d)
+                    )
+                });
+                (xs, a2.unit.clone(), note)
+            }
+        };
+        let offsets = self.d.rows(&xs, n2)?;
+        // every panel at once beside the input, and per thread a gather's
+        // panel in double, spectra and transform rows
+        let nv = self.d.nv.get();
+        let Some(out) = band.nk.checked_mul(nv).and_then(|p| p.checked_mul(ng)) else {
+            bail!("{ng} panels of {} frequencies by {nv} velocities are more samples than can be counted", band.nk)
+        };
+        let threads = rayon::current_num_threads().min(ng.max(1));
+        let need = out as f64 * dtype.size() as f64 + self.d.working_bytes(band, offsets.widest(), threads);
+        let room = budget.min(isize::MAX as u64) as f64;
+        if need > room {
+            bail!(
+                "the panels and transforms need about {} GB beside the input ({ng} panels of {} frequencies by {nv} \
+                 velocities, a transform of {} samples), more than the {} GB budget; narrow the band or the \
+                 velocities, shorten --pad, or give a larger --mem (gigabytes)",
+                mem::gigabytes(need, true),
+                band.nk,
+                band.nfft,
+                mem::gigabytes(room, false)
+            );
+        }
+        let mut meta = m.clone();
+        meta.axes[0] = frequency_axis(band, a1.unit.as_deref());
+        meta.axes[1] = self.d.axis(xunit.as_deref(), a1.unit.as_deref());
+        // how the panel was normalized goes with it, so a reader knows
+        // whether it is a coherence; the live count comes once the data has
+        meta.set("dispersion_live", PENDING)?;
+        meta.set("dispersion_norm", if self.d.norm { "y" } else { "n" })?;
+        meta.set("dispersion_fnorm", if self.d.fnorm { "y" } else { "n" })?;
+        let run = DispersionRun { t: self.d.plan(n1, a1.d, n2, band, offsets), note, notes: self.notes.clone() };
+        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct DispersionRun {
+    t: Transform,
+    note: Option<String>,
+    notes: Notes,
+}
+
+/// Every gather at once, in parallel; the header's live count is the
+/// fewest over all of them.
+impl WholeRun for DispersionRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(self.run_keyed(b)?.0)
+    }
+
+    fn run_keyed(&self, b: Block) -> Result<(Block, Vec<(String, Value)>)> {
+        if let Some(note) = &self.note {
+            self.notes.say(note.clone());
+        }
+        let (out, live) = match b {
+            Block::F32(v) => {
+                let (p, l) = self.t.panels(&v);
+                (Block::F32(p), l)
+            }
+            Block::F64(v) => {
+                let (p, l) = self.t.panels(&v);
+                (Block::F64(p), l)
+            }
+            _ => bail!("dispersion was handed samples of the wrong type"),
+        };
+        // a count of traces, which an axis bounds far below i64's range
+        Ok((out, vec![("dispersion_live".into(), Value::Int(live as i64))]))
+    }
+}
+
+// ---- correlate ----------------------------------------------------------------
+
+/// What `gb correlate` is asked: the second input and the window of lags
+/// (in samples; left out, every lag at which the traces overlap).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CorrelateArgs {
+    pub with: PathBuf,
+    pub maxlag: Option<i64>,
+    pub minlag: Option<i64>,
+}
+
+struct CorrelateSpec(CorrelateArgs);
+
+/// `gb correlate`: each trace of the input correlated along axis 1 with
+/// the second input onto a lag axis, with its one trace or with its trace
+/// of the same place. The second input is read whole when the step
+/// starts; the first streams.
+pub fn correlate(a: CorrelateArgs) -> Result<Step> {
+    Ok(Box::new(CorrelateSpec(a)))
+}
+
+impl StepSpec for CorrelateSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("correlate", dtype)?;
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the first input has no axis 1 to correlate along"),
+        };
+        positive_d1(&a1)?;
+        let b = side::read_real_or_stdin("with", &self.0.with)?;
+        let b1 = match b.meta.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the second input has no axis 1 to correlate along"),
+        };
+        if b1.d != a1.d {
+            bail!("the second input's d1={} is not the first's d1={}", token::double(b1.d), token::double(a1.d));
+        }
+        let (na, nb) = (a1.n, b1.n);
+        // pairwise: as many traces as the first, every axis but axis 1 the
+        // same; axis 1 may differ in length
+        let one_b = b.values.len() == nb;
+        if !one_b {
+            for k in 1..m.axes.len().max(b.meta.axes.len()) {
+                let (ka, kb) = (m.axes.get(k).map_or(1, |x| x.n), b.meta.axes.get(k).map_or(1, |x| x.n));
+                if ka != kb {
+                    bail!(
+                        "the second input must be one trace, or as many traces as the first with every axis but \
+                         axis 1 the same; its axis {} has {kb} samples where the first's has {ka}",
+                        k + 1
+                    );
+                }
+            }
+        }
+        let lags = Lags::new(na, nb, self.0.maxlag, self.0.minlag)?;
+        let out = if dtype == Dtype::F64 || b.is_double() { Dtype::F64 } else { Dtype::F32 };
+        let mut meta = m.clone();
+        let o = snap(a1.o - b1.o + lags.min() as f64 * a1.d);
+        meta.axes[0] = Axis { n: lags.len(), o, label: Some("Lag".into()), ..a1 };
+        if holds_nothing(m) {
+            return Ok(nothing(meta, out));
+        }
+        Ok(Started { meta, dtype: out, run: Run::Trace(Box::new(CorrelateRun { b: b.values, nb, one_b, na, lags, wide: out == Dtype::F64 })) })
+    }
+}
+
+/// The correlation of every trace: the second input's samples in double,
+/// `nb` to a trace, one trace for all or one for each.
+struct CorrelateRun {
+    b: Vec<f64>,
+    nb: usize,
+    one_b: bool,
+    na: usize,
+    lags: Lags,
+    /// Whether the output is double, as it is for a float input when the
+    /// second input is double.
+    wide: bool,
+}
+
+impl CorrelateRun {
+    /// The traces of `v`, the first of them the input's trace `first`,
+    /// in parallel, each one's lags summed as on one thread.
+    fn traces<T: Real, U: Real>(&self, v: &[T], first: usize) -> Vec<U> {
+        use rayon::prelude::*;
+        let (na, nb, nl) = (self.na, self.nb, self.lags.len());
+        let mut out = vec![U::zero(); v.len() / na * nl];
+        out.par_chunks_exact_mut(nl).zip(v.par_chunks_exact(na)).enumerate().for_each(|(j, (o, a))| {
+            let b = if self.one_b { &self.b[..] } else { &self.b[(first + j) * nb..][..nb] };
+            correlate::lags(a, b, self.lags.min(), o);
+        });
+        out
+    }
+}
+
+impl TraceRun for CorrelateRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) if self.wide => Block::F64(self.traces(&v, first)),
+            Block::F32(v) => Block::F32(self.traces(&v, first)),
+            Block::F64(v) => Block::F64(self.traces(&v, first)),
+            _ => bail!("correlate was handed samples of the wrong type"),
+        })
+    }
+}
+
+/// What `gb convolve` is given: the filter's file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConvolveArgs {
+    pub filter: PathBuf,
+}
+
+struct ConvolveSpec(ConvolveArgs);
+
+/// `gb convolve`: each trace of the input convolved along axis 1 with
+/// the one-trace filter, whose o1 is its first tap's lag, on the input's
+/// grid. The filter is read when the step starts; the input streams.
+pub fn convolve(a: ConvolveArgs) -> Result<Step> {
+    Ok(Box::new(ConvolveSpec(a)))
+}
+
+impl StepSpec for ConvolveSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("convolve", dtype)?;
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the input has no axis 1 to convolve along"),
+        };
+        let single = |m: &Meta| match m.axes.first() {
+            Some(a) if a.n >= 1 && m.counts().iter().product::<usize>() == a.n => Ok(a.clone()),
+            _ => bail!("the filter must hold a single trace"),
+        };
+        let f = side::read_real_or_stdin_if("filter", &self.0.filter, |m| single(m).map(drop))?;
+        let f1 = single(&f.meta)?;
+        positive_d1(&a1)?;
+        if f1.d != a1.d {
+            bail!("the filter's d1={} is not the data's d1={}", token::double(f1.d), token::double(a1.d));
+        }
+        let lag = convolve::first_lag(f1.o, a1.d, a1.n, f1.n)?;
+        let out = if dtype == Dtype::F64 || f.is_double() { Dtype::F64 } else { Dtype::F32 };
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), out));
+        }
+        let run = ConvolveRun { fr: convolve::reversed(&f.values), lag, n: a1.n, wide: out == Dtype::F64 };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// The convolution of every trace with the filter's taps reversed.
+struct ConvolveRun {
+    fr: Vec<f64>,
+    lag: i64,
+    n: usize,
+    /// Whether the output is double, as it is for a float input when the
+    /// filter is double.
+    wide: bool,
+}
+
+impl ConvolveRun {
+    /// The traces of `v`, in parallel.
+    fn traces<T: Real, U: Real>(&self, v: &[T]) -> Vec<U> {
+        use rayon::prelude::*;
+        let mut out = vec![U::zero(); v.len()];
+        out.par_chunks_exact_mut(self.n)
+            .zip(v.par_chunks_exact(self.n))
+            .for_each(|(o, x)| convolve::trace(x, &self.fr, self.lag, o));
+        out
+    }
+}
+
+impl TraceRun for ConvolveRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) if self.wide => Block::F64(self.traces(&v)),
+            Block::F32(v) => Block::F32(self.traces(&v)),
+            Block::F64(v) => Block::F64(self.traces(&v)),
+            _ => bail!("convolve was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- timeshift ----------------------------------------------------------------
+
+/// What `gb timeshift` is asked: the table of shifts, one for each trace
+/// in axis-1 units, the factor on every shift, and how a shift of part of
+/// a sample is made.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeshiftArgs {
+    pub shifts: PathBuf,
+    pub scale: f64,
+    pub interp: Interp,
+}
+
+struct TimeshiftSpec(TimeshiftArgs, Notes);
+
+/// `gb timeshift`: each trace moved along axis 1 by its own shift. The
+/// table is read when the step starts; the input streams. How many traces
+/// are shifted wholly past their ends is said to `notes`.
+pub fn timeshift(a: TimeshiftArgs, notes: Notes) -> Result<Step> {
+    if !a.scale.is_finite() {
+        bail!("--scale={} is not finite", token::double(a.scale));
+    }
+    Ok(Box::new(TimeshiftSpec(a, notes)))
+}
+
+impl StepSpec for TimeshiftSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("timeshift", dtype)?;
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the input holds no samples on axis 1"),
+        };
+        if !(a1.d > 0.0 && a1.d.is_finite()) {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
+        }
+        let ntr = m.counts().iter().product::<usize>() / a1.n;
+        let table = side::read_real_if("shifts", &self.0.shifts, |t| {
+            let held: usize = t.counts().iter().product();
+            if held != ntr {
+                bail!("--shifts holds {held} values and the input {ntr} traces: one shift for each trace");
+            }
+            Ok(())
+        })?;
+        let shifts = Shifts::new(&table.values, self.0.scale, a1.d, !table.is_double())?;
+        let shifter = Shifter::new(shifts, self.0.interp, a1.n)?;
+        let gone = shifter.gone();
+        if gone > 0 {
+            self.1.say(format!(
+                "note: {gone} of {ntr} traces are shifted past their ends by more than {}, and are zero",
+                token::double(a1.n as f64 * a1.d)
+            ));
+        }
+        let run = TimeshiftRun { shifter, n: a1.n };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// Every trace shifted by its own shift.
+struct TimeshiftRun {
+    shifter: Shifter,
+    n: usize,
+}
+
+impl TimeshiftRun {
+    /// The traces of `v`, the first of them the input's trace `first`,
+    /// in parallel.
+    fn traces<T: Real>(&self, v: &[T], first: usize) -> Vec<T> {
+        use rayon::prelude::*;
+        let mut out = vec![T::zero(); v.len()];
+        out.par_chunks_exact_mut(self.n).zip(v.par_chunks_exact(self.n)).enumerate().for_each_init(
+            || self.shifter.work(),
+            |w, (j, (o, x))| self.shifter.trace(first + j, x, w, o),
+        );
+        out
+    }
+}
+
+impl TraceRun for TimeshiftRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.traces(&v, first)),
+            Block::F64(v) => Block::F64(self.traces(&v, first)),
+            _ => bail!("timeshift was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- matchfilter -------------------------------------------------------------
+
+/// W of a matchfilter run, complex, with the header it is written under,
+/// kept for the tool to write as --specout once the run is done. Clones
+/// share it.
+#[derive(Debug, Clone, Default)]
+pub struct Spectrum(std::sync::Arc<Mutex<Option<Held>>>);
+
+/// W, complex, and the header it is written under.
+type Held = (Meta, Vec<Complex<f32>>);
+
+impl Spectrum {
+    /// W and its header, once a run has made them.
+    pub fn take(&self) -> Option<Held> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
+    }
+
+    fn put(&self, held: Held) {
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(held);
+    }
+}
+
+/// What `gb matchfilter` is asked: the modelled gather, and the filter's
+/// options.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatchfilterArgs {
+    pub green: PathBuf,
+    pub params: MatchParams,
+}
+
+struct MatchfilterSpec(MatchfilterArgs, Spectrum);
+
+/// `gb matchfilter`: the one filter that takes every trace of the green
+/// gather to the matching trace of the input, at the lags asked for, one
+/// trace. Both gathers stream, the green one read beside the input a
+/// block at a time; W goes to `spectrum`.
+pub fn matchfilter(a: MatchfilterArgs, spectrum: Spectrum) -> Result<Step> {
+    Ok(Box::new(MatchfilterSpec(a, spectrum)))
+}
+
+impl StepSpec for MatchfilterSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The transform's buffers are held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        let green = crate::io::Reader::open(Some(&self.0.green))?;
+        real_only("matchfilter", dtype)?;
+        let gtype = green.dtype();
+        if Precision::of(gtype).is_none() {
+            bail!("--green must be float or double, and {} is {}", self.0.green.display(), gtype.name());
+        }
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 2 && !a.d.is_nan() && a.d > 0.0 => a.clone(),
+            _ => bail!("a gather needs time on axis 1, two samples or more at a positive interval"),
+        };
+        let gm = green.meta();
+        let g1 = gm.axes.first().cloned().unwrap_or_else(|| Axis::new(1, 1.0, 0.0));
+        let (total, gtotal): (usize, usize) = (m.counts().iter().product(), gm.counts().iter().product());
+        if g1.n != a1.n || g1.d != a1.d || g1.o != a1.o || gtotal != total {
+            bail!(
+                "--green must have the input's time axis and traces: it has n1={} d1={} o1={} and {gtotal} samples, \
+                 the input n1={} d1={} o1={} and {total}",
+                g1.n,
+                token::double(g1.d),
+                token::double(g1.o),
+                a1.n,
+                token::double(a1.d),
+                token::double(a1.o)
+            );
+        }
+        let plan = self.0.params.plan(a1.n, a1.d, budget)?;
+        if holds_nothing(m) {
+            bail!("no trace pair holds samples in both gathers, so there is nothing to match");
+        }
+        let mut meta = m.clone();
+        meta.axes[0] = Axis { n: plan.nlag(), o: snap(a1.d * plan.jmin() as f64), label: Some("Lag".into()), ..a1.clone() };
+        for ax in &mut meta.axes[1..] {
+            *ax = Axis::new(1, 1.0, 0.0);
+        }
+        let (nc, df) = plan.bins();
+        let mut spec = m.clone();
+        spec.axes[0] = Axis { label: Some("Frequency".into()), unit: Some("Hz".into()), ..Axis::new(nc, df, 0.0) };
+        for ax in &mut spec.axes[1..] {
+            *ax = Axis::new(1, 1.0, 0.0);
+        }
+        let state = MatchState { next: 0, green, sums: Some(plan.sums()) };
+        let run = MatchfilterRun {
+            plan,
+            n1: a1.n,
+            ntr: total / a1.n,
+            dtype,
+            gtype,
+            state: Mutex::new(state),
+            spec,
+            spectrum: self.1.clone(),
+        };
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// Where a matchfilter run is: the next trace expected, the green gather
+/// read up to it, and the sums so far.
+struct MatchState {
+    next: usize,
+    green: crate::io::Reader,
+    sums: Option<matchfilter::Sums>,
+}
+
+struct MatchfilterRun {
+    plan: matchfilter::Plan,
+    n1: usize,
+    ntr: usize,
+    dtype: Dtype,
+    gtype: Dtype,
+    state: Mutex<MatchState>,
+    /// The header W is written under.
+    spec: Meta,
+    /// Where W goes.
+    spectrum: Spectrum,
+}
+
+impl MatchfilterRun {
+    fn add<T: Real>(&self, sums: &mut matchfilter::Sums, d: &[T], g: &Block) -> Result<()> {
+        match g {
+            Block::F32(g) => self.plan.add(sums, d, g),
+            Block::F64(g) => self.plan.add(sums, d, g),
+            _ => bail!("--green was read as samples of the wrong type"),
+        }
+        Ok(())
+    }
+}
+
+impl TraceRun for MatchfilterRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        let mut st = self.state.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let n = b.len() / self.n1;
+        if first != st.next {
+            bail!("matchfilter was handed trace {first} where it expected trace {}", st.next);
+        }
+        let g = Block::read(&mut st.green, self.gtype, n * self.n1).map_err(|e| {
+            if e.message() == "the input ended early" { Error::new("--green ended early") } else { e.from_step("--green") }
+        })?;
+        let mut sums = st.sums.take().ok_or_else(|| Error::new("matchfilter ran past its last trace"))?;
+        match &b {
+            Block::F32(d) => self.add(&mut sums, d, &g)?,
+            Block::F64(d) => self.add(&mut sums, d, &g)?,
+            _ => bail!("matchfilter was handed samples of the wrong type"),
+        }
+        st.next += n;
+        if st.next < self.ntr {
+            st.sums = Some(sums);
+            return Ok(Block::empty(self.dtype));
+        }
+        st.green.end().map_err(|e| e.from_step("--green"))?;
+        let (w, spectrum) = self.plan.finish(sums)?;
+        self.spectrum.put((self.spec.clone(), spectrum.iter().map(|c| Complex::new(c.re as f32, c.im as f32)).collect()));
+        Ok(match self.dtype {
+            Dtype::F32 => Block::F32(w.iter().map(|&v| v as f32).collect()),
+            _ => Block::F64(w),
         })
     }
 }
@@ -2934,6 +3773,117 @@ fn same_axes(a: &Meta, b: &Meta) -> bool {
 /// is, and float when both are float.
 fn plane_out(dtype: Dtype, dbl: bool) -> Dtype {
     if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 }
+}
+
+// ---- eventmask ----------------------------------------------------------------
+
+/// What makes eventmask's mask file from its header and type.
+type OpenMasks = dyn Fn(&Meta, Dtype) -> Result<Writer> + Send + Sync;
+
+/// Where an eventmask run writes its masks as the windows go by, one trace
+/// a window: `open` makes the file from its header and type, which the
+/// step knows once it starts, and so before the output is made. The tool
+/// finishes the file once the output is done; one left unfinished (a run
+/// that failed) is removed when dropped, as an output is.
+pub struct MaskOut {
+    open: Box<OpenMasks>,
+    file: Mutex<Option<Writer>>,
+}
+
+impl MaskOut {
+    pub fn new(open: impl Fn(&Meta, Dtype) -> Result<Writer> + Send + Sync + 'static) -> Arc<MaskOut> {
+        Arc::new(MaskOut { open: Box::new(open), file: Mutex::new(None) })
+    }
+
+    /// The file once the run is done, for the tool to finish.
+    pub fn take(&self) -> Option<Writer> {
+        self.file.lock().unwrap_or_else(|p| p.into_inner()).take()
+    }
+
+    fn write(&self, b: Block) -> Result<()> {
+        match self.file.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+            Some(f) => f.write_block(b),
+            None => bail!("eventmask's mask file was not made before its first window"),
+        }
+    }
+}
+
+struct EventMaskSpec {
+    op: EventMask,
+    masks: Option<Arc<MaskOut>>,
+}
+
+/// `gb eventmask`: each window (the first two axes) multiplied by the
+/// mask of its loudest stretch of time, its masks written to `masks` when
+/// it is given. A few windows are held at a time.
+pub fn eventmask(op: EventMask, masks: Option<Arc<MaskOut>>) -> Result<Step> {
+    op.check()?;
+    Ok(Box::new(EventMaskSpec { op, masks }))
+}
+
+impl StepSpec for EventMaskSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("eventmask", dtype)?;
+        if m.axes.get(1).and_then(|a| a.label.as_deref()) == Some("Window") {
+            bail!(
+                "the input has axis 2 labeled Window, as segment writes it, but the QC chain reads receivers on axis \
+                 2 and windows last; run transp --plane=23 first"
+            );
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to mask along") };
+        let plan = self.op.plan(ax1.n)?;
+        let window = m.counts().iter().take(2).product::<usize>();
+        if let Some(masks) = &self.masks {
+            // axis 2 the windows: the input's axis 3 when it has three, else
+            // one of unit interval; none when a window holds no samples
+            let mut axw = match m.axes.as_slice() {
+                [_, _, a3] => a3.clone(),
+                _ => Axis { label: Some("Window".into()), ..Axis::new(0, 1.0, 0.0) },
+            };
+            axw.n = if window == 0 { 0 } else { m.counts().iter().skip(2).product() };
+            let meta = Meta { axes: vec![ax1.clone(), axw], ..Meta::default() };
+            let mut file = (masks.open)(&meta, dtype)?;
+            file.start(&meta, dtype)?;
+            *masks.file.lock().unwrap_or_else(|p| p.into_inner()) = Some(file);
+        }
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
+        }
+        let run = EventMaskRun { plan, window, masks: self.masks.clone() };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Slab(2, Box::new(run)) })
+    }
+}
+
+struct EventMaskRun {
+    plan: MaskPlan,
+    window: usize,
+    masks: Option<Arc<MaskOut>>,
+}
+
+impl SlabRun for EventMaskRun {
+    /// Each thread's rows, and the masks of the windows run at once.
+    fn more(&self, n: usize) -> usize {
+        let rows = rayon::current_num_threads().saturating_mul(self.plan.rows() * size_of::<f64>());
+        rows.saturating_add(n.saturating_mul(self.plan.n1() * size_of::<f64>()))
+    }
+
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let (b, masks) = match b {
+            Block::F32(mut v) => {
+                let m = self.plan.apply(&mut v, self.window);
+                (Block::F32(v), Block::F32(m))
+            }
+            Block::F64(mut v) => {
+                let m = self.plan.apply(&mut v, self.window);
+                (Block::F64(v), Block::F64(m))
+            }
+            _ => bail!("eventmask was handed samples that are not real"),
+        };
+        if let Some(out) = &self.masks {
+            out.write(masks)?;
+        }
+        Ok(b)
+    }
 }
 
 // ---- pwd ----------------------------------------------------------------------
@@ -3158,10 +4108,351 @@ impl StepSpec for WinselectSpec {
     }
 }
 
+// ---- firstmotion --------------------------------------------------------------
+
+/// What `gb firstmotion` is asked: its parameters, and the files of
+/// `--picks` (pickphase's picks) and `--events` (its `--eventsout`).
+#[derive(Debug, Clone)]
+pub struct FirstmotionArgs {
+    pub params: firstmotion::Params,
+    pub picks: PathBuf,
+    pub events: PathBuf,
+}
+
+/// `gb firstmotion` fitted to its record: the P picks by station, the
+/// samples of a trace, and the headers of the labels and of `--polout`.
+pub struct FirstmotionPlan {
+    pub picks: firstmotion::Picks,
+    /// samples in a trace
+    pub n1: usize,
+    /// the labels' header: n1 = 6, n2 = events, double
+    pub meta: Meta,
+    /// `--polout`'s header: n1 = 4, n2 = P picks, double
+    pub pol_meta: Meta,
+    nmin: i32,
+    frac: f64,
+}
+
+impl FirstmotionPlan {
+    /// The labels and first motions of the picks whose motions `m` holds.
+    pub fn labels(&self, m: &firstmotion::Motions) -> firstmotion::Labels {
+        self.picks.labels(m, self.nmin, self.frac)
+    }
+}
+
+/// A table of `n` columns of pickphase's, `--key` names its file: read
+/// whole, float or double, and refused unless it is n1 = `n` with a row
+/// or more, its columns not those another table of pickphase's or
+/// stalta's names.
+fn fm_table(key: &str, path: &Path, n: usize, cols: &str, layout: &str) -> Result<side::Side> {
+    let t = side::read_real(key, path)?;
+    if t.meta.axes.first().map_or(1, |a| a.n) != n {
+        bail!("--{key} must be n1 = {n} ({layout}), as pickphase writes it");
+    }
+    if t.values.len() < n {
+        bail!(
+            "--{key} holds no rows, so there is no pick to label (pickphase --none=empty writes it so for a record \
+             with no event)"
+        );
+    }
+    let pc = firstmotion::text(&t.meta, "pickphase_columns");
+    let sc = firstmotion::text(&t.meta, "stalta_columns");
+    if pc.as_deref().is_some_and(|p| p != cols) || sc.is_some() {
+        let which = if pc.is_some() { "pickphase" } else { "stalta" };
+        let named = pc.or(sc).unwrap_or_default();
+        bail!("--{key} is a table of {which}_columns={named}, not the {key} pickphase writes, n1 = {n} ({layout})");
+    }
+    if t.values.len() / n > 2147483647 / n {
+        bail!("a table holds more rows than this tool counts");
+    }
+    Ok(t)
+}
+
+/// The checks `gb firstmotion` makes once its record is open, in C's
+/// order: real samples, time in seconds on axis 1, one trace per station
+/// on axis 2 and nothing beyond, a positive d1, and `--after` a sample or
+/// more; then `--events` and `--picks` read whole, each held to the
+/// record (where it is not checked, a line in `notes` says so) and its
+/// rows checked. The tables carry the record's epoch1 and mseed_ids into
+/// the headers, or else those of whichever table binds them.
+pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Notes) -> Result<FirstmotionPlan> {
+    real_only("firstmotion", dtype)?;
+    let epoch = firstmotion::text(m, "epoch1");
+    let ids = firstmotion::text(m, "mseed_ids");
+    let ax1 = m.axes.first().cloned().unwrap_or_default();
+    let n1 = ax1.n;
+    if let Some(u) = ax1.unit.as_deref().filter(|u| !u.is_empty() && *u != "s") {
+        bail!("axis 1 is in unit1=\"{u}\", not seconds; --before, --after and the picks need time in seconds, unit1=\"s\"");
+    }
+    if let Some((k, ax)) = m.axes.iter().enumerate().skip(2).find(|(_, ax)| ax.n > 1) {
+        bail!(
+            "axis {} has {} indices; the record is time on axis 1 and one trace per station on axis 2, nothing beyond",
+            k + 1,
+            ax.n
+        );
+    }
+    let ntr = m.axes.get(1).map_or(1, |ax| ax.n);
+    if !(ax1.d.is_finite() && ax1.d > 0.0) {
+        bail!("d1={} must be positive, the sampling of the record", token::double(ax1.d));
+    }
+    let p = &a.params;
+    let nb = firstmotion::span(p.before, ax1.d, n1 + 1);
+    let na = firstmotion::span(p.after, ax1.d, n1 + 1);
+    if na < 1 {
+        bail!(
+            "--after={} is shorter than one sample of {}; the first motion is searched for in the samples it spans \
+             from each pick",
+            token::double(p.after),
+            token::double(ax1.d)
+        );
+    }
+    if nb < firstmotion::NNOISE {
+        notes.say(format!(
+            "--before={} spans fewer than three samples of {}, so no pick has a noise window and every event is \
+             unknown",
+            token::double(p.before),
+            token::double(ax1.d)
+        ));
+    }
+    let ev = fm_table("events", &a.events, 3, "event,start,picks", "event, start, picks")?;
+    firstmotion::hold(&ev.meta, "events", epoch.as_deref(), ids.as_deref(), true, false, notes)?;
+    firstmotion::check_events(&ev.values, ax1.o, ax1.d, n1)?;
+    let pk = fm_table("picks", &a.picks, 5, "event,station,phase,time,unc", "event, station, phase, time, unc")?;
+    firstmotion::hold(&pk.meta, "picks", epoch.as_deref(), ids.as_deref(), false, true, notes)?;
+    let bound = |key: &str, own: Option<String>| {
+        own.or_else(|| firstmotion::text(&ev.meta, key)).or_else(|| firstmotion::text(&pk.meta, key))
+    };
+    let (oepoch, oids) = (bound("record_epoch1", epoch), bound("record_mseed_ids", ids));
+    let nev = ev.values.len() / 3;
+    let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, ax1.d, nb, na, p)?;
+    let table = |n1: usize, n2: usize, key: &str, cols: &str| {
+        firstmotion::table_meta(n1, n2, key, cols, oepoch.as_deref(), oids.as_deref())
+    };
+    let meta = table(6, nev, "firstmotion_columns", "event,start,label,up,down,frac")?;
+    let pol_meta = table(4, picks.np0, "firstmotion_polcolumns", "event,station,motion,ratio")?;
+    Ok(FirstmotionPlan { picks, n1, meta, pol_meta, nmin: p.nmin, frac: p.frac })
+}
+
+struct FirstmotionSpec {
+    args: FirstmotionArgs,
+    notes: Notes,
+}
+
+/// `gb firstmotion` as a step: the record whole, and the labels out, the
+/// line that ends the run said in `notes`. `--polout` is the command's
+/// alone.
+pub fn firstmotion(args: FirstmotionArgs, notes: Notes) -> Result<Step> {
+    args.params.check()?;
+    Ok(Box::new(FirstmotionSpec { args, notes }))
+}
+
+impl StepSpec for FirstmotionSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let plan = firstmotion_plan(&self.args, m, dtype, &self.notes)?;
+        let meta = plan.meta.clone();
+        let run = FirstmotionRun { plan, notes: self.notes.clone() };
+        Ok(Started { meta, dtype: Dtype::F64, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct FirstmotionRun {
+    plan: FirstmotionPlan,
+    notes: Notes,
+}
+
+impl WholeRun for FirstmotionRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let t0 = std::time::Instant::now();
+        let n1 = self.plan.n1;
+        let mut x = vec![0.0; n1];
+        let mut m = self.plan.picks.motions();
+        for tr in 0..self.plan.picks.ntr {
+            let at = tr * n1;
+            match &b {
+                Block::F32(v) => x.iter_mut().zip(&v[at..at + n1]).for_each(|(x, &s)| *x = f64::from(s)),
+                Block::F64(v) => x.copy_from_slice(&v[at..at + n1]),
+                _ => bail!("firstmotion was handed samples of the wrong type"),
+            }
+            self.plan.picks.trace(tr, &x, &mut m);
+        }
+        let lab = self.plan.labels(&m);
+        self.notes.say(lab.summary(t0.elapsed().as_secs_f64()));
+        Ok(Block::F64(lab.rows))
+    }
+}
+
+// ---- zerocross ----------------------------------------------------------------
+
+/// What `gb zerocross` reads of its correlation volume: nt lags from o1
+/// in steps of d1 on axis 1, nrec receivers on axis 2 and as many masters
+/// on axis 3, the block chosen on the axes past them, and that block's
+/// kernel and fold.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Correlations {
+    pub nt: usize,
+    pub o1: f64,
+    pub d1: f64,
+    pub nrec: usize,
+    pub block: usize,
+    /// the block as given, or its name (or 0) when not
+    pub label: String,
+    pub kernel: Kernel,
+    pub fold: Fold,
+    /// the line to say when the fold cancels the kernel
+    pub note: Option<String>,
+}
+
+/// The checks `gb zerocross` makes of its volume `name` (a file, or
+/// stdin) once it is open, in C's order: real samples, the three axes,
+/// every station a master, a lag axis of 2 to 2^26 samples d1 apart,
+/// fmax below its Nyquist frequency; then the block (by name or index in
+/// xcorr_blocks=, issues #270 and #368) and its kernel and fold (ADR
+/// 0072).
+pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Result<Correlations> {
+    real_only("zerocross", dtype)?;
+    if m.axes.len() < 3 {
+        bail!("the volume needs lag, receiver, and master axes");
+    }
+    let (a1, nrec, n3) = (&m.axes[0], m.axes[1].n, m.axes[2].n);
+    if n3 != nrec {
+        bail!("every station must be a master: n3={n3} but n2={nrec}");
+    }
+    if !(a1.d.is_finite() && a1.d > 0.0) || !a1.o.is_finite() {
+        bail!("axis 1 must be lag, d1 > 0");
+    }
+    if a1.n < 2 || a1.n > 1 << 26 {
+        bail!("the lag axis is too short or too long");
+    }
+    if z.fmax.is_nan() || z.fmax >= 0.5 / a1.d {
+        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(0.5 / a1.d));
+    }
+    let names = m.get("xcorr_blocks").map(|v| v.to_string());
+    let nblk = m.axes[3..].iter().map(|a| a.n).product();
+    let n4 = m.axes.get(3).map_or(1, |a| a.n);
+    let (block, bname) = zerocross::block(name, names.as_deref(), z.block.as_deref(), nblk, n4)?;
+    let label = z.block.clone().unwrap_or_else(|| if names.is_some() { bname.clone() } else { "0".into() });
+    let (kernel, fold, note) = zerocross::kernel_of(names.is_some(), &label, &bname, z.kernel, z.fold)?;
+    Ok(Correlations { nt: a1.n, o1: a1.o, d1: a1.d, nrec, block, label, kernel, fold, note })
+}
+
+/// zerocross's `--recs`, `path`: the x and y in metres of each of the
+/// `nrec` stations (n1 = 2), float or double and held in double, every
+/// one finite; and the pairs between `z.dmin` and `z.dmax`.
+pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f64>, Pairs)> {
+    let s = side::read_real("recs", path)?;
+    if s.meta.axes.first().map_or(1, |a| a.n) != 2 || s.values.len() != 2 * nrec {
+        bail!("--recs must hold n1 = 2 and n2 = {nrec} stations");
+    }
+    if let Some(k) = (0..nrec).find(|&k| !s.values[2 * k].is_finite() || !s.values[2 * k + 1].is_finite()) {
+        bail!("station {k} of --recs is not finite");
+    }
+    let pairs = Pairs::of(&s.values, z.dmin, z.dmax)?;
+    Ok((s.values, pairs))
+}
+
+/// The line `gb zerocross` says when its volume `name` is double: it is
+/// read as float, as the program's arithmetic is binary32 (spec D1, D11).
+pub fn zerocross_double_note(name: &str) -> String {
+    format!(
+        "{name} is double and is read as float, as gbdd type=float would narrow it: the dots are the program's \
+         binary32 arithmetic, written as complex float (docs/specs/crossing-heatmap-v1.md D1, D11)"
+    )
+}
+
+struct ZerocrossSpec {
+    z: Zerocross,
+    recs: PathBuf,
+    notes: Notes,
+}
+
+/// `gb zerocross` as a step: the dots of every pair of the stations of
+/// `recs` (`--recs`, which must be given), complex float, from the whole
+/// volume, float or double (narrowed to float, as C reads it). The side
+/// outputs are the command's alone. What the tool says on stderr goes to
+/// `notes`. The options are checked here, before any file is opened.
+pub fn zerocross(z: Zerocross, recs: Option<PathBuf>, notes: Notes) -> Result<Step> {
+    let Some(recs) = recs else { bail!("--recs must be given") };
+    z.check()?;
+    Ok(Box::new(ZerocrossSpec { z, recs, notes }))
+}
+
+impl StepSpec for ZerocrossSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let vol = zerocross_input(m, dtype, "the input", &self.z)?;
+        if let Some(note) = &vol.note {
+            self.notes.say(note.clone());
+        }
+        let (_, pairs) = zerocross_recs(&self.recs, vol.nrec, &self.z)?;
+        if pairs.same > 0 {
+            self.notes.say(zerocross::same_note(pairs.same));
+        }
+        let scan = zerocross::Scan::new(&self.z, vol.kernel, vol.fold, vol.nt, vol.o1, vol.d1, Sides::default())?;
+        let meta = scan.dots_meta(pairs.len());
+        let run = ZerocrossRun { scan, pairs, vol, smin: self.z.smin, notes: self.notes.clone() };
+        Ok(Started { meta, dtype: Dtype::C32, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct ZerocrossRun {
+    scan: zerocross::Scan,
+    pairs: Pairs,
+    vol: Correlations,
+    smin: f64,
+    notes: Notes,
+}
+
+impl WholeRun for ZerocrossRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let slabn = self.vol.nrec * self.vol.nt;
+        let at = self.vol.block * self.vol.nrec * slabn;
+        if b.len() < at + self.vol.nrec * slabn {
+            bail!("zerocross was handed fewer samples than its volume holds");
+        }
+        let mut all = zerocross::Master::default();
+        let mut narrow = Vec::new();
+        if matches!(b, Block::F64(_)) {
+            self.notes.say(zerocross_double_note("the input"));
+        }
+        for m in 0..self.vol.nrec {
+            let span = at + m * slabn..at + (m + 1) * slabn;
+            let slab: &[f32] = match &b {
+                Block::F32(v) => &v[span],
+                Block::F64(v) => {
+                    narrow.clear();
+                    narrow.extend(v[span].iter().map(|&x| x as f32));
+                    &narrow
+                }
+                _ => bail!("zerocross was handed samples of the wrong type"),
+            };
+            let one = self.scan.master(slab, &self.pairs.of_master(m));
+            all.dots.extend(one.dots);
+            all.crossings += one.crossings;
+            all.low += one.low;
+            all.kept += one.kept;
+        }
+        self.notes.say(zerocross::summary(self.pairs.len(), &all, self.smin));
+        Ok(Block::C32(all.dots))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Axis;
+
+    #[test]
+    fn d1_must_be_finite_and_positive() {
+        let mut m = Meta::of_shape(&[8, 3]);
+        for d in [0.004, 1e300] {
+            m.axes[0].d = d;
+            assert!(positive_d1(&m.axes[0]).is_ok(), "{d}");
+        }
+        for d in [0.0, -0.004, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            m.axes[0].d = d;
+            let e = positive_d1(&m.axes[0]).expect_err("refused");
+            assert!(e.to_string().contains("no finite, positive sampling interval"), "{d}: {e}");
+        }
+    }
 
     #[test]
     fn a_trace_number_axis_is_noted_and_an_offset_axis_is_not() {
@@ -3238,5 +4529,131 @@ mod tests {
         let e = step.start(&Meta::of_shape(&[4, 2, 3]), Dtype::F32).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(e.starts_with("in a chain the windows kept are not known"), "{e}");
         assert!(winselect(Select { keep: 0.0, ..Select::default() }).is_err());
+    }
+
+    /// A table of `n1` columns written whole to `dir/name`, double, with
+    /// the keys `keys`.
+    fn fm_write(dir: &Path, name: &str, n1: usize, v: &[f64], keys: &[(&str, &str)]) -> PathBuf {
+        use crate::io::rsf::{Layout, RsfOut};
+        use crate::io::Sink;
+        let p = dir.join(name);
+        let mut m = Meta::of_shape(&[n1, v.len() / n1]);
+        for (k, x) in keys {
+            m.set(k, *x).unwrap();
+        }
+        let mut out = RsfOut::create(Some(&p), Layout::Packed).unwrap();
+        out.start(&m, Dtype::F64).unwrap();
+        out.write_block(Block::F64(v.to_vec())).unwrap();
+        out.finish().unwrap();
+        p
+    }
+
+    #[test]
+    fn firstmotion_labels_a_record_as_a_step_and_refuses_tables_not_pickphase_s() {
+        let dir = std::env::temp_dir().join(format!("gb-firstmotion-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cols = [("pickphase_columns", "event,start,picks")];
+        let ev = fm_write(&dir, "ev.rsf", 3, &[4.0, 1.0, 2.0], &cols);
+        let pcols = [("pickphase_columns", "event,station,phase,time,unc")];
+        let pk = fm_write(&dir, "pk.rsf", 5, &[0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 1.0, 0.0, 0.0, 0.05], &pcols);
+        let params = firstmotion::Params { up: -1, before: 0.1, after: 0.02, snr: 3.0, nmin: 2, frac: 0.78 };
+        let args = FirstmotionArgs { params, picks: pk.clone(), events: ev.clone() };
+
+        // two stations at 0.01 s, a downward onset at 1 s on each, read with up=-1
+        let mut m = Meta::of_shape(&[300, 2]);
+        m.axes[0].d = 0.01;
+        m.axes[0].unit = Some("s".into());
+        m.set("epoch1", "2013-03-01T06:00:00Z").unwrap();
+        let mut x: Vec<f32> = (0..600).map(|k| if k % 2 == 0 { -1.0 } else { 1.0 }).collect();
+        x[100] = -10.0;
+        x[400] = -10.0;
+        let notes = Notes::default();
+        let step = firstmotion(args.clone(), notes.clone()).unwrap();
+        let started = step.start(&m, Dtype::F32).unwrap();
+        assert_eq!((started.meta.counts(), started.dtype), (vec![6, 1], Dtype::F64));
+        assert_eq!(started.meta.get("record_epoch1").map(|v| v.to_string()).as_deref(), Some("2013-03-01T06:00:00Z"));
+        assert_eq!(notes.take(), ["the record has epoch1 and events= no record_epoch1, so whether events= was made on \
+                                   this record's times is not checked"]);
+        let Run::Whole(run) = started.run else { panic!("firstmotion is a whole step") };
+        let Block::F64(lab) = run.run(Block::F32(x.clone())).unwrap() else { panic!("the labels are double") };
+        assert_eq!(lab, [0.0, 1.0, 1.0, 2.0, 0.0, 1.0]);
+        assert!(notes.take()[0].starts_with("1 event labelled, 1 blast, 0 not blasts and 0 unknown; 2 of 2 P picks"));
+        // a double record gives the float record's labels
+        let xd: Vec<f64> = x.iter().map(|&v| f64::from(v)).collect();
+        let Run::Whole(run) = step.start(&m, Dtype::F64).unwrap().run else { panic!("firstmotion is a whole step") };
+        assert!(matches!(run.run(Block::F64(xd)).unwrap(), Block::F64(v) if v == lab));
+
+        // the record's checks, then the tables'
+        let err = |a: &FirstmotionArgs, m: &Meta| firstmotion_plan(a, m, Dtype::F32, &Notes::default()).err().map(|e| e.to_string()).unwrap_or_default();
+        let mut ms = m.clone();
+        ms.axes[0].unit = Some("ms".into());
+        assert!(err(&args, &ms).starts_with("axis 1 is in unit1=\"ms\", not seconds"));
+        let mut m3 = m.clone();
+        m3.axes.push(Axis::new(2, 1.0, 0.0));
+        assert!(err(&args, &m3).starts_with("axis 3 has 2 indices"));
+        let short = FirstmotionArgs { params: firstmotion::Params { after: 0.0099, ..params }, ..args.clone() };
+        assert!(err(&short, &m).starts_with("--after=0.0099 is shorter than one sample of 0.01"));
+        let swapped = FirstmotionArgs { picks: ev.clone(), events: pk.clone(), ..args.clone() };
+        assert_eq!(err(&swapped, &m), "--events must be n1 = 3 (event, start, picks), as pickphase writes it");
+        let none = fm_write(&dir, "none.rsf", 3, &[], &cols);
+        let empty = FirstmotionArgs { events: none, ..args.clone() };
+        assert!(err(&empty, &m).starts_with("--events holds no rows, so there is no pick to label"));
+        let sev = fm_write(&dir, "sev.rsf", 3, &[2.0, 2.5, 4.0], &[("stalta_columns", "start,end,stations")]);
+        let stalta = FirstmotionArgs { events: sev, ..args.clone() };
+        assert_eq!(
+            err(&stalta, &m),
+            "--events is a table of stalta_columns=start,end,stations, not the events pickphase writes, n1 = 3 (event, \
+             start, picks)"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn zerocross_checks_its_volume_and_gives_the_dots_as_a_step() {
+        use crate::io::rsf::{Layout, RsfOut};
+        use crate::io::Sink;
+        let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 4, nbranch: 2, pad: Some(1024), ..Zerocross::default() };
+        let mut m = Meta::of_shape(&[201, 2, 2]);
+        (m.axes[0].d, m.axes[0].o) = (0.01, -1.0);
+        let err = |m: &Meta, z: &Zerocross| zerocross_input(m, Dtype::F32, "v.rsf", z).unwrap_err().to_string();
+        assert_eq!(err(&Meta::of_shape(&[201, 2, 3]), &z), "every station must be a master: n3=3 but n2=2");
+        assert_eq!(err(&m, &Zerocross { fmax: 60.0, ..z.clone() }), "--fmax=60 is not below the Nyquist frequency 50 Hz");
+        assert!(zerocross_input(&m, Dtype::I32, "v.rsf", &z).is_err());
+        let mut named = m.clone();
+        named.axes.push(Axis::new(2, 1.0, 0.0));
+        named.set("xcorr_blocks", "ZZ,RR").unwrap();
+        let vol = zerocross_input(&named, Dtype::F32, "v.rsf", &Zerocross { block: Some("1".into()), ..z.clone() }).unwrap();
+        assert_eq!((vol.block, vol.kernel, vol.fold, vol.label.as_str()), (1, Kernel::Dj1, Fold::Even, "1"));
+        assert!(err(&named, &Zerocross { kernel: Some(Kernel::J0), block: Some("RR".into()), ..z.clone() })
+            .ends_with("reads with --kernel=dj1, not --kernel=j0"));
+
+        // two stations 1 km apart, the pair's trace two spikes 0.1 s either side of zero lag
+        let dir = std::env::temp_dir().join(format!("gb-zerocross-step-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let recs = dir.join("recs.rsf");
+        let rm = Meta::of_shape(&[2, 2]);
+        let mut out = RsfOut::create(Some(&recs), Layout::Packed).unwrap();
+        out.start(&rm, Dtype::F32).unwrap();
+        out.write_block(Block::F32(vec![0.0, 0.0, 1000.0, 0.0])).unwrap();
+        out.finish().unwrap();
+        let mut v = vec![0.0f32; 2 * 2 * 201];
+        // master 1, receiver 0
+        v[2 * 201 + 90] = 1.0;
+        v[2 * 201 + 110] = 1.0;
+        let notes = Notes::default();
+        let step = zerocross(z.clone(), Some(recs), notes.clone()).unwrap();
+        let st = step.start(&m, Dtype::F32).unwrap();
+        assert_eq!((st.meta.counts(), st.dtype, st.meta.get("kernel")), (vec![4, 2, 1], Dtype::C32, Some(&"j0".into())));
+        let Run::Whole(run) = st.run else { panic!("zerocross runs on the whole volume") };
+        let Block::C32(d) = run.run(Block::F64(v.iter().map(|&x| f64::from(x)).collect())).unwrap() else {
+            panic!("the dots are complex float")
+        };
+        // the crossings of cos(2 pi f 0.1 s) between 1 and 20 Hz: 2.5, 7.5, 12.5 and 17.5 Hz
+        assert!(d[..4].iter().zip([2.5, 7.5, 12.5, 17.5]).all(|(c, f)| (c.re - f).abs() < 0.05), "{d:?}");
+        let said = notes.take();
+        assert!(said[0].starts_with("the input is double and is read as float"), "{said:?}");
+        assert_eq!(said[1], "1 pair(s), 4 crossings, 4 kept (no ratio gate)");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(zerocross(z, None, Notes::default()).err().map(|e| e.to_string()).unwrap_or_default(), "--recs must be given");
     }
 }

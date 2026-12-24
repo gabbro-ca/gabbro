@@ -74,6 +74,7 @@ is taken under the permissive one.
 |------------------------|---------------------------|-----------------------------------|
 | clap 4                 | MIT OR Apache-2.0         | the command line of every tool (`gabbro-cli`), and the step parser the python bindings share |
 | rayon 1                | MIT OR Apache-2.0         | the kernels' threads              |
+| multiversion 0.9       | MIT OR Apache-2.0         | a hot loop compiled for several CPU levels (AVX2 and FMA on x86-64) and picked at run time, so one wheel built for baseline x86-64 still uses them |
 | realfft 3              | MIT                       | real FFTs over rustfft (MIT OR Apache-2.0), in place of PocketFFT |
 | rustfft 6              | MIT OR Apache-2.0         | complex FFTs, for the tools that transform complex traces (`kernels::fft`); realfft already brings it |
 | zarrs 0.23             | MIT OR Apache-2.0         | the Zarr v3 store, with the `filesystem` and `zstd` features |

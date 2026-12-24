@@ -8,6 +8,9 @@
 
 use std::num::NonZeroUsize;
 
+use multiversion::multiversion;
+use rayon::prelude::*;
+
 use crate::axis::Axis;
 use crate::token;
 use crate::{bail, Real, Result};
@@ -77,44 +80,49 @@ impl Scan {
         // reaches just to its ends is
         let rect = self.v.rect.get().min(n1);
         let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
-        let mut w = Work::new(n1, 2 * rect - 1);
-        for (gather, panel) in data.chunks_exact(n1 * n2).zip(out.chunks_exact_mut(nv * n1)) {
-            let scale = scale(gather);
-            for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
-                let v = self.v.v0 + k as f64 * self.v.dv;
-                self.moveout(gather, v, scale, &mut w);
-                w.semblance(n2, rect, row);
-            }
-        }
+        // the gathers in parallel, each one's panel as on one thread
+        out.par_chunks_exact_mut(nv * n1).zip(data.par_chunks_exact(n1 * n2)).for_each_init(
+            || Work::new(n1, 2 * rect - 1),
+            |w, (panel, gather)| {
+                let scale = scale(gather);
+                for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
+                    let v = self.v.v0 + k as f64 * self.v.dv;
+                    moveout(self, gather, v, scale, w);
+                    w.semblance(n2, rect, row);
+                }
+            },
+        );
         out
     }
+}
 
-    /// The stack and the energy of `gather` corrected at velocity `v`,
-    /// per time sample, traces added in order, each sample times `scale`.
-    fn moveout<T: Real>(&self, gather: &[T], v: f64, scale: f64, w: &mut Work) {
-        let (n1, o1, d1) = (self.n1, self.o1, self.d1);
-        w.stk.fill(0.0);
-        w.nrg.fill(0.0);
-        for (trace, &x) in gather.chunks_exact(n1).zip(&self.offsets) {
-            for i in 0..n1 {
-                let t0 = o1 + i as f64 * d1;
-                let xv = x / v;
-                let t = (t0 * t0 + xv * xv).sqrt();
-                let mut p = (t - o1) / d1;
-                if p > (n1 - 1) as f64 {
-                    continue;
-                }
-                if p < 0.0 {
-                    p = 0.0;
-                }
-                let m = (p as usize).min(n1 - 2);
-                let f = p - m as f64;
-                let (a, b): (f64, f64) = (trace[m].as_(), trace[m + 1].as_());
-                let (a, b) = (a * scale, b * scale);
-                let s = (1.0 - f) * a + f * b;
-                w.stk[i] += s;
-                w.nrg[i] += s * s;
+/// The stack and the energy of `gather` corrected at velocity `v`,
+/// per time sample, traces added in order, each sample times `scale`
+/// (a free function, since a multiversioned one takes no `self`).
+#[multiversion(targets = "simd")]
+fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
+    let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1);
+    w.stk.fill(0.0);
+    w.nrg.fill(0.0);
+    for (trace, &x) in gather.chunks_exact(n1).zip(&scan.offsets) {
+        let xv = x / v;
+        for (i, (stk, nrg)) in w.stk.iter_mut().zip(w.nrg.iter_mut()).enumerate() {
+            let t0 = o1 + i as f64 * d1;
+            let t = (t0 * t0 + xv * xv).sqrt();
+            let mut p = (t - o1) / d1;
+            if p > (n1 - 1) as f64 {
+                continue;
             }
+            if p < 0.0 {
+                p = 0.0;
+            }
+            let m = (p as usize).min(n1 - 2);
+            let f = p - m as f64;
+            let (a, b): (f64, f64) = (trace[m].as_(), trace[m + 1].as_());
+            let (a, b) = (a * scale, b * scale);
+            let s = (1.0 - f).fmul(a).fadd(f.fmul(b));
+            *stk = stk.fadd(s);
+            *nrg = nrg.fadd(s.fmul(s));
         }
     }
 }

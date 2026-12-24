@@ -131,6 +131,37 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
+- `9230eed8` (2026-12-24) rust: a zarr store short of the chunks its writer stored is read, with a note
+- `3e074c1e` (2026-12-24) rust: a zarr store keeps its finished state out of the history, and counts its chunks
+- `9c109797` (2026-12-24) rust: an integer past int64 is written bare, as typed, as #601 rules
+- `a1ea5af6` (2026-12-24) rust: positive_d1's test takes the refusal with expect_err, as clippy asks
+- `2990410f` (2026-12-24) rust: the steps that share positive_d1 refuse an infinite d1 too
+- `93d224ea` (2026-12-24) rust: beamsteer, dd, dispersion and timeshift call cli's runners, where #658 moved them
+- `6c629ad7` (2026-12-24) Merge rust-cleanups: rust: the output held by C's whole same-file rule, and one runner in cli.rs (#658)
+- `f46112e8` (2026-12-24) Merge rust-port-fm-zc: rust: port firstmotion and zerocross (#657)
+- `7c49dd69` (2026-12-24) Merge rust-winselect-reread: rust: winselect's copying pass reads the windows it ranked (#656)
+- `19ee1c61` (2026-12-24) Merge rust-matchfilter: rust: port matchfilter (#652)
+- `3f4b643b` (2026-12-24) Merge rust-timeshift: rust: port timeshift (#650)
+- `49f36138` (2026-12-24) Merge rust-convolve: rust: port convolve (#649)
+- `e2966198` (2026-12-24) Merge rust-correlate: rust: port correlate (#648)
+- `60d393d4` (2026-12-24) Merge rust-threads: rust: velan and quantile use every core (#647)
+- `a553e3ae` (2026-12-24) Merge rust-algebraic: rust: hot sums may reorder and fuse, compiled for AVX2 and FMA too (#646)
+- `040e74ca` (2026-12-24) Merge rust-dd: rust: port dd, with an RSF output form every tool takes (#643)
+- `adfd2104` (2026-12-24) Merge rust-dispersion: rust: port dispersion, with header keys a step learns from its data (#642)
+- `d6077794` (2026-12-24) Merge rust-beamsteer: rust: port beamsteer (#641)
+- `67b9b38f` (2026-12-24) Merge rust-eventmask: rust: port eventmask (#640)
+- `65341e4f` (2026-12-24) Merge rust-deburst: rust: port deburst (#639)
+- `ca406f26` (2026-12-24) Merge rust-detrend: rust: port detrend (#629)
+- `72c5add8` (2026-12-24) rust: the README names #655, the C issue of zerocross's reads past its buffers
+- `c7dac250` (2026-12-23) rust: the README says what zerocross does where C reads past its buffers
+- `d2e6a324` (2026-12-23) rust: firstmotion and zerocross on the rust they now join
+- `a7992bd2` (2026-12-23) Merge port-zerocross: rust: zerocross, ported
+- `c0d5e189` (2026-12-20) rust: zerocross, ported
+- `80686310` (2026-12-23) Merge port-firstmotion: rust: firstmotion, ported
+- `56e20135` (2026-12-20) rust: firstmotion, ported
+- `67f4be15` (2026-12-23) rust: one runner for a tool run as a pipeline of one, in cli.rs
+- `23cb9248` (2026-12-23) rust: the output is held to its inputs by the whole same-file rule
 - `6b71cc21` (2026-12-23) rust: a compressed zarr chunk is read whole, and a failed arrow run through a link leaves the link
 - `d82b0e89` (2026-12-23) rust: spray's key map runs over every axis a cube may have, as #636 allows
 - `217d3bb6` (2026-12-23) Merge rust-spray-stale-keys: rust: spray moves a key past the last axis up too, so no two take one name (#654)
@@ -143,6 +174,7 @@ Newest entries appear at the top of each section.
 - `f1210c25` (2026-12-23) Merge rust-slab-run: rust: gather and panel tools hold a few slabs at a time (#633)
 - `a74ef5b0` (2026-12-23) Merge rust-empty-spectra: rust: filter and psd take an empty input, and filter shares bandpass's plan (#634)
 - `508258bc` (2026-12-23) rust: zarr and arrow outputs leave groups and pipes alone, and zarr buffers stay bounded
+- `5ecb7728` (2026-12-22) rust: winselect's copying pass reads the windows it ranked
 - `a4859ed9` (2026-12-22) rust: the pipe tests' two helpers are unix-only, as the tests are
 - `635600fc` (2026-12-22) Merge rust-empty-input: rust: an input of no samples gives an output of none (#632)
 - `8ae58c86` (2026-12-22) Merge rust-psd: rust: port psd (#613)
