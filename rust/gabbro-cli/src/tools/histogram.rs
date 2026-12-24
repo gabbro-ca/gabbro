@@ -4,12 +4,14 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/histogram/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::ArgMatches;
 use gabbro_core::io::{Reader, Sink, Source};
 use gabbro_core::kernels::histogram::Histogram;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::{Dtype, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -35,8 +37,8 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// how many bins [default: 101]
-    #[arg(long)]
-    pub n1: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub n1: Option<NonZeroUsize>,
     /// left edge of the first bin, in data units; values below it are dropped [default: the data's minimum]
     #[arg(long)]
     pub min: Option<f64>,
@@ -49,12 +51,8 @@ pub struct Args {
 }
 
 impl Args {
-    fn histogram(&self) -> Result<Histogram> {
-        let n = self.n1.unwrap_or(101);
-        if n < 1 {
-            bail!("--n1={n} bins is not a histogram");
-        }
-        Ok(Histogram { nbin: n as usize, min: self.min, max: self.max })
+    fn histogram(&self) -> Histogram {
+        Histogram { nbin: self.n1.unwrap_or(NonZeroUsize::new(101).unwrap()), min: self.min, max: self.max }
     }
 }
 
@@ -69,11 +67,11 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        Ok(steps::histogram(self.histogram()?, Notes::default()))
+        Ok(steps::histogram(self.histogram(), Notes::default()))
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        let h = self.histogram()?;
+        let h = self.histogram();
         let (inputs, output) = self.common.files(1)?;
         let mut inp = Reader::open(inputs[0].as_deref())?;
         for note in inp.notes() {

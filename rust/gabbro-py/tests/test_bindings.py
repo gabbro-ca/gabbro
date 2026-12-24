@@ -145,10 +145,44 @@ def test_per_axis_arguments_are_checked(call, err):
 @pytest.mark.parametrize("shape", [(0, 4), (3, 0), (0, 6, 50)])
 @pytest.mark.parametrize("name", list(KERNELS))
 def test_an_empty_array_gives_an_empty_one(name, shape):
-    if name == "window" or (name == "fft1" and shape[-1] == 0):
+    if name == "window" or (name in ("fft1", "psd") and shape[-1] == 0):
         pytest.skip("asks for samples the empty axis doesn't have")
     out = np.asarray(KERNELS[name](np.zeros(shape, dtype=np.float32)))
     assert out.size == 0
+
+
+@pytest.mark.parametrize("dt, tol", [("c8", 1e-5), ("c16", 1e-13)])
+def test_fft3_is_numpy_fft_along_its_axis_centred(dt, tol):
+    a = (A + 1j * A[::-1]).astype(dt)
+    for axis in (1, 2, 3):
+        # gabbro's axis 1 is numpy's last
+        ax = a.ndim - axis
+        want = np.fft.fftshift(np.fft.fft(a.astype("c16"), axis=ax), axes=ax)
+        got = g.fft3(a, axis=axis)
+        assert got.dtype == a.dtype
+        assert np.max(np.abs(got - want)) <= tol * np.max(np.abs(want)), axis
+        back = g.fft3(got, axis=axis, inv=True)
+        assert np.max(np.abs(back - a)) <= tol * np.max(np.abs(a)), axis
+    for label, x in layouts(a):
+        assert np.array_equal(g.fft3(x), g.fft3(a)), label
+    # an odd length centres one bin past the middle, as fftshift does
+    odd = a[..., :5, :]
+    want = np.fft.fftshift(np.fft.fft(odd.astype("c16"), axis=-2), axes=-2)
+    assert np.max(np.abs(g.fft3(odd) - want)) <= tol * np.max(np.abs(want))
+    assert np.max(np.abs(g.fft3(g.fft3(odd), inv=True) - odd)) <= tol * np.max(np.abs(odd))
+
+
+def test_fft3_takes_complex_samples_only():
+    with pytest.raises(ValueError, match="complex samples only"):
+        g.fft3(A)
+
+
+@pytest.mark.parametrize("shape", [(3, 0), (0, 6, 50)])
+def test_fft3_of_an_empty_array_is_empty(shape):
+    assert np.asarray(g.fft3(np.zeros(shape, "c8"))).size == 0
+    # an empty axis to transform has no spectrum axis to give
+    with pytest.raises(ValueError, match="empty"):
+        g.fft3(np.zeros((0, 4), "c8"))
 
 
 def test_deburst_brings_the_spectrum_and_the_envelope_to_the_threshold():
