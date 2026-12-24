@@ -618,6 +618,28 @@ static void check_errors(void)
             gb_error_clear(&e);
             CHECK_INT(gb_put_float(f, "1x", 7.0, &e), -1);
             gb_error_clear(&e);
+            /* a bare token is kept as given, every digit of it, and
+             * anything that is not one is refused (issue #601). */
+            CHECK_INT(gb_put_text(f, "id", "12345678901234567891", &e), 0);
+            {
+                const char *got = NULL;
+
+                CHECK_INT(gb_get_string(f, "id", &got), 1);
+                CHECK(got != NULL && strcmp(got, "12345678901234567891") == 0);
+            }
+            CHECK_INT(gb_put_text(f, "id2", "1 2", &e), -1);
+            CHECK_INT(e.code, GB_E_USAGE);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_text(f, "id2", "a=b", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_text(f, "id2", "\"q\"", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_text(f, "id2", "", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_text(f, "id2", "a\nn1=1", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_text(f, "x\nn2", "9", &e), -1);
+            gb_error_clear(&e);
             gb_discard(f);
             gb_close(f, &e);
         }

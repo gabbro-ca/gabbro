@@ -50,6 +50,7 @@ gb_put_float
 gb_put_int
 gb_put_int64
 gb_put_string
+gb_put_text
 gb_read_complex
 gb_read_doubles
 gb_read_floats
