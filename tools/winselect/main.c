@@ -414,9 +414,23 @@ int gb_tool_winselect(int argc, char **argv)
     } else {
         int nleft = 0;
 
-        for (w = 0; w < nwin; w++) if (!drop[w]) srt[nleft++] = stt[w];
-        if (nleft == 0) {
+        int ndrop = 0;
+
+        /* a nan window (a nan sample) has no rank: the comparator's
+         * order was undefined with one, so the level came from an
+         * arbitrary order (issue #630). it is left out of the level,
+         * and is never kept, since nan <= level is false. */
+        for (w = 0; w < nwin; w++) {
+            if (drop[w])              ndrop++;
+            else if (!isnan(stt[w]))  srt[nleft++] = stt[w];
+        }
+        if (nleft == 0 && ndrop == nwin) {
             rc = fail_msg("drop= excludes every window");
+            goto done;
+        }
+        if (nleft == 0) {
+            rc = fail_msg("every window left has a nan statistic, so none "
+                          "can be ranked");
             goto done;
         }
         qsort(srt, (size_t)nleft, sizeof *srt, cmp_double);
@@ -427,10 +441,11 @@ int gb_tool_winselect(int argc, char **argv)
     for (w = 0; w < nwin; w++)
         if (!drop[w] && stt[w] <= level) idx[kept++] = w;
     if (kept == 0) {
-        double quiet = stt[0];
+        double quiet = NAN;
         char   b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
-        for (w = 1; w < nwin; w++) if (stt[w] < quiet) quiet = stt[w];
+        for (w = 0; w < nwin; w++)
+            if (isnan(quiet) || stt[w] < quiet) quiet = stt[w];
         fprintf(stderr, "winselect: no window has %s at or below %s; "
                 "the quietest is %s\n", stalta ? "rms/lta" : "rms",
                 num(b1, level), num(b2, quiet));
