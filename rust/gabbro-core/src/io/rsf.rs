@@ -22,7 +22,7 @@ use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int64};
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
-use crate::meta::{Kv, Meta, Value};
+use crate::meta::{long_int, typed, Kv, Meta, Value};
 use crate::token;
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
@@ -473,6 +473,26 @@ pub fn value_plain(v: &str) -> bool {
     true
 }
 
+/// A bare value as a header key holds it: a number as `gb put` reads
+/// one, so a header goes through a tool as it came, except an integer
+/// written other than as its digits (`007`, `+5`), which is kept as text
+/// so a zero-padded ID comes back as given.
+fn bare(v: &str) -> Value {
+    match typed(v) {
+        Value::Int(i) if i.to_string() != v => Value::Str(v.to_string()),
+        val => val,
+    }
+}
+
+/// A float as a free key's bare token: the shortest positional token,
+/// except where that would read back as an integer that isn't this
+/// float (a magnitude past int64, read as text, and -0, read as 0),
+/// which take the exponent form.
+fn float_token(f: f64) -> String {
+    let t = token::double(f);
+    if long_int(&t) || t == "-0" { format!("{f:e}") } else { t }
+}
+
 /// The quoted form of a value: a quote is escaped, and so is a backslash
 /// before a backslash, a quote, or the closing quote.
 pub fn quote(val: &str) -> String {
@@ -584,7 +604,11 @@ impl Header {
             axes.push(ax);
         }
         // axis keys past the last axis (a stray d3= with no n3=) are dropped
-        let keys = dict.iter().filter(|kv| !is_reserved(&kv.key)).map(|kv| Kv::new(kv.key.as_str(), kv.val.as_str())).collect();
+        let keys = dict
+            .iter()
+            .filter(|kv| !is_reserved(&kv.key))
+            .map(|kv| Kv::new(kv.key.as_str(), if kv.quoted { Value::Str(kv.val.clone()) } else { bare(&kv.val) }))
+            .collect();
         let h = Header { axes, keys, history, dtype, encoding, data_in: dict.get("in").map(str::to_string), not_numbers };
         if h.size().is_none() {
             bail!("the product of n1..n{} overflows int64", h.ndim());
@@ -677,9 +701,9 @@ impl Header {
         for k in &self.keys {
             match &k.val {
                 // an integer past int64 as typed is bare, as C writes it (#601)
-                Value::Str(s) => kv(&mut b, &k.key, s, !crate::meta::long_int(s)),
+                Value::Str(s) => kv(&mut b, &k.key, s, !long_int(s)),
                 Value::Int(i) => kv(&mut b, &k.key, &i.to_string(), false),
-                Value::Float(f) => kv(&mut b, &k.key, &token::double(*f), false),
+                Value::Float(f) => kv(&mut b, &k.key, &float_token(*f), false),
             }
         }
         for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
@@ -700,8 +724,8 @@ impl Header {
         b
     }
 
-    /// The format-free part of this header: its axes, its free keys (as
-    /// text) and its history.
+    /// The format-free part of this header: its axes, its free keys and
+    /// its history.
     pub fn meta(&self) -> Meta {
         Meta { axes: self.axes.clone(), keys: self.keys.clone(), history: self.history.clone() }
     }
@@ -1720,6 +1744,41 @@ mod tests {
         }
         let back = Header::read(text.as_bytes()).unwrap().meta();
         assert_eq!(back.get("x"), Some(&Value::Str("12345678901234567891".into())));
+    }
+
+    #[test]
+    fn a_bare_number_reads_as_a_number_and_a_quoted_one_as_text() {
+        let text = "n1=2\nz=42\ns=0.5\nq=inf\nbig=12345678901234567891\nw=field\nt=\"12345\"\nf=\"0.5\"\n\
+                    id=007\np=+5\nhuge=1e999\ne=1e20\nm=-0.0\n";
+        let m = Header::read(text.as_bytes()).unwrap().meta();
+        for (key, want) in [
+            ("z", Value::Int(42)),
+            ("s", Value::Float(0.5)),
+            ("q", Value::Float(f64::INFINITY)),
+            ("big", Value::Str("12345678901234567891".into())),
+            ("w", Value::Str("field".into())),
+            ("t", Value::Str("12345".into())),
+            ("f", Value::Str("0.5".into())),
+            ("id", Value::Str("007".into())),
+            ("p", Value::Str("+5".into())),
+            ("huge", Value::Str("1e999".into())),
+            ("e", Value::Float(1e20)),
+        ] {
+            assert_eq!(m.get(key), Some(&want), "{key}");
+        }
+        assert!(matches!(m.get("m"), Some(Value::Float(x)) if *x == 0.0 && x.is_sign_negative()));
+        // and written back, it reads back the same, twice over
+        let mut again = m.clone();
+        for _ in 0..2 {
+            let mut h = Header::default();
+            h.set_meta(&again).unwrap();
+            let out = String::from_utf8(h.compose(None)).unwrap();
+            for line in ["z=42", "s=0.5", "q=inf", "big=12345678901234567891", "w=\"field\"", "t=\"12345\"", "id=\"007\""] {
+                assert!(out.lines().any(|l| l.trim() == line), "{line} in {out}");
+            }
+            again = Header::read(out.as_bytes()).unwrap().meta();
+            assert_eq!(again.keys, m.keys);
+        }
     }
 
     #[test]

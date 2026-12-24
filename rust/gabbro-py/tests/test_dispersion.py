@@ -51,7 +51,7 @@ def test_the_header_counts_the_fewest_live_traces(tmp_path):
     a[1, 2:] = 0.0  # the second gather has two traces left
     g.dispersion(a, vmin=100, vmax=800, nv=5, d={1: DT, 2: D2}, out=tmp_path / "p.rsf")
     keys = g.open(tmp_path / "p.rsf").keys
-    assert keys["dispersion_live"] == "2"  # an RSF key reads back as text
+    assert keys["dispersion_live"] == 2  # a bare RSF number reads back as one
     assert keys["dispersion_norm"] == "y" and keys["dispersion_fnorm"] == "n"
 
 

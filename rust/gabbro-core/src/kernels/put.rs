@@ -6,7 +6,8 @@
 // bind() in src/cli/gbcli.c and gb_hdr_key_ok in src/libgb/hdr.c.
 
 use crate::axis::Axis;
-use crate::meta::{numbered, parse_double, parse_int64, Meta, Value, MAX_AXES};
+use crate::meta::{long_int, numbered, parse_double, parse_int64, Meta, MAX_AXES};
+use crate::meta::typed;
 use crate::token;
 use crate::{bail, Result};
 
@@ -31,31 +32,6 @@ fn axis_key(k: &str) -> Option<(&str, usize)> {
     })
 }
 
-/// A value as the header is to carry it: an integer when the whole text
-/// reads as one that an int64 holds (a sign and leading blanks allowed),
-/// else a number when it reads as one, else the text. An integer past
-/// int64 is kept as its text, since a double would drop its digits past
-/// the 17th (a long ID would not come back as given).
-pub fn typed(v: &str) -> Value {
-    let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
-    if let Ok(i) = t.parse::<i64>() {
-        return Value::Int(i);
-    }
-    if all_digits(t) {
-        return Value::Str(v.to_string());
-    }
-    match t.parse::<f64>() {
-        Ok(x) => Value::Float(x),
-        Err(_) => Value::Str(v.to_string()),
-    }
-}
-
-/// `t` is a sign at most and then digits alone: an integer, of any size.
-fn all_digits(t: &str) -> bool {
-    let body = t.strip_prefix(['+', '-']).unwrap_or(t);
-    !body.is_empty() && body.bytes().all(|b| b.is_ascii_digit())
-}
-
 /// A value as the history line carries it: a number that is not an
 /// integer as the header would write it, anything else as given. An
 /// integer past int64 is given as its digits, as [`typed`] keeps it in
@@ -63,7 +39,7 @@ fn all_digits(t: &str) -> bool {
 pub fn stamp_value(v: &str) -> String {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     match (parse_int64(v), parse_double(v)) {
-        (None, Some(x)) if !(all_digits(t) && t.parse::<i64>().is_err()) => token::double(x),
+        (None, Some(x)) if !long_int(t) => token::double(x),
         _ => v.to_string(),
     }
 }
@@ -156,6 +132,7 @@ impl Put {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::meta::Value;
 
     fn put(kv: &[(&str, &str)]) -> Put {
         Put { keys: kv.iter().map(|(k, v)| (k.to_string(), Some(v.to_string()))).collect() }
