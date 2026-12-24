@@ -112,20 +112,71 @@ impl WritableStorageTraits for LocalStore {
     }
 }
 
-/// The suffix on the last history line of a store a gb run is still
-/// writing. `finish` takes it off, so a store that still has it is one
-/// whose run died.
-pub(crate) const UNFINISHED: &str = " (unfinished)";
-
-/// Refuses a store whose last history line is marked unfinished, quoting
-/// the line, so the message says which run died.
-pub(crate) fn check_finished(path: &Path, m: &Meta) -> Result<()> {
-    match m.history.last() {
-        Some(line) if line.ends_with(UNFINISHED) => {
-            bail!("{}: the gb run writing it didn't finish ({line})", path.display())
-        }
-        _ => Ok(()),
+/// Refuses a store whose `gabbro` attribute says `finished: false` (its
+/// writer never closed: a run that died), and gives the count of chunks
+/// its writer stored, when it says one (docs/specs/chunkstore-v1.md,
+/// Round trip). A store with neither key reads as zarr has it.
+pub(crate) fn check_finished(path: &Path, attrs: &Map<String, Value>) -> Result<Option<u64>> {
+    let Some(a) = attrs.get(ATTR).and_then(Value::as_object) else { return Ok(None) };
+    match a.get("finished") {
+        None | Some(Value::Bool(true)) => {}
+        Some(Value::Bool(false)) => bail!(
+            "{}: the run writing it didn't finish (its {ATTR} attribute says finished: false), so samples it had not \
+             written yet would read as zeros; run it again (docs/specs/chunkstore-v1.md, Round trip)",
+            path.display()
+        ),
+        Some(_) => bail!("{}: the {ATTR} attribute finished is not true or false", path.display()),
     }
+    match a.get("stored_chunks") {
+        None => Ok(None),
+        Some(v) => match v.as_u64() {
+            Some(n) => Ok(Some(n)),
+            None => bail!("{}: the {ATTR} attribute stored_chunks is not a count", path.display()),
+        },
+    }
+}
+
+/// The chunks stored in the local store at `path`: the files under `c/`
+/// (zarr v3's default chunk keys) or named `c.` at its top (the dotted
+/// ones), as zarr-python's `nchunks_initialized` counts them.
+fn stored_chunks(path: &Path) -> Result<u64> {
+    fn files(d: &Path) -> std::io::Result<u64> {
+        let mut n = 0;
+        for e in fs::read_dir(d)? {
+            let e = e?;
+            n += if e.file_type()?.is_dir() { files(&e.path())? } else { 1 };
+        }
+        Ok(n)
+    }
+    let mut n = 0;
+    for e in fs::read_dir(path).map_err(|e| zerr(path, e))? {
+        let e = e.map_err(|e| zerr(path, e))?;
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        let dir = e.file_type().map_err(|e| zerr(path, e))?.is_dir();
+        if dir && name == "c" {
+            n += files(&e.path()).map_err(|e| zerr(path, e))?;
+        } else if !dir && name.starts_with("c.") {
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// Refuses a store holding fewer chunks than its writer stored: one lost
+/// since (a partial copy, an object store's loss), which would read as
+/// zeros.
+fn check_chunks(path: &Path, want: u64) -> Result<()> {
+    let have = stored_chunks(path)?;
+    if have < want {
+        bail!(
+            "{}: {} of the {want} chunks its writer stored are missing (a partial copy, or lost by an object store), \
+             and would read as zeros; copy it again from its source (docs/specs/chunkstore-v1.md, Round trip)",
+            path.display(),
+            want - have
+        );
+    }
+    Ok(())
 }
 
 /// Writes the array's `zarr.json` (the store writes it to a temporary
@@ -191,13 +242,14 @@ pub fn attribute_json(m: &Meta) -> String {
 
 /// The header of a store of `shape` (storage order) whose attributes are
 /// the JSON object `attrs`, refused as `ZarrIn::open` refuses it (an
-/// attribute that does not parse, a gb run that didn't finish). `path`
-/// names the store in messages.
+/// attribute that does not parse, a run that didn't finish). `path`
+/// names the store in messages. Its chunks are not counted: the array
+/// may be anywhere, and the count is `ZarrIn::open`'s, for a local store.
 pub fn meta_of_json(path: &Path, shape: &[u64], attrs: &str) -> Result<Meta> {
     let attrs: Map<String, Value> =
         serde_json::from_str(attrs).map_err(|e| Error::new(format!("{}: the attributes are not a JSON object: {e}", path.display())))?;
     let m = meta_of(path, shape, &attrs)?;
-    check_finished(path, &m)?;
+    check_finished(path, &attrs)?;
     Ok(m)
 }
 
@@ -244,6 +296,17 @@ pub(crate) fn attribute(m: &Meta) -> Value {
         .collect();
     let keys: Map<String, Value> = m.keys.iter().map(|kv| (kv.key.clone(), json_value(&kv.val))).collect();
     json!({ "store": STORE_VERSION, "axes": axes, "keys": keys, "history": m.history })
+}
+
+/// The `gabbro` attribute a writer stores: `finished` false while it
+/// writes, then true with the count of chunks it stored.
+fn attribute_written(m: &Meta, stored: Option<u64>) -> Value {
+    let mut a = attribute(m);
+    a["finished"] = stored.is_some().into();
+    if let Some(n) = stored {
+        a["stored_chunks"] = n.into();
+    }
+    a
 }
 
 /// The header a store's shape (storage order) and attribute say. A store
@@ -335,8 +398,11 @@ impl ZarrIn {
             bail!("{}: gabbro holds no {} samples", path.display(), array.data_type());
         };
         let meta = meta_of(path, &shape, array.attributes())?;
-        // a chunk never written reads as the fill value, as zarr has it
-        check_finished(path, &meta)?;
+        // a chunk never written reads as the fill value, as zarr has it;
+        // a run that died, or a chunk lost since, is refused
+        if let Some(want) = check_finished(path, array.attributes())? {
+            check_chunks(path, want)?;
+        }
         let rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get() * batch();
         Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
@@ -402,7 +468,7 @@ pub struct ZarrOut {
 
 struct Writing {
     array: Array<Store>,
-    /// The header as it reads once finished (without the unfinished mark).
+    /// The header, marked finished when `finish` stores it again.
     meta: Meta,
     /// Rows of the slowest axis written, per chunk, and bytes per row.
     next: u64,
@@ -475,8 +541,10 @@ impl ZarrOut {
             if w.next != w.array.shape()[0] {
                 bail!("{}: {} of {} rows written", self.path.display(), w.next, w.array.shape()[0]);
             }
-            // every row is in: the header loses its unfinished mark
-            w.array.attributes_mut().insert(ATTR.into(), attribute(&w.meta));
+            // every row is in, and every chunk stored (zeros too): the
+            // header says finished, with the count
+            let stored = if w.row_bytes == 0 { 0 } else { w.array.shape()[0].div_ceil(w.rows) };
+            w.array.attributes_mut().insert(ATTR.into(), attribute_written(&w.meta, Some(stored)));
             write_metadata(&self.path, &w.array)?;
         } else {
             bail!("{}: no header was written", self.path.display());
@@ -501,16 +569,10 @@ impl Sink for ZarrOut {
         }
         fs::create_dir_all(&self.path).map_err(|e| zerr(&self.path, e))?;
         let store = Arc::new(LocalStore::new(&self.path)?);
-        // marked unfinished until `finish`, so a reader can tell a run
-        // that died from a store with chunks never written
-        // (a header with no history gets a line of its own for the mark)
-        let mut marked = m.clone();
-        match marked.history.last_mut() {
-            Some(last) => last.push_str(UNFINISHED),
-            None => marked.history.push(format!("# a write{UNFINISHED}")),
-        }
+        // finished: false until `finish`, so a reader can tell a run that
+        // died from a store with chunks never written
         let mut attrs = Map::new();
-        attrs.insert(ATTR.into(), attribute(&marked));
+        attrs.insert(ATTR.into(), attribute_written(m, None));
         let fill: zarrs::array::FillValue = match dtype {
             Dtype::I8 => 0i8.into(),
             Dtype::I16 => 0i16.into(),
@@ -600,7 +662,7 @@ mod tests {
         // no Drop cleanup, as a hard kill leaves it
         std::mem::forget(out);
         let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
-        assert!(e.message().contains("didn't finish") && e.message().contains("(unfinished)"), "{}", e.message());
+        assert!(e.message().contains("didn't finish") && e.message().contains("finished: false"), "{}", e.message());
         let _ = fs::remove_dir_all(&p);
     }
 
@@ -650,6 +712,68 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_store_whose_last_line_ends_in_unfinished_reads() {
+        let p = store_path("named");
+        let mut m = meta();
+        m.history = vec!["# window < shots (unfinished)".into()];
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&m, Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
+        out.finish().unwrap();
+        assert_eq!(ZarrIn::open(&p).unwrap().meta.history, m.history);
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    /// The chunk files of the store at `p`.
+    fn chunk_files(p: &Path) -> Vec<PathBuf> {
+        fn walk(d: &Path, out: &mut Vec<PathBuf>) {
+            for e in fs::read_dir(d).unwrap().map(|e| e.unwrap().path()) {
+                if e.is_dir() { walk(&e, out) } else { out.push(e) }
+            }
+        }
+        let mut v = Vec::new();
+        walk(&p.join("c"), &mut v);
+        v
+    }
+
+    #[test]
+    fn a_chunk_lost_after_the_store_finished_is_refused() {
+        let p = store_path("lost");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&meta(), Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&[0.0f32; 12])).unwrap();
+        out.finish().unwrap();
+        let files = chunk_files(&p);
+        assert_eq!(files.len(), 1, "a chunk of zeros is stored too");
+        fs::remove_file(&files[0]).unwrap();
+        let e = ZarrIn::open(&p).err().expect("a store missing a chunk is refused");
+        assert!(e.message().contains("1 of the 1 chunks its writer stored are missing"), "{}", e.message());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn a_store_with_no_count_reads_a_chunk_never_written_as_zeros() {
+        let p = store_path("nocount");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&meta(), Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&[0.0f32; 12])).unwrap();
+        out.finish().unwrap();
+        // as zarr-python writes it: no finished, no count, the chunk of zeros left out
+        let zj = p.join("zarr.json");
+        let mut doc: Value = serde_json::from_str(&fs::read_to_string(&zj).unwrap()).unwrap();
+        let a = doc["attributes"][ATTR].as_object_mut().unwrap();
+        a.remove("finished");
+        a.remove("stored_chunks");
+        fs::write(&zj, doc.to_string()).unwrap();
+        fs::remove_file(&chunk_files(&p)[0]).unwrap();
+        let mut back = ZarrIn::open(&p).unwrap();
+        let mut buf = vec![0u8; 48];
+        back.read(&mut buf).unwrap();
+        assert!(buf.iter().all(|&b| b == 0));
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
     fn a_finished_store_has_no_mark() {
         let p = store_path("finished");
         let mut out = ZarrOut::create(&p, &[]).unwrap();
@@ -659,6 +783,8 @@ mod tests {
         let back = ZarrIn::open(&p).unwrap();
         assert_eq!(back.meta.history, meta().history);
         assert!(!p.join("zarr.json.tmp").exists());
+        let a = &back.array.attributes()[ATTR];
+        assert_eq!((a["finished"].clone(), a["stored_chunks"].clone()), (json!(true), json!(1)));
         let _ = fs::remove_dir_all(&p);
     }
 
