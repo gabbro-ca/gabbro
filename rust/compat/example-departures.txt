@@ -50,3 +50,8 @@ psd: A taper must be hann or none
 # a refusal of a sample type names the type the input has, and leaves the
 # spelling of dd's option to dd, which is not ported yet
 fft3: Real data is refused, and told where to go
+
+# on x86-64 rustfft's AVX transforms leave round-off of about 1e-16 in
+# the lags around the spike, which disfil prints, where the example
+# expects exact zeros (macOS and Linux arm64 print them)
+@linux-x86_64 matchfilter: A trace and the same trace two samples later: the filter is a spike at a lag of two samples
