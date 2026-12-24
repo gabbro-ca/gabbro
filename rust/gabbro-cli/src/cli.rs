@@ -13,6 +13,7 @@ use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::io::{Container, Reader, Writer};
+use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::{self, Pipeline, Step};
 use gabbro_core::{bail, Dtype, Encoding, Error, Layout, Meta, Result, VERSION};
 
@@ -131,7 +132,7 @@ impl Common {
             None => pos.get(n).and_then(|p| dash(p)),
         };
         if let Some(o) = &output
-            && inputs.iter().flatten().any(|i| same_file(i, o))
+            && inputs.iter().flatten().any(|i| one_file(i, o))
         {
             bail!(
                 "output '{}' is also an input; a tool cannot read and overwrite one file. write to another \
@@ -438,14 +439,6 @@ fn dash(p: &Path) -> Option<PathBuf> {
     (p != Path::new("-")).then(|| p.to_path_buf())
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
-    a == b
-        || match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
-            (Ok(x), Ok(y)) => x == y,
-            _ => false,
-        }
-}
-
 /// The history line: "# <tool> <version> <key>:<value> ... < <inputs>",
 /// parameters in the order given, floats as the header carries them, and
 /// nothing from a clock or the environment.
@@ -510,19 +503,77 @@ pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, pipeline: Pip
 /// [`run_pipeline`] on an input the tool has opened already (and said its
 /// notes of): a tool that looks at the header before it picks its own
 /// run hands over the reader, since stdin cannot be read a second time.
-pub fn run_pipeline_on(tool: &str, common: &Common, mem: Option<f64>, mut pipeline: Pipeline, mut inp: Reader) -> Result<()> {
+pub fn run_pipeline_on(tool: &str, common: &Common, mem: Option<f64>, pipeline: Pipeline, inp: Reader) -> Result<()> {
+    run_held(tool, common, mem, pipeline, inp, None, &[])
+}
+
+/// Run `step` as `tool` from this call's input to its output, as a
+/// pipeline of one, and say under the tool's name what the step notes:
+/// what it notes as it starts (on the input's header) before the output
+/// exists, and what it notes on the data once it has run, refused or not.
+/// `sides` are the files the step reads beside its input, which the
+/// output may not overwrite.
+pub fn run_noted(tool: &str, m: &ArgMatches, common: &Common, step: Step, notes: &Notes, sides: &[Option<&Path>]) -> Result<()> {
+    let (inputs, _) = common.files(1)?;
+    let inp = Reader::open(inputs[0].as_deref())?;
+    for note in inp.notes() {
+        eprintln!("{tool}: {note}");
+    }
+    let mut p = Pipeline::new();
+    p.push(tool, step, stamp(tool, m, &inputs));
+    run_held(tool, common, None, p, inp, Some(notes), sides)
+}
+
+/// [`run_noted`] with `step` made from the notes it says, after a file a
+/// side option reads is refused as the output, before anything is read.
+pub fn run_sided(
+    tool: &str,
+    m: &ArgMatches,
+    common: &Common,
+    sides: &[Option<&Path>],
+    step: impl FnOnce(Notes) -> Result<Step>,
+) -> Result<()> {
+    let (_, output) = common.files(1)?;
+    side_clash(output.as_deref(), sides)?;
+    let notes = Notes::default();
+    let step = step(notes.clone())?;
+    run_noted(tool, m, common, step, &notes, sides)
+}
+
+/// The one run of a planned pipeline from `inp` to this call's output:
+/// every step is started (and every refusal made) before the output
+/// exists, and the output never names the input, a file a step reads as
+/// it runs (pwd's --dip), or one of `sides`. What `notes` holds is said
+/// once the steps have started and again once they have run.
+fn run_held(
+    tool: &str,
+    common: &Common,
+    mem: Option<f64>,
+    mut pipeline: Pipeline,
+    mut inp: Reader,
+    notes: Option<&Notes>,
+    sides: &[Option<&Path>],
+) -> Result<()> {
+    let say = || {
+        for line in notes.map(Notes::take).unwrap_or_default() {
+            eprintln!("{tool}: {line}");
+        }
+    };
     let (_, output) = common.files(1)?;
     if let Some(bytes) = mem_bytes(mem)? {
         pipeline.budget(bytes);
     }
-    let plan = pipeline.plan(&inp.meta(), inp.dtype())?;
-    // never the input, nor a file a step reads as it runs (pwd's --dip)
-    let held: Vec<PathBuf> = inp.files().into_iter().chain(plan.reads()).collect();
+    let plan = pipeline.plan(&inp.meta(), inp.dtype());
+    say();
+    let plan = plan?;
+    let held: Vec<PathBuf> = inp.files().into_iter().chain(plan.reads()).chain(side_files(sides)).collect();
     let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &held)?;
     if let Some(note) = out.note() {
         eprintln!("{tool}: {note}");
     }
-    pipeline::run_files(plan, &mut inp, &mut out)?;
+    let done = pipeline::run_files(plan, &mut inp, &mut out);
+    say();
+    done?;
     out.finish()
 }
 
@@ -603,6 +654,32 @@ mod side_output_tests {
             assert!(one_file(&dir.join("m.rsf"), &dir.join("lk.rsf")));
             assert!(!one_file(&dir.join("n.rsf"), &dir.join("lk.rsf")));
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_output_is_held_to_the_inputs_by_the_whole_same_file_rule() {
+        let dir = std::env::temp_dir().join(format!("gb-files-one-file-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let x = dir.join("x.rsf");
+        std::fs::write(&x, b"x").unwrap();
+        std::fs::hard_link(&x, dir.join("hard.rsf")).unwrap();
+        let refused = |c: Common| c.files(1).err().map(|e| e.to_string()).unwrap_or_default();
+        // a hard link is the input by device and inode, which unix alone gives
+        let e = refused(common(&[&x, &dir.join("hard.rsf")], None));
+        assert_eq!(e.starts_with("output '") && e.contains("is also an input"), cfg!(unix), "{e}");
+        let e = refused(common(&[&x], Some(&dir.join("hard.rsf"))));
+        assert_eq!(e.contains("is also an input"), cfg!(unix), "{e}");
+        // alike but for case: the input exactly where the directory folds case
+        let folds = dir.join("X.RSF").exists();
+        assert_eq!(refused(common(&[&x, &dir.join("X.rsf")], None)).contains("is also an input"), folds);
+        // a link to a file not there yet names that file
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("y.rsf", dir.join("lk.rsf")).unwrap();
+            assert!(refused(common(&[&dir.join("y.rsf"), &dir.join("lk.rsf")], None)).contains("is also an input"));
+        }
+        assert!(common(&[&x, &dir.join("o.rsf")], None).files(1).is_ok());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

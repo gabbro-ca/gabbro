@@ -13,7 +13,6 @@ use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
 
 use crate::cli;
-use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// Resample axis 1 onto a new grid by linear interpolation
@@ -70,6 +69,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::resamp(self.resamp()?, notes.clone())?, &notes, &[])
+        cli::run_noted(Self::NAME, m, &self.common, steps::resamp(self.resamp()?, notes.clone())?, &notes, &[])
     }
 }

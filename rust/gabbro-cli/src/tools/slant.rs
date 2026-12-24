@@ -14,7 +14,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
-use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// Slant stack to the tau-p domain, and its adjoint back
@@ -114,6 +113,6 @@ impl ToolArgs for Args {
         let (_, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::slant(self.slant(), notes.clone())?, &notes, &[self.x.as_deref()])
+        cli::run_noted(Self::NAME, m, &self.common, steps::slant(self.slant(), notes.clone())?, &notes, &[self.x.as_deref()])
     }
 }

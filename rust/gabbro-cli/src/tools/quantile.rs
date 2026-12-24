@@ -4,12 +4,9 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/quantile/main.c.
 
-use std::path::Path;
-
 use clap::ArgMatches;
-use gabbro_core::io::Reader;
 use gabbro_core::kernels::quantile::{Notes, Quantile};
-use gabbro_core::pipeline::{self, steps, Pipeline, Step};
+use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
 
 use crate::cli;
@@ -49,47 +46,6 @@ impl Args {
     }
 }
 
-/// Run `step` as `tool` from this call's input to its output, as a
-/// pipeline of one, and say under the tool's name what the step notes:
-/// what it notes as it starts (on the input's header) before the output
-/// exists, and what it notes on the data once it has run, refused or not.
-/// `sides` are the files the step reads beside its input, which the
-/// output may not overwrite.
-pub(crate) fn run_noted(
-    tool: &str,
-    m: &ArgMatches,
-    common: &cli::Common,
-    step: Step,
-    notes: &Notes,
-    sides: &[Option<&Path>],
-) -> Result<()> {
-    let say = || {
-        for line in notes.take() {
-            eprintln!("{tool}: {line}");
-        }
-    };
-    let (inputs, output) = common.files(1)?;
-    let mut inp = Reader::open(inputs[0].as_deref())?;
-    for note in inp.notes() {
-        eprintln!("{tool}: {note}");
-    }
-    let mut p = Pipeline::new();
-    p.push(tool, step, cli::stamp(tool, m, &inputs));
-    let plan = p.plan(&inp.meta(), inp.dtype());
-    say();
-    let plan = plan?;
-    let mut files = inp.files();
-    files.extend(cli::side_files(sides));
-    let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &files)?;
-    if let Some(note) = out.note() {
-        eprintln!("{tool}: {note}");
-    }
-    let done = pipeline::run_files(plan, &mut inp, &mut out);
-    say();
-    done?;
-    out.finish()
-}
-
 /// The whole input at once, sorted in place; the values left out are
 /// said once it has run.
 impl ToolArgs for Args {
@@ -105,6 +61,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, steps::quantile(self.quantile()?, notes.clone()), &notes, &[])
+        cli::run_noted(Self::NAME, m, &self.common, steps::quantile(self.quantile()?, notes.clone()), &notes, &[])
     }
 }

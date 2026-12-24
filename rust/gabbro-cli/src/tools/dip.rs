@@ -12,7 +12,6 @@ use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
 
 use crate::cli;
-use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// The local slope of every sample, in time samples per trace
@@ -84,6 +83,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &self.common, self.step_with(notes.clone())?, &notes, &[])
+        cli::run_noted(Self::NAME, m, &self.common, self.step_with(notes.clone())?, &notes, &[])
     }
 }
