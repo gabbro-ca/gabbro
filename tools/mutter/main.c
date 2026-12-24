@@ -208,6 +208,12 @@ int gb_tool_mutter(int argc, char **argv)
             goto done;
         }
         slope = 1.0 / v0;
+        if (!isfinite(slope)) {
+            fprintf(stderr, "mutter: v0=%s is too small a velocity: its "
+                    "slope 1/v0 is not finite\n", gbcli_str(&a, "v0", ""));
+            rc = 1;
+            goto done;
+        }
     } else {
         slope = gbcli_float(&a, "slope", 0.0);
         if (need_finite("slope", slope)) {

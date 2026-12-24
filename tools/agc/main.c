@@ -214,6 +214,12 @@ int gb_tool_agc(int argc, char **argv)
     }
 
     level = gbcli_float(&a, "level", 1.0);
+    if (!isfinite(level)) {
+        fprintf(stderr, "agc: level=%s is not finite\n",
+                gbcli_str(&a, "level", ""));
+        rc = 1;
+        goto done;
+    }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("agc", &e); goto done; }

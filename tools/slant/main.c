@@ -318,8 +318,16 @@ int gb_tool_slant(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (nx < 1 || dx == 0.0) {
+        /* with x= the offsets are x='s, and dx goes only into the
+         * output header: a gather read from SU or SEG-Y often has
+         * d2=0, and its own panel was refused (issue #607). */
+        if (nx < 1) {
             rc = fail_msg("the offset axis to restore is empty");
+            goto done;
+        }
+        if (dx == 0.0 && xpath == NULL) {
+            rc = fail_msg("the offset axis to restore has dx=0; give "
+                          "x= for its offsets");
             goto done;
         }
         nout = nx;
