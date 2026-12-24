@@ -14,7 +14,7 @@ use rayon::prelude::*;
 
 use crate::axis::{snap, Axis};
 use crate::kernels::fft::{half_len, Complex, RealFft};
-use crate::kernels::quantile::num;
+use crate::token;
 use crate::{bail, Real, Result};
 
 /// The refusal of a --pmax that is missing or not positive.
@@ -43,7 +43,7 @@ impl Beamsteer {
         }
         for (key, v) in [("pmax", self.pmax), ("fmin", self.fmin)] {
             if !v.is_finite() {
-                bail!("--{key}={} is not finite", num(v));
+                bail!("--{key}={} is not finite", token::double(v));
             }
         }
         let np = self.np.get();
@@ -54,7 +54,7 @@ impl Beamsteer {
             bail!("--np={np} makes a grid of more points than memory can address");
         }
         if self.fmin < 0.0 {
-            bail!("--fmin={} must not be negative", num(self.fmin));
+            bail!("--fmin={} must not be negative", token::double(self.fmin));
         }
         Ok(())
     }
@@ -90,7 +90,7 @@ impl Beamsteer {
         let df = 1.0 / (n1 as f64 * d1);
         let fmax = self.fmax.unwrap_or(0.5 / d1);
         if !fmax.is_finite() {
-            bail!("--fmax={} is not finite", num(fmax));
+            bail!("--fmax={} is not finite", token::double(fmax));
         }
         // the bins from the first at or above fmin to the last at or below
         // fmax, a hair of slack each way for an edge that is a bin's own
@@ -102,7 +102,7 @@ impl Beamsteer {
         }
         for (j, p) in xy.iter().enumerate() {
             if let Some(&v) = p.iter().find(|v| !v.is_finite()) {
-                bail!("--recs holds {} for receiver {j}, not a coordinate", num(v));
+                bail!("--recs holds {} for receiver {j}, not a coordinate", token::double(v));
             }
         }
         let (kmin, kmax) = (kmin as usize, kmax as usize);

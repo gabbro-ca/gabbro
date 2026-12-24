@@ -84,6 +84,7 @@ impl ToolArgs for Args {
         out.start(&out_meta, dtype)?;
         let mut buf = Block::decode(dtype, &vec![0u8; agc.slab() * dtype.size()]);
         agc.slide(
+            dtype,
             |x| {
                 inp.read(buf.bytes_mut())?;
                 match &buf {
