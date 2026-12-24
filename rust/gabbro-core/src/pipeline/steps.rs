@@ -2910,7 +2910,7 @@ impl StepSpec for ConvolveSpec {
         let f1 = single(&f.meta)?;
         positive_d1(&a1)?;
         if f1.d != a1.d {
-            bail!("the filter's d1={} is not the data's d1={}", dix::num(f1.d), dix::num(a1.d));
+            bail!("the filter's d1={} is not the data's d1={}", token::double(f1.d), token::double(a1.d));
         }
         let lag = convolve::first_lag(f1.o, a1.d, a1.n, f1.n)?;
         let out = if dtype == Dtype::F64 || f.is_double() { Dtype::F64 } else { Dtype::F32 };
