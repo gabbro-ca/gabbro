@@ -49,23 +49,31 @@ impl Side {
 /// The real file `path` named by `--key`, read whole. A file of another
 /// type is refused, naming the option.
 pub fn read_real(key: &str, path: &Path) -> Result<Side> {
-    read_from(key, path, Reader::open(Some(path))?)
+    read_from(key, path, Reader::open(Some(path))?, |_| Ok(()))
 }
 
 /// [`read_real`], or standard input when `path` is `-`: the second input
 /// of a tool that reads two (correlate, convolve), whose first is then a
 /// file.
 pub fn read_real_or_stdin(key: &str, path: &Path) -> Result<Side> {
-    let stdin = path == Path::new("-");
-    read_from(key, path, Reader::open((!stdin).then_some(path))?)
+    read_real_or_stdin_if(key, path, |_| Ok(()))
 }
 
-/// The real samples of the file `path` that `r` has open, read whole.
-fn read_from(key: &str, path: &Path, mut r: Reader) -> Result<Side> {
+/// [`read_real_or_stdin`], refused by `check` on the file's header before
+/// any sample is read (a shape the tool cannot take, which may be large).
+pub fn read_real_or_stdin_if(key: &str, path: &Path, check: impl FnOnce(&Meta) -> Result<()>) -> Result<Side> {
+    let stdin = path == Path::new("-");
+    read_from(key, path, Reader::open((!stdin).then_some(path))?, check)
+}
+
+/// The real samples of the file `path` that `r` has open, read whole once
+/// its type and `check` allow it.
+fn read_from(key: &str, path: &Path, mut r: Reader, check: impl FnOnce(&Meta) -> Result<()>) -> Result<Side> {
     let (meta, dtype) = (r.meta(), r.dtype());
     if Precision::of(dtype).is_none() {
         bail!("--{key} must be float or double, and {} is {}", path.display(), dtype.name());
     }
+    check(&meta)?;
     let n: usize = meta.counts().iter().product();
     let mut bytes = vec![0u8; n * dtype.size()];
     r.read(&mut bytes)?;

@@ -41,6 +41,7 @@ EVERY_TOOL = {'--out', '--format', '--rsf-reldatapath', '--rsf-absdatapath', '--
 PORT_ONLY = {
     ('bandpass', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
     ('filter', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
+    ('convolve', '--filter'): 'the filter, for a step of gb chain or a call from python, which name no positional',
     ('correlate', '--with'): 'the second input, for a step of gb chain or a call from python, which name no positional',
 }
 OPTION = re.compile(r'^\s+(?:-\w, )?(--[a-z0-9][a-z0-9-]*)')
