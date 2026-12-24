@@ -9,19 +9,21 @@
 
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use num_complex::Complex;
 
 use super::side;
 use super::{Block, GatherOp, RealOp, Run, SlabRun, Source, Started, Step, StepSpec, TraceRun, WholeRun};
 use crate::io::dtype::{Dtype, Precision};
+use crate::io::{Sink, Writer};
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
 use crate::kernels::clip::Clip;
 use crate::kernels::cut::Cut;
 use crate::kernels::deburst::{Deburst, DeburstPlan};
 use crate::kernels::detrend::{DetrendPlan, Params as Detrend};
 use crate::kernels::envelope::{EnvelopePlan, Output};
+use crate::kernels::eventmask::{EventMask, MaskPlan};
 use crate::kernels::filter::{FilterPlan, Response};
 use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
 use crate::kernels::fft::{real_transform_bytes, within, ComplexFft};
@@ -3028,6 +3030,117 @@ fn same_axes(a: &Meta, b: &Meta) -> bool {
 /// is, and float when both are float.
 fn plane_out(dtype: Dtype, dbl: bool) -> Dtype {
     if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 }
+}
+
+// ---- eventmask ----------------------------------------------------------------
+
+/// What makes eventmask's mask file from its header and type.
+type OpenMasks = dyn Fn(&Meta, Dtype) -> Result<Writer> + Send + Sync;
+
+/// Where an eventmask run writes its masks as the windows go by, one trace
+/// a window: `open` makes the file from its header and type, which the
+/// step knows once it starts, and so before the output is made. The tool
+/// finishes the file once the output is done; one left unfinished (a run
+/// that failed) is removed when dropped, as an output is.
+pub struct MaskOut {
+    open: Box<OpenMasks>,
+    file: Mutex<Option<Writer>>,
+}
+
+impl MaskOut {
+    pub fn new(open: impl Fn(&Meta, Dtype) -> Result<Writer> + Send + Sync + 'static) -> Arc<MaskOut> {
+        Arc::new(MaskOut { open: Box::new(open), file: Mutex::new(None) })
+    }
+
+    /// The file once the run is done, for the tool to finish.
+    pub fn take(&self) -> Option<Writer> {
+        self.file.lock().unwrap_or_else(|p| p.into_inner()).take()
+    }
+
+    fn write(&self, b: Block) -> Result<()> {
+        match self.file.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+            Some(f) => f.write_block(b),
+            None => bail!("eventmask's mask file was not made before its first window"),
+        }
+    }
+}
+
+struct EventMaskSpec {
+    op: EventMask,
+    masks: Option<Arc<MaskOut>>,
+}
+
+/// `gb eventmask`: each window (the first two axes) multiplied by the
+/// mask of its loudest stretch of time, its masks written to `masks` when
+/// it is given. A few windows are held at a time.
+pub fn eventmask(op: EventMask, masks: Option<Arc<MaskOut>>) -> Result<Step> {
+    op.check()?;
+    Ok(Box::new(EventMaskSpec { op, masks }))
+}
+
+impl StepSpec for EventMaskSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("eventmask", dtype)?;
+        if m.axes.get(1).and_then(|a| a.label.as_deref()) == Some("Window") {
+            bail!(
+                "the input has axis 2 labeled Window, as segment writes it, but the QC chain reads receivers on axis \
+                 2 and windows last; run transp --plane=23 first"
+            );
+        }
+        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to mask along") };
+        let plan = self.op.plan(ax1.n)?;
+        let window = m.counts().iter().take(2).product::<usize>();
+        if let Some(masks) = &self.masks {
+            // axis 2 the windows: the input's axis 3 when it has three, else
+            // one of unit interval; none when a window holds no samples
+            let mut axw = match m.axes.as_slice() {
+                [_, _, a3] => a3.clone(),
+                _ => Axis { label: Some("Window".into()), ..Axis::new(0, 1.0, 0.0) },
+            };
+            axw.n = if window == 0 { 0 } else { m.counts().iter().skip(2).product() };
+            let meta = Meta { axes: vec![ax1.clone(), axw], ..Meta::default() };
+            let mut file = (masks.open)(&meta, dtype)?;
+            file.start(&meta, dtype)?;
+            *masks.file.lock().unwrap_or_else(|p| p.into_inner()) = Some(file);
+        }
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
+        }
+        let run = EventMaskRun { plan, window, masks: self.masks.clone() };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Slab(2, Box::new(run)) })
+    }
+}
+
+struct EventMaskRun {
+    plan: MaskPlan,
+    window: usize,
+    masks: Option<Arc<MaskOut>>,
+}
+
+impl SlabRun for EventMaskRun {
+    /// Each thread's rows, and the masks of the windows run at once.
+    fn more(&self, n: usize) -> usize {
+        let rows = rayon::current_num_threads().saturating_mul(self.plan.rows() * size_of::<f64>());
+        rows.saturating_add(n.saturating_mul(self.plan.n1() * size_of::<f64>()))
+    }
+
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        let (b, masks) = match b {
+            Block::F32(mut v) => {
+                let m = self.plan.apply(&mut v, self.window);
+                (Block::F32(v), Block::F32(m))
+            }
+            Block::F64(mut v) => {
+                let m = self.plan.apply(&mut v, self.window);
+                (Block::F64(v), Block::F64(m))
+            }
+            _ => bail!("eventmask was handed samples that are not real"),
+        };
+        if let Some(out) = &self.masks {
+            out.write(masks)?;
+        }
+        Ok(b)
+    }
 }
 
 // ---- pwd ----------------------------------------------------------------------

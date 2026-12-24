@@ -55,6 +55,8 @@ envelope (float or double data only): a native_int file still gets "run dd first
 envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
 psd (float or double data only): a native_int file still gets "run dd first"
 psd (float or double data only): a complex file is refused with the truth, never "run dd first"
+eventmask (float or double data only): a native_int file still gets "run dd first"
+eventmask (float or double data only): a complex file is refused with the truth, never "run dd first"
 deburst (float or double data only): a native_int file still gets "run dd first"
 deburst (float or double data only): a complex file is refused with the truth, never "run dd first"
 
@@ -112,6 +114,10 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the output of out= is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the input is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the input of -i is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the output is refused in the sentence of a side output, and nothing is written
 detrend trendout= the output of out= is refused in the sentence of a side output, and nothing is written
 detrend trendout= the input is refused in the sentence of a side output, and nothing is written
 detrend trendout= the input of -i is refused in the sentence of a side output, and nothing is written
@@ -170,3 +176,10 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
+
+# eventmask's refusal of windows on axis 2 is the step's, which says "the
+# input" where C names the file, and spells transp's option --plane=23
+eventmask refuses segment's 3-d output, windows on axis 2 (#366)
+eventmask refuses segment's 3-d output from a pipe (#366)
+eventmask refuses segment's 2-d output, windows on axis 2 (#366)
+eventmask refuses segment's 2-d output from a pipe (#366)
