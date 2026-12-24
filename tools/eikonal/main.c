@@ -436,6 +436,7 @@ int gb_tool_eikonal(int argc, char **argv)
     double      *tg = NULL, *tp = NULL, *accp = NULL, *accg = NULL, *fs = NULL, *fpsi = NULL;
     double     **fx = NULL;
     unsigned char *secp = NULL;
+    int         *cnsrc = NULL, *clast = NULL;
     int         *ord = NULL, *incone = NULL, *fcell = NULL, *nnf = NULL, **nbf = NULL;
     int         *nns = NULL, **nbs = NULL;
     ftan_src    *src = NULL;
@@ -834,14 +835,19 @@ int gb_tool_eikonal(int argc, char **argv)
     accp  = calloc(nmap * NACC, sizeof *accp);
     accg  = calloc(nmap * NACC, sizeof *accg);
     secp  = calloc(nmap, sizeof *secp);
+    /* per cell, phase then group: the sources that reached it, and the last one */
+    cnsrc = calloc(2 * nmap, sizeof *cnsrc);
+    clast = malloc(2 * nmap * sizeof *clast);
     src   = ftan_src_alloc(nrec, nwork, nfft);
     if ((slab == NULL && dslab == NULL) || rr == NULL || msig == NULL || tm == NULL || dsrc == NULL ||
         ord == NULL || incone == NULL || fs == NULL || fpsi == NULL || fcell == NULL ||
         tg == NULL || tp == NULL || accp == NULL || accg == NULL || secp == NULL ||
+        cnsrc == NULL || clast == NULL ||
         src == NULL) {
         rc = fail_msg("out of memory: one source's spectra and the map's sums do not fit");
         goto done;
     }
+    for (c = 0; c < 2 * nmap; c++) clast[c] = -1;
     src->full = srcmode ? 1 : 0;
     if (opath[O_TIMES] != NULL) {
         if (dbl) dtimes = calloc(4 * (size_t)nf * (size_t)nrec, sizeof *dtimes);
@@ -1144,6 +1150,10 @@ int gb_tool_eikonal(int argc, char **argv)
                                  (3 * (size_t)nf + (size_t)k) * (size_t)nrec + (size_t)r, 1.0 / s);
                     if (fcell[r] < 0) continue;
                     A  = acc + (size_t)fcell[r] * NACC;
+                    if (clast[(size_t)which * nmap + (size_t)fcell[r]] != m) {
+                        clast[(size_t)which * nmap + (size_t)fcell[r]] = m;
+                        cnsrc[(size_t)which * nmap + (size_t)fcell[r]]++;
+                    }
                     c2 = cos(2.0 * psi);
                     s2 = sin(2.0 * psi);
                     A[0] += 1.0;    A[1] += c2;     A[2] += s2;     A[3] += s;
@@ -1186,10 +1196,11 @@ int gb_tool_eikonal(int argc, char **argv)
 
             for (c = 0; c < nmap; c++) {
                 double *A = acc + c * NACC, n = A[0], s0, var, coef[3], amp;
-                int     nsec = 0, b, fit = 0;
+                int     nsec = 0, b, fit = 0, ns = cnsrc[(size_t)which * nmap + c];
 
-                if (!which) map[O_HITS][c] = (float)n;
-                if (n < nmin) continue;
+                /* the hits and the gate count sources; the sums, station fits */
+                if (!which) map[O_HITS][c] = (float)ns;
+                if (ns < nmin) continue;
                 s0      = A[3] / n;
                 var     = A[9] / n - s0 * s0;
                 coef[0] = s0; coef[1] = coef[2] = 0.0;
@@ -1311,6 +1322,8 @@ done:
     free(accp);
     free(accg);
     free(secp);
+    free(cnsrc);
+    free(clast);
     gbcli_free(&a);
     return rc;
 }
