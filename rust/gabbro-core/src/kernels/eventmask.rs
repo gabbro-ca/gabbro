@@ -24,8 +24,9 @@ use rayon::prelude::*;
 use crate::kernels::dip::box_line;
 use crate::kernels::envelope::envelope_into;
 use crate::kernels::fft::{ComplexFft, ComplexScratch};
-use crate::kernels::quantile::{num, percentile};
+use crate::kernels::quantile::percentile;
 use crate::{bail, Real, Result};
+use crate::token;
 
 /// What is masked: the loudest `pct` percent of a window's samples,
 /// ramped over the `ramp` percent below them, the stack's ends tapered
@@ -44,10 +45,10 @@ impl EventMask {
     pub fn check(&self) -> Result<()> {
         let (pct, ramp) = (self.pct, self.ramp);
         if pct.is_nan() || pct <= 0.0 || pct >= 100.0 {
-            bail!("--pct={} must lie strictly between 0 and 100; 0 would mask nothing", num(pct));
+            bail!("--pct={} must lie strictly between 0 and 100; 0 would mask nothing", token::double(pct));
         }
         if ramp.is_nan() || ramp < 0.0 || pct + ramp >= 100.0 {
-            bail!("--ramp={} must not be negative and --pct plus --ramp ({}) must stay below 100", num(ramp), num(pct + ramp));
+            bail!("--ramp={} must not be negative and --pct plus --ramp ({}) must stay below 100", token::double(ramp), token::double(pct + ramp));
         }
         Ok(())
     }
