@@ -4238,6 +4238,102 @@ def test_agc(build, work):
     check('agc F04 refuses a window of 11 on 10 samples', p.returncode != 0)
 
 
+## ---- agc's boxes from their own samples ----------------------------
+## each box was a difference of two prefix sums over the whole line, so
+## one nan zeroed every later sample, and after loud samples the quiet
+## ones lost their squares to the rounding of the prefix and got no
+## gain, on axis 1 and on a slower axis through the running sums of
+## its slide (issue #617). now each box is summed from its own samples.
+
+def agc_boxes(arr, rect):
+    '''agc by explicit clipped boxes in float64: arr is (..., n2, n1)
+    with rect (r1, r2, ...) from the fastest axis.'''
+    x  = arr.astype('=f8')
+    ss = x * x
+    cn = np.ones_like(ss)
+    for k, r in enumerate(rect):
+        ax = x.ndim - 1 - k
+        if r == 1:
+            continue
+        n  = x.shape[ax]
+        for s in (ss, cn):
+            src = np.moveaxis(s, ax, 0).copy()
+            dst = np.moveaxis(s, ax, 0)
+            for i in range(n):
+                lo, hi = max(0, i - r + 1), min(n - 1, i + r - 1)
+                dst[i] = src[lo:hi + 1].sum(axis=0)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        return np.where(ss > 0, x / np.sqrt(ss / cn), 0.0)
+
+
+def test_agc_boxes(build, work):
+    src, out = work / 'agcb_in.rsf', work / 'agcb_out.rsf'
+    t1 = rsf.Axis(12, 1.0, 0.0, None, None)
+    one = rsf.Axis(1, 1.0, 0.0, None, None)
+
+    ## a nan zeroes the boxes that hold it, and no other
+    v = np.ones((1, 12), dtype='=f4')
+    v[0, 5] = np.nan
+    write_input(src, v, [t1, one])
+    p   = run(build, 'agc', 'rect1=3', src, out=out)
+    exp = np.ones(12)
+    exp[3:8] = 0.0
+    check('agc rect1=3: one nan zeroes samples 3 to 7, the boxes that hold it, and leaves the rest 1',
+          p.returncode == 0 and np.array_equal(read_output(out).reshape(-1), exp),
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)}')
+
+    ## after 1000 samples of 1e9 the ones that follow still get gain
+    v = np.ones((1, 1040), dtype='=f4')
+    v[0, :1000] = 1e9
+    write_input(src, v, [rsf.Axis(1040, 1.0, 0.0, None, None), one])
+    p = run(build, 'agc', 'rect1=5', src, out=out)
+    check('agc rect1=5: the quiet samples after 1000 of 1e9 are at level 1',
+          p.returncode == 0 and np.array_equal(read_output(out).reshape(-1)[1004:], np.ones(36)),
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)[1030:]}')
+
+    ## the same on axis 2, through the slide
+    v = np.ones((12, 4), dtype='=f4')
+    v[5, 0] = np.nan
+    write_input(src, v, [rsf.Axis(4, 1.0, 0.0, None, None), t1])
+    p   = run(build, 'agc', 'rect2=3', src, out=out)
+    exp = np.ones((12, 4))
+    exp[3:8, 0] = 0.0
+    check('agc rect2=3: one nan zeroes traces 3 to 7 of its sample, and leaves the rest 1',
+          p.returncode == 0 and np.array_equal(read_output(out), exp),
+          p.stderr if p.returncode else f'{read_output(out)[:, 0]}')
+    v = np.ones((1040, 2), dtype='=f4')
+    v[:1000] = 1e9
+    write_input(src, v, [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(1040, 1.0, 0.0, None, None)])
+    p = run(build, 'agc', 'rect2=5', src, out=out)
+    check('agc rect2=5: the quiet traces after 1000 of 1e9 are at level 1',
+          p.returncode == 0 and np.array_equal(read_output(out)[1004:], np.ones((36, 2))),
+          p.stderr if p.returncode else f'{read_output(out)[1030:]}')
+
+    ## random data against explicit boxes, a slow axis of one block, of
+    ## whole blocks and of a cut last block (L = 7)
+    rng = np.random.default_rng(20261224)
+    for n2 in (7, 14, 23):
+        for rect in ((3, 4), (1, 4), (3, 1)):
+            v = (rng.standard_normal((3, n2, 9)) * 10.0 ** rng.uniform(-3, 3, (3, n2, 1))).astype('=f4')
+            write_input(src, v, [rsf.Axis(9, 1.0, 0.0, None, None), rsf.Axis(n2, 1.0, 0.0, None, None),
+                                 rsf.Axis(3, 1.0, 0.0, None, None)])
+            p   = run(build, 'agc', f'rect1={rect[0]}', f'rect2={rect[1]}', src, out=out)
+            exp = agc_boxes(v, rect)
+            got = read_output(out) if p.returncode == 0 else None
+            check(f'agc rect1={rect[0]} rect2={rect[1]} on {n2} traces equals explicit boxes',
+                  got is not None and np.allclose(got, exp, rtol=1e-6, atol=1e-6),
+                  p.stderr if got is None else f'max diff {np.abs(got - exp).max()}')
+    v = rng.standard_normal((5, 4, 9)).astype('=f4')
+    write_input(src, v, [rsf.Axis(9, 1.0, 0.0, None, None), rsf.Axis(4, 1.0, 0.0, None, None),
+                         rsf.Axis(5, 1.0, 0.0, None, None)])
+    p   = run(build, 'agc', 'rect1=2', 'rect2=2', 'rect3=3', src, out=out)
+    exp = agc_boxes(v, (2, 2, 3))
+    got = read_output(out) if p.returncode == 0 else None
+    check('agc rect1=2 rect2=2 rect3=3 equals explicit boxes',
+          got is not None and np.allclose(got, exp, rtol=1e-6, atol=1e-6),
+          p.stderr if got is None else f'max diff {np.abs(got - exp).max()}')
+
+
 ## ---- gain ----------------------------------------------------------
 ## the programmed gain against its numpy one-liner, including the
 ## zeroing of nonpositive t and the sign-kept amplitude power.
@@ -9209,6 +9305,44 @@ def test_eventmask(build, work):
     check('eventmask [control] a float input still writes native_float, maskout= too',
           p.returncode == 0 and out_format(out) == 'native_float'
           and out_format(mout) == 'native_float', p.stderr)
+
+
+def test_winselect_nan(build, work):
+    '''
+    A nan window has no rank (issue #630): the comparator returned 0
+    for it, so qsort's order was undefined and the windows kept were
+    arbitrary, or the level was nan and the tool refused. It is left
+    out of the level and never kept; the windows kept are those the
+    other windows rank.
+    '''
+    rng = np.random.default_rng(20261224)
+    n1, nw = 40, 12
+    src, out, kout = work / 'wsn_in.rsf', work / 'wsn_out.rsf', work / 'wsn_idx.rsf'
+    axes = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, 'Window', 's')]
+    bad = 0
+    for trial in range(20):
+        arr = (rng.standard_normal((nw, 1, n1)) * rng.uniform(0.5, 5.0, (nw, 1, 1))).astype('=f4')
+        w   = int(rng.integers(nw))
+        arr[w, 0, int(rng.integers(n1))] = np.nan
+        write_input(src, arr, axes)
+        rms   = np.sqrt(np.mean(arr.astype('=f8') ** 2, axis=(1, 2)))
+        rest  = np.delete(rms, w)
+        for keep in (20, 50, 80):
+            level = np.percentile(rest, keep)
+            idx   = np.nonzero(rms <= level)[0]
+            p     = run(build, 'winselect', f'keep={keep}', f'keepout={kout}', src, out=out)
+            if p.returncode != 0 or not np.array_equal(read_output(kout), idx):
+                bad += 1
+    check('winselect with one nan window keeps the windows the other eleven rank, in 60 calls',
+          bad == 0, f'{bad} of 60 differ or refuse')
+    arr = np.full((3, 1, n1), np.nan, dtype='=f4')
+    write_input(src, arr, axes[:2] + [rsf.Axis(3, 1.0, 0.0, 'Window', 's')])
+    none = work / 'wsn_none.rsf'
+    p    = run(build, 'winselect', 'keep=50', src, out=none)
+    check('winselect refuses an input whose every window is nan, by what it is',
+          p.returncode == 1 and p.stderr == 'winselect: every window left has a nan statistic, so none can be '
+          'ranked\n' and not none.exists(), f'exit {p.returncode}: {p.stderr!r}')
 
 
 def test_winselect(build, work):
@@ -22637,6 +22771,7 @@ def main():
         test_fft3(build, work)
         test_taper(build, work)
         test_agc(build, work)
+        test_agc_boxes(build, work)
         test_gain(build, work)
         test_clip(build, work)
         test_threshold(build, work)
@@ -22673,6 +22808,7 @@ def main():
         test_pwsmooth(build, work)
         test_eventmask(build, work)
         test_winselect(build, work)
+        test_winselect_nan(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
