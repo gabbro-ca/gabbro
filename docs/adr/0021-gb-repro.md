@@ -1,6 +1,6 @@
 # ADR 0021: gb repro reruns a flow in a scratch tree and holds every output to its sidecar
 
-**Status:** accepted (the maintainer's ruling of 2026-11-30 12:22 MST)
+**Status:** accepted (the maintainer's ruling of 2026-11-30 12:22 MST), amended by ADR 0083 (2026-12-24)
 **Date:** 2026-09-26 08:16 MDT (proposed), 2026-09-26 08:30 MDT
 (revised: files a parameter names are copied, not linked),
 2026-11-30 12:22 MST (accepted)
@@ -12,7 +12,7 @@ budget), `docs/specs/gabbro-prov-1.md`,
 `docs/design/reviews/2026-09-25-external.md` item 2.9,
 `python/gabbro/flow/repro.py`, `tests/flow/test_repro.py`
 
-Updated 2026-12-03 13:03 MST
+Updated 2026-12-24 11:57 MST
 
 ## Context
 
@@ -257,3 +257,15 @@ steps coarser than the writes. The `whole` case of
 filesystem and fails without the change; its `slow` case, a rerun
 that outlasts the two seconds, fails unless the census after the
 rerun holds by content the files the census before it held.
+
+## Amended 2026-12-24 11:57 MST: across machines (ADR 0083)
+
+The maintainer's ruling on issue #685. The comparison above is the
+promise on the machine and the build that made the record. Every
+sidecar records the machine, out of the key, and on another machine
+`gb repro` reruns each stage from the recorded bytes of its inputs and
+holds its output to the comparison its tool declares (`exact`, a
+tolerance, or one of its own for decisions). An output that differs
+where the machine differs is reported as such, not as nondeterminism.
+Until that work is merged, `gb repro` behaves as written above.
+ADR 0083 has the reasons and the parts.
