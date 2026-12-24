@@ -445,6 +445,30 @@ fn failure_leaves_nothing_behind() {
     assert!(files_under(&root).is_empty(), "left behind: {:?}", files_under(&root));
 }
 
+/// A failed run with standard output appended to a file (>> or 1<>)
+/// leaves what the file held, and one onto an empty file removes it.
+#[test]
+fn a_failure_onto_a_redirected_stdout_keeps_what_the_file_held() {
+    let dir = workdir("fail-stdout");
+    let mut short = packed(&samples());
+    short.truncate(short.len() - N1 * 4);
+    let held = b"what was here before\n";
+    for (name, before) in [("old.rsf", &held[..]), ("empty.rsf", &b""[..])] {
+        fs::write(dir.join(name), before).unwrap();
+        let to = fs::OpenOptions::new().append(true).open(dir.join(name)).unwrap();
+        let mut child = gb(&dir, &["fft1", "--format=rsf"]).stdin(Stdio::piped()).stdout(to).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(&short).unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert!(!o.status.success());
+        assert!(String::from_utf8_lossy(&o.stderr).contains("ended early"), "{}", String::from_utf8_lossy(&o.stderr));
+        if before.is_empty() {
+            assert!(!dir.join(name).exists());
+        } else {
+            assert_eq!(fs::read(dir.join(name)).unwrap(), before);
+        }
+    }
+}
+
 #[test]
 fn smooth_and_bandpass_round_trip_through_files() {
     // the float tools through split files: smoothing a constant keeps it,
