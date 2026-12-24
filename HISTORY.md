@@ -131,6 +131,22 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `93d224ea` (2026-12-24) rust: beamsteer, dd, dispersion and timeshift call cli's runners, where #658 moved them
+- `6c629ad7` (2026-12-24) Merge rust-cleanups: rust: the output held by C's whole same-file rule, and one runner in cli.rs (#658)
+- `f46112e8` (2026-12-24) Merge rust-port-fm-zc: rust: port firstmotion and zerocross (#657)
+- `7c49dd69` (2026-12-24) Merge rust-winselect-reread: rust: winselect's copying pass reads the windows it ranked (#656)
+- `19ee1c61` (2026-12-24) Merge rust-matchfilter: rust: port matchfilter (#652)
+- `3f4b643b` (2026-12-24) Merge rust-timeshift: rust: port timeshift (#650)
+- `49f36138` (2026-12-24) Merge rust-convolve: rust: port convolve (#649)
+- `e2966198` (2026-12-24) Merge rust-correlate: rust: port correlate (#648)
+- `60d393d4` (2026-12-24) Merge rust-threads: rust: velan and quantile use every core (#647)
+- `a553e3ae` (2026-12-24) Merge rust-algebraic: rust: hot sums may reorder and fuse, compiled for AVX2 and FMA too (#646)
+- `040e74ca` (2026-12-24) Merge rust-dd: rust: port dd, with an RSF output form every tool takes (#643)
+- `adfd2104` (2026-12-24) Merge rust-dispersion: rust: port dispersion, with header keys a step learns from its data (#642)
+- `d6077794` (2026-12-24) Merge rust-beamsteer: rust: port beamsteer (#641)
+- `67b9b38f` (2026-12-24) Merge rust-eventmask: rust: port eventmask (#640)
+- `65341e4f` (2026-12-24) Merge rust-deburst: rust: port deburst (#639)
+- `ca406f26` (2026-12-24) Merge rust-detrend: rust: port detrend (#629)
 - `72c5add8` (2026-12-24) rust: the README names #655, the C issue of zerocross's reads past its buffers
 - `c7dac250` (2026-12-23) rust: the README says what zerocross does where C reads past its buffers
 - `d2e6a324` (2026-12-23) rust: firstmotion and zerocross on the rust they now join
