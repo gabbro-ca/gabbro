@@ -139,8 +139,9 @@ class ChunkStore:
                            f'open: {exc}') from None
         ## a chunk never written reads as the fill value, as zarr has
         ## it: zarr-python leaves out a chunk that is all fill, so a
-        ## store with chunks absent is a store, and a run that died is
-        ## told apart by its unfinished mark (the spec).
+        ## store with chunks absent is a store. a run that died is told
+        ## by finished: false, and a chunk lost since by the count its
+        ## writer stored (the spec).
         meta = self._arr.attrs.get(PKG)
         if meta is not None and not isinstance(meta, dict):
             raise RsfError(f'{path}: the {PKG} attribute is not a mapping; '
@@ -148,12 +149,7 @@ class ChunkStore:
         self.axes = _axes_from_meta(path, self._arr.shape, meta)
         self.header = _keys_from_meta(path, meta)
         self.history = _history_from_meta(path, meta)
-        if self.history and self.history[-1].endswith(UNFINISHED):
-            raise RsfError(f"{path}: the run writing it didn't finish "
-                           f"({self.history[-1]}), so samples it had not "
-                           f"written yet would read as zeros; run it "
-                           f"again (docs/specs/chunkstore-v1.md, Round "
-                           f"trip)")
+        _check_complete(path, self._arr, meta)
         self.dtype = np.dtype(self._arr.dtype)
 
     @property
@@ -179,10 +175,33 @@ def open(path):
     return ChunkStore(path)
 
 
-## the suffix on the last history line of a store still being
-## written; close takes it off, so a store that still has it is one
-## whose run died (the spec).
-UNFINISHED = ' (unfinished)'
+def _check_complete(path, arr, meta):
+    '''refuses a store whose writer never closed (finished: false), or
+    one holding fewer chunks than its writer stored (stored_chunks);
+    a store with neither key reads as zarr has it (the spec).'''
+    meta = meta or {}
+    done = meta.get('finished', True)
+    if not isinstance(done, bool):
+        raise RsfError(f'{path}: the {PKG} attribute finished is not true '
+                       f'or false; not a store this reader wrote')
+    if not done:
+        raise RsfError(f"{path}: the run writing it didn't finish (its "
+                       f"{PKG} attribute says finished: false), so samples "
+                       f"it had not written yet would read as zeros; run "
+                       f"it again (docs/specs/chunkstore-v1.md, Round trip)")
+    want = meta.get('stored_chunks')
+    if want is None:
+        return
+    if isinstance(want, bool) or not isinstance(want, int) or want < 0:
+        raise RsfError(f'{path}: the {PKG} attribute stored_chunks is not '
+                       f'a count; not a store this reader wrote')
+    have = arr.nchunks_initialized
+    if have < want:
+        raise RsfError(f'{path}: {want - have} of the {want} chunks its '
+                       f'writer stored are missing (a partial copy, or '
+                       f'lost by an object store), and would read as '
+                       f'zeros; copy it again from its source '
+                       f'(docs/specs/chunkstore-v1.md, Round trip)')
 
 
 class ChunkWriter:
@@ -200,14 +219,6 @@ class ChunkWriter:
                 raise RsfError(f'axis {i} has n={a.n}; an axis holds '
                                f'zero samples or more')
         shape = tuple(a.n for a in reversed(self.axes))
-        ## marked unfinished until close, so a reader can tell a run
-        ## that died from a store with chunks never written (the spec);
-        ## a store with no history gets a line of its own for the mark.
-        lines = ([history] if isinstance(history, str)
-                 else list(history or []))
-        self._history = lines
-        history = (lines[:-1] + [lines[-1] + UNFINISHED] if lines
-                   else [f'# a write{UNFINISHED}'])
         if chunks is not None:
             if len(chunks) != len(shape):
                 raise RsfError(f'chunk= names {len(chunks)} axes, the '
@@ -240,6 +251,9 @@ class ChunkWriter:
             'keys': {str(k): str(v) for k, v in (keys or {}).items()},
             'history': ([history] if isinstance(history, str)
                         else list(history or [])),
+            ## false until close, so a reader can tell a run that died
+            ## from a store with chunks never written (the spec)
+            'finished': False,
         }
 
     @property
@@ -254,10 +268,12 @@ class ChunkWriter:
         self._arr[key] = value
 
     def close(self):
-        '''every sample is in: the store loses its unfinished mark.'''
+        '''every sample is in: the store is marked finished, with the
+        count of chunks stored, so a reader can tell one lost since.'''
         if self._arr is not None:
-            self._arr.attrs[PKG] = {**self._arr.attrs[PKG],
-                                    'history': self._history}
+            self._arr.attrs[PKG] = {
+                **self._arr.attrs[PKG], 'finished': True,
+                'stored_chunks': int(self._arr.nchunks_initialized)}
         self._arr = None
 
     def __enter__(self):
