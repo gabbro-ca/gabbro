@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-24 02:00 MST
+Updated 2026-12-24 12:24 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -32,9 +32,9 @@ its rows (noted 2026-12-24 02:00 MST).
   where the literature does not say (ADR 0069).
 - Items 1 to 3 of ADR 0070 are built from the literature alone, each
   on its gates: `acoustic2d` and `elastic2d`, each with a cpu and a
-  cuda backend. Their first pull requests are merged into
-  `gabbro-wave`'s `main` (gabbro-wave#4, #5 and #6); the explosive source and
-  `elastic2d`'s cuda backend await review. Sect. 3 says which.
+  cuda backend, all merged into `gabbro-wave`'s `main`
+  (gabbro-wave#4 to #9), with the five additions the adjoints need
+  (gabbro-wave#10 to #14). Sect. 3 says which.
 - Step 0's re-pin is done (sect. 2.3). Before item 4: the Kristek
   stencils in `elastic2d` (sect. 6).
 
@@ -150,8 +150,13 @@ merges of items 1 to 3 are noted 2026-12-24 02:00 MST.
 | 1. 2-D acoustic FD on the cpu | `acoustic2d` | built; merged (gabbro-wave#4, 2026-12-20) | W1 to W8: the 2-D Green's function of a line source (0.05 percent), measured convergence order, the layer's reflection against a model too large to return anything ($10^{-5}$), reciprocity in a heterogeneous model ($2\times10^{-6}$), the stability limit, the dispersion line, linearity, the refusals |
 | 2. Its CUDA backend | `acoustic2d`, `device=` | built; merged (gabbro-wave#5, 2026-12-20) | W9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
 | 3. 2-D elastic velocity-stress with a free surface | `elastic2d` | built; merged (gabbro-wave#6, 2026-12-24) | E1 to E7: Lamb's problem against its closed form (1.3 percent at 36 points per shortest S wavelength), a layer over a half-space against a reflectivity reference, the two references against each other, reciprocity, the stability limit, linearity, the refusals |
-| (3, continued) an explosive source | `elastic2d`, `source=explosion` | built; branch `elastic-2d-explosion`, awaiting review (gabbro-wave#7) | E8: a whole space against the closed form, and Garvin's (1956) buried line source (1.3 percent) |
-| (3, continued) its CUDA backend | `elastic2d`, `device=` | built; branch `elastic-2d-cuda`, awaiting review | E9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
+| (3, continued) an explosive source | `elastic2d`, `source=explosion` | built; merged (gabbro-wave#7, 2026-12-24) | E8: a whole space against the closed form, and Garvin's (1956) buried line source (1.3 percent) |
+| (3, continued) its CUDA backend | `elastic2d`, `device=` | built; merged (gabbro-wave#8, 2026-12-24) | E9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
+| (for the adjoints) a free surface for the acoustic tool | `acoustic2d`, `free=` | built; merged (gabbro-wave#10, 2026-12-24) | W10: the source less its image (0.09 percent), the run against the whole space mirrored with a negative image ($8\times10^{-7}$), the layer beside the surface, reciprocity just under it ($5\times10^{-6}$), the stability limit |
+| (for the adjoints) velocity receivers and force sources | `acoustic2d`, `comp=`, `source=` | built; merged (gabbro-wave#11, 2026-12-24) | W11: a volume source's velocity and a force's pressure against their closed forms (0.05 percent; 0.09 under the free surface), reciprocity between the two ($2\times10^{-6}$) |
+| (for the adjoints) pressure and stress receivers | `elastic2d`, `comp=` | built; merged (gabbro-wave#12, 2026-12-24) | E10: an explosion read as $p$ and the three stresses against the closed form ($8\times10^{-4}$), reciprocity with a force ($2.2\times10^{-6}$; 2.4 percent with a point on the free surface) |
+| (for the adjoints) wavefield snapshots | both tools, `snapout=`, `jsnap=` | built; merged (gabbro-wave#13, 2026-12-24) | W12 and E11: every component against receivers on its points, bit for bit, the gather unchanged by `snapout=` |
+| (for the adjoints) a double-precision build of the cpu backend | both tools, `make WAVE_DOUBLE=1` | built; merged (gabbro-wave#14, 2026-12-24) | W13 and E12: double against single ($1.0\times10^{-6}$ to $3.0\times10^{-6}$), and order 8 measured at 7.88 in double |
 | 4. 3-D acoustic and elastic; domain decomposition only where the Overthrust runs demand it | `acoustic3d` and `elastic3d`, sharing `src/wave` (ruled 2026-12-21, sect. 6) | not started; step 0's re-pin is done and item 4 may go forward (sect. 2.3), after the Kristek stencils in `elastic2d` (sect. 6); noted 2026-12-24 00:35 MST | to be stated in its specification: an analytic solution in a homogeneous medium, a measured order, the layer, reciprocity, and the card against the cpu, as in 2-D. ADR 0039 settled the partition pattern |
 | 5. Topography through the mimetic fully-staggered-grid line | not named yet | not started; last, and the most dependent on the literature | to be stated in its specification |
 
@@ -169,7 +174,7 @@ reflection.
 | ADR 0070's order | state | gates |
 |---|---|---|
 | Post-stack time migration of a 2-D stack: phase shift, then Kirchhoff, then Stolt | built: `phaseshift`, `kirchhoff` (rms velocity that may vary along the line) and `stolt` (constant velocity), each with its adjoint, and the worked example `examples/poststack_migration` | a point diffractor and a dipping plane against their closed forms, a diffractor below a velocity step against times traced by Snell's law, two diffractors under different velocities along the line, Kirchhoff's and Stolt's images against phase shift's, the dot-product test (the sibling's `docs/specs/time-migration-v1.md`) |
-| RTM 2-D on the acoustic engine | not started; needs wavefield snapshots or checkpoints from `gabbro-wave` (sect. 4) | the dot-product test first, a point diffractor second; the Marmousi check run by hand once, the day it first produces an image (ADR 0015) |
+| RTM 2-D on the acoustic engine | not started; the wavefield snapshots it needs are built (sect. 4) | the dot-product test first, a point diffractor second; the Marmousi check run by hand once, the day it first produces an image (ADR 0015) |
 | LSRTM (ADR 0082) | not started; right after RTM 2-D, on its operators and their adjoints, ahead of the plane-wave tools and RTM 3-D | to be stated in its specification |
 | RTM 3-D | not started; after item 4 | the criterion of `docs/design/overthrust-model-pin.md` |
 | ETRI | not started; after RTM, since it shares the elastic engine and the imaging condition | to be stated in its specification, from the literature of sect. 2.1 |
@@ -214,11 +219,14 @@ statement is from `gabbro-wave`'s specifications, which say more.
   wavelength and a quarter of that at 36.
 - **The two backends do the same arithmetic**: with `flush=n` the cpu
   and the card write the same bytes, for both tools.
-- **Not there yet, and the adjoints need them**: wavefield snapshots
-  or checkpoints; pressure or stress receivers for `elastic2d`;
-  velocity receivers and a free surface for `acoustic2d`; a
-  double-precision build for a gradient check by finite differences
-  (the field type is one line, `wave_real`).
+- **Built since for the adjoints** (gabbro-wave#10 to #14, merged
+  2026-12-24): wavefield snapshots (`snapout=`); pressure and stress
+  receivers for `elastic2d` (`comp=`); velocity receivers, force
+  sources and a free surface for `acoustic2d` (`comp=`, `source=`,
+  `free=`); a double-precision build of the cpu backend for a
+  gradient check by finite differences (`make WAVE_DOUBLE=1`).
+  Checkpointing, the other route the earlier list named, is not
+  built. *Noted 2026-12-24 12:24 MST.*
 
 ## 5. Verification
 
@@ -276,5 +284,5 @@ example.
    there, with `gabbro-image` keeping the RTM operator's and
    `gabbro-inversion` the FWI gradient (ADR 0079, amended); the
    stencils of Kristek and others (2002) go into `elastic2d` after
-   the five additions of sect. 4's last item and before `elastic3d`,
+   the five additions of sect. 4 (merged 2026-12-24) and before `elastic3d`,
    at order 4 only. *Noted 2026-12-23 23:15 MST.*
