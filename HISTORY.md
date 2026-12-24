@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `99052b4f` (2026-12-24) Merge main into wave-suite-w2-merged: main at 346b20be (#686); HISTORY keeps both sides
 - `527dba85` (2026-12-24) Merge main into wave-suite-w2-merged: main at 12658e68 (#688); HISTORY keeps both sides
 - `594c0abf` (2026-12-24) Merge adr-0083-repro-machines: ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#688)
 - `fd920dc9` (2026-12-24) ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#685)
