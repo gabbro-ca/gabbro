@@ -18,7 +18,7 @@ use std::time::Instant;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
-use gabbro_core::kernels::dix::num;
+use gabbro_core::token;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::zerocross::{self, Fold, Kernel, Master, Scan, Sides, Zerocross};
 use gabbro_core::pipeline::{steps, Step};
@@ -291,8 +291,8 @@ impl ToolArgs for Args {
                 vol.label,
                 vol.kernel.name(),
                 vol.fold.name(),
-                num(z.fmin),
-                num(z.fmax),
+                token::double(z.fmin),
+                token::double(z.fmax),
                 scan.nfft(),
                 kz[0],
                 kz[kz.len().min(2) - 1],

@@ -20,8 +20,8 @@
 
 use crate::axis::snap;
 use crate::kernels::quantile::Notes;
-use crate::kernels::spike::num;
-use crate::meta::{parse_int, Meta};
+use crate::meta::{parse_int64, Meta};
+use crate::token;
 use crate::{bail, Result};
 
 /// The least noise window, in samples (sect. 2).
@@ -35,8 +35,8 @@ pub const UP_LINE: &str = "--up must be given: --up=1 when a positive sample is 
 /// The sense `--up` gives, 1 or -1, read as C reads an int; anything
 /// else, and nothing, is refused with [`UP_LINE`].
 pub fn up(s: Option<&str>) -> Result<i32> {
-    match s.and_then(parse_int) {
-        Some(u @ (1 | -1)) => Ok(u),
+    match s.and_then(parse_int64) {
+        Some(u @ (1 | -1)) => Ok(u as i32),
         _ => bail!("{UP_LINE}"),
     }
 }
@@ -69,10 +69,10 @@ impl Params {
     pub fn check(&self) -> Result<()> {
         let positive = |v: f64| v > 0.0 && v.is_finite();
         if !positive(self.before) || !positive(self.after) {
-            bail!("--before={} and --after={} must each be positive and finite", num(self.before), num(self.after));
+            bail!("--before={} and --after={} must each be positive and finite", token::double(self.before), token::double(self.after));
         }
         if !positive(self.snr) {
-            bail!("--snr={} must be positive and finite", num(self.snr));
+            bail!("--snr={} must be positive and finite", token::double(self.snr));
         }
         if self.nmin < 1 {
             bail!("--nmin={} must be 1 or more, the first motions an event needs", self.nmin);
@@ -81,7 +81,7 @@ impl Params {
         if !inside {
             bail!(
                 "--frac={} must be above 0.5 and at most 1, the fraction of upward first motions a blast needs",
-                num(self.frac)
+                token::double(self.frac)
             );
         }
         Ok(())
@@ -374,14 +374,14 @@ pub fn check_events(ev: &[f64], o1: f64, d1: f64, n1: usize) -> Result<()> {
             bail!("--events holds a value that is nan or inf, in row {r}");
         }
         if !whole(t[0], 2147483647.0) {
-            bail!("--events row {r} names event {}, not a whole number of 0 or more", num(t[0]));
+            bail!("--events row {r} names event {}, not a whole number of 0 or more", token::double(t[0]));
         }
         if t[1] < lo || t[1] > hi {
             bail!(
                 "--events row {r} starts at {}, which the record does not hold: its axis 1 runs from {} to {}",
-                num(t[1]),
-                num(o1),
-                num(snap(o1 + (n1 as f64 - 1.0) * d1))
+                token::double(t[1]),
+                token::double(o1),
+                token::double(snap(o1 + (n1 as f64 - 1.0) * d1))
             );
         }
     }
@@ -456,10 +456,10 @@ impl Picks {
                 bail!("--picks holds a value that is nan or inf, in row {r}");
             }
             if !whole(t[0], nev as f64) {
-                bail!("--picks row {r} names event {}, not a row of the {nev} of --events", num(t[0]));
+                bail!("--picks row {r} names event {}, not a row of the {nev} of --events", token::double(t[0]));
             }
             if !whole(t[1], ntr as f64) {
-                bail!("--picks row {r} names station {}, not a trace of the {ntr} of the record", num(t[1]));
+                bail!("--picks row {r} names station {}, not a trace of the {ntr} of the record", token::double(t[1]));
             }
             if t[2] == 0.0 {
                 np0 += 1;

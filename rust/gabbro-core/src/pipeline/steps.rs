@@ -3244,8 +3244,8 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
         );
     }
     let ntr = m.axes.get(1).map_or(1, |ax| ax.n);
-    if ax1.d.is_nan() || ax1.d <= 0.0 {
-        bail!("d1={} must be positive, the sampling of the record", spike::num(ax1.d));
+    if !(ax1.d.is_finite() && ax1.d > 0.0) {
+        bail!("d1={} must be positive, the sampling of the record", token::double(ax1.d));
     }
     let p = &a.params;
     let nb = firstmotion::span(p.before, ax1.d, n1 + 1);
@@ -3254,16 +3254,16 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
         bail!(
             "--after={} is shorter than one sample of {}; the first motion is searched for in the samples it spans \
              from each pick",
-            spike::num(p.after),
-            spike::num(ax1.d)
+            token::double(p.after),
+            token::double(ax1.d)
         );
     }
     if nb < firstmotion::NNOISE {
         notes.say(format!(
             "--before={} spans fewer than three samples of {}, so no pick has a noise window and every event is \
              unknown",
-            spike::num(p.before),
-            spike::num(ax1.d)
+            token::double(p.before),
+            token::double(ax1.d)
         ));
     }
     let ev = fm_table("events", &a.events, 3, "event,start,picks", "event, start, picks")?;
@@ -3369,14 +3369,14 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     if n3 != nrec {
         bail!("every station must be a master: n3={n3} but n2={nrec}");
     }
-    if a1.d.is_nan() || a1.d <= 0.0 || !a1.o.is_finite() {
+    if !(a1.d.is_finite() && a1.d > 0.0) || !a1.o.is_finite() {
         bail!("axis 1 must be lag, d1 > 0");
     }
     if a1.n < 2 || a1.n > 1 << 26 {
         bail!("the lag axis is too short or too long");
     }
     if z.fmax.is_nan() || z.fmax >= 0.5 / a1.d {
-        bail!("--fmax={} is not below the Nyquist frequency {} Hz", dix::num(z.fmax), dix::num(0.5 / a1.d));
+        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(0.5 / a1.d));
     }
     let names = m.get("xcorr_blocks").map(|v| v.to_string());
     let nblk = m.axes[3..].iter().map(|a| a.n).product();
