@@ -22,6 +22,7 @@ import contextlib
 import io
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -323,14 +324,34 @@ def main():
               'a store with a chunk left out did not come back bit for bit')
 
         ## a chunk lost after the store was finished (a partial copy, an
-        ## object store's loss) is refused against the count its writer
-        ## stored, never read as zeros (F7, the ultrareview of
-        ## 2026-12-24); a chunk left out because it was all zeros is not.
+        ## object store's loss) is said on stderr against the count its
+        ## writer stored, never read as zeros without a word (F7, the
+        ## ultrareview of 2026-12-24); a chunk left out because it was
+        ## all zeros is not. a warning, not a refusal: zarr-python drops
+        ## a chunk another writer fills with zeros, and the count cannot
+        ## tell the two apart.
         chunks = sorted(q for q in part.glob('c/**/*') if q.is_file())
         chunks[len(chunks) // 2].unlink()
-        refuses('a chunk lost since', f'1 of the {len(chunks)} chunks its '
-                'writer stored are missing', 'from=zarr', 'to=rsf', str(part),
-                str(tmp / 'lost.rsf'), 'pack=y')
+        rc, err = run('from=zarr', 'to=rsf', str(part), str(tmp / 'lost.rsf'),
+                      'pack=y')
+        check(rc == 0 and f'1 of the {len(chunks)} chunks its writer stored '
+              f'are not there, and read as zeros' in err,
+              f'a chunk lost since: rc={rc}, stderr={err.strip()!r}')
+        muted = tmp / 'muted.zarr'
+        with zarr_store.create(muted, axes, dtype='float32',
+                               chunks=(2, 2, 2)) as w:
+            w.array[:] = vals
+        za = zarr.open_array(str(muted), mode='r+')
+        za[0:2, 0:2, 0:2] = 0.0
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter('always')
+            fm = zarr_store.open(muted)
+            mv = np.asarray(fm.array[:])
+        want = vals.copy()
+        want[0:2, 0:2, 0:2] = 0.0
+        check(mv.tobytes() == want.tobytes() and len(said) == 1
+              and 'filled them with zeros' in str(said[0].message),
+              f'a store another writer zeroed a chunk of: {[str(x.message) for x in said]}')
 
         ## a store whose writer never closed (a run killed part way)
         ## keeps finished: false and is refused; so is one whose write

@@ -35,6 +35,7 @@ so the core package works without it and the converter names it
 when a zarr pair is asked for without it installed.
 '''
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -140,8 +141,8 @@ class ChunkStore:
         ## a chunk never written reads as the fill value, as zarr has
         ## it: zarr-python leaves out a chunk that is all fill, so a
         ## store with chunks absent is a store. a run that died is told
-        ## by finished: false, and a chunk lost since by the count its
-        ## writer stored (the spec).
+        ## by finished: false and refused; fewer chunks than its writer
+        ## stored is said on stderr (the spec).
         meta = self._arr.attrs.get(PKG)
         if meta is not None and not isinstance(meta, dict):
             raise RsfError(f'{path}: the {PKG} attribute is not a mapping; '
@@ -176,9 +177,11 @@ def open(path):
 
 
 def _check_complete(path, arr, meta):
-    '''refuses a store whose writer never closed (finished: false), or
-    one holding fewer chunks than its writer stored (stored_chunks);
-    a store with neither key reads as zarr has it (the spec).'''
+    '''refuses a store whose writer never closed (finished: false), and
+    warns of one holding fewer chunks than its writer stored
+    (stored_chunks), since zarr-python drops a chunk another writer
+    filled with zeros as a copy loses one; a store with neither key
+    reads as zarr has it (the spec).'''
     meta = meta or {}
     done = meta.get('finished', True)
     if not isinstance(done, bool):
@@ -197,11 +200,13 @@ def _check_complete(path, arr, meta):
                        f'a count; not a store this reader wrote')
     have = arr.nchunks_initialized
     if have < want:
-        raise RsfError(f'{path}: {want - have} of the {want} chunks its '
-                       f'writer stored are missing (a partial copy, or '
-                       f'lost by an object store), and would read as '
-                       f'zeros; copy it again from its source '
-                       f'(docs/specs/chunkstore-v1.md, Round trip)')
+        warnings.warn(f'{path}: {want - have} of the {want} chunks its '
+                      f'writer stored are not there, and read as zeros: '
+                      f'lost in a partial copy or by an object store, or '
+                      f'left out by another writer that filled them with '
+                      f'zeros (zarr-python does); check a copy against '
+                      f'its source (docs/specs/chunkstore-v1.md, Round '
+                      f'trip)', stacklevel=4)
 
 
 class ChunkWriter:

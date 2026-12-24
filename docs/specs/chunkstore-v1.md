@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-24 11:41 MST
+Updated 2026-12-24 11:54 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -72,18 +72,23 @@ and so refused one this writer had made whenever a chunk was all
 zeros.
 
 A chunk lost after the store was finished (a partial copy, or an
-object store's loss) is told from one never written by the count
-the writer stored: when it closes, the writer sets `stored_chunks`
-to the chunks it holds, and a reader that finds fewer refuses the
-store:
+object store's loss) reads as the fill value too, so when it closes
+the writer sets `stored_chunks` to the chunks it holds, and a reader
+that finds fewer says so on stderr and reads the store:
 
-    <path>: <k> of the <n> chunks its writer stored are missing (a
-    partial copy, or lost by an object store), and would read as
-    zeros; copy it again from its source
+    <path>: <k> of the <n> chunks its writer stored are not there, and
+    read as zeros: lost in a partial copy or by an object store, or
+    left out by another writer that filled them with zeros
+    (zarr-python does); check a copy against its source
     (docs/specs/chunkstore-v1.md, Round trip)
 
-A store without `stored_chunks` (one another program wrote) reads as
-Zarr has it, and a copy of it is checked against its source.
+It is a warning, not a refusal: zarr-python deletes a chunk that
+another writer fills with the fill value (`a[:6] = 0` muting
+traces), and the store is then whole, so the count cannot tell that
+from a loss. A store without `stored_chunks` (one another program
+wrote) reads as Zarr has it, and a copy of it is checked against its
+source. Changed 2026-12-24 11:54 MST: the short count was a refusal, which
+refused a store zarr-python had edited.
 
 A run that dies part way leaves chunks it had not written yet, and
 those read as the fill value too, so a writer sets `finished` to
@@ -143,9 +148,9 @@ apply a default to data.
 - A `chunk=` list that does not match the axis count, or a chunk
   of zero, is refused before anything is written.
 - A store whose `finished` is `false` is refused: the run writing
-  it died. A store holding fewer chunks than its `stored_chunks` is
-  refused, naming how many are missing (the round-trip section
-  above).
+  it died (the round-trip section above). A store holding fewer
+  chunks than its `stored_chunks` is read, with a line on stderr
+  naming how many are not there.
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
   strings, whose `history` is not a list of lines, or whose `axes`
