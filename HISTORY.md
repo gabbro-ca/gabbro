@@ -132,6 +132,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `2dbc64d3` (2026-12-23) Merge zarr-group-refuse: io: the zarr writer refuses to replace a Zarr group (#645)
+- `3cac2c3c` (2026-12-23) io: a zarr store whose run didn't finish is refused by its mark
+- `7299716a` (2026-12-23) io: a zarr chunk never written reads as the fill value, as zarr has it
 - `3eb47f9c` (2026-12-23) io: the zarr writer refuses to replace a Zarr group
 - `e79ec518` (2026-12-22) Merge macos-rerun: ci: rerun a macos job github's hosted pool never placed (#624)
 - `27f1cf41` (2026-12-21) Merge suite-side-sentence: tests: the same-file sentences are written out, not taken from detrend's call (#615)
