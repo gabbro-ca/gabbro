@@ -49,7 +49,19 @@ impl Side {
 /// The real file `path` named by `--key`, read whole. A file of another
 /// type is refused, naming the option.
 pub fn read_real(key: &str, path: &Path) -> Result<Side> {
-    let mut r = Reader::open(Some(path))?;
+    read_from(key, path, Reader::open(Some(path))?)
+}
+
+/// [`read_real`], or standard input when `path` is `-`: the second input
+/// of a tool that reads two (correlate, convolve), whose first is then a
+/// file.
+pub fn read_real_or_stdin(key: &str, path: &Path) -> Result<Side> {
+    let stdin = path == Path::new("-");
+    read_from(key, path, Reader::open((!stdin).then_some(path))?)
+}
+
+/// The real samples of the file `path` that `r` has open, read whole.
+fn read_from(key: &str, path: &Path, mut r: Reader) -> Result<Side> {
     let (meta, dtype) = (r.meta(), r.dtype());
     if Precision::of(dtype).is_none() {
         bail!("--{key} must be float or double, and {} is {}", path.display(), dtype.name());

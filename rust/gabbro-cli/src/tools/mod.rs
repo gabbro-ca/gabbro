@@ -16,6 +16,7 @@ pub mod bandpass;
 pub mod beamsteer;
 pub mod chain;
 pub mod clip;
+pub mod correlate;
 pub mod cp;
 pub mod cut;
 pub mod dd;
@@ -134,6 +135,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<bandpass::Args>(),
     tool::<beamsteer::Args>(),
     tool::<clip::Args>(),
+    tool::<correlate::Args>(),
     tool::<cp::Args>(),
     tool::<cut::Args>(),
     tool::<dd::Args>(),

@@ -11,6 +11,7 @@ pub mod attr;
 pub mod bandpass;
 pub mod beamsteer;
 pub mod clip;
+pub mod correlate;
 pub mod cut;
 pub mod dd;
 pub mod deburst;

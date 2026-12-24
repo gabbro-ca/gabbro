@@ -36,6 +36,7 @@ mutter: A mute time file beside a mute line is refused
 mutter: A mute with no line is refused
 slant: A stack with no slope axis is refused
 velan: A scan with no velocity axis is refused
+correlate: A lag past any overlap is refused
 dispersion: The velocity axis must be said
 dispersion: A two-sided gather must say what to do with its branches
 beamsteer: The grid needs a centre, so np= is odd

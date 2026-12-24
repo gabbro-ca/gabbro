@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'correlate', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -50,6 +50,8 @@ RENAMED = {('dispersion', 'side'): 'offsets', ('dd', 'form'): 'rsf-form', ('dd',
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included
 REPORTS = {'disfil', 'attr', 'in'}
+## the tools that read two positional inputs ahead of the output
+INPUTS = {'correlate': 2}
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
 ## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
@@ -149,13 +151,14 @@ def files_by_name(argv, report=False):
     return rest
 
 
-def named_output(args):
-    '''does the call name its output (every ported tool reads one input):
-    --out, a second positional, or a redirect to a file?'''
+def named_output(args, inputs=1):
+    '''does the call name its output (a tool of INPUTS reads more than
+    one input): --out, a positional past the inputs, or a redirect to a
+    file?'''
     if any(a.startswith('--out=') for a in args):
         return True
     files = [a for a in args if not a.startswith('-')]
-    if len(files) >= 2:
+    if len(files) > inputs:
         return True
     try:
         return stat.S_ISREG(os.fstat(1).st_mode)
@@ -186,7 +189,7 @@ def main():
         root = os.environ.get('GB_DATAPATH')
         packed = any(a.lower() in {f'pack={t}' for t in TRUE} for a in argv[1:])
         laid = any(a.startswith('--rsf-') for a in args)
-        if root and not packed and not laid and named_output(args):
+        if root and not packed and not laid and named_output(args, INPUTS.get(tool, 1)):
             args.append(f'--rsf-absdatapath={root}')
         os.execv(RUST, [RUST, tool] + args + ['--format=rsf'])
     os.execv(C, [C] + argv)

@@ -43,6 +43,7 @@ PORT_ONLY = {
     ('filter', '--mem'): 'the --pad transform is held to it, where C capped the length at an int',
     ('fft1', '--mem'): 'each thread\'s transform buffers are held to it, where C takes no mem=',
     ('fft3', '--mem'): 'the slabs and each thread\'s line and scratch are held to it, where C takes no mem=',
+    ('correlate', '--with'): 'the second input, for a step of gb chain or a call from python, which name no positional',
 }
 OPTION = re.compile(r'^\s+(?:-\w, )?(--[a-z0-9][a-z0-9-]*)')
 

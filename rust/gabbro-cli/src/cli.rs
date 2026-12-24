@@ -164,6 +164,32 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
     Ok((ax, v))
 }
 
+/// The second input of a tool that reads two (convolve's filter,
+/// correlate's second traces): `--key=FILE`, as a step of a chain or a
+/// call from python names it, or else the second positional, as the C
+/// tools take it (`-` for standard input, when the first is a file),
+/// refused with `missing` when there is none. The options
+/// come back with that positional taken out, so the rest are the input
+/// and the output as for any tool, with the second input and the inputs
+/// the history line records. Naming it both ways leaves a positional too
+/// many, which the files' own rule refuses.
+pub fn second_input(common: &Common, named: Option<&Path>, missing: &str) -> Result<(Common, PathBuf, Vec<Option<PathBuf>>)> {
+    let mut rest = common.clone();
+    let second = match named {
+        Some(p) => p.to_path_buf(),
+        None if rest.files.len() < 2 => bail!("{missing}"),
+        None => rest.files.remove(1),
+    };
+    let (mut inputs, _) = rest.files(1)?;
+    if inputs[0].is_none() && dash(&second).is_none() {
+        bail!("both inputs are standard input; name one of them");
+    }
+    if named.is_none() {
+        inputs.push(dash(&second));
+    }
+    Ok((rest, second, inputs))
+}
+
 /// The files the side inputs `sides` read (an RSF header and its binary,
 /// or a store), which no output may overwrite: the reader's own list, so
 /// a header's binary elsewhere is held as the input's is. A file that
