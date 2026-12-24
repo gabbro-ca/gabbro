@@ -17,6 +17,7 @@ pub mod chain;
 pub mod clip;
 pub mod cp;
 pub mod cut;
+pub mod deburst;
 pub mod deco;
 pub mod detrend;
 pub mod dip;
@@ -135,6 +136,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<dip::Args>(),
     tool::<disfil::Args>(),
     tool::<dix::Args>(),
+    tool::<deburst::Args>(),
     tool::<envelope::Args>(),
     tool::<fft1::Args>(),
     tool::<fft3::Args>(),

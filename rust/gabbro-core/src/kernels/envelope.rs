@@ -47,18 +47,8 @@ impl EnvelopePlan {
     }
 
     fn trace<T: Real>(&self, t: &mut [T], w: &mut ComplexScratch) {
-        let n = self.fft.len();
-        for (c, &x) in w.data.iter_mut().zip(t.iter()) {
-            *c = Complex::new(x.as_(), 0.0);
-        }
-        self.fft.forward(w);
-        // the analytic weights: bin 0 (and the Nyquist bin n/2 of an even
-        // length) kept, the positive frequencies doubled, the negative ones
-        // zeroed
-        w.data[1..n.div_ceil(2)].iter_mut().for_each(|c| *c *= 2.0);
-        w.data[n / 2 + 1..].fill(Complex::new(0.0, 0.0));
-        self.fft.inverse(w);
-        let s = 1.0 / n as f64;
+        analytic(&self.fft, w, t);
+        let s = 1.0 / self.fft.len() as f64;
         for (v, c) in t.iter_mut().zip(&w.data) {
             *v = T::of_f64(match self.output {
                 // hypot, so a double sample above about 1e154 doesn't overflow
@@ -80,6 +70,31 @@ impl EnvelopePlan {
         }
         data.par_chunks_mut(n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
         Ok(())
+    }
+}
+
+/// The analytic signal of the trace `t` in `w.data`, times the length
+/// (the inverse is unscaled): bin 0 (and the Nyquist bin n/2 of an even
+/// length) kept, the positive frequencies doubled, the negative ones
+/// zeroed. `fft` is of the trace's length.
+fn analytic<T: Real>(fft: &ComplexFft, w: &mut ComplexScratch, t: &[T]) {
+    let n = fft.len();
+    for (c, &x) in w.data.iter_mut().zip(t) {
+        *c = Complex::new(x.as_(), 0.0);
+    }
+    fft.forward(w);
+    w.data[1..n.div_ceil(2)].iter_mut().for_each(|c| *c *= 2.0);
+    w.data[n / 2 + 1..].fill(Complex::new(0.0, 0.0));
+    fft.inverse(w);
+}
+
+/// The envelope of the trace `t` into `env`, in double: the modulus of
+/// its analytic signal.
+pub fn envelope_into<T: Real>(fft: &ComplexFft, w: &mut ComplexScratch, t: &[T], env: &mut [f64]) {
+    analytic(fft, w, t);
+    let s = 1.0 / fft.len() as f64;
+    for (e, c) in env.iter_mut().zip(&w.data) {
+        *e = (c * s).norm();
     }
 }
 
