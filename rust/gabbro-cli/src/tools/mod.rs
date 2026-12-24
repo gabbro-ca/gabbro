@@ -18,6 +18,7 @@ pub mod chain;
 pub mod clip;
 pub mod cp;
 pub mod cut;
+pub mod dd;
 pub mod deburst;
 pub mod deco;
 pub mod detrend;
@@ -135,6 +136,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<clip::Args>(),
     tool::<cp::Args>(),
     tool::<cut::Args>(),
+    tool::<dd::Args>(),
     tool::<deco::Args>(),
     tool::<detrend::Args>(),
     tool::<dip::Args>(),

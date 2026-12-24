@@ -12,6 +12,7 @@ pub mod bandpass;
 pub mod beamsteer;
 pub mod clip;
 pub mod cut;
+pub mod dd;
 pub mod deburst;
 pub mod deco;
 pub mod detrend;

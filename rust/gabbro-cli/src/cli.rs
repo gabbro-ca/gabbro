@@ -9,14 +9,15 @@
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::io::{Container, Reader, Writer};
 use gabbro_core::pipeline::{self, Pipeline, Step};
-use gabbro_core::{bail, Dtype, Error, Layout, Meta, Result, VERSION};
+use gabbro_core::{bail, Dtype, Encoding, Error, Layout, Meta, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
-const ROUTING: &[&str] = &["files", "out", "o", "format", "rsf_reldatapath", "rsf_absdatapath", "verbose"];
+const ROUTING: &[&str] = &["files", "out", "o", "format", "rsf_reldatapath", "rsf_absdatapath", "rsf_form", "verbose"];
 
 /// What an output is written as (`--format`).
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +29,9 @@ pub enum OutFormat {
     /// an RSF header and its binary
     Rsf,
 }
+
+/// The forms `--rsf-form` names.
+const FORMS: [Encoding; 3] = [Encoding::Native, Encoding::Xdr, Encoding::Ascii];
 
 /// The options every tool takes (flattened into each tool's arguments).
 #[derive(clap::Args, Debug, Clone, Default)]
@@ -60,6 +64,12 @@ pub struct Common {
     /// gabbro/rsf in the user's cache directory
     #[arg(long, value_name = "DIR", num_args = 0..=1, require_equals = true, help_heading = "Output")]
     pub rsf_absdatapath: Option<Option<PathBuf>>,
+    /// how an RSF output spells its samples: native (the host's byte
+    /// order), xdr (big-endian) or ascii (text, eight numbers to a line).
+    /// xdr and ascii hold float samples only
+    #[arg(long, value_name = "FORM", help_heading = "Output", value_parser = PossibleValuesParser::new(FORMS.map(Encoding::name))
+          .try_map(|s| FORMS.into_iter().find(|f| f.name() == s).ok_or("no such form")))]
+    pub rsf_form: Option<Encoding>,
     /// say more
     #[arg(short, long)]
     pub verbose: bool,
@@ -74,6 +84,11 @@ impl Common {
         }
     }
 
+    /// How an RSF output spells its samples: `--rsf-form`'s, native unless said.
+    pub fn form(&self) -> Encoding {
+        self.rsf_form.unwrap_or(Encoding::Native)
+    }
+
     /// The container `--format` names, if any.
     pub fn container(&self) -> Option<Container> {
         self.format.map(|f| match f {
@@ -86,7 +101,7 @@ impl Common {
     /// The output `path` (stdout for None) for a cube `meta` describes
     /// with samples of `dtype`, as these options say.
     pub fn writer(&self, path: Option<&Path>, meta: &Meta, dtype: Dtype, inputs: &[PathBuf]) -> Result<Writer> {
-        Writer::create_as(path, meta, dtype, self.container(), self.layout(), inputs)
+        Writer::create_as(path, meta, dtype, self.container(), self.layout(), self.form(), inputs)
     }
 
     /// `n` inputs and the output: the positionals in order, `--out`
@@ -227,7 +242,7 @@ pub fn write_side(
     block: gabbro_core::io::Block,
     inputs: &[PathBuf],
 ) -> Result<()> {
-    if let Some(note) = gabbro_core::pipeline::side::write(path, meta, dtype, block, common.layout(), inputs)? {
+    if let Some(note) = gabbro_core::pipeline::side::write(path, meta, dtype, block, common.layout(), common.form(), inputs)? {
         eprintln!("{tool}: {note}");
     }
     Ok(())

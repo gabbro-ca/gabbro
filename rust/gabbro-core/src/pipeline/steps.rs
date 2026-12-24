@@ -2192,6 +2192,43 @@ impl WholeRun for CpRun {
     }
 }
 
+// ---- dd -----------------------------------------------------------------------
+
+struct DdSpec {
+    to: Option<Dtype>,
+    notes: Notes,
+}
+
+/// `gb dd`: the samples as `to` (the input's type when None). A complex
+/// input made real is said in `notes`, since its imaginary part is gone.
+pub fn dd(to: Option<Dtype>, notes: Notes) -> Step {
+    Box::new(DdSpec { to, notes })
+}
+
+impl StepSpec for DdSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let to = self.to.unwrap_or(dtype);
+        if dtype.is_complex() && !to.is_complex() {
+            self.notes.say(format!(
+                "complex data written as {} keeps the real part only; the imaginary part is dropped",
+                crate::kernels::dd::type_name(to)
+            ));
+        }
+        Ok(Started { meta: m.clone(), dtype: to, run: Run::Trace(Box::new(DdRun { from: dtype, to })) })
+    }
+}
+
+struct DdRun {
+    from: Dtype,
+    to: Dtype,
+}
+
+impl TraceRun for DdRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(crate::kernels::dd::convert(b, self.from, self.to))
+    }
+}
+
 // ---- put ----------------------------------------------------------------------
 
 struct PutSpec(Put);

@@ -92,10 +92,11 @@ impl ToolArgs for Args {
         let stamp = cli::stamp(Self::NAME, m, &inputs);
         let files: Vec<PathBuf> = inputs.into_iter().flatten().collect();
         let layout = self.common.layout();
+        let form = self.common.form();
         let at = path.clone();
         let masks = MaskOut::new(move |meta: &Meta, dtype: Dtype| {
             let meta = Meta { history: vec![stamp.clone()], ..meta.clone() };
-            Writer::create_as(Some(&at), &meta, dtype, None, layout.clone(), &files)
+            Writer::create_as(Some(&at), &meta, dtype, None, layout.clone(), form, &files)
         });
         cli::run_step(Self::NAME, m, &self.common, None, steps::eventmask(self.op(), Some(masks.clone()))?)?;
         let Some(file) = masks.take() else { return Ok(()) };

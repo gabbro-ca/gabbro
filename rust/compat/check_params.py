@@ -35,7 +35,7 @@ import tomllib
 from check_reference import HERE, shim
 
 TOOLS = HERE.parent.parent / 'tools'
-EVERY_TOOL = {'--out', '--format', '--rsf-reldatapath', '--rsf-absdatapath', '--verbose', '--help'}
+EVERY_TOOL = {'--out', '--format', '--rsf-reldatapath', '--rsf-absdatapath', '--rsf-form', '--verbose', '--help'}
 ## options the port takes where the C tool has no param, each on purpose:
 ## (tool, option) and why
 PORT_ONLY = {

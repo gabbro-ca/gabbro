@@ -142,7 +142,7 @@ impl ToolArgs for Args {
         if let Some(note) = out.note() {
             eprintln!("detrend: {note}");
         }
-        let mut tout = side::writer(tpath, &out_meta, dtype, self.common.layout(), &files)?;
+        let mut tout = side::writer(tpath, &out_meta, dtype, self.common.layout(), self.common.form(), &files)?;
         if let Some(note) = tout.note() {
             eprintln!("detrend: {note}");
         }
