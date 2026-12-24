@@ -17955,6 +17955,44 @@ def test_timeshift(build, work):
           and not (work / 'ts_t6c_o.rsf').exists(), pr.stderr)
 
 
+def test_pickheatmap_ref_zero_bins(build, work):
+    ## the curve pickpanel writes, zero outside its range, taken as ref=:
+    ## its zero bins were read as a reference of 0 m/s and the picks
+    ## there lost or moved; now they are left out and counted, as ftan,
+    ## eikonal and pickdisp read the same file (issue #680)
+    A   = rsf.Axis
+    nz  = 28
+    fq  = 0.5 + 0.25 * np.arange(nz)
+    dp  = work / 'hmz_dots.rsf'
+    with rsf.create(dp, axes=[A(nz), A(1), A(1)], dtype='complex64',
+                    data_format='native_complex') as w:
+        w.array[:] = (fq + 1j * 840.0).reshape(1, 1, nz)
+    pp  = work / 'hmz_pairs.rsf'
+    write_input(pp, np.array([[0, 1, 0, 0, 2000, 0]], '=f4'), [A(6), A(1)])
+    cv  = np.where((np.arange(nz) >= 6) & (np.arange(nz) < 20), 840.0, 0.0)
+    cps = {}
+    for tag, v in (('curve', cv), ('flat', np.full(nz, 840.0)), ('none', np.zeros(nz))):
+        cps[tag] = work / f'hmz_{tag}.rsf'
+        write_input(cps[tag], v.astype('=f4'), [A(nz, 0.25, 0.5, 'Frequency', 'Hz')])
+    P   = ['pairs=' + str(pp), 'fmin=0.5', 'fmax=7.25', 'nf=28']
+    p, pk, _, rv = hm_run(build, work, 'hmz_c', dp, *P, f'ref={cps["curve"]}')
+    p2, pk2, _, _ = hm_run(build, work, 'hmz_f', dp, *P, f'ref={cps["flat"]}')
+    ok = pk is not None and pk2 is not None
+    check('pickheatmap ref= of a pickpanel curve says on stderr that its zero bins are left out',
+          ok and f'ref={cps["curve"]}: 14 of its 28 frequency bins are zero, outside the curve, '
+          f'and left out\n' in p.stderr, p.stderr)
+    check('pickheatmap ref= of a pickpanel curve: no reference of 0 m/s, the curve held at its ends',
+          ok and np.allclose(rv, 840.0), rv)
+    check('pickheatmap ref= of a pickpanel curve picks as the curve without its zero bins does',
+          ok and np.array_equal(pk, pk2) and np.all(pk > 0), (pk, pk2) if ok else p.stderr + p2.stderr)
+    out = work / 'hmz_none_out.rsf'
+    p   = run(build, 'pickheatmap', *P, f'ref={cps["none"]}', dp, out=out)
+    check('pickheatmap refuses a ref= zero at every frequency and writes nothing',
+          p.returncode == 1 and not out.exists()
+          and p.stderr == 'pickheatmap: ref= is zero at every frequency: no curve to follow\n',
+          f'exit {p.returncode}: {p.stderr!r}')
+
+
 def test_pickheatmap(build, work):
     paths, dist, dots, curves, p6 = hm_synth(work, 's')
     P = dict(HM_A)
@@ -23101,6 +23139,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
+        test_pickheatmap_ref_zero_bins(build, work)
         test_matchfilter(build, work)
         test_pickclean(build, work)
         test_timeshift(build, work)

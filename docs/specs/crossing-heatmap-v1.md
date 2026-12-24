@@ -145,7 +145,12 @@ more the third and fourth (an HVSR envelope's median and 95th
 percentile) blended with weight `p95wt=` times
 $1 - (f - f_{min})/(f_{max} - f_{min})$, clipped to $[0, 1]$, on the fourth. A
 curve whose largest value is below 50 is read as km/s, and stderr
-says so (D9). Refused before any output opens (D18): two or more
+says so (D9). A bin of zero, as `pickpanel` writes outside its
+curve, is outside the curve: it is left out, the curve is followed
+between the bins left and held at its ends, and stderr counts the
+bins left out, as `ftan`, `eikonal` and `pickdisp` read the same
+file (issue #680); a curve zero at every frequency is refused.
+Refused before any output opens (D18): two or more
 rows on an axis 2 labelled `Pair`, the picks of `pickdisp`, `ftan`
 and this tool; $n_1 = 2$ with axis 1 not in Hz, the points of a
 `pickdisp` or `ftan` reference; and exactly two rows.

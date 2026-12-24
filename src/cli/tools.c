@@ -5677,10 +5677,13 @@ static const gb_param params_pickheatmap[] = {
       "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
       "rows (an HVSR envelope's median and 95th percentile) blended "
       "by p95wt=; m/s, or km/s when its largest value is below 50, "
-      "which stderr says. Refused: two or more rows on an axis 2 "
-      "labelled Pair (the picks of pickdisp, ftan and this tool), "
-      "n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), "
-      "and n2 = 2", NULL, "in" },
+      "which stderr says; a bin of zero, as pickpanel writes "
+      "outside its curve, is outside the curve and is left out and "
+      "counted on stderr, the curve held at its ends past them. "
+      "Refused: a curve zero at every frequency, two or more rows "
+      "on an axis 2 labelled Pair (the picks of pickdisp, ftan and "
+      "this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan "
+      "reference), and n2 = 2", NULL, "in" },
     { "recs",     "string", NULL,
       "station coordinates for pairout= when pairs= has n1 = 3: "
       "float, n1 = 2 (x, y in metres), n2 = stations", NULL, "in" },
