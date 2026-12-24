@@ -2738,6 +2738,16 @@ def test_file_key_tools(build, work):
     q      = call([build / 'gbdetrend', 'ft_in.rsf', 'ft_o.rsf', 'trendout=ft_x.rsf', 'out=ft_x.rsf'])
     check('[control] scale and detrend say the two sentences of the same-file rule',
           p.stderr == 'scale: ' + s_out and q.stderr == 'detrend: ' + s_side, f'{p.stderr!r} {q.stderr!r}')
+    ## [control] standard output to another file than the side output
+    ## writes both, as before (issue #610)
+    with open(work / 'ft_st_out.rsf', 'wb') as fh:
+        p = subprocess.run([str(build / 'gbdetrend'), 'ft_in.rsf', 'trendout=ft_st_trend.rsf', 'knot=2'],
+                           stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.PIPE, text=True, env=env, cwd=work)
+    check('[control] detrend trendout=t > o, two files, writes both',
+          p.returncode == 0 and (work / 'ft_st_out.rsf').stat().st_size > 0
+          and (work / 'ft_st_trend.rsf').exists(), f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    for name in ('ft_st_out.rsf', 'ft_st_trend.rsf'):
+        (work / name).unlink(missing_ok=True)
     before = sorted(f.name for f in work.iterdir())
 
     def refused(what, argv, want, stdin=None):
@@ -2753,6 +2763,11 @@ def test_file_key_tools(build, work):
         for f in work.iterdir():
             if f.name not in before:
                 f.unlink()
+
+    def to_stdout(argv, name):
+        with open(work / name, 'wb') as fh:
+            return subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, stdout=fh,
+                                  stderr=subprocess.PIPE, text=True, env=env, cwd=work)
 
     for tool, params in sorted(keys.items()):
         d     = json.loads(call([build / f'gb{tool}', '--describe']).stdout)
@@ -2788,6 +2803,17 @@ def test_file_key_tools(build, work):
             for what, argv, val in forms:
                 refused(f'{tool} {key}= {what} is refused in the sentence of a side output, and nothing is written',
                         argv, said % val)
+            ## the file standard output is redirected to, which the shell
+            ## made before the tool ran: the output replaced the side
+            ## output at exit 0 (issue #610)
+            st = work / 'ft_st.rsf'
+            p  = to_stdout([build / 'gb', tool, *pos, f'{key}=ft_st.rsf'], st.name)
+            check(f'{tool} {key}= the file standard output goes to is refused in the sentence of a side output, '
+                  f'and nothing is written',
+                  p.returncode == 1 and p.stderr == said % 'ft_st.rsf' and st.stat().st_size == 0
+                  and all(f.read_bytes() == b for f, b in keep.items()),
+                  f'exit {p.returncode}, {st.stat().st_size} bytes: {p.stderr[-300:]!r}')
+            st.unlink()
         ## two side outputs of one call that name one file: the second
         ## written won at exit 0, and the call could never give both.
         ## the later of the two in the tool's table is the one named.

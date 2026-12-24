@@ -186,6 +186,20 @@ def _same_as_stdin(path):
             and (sp.st_dev, sp.st_ino) == (si.st_dev, si.st_ino))
 
 
+def _same_as_stdout(path):
+    '''the file standard output is redirected to, by device and inode,
+    when stdout is a file at all: the shell makes it before the tool
+    starts, so `tool qout=s.rsf > s.rsf` names one file twice (issue
+    #610, same_as_stdout of gbcli.c).'''
+    try:
+        so = os.fstat(1)
+        sp = os.stat(path)
+    except (OSError, ValueError):
+        return False
+    return (stat.S_ISREG(so.st_mode)
+            and (sp.st_dev, sp.st_ino) == (so.st_dev, so.st_ino))
+
+
 def file_params(tool):
     '''the parameters of a tool that name a file, by the table
     generated from the tool.toml files (fileparams.py): the file key
@@ -251,8 +265,9 @@ def side_clash(opt, pos, outputs, reads=()):
     or its output, or None: the C front end's rule for an output a
     parameter names (gbcli_output_named). the file may be no
     positional (the inputs and the primary output alike), not input=,
-    output= or out=, not the file on standard input, and not the file
-    a parameter of reads names, and not the file of a side output
+    output= or out=, not the file on standard input or the one
+    standard output is redirected to, and not the file a parameter of
+    reads names, and not the file of a side output
     before it in outputs: two side outputs that name one file could
     never both be given, and the second written won at exit 0
     (`qout=x.rsf tierout=x.rsf`). a - is no file and clashes with
@@ -275,7 +290,7 @@ def side_clash(opt, pos, outputs, reads=()):
         dst = opt.get(key)
         if not dst or dst == '-':
             continue
-        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst):
+        if any(_same_file(f, dst) for f in files) or _same_as_stdin(dst) or _same_as_stdout(dst):
             return key, dst
         files.append(dst)
     return None

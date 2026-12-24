@@ -518,6 +518,10 @@ check "a small file on stdin is not overwritten by its own output" "1 10" \
 # a side output named by a parameter is held to the same rule.
 check "a side output that is the file on stdin is refused" "1 10" \
     "$("$GB"detrend trendout="$WORK/self_small.rsf" < "$WORK/self_small.rsf" >/dev/null 2>&1; echo $?) $("$GB"attr want=total < "$WORK/self_small.rsf")"
+# and to the file stdout is redirected to, which the shell has made
+# before the tool starts (issue #610).
+check "a side output that is the file stdout goes to is refused" "1 0" \
+    "$("$GB"detrend trendout="$WORK/self_st.rsf" < "$WORK/self_small.rsf" > "$WORK/self_st.rsf" 2>/dev/null; echo $?) $(wc -c < "$WORK/self_st.rsf" | tr -d ' ')"
 # a named output that existed before the run is emptied on a refusal,
 # never deleted: the handle removes only what it created.
 "$GB"spike n1=5 out="$WORK/self_prev.rsf"
