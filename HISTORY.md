@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `594c0abf` (2026-12-24) Merge adr-0083-repro-machines: ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#688)
 - `fd920dc9` (2026-12-24) ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#685)
 - `7b6f0a8b` (2026-12-24) Merge wave-rulings-2026-12-21: ADR 0070, ADR 0079 and wave-suite.md: the four gabbro-wave rulings of 2026-12-21 (#659)
 - `55c86b37` (2026-12-24) Merge ci-runner-comment: ci: the runner comment says the jobs run on github's runners (#675)
