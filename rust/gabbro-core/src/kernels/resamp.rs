@@ -4,8 +4,11 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/resamp/main.c.
 
+use std::num::NonZeroUsize;
+
 use crate::axis::{snap, Axis};
-use crate::kernels::quantile::{num, Notes};
+use crate::kernels::quantile::Notes;
+use crate::token;
 use crate::{bail, Real, Result};
 
 /// The output grid asked for: its interval, and its origin and count
@@ -14,7 +17,7 @@ use crate::{bail, Real, Result};
 pub struct Resamp {
     pub d1: f64,
     pub o1: Option<f64>,
-    pub n1: Option<i64>,
+    pub n1: Option<NonZeroUsize>,
 }
 
 /// A grid settled on an input's axis 1: the input's count, origin and
@@ -34,10 +37,10 @@ impl Resamp {
     /// input is read.
     pub fn check(&self) -> Result<()> {
         if !self.d1.is_finite() {
-            bail!("--d1={} is not finite", num(self.d1));
+            bail!("--d1={} is not finite", token::double(self.d1));
         }
         if self.d1 <= 0.0 {
-            bail!("--d1={} is not a positive interval", num(self.d1));
+            bail!("--d1={} is not a positive interval", token::double(self.d1));
         }
         Ok(())
     }
@@ -57,10 +60,10 @@ impl Resamp {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
         }
         if !d.is_finite() {
-            bail!("the input's d1={} is not finite", num(d));
+            bail!("the input's d1={} is not finite", token::double(d));
         }
         if !o.is_finite() {
-            bail!("the input's o1={} is not finite", num(o));
+            bail!("the input's o1={} is not finite", token::double(o));
         }
         // the input's last coordinate, with a hair of tolerance so a grid
         // that lands exactly on the end is inside, not past it
@@ -68,28 +71,29 @@ impl Resamp {
         let eps = 1e-9 * d;
         let onew = self.o1.unwrap_or(o);
         if !onew.is_finite() {
-            bail!("--o1={} is not finite", num(onew));
+            bail!("--o1={} is not finite", token::double(onew));
         }
         if !(onew >= o - eps && onew <= tend + eps) {
-            bail!("--o1={} lies outside the input's axis, {} to {}", num(onew), num(o), num(tend));
+            bail!("--o1={} lies outside the input's axis, {} to {}", token::double(onew), token::double(o), token::double(tend));
         }
         let n = match self.n1 {
-            Some(n) if n < 1 => bail!("--n1={n} must be positive"),
             Some(n) => {
+                let n = n.get();
                 // every value here is a number (onew and d1 finite), so past is >
                 if onew + (n - 1) as f64 * dnew > tend + eps {
                     bail!(
                         "--n1={n} at --d1={} reaches past the input, whose axis ends at {}: resamp interpolates, it never extrapolates",
-                        num(dnew),
-                        num(tend)
+                        token::double(dnew),
+                        token::double(tend)
                     );
                 }
-                n as usize
+                n
             }
             None => {
                 let n = ((tend - onew) / dnew + 1e-9).floor() + 1.0;
-                if n > i32::MAX as f64 {
-                    bail!("more samples than an int can count: --d1={} across the input's span", num(dnew));
+                // past 2^53 the count itself is no longer exact
+                if n > (1u64 << 53) as f64 {
+                    bail!("--d1={} across the input's span gives more samples than a double counts exactly", token::double(dnew));
                 }
                 // as C saturates it: nan to the least, which is then 1
                 if n >= 1.0 { n as usize } else { 1 }
@@ -99,11 +103,11 @@ impl Resamp {
         // aliases whatever lies above the new nyquist (one sample has no
         // spectrum to alias)
         if dnew > d && nin > 1 {
-            let ny = num(snap(0.5 / dnew));
+            let ny = token::double(snap(0.5 / dnew));
             notes.say(format!(
                 "--d1={} is coarser than the input's d1={} and no anti-alias filter is applied: energy above the new Nyquist, {ny}, aliases; run bandpass --fhi at or below {ny} first",
-                num(dnew),
-                num(d)
+                token::double(dnew),
+                token::double(d)
             ));
         }
         Ok(Grid { nin, o, d, n, onew, dnew })
@@ -134,8 +138,8 @@ impl Grid {
 mod tests {
     use super::*;
 
-    fn grid(d1: f64, o1: Option<f64>, n1: Option<i64>, a: &Axis) -> Result<Grid> {
-        Resamp { d1, o1, n1 }.grid(a, &Notes::default())
+    fn grid(d1: f64, o1: Option<f64>, n1: Option<usize>, a: &Axis) -> Result<Grid> {
+        Resamp { d1, o1, n1: n1.and_then(NonZeroUsize::new) }.grid(a, &Notes::default())
     }
 
     #[test]

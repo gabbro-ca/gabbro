@@ -7,18 +7,8 @@
 
 use crate::axis::Axis;
 use crate::meta::{Meta, MAX_AXES};
+use crate::token;
 use crate::{bail, Result};
-
-/// A number as a message gives it: positional, and nan, inf and -inf.
-pub fn num(v: f64) -> String {
-    if v.is_nan() {
-        "nan".into()
-    } else if v.is_infinite() {
-        (if v > 0.0 { "inf" } else { "-inf" }).into()
-    } else {
-        v.to_string()
-    }
-}
 
 /// The `n` numbers of a comma-separated list, read as C's strtod reads
 /// each: a list shorter than `n` repeats its last entry, a longer one
@@ -53,7 +43,7 @@ pub struct Spike {
     pub label: Vec<Option<String>>,
     pub unit: Vec<Option<String>>,
     pub k: Vec<Option<String>>,
-    pub nsp: Option<i64>,
+    pub nsp: Option<usize>,
     pub mag: Option<String>,
 }
 
@@ -105,10 +95,6 @@ impl Spike {
             bail!("the product of the --n of axes 1..{nd} overflows int64");
         }
         let nsp = self.nsp.unwrap_or(1);
-        if nsp < 0 {
-            bail!("--nsp={nsp} must not be negative");
-        }
-        let nsp = nsp as usize;
         let (mut k, mut mag) = (vec![Vec::new(); nd], Vec::new());
         if nsp > 0 {
             mag = list("--mag", self.mag.as_deref().unwrap_or("1"), nsp)?;
@@ -116,7 +102,7 @@ impl Spike {
                 let given = at(&self.k, ax);
                 for v in list(&format!("--k={ax}"), given.as_deref().unwrap_or("0"), nsp)? {
                     if v.fract() != 0.0 || !(0.0..=n[ax - 1] as f64).contains(&v) {
-                        bail!("--k={ax}={} is outside 0..{}, the samples of axis {ax}", num(v), n[ax - 1]);
+                        bail!("--k={ax}={} is outside 0..{}, the samples of axis {ax}", token::double(v), n[ax - 1]);
                     }
                     k[ax - 1].push(v as usize);
                 }
@@ -127,8 +113,8 @@ impl Spike {
             let d = at(&self.d, ax).unwrap_or(if ax == 1 { 0.004 } else { 0.1 });
             // zero would give every sample one coordinate, and a negative
             // interval reverses the axis, which reverse does
-            if d.is_nan() || d <= 0.0 {
-                bail!("--d={ax}={} must be positive", num(d));
+            if !(d.is_finite() && d > 0.0) {
+                bail!("--d={ax}={} must be finite and positive", token::double(d));
             }
             let mut a = Axis::new(len, d, at(&self.o, ax).unwrap_or(0.0));
             a.label = Some(at(&self.label, ax).unwrap_or_else(|| (if ax == 1 { "Time" } else { "Distance" }).into()));
@@ -215,6 +201,6 @@ mod tests {
         assert!(plan(Spike { n: vec![Some(0)], ..Spike::default() }).contains("must be positive"));
         assert!(plan(Spike { n: vec![Some(4)], k: vec![Some("5".into())], ..Spike::default() }).contains("outside 0..4"));
         assert!(plan(Spike { n: vec![Some(4)], d: vec![Some(0.0)], ..Spike::default() }).contains("--d=1=0"));
-        assert!(plan(Spike { n: vec![Some(4)], nsp: Some(-1), ..Spike::default() }).contains("negative"));
+        assert!(plan(Spike { n: vec![Some(4)], d: vec![Some(f64::INFINITY)], ..Spike::default() }).contains("finite"));
     }
 }
