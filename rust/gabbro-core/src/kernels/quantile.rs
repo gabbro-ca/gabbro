@@ -7,6 +7,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use rayon::prelude::*;
+
 use crate::axis::Axis;
 use crate::token;
 use crate::{bail, Meta, Real, Result};
@@ -70,27 +72,31 @@ impl Quantile {
     }
 
     /// The percentiles of `v` (all of the input, which is sorted in
-    /// place): the finite values alone, how many others were left out
-    /// said in `notes`. A float input is interpolated in double and
-    /// rounded once; a double one in numpy's form.
+    /// place, in parallel, -0 as 0): the finite values alone, how many
+    /// others were left out said in `notes`. A float input is
+    /// interpolated in double and rounded once; a double one in numpy's
+    /// form.
     pub fn of<T: Real>(&self, v: &mut Vec<T>, notes: &Notes) -> Result<Vec<T>> {
         let total = v.len();
-        let mut kept = 0;
-        for i in 0..total {
-            let x = if self.abs { v[i].abs() } else { v[i] };
-            if x.is_finite() {
-                v[kept] = x;
-                kept += 1;
+        v.retain_mut(|x| {
+            if self.abs {
+                *x = x.abs();
             }
-        }
-        v.truncate(kept);
+            // -0 as 0, so values that compare equal are equal bits; a plain
+            // add, since an algebraic one (Real::fadd) may be dropped
+            *x = *x + T::zero();
+            x.is_finite()
+        });
+        let kept = v.len();
         if kept < total {
             notes.say(format!("{} nan or inf values left out; the percentiles are of the {kept} finite values", total - kept));
         }
         if kept == 0 {
             bail!("no value is finite; nothing to rank");
         }
-        v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        // equal values are equal bits, so an unstable sort orders them as a
+        // stable one would, whatever the threads
+        v.par_sort_unstable_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         let double = size_of::<T>() == size_of::<f64>();
         Ok(self
             .pct
@@ -183,6 +189,17 @@ mod tests {
         assert_eq!(notes.take(), ["2 nan or inf values left out; the percentiles are of the 2 finite values"]);
         let mut v = vec![f32::NAN];
         assert_eq!(q.of(&mut v, &notes).unwrap_err().to_string(), "no value is finite; nothing to rank");
+    }
+
+    #[test]
+    fn a_negative_zero_ranks_as_zero_and_the_threads_change_nothing() {
+        let q = Quantile::parse("0,25,50", false).unwrap();
+        let v: Vec<f64> = (0..10_000).map(|k| if k % 2 == 0 { -0.0 } else { 0.0 }).chain([1.0, -1.0]).collect();
+        let one = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+        let serial = one.install(|| q.of(&mut v.clone(), &Notes::default()).unwrap());
+        let parallel = q.of(&mut v.clone(), &Notes::default()).unwrap();
+        assert_eq!(serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), [(-1.0f64).to_bits(), 0, 0]);
+        assert_eq!(serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), parallel.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
     }
 
     #[test]
