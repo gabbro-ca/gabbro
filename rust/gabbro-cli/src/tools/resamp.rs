@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/resamp/main.c.
 
+use std::num::NonZeroUsize;
+
 use clap::ArgMatches;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::resamp::Resamp;
@@ -40,8 +42,8 @@ pub struct Args {
     #[arg(long)]
     pub o1: Option<f64>,
     /// the output sample count; the last sample must lie inside the input's span [default: as many as fit]
-    #[arg(long)]
-    pub n1: Option<i32>,
+    #[arg(long, value_parser = cli::count)]
+    pub n1: Option<NonZeroUsize>,
     #[command(flatten)]
     pub common: cli::Common,
 }
@@ -49,7 +51,7 @@ pub struct Args {
 impl Args {
     fn resamp(&self) -> Result<Resamp> {
         let Some(d1) = self.d1 else { bail!("no --d1 names the output sampling") };
-        Ok(Resamp { d1, o1: self.o1, n1: self.n1.map(i64::from) })
+        Ok(Resamp { d1, o1: self.o1, n1: self.n1 })
     }
 }
 

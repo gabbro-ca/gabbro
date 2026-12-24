@@ -19,10 +19,11 @@ use memmap2::Mmap;
 use same_file::Handle;
 
 use crate::axis::Axis;
-use crate::meta::{parse_double, parse_int};
+use crate::meta::{parse_double, parse_int64};
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
 use crate::meta::{Kv, Meta, Value};
+use crate::token;
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
 /// The stems of an axis's keys: `n1`, `d1`, `o1`, `label1`, `unit1`.
@@ -41,6 +42,11 @@ pub fn is_reserved(k: &str) -> bool {
             .map(|r| r.len() == 1 && (b'1'..=b'9').contains(&r.as_bytes()[0]))
             .unwrap_or(false)
     })
+}
+
+/// An integer as an RSF header counts one: within a C int.
+fn parse_int(s: &str) -> Option<i32> {
+    parse_int64(s).and_then(|v| i32::try_from(v).ok())
 }
 
 /// The most axes a header holds: a key names its axis with one digit
@@ -127,14 +133,43 @@ pub fn check_writable(m: &Meta, dtype: Dtype) -> Result<()> {
     if native_name(dtype).is_none() {
         bail!("RSF has no data_format for {dtype} samples; write a zarr store instead");
     }
+    check_meta(m)
+}
+
+/// Refuse a header RSF can't write: past MAX_DIM axes, a count past a C
+/// int, a free key named like one RSF uses for the shape, one its reader
+/// takes as prose or one that is not a key token, and a value, label,
+/// unit or history line that is not one line without the binary
+/// separator.
+fn check_meta(m: &Meta) -> Result<()> {
     if m.axes.len() > MAX_DIM {
         bail!("RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead", m.axes.len());
     }
     if let Some(kv) = m.keys.iter().find(|kv| is_reserved(&kv.key)) {
         bail!("RSF uses the key '{}' for the shape or the binary, so it can't be a free key; rename it, or write a zarr store", kv.key);
     }
-    if let Some((i, a)) = m.axes.iter().enumerate().find(|(_, a)| a.n > i32::MAX as usize) {
-        bail!("axis {} has {} samples, past the {} an RSF header holds; write a zarr store instead", i + 1, a.n, i32::MAX);
+    if let Some(kv) = m.keys.iter().find(|kv| kv.key.len() >= KEY_MAX) {
+        bail!("RSF reads a key of {KEY_MAX} bytes or more as prose, so '{}...' can't be written; shorten it, or write a zarr store", &kv.key[..kv.key.floor_char_boundary(32)]);
+    }
+    if let Some(kv) = m.keys.iter().find(|kv| !is_key(&kv.key)) {
+        bail!(
+            "RSF can't write a key named {:?}: a key is a letter or underscore, then letters, digits and underscores; rename it, or write a zarr store",
+            kv.key
+        );
+    }
+    for (i, ax) in m.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
+        if ax.n > i32::MAX as usize {
+            bail!("axis {i} has {} samples, past the {} an RSF header holds; write a zarr store instead", ax.n, i32::MAX);
+        }
+        if [&ax.label, &ax.unit].into_iter().flatten().any(|s| !value_ok(s)) {
+            bail!("the label or unit of axis {i} holds a newline or the binary separator, which an RSF header can't carry");
+        }
+    }
+    if let Some(kv) = m.keys.iter().find(|kv| matches!(&kv.val, Value::Str(s) if !value_ok(s))) {
+        bail!("the value of '{}' holds a newline or the binary separator, which an RSF header can't carry; write a zarr store", kv.key);
+    }
+    if m.history.iter().any(|line| !value_ok(line)) {
+        bail!("a history line holds a newline or the binary separator, which an RSF header can't carry");
     }
     Ok(())
 }
@@ -216,6 +251,10 @@ fn is_key_start(c: u8) -> bool {
 }
 fn is_key_char(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_'
+}
+/// Whether `k` reads back as one key: a key start, then key characters.
+fn is_key(k: &str) -> bool {
+    k.as_bytes().split_first().is_some_and(|(&c, rest)| is_key_start(c) && rest.iter().all(|&c| is_key_char(c)))
 }
 fn is_blank(c: u8) -> bool {
     c == b' ' || c == b'\t'
@@ -451,26 +490,6 @@ pub fn quote(val: &str) -> String {
     String::from_utf8(out).expect("quoting keeps utf-8")
 }
 
-/// A float as RSF writes it (ADR 0006), C's `nan` and `inf` included:
-/// the shortest positional token that reads back as exactly `v`: Rust's
-/// own formatting, which never uses exponent form. Where two shortest
-/// tokens read back alike (an exact tie, past 1e14 or so) it may pick
-/// the other one from C's fmt.c, which rounds half to even; both read
-/// back as `v`.
-fn fmt_double(v: f64) -> String {
-    if v.is_finite() { v.to_string() } else { nonfinite(v) }
-}
-
-fn nonfinite(v: f64) -> String {
-    if v.is_nan() {
-        "nan".into()
-    } else if v > 0.0 {
-        "inf".into()
-    } else {
-        "-inf".into()
-    }
-}
-
 // ---- the header ----------------------------------------------------------
 
 /// An RSF header, typed: its axes, its free keys, its history lines, its
@@ -567,13 +586,15 @@ impl Header {
         // axis keys past the last axis (a stray d3= with no n3=) are dropped
         let keys = dict.iter().filter(|kv| !is_reserved(&kv.key)).map(|kv| Kv::new(kv.key.as_str(), kv.val.as_str())).collect();
         let h = Header { axes, keys, history, dtype, encoding, data_in: dict.get("in").map(str::to_string), not_numbers };
-        let Some(size) = h.size() else { bail!("the product of n1..n{} overflows int64", h.ndim()) };
+        if h.size().is_none() {
+            bail!("the product of n1..n{} overflows int64", h.ndim());
+        }
         if encoding != Encoding::Ascii {
             if let Some(n) = dict.get("esize").and_then(parse_int)
                 && n as usize != h.esize() {
                     bail!("esize={n} disagrees with {}", dict.get("data_format").unwrap_or("native_float"));
                 }
-            if size.checked_mul(h.esize() as i64).is_none() {
+            if h.bytes().is_none_or(|b| i64::try_from(b).is_err()) {
                 bail!("the byte count of the shape overflows int64");
             }
         }
@@ -606,6 +627,11 @@ impl Header {
         self.axes.iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
     }
 
+    /// Bytes in a native or xdr binary, or None when the count overflows.
+    pub fn bytes(&self) -> Option<u64> {
+        u64::try_from(self.size()?).ok()?.checked_mul(self.esize() as u64)
+    }
+
     /// Bytes per element in a native or xdr binary.
     pub fn esize(&self) -> usize {
         self.dtype.size()
@@ -621,11 +647,17 @@ impl Header {
     }
 
     /// The header text as a writer emits it: history, free keys, then
-    /// the axes' keys, esize, data_format and in.
+    /// the axes' keys, esize, data_format and in. A history line that
+    /// would read back as prose or as keys is written after `# `, so it
+    /// reads back as history.
     pub(crate) fn compose(&self, stamp: Option<&str>) -> Vec<u8> {
         let mut b = Vec::with_capacity(512);
         for line in self.history.iter().map(String::as_str).chain(stamp) {
-            if line.starts_with("# ") {
+            let mark = line_kind(line.as_bytes()) != LineKind::History;
+            if mark {
+                b.extend_from_slice(b"# ");
+            }
+            if mark || line.starts_with("# ") {
                 b.extend(line.bytes().map(|c| if c == b'"' { b'\'' } else { c }));
             } else {
                 b.extend_from_slice(line.as_bytes());
@@ -646,13 +678,13 @@ impl Header {
             match &k.val {
                 Value::Str(s) => kv(&mut b, &k.key, s, true),
                 Value::Int(i) => kv(&mut b, &k.key, &i.to_string(), false),
-                Value::Float(f) => kv(&mut b, &k.key, &fmt_double(*f), false),
+                Value::Float(f) => kv(&mut b, &k.key, &token::double(*f), false),
             }
         }
         for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
             kv(&mut b, &format!("n{i}"), &ax.n.to_string(), false);
-            kv(&mut b, &format!("d{i}"), &fmt_double(ax.d), false);
-            kv(&mut b, &format!("o{i}"), &fmt_double(ax.o), false);
+            kv(&mut b, &format!("d{i}"), &token::double(ax.d), false);
+            kv(&mut b, &format!("o{i}"), &token::double(ax.o), false);
             for (stem, v) in [("label", &ax.label), ("unit", &ax.unit)] {
                 if let Some(s) = v {
                     kv(&mut b, &format!("{stem}{i}"), s, true);
@@ -681,31 +713,7 @@ impl Header {
     /// integer as its digits and a float as the shortest positional token
     /// that reads back.
     pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
-        if m.axes.len() > MAX_DIM {
-            bail!("axis {} outside 1..{MAX_DIM}", m.axes.len());
-        }
-        if let Some(kv) = m.keys.iter().find(|kv| is_reserved(&kv.key)) {
-            bail!("RSF uses the key '{}' for the shape or the binary, so it can't be a free key", kv.key);
-        }
-        for (i, ax) in m.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
-            if ax.n > i32::MAX as usize {
-                bail!("axis {i} has {} samples, past the {} a header holds", ax.n, i32::MAX);
-            }
-            if [&ax.label, &ax.unit].into_iter().flatten().any(|s| !value_ok(s)) {
-                bail!("the label or unit of axis {i} holds a newline or the binary separator");
-            }
-        }
-        for kv in &m.keys {
-            if let Value::Str(s) = &kv.val
-                && !value_ok(s) {
-                    bail!("the value of '{}' holds a newline or the binary separator", kv.key);
-                }
-        }
-        for line in &m.history {
-            if !value_ok(line) {
-                bail!("a history line is one line, without the binary separator");
-            }
-        }
+        check_meta(m)?;
         self.axes = m.axes.clone();
         for kv in &m.keys {
             match self.keys.iter_mut().find(|k| k.key == kv.key) {
@@ -759,7 +767,7 @@ enum Source {
     Parsed(Vec<u8>, usize),
     /// A pipe: the bytes already read past the header, then the rest of
     /// the stream, chained into one reader.
-    Stream(Box<dyn Read>),
+    Stream(Box<dyn Read + Send>),
 }
 
 /// A file mapped whole (None for an empty one, which can't be mapped) and
@@ -865,7 +873,7 @@ impl Spelling {
             Spelling::Ascii { column } => {
                 for v in floats(bytes).map_err(bad)? {
                     match v.abs() {
-                        a if !a.is_finite() => write!(w, "{} ", nonfinite(v.into()))?,
+                        a if !a.is_finite() => write!(w, "{} ", token::float(v))?,
                         a if a != 0.0 && !(1e-4..1e16).contains(&a) => write!(w, "{v:e} ")?,
                         _ => write!(w, "{v} ")?,
                     }
@@ -1029,9 +1037,9 @@ impl RsfIn {
             // packed on a pipe: the bytes past the separator, then the rest
             // of that same pipe (a named one, or stdin)
             Some(rest) => {
-                let tail: Box<dyn Read> = match path {
+                let tail: Box<dyn Read + Send> = match path {
                     Some(_) => Box::new(file.try_clone()?),
-                    None => Box::new(io::stdin().lock()),
+                    None => Box::new(io::stdin()),
                 };
                 Source::Stream(Box::new(io::Cursor::new(rest).chain(tail)))
             }
@@ -1214,10 +1222,13 @@ enum Binary {
 }
 
 /// A file an output writes, and whether it was there before: one it
-/// made is removed if the output is discarded, one it overwrote is emptied.
+/// made is removed if the output is discarded, and one it wrote into is
+/// cut back to the `kept` bytes it held before (none, when overwritten),
+/// or left alone when that length is unknown.
 struct Target {
     path: PathBuf,
     made: bool,
+    kept: Option<u64>,
 }
 
 type Stream = BufWriter<Box<dyn Write>>;
@@ -1245,6 +1256,9 @@ pub struct RsfOut {
     /// The binary's file once the header is out (a split output only).
     bin_file: Option<Target>,
     stage: Stage,
+    /// Bytes of samples written so far, as the host holds them (an xdr
+    /// or ascii binary spells them its own way).
+    written: u64,
     /// How the samples are spelled, which the header says from the start.
     spelling: Spelling,
     /// A caution about where the output landed, for the tool to print.
@@ -1279,8 +1293,9 @@ impl RsfOut {
     /// checks).
     pub fn create_guarded(path: Option<&Path>, layout: Layout, form: Encoding, inputs: &[PathBuf]) -> Result<RsfOut> {
         let mut note = None;
+        let stdout = Handle::stdout().ok();
         let (hdr_file, binary, hdr): (Option<Target>, Binary, Stream) = match path {
-            None => match Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
+            None => match stdout.as_ref().and_then(|h| stream_path(Std::Out, h)) {
                 // stdout redirected to a file: placed by that file's name
                 Some(r) => {
                     if is_stdin(&r) {
@@ -1292,7 +1307,11 @@ impl RsfOut {
                     }
                     let binary = plan_binary(&r, &layout, &mut note)?;
                     refuse(&r, &binary, inputs)?;
-                    (Some(Target { path: r, made: true }), binary, stream(io::stdout()))
+                    // the shell made it, or emptied it (>), or kept what it
+                    // held (>> or 1<>), which a failed run must leave; the
+                    // length is the open file's, whatever its name is now
+                    let kept = stdout.as_ref().and_then(|h| h.as_file().metadata().ok()).map(|m| m.len());
+                    (Some(Target { path: r, made: kept == Some(0), kept }), binary, stream(io::stdout()))
                 }
                 None => {
                     refuse_terminal()?;
@@ -1315,10 +1334,10 @@ impl RsfOut {
                 let binary = if special { Binary::Packed } else { plan_binary(p, &layout, &mut note)? };
                 refuse(p, &binary, inputs)?;
                 let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
-                (Some(Target { path: p.to_path_buf(), made: meta.is_none() }), binary, stream(f))
+                (Some(Target { path: p.to_path_buf(), made: meta.is_none(), kept: Some(0) }), binary, stream(f))
             }
         };
-        Ok(RsfOut { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), spelling: Spelling::of(form), note })
+        Ok(RsfOut { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), spelling: Spelling::of(form), written: 0, note })
     }
 
     /// This writer's own history line, emitted after the inherited ones.
@@ -1355,7 +1374,7 @@ impl RsfOut {
             Binary::Packed => None,
             Binary::File { path, .. } => {
                 hdr.flush().map_err(|e| Error::io(format!("cannot write header: {e}")))?;
-                self.bin_file = Some(Target { path: path.clone(), made: !path.exists() });
+                self.bin_file = Some(Target { path: path.clone(), made: !path.exists(), kept: Some(0) });
                 let f = File::create(path)
                     .map_err(|e| Error::io(format!("cannot create binary '{}': {e}", path.display())))?;
                 Some(stream(f))
@@ -1373,12 +1392,24 @@ impl RsfOut {
     pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
         self.start_samples()?;
         let Stage::Samples { hdr, bin } = &mut self.stage else { bail!("the output is closed") };
-        self.spelling.write(bin.as_mut().unwrap_or(hdr), bytes).map_err(|e| Error::io(format!("cannot write binary: {e}")))
+        self.spelling.write(bin.as_mut().unwrap_or(hdr), bytes).map_err(|e| Error::io(format!("cannot write binary: {e}")))?;
+        self.written += bytes.len() as u64;
+        Ok(())
     }
 
-    /// Flush and close; the output is kept.
+    /// Flush and close; the output is kept. Refused when the binary
+    /// written is not the size the header gives, which every later read
+    /// would refuse.
     pub fn finish(mut self) -> Result<()> {
         self.start_samples()?;
+        let want = self.header.bytes();
+        if want != Some(self.written) {
+            bail!(
+                "the binary holds {} bytes where the header gives {}",
+                self.written,
+                want.map_or_else(|| "more than can be counted".to_string(), |n| n.to_string())
+            );
+        }
         if let Stage::Samples { hdr, bin } = &mut self.stage {
             self.spelling.finish(bin.as_mut().unwrap_or(hdr)).map_err(|e| Error::io(format!("cannot write binary: {e}")))?;
             for w in bin.iter_mut().chain([hdr]) {
@@ -1401,15 +1432,19 @@ impl RsfOut {
             if t.made && fs::remove_file(&t.path).is_ok() {
                 return;
             }
-            let _ = fs::OpenOptions::new().write(true).open(&t.path).and_then(|f| f.set_len(0));
+            if let Some(kept) = t.kept {
+                let _ = fs::OpenOptions::new().write(true).open(&t.path).and_then(|f| f.set_len(kept));
+            }
         }
         self.stage = Stage::Done;
+        // what the streams held reaches the file before it is cut back
+        let _ = io::stdout().flush();
         if let Some(t) = &self.hdr_file {
             remove(t);
         }
         if let Binary::File { path, mirror_root, .. } = &self.binary {
             // a binary planned but not yet opened was there before, if at all
-            remove(self.bin_file.as_ref().unwrap_or(&Target { path: path.clone(), made: false }));
+            remove(self.bin_file.as_ref().unwrap_or(&Target { path: path.clone(), made: false, kept: Some(0) }));
             if let Some(root) = mirror_root {
                 let mut dir = path.parent();
                 while let Some(d) = dir {
@@ -1648,13 +1683,13 @@ mod tests {
 
     #[test]
     fn shortest_tokens() {
-        assert_eq!(fmt_double(1.0), "1");
-        assert_eq!(fmt_double(0.5), "0.5");
-        assert_eq!(fmt_double(0.004), "0.004");
-        assert_eq!(fmt_double(1e-5), "0.00001");
-        assert_eq!(fmt_double(1234567.0), "1234567");
-        assert_eq!(fmt_double(-0.0), "-0");
-        assert_eq!(fmt_double(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(token::double(1.0), "1");
+        assert_eq!(token::double(0.5), "0.5");
+        assert_eq!(token::double(0.004), "0.004");
+        assert_eq!(token::double(1e-5), "0.00001");
+        assert_eq!(token::double(1234567.0), "1234567");
+        assert_eq!(token::double(-0.0), "-0");
+        assert_eq!(token::double(0.1 + 0.2), "0.30000000000000004");
     }
 
     #[test]
@@ -1666,12 +1701,12 @@ mod tests {
             x ^= x << 17;
             let d = f64::from_bits(x);
             if d.is_finite() {
-                let t = fmt_double(d);
+                let t = token::double(d);
                 assert!(!t.contains(['e', 'E']), "{t} is in exponent form");
                 assert_eq!(parse_double(&t).map(f64::to_bits), Some(d.to_bits()), "{t}");
             }
         }
-        assert_eq!((fmt_double(f64::NAN), fmt_double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
+        assert_eq!((token::double(f64::NAN), token::double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
     }
 
     /// Read every sample of `hdr` (then `bin`, packed after it) as floats.
@@ -1753,6 +1788,15 @@ mod tests {
         let mut keyed = Meta::of_shape(&[4]);
         keyed.set("d1", 0.5).unwrap();
         assert!(check_writable(&keyed, f).is_err_and(|e| e.to_string().contains("can't be a free key")));
+        let mut long = Meta::of_shape(&[4]);
+        long.set(&"k".repeat(KEY_MAX), 1).unwrap();
+        assert!(check_writable(&long, f).is_err_and(|e| e.to_string().contains("as prose")));
+        let mut sep = Meta::of_shape(&[4]);
+        sep.set("note", "a\x0c\x0c\x04b").unwrap();
+        assert!(check_writable(&sep, f).is_err_and(|e| e.to_string().contains("binary separator")));
+        let mut label = Meta::of_shape(&[4]);
+        label.axes[0].label = Some("a\x0c\x0c\x04b".into());
+        assert!(check_writable(&label, f).is_err_and(|e| e.to_string().contains("label or unit of axis 1")));
         let dir = std::env::temp_dir().join(format!("gb-rsf-ten-{}", std::process::id()));
         let path = dir.join("ten.rsf");
         let ten = Meta::of_shape(&[2; 10]);
@@ -1772,6 +1816,50 @@ mod tests {
         let mut m = Meta::of_shape(&[4, 3]);
         m.keys.push(Kv::new("n10", "1"));
         Header::default().set_meta(&m).expect("n10 names no axis RSF has");
+    }
+
+    #[test]
+    fn a_free_key_is_one_key_token() {
+        for key in ["survey name", "a\nesize=8", "1st", "", "k=v", "na\u{ef}ve"] {
+            let mut m = Meta::of_shape(&[4]);
+            m.keys.push(Kv::new(key, "1"));
+            let e = check_writable(&m, Dtype::F32).unwrap_err().to_string();
+            assert!(e.contains("letters, digits and underscores"), "{key:?}: {e}");
+        }
+        let mut m = Meta::of_shape(&[4]);
+        m.keys.push(Kv::new("_survey_2", "1"));
+        check_writable(&m, Dtype::F32).expect("a key token");
+    }
+
+    #[test]
+    fn every_history_line_reads_back_as_history() {
+        let lines = ["# made by gb", "resampled to 4 ms", "scale=2 applied", "", "then nmo with v=1500"];
+        let mut h = Header::default();
+        let mut m = Meta::of_shape(&[4]);
+        m.history = lines.iter().map(|s| s.to_string()).collect();
+        h.set_meta(&m).unwrap();
+        let back = Header::read(&h.compose(None)).unwrap();
+        assert_eq!(back.history, ["# made by gb", "# resampled to 4 ms", "# scale=2 applied", "# ", "then nmo with v=1500"]);
+        assert!(back.keys.is_empty(), "{:?}", back.keys);
+    }
+
+    #[test]
+    fn a_binary_short_of_the_header_is_refused_and_removed() {
+        let dir = std::env::temp_dir().join(format!("gb-rsf-short-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("short.rsf");
+        let mut out = RsfOut::create(Some(&path), Layout::Packed).unwrap();
+        out.header.set_meta(&Meta::of_shape(&[4])).unwrap();
+        out.write(&[0u8; 12]).unwrap();
+        let e = out.finish().unwrap_err().to_string();
+        assert!(e.contains("12 bytes where the header gives 16"), "{e}");
+        assert!(!path.exists());
+        let mut out = RsfOut::create(Some(&path), Layout::Packed).unwrap();
+        out.header.set_meta(&Meta::of_shape(&[4])).unwrap();
+        out.write(&[0u8; 16]).unwrap();
+        out.finish().unwrap();
+        assert!(path.exists());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

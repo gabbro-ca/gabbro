@@ -5,6 +5,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/gain/main.c.
 
+use crate::token;
 use crate::{bail, Axis, Real, Result};
 
 /// The three exponents of a gain: out = sgn(v) |v|^gpow with
@@ -22,18 +23,13 @@ impl Default for Gain {
     }
 }
 
-/// `v` for a message: C's nan, else the shortest positional token.
-fn num(v: f64) -> String {
-    if v.is_nan() { "nan".into() } else { v.to_string() }
-}
-
 impl Gain {
     /// Refuses an exponent that is nan or inf, and a gain that changes
     /// nothing.
     pub fn validate(&self) -> Result<()> {
         for (key, v) in [("tpow", self.tpow), ("epow", self.epow), ("gpow", self.gpow)] {
             if !v.is_finite() {
-                bail!("--{key}={} is not finite", num(v));
+                bail!("--{key}={} is not finite", token::double(v));
             }
         }
         if *self == Gain::default() {
