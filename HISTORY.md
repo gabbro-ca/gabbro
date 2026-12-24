@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `652b5471` (2026-12-24) docs: the chunkstore spec says the Rust writer makes the same two keys
 - `646d5d6a` (2026-12-24) agc, velan: one helper for the window sums from blocks
 - `01457225` (2026-12-24) agc: the manual states the memory a window on a higher axis holds
 - `bd0c859a` (2026-12-24) cli: a side output is the stdout file's only clash when the output goes to stdout
