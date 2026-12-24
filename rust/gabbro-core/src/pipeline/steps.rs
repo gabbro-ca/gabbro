@@ -3111,11 +3111,11 @@ impl StepSpec for MatchfilterSpec {
                 "--green must have the input's time axis and traces: it has n1={} d1={} o1={} and {gtotal} samples, \
                  the input n1={} d1={} o1={} and {total}",
                 g1.n,
-                dix::num(g1.d),
-                dix::num(g1.o),
+                token::double(g1.d),
+                token::double(g1.o),
                 a1.n,
-                dix::num(a1.d),
-                dix::num(a1.o)
+                token::double(a1.d),
+                token::double(a1.o)
             );
         }
         let plan = self.0.params.plan(a1.n, a1.d, budget)?;
