@@ -38,9 +38,10 @@ arrow-schema = { workspace = true }
 multiversion = { workspace = true }
 
 [features]
-default = ["algebraic"]
-# hot loops may reorder and fuse their float operations (Real::fadd);
-# without it they keep every IEEE rounding in order
+# off by default: hot loops keep every IEEE rounding in order, so a build
+# gives the same bytes on every cpu; with it they may reorder and fuse
+# their float operations (Real::fadd), and the last bits follow the cpu
+default = []
 algebraic = []
 
 [target.'cfg(windows)'.dependencies]

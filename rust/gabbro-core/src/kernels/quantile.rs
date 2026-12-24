@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use rayon::prelude::*;
 
 use crate::axis::Axis;
+use crate::token;
 use crate::{bail, Meta, Real, Result};
 
 /// What a step has to say about the data it ran on (the values it left
@@ -28,18 +29,6 @@ impl Notes {
     /// The lines said so far, in order, and none kept.
     pub fn take(&self) -> Vec<String> {
         self.0.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
-    }
-}
-
-/// A number for a message as a header writes it: the shortest token that
-/// reads back, never in exponent form, and C's nan and inf.
-pub fn num(v: f64) -> String {
-    if v.is_nan() {
-        "nan".into()
-    } else if v.is_infinite() {
-        if v > 0.0 { "inf".into() } else { "-inf".into() }
-    } else {
-        v.to_string()
     }
 }
 
@@ -70,7 +59,7 @@ impl Quantile {
             }
         }
         if let Some(&p) = pct.iter().find(|&&p| !(0.0..=100.0).contains(&p)) {
-            bail!("--pct={} is not between 0 and 100", num(p));
+            bail!("--pct={} is not between 0 and 100", token::double(p));
         }
         Ok(Quantile { pct, abs })
     }
@@ -186,6 +175,6 @@ mod tests {
         assert_eq!(Quantile::parse("150", false).unwrap_err().to_string(), "--pct=150 is not between 0 and 100");
         assert_eq!(Quantile::parse("nan", false).unwrap_err().to_string(), "--pct=nan is not between 0 and 100");
         assert_eq!(Quantile::parse("5,", false).unwrap_err().to_string(), "--pct: cannot parse '5,'");
-        assert_eq!(num(1e-5), "0.00001");
+        assert_eq!(token::double(1e-5), "0.00001");
     }
 }

@@ -240,6 +240,13 @@ mod tests {
         for tr in want.chunks_mut(10) {
             apply_trace(tr, &mut Vec::new(), &p, d.gap);
         }
-        assert_eq!(e, want);
+        if cfg!(feature = "algebraic") {
+            // the algebraic sums may compile the two calls' loops apart
+            for (g, w) in e.iter().zip(&want) {
+                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{e:?} {want:?}");
+            }
+        } else {
+            assert_eq!(e, want);
+        }
     }
 }

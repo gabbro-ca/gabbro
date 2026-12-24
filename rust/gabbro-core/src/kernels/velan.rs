@@ -12,7 +12,7 @@ use multiversion::multiversion;
 use rayon::prelude::*;
 
 use crate::axis::Axis;
-use crate::kernels::quantile::num;
+use crate::token;
 use crate::{bail, Real, Result};
 
 /// The velocity axis of a scan, `nv` trial velocities from `v0` in steps
@@ -31,7 +31,7 @@ impl Velan {
     pub fn validate(&self) -> Result<()> {
         for (key, v) in [("v0", self.v0), ("dv", self.dv)] {
             if !v.is_finite() {
-                bail!("--{key}={} is not finite", num(v));
+                bail!("--{key}={} is not finite", token::double(v));
             }
         }
         // both are finite here, so not positive is at or below zero
@@ -84,9 +84,10 @@ impl Scan {
         out.par_chunks_exact_mut(nv * n1).zip(data.par_chunks_exact(n1 * n2)).for_each_init(
             || Work::new(n1, 2 * rect - 1),
             |w, (panel, gather)| {
+                let scale = scale(gather);
                 for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
                     let v = self.v.v0 + k as f64 * self.v.dv;
-                    moveout(self, gather, v, w);
+                    moveout(self, gather, v, scale, w);
                     w.semblance(n2, rect, row);
                 }
             },
@@ -96,10 +97,10 @@ impl Scan {
 }
 
 /// The stack and the energy of `gather` corrected at velocity `v`,
-/// per time sample, traces added in order (a free function, since a
-/// multiversioned one takes no `self`).
+/// per time sample, traces added in order, each sample times `scale`
+/// (a free function, since a multiversioned one takes no `self`).
 #[multiversion(targets = "simd")]
-fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, w: &mut Work) {
+fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
     let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1);
     w.stk.fill(0.0);
     w.nrg.fill(0.0);
@@ -118,11 +119,31 @@ fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, w: &mut Work) {
             let m = (p as usize).min(n1 - 2);
             let f = p - m as f64;
             let (a, b): (f64, f64) = (trace[m].as_(), trace[m + 1].as_());
+            let (a, b) = (a * scale, b * scale);
             let s = (1.0 - f).fmul(a).fadd(f.fmul(b));
             *stk = stk.fadd(s);
             *nrg = nrg.fadd(s.fmul(s));
         }
     }
+}
+
+/// The power of two a gather is multiplied by before its stack and energy
+/// are summed: 1 unless its largest finite sample is past 2^480 or below
+/// 2^-480, where a window's sum of squares could overflow or every square
+/// underflow, and then what brings that sample near 1. The semblance is a
+/// ratio of squares, so the scale divides out, except in a window whose
+/// samples sit so far under the largest that their squares underflow once
+/// scaled (that window scores 0, where unscaled the gather would have
+/// given inf or nan everywhere).
+fn scale<T: Real>(gather: &[T]) -> f64 {
+    let top = gather.iter().map(|&x| -> f64 { x.as_() }).map(f64::abs).filter(|x| x.is_finite()).fold(0.0, f64::max);
+    let (lo, hi) = (f64::from_bits((1023 - 480) << 52), f64::from_bits((1023 + 480) << 52));
+    if top == 0.0 || (lo..=hi).contains(&top) {
+        return 1.0;
+    }
+    // the binary exponent of the largest sample (a subnormal's as -1023)
+    let e = (((top.to_bits() >> 52) & 0x7ff) as i64 - 1023).clamp(-1022, 1022);
+    f64::from_bits(((1023 - e) as u64) << 52)
 }
 
 /// A scan's working rows: the stack and the energy of one velocity, and
@@ -247,6 +268,20 @@ mod tests {
         let (p, p64) = (s.panels(&g), s.panels(&g64));
         assert!(p[110..].iter().all(|&x| x == 1.0), "{:?}", &p[110..120]);
         assert!(p.iter().zip(&p64).all(|(&a, &b)| a == b as f32));
+    }
+
+    #[test]
+    fn a_gather_of_any_size_scores_as_one_near_one() {
+        // a power of two times a gather changes no semblance, where the
+        // squares of 1e160 were inf (nan scores) and of 1e-170 zero
+        let s = scan(30, vec![0.0, 3.0, 7.0, 12.0], 1.5, 0.5, 6, 3);
+        let g: Vec<f64> = (0..120).map(|k| ((k * 7919) % 97) as f64 / 40.0 - 1.0).collect();
+        let want = s.panels(&g);
+        assert!(want.iter().all(|x| x.is_finite()) && want.iter().any(|&x| x > 0.0));
+        for c in [2f64.powi(540), 2f64.powi(-560), 2f64.powi(1000)] {
+            let big: Vec<f64> = g.iter().map(|x| x * c).collect();
+            assert_eq!(s.panels(&big), want, "{c}");
+        }
     }
 
     #[test]
