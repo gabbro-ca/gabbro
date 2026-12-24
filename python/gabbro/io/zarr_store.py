@@ -137,15 +137,10 @@ class ChunkStore:
         except zarr.errors.BaseZarrError as exc:
             raise RsfError(f'{path}: not a zarr array this reader can '
                            f'open: {exc}') from None
-        ## a chunk never written reads as the fill value, so a partial
-        ## copy or an object-store loss would convert to a cube of the
-        ## right shape with zeros where the chunk was. the spec promises
-        ## the values bit for bit, so an incomplete store is refused.
-        have, want = self._arr.nchunks_initialized, self._arr.nchunks
-        if have < want:
-            raise RsfError(f'{path}: {want - have} of {want} chunks are '
-                           f'missing; the store is incomplete and would '
-                           f'read as zeros there')
+        ## a chunk never written reads as the fill value, as zarr has
+        ## it: zarr-python leaves out a chunk that is all fill, so a
+        ## store with chunks absent is a store, and a run that died is
+        ## told apart by its unfinished mark (the spec).
         meta = self._arr.attrs.get(PKG)
         if meta is not None and not isinstance(meta, dict):
             raise RsfError(f'{path}: the {PKG} attribute is not a mapping; '
@@ -153,6 +148,12 @@ class ChunkStore:
         self.axes = _axes_from_meta(path, self._arr.shape, meta)
         self.header = _keys_from_meta(path, meta)
         self.history = _history_from_meta(path, meta)
+        if self.history and self.history[-1].endswith(UNFINISHED):
+            raise RsfError(f"{path}: the run writing it didn't finish "
+                           f"({self.history[-1]}), so samples it had not "
+                           f"written yet would read as zeros; run it "
+                           f"again (docs/specs/chunkstore-v1.md, Round "
+                           f"trip)")
         self.dtype = np.dtype(self._arr.dtype)
 
     @property
@@ -178,6 +179,12 @@ def open(path):
     return ChunkStore(path)
 
 
+## the suffix on the last history line of a store still being
+## written; close takes it off, so a store that still has it is one
+## whose run died (the spec).
+UNFINISHED = ' (unfinished)'
+
+
 class ChunkWriter:
     def __init__(self, path, axes, dtype, keys, history, chunks):
         zarr = _zarr()
@@ -193,6 +200,14 @@ class ChunkWriter:
                 raise RsfError(f'axis {i} has n={a.n}; an axis holds '
                                f'zero samples or more')
         shape = tuple(a.n for a in reversed(self.axes))
+        ## marked unfinished until close, so a reader can tell a run
+        ## that died from a store with chunks never written (the spec);
+        ## a store with no history gets a line of its own for the mark.
+        lines = ([history] if isinstance(history, str)
+                 else list(history or []))
+        self._history = lines
+        history = (lines[:-1] + [lines[-1] + UNFINISHED] if lines
+                   else [f'# a write{UNFINISHED}'])
         if chunks is not None:
             if len(chunks) != len(shape):
                 raise RsfError(f'chunk= names {len(chunks)} axes, the '
@@ -239,17 +254,27 @@ class ChunkWriter:
         self._arr[key] = value
 
     def close(self):
+        '''every sample is in: the store loses its unfinished mark.'''
+        if self._arr is not None:
+            self._arr.attrs[PKG] = {**self._arr.attrs[PKG],
+                                    'history': self._history}
         self._arr = None
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *exc):
-        self.close()
+    def __exit__(self, kind, *exc):
+        ## a write that raised keeps its mark, so the store is refused
+        if kind is None:
+            self.close()
+        else:
+            self._arr = None
         return False
 
 
 def create(path, axes, dtype='float32', keys=None, history=None,
            chunks=None):
-    '''create a store and return a writer whose .array you fill.'''
+    '''create a store and return a writer whose .array you fill; the
+    store reads back once the writer is closed (or its with block ends
+    without an error), and is refused as unfinished until then.'''
     return ChunkWriter(path, axes, dtype, keys, history, chunks)

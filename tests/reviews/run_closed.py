@@ -42,6 +42,11 @@ test venv):
         boundary/c03_passive_gates_missing.py, c04_core_pin_is_movable.py
         numerics/f18_xcorr_lag_axis.py, f19_ellipticity_contract.py,
         f20_hvsr_flat_combine.py
+    reversed by a later ruling
+        boundary/f07_zarr_missing_chunk_silent.py  (a chunk never
+                                        written reads as the fill
+                                        value, as zarr has it;
+                                        chunkstore-v1.md, 2026-12-23)
     need a package no extra installs
         numerics/n07_pickdisp_cycle_walk.py  (scipy)
     helpers, not findings
@@ -51,7 +56,7 @@ test venv):
 
 Three tools2 scripts drive the tools through GNU `timeout`, which
 macOS does not ship; they are skipped out loud where it is absent
-and run on every linux leg. Two boundary scripts need zarr, one
+and run on every linux leg. One boundary script needs zarr, one
 needs matplotlib, and one reads ci.yml with pyyaml; those skip out
 loud, as the zarr and plot suites do, where the module is absent. The whole suite skips out loud without
 numpy, as every other suite needing it does.
@@ -144,7 +149,6 @@ CLOSED_0926 = (
     [(f'boundary/{s}.py', 'root', ()) for s in ROOT_ONLY]
     + [(f'boundary/{s}.py', 'build', ()) for s in BUILD_ONLY]
     + [('boundary/c01_mutant_step_any_failure.py',   'root',  ('yaml',)),
-       ('boundary/f07_zarr_missing_chunk_silent.py', 'build', ('zarr',)),
        ('boundary/f08_zarr_foreign_traceback.py',    'build', ('zarr',)),
        ('boundary/f09_plot_nan_clip.py',             'root',  ('matplotlib',))]
     + [(f'engine/{s}.py', 'pos', ()) for s in ENGINE]
