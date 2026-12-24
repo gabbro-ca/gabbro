@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-23 23:15 MST
+Updated 2026-12-24 00:35 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -150,7 +150,7 @@ specification beside it; the state is as of the date above.
 | 3. 2-D elastic velocity-stress with a free surface | `elastic2d` | built; branch `elastic-2d`, awaiting review | E1 to E7: Lamb's problem against its closed form (1.3 percent at 36 points per shortest S wavelength), a layer over a half-space against a reflectivity reference, the two references against each other, reciprocity, the stability limit, linearity, the refusals |
 | (3, continued) an explosive source | `elastic2d`, `source=explosion` | built; branch `elastic-2d-explosion`, awaiting review | E8: a whole space against the closed form, and Garvin's (1956) buried line source (1.3 percent) |
 | (3, continued) its CUDA backend | `elastic2d`, `device=` | built; branch `elastic-2d-cuda`, awaiting review | E9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
-| 4. 3-D acoustic and elastic; domain decomposition only where the Overthrust runs demand it | not named yet | not started; step 0's re-pin comes first | to be stated in its specification: an analytic solution in a homogeneous medium, a measured order, the layer, reciprocity, and the card against the cpu, as in 2-D. ADR 0039 settled the partition pattern |
+| 4. 3-D acoustic and elastic; domain decomposition only where the Overthrust runs demand it | `acoustic3d` and `elastic3d`, sharing `src/wave` (ruled 2026-12-21, sect. 6) | not started; step 0's re-pin is done and item 4 may go forward (sect. 2.3), after the Kristek stencils in `elastic2d` (sect. 6); noted 2026-12-24 00:35 MST | to be stated in its specification: an analytic solution in a homogeneous medium, a measured order, the layer, reciprocity, and the card against the cpu, as in 2-D. ADR 0039 settled the partition pattern |
 | 5. Topography through the mimetic fully-staggered-grid line | not named yet | not started; last, and the most dependent on the literature | to be stated in its specification |
 
 Placed by the maintainer's ruling of 2026-12-20 (ADR 0070, amended
@@ -241,14 +241,19 @@ example.
 
 **A reader session (ADR 0069), before item 4:**
 
-1. Re-pin `docs/design/cwp-cteam-audit.md` at `3678185` and scan
+1. ~~Re-pin `docs/design/cwp-cteam-audit.md` at `3678185` and scan
    what moved since `6811150`, headers and filenames only, into rows
-   of the audit. Then rewrite sect. 2.3 here from those rows.
+   of the audit. Then rewrite sect. 2.3 here from those rows.~~ Done
+   2026-12-20, at `3678185` and then at `b355e42` (#585, merged
+   2026-12-21): sect. 2.3.
 2. For each family of sect. 2.1 whose behaviour the literature does
    not settle, a functional specification under `docs/specs/`,
    reviewed before a writer sees it. Which families need one is a
    judgment the reader makes after the scan; items 1 to 3 needed
-   none.
+   none, and by the scan item 4 needs none (sect. 2.3). For item 5
+   it is not yet said.
+
+*Noted 2026-12-24 00:35 MST.*
 
 **The maintainer:**
 
