@@ -4264,6 +4264,54 @@ def test_agc(build, work):
     check('agc F04 refuses a window of 11 on 10 samples', p.returncode != 0)
 
 
+## ---- a parameter a tool computes with is finite -------------------
+## agc level=, deco eps= and mutter v0= (through its slope 1/v0) were
+## taken when not finite: agc and mutter wrote inf or nan at exit 0,
+## and deco blamed singular normal equations (issues #600, #602, #608).
+## the refusal quotes the value as typed.
+
+def test_agc_level_finite(build, work):
+    src, out = work / 'agcl_in.rsf', work / 'agcl_out.rsf'
+    write_input(src, np.ones((2, 8), dtype='=f4'),
+                [rsf.Axis(8, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, None, None)])
+    for v in ('inf', 'nan'):
+        p = run(build, 'agc', 'rect1=3', f'level={v}', src, out=out)
+        check(f'agc refuses level={v} and writes nothing',
+              p.returncode == 1 and p.stderr == f'agc: level={v} is not finite\n' and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'agc', 'rect1=3', 'level=2', src, out=out)
+    check('[control] agc level=2 on ones writes twos',
+          p.returncode == 0 and np.allclose(read_output(out), 2.0), p.stderr)
+
+
+def test_deco_eps_finite(build, work):
+    rng      = np.random.default_rng(20261224)
+    src, out = work / 'decoe_in.rsf', work / 'decoe_out.rsf'
+    write_input(src, rng.standard_normal((2, 32)).astype('=f4'),
+                [rsf.Axis(32, 0.004, 0.0, 'Time', 's'), rsf.Axis(2, 1.0, 0.0, None, None)])
+    for v in ('nan', 'inf'):
+        p = run(build, 'deco', 'nf=2', f'eps={v}', src, out=out)
+        check(f'deco refuses eps={v} as not finite, not as singular equations, and writes nothing',
+              p.returncode == 1 and p.stderr == f'deco: eps={v} is not finite\n' and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'deco', 'nf=2', 'eps=0.01', src, out=out)
+    check('[control] deco eps=0.01 runs', p.returncode == 0 and out.exists(), p.stderr)
+
+
+def test_mutter_v0_slope(build, work):
+    src, out = work / 'mutv_in.rsf', work / 'mutv_out.rsf'
+    write_input(src, np.ones((3, 16), dtype='=f4'),
+                [rsf.Axis(16, 0.004, 0.0, 'Time', 's'), rsf.Axis(3, 10.0, 0.0, 'Offset', 'm')])
+    p = run(build, 'mutter', 'v0=1e-320', 'tlen=1', src, out=out)
+    check('mutter refuses a v0 whose slope 1/v0 is not finite, and writes nothing',
+          p.returncode == 1 and not out.exists()
+          and p.stderr == 'mutter: v0=1e-320 is too small a velocity: its slope 1/v0 is not finite\n',
+          f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'mutter', 'v0=1500', 'tlen=1', src, out=out)
+    check('[control] mutter v0=1500 runs and writes no nan',
+          p.returncode == 0 and np.all(np.isfinite(read_output(out))), p.stderr)
+
+
 ## ---- gain ----------------------------------------------------------
 ## the programmed gain against its numpy one-liner, including the
 ## zeroing of nonpositive t and the sign-kept amplitude power.
@@ -7693,6 +7741,36 @@ def test_slant_x(build, work):
     check('slant inv=y refuses an x= whose count is not the traces it restores',
           p.returncode == 1 and p.stderr == f'slant: x= holds {X_KEEP.size - 1} offsets for '
           f'{X_KEEP.size} traces\n' and not out.exists(), p.stderr)
+
+
+## ---- slant inv=y on a gather with d2=0 -----------------------------
+## a gather read from SU or SEG-Y often has d2=0 and its offsets in a
+## file: the forward with x= records slant_d2=0, and the adjoint
+## refused its own panel as "empty" (issue #607). with x= the offsets
+## are x='s and dx goes into the header alone; without x= a dx of 0
+## is refused, by what it is.
+
+def test_slant_inv_d2_zero(build, work):
+    rng  = np.random.default_rng(20261224)
+    n1   = 16
+    g, x = work / 'slz_g.rsf', work / 'slz_x.rsf'
+    f, b = work / 'slz_f.rsf', work / 'slz_b.rsf'
+    nb   = work / 'slz_nb.rsf'
+    write_input(g, rng.standard_normal((3, n1)).astype('=f4'),
+                [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'), rsf.Axis(3, 0.0, 0.0, 'Offset', 'm')])
+    write_input(x, np.array([100.0, 250.0, 400.0], dtype='=f4'), [rsf.Axis(3, 1.0, 0.0, None, None)])
+    p = run(build, 'slant', f'x={x}', 'p0=-0.0004', 'dp=0.0002', 'np=5', g, out=f)
+    check('slant x= on a gather with d2=0 runs', p.returncode == 0, p.stderr)
+    if p.returncode:
+        return
+    q = run(build, 'slant', 'inv=y', f'x={x}', f, out=b)
+    check('slant inv=y x= restores its own panel of a gather with d2=0',
+          q.returncode == 0 and rsf.RsfFile(b).axes[1].n == 3, f'exit {q.returncode}: {q.stderr!r}')
+    r = run(build, 'slant', 'inv=y', f, out=nb)
+    check('slant inv=y without x= on that panel refuses dx=0 by what it is, and writes nothing',
+          r.returncode == 1 and not nb.exists()
+          and r.stderr.endswith('slant: the offset axis to restore has dx=0; give x= for its offsets\n'),
+          f'exit {r.returncode}: {r.stderr!r}')
 
 
 ## ---- the trace axis of a SEG-Y read --------------------------------
@@ -22663,12 +22741,14 @@ def main():
         test_fft3(build, work)
         test_taper(build, work)
         test_agc(build, work)
+        test_agc_level_finite(build, work)
         test_gain(build, work)
         test_clip(build, work)
         test_threshold(build, work)
         test_cut(build, work)
         test_mask(build, work)
         test_mutter(build, work)
+        test_mutter_v0_slope(build, work)
         test_resamp(build, work)
         test_stretch(build, work)
         test_wavelet(build, work)
@@ -22681,6 +22761,7 @@ def main():
         test_filter(build, work)
         test_envelope(build, work)
         test_deco(build, work)
+        test_deco_eps_finite(build, work)
         test_nmo(build, work)
         test_inmo(build, work)
         test_inmo_blocks(build, work)
@@ -22693,6 +22774,7 @@ def main():
         test_mutter_tmute(build, work)
         test_velan_x(build, work)
         test_slant_x(build, work)
+        test_slant_inv_d2_zero(build, work)
         test_trace_axis(build, work)
         test_pwd(build, work)
         test_dip(build, work)
