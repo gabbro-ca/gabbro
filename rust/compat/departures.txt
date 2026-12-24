@@ -195,6 +195,14 @@ correlate (float or double data only): a complex file is refused with the truth,
 correlate (float or double data only): a native_int file still gets "run dd first"
 correlate a f b out=o runs, writes the bytes of the plain call, and says in one line that b is not read
 [control] correlate -i x f out is refused as before
+
+# convolve: as correlate, a type refusal has the port's sentence rather
+# than "run dd first", and the shim turns -i x into the first
+# positional, so -i x f out reads two inputs where C's grammar takes -i
+# as the only one
+convolve (float or double data only): a complex file is refused with the truth, never "run dd first"
+convolve (float or double data only): a native_int file still gets "run dd first"
+[control] convolve -i x f out is refused as before
 # dd's note that a complex input made real keeps the real part names the
 # type the samples become (float, int), where C named the RSF data_format
 # (native_float), since the output may be a zarr store or an arrow stream,

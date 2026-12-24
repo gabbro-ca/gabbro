@@ -66,6 +66,7 @@ use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
+use crate::kernels::convolve;
 use crate::kernels::correlate::{self, Lags};
 use crate::kernels::plane::Slope;
 use crate::kernels::pwd::Pwd;
@@ -3273,6 +3274,81 @@ impl TraceRun for CorrelateRun {
             Block::F32(v) => Block::F32(self.traces(&v, first)),
             Block::F64(v) => Block::F64(self.traces(&v, first)),
             _ => bail!("correlate was handed samples of the wrong type"),
+        })
+    }
+}
+
+/// What `gb convolve` is given: the filter's file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConvolveArgs {
+    pub filter: PathBuf,
+}
+
+struct ConvolveSpec(ConvolveArgs);
+
+/// `gb convolve`: each trace of the input convolved along axis 1 with
+/// the one-trace filter, whose o1 is its first tap's lag, on the input's
+/// grid. The filter is read when the step starts; the input streams.
+pub fn convolve(a: ConvolveArgs) -> Result<Step> {
+    Ok(Box::new(ConvolveSpec(a)))
+}
+
+impl StepSpec for ConvolveSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("convolve", dtype)?;
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the input has no axis 1 to convolve along"),
+        };
+        let single = |m: &Meta| match m.axes.first() {
+            Some(a) if a.n >= 1 && m.counts().iter().product::<usize>() == a.n => Ok(a.clone()),
+            _ => bail!("the filter must hold a single trace"),
+        };
+        let f = side::read_real_or_stdin_if("filter", &self.0.filter, |m| single(m).map(drop))?;
+        let f1 = single(&f.meta)?;
+        positive_d1(&a1)?;
+        if f1.d != a1.d {
+            bail!("the filter's d1={} is not the data's d1={}", token::double(f1.d), token::double(a1.d));
+        }
+        let lag = convolve::first_lag(f1.o, a1.d, a1.n, f1.n)?;
+        let out = if dtype == Dtype::F64 || f.is_double() { Dtype::F64 } else { Dtype::F32 };
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), out));
+        }
+        let run = ConvolveRun { fr: convolve::reversed(&f.values), lag, n: a1.n, wide: out == Dtype::F64 };
+        Ok(Started { meta: m.clone(), dtype: out, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// The convolution of every trace with the filter's taps reversed.
+struct ConvolveRun {
+    fr: Vec<f64>,
+    lag: i64,
+    n: usize,
+    /// Whether the output is double, as it is for a float input when the
+    /// filter is double.
+    wide: bool,
+}
+
+impl ConvolveRun {
+    /// The traces of `v`, in parallel.
+    fn traces<T: Real, U: Real>(&self, v: &[T]) -> Vec<U> {
+        use rayon::prelude::*;
+        let mut out = vec![U::zero(); v.len()];
+        out.par_chunks_exact_mut(self.n)
+            .zip(v.par_chunks_exact(self.n))
+            .for_each(|(o, x)| convolve::trace(x, &self.fr, self.lag, o));
+        out
+    }
+}
+
+impl TraceRun for ConvolveRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) if self.wide => Block::F64(self.traces(&v)),
+            Block::F32(v) => Block::F32(self.traces(&v)),
+            Block::F64(v) => Block::F64(self.traces(&v)),
+            _ => bail!("convolve was handed samples of the wrong type"),
         })
     }
 }
