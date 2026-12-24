@@ -110,6 +110,35 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+firstmotion S6 a run with no up= is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=2 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=0 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=-2 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=x is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=1.5 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=+1 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up= is refused with the line of sect. 3, word for word
+firstmotion refuses a run without picks= in one line
+firstmotion refuses a run without events= in one line
+firstmotion refuses a picks= that is not n1 = 5 in one line
+firstmotion refuses an events= that is not n1 = 3 in one line
+firstmotion refuses stalta's events as events= in one line
+firstmotion refuses a pick that names an event events= does not hold in one line
+firstmotion refuses a pick that names a station the record does not hold in one line
+firstmotion refuses a picks= that holds a nan in one line
+firstmotion refuses an events= start the record does not hold in one line
+firstmotion refuses an events= event that is not a whole number in one line
+firstmotion keys: an events= of another instant refused, both named
+firstmotion keys: a picks= of another station order refused, both named
+pickphase A9 firstmotion refuses the picks= of a record of another station order with its line
+pickphase A9 firstmotion refuses the events= of a record of another station order with its line
+pickphase A10 firstmotion refuses events of no rows in one line
+firstmotion polout= the output of out= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the input is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the input of -i is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the output is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file of picks= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file of events= is refused in the sentence of a side output, and nothing is written
 
 # an option of fixed choices is refused by clap, which names the option
 # and lists its values, where C's sentence says "is not one of"
@@ -150,3 +179,4 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
+[control] firstmotion picks=x out=x --help prints the help

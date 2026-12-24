@@ -36,6 +36,7 @@ mutter: A mute time file beside a mute line is refused
 mutter: A mute with no line is refused
 slant: A stack with no slope axis is refused
 velan: A scan with no velocity axis is refused
+firstmotion: The sense must be given, and the refusal says where to learn it
 
 # clap refuses what it can check as the command line is read, in its own
 # words: here a call that gives neither of the two options one of which

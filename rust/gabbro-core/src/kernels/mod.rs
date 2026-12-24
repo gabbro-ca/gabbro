@@ -20,6 +20,7 @@ pub mod fft;
 pub mod fft1;
 pub mod fft3;
 pub mod filter;
+pub mod firstmotion;
 pub mod gain;
 pub mod histogram;
 pub mod mask;
