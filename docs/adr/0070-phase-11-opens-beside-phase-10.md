@@ -9,7 +9,7 @@ ADR 0069 (the two-team protocol, accepted 2026-12-03), `PLAN.md` sect. 5.4 and
 sect. 8, `docs/design/overthrust-model-pin.md`,
 `docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
 
-Updated 2026-12-21 11:56 MST
+Updated 2026-12-23 23:15 MST
 
 ## Context
 
@@ -92,6 +92,27 @@ which puts post-stack time migration first in `gabbro-image`:*
   `docs/specs/time-migration-v1.md` holds their specification.*
 
 *Amended 2026-12-21 11:56 MST, the maintainer's rulings of 2026-12-21 (ADR 0082): the small Kirchhoff for QC above is that Kirchhoff time migration. LSRTM goes to `gabbro-image`, right after RTM 2-D and ahead of the plane-wave tools and RTM 3-D, and not to `gabbro-inversion`, which keeps the FWI gradient beside TDBayes. Kirchhoff depth migration goes to `gabbro-image` too, not yet placed in the order.*
+
+*Amended 2026-12-23 23:15 MST, the maintainer's four rulings of 2026-12-21 10:54 MST,
+made while `gabbro-wave` built what the adjoints need from items 1 to 3
+(a free surface and velocity receivers for `acoustic2d`, pressure and
+stress receivers for `elastic2d`, wavefield snapshots for both, and a
+double-precision build):*
+
+- *A writer session may read the merged documents of step 0's re-pin
+  on the core's `main` (`docs/design/cwp-cteam-audit.md` as pinned at
+  `b355e42`, and `docs/design/wave-suite.md` sect. 2.3), and never the
+  reader's notes, drafts or branches.*
+- *Item 4 is two new tools in `gabbro-wave`, `acoustic3d` and
+  `elastic3d`, sharing `src/wave` with the 2-D tools, which stay as
+  they are.*
+- *The adjoint propagation is written in `gabbro-wave`, beside the
+  forward loop it transposes, and its dot-product test is a gate
+  there. `gabbro-image` keeps the dot-product test of the RTM
+  operator, and `gabbro-inversion` the FWI gradient (ADR 0079).*
+- *The adjusted free-surface stencils of Kristek and others (2002) go
+  into `elastic2d` after the five additions above and before
+  `elastic3d`, at order 4 only.*
 
 **Method.** The literature first, as `PLAN.md` sect. 8 says; the
 reader-team specifications of ADR 0069 once it is accepted, for what

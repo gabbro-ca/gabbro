@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-21 11:56 MST
+Updated 2026-12-24 02:00 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -14,8 +14,9 @@ open `~/CWP_CTEAM`, so everything here about that tree is taken from
 ADRs, and is cited to them. Step 0 has three parts, and this document
 is one. `docs/phase-11-handoff.md` is the second. The third, the
 re-pin of the audit at `3678185` and the scan of what moved since
-`6811150`, is a reader's work and **is not done**: the rows of
-sect. 2.3 wait for it.
+`6811150`, is a reader's work. It was done on 2026-12-20, at `3678185`
+and then at `b355e42` (#585, merged 2026-12-21), and sect. 2.3 holds
+its rows (noted 2026-12-24 02:00 MST).
 
 ## TL;DR
 
@@ -31,9 +32,11 @@ sect. 2.3 wait for it.
   where the literature does not say (ADR 0069).
 - Items 1 to 3 of ADR 0070 are built from the literature alone, each
   on its gates: `acoustic2d` and `elastic2d`, each with a cpu and a
-  cuda backend. They are on branches of `gabbro-wave` awaiting the
-  maintainer's review as of this writing; sect. 3 says which.
-- Before item 4: the audit's re-pin, by a reader session.
+  cuda backend. Their first pull requests are merged into
+  `gabbro-wave`'s `main` (gabbro-wave#4, #5 and #6); the explosive source and
+  `elastic2d`'s cuda backend await review. Sect. 3 says which.
+- Step 0's re-pin is done (sect. 2.3). Before item 4: the Kristek
+  stencils in `elastic2d` (sect. 6).
 
 ## 1. The rulings that bind
 
@@ -98,9 +101,7 @@ Rewritten 2026-12-20 10:37 MST by the reader session that re-pinned the
 audit at `3678185`, from the rows of its section "The re-pin at
 `3678185`", and again 2026-12-20 11:07 MST after the second re-pin, at
 `b355e42`, the tree's head. Headers and filenames only; no body was
-read. Where the
-head of this document, its TL;DR and sect. 6 say the re-pin is not
-done, this section is the later word.
+read.
 
 | what moved | what the audit's rows say | bearing on phase 11 |
 |---|---|---|
@@ -139,18 +140,19 @@ want: `jihyun/` (flagged and held, nothing wanted) and `tugrul/`
 ## 3. Where each capability goes
 
 The order is ADR 0070's. "Built" means on its gates, with the
-specification beside it; the state is as of the date above.
+specification beside it; the state is as of the date above, and the
+merges of items 1 to 3 are noted 2026-12-24 02:00 MST.
 
 ### `gabbro-wave`: modelling
 
 | ADR 0070 item | tool | state | gates |
 |---|---|---|---|
-| 1. 2-D acoustic FD on the cpu | `acoustic2d` | built; branch `acoustic-2d-cpu`, awaiting review | W1 to W8: the 2-D Green's function of a line source (0.05 percent), measured convergence order, the layer's reflection against a model too large to return anything ($10^{-5}$), reciprocity in a heterogeneous model ($2\times10^{-6}$), the stability limit, the dispersion line, linearity, the refusals |
-| 2. Its CUDA backend | `acoustic2d`, `device=` | built; branch `acoustic-2d-cuda`, awaiting review | W9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
-| 3. 2-D elastic velocity-stress with a free surface | `elastic2d` | built; branch `elastic-2d`, awaiting review | E1 to E7: Lamb's problem against its closed form (1.3 percent at 36 points per shortest S wavelength), a layer over a half-space against a reflectivity reference, the two references against each other, reciprocity, the stability limit, linearity, the refusals |
-| (3, continued) an explosive source | `elastic2d`, `source=explosion` | built; branch `elastic-2d-explosion`, awaiting review | E8: a whole space against the closed form, and Garvin's (1956) buried line source (1.3 percent) |
+| 1. 2-D acoustic FD on the cpu | `acoustic2d` | built; merged (gabbro-wave#4, 2026-12-20) | W1 to W8: the 2-D Green's function of a line source (0.05 percent), measured convergence order, the layer's reflection against a model too large to return anything ($10^{-5}$), reciprocity in a heterogeneous model ($2\times10^{-6}$), the stability limit, the dispersion line, linearity, the refusals |
+| 2. Its CUDA backend | `acoustic2d`, `device=` | built; merged (gabbro-wave#5, 2026-12-20) | W9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
+| 3. 2-D elastic velocity-stress with a free surface | `elastic2d` | built; merged (gabbro-wave#6, 2026-12-24) | E1 to E7: Lamb's problem against its closed form (1.3 percent at 36 points per shortest S wavelength), a layer over a half-space against a reflectivity reference, the two references against each other, reciprocity, the stability limit, linearity, the refusals |
+| (3, continued) an explosive source | `elastic2d`, `source=explosion` | built; branch `elastic-2d-explosion`, awaiting review (gabbro-wave#7) | E8: a whole space against the closed form, and Garvin's (1956) buried line source (1.3 percent) |
 | (3, continued) its CUDA backend | `elastic2d`, `device=` | built; branch `elastic-2d-cuda`, awaiting review | E9: the card against the cpu at $10^{-4}$, and the same bytes with `flush=n` |
-| 4. 3-D acoustic and elastic; domain decomposition only where the Overthrust runs demand it | not named yet | not started; step 0's re-pin comes first | to be stated in its specification: an analytic solution in a homogeneous medium, a measured order, the layer, reciprocity, and the card against the cpu, as in 2-D. ADR 0039 settled the partition pattern |
+| 4. 3-D acoustic and elastic; domain decomposition only where the Overthrust runs demand it | `acoustic3d` and `elastic3d`, sharing `src/wave` (ruled 2026-12-21, sect. 6) | not started; step 0's re-pin is done and item 4 may go forward (sect. 2.3), after the Kristek stencils in `elastic2d` (sect. 6); noted 2026-12-24 00:35 MST | to be stated in its specification: an analytic solution in a homogeneous medium, a measured order, the layer, reciprocity, and the card against the cpu, as in 2-D. ADR 0039 settled the partition pattern |
 | 5. Topography through the mimetic fully-staggered-grid line | not named yet | not started; last, and the most dependent on the literature | to be stated in its specification |
 
 Placed by the maintainer's ruling of 2026-12-20 (ADR 0070, amended
@@ -241,14 +243,19 @@ example.
 
 **A reader session (ADR 0069), before item 4:**
 
-1. Re-pin `docs/design/cwp-cteam-audit.md` at `3678185` and scan
+1. ~~Re-pin `docs/design/cwp-cteam-audit.md` at `3678185` and scan
    what moved since `6811150`, headers and filenames only, into rows
-   of the audit. Then rewrite sect. 2.3 here from those rows.
+   of the audit. Then rewrite sect. 2.3 here from those rows.~~ Done
+   2026-12-20, at `3678185` and then at `b355e42` (#585, merged
+   2026-12-21): sect. 2.3.
 2. For each family of sect. 2.1 whose behaviour the literature does
    not settle, a functional specification under `docs/specs/`,
    reviewed before a writer sees it. Which families need one is a
    judgment the reader makes after the scan; items 1 to 3 needed
-   none.
+   none, and by the scan item 4 needs none (sect. 2.3). For item 5
+   it is not yet said.
+
+*Noted 2026-12-24 00:35 MST.*
 
 **The maintainer:**
 
@@ -258,3 +265,16 @@ example.
 2. The journal DOI of Pels, Shragge and Girard (2026) when it
    appears, which the audit asks for.
 3. The reviews of the `gabbro-wave` branches of sect. 3.
+4. ~~What a writer reads of the re-pin, the layout of the 3-D tools,
+   where the adjoint propagation lives, and when the adjusted
+   free-surface stencils come.~~ Ruled 2026-12-21 10:54 MST (ADR 0070,
+   amended): a writer reads the re-pin's merged documents on `main`,
+   never the reader's notes, drafts or branches; item 4 is two new
+   tools, `acoustic3d` and `elastic3d`, sharing `src/wave`, the 2-D
+   tools unchanged; the adjoint propagation is written in
+   `gabbro-wave` beside the forward loop, its dot-product test a gate
+   there, with `gabbro-image` keeping the RTM operator's and
+   `gabbro-inversion` the FWI gradient (ADR 0079, amended); the
+   stencils of Kristek and others (2002) go into `elastic2d` after
+   the five additions of sect. 4's last item and before `elastic3d`,
+   at order 4 only. *Noted 2026-12-23 23:15 MST.*
