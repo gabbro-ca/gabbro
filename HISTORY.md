@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `67f4be15` (2026-12-23) rust: one runner for a tool run as a pipeline of one, in cli.rs
 - `23cb9248` (2026-12-23) rust: the output is held to its inputs by the whole same-file rule
 - `d82b0e89` (2026-12-23) rust: spray's key map runs over every axis a cube may have, as #636 allows
 - `217d3bb6` (2026-12-23) Merge rust-spray-stale-keys: rust: spray moves a key past the last axis up too, so no two take one name (#654)
