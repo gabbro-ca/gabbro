@@ -2810,7 +2810,7 @@ impl StepSpec for CorrelateSpec {
             _ => bail!("the second input has no axis 1 to correlate along"),
         };
         if b1.d != a1.d {
-            bail!("the second input's d1={} is not the first's d1={}", dix::num(b1.d), dix::num(a1.d));
+            bail!("the second input's d1={} is not the first's d1={}", token::double(b1.d), token::double(a1.d));
         }
         let (na, nb) = (a1.n, b1.n);
         // pairwise: as many traces as the first, every axis but axis 1 the
