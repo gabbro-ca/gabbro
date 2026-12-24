@@ -26,9 +26,13 @@ const CHUNK: usize = 1 << 20;
     long_about = "--KEY=VALUE binds any header key: a number stays a number and anything else is written as \
                   text. A key is letters, digits and underscores, not starting with a digit; any other name is \
                   refused. The samples pass through untouched, so put can reshape and relabel but never \
-                  resize: the --n1..--n9 that come out must multiply to the element count that went in. The keys \
-                  that describe the binary itself (--in, --esize, --data_format) are refused, since dd changes \
-                  those, and so is a --d<k> or --o<k> that is not a number. The words that are not keys are the \
+                  resize: the --n<k> that come out (k up to 64) must multiply to the element count that went \
+                  in. A --d<k> or --o<k> that is not a number is refused, and so is a value with a newline, a \
+                  double quote, or a backslash before another or at its end (the reference RSF reader honours no \
+                  escape). What \
+                  the output's format can't hold is refused when it is made: an RSF header keeps --in, --esize \
+                  and --data_format for its binary (dd changes those), holds at most 9 axes, and reads a key of \
+                  256 bytes or more as prose, while a zarr store takes any of them. The words that are not keys are the \
                   input and the output and the options every tool takes (--out, -o, --format, \
                   --rsf-reldatapath, --rsf-absdatapath, --verbose). The input streams through a block at a time; \
                   nothing is held whole."
