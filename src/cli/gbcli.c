@@ -924,6 +924,20 @@ static int same_as_stdin(const char *path)
     return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
 }
 
+/* the file standard output is redirected to, by device and inode,
+ * when stdout is a file at all: the shell makes it before the tool
+ * starts, so `winselect in.rsf rmsout=s.rsf > s.rsf` named one file
+ * twice, and the output replaced the side output at exit 0 (issue
+ * #610). a pipe, a terminal and /dev/null are no file. */
+static int same_as_stdout(const char *path)
+{
+    struct stat sp, so;
+
+    if (fstat(STDOUT_FILENO, &so) != 0 || !S_ISREG(so.st_mode)) return 0;
+    if (stat(path, &sp) != 0)                                   return 0;
+    return sp.st_dev == so.st_dev && sp.st_ino == so.st_ino;
+}
+
 /* whether a parameter of the call names the file as one the tool
  * reads, by the registry: a parameter whose tool.toml says file = "in"
  * (the tool schema under docs/specs, issue #306), as nmo reads vel=
@@ -1131,9 +1145,10 @@ int gbcli_report_begin(const char *path, gb_error *err)
 
 /* whether the file a parameter names as an output is also a
  * positional (the inputs and the primary output alike), a routed
- * name, the file on standard input, or a file a parameter names as
- * an input: fopen("wb") on an input truncates it while it is being
- * read, and two handles on one output write one header in turn. */
+ * name, the file on standard input, the file standard output is
+ * redirected to, or a file a parameter names as an input: fopen("wb")
+ * on an input truncates it while it is being read, and two handles on
+ * one output write one header in turn. */
 static int named_clash(const gb_tool *tool, const gb_args *a, const char *v)
 {
     static const char *const routes[] = { "input", "output", "out" };
@@ -1148,7 +1163,7 @@ static int named_clash(const gb_tool *tool, const gb_args *a, const char *v)
 
         if (o != NULL && same_file(o, v)) return 1;
     }
-    return same_as_stdin(v) || read_by_param(tool, a, v);
+    return same_as_stdin(v) || same_as_stdout(v) || read_by_param(tool, a, v);
 }
 
 /* the refusal of an output a parameter names, in one place. */
