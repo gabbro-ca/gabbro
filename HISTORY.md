@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `04ba2b80` (2026-12-24) wave-suite: items 1 to 3 merged in gabbro-wave, and the head and TL;DR say the re-pin is done
 - `af1f9859` (2026-12-24) Merge main into wave-rulings-2026-12-21: main at f8c43c08 (#651); HISTORY keeps both sides, the branch's entries first
 - `b9afc123` (2026-12-24) wave-suite: item 4's tools named, and the re-pin of sect. 6 marked done
 - `dfeca246` (2026-12-23) docs: ADR 0070, ADR 0079 and wave-suite.md record the four gabbro-wave rulings of 2026-12-21
