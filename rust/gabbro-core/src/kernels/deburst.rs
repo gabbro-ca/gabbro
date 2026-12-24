@@ -26,7 +26,8 @@ use rayon::prelude::*;
 
 use crate::kernels::envelope::envelope_into;
 use crate::kernels::fft::{ComplexFft, RealFft};
-use crate::kernels::quantile::{num, percentile, ranked};
+use crate::kernels::quantile::{percentile, ranked};
+use crate::token;
 use crate::{bail, Error, Real, Result};
 
 /// How an amplitude past the threshold is brought down.
@@ -94,23 +95,23 @@ impl Deburst {
         let level = match self.domain {
             Domain::Time { level, tol, .. } => {
                 if tol.is_nan() || tol < 0.0 {
-                    bail!("--tol={} must not be negative", num(tol));
+                    bail!("--tol={} must not be negative", token::double(tol));
                 }
                 Some(level)
             }
             Domain::Freq(Back::Global(level)) => Some(level),
             Domain::Freq(Back::Local { ratio, .. }) => {
                 if ratio.is_nan() || ratio <= 0.0 {
-                    bail!("--ratio={} must be positive", num(ratio));
+                    bail!("--ratio={} must be positive", token::double(ratio));
                 }
                 None
             }
         };
         match level {
             Some(Level::Percentile(p)) if !(p > 0.0 && p < 100.0) => {
-                bail!("--pct={} must lie strictly between 0 and 100", num(p))
+                bail!("--pct={} must lie strictly between 0 and 100", token::double(p))
             }
-            Some(Level::Value(r)) if r.is_nan() || r < 0.0 => bail!("--thresh={} must not be negative", num(r)),
+            Some(Level::Value(r)) if r.is_nan() || r < 0.0 => bail!("--thresh={} must not be negative", token::double(r)),
             _ => Ok(()),
         }
     }
