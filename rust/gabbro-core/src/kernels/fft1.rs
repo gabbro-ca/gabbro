@@ -55,8 +55,8 @@ pub struct Replaced {
 /// record about `ax1`: frequency from 0 in steps of 1/(nfft d1), labeled
 /// Frequency, in Hz for seconds and 1/unit otherwise.
 pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
-    if ax1.d.is_nan() || ax1.d <= 0.0 {
-        bail!("axis 1 has no positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
+    if !(ax1.d.is_finite() && ax1.d > 0.0) {
+        bail!("axis 1 has no finite, positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
     }
     let out = Axis {
         n: half_len(nfft),

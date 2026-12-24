@@ -20,6 +20,8 @@ pub use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 use rustfft::{Fft, FftPlanner};
 
+use rayon::prelude::*;
+
 use crate::{mem, Error, Real, Result};
 
 /// Rows of `n` doubles one worker's [`RealScratch`] holds at a length
@@ -224,6 +226,60 @@ impl ComplexFft {
     /// `w.data` to its inverse transform, in place and unscaled.
     pub fn inverse(&self, w: &mut ComplexScratch) {
         self.inv.process_with_scratch(&mut w.data, &mut w.work);
+    }
+}
+
+/// A zero-phase filter settled for traces of `n1` samples: a real
+/// response on the bins of a transform of `nfft >= n1` samples (zero
+/// padded past n1), built once and applied to any number of traces. The
+/// shared body of bandpass and filter, which differ only in the response.
+pub struct ZeroPhase {
+    n1: usize,
+    h: Vec<f64>,
+    fft: RealFft,
+}
+
+impl ZeroPhase {
+    /// The response `at(f)` at each bin's frequency `k / (nfft d1)`.
+    pub fn new(n1: usize, nfft: usize, d1: f64, at: impl Fn(f64) -> f64) -> ZeroPhase {
+        let h = (0..half_len(nfft)).map(|k| at(k as f64 / (nfft as f64 * d1))).collect();
+        ZeroPhase { n1, h, fft: RealFft::new(nfft) }
+    }
+
+    /// The transform length: n1, or the padded length.
+    pub fn nfft(&self) -> usize {
+        self.fft.len()
+    }
+
+    /// The response on the bins, zero frequency first.
+    #[cfg(test)]
+    pub(crate) fn response(&self) -> &[f64] {
+        &self.h
+    }
+
+    fn trace<T: Real>(&self, t: &mut [T], w: &mut RealScratch) {
+        self.fft.load(w, t);
+        self.fft.forward(w);
+        for (c, &h) in w.spec.iter_mut().zip(&self.h) {
+            *c *= h;
+        }
+        // the inverse drops the imaginary parts at 0 and Nyquist
+        self.fft.inverse(w);
+        let scale = 1.0 / self.nfft() as f64;
+        for (v, &x) in t.iter_mut().zip(&w.real[..self.n1]) {
+            *v = T::of_f64(x * scale);
+        }
+    }
+
+    /// Filter every trace of `data` (a whole number of n1-sample traces,
+    /// axis 1 fastest) in place, traces in parallel. Each trace is
+    /// computed alone, so the result does not depend on the threads.
+    pub fn apply<T: Real>(&self, data: &mut [T]) -> Result<()> {
+        if !data.len().is_multiple_of(self.n1) {
+            crate::bail!("{} samples are not a whole number of traces of {}", data.len(), self.n1);
+        }
+        data.par_chunks_mut(self.n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
+        Ok(())
     }
 }
 
