@@ -2164,6 +2164,12 @@
 <span class="kt">int</span><span class="w"> </span><span class="nf">gb_put_float</span><span class="w"> </span><span class="p">(</span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w">      </span><span class="n">val</span><span class="p">,</span><span class="w"> </span><span class="n">gb_error</span><span class="w"> </span><span class="o">*</span><span class="n">err</span><span class="p">);</span>
 <span class="kt">int</span><span class="w"> </span><span class="nf">gb_put_string</span><span class="p">(</span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">val</span><span class="p">,</span><span class="w"> </span><span class="n">gb_error</span><span class="w"> </span><span class="o">*</span><span class="n">err</span><span class="p">);</span>
 
+<span class="cm">/* a value written as given, unquoted: one bare token, with no space,</span>
+<span class="cm"> * quote or = in it, so a number past what gb_put_int64 and</span>
+<span class="cm"> * gb_put_float hold keeps every digit (issue #601). anything else is</span>
+<span class="cm"> * refused; gb_put_string quotes it. */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">gb_put_text</span><span class="w">  </span><span class="p">(</span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">val</span><span class="p">,</span><span class="w"> </span><span class="n">gb_error</span><span class="w"> </span><span class="o">*</span><span class="n">err</span><span class="p">);</span>
+
 <span class="cm">/* keys in the order they were first assigned. */</span>
 <span class="kt">int</span><span class="w">         </span><span class="nf">gb_key_count</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">);</span>
 <span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="nf">gb_key_at</span><span class="w">   </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gb_file</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">idx</span><span class="p">);</span>
@@ -2262,7 +2268,7 @@
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f8c43c088427</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Built from commit <code>7b972dc6f002</code>; not verified by ci.</p>
 
               </article>
             </div>

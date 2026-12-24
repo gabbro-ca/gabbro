@@ -1865,10 +1865,10 @@ axis it replaced as slant_ keys and inv=y restores it as typed,
 or takes x0=/dx=/nx= when the keys are absent; a contradiction is
 refused. The whole input is held in memory, and the output
 beside it. Float or double data, and the output keeps the
-input's type: a double input is held and its lines summed in
-double, the forward and inv=y alike, where a float one sums them
-into float traces, as it always has. Run dd first for anything
-else.</p>
+input's type. The lines are summed in double for either type, the
+forward and inv=y alike, and a float output is rounded once as it
+is written, so a float result is the double one narrowed. Run dd
+first for anything else.</p>
 <p>When axis 2 of the forward's input is still the trace number of a
 SEG-Y or SU read (label2="Trace" and no unit2, as convert leaves
 it), the tool says so in one line on stderr and runs on it as it
@@ -2014,7 +2014,7 @@ gbdisfil
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>f8c43c088427</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Built from commit <code>7b972dc6f002</code>; not verified by ci.</p>
 
               </article>
             </div>
