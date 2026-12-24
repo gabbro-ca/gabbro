@@ -796,8 +796,8 @@ fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
 
 /// Refuses an axis 1 with no positive sampling interval.
 fn positive_d1(a1: &Axis) -> Result<()> {
-    if a1.d.is_nan() || a1.d <= 0.0 {
-        bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+    if !(a1.d.is_finite() && a1.d > 0.0) {
+        bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
     }
     Ok(())
 }
@@ -4439,6 +4439,20 @@ impl WholeRun for ZerocrossRun {
 mod tests {
     use super::*;
     use crate::Axis;
+
+    #[test]
+    fn d1_must_be_finite_and_positive() {
+        let mut m = Meta::of_shape(&[8, 3]);
+        for d in [0.004, 1e300] {
+            m.axes[0].d = d;
+            assert!(positive_d1(&m.axes[0]).is_ok(), "{d}");
+        }
+        for d in [0.0, -0.004, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            m.axes[0].d = d;
+            let e = positive_d1(&m.axes[0]).err().expect("refused");
+            assert!(e.to_string().contains("no finite, positive sampling interval"), "{d}: {e}");
+        }
+    }
 
     #[test]
     fn a_trace_number_axis_is_noted_and_an_offset_axis_is_not() {
