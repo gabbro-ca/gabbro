@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3e074c1e` (2026-12-24) rust: a zarr store keeps its finished state out of the history, and counts its chunks
 - `9c109797` (2026-12-24) rust: an integer past int64 is written bare, as typed, as #601 rules
 - `a1ea5af6` (2026-12-24) rust: positive_d1's test takes the refusal with expect_err, as clippy asks
 - `2990410f` (2026-12-24) rust: the steps that share positive_d1 refuse an infinite d1 too
