@@ -135,8 +135,12 @@ Newest entries appear at the top of each section.
 - `13a04fc2` (2026-12-24) Merge pickheatmap-ref-zero-bins: pickheatmap: a zero bin of ref= is outside the curve and left out (#690)
 - `420b9c64` (2026-12-24) Merge eikonal-source-count: eikonal: hitsout= and nmin= count sources, not station fits (#689)
 - `b4b8ba20` (2026-12-24) Merge ultrareview-fixes: fixes from the ultrareview of 2026-12-24: zarr completeness, the macos rerun, side outputs on stdout, agc (#686)
+- `99052b4f` (2026-12-24) Merge main into wave-suite-w2-merged: main at 346b20be (#686); HISTORY keeps both sides
+- `527dba85` (2026-12-24) Merge main into wave-suite-w2-merged: main at 12658e68 (#688); HISTORY keeps both sides
 - `594c0abf` (2026-12-24) Merge adr-0083-repro-machines: ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#688)
 - `fd920dc9` (2026-12-24) ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#685)
+- `eeb47e6c` (2026-12-24) wave-suite: the explosion, elastic2d's cuda backend and the five additions for the adjoints merged in gabbro-wave (#7 to #14)
+- `b4b8ba20` (2026-12-24) Merge ultrareview-fixes: fixes from the ultrareview of 2026-12-24: zarr completeness, the macos rerun, side outputs on stdout, agc (#686)
 - `6ce70fa6` (2026-12-24) io: a zarr store short of the chunks its writer stored is read, with a warning
 - `652b5471` (2026-12-24) docs: the chunkstore spec says the Rust writer makes the same two keys
 - `646d5d6a` (2026-12-24) agc, velan: one helper for the window sums from blocks
