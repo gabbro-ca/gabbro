@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/threshold/main.c.
 
+use crate::token;
 use crate::{bail, Real, Result};
 
 /// What a threshold does to the values it keeps.
@@ -47,7 +48,7 @@ impl Threshold {
     pub fn validate(&self) -> Result<()> {
         let v = self.value;
         if !v.is_finite() {
-            bail!("--value={} is not finite", if v.is_nan() { "nan".into() } else { v.to_string() });
+            bail!("--value={} is not finite", token::double(v));
         }
         if v < 0.0 {
             bail!("--value={v} is negative; the threshold is on |x|");

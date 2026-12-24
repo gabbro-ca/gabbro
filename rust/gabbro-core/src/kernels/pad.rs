@@ -78,8 +78,10 @@ impl Pad {
             if b < 0 || e < 0 {
                 bail!("negative padding on axis {ax}");
             }
-            let nin = a.n as i64;
-            let mut sum = b.saturating_add(nin).saturating_add(e);
+            let Ok(nin) = i64::try_from(a.n) else { bail!("axis {ax} has more samples than an int64 counts") };
+            let Some(mut sum) = b.checked_add(nin).and_then(|s| s.checked_add(e)) else {
+                bail!("axis {ax} would hold more samples than an int64 counts");
+            };
             if let Some(total) = p.n {
                 if p.end.is_some() {
                     if total != sum {
@@ -92,13 +94,10 @@ impl Pad {
                     }
                 }
             }
-            if sum > i32::MAX as i64 {
-                bail!("axis {ax} would hold {sum} samples, past the int limit");
-            }
             nout.push(sum as usize);
             beg.push(b as usize);
         }
-        if nout.iter().try_fold(1i64, |acc, &n| acc.checked_mul(n as i64)).is_none() {
+        if nout.iter().try_fold(1i64, |acc, &n| acc.checked_mul(i64::try_from(n).ok()?)).is_none() {
             bail!("the padded shape n1*..*n{nd} overflows int64");
         }
         Ok(Pad { nin: m.counts(), nout, beg })

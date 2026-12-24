@@ -490,7 +490,9 @@ pub fn run_pipeline_on(tool: &str, common: &Common, mem: Option<f64>, mut pipeli
         pipeline.budget(bytes);
     }
     let plan = pipeline.plan(&inp.meta(), inp.dtype())?;
-    let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
+    // never the input, nor a file a step reads as it runs (pwd's --dip)
+    let held: Vec<PathBuf> = inp.files().into_iter().chain(plan.reads()).collect();
+    let mut out = common.writer(output.as_deref(), plan.meta(), plan.dtype(), &held)?;
     if let Some(note) = out.note() {
         eprintln!("{tool}: {note}");
     }

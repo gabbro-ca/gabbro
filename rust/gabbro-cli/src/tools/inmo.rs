@@ -13,7 +13,7 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
 
 use crate::cli;
-use crate::tools::nmo::run_whole;
+use crate::tools::nmo::run_sided;
 use crate::tools::ToolArgs;
 
 /// Inverse normal moveout: put the hyperbolas back
@@ -40,8 +40,8 @@ use crate::tools::ToolArgs;
                   double file of n2 values, for every gather of the input; a file of another count, or one that \
                   holds a nan or inf, is refused. Float or double data, the gather and --vel alike; run dd first \
                   for anything else. The inversion is double either way; the output is double when the gather or \
-                  --vel is, and float when both are float. The whole input is held in memory, and the output \
-                  beside it."
+                  --vel is, and float when both are float. One gather (the first two axes) \
+                  is held in memory at a time, with its output."
 )]
 pub struct Args {
     /// one rms velocity for the whole gather, in offset units per time unit
@@ -63,8 +63,8 @@ impl Args {
     }
 }
 
-/// The whole input at once, as the C tool holds it; what it has to say of
-/// the moveout is said before the output is written.
+/// A gather at a time; what it has to say of the moveout is said once the
+/// output is written.
 impl ToolArgs for Args {
     const NAME: &'static str = "inmo";
 
@@ -78,6 +78,6 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let sides = [self.vel.as_deref().map(Path::new), self.x.as_deref()];
-        run_whole(Self::NAME, m, &self.common, &sides, |notes| steps::inmo(self.args(), notes))
+        run_sided(Self::NAME, m, &self.common, &sides, |notes| steps::inmo(self.args(), notes))
     }
 }
