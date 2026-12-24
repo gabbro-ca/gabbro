@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6ce70fa6` (2026-12-24) io: a zarr store short of the chunks its writer stored is read, with a warning
 - `652b5471` (2026-12-24) docs: the chunkstore spec says the Rust writer makes the same two keys
 - `646d5d6a` (2026-12-24) agc, velan: one helper for the window sums from blocks
 - `01457225` (2026-12-24) agc: the manual states the memory a window on a higher axis holds
