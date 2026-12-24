@@ -2,26 +2,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 The gabbro authors
-// Provenance: port of tools/disfil/main.c, and gb_fmt_double and
-// gb_fmt_float in src/libgb/fmt.c.
+// Provenance: port of tools/disfil/main.c.
 
-/// The shortest token that reads back as `v`, positional, never an
-/// exponent, and nan, inf and -inf (ADR 0006): as a header carries a
-/// double.
-pub fn fmt_double(v: f64) -> String {
-    if v.is_nan() {
-        "nan".into()
-    } else if v.is_infinite() {
-        (if v > 0.0 { "inf" } else { "-inf" }).into()
-    } else {
-        v.to_string()
-    }
-}
-
-/// The shortest token that reads back as the float `v`, positional.
-pub fn fmt_float(v: f32) -> String {
-    if v.is_finite() { v.to_string() } else { fmt_double(f64::from(v)) }
-}
+use crate::token;
 
 /// A listing being written: where it is and how many values a line holds.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,10 +30,10 @@ impl Sample {
     /// shortest token right in 12, a complex pair in 20, an integer in 13.
     fn cell(self) -> String {
         match self {
-            Sample::F32(v) => format!(" {:>12}", fmt_float(v)),
-            Sample::F64(v) => format!(" {:>12}", fmt_double(v)),
-            Sample::C32(re, im) => format!(" {:>20}", format!("({},{})", fmt_float(re), fmt_float(im))),
-            Sample::C64(re, im) => format!(" {:>20}", format!("({},{})", fmt_double(re), fmt_double(im))),
+            Sample::F32(v) => format!(" {:>12}", token::float(v)),
+            Sample::F64(v) => format!(" {:>12}", token::double(v)),
+            Sample::C32(re, im) => format!(" {:>20}", format!("({},{})", token::float(re), token::float(im))),
+            Sample::C64(re, im) => format!(" {:>20}", format!("({},{})", token::double(re), token::double(im))),
             Sample::Int(v) => format!("{v:13}"),
         }
     }
@@ -113,10 +96,10 @@ mod tests {
 
     #[test]
     fn tokens_are_positional_and_shortest() {
-        assert_eq!(fmt_float(0.72717726), "0.72717726");
-        assert_eq!(fmt_float(1e-7), "0.0000001");
-        assert_eq!(fmt_float(-0.0), "-0");
-        assert_eq!(fmt_double(f64::NAN), "nan");
-        assert_eq!(fmt_double(1e23), "100000000000000000000000");
+        assert_eq!(token::float(0.72717726), "0.72717726");
+        assert_eq!(token::float(1e-7), "0.0000001");
+        assert_eq!(token::float(-0.0), "-0");
+        assert_eq!(token::double(f64::NAN), "nan");
+        assert_eq!(token::double(1e23), "100000000000000000000000");
     }
 }

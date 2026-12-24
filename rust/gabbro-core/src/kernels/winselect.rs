@@ -18,7 +18,7 @@ use std::num::NonZeroUsize;
 
 use rayon::prelude::*;
 
-use crate::kernels::spike::num;
+use crate::token;
 use crate::{bail, Real, Result};
 
 /// What the windows are ranked by.
@@ -75,20 +75,20 @@ impl Select {
     /// --thresh.
     pub fn check(&self) -> Result<()> {
         if !self.keep.is_finite() {
-            bail!("--keep={} is not finite", num(self.keep));
+            bail!("--keep={} is not finite", token::double(self.keep));
         }
         if let Some(t) = self.thresh
             && !t.is_finite()
         {
-            bail!("--thresh={} is not finite", num(t));
+            bail!("--thresh={} is not finite", token::double(t));
         }
         if !(self.keep > 0.0 && self.keep <= 100.0) {
-            bail!("--keep={} must lie in (0, 100]", num(self.keep));
+            bail!("--keep={} must lie in (0, 100]", token::double(self.keep));
         }
         if let Some(t) = self.thresh
             && t < 0.0
         {
-            bail!("--thresh={} must not be negative", num(t));
+            bail!("--thresh={} must not be negative", token::double(t));
         }
         Ok(())
     }
@@ -145,7 +145,7 @@ impl Select {
             // f64::min passes over a nan window
             let quiet = stat.iter().copied().fold(f64::NAN, f64::min);
             let what = if self.stat == Stat::Stalta { "rms/lta" } else { "rms" };
-            bail!("no window has {what} at or below {}; the quietest is {}", num(level), num(quiet));
+            bail!("no window has {what} at or below {}; the quietest is {}", token::double(level), token::double(quiet));
         }
         Ok(kept)
     }
