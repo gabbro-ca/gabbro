@@ -112,7 +112,7 @@ pub fn offsets(path: &Path, n: usize) -> Result<(Vec<f64>, String)> {
         bail!("--x holds {} offsets for {n} traces", side.values.len());
     }
     if let Some(j) = side.values.iter().position(|x| !x.is_finite()) {
-        bail!("--x holds {} at trace {}, not an offset", crate::kernels::spike::num(side.values[j]), j + 1);
+        bail!("--x holds {} at trace {}, not an offset", crate::token::double(side.values[j]), j + 1);
     }
     let unit = side.unit1();
     Ok((side.values, unit))
