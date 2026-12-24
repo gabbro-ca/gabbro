@@ -66,6 +66,7 @@ use crate::kernels::pwsmooth::{self, Pwsmooth};
 use crate::meta::Value;
 use crate::kernels::winselect::Select;
 use crate::kernels::firstmotion;
+use crate::kernels::zerocross::{self, Fold, Kernel, Pairs, Sides, Zerocross};
 
 // ---- filter -------------------------------------------------------------------
 
@@ -3332,6 +3333,160 @@ impl WholeRun for FirstmotionRun {
     }
 }
 
+// ---- zerocross ----------------------------------------------------------------
+
+/// What `gb zerocross` reads of its correlation volume: nt lags from o1
+/// in steps of d1 on axis 1, nrec receivers on axis 2 and as many masters
+/// on axis 3, the block chosen on the axes past them, and that block's
+/// kernel and fold.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Correlations {
+    pub nt: usize,
+    pub o1: f64,
+    pub d1: f64,
+    pub nrec: usize,
+    pub block: usize,
+    /// the block as given, or its name (or 0) when not
+    pub label: String,
+    pub kernel: Kernel,
+    pub fold: Fold,
+    /// the line to say when the fold cancels the kernel
+    pub note: Option<String>,
+}
+
+/// The checks `gb zerocross` makes of its volume `name` (a file, or
+/// stdin) once it is open, in C's order: real samples, the three axes,
+/// every station a master, a lag axis of 2 to 2^26 samples d1 apart,
+/// fmax below its Nyquist frequency; then the block (by name or index in
+/// xcorr_blocks=, issues #270 and #368) and its kernel and fold (ADR
+/// 0072).
+pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Result<Correlations> {
+    real_only("zerocross", dtype)?;
+    if m.axes.len() < 3 {
+        bail!("the volume needs lag, receiver, and master axes");
+    }
+    let (a1, nrec, n3) = (&m.axes[0], m.axes[1].n, m.axes[2].n);
+    if n3 != nrec {
+        bail!("every station must be a master: n3={n3} but n2={nrec}");
+    }
+    if a1.d.is_nan() || a1.d <= 0.0 || !a1.o.is_finite() {
+        bail!("axis 1 must be lag, d1 > 0");
+    }
+    if a1.n < 2 || a1.n > 1 << 26 {
+        bail!("the lag axis is too short or too long");
+    }
+    if z.fmax.is_nan() || z.fmax >= 0.5 / a1.d {
+        bail!("--fmax={} is not below the Nyquist frequency {} Hz", dix::num(z.fmax), dix::num(0.5 / a1.d));
+    }
+    let names = m.get("xcorr_blocks").map(|v| v.to_string());
+    let nblk = m.axes[3..].iter().map(|a| a.n).product();
+    let n4 = m.axes.get(3).map_or(1, |a| a.n);
+    let (block, bname) = zerocross::block(name, names.as_deref(), z.block.as_deref(), nblk, n4)?;
+    let label = z.block.clone().unwrap_or_else(|| if names.is_some() { bname.clone() } else { "0".into() });
+    let (kernel, fold, note) = zerocross::kernel_of(names.is_some(), &label, &bname, z.kernel, z.fold)?;
+    Ok(Correlations { nt: a1.n, o1: a1.o, d1: a1.d, nrec, block, label, kernel, fold, note })
+}
+
+/// zerocross's `--recs`, `path`: the x and y in metres of each of the
+/// `nrec` stations (n1 = 2), float or double and held in double, every
+/// one finite; and the pairs between `z.dmin` and `z.dmax`.
+pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f64>, Pairs)> {
+    let s = side::read_real("recs", path)?;
+    if s.meta.axes.first().map_or(1, |a| a.n) != 2 || s.values.len() != 2 * nrec {
+        bail!("--recs must hold n1 = 2 and n2 = {nrec} stations");
+    }
+    if let Some(k) = (0..nrec).find(|&k| !s.values[2 * k].is_finite() || !s.values[2 * k + 1].is_finite()) {
+        bail!("station {k} of --recs is not finite");
+    }
+    let pairs = Pairs::of(&s.values, z.dmin, z.dmax)?;
+    Ok((s.values, pairs))
+}
+
+/// The line `gb zerocross` says when its volume `name` is double: it is
+/// read as float, as the program's arithmetic is binary32 (spec D1, D11).
+pub fn zerocross_double_note(name: &str) -> String {
+    format!(
+        "{name} is double and is read as float, as gbdd type=float would narrow it: the dots are the program's \
+         binary32 arithmetic, written as complex float (docs/specs/crossing-heatmap-v1.md D1, D11)"
+    )
+}
+
+struct ZerocrossSpec {
+    z: Zerocross,
+    recs: PathBuf,
+    notes: Notes,
+}
+
+/// `gb zerocross` as a step: the dots of every pair of the stations of
+/// `recs` (`--recs`, which must be given), complex float, from the whole
+/// volume, float or double (narrowed to float, as C reads it). The side
+/// outputs are the command's alone. What the tool says on stderr goes to
+/// `notes`. The options are checked here, before any file is opened.
+pub fn zerocross(z: Zerocross, recs: Option<PathBuf>, notes: Notes) -> Result<Step> {
+    let Some(recs) = recs else { bail!("--recs must be given") };
+    z.check()?;
+    Ok(Box::new(ZerocrossSpec { z, recs, notes }))
+}
+
+impl StepSpec for ZerocrossSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        let vol = zerocross_input(m, dtype, "the input", &self.z)?;
+        if let Some(note) = &vol.note {
+            self.notes.say(note.clone());
+        }
+        let (_, pairs) = zerocross_recs(&self.recs, vol.nrec, &self.z)?;
+        if pairs.same > 0 {
+            self.notes.say(zerocross::same_note(pairs.same));
+        }
+        let scan = zerocross::Scan::new(&self.z, vol.kernel, vol.fold, vol.nt, vol.o1, vol.d1, Sides::default())?;
+        let meta = scan.dots_meta(pairs.len());
+        let run = ZerocrossRun { scan, pairs, vol, smin: self.z.smin, notes: self.notes.clone() };
+        Ok(Started { meta, dtype: Dtype::C32, run: Run::Whole(Box::new(run)) })
+    }
+}
+
+struct ZerocrossRun {
+    scan: zerocross::Scan,
+    pairs: Pairs,
+    vol: Correlations,
+    smin: f64,
+    notes: Notes,
+}
+
+impl WholeRun for ZerocrossRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        let slabn = self.vol.nrec * self.vol.nt;
+        let at = self.vol.block * self.vol.nrec * slabn;
+        if b.len() < at + self.vol.nrec * slabn {
+            bail!("zerocross was handed fewer samples than its volume holds");
+        }
+        let mut all = zerocross::Master::default();
+        let mut narrow = Vec::new();
+        if matches!(b, Block::F64(_)) {
+            self.notes.say(zerocross_double_note("the input"));
+        }
+        for m in 0..self.vol.nrec {
+            let span = at + m * slabn..at + (m + 1) * slabn;
+            let slab: &[f32] = match &b {
+                Block::F32(v) => &v[span],
+                Block::F64(v) => {
+                    narrow.clear();
+                    narrow.extend(v[span].iter().map(|&x| x as f32));
+                    &narrow
+                }
+                _ => bail!("zerocross was handed samples of the wrong type"),
+            };
+            let one = self.scan.master(slab, &self.pairs.of_master(m));
+            all.dots.extend(one.dots);
+            all.crossings += one.crossings;
+            all.low += one.low;
+            all.kept += one.kept;
+        }
+        self.notes.say(zerocross::summary(self.pairs.len(), &all, self.smin));
+        Ok(Block::C32(all.dots))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3489,5 +3644,54 @@ mod tests {
              start, picks)"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn zerocross_checks_its_volume_and_gives_the_dots_as_a_step() {
+        use crate::io::rsf::{Layout, RsfOut};
+        use crate::io::Sink;
+        let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 4, nbranch: 2, pad: Some(1024), ..Zerocross::default() };
+        let mut m = Meta::of_shape(&[201, 2, 2]);
+        (m.axes[0].d, m.axes[0].o) = (0.01, -1.0);
+        let err = |m: &Meta, z: &Zerocross| zerocross_input(m, Dtype::F32, "v.rsf", z).unwrap_err().to_string();
+        assert_eq!(err(&Meta::of_shape(&[201, 2, 3]), &z), "every station must be a master: n3=3 but n2=2");
+        assert_eq!(err(&m, &Zerocross { fmax: 60.0, ..z.clone() }), "--fmax=60 is not below the Nyquist frequency 50 Hz");
+        assert!(zerocross_input(&m, Dtype::I32, "v.rsf", &z).is_err());
+        let mut named = m.clone();
+        named.axes.push(Axis::new(2, 1.0, 0.0));
+        named.set("xcorr_blocks", "ZZ,RR").unwrap();
+        let vol = zerocross_input(&named, Dtype::F32, "v.rsf", &Zerocross { block: Some("1".into()), ..z.clone() }).unwrap();
+        assert_eq!((vol.block, vol.kernel, vol.fold, vol.label.as_str()), (1, Kernel::Dj1, Fold::Even, "1"));
+        assert!(err(&named, &Zerocross { kernel: Some(Kernel::J0), block: Some("RR".into()), ..z.clone() })
+            .ends_with("reads with --kernel=dj1, not --kernel=j0"));
+
+        // two stations 1 km apart, the pair's trace two spikes 0.1 s either side of zero lag
+        let dir = std::env::temp_dir().join(format!("gb-zerocross-step-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let recs = dir.join("recs.rsf");
+        let rm = Meta::of_shape(&[2, 2]);
+        let mut out = RsfOut::create(Some(&recs), Layout::Packed).unwrap();
+        out.start(&rm, Dtype::F32).unwrap();
+        out.write_block(Block::F32(vec![0.0, 0.0, 1000.0, 0.0])).unwrap();
+        out.finish().unwrap();
+        let mut v = vec![0.0f32; 2 * 2 * 201];
+        // master 1, receiver 0
+        v[2 * 201 + 90] = 1.0;
+        v[2 * 201 + 110] = 1.0;
+        let notes = Notes::default();
+        let step = zerocross(z.clone(), Some(recs), notes.clone()).unwrap();
+        let st = step.start(&m, Dtype::F32).unwrap();
+        assert_eq!((st.meta.counts(), st.dtype, st.meta.get("kernel")), (vec![4, 2, 1], Dtype::C32, Some(&"j0".into())));
+        let Run::Whole(run) = st.run else { panic!("zerocross runs on the whole volume") };
+        let Block::C32(d) = run.run(Block::F64(v.iter().map(|&x| f64::from(x)).collect())).unwrap() else {
+            panic!("the dots are complex float")
+        };
+        // the crossings of cos(2 pi f 0.1 s) between 1 and 20 Hz: 2.5, 7.5, 12.5 and 17.5 Hz
+        assert!(d[..4].iter().zip([2.5, 7.5, 12.5, 17.5]).all(|(c, f)| (c.re - f).abs() < 0.05), "{d:?}");
+        let said = notes.take();
+        assert!(said[0].starts_with("the input is double and is read as float"), "{said:?}");
+        assert_eq!(said[1], "1 pair(s), 4 crossings, 4 kept (no ratio gate)");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(zerocross(z, None, Notes::default()).err().map(|e| e.to_string()).unwrap_or_default(), "--recs must be given");
     }
 }

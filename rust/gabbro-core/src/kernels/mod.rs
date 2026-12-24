@@ -54,3 +54,4 @@ pub mod transp;
 pub mod velan;
 pub mod wavelet;
 pub mod winselect;
+pub mod zerocross;
