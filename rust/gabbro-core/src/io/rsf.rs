@@ -873,7 +873,7 @@ impl Spelling {
             Spelling::Ascii { column } => {
                 for v in floats(bytes).map_err(bad)? {
                     match v.abs() {
-                        a if !a.is_finite() => write!(w, "{} ", nonfinite(v.into()))?,
+                        a if !a.is_finite() => write!(w, "{} ", token::double(v.into()))?,
                         a if a != 0.0 && !(1e-4..1e16).contains(&a) => write!(w, "{v:e} ")?,
                         _ => write!(w, "{v} ")?,
                     }
