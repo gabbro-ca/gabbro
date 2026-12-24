@@ -10,8 +10,9 @@ use std::num::NonZeroUsize;
 use std::str::FromStr;
 
 use crate::axis::Axis;
-use crate::kernels::spike::{list, num};
+use crate::kernels::spike::list;
 use crate::meta::Meta;
+use crate::token;
 use crate::{bail, Error, Result};
 
 /// The wavelet `--type` names.
@@ -98,8 +99,8 @@ impl Wavelet {
         let kind = self.kind.unwrap_or_default();
         let Some(n1) = self.n1.map(NonZeroUsize::get) else { bail!("no --n1 says how many samples") };
         let d1 = self.d1.unwrap_or(0.004);
-        if d1.is_nan() || d1 <= 0.0 {
-            bail!("--d1={} is not a positive interval", num(d1));
+        if !(d1.is_finite() && d1 > 0.0) {
+            bail!("--d1={} is not a finite, positive interval", token::double(d1));
         }
         let o1 = self.o1.unwrap_or(0.0);
         let t0 = self.t0.unwrap_or(o1 + 0.5 * (n1 - 1) as f64 * d1);
@@ -109,11 +110,11 @@ impl Wavelet {
                 bail!("--f is ormsby's; ricker takes --freq");
             }
             let freq = self.freq.unwrap_or(25.0);
-            if freq.is_nan() || freq <= 0.0 {
-                bail!("--freq={} is not a frequency", num(freq));
+            if !(freq.is_finite() && freq > 0.0) {
+                bail!("--freq={} is not a frequency", token::double(freq));
             }
             if freq >= nyq {
-                bail!("--freq={} is at or past the Nyquist 1/(2 d1) = {}", num(freq), num(nyq));
+                bail!("--freq={} is at or past the Nyquist 1/(2 d1) = {}", token::double(freq), token::double(nyq));
             }
             Shape::Ricker(freq)
         } else {
@@ -127,7 +128,7 @@ impl Wavelet {
                 bail!("--f must ascend strictly from zero or more");
             }
             if f[3] >= nyq {
-                bail!("--f has f4={}, at or past the Nyquist 1/(2 d1) = {}", num(f[3]), num(nyq));
+                bail!("--f has f4={}, at or past the Nyquist 1/(2 d1) = {}", token::double(f[3]), token::double(nyq));
             }
             Shape::Ormsby(f)
         };

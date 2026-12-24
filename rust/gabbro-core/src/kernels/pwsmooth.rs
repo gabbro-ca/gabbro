@@ -32,14 +32,12 @@ struct Work {
     wk: Vec<f64>,
 }
 
-/// The line said of the samples of `x`, traces of `n1`, that are not
-/// finite: how many, and where the first is; none when all are.
-pub fn nonfinite_note<T: Real>(x: &[T], n1: usize) -> Option<String> {
-    let mut bad = x.iter().enumerate().filter(|(_, v)| !v.is_finite());
-    let (first, _) = bad.next()?;
-    let n = 1 + bad.count();
+/// The line said when `n` samples of the input (traces of `n1`) are not
+/// finite, the first sample `first` of the input: how many, and where the
+/// first is.
+pub fn nonfinite_line(n: usize, first: usize, n1: usize) -> String {
     let (i, j) = (first % n1, first / n1);
-    Some(if n == 1 {
+    if n == 1 {
         format!(
             "1 input sample is not finite, at sample {i} of trace {j}; the moves read it as 0, and it and every \
              output whose walk reads it are written nan"
@@ -49,7 +47,7 @@ pub fn nonfinite_note<T: Real>(x: &[T], n1: usize) -> Option<String> {
             "{n} input samples are not finite, the first at sample {i} of trace {j}; the moves read them as 0, \
              and they and every output whose walk reads one are written nan"
         )
-    })
+    }
 }
 
 /// Whether the walked position `q` lies on the trace of `n1`, between its
@@ -231,16 +229,12 @@ mod tests {
 
     #[test]
     fn the_note_counts_and_places_the_first() {
-        let mut x = vec![0.0f32; 20];
-        assert_eq!(nonfinite_note(&x, 5), None);
-        x[7] = f32::NAN;
         assert_eq!(
-            nonfinite_note(&x, 5).unwrap(),
+            nonfinite_line(1, 7, 5),
             "1 input sample is not finite, at sample 2 of trace 1; the moves read it as 0, and it and every output \
              whose walk reads it are written nan"
         );
-        x[12] = f32::INFINITY;
-        let two = nonfinite_note(&x, 5).unwrap();
+        let two = nonfinite_line(2, 7, 5);
         assert!(two.starts_with("2 input samples are not finite, the first at sample 2 of trace 1;"), "{two}");
     }
 }

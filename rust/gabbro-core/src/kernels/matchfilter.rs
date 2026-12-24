@@ -18,7 +18,7 @@ use std::f64::consts::PI;
 
 use rayon::prelude::*;
 
-use super::dix::num;
+use crate::token;
 use super::fft::{good_size, Complex, RealFft, RealScratch, SCRATCH_ROWS, SHARED_ROWS};
 use crate::{bail, mem, Error, Real, Result};
 
@@ -164,7 +164,7 @@ impl Params {
             bail!(
                 "--tmin and --tmax give the lags written, --tmin at or below --tmax, within the {} s each way that \
                  traces of {n1} samples hold",
-                num(span)
+                token::double(span)
             );
         }
         let (jmin, jmax) = (jmin as i64, jmax as i64);

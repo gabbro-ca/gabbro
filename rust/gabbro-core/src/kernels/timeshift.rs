@@ -14,7 +14,7 @@
 
 use std::f64::consts::PI;
 
-use super::dix::num;
+use crate::token;
 use super::fft::{good_size, Complex, RealFft, RealScratch};
 use crate::{bail, Real, Result};
 
@@ -74,7 +74,7 @@ impl Shifts {
                 }
                 let s = s / d;
                 if s.abs() > 9.0e15 {
-                    bail!("the shift of trace {j}, {}, is past any trace's length", num(s * d));
+                    bail!("the shift of trace {j}, {}, is past any trace's length", token::double(s * d));
                 }
                 let m = s.round_ties_even();
                 let f = s - m;
