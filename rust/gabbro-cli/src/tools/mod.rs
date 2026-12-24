@@ -22,6 +22,7 @@ pub mod deburst;
 pub mod deco;
 pub mod detrend;
 pub mod dip;
+pub mod dispersion;
 pub mod disfil;
 pub mod dix;
 pub mod envelope;
@@ -137,6 +138,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<deco::Args>(),
     tool::<detrend::Args>(),
     tool::<dip::Args>(),
+    tool::<dispersion::Args>(),
     tool::<disfil::Args>(),
     tool::<dix::Args>(),
     tool::<deburst::Args>(),

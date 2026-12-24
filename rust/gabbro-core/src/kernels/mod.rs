@@ -16,6 +16,7 @@ pub mod deburst;
 pub mod deco;
 pub mod detrend;
 pub mod dip;
+pub mod dispersion;
 pub mod disfil;
 pub mod dix;
 pub mod envelope;

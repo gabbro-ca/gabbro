@@ -82,6 +82,11 @@ attr refuses a file beside -i in one line, printing and writing nothing
 mutter refuses an x= of 6 offsets for 7 traces
 mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather
 mutter refuses a nan in tmute=
+dispersion refuses a two-sided gather without offsets= (D1)
+dispersion #551 refuses a gather left one trace by its nan offsets
+dispersion #551 refuses a two-sided gather without offsets=
+dispersion #551 refuses an infinite offset
+dispersion #551 refuses an x= that is neither one row nor a row per gather
 slant refuses an x= of 6 offsets for 7 traces
 slant inv=y refuses an x= whose count is not the traces it restores
 velan refuses an x= of 6 offsets for 7 traces
@@ -176,6 +181,12 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
+[control] dispersion x=x out=x --help prints the help
+
+# a step does not know the name of the file it reads, so the line that
+# says an axis 2 with no unit is read as the offsets says "the input"
+# where C's names the file (and spells --x)
+dispersion #372 a Receiver axis read as offsets is said in one line that names the axis and x=, and the run goes on
 [control] beamsteer recs=x out=x --help prints the help
 # eventmask's refusal of windows on axis 2 is the step's, which says "the
 # input" where C names the file, and spells transp's option --plane=23
