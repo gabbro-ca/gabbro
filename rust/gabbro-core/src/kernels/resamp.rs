@@ -4,6 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/resamp/main.c.
 
+use std::num::NonZeroUsize;
+
 use crate::axis::{snap, Axis};
 use crate::kernels::quantile::Notes;
 use crate::token;
@@ -15,7 +17,7 @@ use crate::{bail, Real, Result};
 pub struct Resamp {
     pub d1: f64,
     pub o1: Option<f64>,
-    pub n1: Option<i64>,
+    pub n1: Option<NonZeroUsize>,
 }
 
 /// A grid settled on an input's axis 1: the input's count, origin and
@@ -75,8 +77,8 @@ impl Resamp {
             bail!("--o1={} lies outside the input's axis, {} to {}", token::double(onew), token::double(o), token::double(tend));
         }
         let n = match self.n1 {
-            Some(n) if n < 1 => bail!("--n1={n} must be positive"),
             Some(n) => {
+                let n = n.get();
                 // every value here is a number (onew and d1 finite), so past is >
                 if onew + (n - 1) as f64 * dnew > tend + eps {
                     bail!(
@@ -85,12 +87,13 @@ impl Resamp {
                         token::double(tend)
                     );
                 }
-                n as usize
+                n
             }
             None => {
                 let n = ((tend - onew) / dnew + 1e-9).floor() + 1.0;
-                if n > i32::MAX as f64 {
-                    bail!("more samples than an int can count: --d1={} across the input's span", token::double(dnew));
+                // past 2^53 the count itself is no longer exact
+                if n > (1u64 << 53) as f64 {
+                    bail!("--d1={} across the input's span gives more samples than a double counts exactly", token::double(dnew));
                 }
                 // as C saturates it: nan to the least, which is then 1
                 if n >= 1.0 { n as usize } else { 1 }
@@ -135,8 +138,8 @@ impl Grid {
 mod tests {
     use super::*;
 
-    fn grid(d1: f64, o1: Option<f64>, n1: Option<i64>, a: &Axis) -> Result<Grid> {
-        Resamp { d1, o1, n1 }.grid(a, &Notes::default())
+    fn grid(d1: f64, o1: Option<f64>, n1: Option<usize>, a: &Axis) -> Result<Grid> {
+        Resamp { d1, o1, n1: n1.and_then(NonZeroUsize::new) }.grid(a, &Notes::default())
     }
 
     #[test]

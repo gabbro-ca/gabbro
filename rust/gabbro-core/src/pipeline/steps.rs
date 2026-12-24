@@ -1512,7 +1512,7 @@ pub fn segment(s: Segment) -> Step {
 impl StepSpec for SegmentSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let nd = m.axes.len();
-        if nd >= crate::io::rsf::MAX_DIM {
+        if nd >= crate::MAX_AXES {
             bail!("the input has {nd} axes, no room for the segment axis");
         }
         let meta = self.0.meta(m)?;
@@ -1989,16 +1989,18 @@ impl WholeRun for CpRun {
 
 struct PutSpec(Put);
 
-/// The checks of `gb put` before any input: each value one plain header
-/// line (no newline, no binary separator, no double quote, no backslash
-/// before another or at the end), then the keys' own.
+/// The checks of `gb put` before any input: each value one line without
+/// the binary separator, with no double quote and no backslash before
+/// another or at its end, since
+/// the reference RSF reader honours no escape (rsf-v1), then the keys'
+/// own.
 pub fn put_check(p: &Put) -> Result<()> {
     for (key, val) in &p.keys {
-        let Some(val) = val else { continue };
-        if key_ok(key) && !value_ok(val) {
+        let Some(val) = val.as_deref().filter(|_| key_ok(key)) else { continue };
+        if !value_ok(val) {
             bail!("--{key} holds a newline or the binary separator; a value is one line");
         }
-        if key_ok(key) && !value_plain(val) {
+        if !value_plain(val) {
             bail!("--{key} holds a double quote, or a backslash before another or at its end; a value carries neither");
         }
     }

@@ -445,6 +445,30 @@ fn failure_leaves_nothing_behind() {
     assert!(files_under(&root).is_empty(), "left behind: {:?}", files_under(&root));
 }
 
+/// A failed run with standard output appended to a file (>> or 1<>)
+/// leaves what the file held, and one onto an empty file removes it.
+#[test]
+fn a_failure_onto_a_redirected_stdout_keeps_what_the_file_held() {
+    let dir = workdir("fail-stdout");
+    let mut short = packed(&samples());
+    short.truncate(short.len() - N1 * 4);
+    let held = b"what was here before\n";
+    for (name, before) in [("old.rsf", &held[..]), ("empty.rsf", &b""[..])] {
+        fs::write(dir.join(name), before).unwrap();
+        let to = fs::OpenOptions::new().append(true).open(dir.join(name)).unwrap();
+        let mut child = gb(&dir, &["fft1", "--format=rsf"]).stdin(Stdio::piped()).stdout(to).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(&short).unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert!(!o.status.success());
+        assert!(String::from_utf8_lossy(&o.stderr).contains("ended early"), "{}", String::from_utf8_lossy(&o.stderr));
+        if before.is_empty() {
+            assert!(!dir.join(name).exists());
+        } else {
+            assert_eq!(fs::read(dir.join(name)).unwrap(), before);
+        }
+    }
+}
+
 #[test]
 fn smooth_and_bandpass_round_trip_through_files() {
     // the float tools through split files: smoothing a constant keeps it,
@@ -463,12 +487,13 @@ fn smooth_and_bandpass_round_trip_through_files() {
 
 #[test]
 fn whole_cube_budget_is_refused_before_any_output() {
-    // a transp in a chain needs the cube twice; with --mem far below that,
+    // a transp in a chain needs the cube twice; with --mem below that (but
+    // past a trace in and out, which every step holds),
     // the refusal comes first and an existing output is left as it was
     let dir = workdir("budget");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     fs::write(dir.join("out.rsf"), b"keep me").unwrap();
-    let o = gb(&dir, &["chain", "in.rsf", "out.rsf", "--mem=1e-9", "--", "window", "--n=1=3", ":", "transp"])
+    let o = gb(&dir, &["chain", "in.rsf", "out.rsf", "--mem=5e-8", "--", "window", "--n=1=3", ":", "transp"])
         .output()
         .unwrap();
     assert!(!o.status.success());
@@ -476,7 +501,7 @@ fn whole_cube_budget_is_refused_before_any_output() {
     assert!(err.contains("transp: needs the whole cube") && err.contains("--mem"), "{err}");
     assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
     // a single tool's message speaks of the tool, not a chain
-    let o = gb(&dir, &["smooth", "--rect=2=2", "--mem=1e-9", "in.rsf", "s.rsf"]).output().unwrap();
+    let o = gb(&dir, &["smooth", "--rect=2=2", "--mem=5e-8", "in.rsf", "s.rsf"]).output().unwrap();
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(!o.status.success() && !err.contains("chain") && err.contains("--mem"), "{err}");
     assert!(!dir.join("s.rsf").exists());
@@ -1370,4 +1395,40 @@ fn arrow_to_a_terminal_is_refused() {
     assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
     assert!(!shown_text.contains("ARROW1"), "no arrow stream should reach a terminal:\n{shown_text}");
     assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
+}
+
+#[test]
+fn in_describes_a_store_and_an_arrow_file_from_their_header() {
+    let dir = workdir("in_any_format");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["put", "--shot=7", "in.rsf", "s.zarr"]).output().unwrap());
+    ok(gb(&dir, &["window", "--format=arrow", "in.rsf", "a.arrows"]).output().unwrap());
+    let rsf = String::from_utf8(ok(gb(&dir, &["in", "in.rsf"]).output().unwrap()).stdout).unwrap();
+    // the counts: an RSF header may leave a d unstated (?), a store states it
+    let axes = |t: &str| t.split_whitespace().filter(|w| w.starts_with('n') && w.contains('=')).map(str::to_string).collect::<Vec<_>>();
+    for (name, form) in [("s.zarr", "zarr"), ("a.arrows", "arrow")] {
+        let t = String::from_utf8(ok(gb(&dir, &["in", name]).output().unwrap()).stdout).unwrap();
+        assert!(t.contains(&format!("type=float32 form={form}")), "{t}");
+        assert_eq!(axes(&t), axes(&rsf), "{t}");
+        assert_eq!(t.lines().last(), rsf.lines().last());
+    }
+    let j = String::from_utf8(ok(gb(&dir, &["in", "--json", "s.zarr"]).output().unwrap()).stdout).unwrap();
+    assert!(j.contains("\"in\":null") && j.contains("\"keys\":{\"shot\":\"7\"}"), "{j}");
+}
+
+#[test]
+fn what_rsf_cannot_hold_or_memory_cannot_take_is_refused_before_any_output() {
+    let dir = workdir("refused_first");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    fs::write(dir.join("out.rsf"), b"keep me").unwrap();
+    // a label with the binary separator is refused before the output is touched
+    let o = gb(&dir, &["put", "--label1=a\x0c\x0c\x04b", "in.rsf", "out.rsf"]).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("binary separator"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
+    // one trace past the memory budget is refused, not allocated
+    let o = gb(&dir, &["resamp", "--d1=1e-15", "in.rsf", "out.rsf"]).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("a whole trace"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
 }
