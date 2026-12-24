@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `01457225` (2026-12-24) agc: the manual states the memory a window on a higher axis holds
 - `bd0c859a` (2026-12-24) cli: a side output is the stdout file's only clash when the output goes to stdout
 - `048ef876` (2026-12-24) ci: the macos rerun looks at the run's whole concurrency group, and leaves a run with other failures alone
 - `31546590` (2026-12-24) io: a zarr store keeps its finished state out of the history, and counts its chunks
