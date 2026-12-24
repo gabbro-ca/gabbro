@@ -69,9 +69,9 @@ fn crossing(q: f64) -> (usize, f64) {
 }
 
 /// The slant stack of one gather: `d` holds a trace of `n1` samples for
-/// each offset of `x`, and `out` (zeroed, a trace for each slope of `p`)
-/// gets at sample i of slope k the sum over the traces of each one read
-/// at i + p_k x_j / d1 samples.
+/// each offset of `x`, and `out` (a trace for each slope of `p`, written
+/// over) takes at sample i of slope k the sum over the traces of each one
+/// read at i + p_k x_j / d1 samples.
 #[multiversion(targets = "simd")]
 pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: &mut [T]) {
     let w = n1 + 2;

@@ -23,8 +23,8 @@
 
 use rayon::prelude::*;
 
-pub use super::fft::{good_size, half_len, Complex};
-use super::fft::RealFft;
+pub use super::fft::{good_size, half_len, scale, Complex, Norm};
+use super::fft::{spectrum_unit, RealFft};
 
 use crate::axis::snap;
 use crate::meta::Value;
@@ -55,19 +55,15 @@ pub struct Replaced {
 /// record about `ax1`: frequency from 0 in steps of 1/(nfft d1), labeled
 /// Frequency, in Hz for seconds and 1/unit otherwise.
 pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
-    if ax1.d.is_nan() || ax1.d <= 0.0 {
-        bail!("axis 1 has no positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
+    if !(ax1.d.is_finite() && ax1.d > 0.0) {
+        bail!("axis 1 has no finite, positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
     }
     let out = Axis {
         n: half_len(nfft),
         d: snap(1.0 / (nfft as f64 * ax1.d)),
         o: 0.0,
         label: Some("Frequency".into()),
-        unit: match ax1.unit.as_deref() {
-            None | Some("") => None,
-            Some("s") => Some("Hz".into()),
-            Some(u) => Some(format!("1/{u}")),
-        },
+        unit: spectrum_unit(ax1.unit.as_deref()),
     };
     let rec = Replaced {
         n: Some(nfft),
@@ -157,71 +153,39 @@ pub fn inverse_meta(m: &Meta, n1: Option<usize>) -> Result<(usize, Meta)> {
     Ok((nfft, out))
 }
 
-/// Which direction carries the 1/n, in numpy's names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Norm {
-    /// forward unscaled, inverse divided by n
-    #[default]
-    Backward,
-    /// both directions scaled by 1/sqrt(n)
-    Ortho,
-    /// forward divided by n, inverse unscaled
-    Forward,
-}
-
-impl Norm {
-    /// The names, as numpy has them.
-    pub const NAMES: [&str; 3] = ["backward", "ortho", "forward"];
-}
-
-impl std::str::FromStr for Norm {
-    type Err = crate::Error;
-
-    fn from_str(s: &str) -> Result<Norm> {
-        Ok(match s {
-            "backward" => Norm::Backward,
-            "ortho" => Norm::Ortho,
-            "forward" => Norm::Forward,
-            _ => bail!("norm={s} is not backward, ortho, or forward"),
-        })
-    }
-}
-
-/// The factor applied after a transform of length `nfft` in direction
-/// `inverse` under `norm`.
-pub fn scale(norm: Norm, inverse: bool, nfft: usize) -> f64 {
-    match norm {
-        Norm::Ortho => 1.0 / (nfft as f64).sqrt(),
-        Norm::Forward => {
-            if inverse {
-                1.0
-            } else {
-                1.0 / nfft as f64
-            }
-        }
-        Norm::Backward => {
-            if inverse {
-                1.0 / nfft as f64
-            } else {
-                1.0
-            }
-        }
-    }
-}
-
 /// The length `--opt` pads `n` to: [`good_size`].
 pub fn opt_len(n: usize) -> Result<usize> {
+    // a power of two lies below 2n, so a length past half of usize has none
+    if n > usize::MAX / 2 {
+        bail!("--opt finds no length at or past {n} to pad to");
+    }
     Ok(good_size(n))
 }
 
 /// Both transforms of one length, made once and shared by every thread.
 pub struct Fft1Plan {
     fft: RealFft,
+    /// the most traces transformed at once, each a thread's scratch
+    workers: usize,
 }
 
 impl Fft1Plan {
     pub fn new(nfft: usize) -> Fft1Plan {
-        Fft1Plan { fft: RealFft::new(nfft) }
+        Fft1Plan::on(nfft, rayon::current_num_threads())
+    }
+
+    /// [`Fft1Plan::new`] making no more than `workers` scratches at once
+    /// (what a memory budget holds), so a block's traces run on at most
+    /// that many threads.
+    pub fn on(nfft: usize, workers: usize) -> Fft1Plan {
+        Fft1Plan { fft: RealFft::new(nfft), workers: workers.max(1) }
+    }
+
+    /// Traces a job takes at the least among `ntr`, so the jobs, each with
+    /// a scratch of its own, are no more than the workers: one when every
+    /// thread may hold a scratch.
+    fn share(&self, ntr: usize) -> usize {
+        if self.workers < rayon::current_num_threads() { ntr.div_ceil(self.workers).max(1) } else { 1 }
     }
 
     pub fn nfft(&self) -> usize {
@@ -245,7 +209,8 @@ impl Fft1Plan {
         assert_eq!(input.len() % n1, 0);
         assert_eq!(out.len(), input.len() / n1 * nc);
         let s = scale(norm, false, nfft);
-        input.par_chunks(n1).zip(out.par_chunks_mut(nc)).for_each_init(
+        let share = self.share(input.len() / n1);
+        input.par_chunks(n1).zip(out.par_chunks_mut(nc)).with_min_len(share).for_each_init(
             || self.fft.scratch(),
             |w, (src, dst)| {
                 self.fft.load(w, src);
@@ -266,7 +231,8 @@ impl Fft1Plan {
         assert_eq!(input.len() % nc, 0);
         assert_eq!(out.len(), input.len() / nc * nfft);
         let s = scale(norm, true, nfft);
-        input.par_chunks(nc).zip(out.par_chunks_mut(nfft)).for_each_init(
+        let share = self.share(input.len() / nc);
+        input.par_chunks(nc).zip(out.par_chunks_mut(nfft)).with_min_len(share).for_each_init(
             || self.fft.scratch(),
             |w, (src, dst)| {
                 for (c, x) in w.spec.iter_mut().zip(src) {
@@ -308,6 +274,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn one_worker_transforms_as_every_thread_does() {
+        let (n1, ntr, nfft) = (100, 37, 128);
+        let x: Vec<f32> = (0..n1 * ntr).map(|i| (i as f32 * 0.37).sin()).collect();
+        let mut a = vec![Complex::new(0.0f32, 0.0); ntr * half_len(nfft)];
+        let mut b = a.clone();
+        Fft1Plan::new(nfft).forward_into(&x, n1, &mut a, Norm::Backward);
+        Fft1Plan::on(nfft, 1).forward_into(&x, n1, &mut b, Norm::Backward);
+        assert_eq!(a, b);
+        let (mut c, mut d) = (vec![0.0f32; ntr * nfft], vec![0.0f32; ntr * nfft]);
+        Fft1Plan::new(nfft).inverse_into(&a, &mut c, Norm::Backward);
+        Fft1Plan::on(nfft, 1).inverse_into(&a, &mut d, Norm::Backward);
+        assert_eq!(c, d);
+    }
+
+    #[test]
     fn an_inverse_length_must_match_the_bins_whatever_its_size() {
         let none = Replaced::default();
         assert_eq!(inverse_len(1073741826, None, &none).unwrap(), 2147483650);
@@ -325,6 +306,10 @@ mod tests {
         assert_eq!(good_size(2 * 37), 76);
         assert_eq!(good_size(2 * 31 * 31), 2 * 31 * 31);
         assert_eq!(opt_len(2146636801).unwrap(), good_size(2146636801));
+        // the longest --opt takes is found at once, where a scan by twos
+        // there takes hours
+        let far = opt_len(usize::MAX / 2).unwrap();
+        assert!(far >= usize::MAX / 2 && far.is_multiple_of(2) && good_size(far) == far, "{far}");
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
     }

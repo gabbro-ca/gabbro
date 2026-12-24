@@ -445,6 +445,30 @@ fn failure_leaves_nothing_behind() {
     assert!(files_under(&root).is_empty(), "left behind: {:?}", files_under(&root));
 }
 
+/// A failed run with standard output appended to a file (>> or 1<>)
+/// leaves what the file held, and one onto an empty file removes it.
+#[test]
+fn a_failure_onto_a_redirected_stdout_keeps_what_the_file_held() {
+    let dir = workdir("fail-stdout");
+    let mut short = packed(&samples());
+    short.truncate(short.len() - N1 * 4);
+    let held = b"what was here before\n";
+    for (name, before) in [("old.rsf", &held[..]), ("empty.rsf", &b""[..])] {
+        fs::write(dir.join(name), before).unwrap();
+        let to = fs::OpenOptions::new().append(true).open(dir.join(name)).unwrap();
+        let mut child = gb(&dir, &["fft1", "--format=rsf"]).stdin(Stdio::piped()).stdout(to).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(&short).unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert!(!o.status.success());
+        assert!(String::from_utf8_lossy(&o.stderr).contains("ended early"), "{}", String::from_utf8_lossy(&o.stderr));
+        if before.is_empty() {
+            assert!(!dir.join(name).exists());
+        } else {
+            assert_eq!(fs::read(dir.join(name)).unwrap(), before);
+        }
+    }
+}
+
 #[test]
 fn smooth_and_bandpass_round_trip_through_files() {
     // the float tools through split files: smoothing a constant keeps it,
@@ -463,12 +487,13 @@ fn smooth_and_bandpass_round_trip_through_files() {
 
 #[test]
 fn whole_cube_budget_is_refused_before_any_output() {
-    // a transp in a chain needs the cube twice; with --mem far below that,
+    // a transp in a chain needs the cube twice; with --mem below that (but
+    // past a trace in and out, which every step holds),
     // the refusal comes first and an existing output is left as it was
     let dir = workdir("budget");
     fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
     fs::write(dir.join("out.rsf"), b"keep me").unwrap();
-    let o = gb(&dir, &["chain", "in.rsf", "out.rsf", "--mem=1e-9", "--", "window", "--n=1=3", ":", "transp"])
+    let o = gb(&dir, &["chain", "in.rsf", "out.rsf", "--mem=5e-8", "--", "window", "--n=1=3", ":", "transp"])
         .output()
         .unwrap();
     assert!(!o.status.success());
@@ -476,7 +501,7 @@ fn whole_cube_budget_is_refused_before_any_output() {
     assert!(err.contains("transp: needs the whole cube") && err.contains("--mem"), "{err}");
     assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
     // a single tool's message speaks of the tool, not a chain
-    let o = gb(&dir, &["smooth", "--rect=2=2", "--mem=1e-9", "in.rsf", "s.rsf"]).output().unwrap();
+    let o = gb(&dir, &["smooth", "--rect=2=2", "--mem=5e-8", "in.rsf", "s.rsf"]).output().unwrap();
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(!o.status.success() && !err.contains("chain") && err.contains("--mem"), "{err}");
     assert!(!dir.join("s.rsf").exists());
@@ -559,7 +584,9 @@ fn an_empty_input_gives_an_empty_output_where_the_tool_has_one() {
         (&["clip", "--clip=1"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
         (&["bandpass", "--flo=5"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
         (&["envelope"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
-        (&["fft1"], [Ok(&[3, 0]), Err("no axis 1"), Ok(&[26, 6, 0])]),
+        (&["fft1"], [Ok(&[3, 0]), Err("axis 1 is empty"), Ok(&[26, 6, 0])]),
+        (&["filter", "--f=5,10,40,50", "--a=0,1,1,0"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
+        (&["psd"], [Ok(&[3, 0]), Err("axis 1 is empty"), Ok(&[26, 6, 0])]),
         (&["transp"], [Ok(&[0, 4]), Ok(&[3, 0]), Ok(&[6, 50, 0])]),
         (&["transp", "--plane=13"], [Ok(&[1, 0, 4]), Ok(&[1, 3, 0]), Ok(&[0, 6, 50])]),
         (&["smooth", "--rect=2=2"], [Ok(&[4, 0]), Ok(&[0, 3]), Ok(&[50, 6, 0])]),
@@ -629,6 +656,94 @@ fn an_empty_input_runs_through_a_chain_and_an_arrow_stream() {
     ok(child.wait_with_output().unwrap());
     let (hdr, _, data) = read_rsf(&dir.join("back.rsf"));
     assert_eq!((counts(&hdr), data.len()), (vec![0, 3], 0));
+}
+
+/// A packed float RSF file of `data` on the axes `n` (d1=0.004, d=0.1 on
+/// the rest, every o zero).
+fn cube(dir: &Path, name: &str, n: &[usize], data: &[f32]) {
+    let mut v = String::new();
+    for (k, n) in n.iter().enumerate() {
+        v += &format!("n{0}={n}\nd{0}={1}\no{0}=0\n", k + 1, if k == 0 { 0.004 } else { 0.1 });
+    }
+    let mut v = (v + "data_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
+    v.extend_from_slice(SEP);
+    data.iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    fs::write(dir.join(name), v).unwrap();
+}
+
+#[test]
+fn a_dip_file_is_read_in_step_with_the_panels_it_slopes() {
+    // forty panels: a --dip of one slope everywhere gives what --p does in
+    // every panel, so each panel took its own part of the field
+    let dir = workdir("dip_in_step");
+    let n = [16, 5, 40];
+    let len = n.iter().product::<usize>();
+    let x: Vec<f32> = (0..len).map(|k| ((k * 7919) % 101) as f32 / 50.0 - 1.0).collect();
+    cube(&dir, "x.rsf", &n, &x);
+    cube(&dir, "p.rsf", &n, &vec![0.5; len]);
+    for tool in ["pwd", "pwsmooth"] {
+        ok(gb(&dir, &[tool, "--p=0.5", "x.rsf", "a.rsf"]).output().unwrap());
+        ok(gb(&dir, &[tool, "--dip=p.rsf", "x.rsf", "b.rsf"]).output().unwrap());
+        assert_eq!(read_rsf(&dir.join("a.rsf")).2, read_rsf(&dir.join("b.rsf")).2, "{tool}");
+    }
+    // a slope that is not finite in the last panel is named there, and the
+    // output it stopped is removed
+    let mut p = vec![0.5f32; len];
+    p[len - 3] = f32::NAN;
+    cube(&dir, "bad.rsf", &n, &p);
+    for tool in ["pwd", "pwsmooth"] {
+        let o = gb(&dir, &[tool, "--dip=bad.rsf", "x.rsf", "--out=c.rsf"]).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success());
+        assert!(err.contains("--dip holds nan at sample 13 of trace 199"), "{tool}: {err}");
+        assert!(!dir.join("c.rsf").exists(), "{tool}");
+    }    // the input's own samples that are not finite, seen before the
+    // refusal, are still said
+    let mut y = x.clone();
+    y[3] = f32::NAN;
+    cube(&dir, "y.rsf", &n, &y);
+    let o = gb(&dir, &["pwsmooth", "--dip=bad.rsf", "y.rsf", "--out=c.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success());
+    assert!(err.contains("1 input sample is not finite, at sample 3 of trace 0"), "{err}");
+    assert!(err.contains("--dip holds nan"), "{err}");
+}
+
+/// A chain never writes over the file --dip reads a panel at a time as it
+/// runs: refused before the output exists, as the tool alone refuses it,
+/// and the dip is left as it was.
+#[test]
+fn a_chain_never_writes_over_the_dip_it_reads() {
+    let dir = workdir("chain-dip-output");
+    let n = [16, 5, 4];
+    let len = n.iter().product::<usize>();
+    cube(&dir, "x.rsf", &n, &vec![1.0; len]);
+    cube(&dir, "p.rsf", &n, &vec![0.5; len]);
+    let keep = fs::read(dir.join("p.rsf")).unwrap();
+    for step in [&["pwd", "--dip=p.rsf"][..], &["pwsmooth", "--dip=p.rsf", "--rect=2"]] {
+        let o = gb(&dir, &[&["chain", "x.rsf", "p.rsf", "--"][..], step].concat()).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("is also an input"), "{step:?}: {err}");
+        assert_eq!(fs::read(dir.join("p.rsf")).unwrap(), keep, "{step:?}");
+    }
+}
+
+/// A count of bins past what memory holds (a mistyped --n1) is refused
+/// before any bin is made, alone and in a chain, and nothing is written.
+#[test]
+fn histogram_bins_past_memory_are_refused_before_counting() {
+    let dir = workdir("histogram-bins");
+    cube(&dir, "x.rsf", &[4, 2], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+    let many = "--n1=1000000000000000";
+    for args in [
+        &["histogram", many, "x.rsf", "o.rsf"][..],
+        &["chain", "x.rsf", "o.rsf", "--", "histogram", many, "--min=0", "--max=9"],
+    ] {
+        let o = gb(&dir, args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("bins need about") && err.contains("give a smaller --n1"), "{args:?}: {err}");
+        assert!(!dir.join("o.rsf").exists(), "{args:?}");
+    }
 }
 
 #[test]
@@ -1280,4 +1395,62 @@ fn arrow_to_a_terminal_is_refused() {
     assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
     assert!(!shown_text.contains("ARROW1"), "no arrow stream should reach a terminal:\n{shown_text}");
     assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
+}
+
+#[test]
+fn in_describes_a_store_and_an_arrow_file_from_their_header() {
+    let dir = workdir("in_any_format");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(&dir, &["put", "--shot=7", "in.rsf", "s.zarr"]).output().unwrap());
+    ok(gb(&dir, &["window", "--format=arrow", "in.rsf", "a.arrows"]).output().unwrap());
+    let rsf = String::from_utf8(ok(gb(&dir, &["in", "in.rsf"]).output().unwrap()).stdout).unwrap();
+    // the counts: an RSF header may leave a d unstated (?), a store states it
+    let axes = |t: &str| t.split_whitespace().filter(|w| w.starts_with('n') && w.contains('=')).map(str::to_string).collect::<Vec<_>>();
+    for (name, form) in [("s.zarr", "zarr"), ("a.arrows", "arrow")] {
+        let t = String::from_utf8(ok(gb(&dir, &["in", name]).output().unwrap()).stdout).unwrap();
+        assert!(t.contains(&format!("type=float32 form={form}")), "{t}");
+        assert_eq!(axes(&t), axes(&rsf), "{t}");
+        assert_eq!(t.lines().last(), rsf.lines().last());
+    }
+    let j = String::from_utf8(ok(gb(&dir, &["in", "--json", "s.zarr"]).output().unwrap()).stdout).unwrap();
+    assert!(j.contains("\"in\":null") && j.contains("\"keys\":{\"shot\":\"7\"}"), "{j}");
+}
+
+#[test]
+fn what_rsf_cannot_hold_or_memory_cannot_take_is_refused_before_any_output() {
+    let dir = workdir("refused_first");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    fs::write(dir.join("out.rsf"), b"keep me").unwrap();
+    // a label with the binary separator is refused before the output is touched
+    let o = gb(&dir, &["put", "--label1=a\x0c\x0c\x04b", "in.rsf", "out.rsf"]).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("binary separator"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
+    // one trace past the memory budget is refused, not allocated
+    let o = gb(&dir, &["resamp", "--d1=1e-15", "in.rsf", "out.rsf"]).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("a whole trace"), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me");
+}
+
+/// gb fft3 holds each thread's line and scratch along axis 1 to --mem: a
+/// prime length past it is refused before the output exists, naming
+/// --opt, and --opt's fast length then runs within the same budget.
+#[test]
+fn fft3_holds_its_lines_along_axis_1_to_mem() {
+    let dir = workdir("fft3-mem");
+    let mut v = b"n1=64\nd1=0.004\nn2=2\ndata_format=\"native_complex\"\nesize=8\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    for i in 0..128 {
+        v.extend_from_slice(&(i as f32 * 0.3).sin().to_ne_bytes());
+        v.extend_from_slice(&0f32.to_ne_bytes());
+    }
+    fs::write(dir.join("c.rsf"), v).unwrap();
+    let o = gb(&dir, &["fft3", "--axis=1", "--n=1000003", "--mem=0.1", "c.rsf", "s.rsf"]).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("on 1 thread") && err.contains("--opt (a length"), "{err}");
+    assert!(!dir.join("s.rsf").exists());
+    ok(gb(&dir, &["fft3", "--axis=1", "--n=1000003", "--opt", "--mem=0.1", "c.rsf", "s.rsf"]).output().unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("s.rsf"));
+    assert!(hdr.contains("n1=1000065") && data.len() == 2 * 2 * 1000065, "{hdr}");
 }

@@ -35,6 +35,6 @@ gabbro-core = { workspace = true }
 clap        = { workspace = true }
 
 [features]
-default = ["algebraic"]
-# the hot sums reorder and fuse (gabbro-core's algebraic)
+default = []
+# the hot sums reorder and fuse (gabbro-core's algebraic), opt-in
 algebraic = ["gabbro-core/algebraic"]

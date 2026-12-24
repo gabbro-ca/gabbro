@@ -14,6 +14,7 @@
 use multiversion::multiversion;
 
 use crate::{bail, Real, Result};
+use crate::token;
 
 /// The first tap's lag in whole samples, from the filter's `o` and the
 /// data's `d`, refused when not finite or off the grid. On the grid is
@@ -23,12 +24,12 @@ use crate::{bail, Real, Result};
 /// moved to that edge, which gives the same zeros.
 pub fn first_lag(o: f64, d: f64, n: usize, nf: usize) -> Result<i64> {
     if !o.is_finite() {
-        bail!("the filter's o1={} is not finite", super::dix::num(o));
+        bail!("the filter's o1={} is not finite", token::double(o));
     }
     let lag = o / d;
     let whole = lag.round();
     if lag.is_finite() && (lag - whole).abs() > 1e-6f64.max(2.0 * f64::EPSILON * lag.abs()) {
-        bail!("the filter's o1={} is not on the data's grid of d1={}", super::dix::num(o), super::dix::num(d));
+        bail!("the filter's o1={} is not on the data's grid of d1={}", token::double(o), token::double(d));
     }
     let (n, far) = (n as f64, n as f64 + nf as f64);
     Ok(whole.clamp(-far, n) as i64)

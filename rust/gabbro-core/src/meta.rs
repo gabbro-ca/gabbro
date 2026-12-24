@@ -56,7 +56,7 @@ impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Value::Int(i) => write!(f, "{i}"),
-            Value::Float(x) => write!(f, "{x}"),
+            Value::Float(x) => f.write_str(&crate::token::double(*x)),
             Value::Str(s) => f.write_str(s),
         }
     }
@@ -185,11 +185,8 @@ impl Meta {
             .collect();
         let mut out = Vec::with_capacity(self.keys.len());
         for mut kv in std::mem::take(&mut self.keys) {
-            let numbered = ["epoch", "coord"].iter().find_map(|stem| {
-                let d = kv.key.strip_prefix(stem)?;
-                (d.len() == 1 && matches!(d.as_bytes()[0], b'1'..=b'9')).then(|| (stem, usize::from(d.as_bytes()[0] - b'0')))
-            });
-            if let Some((stem, ax)) = numbered {
+            let on_axis = ["epoch", "coord"].iter().find_map(|stem| Some((stem, numbered(&kv.key, stem)?)));
+            if let Some((stem, ax)) = on_axis {
                 if ax <= to.len() {
                     match to[ax - 1] {
                         0 => continue,
@@ -237,11 +234,6 @@ pub fn parse_int64(s: &str) -> Option<i64> {
     s.parse().ok()
 }
 
-/// An integer within a C int.
-pub fn parse_int(s: &str) -> Option<i32> {
-    parse_int64(s).and_then(|v| i32::try_from(v).ok())
-}
-
 /// A number, with surrounding blanks allowed; a magnitude past the range
 /// of a double (1e999) is refused rather than read as infinity.
 pub fn parse_double(s: &str) -> Option<f64> {
@@ -262,7 +254,13 @@ pub fn parse_double(s: &str) -> Option<f64> {
 /// The row a key names: `k` for `key<k>` (digits, no leading zero), None
 /// for any other key, `keyword` included.
 pub fn row_key(key: &str) -> Option<usize> {
-    let digits = key.strip_prefix("key")?;
+    numbered(key, "key")
+}
+
+/// The number of a key `<stem><k>` (`n12`, `epoch3`, `key7`): `k` is
+/// decimal digits without a leading zero, so at least 1.
+pub fn numbered(key: &str, stem: &str) -> Option<usize> {
+    let digits = key.strip_prefix(stem)?;
     if !digits.starts_with(|c: char| ('1'..='9').contains(&c)) || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -330,10 +328,11 @@ mod tests {
 
     #[test]
     fn integers() {
-        assert_eq!(parse_int("-20"), Some(-20));
-        assert_eq!(parse_int("+3"), None);
-        assert_eq!(parse_int("3.0"), None);
-        assert_eq!(parse_int("3000000000"), None);
+        assert_eq!(parse_int64("-20"), Some(-20));
+        assert_eq!(parse_int64("+3"), None);
+        assert_eq!(parse_int64("3.0"), None);
+        assert_eq!(parse_int64("3000000000"), Some(3000000000));
+        assert_eq!(Value::Float(f64::NAN).to_string(), "nan");
         assert_eq!(parse_double(" 1e-3 "), Some(0.001));
         assert_eq!(parse_double("1e999"), None);
     }

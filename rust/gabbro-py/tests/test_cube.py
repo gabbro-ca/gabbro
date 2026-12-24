@@ -309,6 +309,18 @@ def test_never_overwrites_its_own_input(work):
     np.testing.assert_array_equal(gr.open("in.rsf").data, c.data)
 
 
+def test_never_overwrites_the_dip_it_reads(work):
+    # --dip is read a panel at a time as the chain runs, so it is held as
+    # an input is: from a path, and from a cube mapped from a file
+    gr.open("in.rsf").write("dip.rsf")
+    before = Path("dip.rsf").read_bytes()
+    for src in ("in.rsf", gr.open("in.rsf")):
+        for step in ("pwd --dip=dip.rsf", "pwsmooth --dip=dip.rsf --rect=2"):
+            with pytest.raises(ValueError, match="also an input"):
+                gr.chain(src, step, out="dip.rsf")
+    assert Path("dip.rsf").read_bytes() == before
+
+
 def test_a_refusing_step_leaves_an_existing_output_alone(work):
     Path("exists.rsf").write_bytes(b"keep me")
     with pytest.raises(ValueError, match="fft1"):
