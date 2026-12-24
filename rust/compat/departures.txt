@@ -181,6 +181,7 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
+[control] timeshift shifts=x out=x --help prints the help
 
 # correlate: the lag options are named as the port spells them
 # (--maxlag=-1 where C says maxlag=-1), a type refusal has the port's
@@ -203,6 +204,11 @@ correlate a f b out=o runs, writes the bytes of the plain call, and says in one 
 convolve (float or double data only): a complex file is refused with the truth, never "run dd first"
 convolve (float or double data only): a native_int file still gets "run dd first"
 [control] convolve -i x f out is refused as before
+
+# timeshift: the table is named --shifts in the refusals, as the port
+# spells its options
+timeshift T6 a table of two shifts for three traces is refused in one sentence, nothing written
+timeshift T6 a call with no shifts= is refused
 # dd's note that a complex input made real keeps the real part names the
 # type the samples become (float, int), where C named the RSF data_format
 # (native_float), since the output may be a zarr store or an arrow stream,

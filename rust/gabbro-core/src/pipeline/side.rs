@@ -52,6 +52,12 @@ pub fn read_real(key: &str, path: &Path) -> Result<Side> {
     read_from(key, path, Reader::open(Some(path))?, |_| Ok(()))
 }
 
+/// [`read_real`], refused by `check` on the file's header before any
+/// sample is read.
+pub fn read_real_if(key: &str, path: &Path, check: impl FnOnce(&Meta) -> Result<()>) -> Result<Side> {
+    read_from(key, path, Reader::open(Some(path))?, check)
+}
+
 /// [`read_real`], or standard input when `path` is `-`: the second input
 /// of a tool that reads two (correlate, convolve), whose first is then a
 /// file.
