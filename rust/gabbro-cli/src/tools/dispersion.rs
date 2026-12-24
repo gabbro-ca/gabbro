@@ -16,7 +16,6 @@ use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
 
 use crate::cli;
-use crate::tools::nmo::run_sided;
 use crate::tools::ToolArgs;
 
 /// A gather to a frequency by phase-velocity panel, the phase-shift transform
@@ -116,6 +115,6 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        run_sided(Self::NAME, m, &self.common, &[self.x.as_deref()], |notes| self.step_with(notes))
+        cli::run_sided(Self::NAME, m, &self.common, &[self.x.as_deref()], |notes| self.step_with(notes))
     }
 }

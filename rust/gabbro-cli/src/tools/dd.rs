@@ -13,7 +13,6 @@ use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Dtype, Encoding, Result};
 
 use crate::cli;
-use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// Convert between element types and forms
@@ -76,6 +75,6 @@ impl ToolArgs for Args {
         // --data-format's form is --rsf-form's, with which it can't be given
         let common = cli::Common { rsf_form: self.data_format.map(|(_, form)| form).or(self.common.rsf_form), ..self.common.clone() };
         let notes = Notes::default();
-        run_noted(Self::NAME, m, &common, self.dd(notes.clone()), &notes, &[])
+        cli::run_noted(Self::NAME, m, &common, self.dd(notes.clone()), &notes, &[])
     }
 }

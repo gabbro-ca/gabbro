@@ -16,7 +16,6 @@ use gabbro_core::pipeline::Step;
 use gabbro_core::{bail, Result};
 
 use crate::cli;
-use crate::tools::quantile::run_noted;
 use crate::tools::ToolArgs;
 
 /// Shift each trace in time by its own amount, read from a table
@@ -79,6 +78,6 @@ impl ToolArgs for Args {
         cli::side_clash(output.as_deref(), &[self.shifts.as_deref()])?;
         let notes = Notes::default();
         let step = self.step_with(notes.clone())?;
-        run_noted(Self::NAME, m, &self.common, step, &notes, &[self.shifts.as_deref()])
+        cli::run_noted(Self::NAME, m, &self.common, step, &notes, &[self.shifts.as_deref()])
     }
 }

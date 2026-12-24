@@ -14,7 +14,6 @@ use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::{bail, Result};
 
 use crate::cli;
-use crate::tools::nmo::run_sided;
 use crate::tools::ToolArgs;
 
 /// The plane-wave dip spectrum of each window: semblance over a slowness grid
@@ -109,6 +108,6 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        run_sided(Self::NAME, m, &self.common, &[self.recs.as_deref()], |_| self.step())
+        cli::run_sided(Self::NAME, m, &self.common, &[self.recs.as_deref()], |_| self.step())
     }
 }
