@@ -47,8 +47,9 @@ impl Rotate {
         out
     }
 
-    /// The rotation of `src`, the whole cube of `esize`-byte samples,
-    /// into `dst`: output sample i of an axis comes from i - rot, wrapped.
+    /// The rotation of `src`, whole slabs of the axes `nin` names (the
+    /// whole cube, or any run of them), of `esize`-byte samples, into
+    /// `dst`: output sample i of an axis comes from i - rot, wrapped.
     pub fn apply(&self, src: &[u8], esize: usize, dst: &mut [u8]) {
         let (n1, r1) = (self.nin[0], self.rot[0]);
         let tb = n1 * esize;
@@ -60,6 +61,8 @@ impl Rotate {
                 rest /= n;
                 stride *= n;
             }
+            // the slab the trace is in
+            s += rest * stride;
             let from = &src[s * tb..(s + 1) * tb];
             out[..tb - split].copy_from_slice(&from[split..]);
             out[tb - split..].copy_from_slice(&from[..split]);

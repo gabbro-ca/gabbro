@@ -53,6 +53,7 @@ pub struct Reverse {
 
 impl Reverse {
     /// The input trace output trace `t` is (traces counted over axes 2..).
+    /// Past the axes `counts` names, whole runs of them follow unflipped.
     fn source(&self, t: usize) -> usize {
         let (mut rest, mut src, mut stride) = (t, 0, 1);
         for (&n, &f) in self.counts.iter().zip(&self.flip).skip(1) {
@@ -61,12 +62,12 @@ impl Reverse {
             src += if f { n - 1 - i } else { i } * stride;
             stride *= n;
         }
-        src
+        src + rest * stride
     }
 
     /// Whole traces of `v` flipped, `unit` elements of `T` a sample. The
-    /// traces given are the whole cube's, or (when only axis 1 flips) any
-    /// run of them.
+    /// traces given are any number of whole slabs of the axes `counts`
+    /// names (any run of traces when only axis 1 flips).
     pub fn apply<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
         let w = self.counts[0] * unit;
         let mut out = Vec::with_capacity(v.len());

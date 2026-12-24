@@ -282,7 +282,8 @@ fn run<'py>(
                 Some(o) => {
                     // every refusal before the output exists, and never the input itself
                     let plan = p.plan(&inp.meta(), inp.dtype())?;
-                    let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &inp.files())?;
+                    let held: Vec<PathBuf> = inp.files().into_iter().chain(plan.reads()).collect();
+                    let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &held)?;
                     run_files(plan, &mut inp, &mut sink)?;
                     sink.finish()?;
                     Ok(Collect::default())
@@ -329,7 +330,8 @@ fn run<'py>(
             match &out {
                 Some(o) => {
                     let plan = p.plan(&meta, s.dtype)?;
-                    let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &inputs)?;
+                    let held: Vec<PathBuf> = inputs.iter().cloned().chain(plan.reads()).collect();
+                    let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &held)?;
                     plan.run(&mut *s.source, &mut sink)?;
                     s.source.end()?;
                     sink.finish()?;
@@ -364,7 +366,8 @@ fn run<'py>(
             Some(o) => {
                 // every refusal before the output exists, and never a file the data is mapped from
                 let plan = p.plan(&meta, dtype)?;
-                let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &mapped)?;
+                let held: Vec<PathBuf> = mapped.iter().cloned().chain(plan.reads()).collect();
+                let mut sink = Writer::create(Some(o), plan.meta(), plan.dtype(), layout, &held)?;
                 plan.run(&mut source, &mut sink)?;
                 sink.finish()?;
                 Ok(Collect::default())

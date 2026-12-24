@@ -71,7 +71,7 @@ impl PsdPlan {
             bail!("axis 1 is empty, so there is no trace to transform");
         }
         if !(d1.is_finite() && d1 > 0.0) {
-            bail!("d1={} must be finite and positive to give a frequency axis", crate::kernels::spike::num(d1));
+            bail!("d1={} must be finite and positive to give a frequency axis", crate::token::double(d1));
         }
         let w: Vec<f64> = match taper {
             Taper::Hann => (0..n1).map(|i| (PI * (i + 1) as f64 / (n1 + 1) as f64).sin().powi(2)).collect(),
