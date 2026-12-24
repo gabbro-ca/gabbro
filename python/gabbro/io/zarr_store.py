@@ -34,6 +34,7 @@ zarr (MIT) is an optional dependency: only this module imports it,
 so the core package works without it and the converter names it
 when a zarr pair is asked for without it installed.
 '''
+import json
 from pathlib import Path
 
 import numpy as np
@@ -111,6 +112,16 @@ def _history_from_meta(path, meta):
         raise RsfError(f'{path}: the {PKG} attribute history is not a '
                        f'list of lines; not a store this reader wrote')
     return list(lines)
+
+
+def _node_type(path):
+    '''what the zarr.json at path says the node is ('array' or
+    'group'), or None when there is none or it does not parse.'''
+    try:
+        meta = json.loads((Path(path) / 'zarr.json').read_text())
+    except (OSError, ValueError):
+        return None
+    return meta.get('node_type') if isinstance(meta, dict) else None
 
 
 class ChunkStore:
@@ -208,9 +219,15 @@ class ChunkWriter:
             ## one sample on an axis of none (zarr takes no chunk of 0).
             chunks = tuple(min(c, max(n, 1)) for c, n in
                            zip(reversed(chunks), shape))
-        ## a fresh store replaces a previous one whole, but a path
-        ## that exists and is not a zarr array is somebody's data.
-        if self.path.exists() and not (self.path / 'zarr.json').exists():
+        ## a fresh store replaces a previous array whole, but a path
+        ## that exists and is not a zarr array is somebody's data, and
+        ## a zarr group may hold other arrays.
+        kind = _node_type(self.path) if self.path.exists() else 'array'
+        if kind == 'group':
+            raise RsfError(f'{path} is a zarr group (node_type "group" in '
+                           f'its zarr.json), which may hold other arrays; '
+                           f'refusing to replace it. write to another name')
+        if kind != 'array':
             raise RsfError(f'{path} exists and is not a zarr array; '
                            f'refusing to replace it')
         self._arr = zarr.create_array(

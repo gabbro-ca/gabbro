@@ -263,6 +263,14 @@ def main():
                 'from=rsf', 'to=zarr', str(cube), str(plain))
         check((plain / 'keep.txt').read_text() == 'mine\n',
               'the refusal did not leave the directory alone')
+        ## nor is a zarr group, which may hold other arrays.
+        held = tmp / 'held.zarr'
+        zarr.create_group(str(held), overwrite=True).create_array(
+            'vx', shape=(2,), dtype='f4')[:] = 1.0
+        refuses('a zarr group as the output', 'zarr group',
+                'from=rsf', 'to=zarr', str(cube), str(held))
+        check((held / 'vx' / 'zarr.json').exists(),
+              'the refusal did not leave the group alone')
 
         ## the full exit chain in miniature: segy -> rsf -> zarr ->
         ## rsf -> segy, byte-identical at the end.
