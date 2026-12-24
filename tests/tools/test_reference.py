@@ -16967,6 +16967,8 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
     dist  = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
     acc   = np.zeros((2, len(fks), ny, nx, 10))
     sec   = np.zeros((len(fks), ny, nx), dtype=int)
+    srcs  = np.zeros((2, len(fks), ny, nx), dtype=int)     # sources reaching each cell
+    last  = np.full((2, len(fks), ny, nx), -1)
     for m in range(n):
         rr   = dist[m]
         x    = (vol[m].astype('=f4') if f32 else vol[m]).astype('=f8')
@@ -17052,18 +17054,21 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
                     c2, s2 = np.cos(2 * psi), np.sin(2 * psi)
                     acc[which, k, iy, ix] += [1, c2, s2, s, s * c2, s * s2, c2 * c2, s2 * s2,
                                               c2 * s2, s * s]
+                    if last[which, k, iy, ix] != m:
+                        last[which, k, iy, ix] = m
+                        srcs[which, k, iy, ix] += 1
                     if which == 0:
                         sec[k, iy, ix] |= 1 << min(max(int(np.floor((psi + np.pi) /
                                                                     (2 * np.pi) * 8)), 0), 7)
     out = {key: np.zeros((len(fks), ny, nx)) for key in EK_KEYS}
-    out['hits'] = acc[0, ..., 0].copy()
+    out['hits'] = srcs[0].astype(float)
     need = int(cov * 8.0 + 0.999)
     for which, (vk, sk, ak, fk_) in enumerate((('phase', 'scatter', 'anis', 'fast'),
                                               ('group', 'groupscatter', 'groupanis',
                                                'groupfast'))):
         for idx in np.ndindex(len(fks), ny, nx):
             A = acc[(which,) + idx]
-            if A[0] < nmin:
+            if srcs[(which,) + idx] < nmin:
                 continue
             s0  = A[3] / A[0]
             var = A[9] / A[0] - s0 * s0
@@ -17108,6 +17113,42 @@ def ek_run(build, work, tag, vp, rp, *args, threads=None, side=True):
         return p, None
     keys = EK_KEYS if side else ('phase',)
     return p, {k: read_output(outs[k]) for k in keys}
+
+
+def test_eikonal_hits_sources(build, work):
+    ## hitsout= and nmin= count sources, not station fits: they added 1
+    ## for each station's fit, so 25 sources gave a cell 173 hits and
+    ## one source with nmin=2 mapped every cell (issue #677)
+    xsrc, ysrc, c = 3172.0, 1324.0, 1000.0
+    gx, gy = np.meshgrid(np.arange(5) * 200.0, np.arange(5) * 200.0)
+    xy  = np.column_stack([gx.ravel(), gy.ravel()])
+    n   = len(xy)
+    o1, dt, n1 = -10.0, 0.02, 1001
+    lag = o1 + dt * np.arange(n1)
+    d   = np.hypot(xy[:, 0] - xsrc, xy[:, 1] - ysrc)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(n):
+            if r != m:
+                vol[m, r] = ek_wavelet(lag, (d[m] - d[r]) / c, 4.0, 0.5)
+    rp   = sl_recs(work, 'ekh', xy)
+    vp   = sl_volume(work, 'ekh', vol, o1, dt)
+    cp   = ft_curve(work, 'ekh', [1.0, 8.0], [1000.0, 1000.0])
+    base = [f'ref={cp}', 'fmin=4', 'fmax=4', 'nf=1', 'vmin=500', 'vmax=2000', 'phi0=0',
+            'srcmode=point', f'xsrc={xsrc}', f'ysrc={ysrc}', 't0mute=0',
+            'nx=2', 'ny=2', 'dx=500', 'dy=500', 'ox=-50', 'oy=-50']
+    p, got = ek_run(build, work, 'ekh_all', vp, rp, *base, 'nmin=3')
+    hits = None if got is None else got['hits'].ravel()
+    check('eikonal hitsout= of 25 sources counts sources: each cell at most 25, some cell above 3',
+          hits is not None and hits.max() <= n and hits.max() > 3, p.stderr if hits is None else hits)
+    p, got = ek_run(build, work, 'ekh_one', vp, rp, *base, 'nmin=2', 'master=12')
+    ok = got is not None
+    check('eikonal one source with nmin=2 maps no cell, and its hits are at most 1',
+          ok and got['hits'].max() <= 1 and not got['phase'].any() and ' 0 of 4 cells' in p.stderr,
+          p.stderr if not ok else f"hits {got['hits'].ravel()}, map {got['phase'].ravel()}")
+    p, got = ek_run(build, work, 'ekh_one1', vp, rp, *base, 'nmin=1', 'master=12')
+    check('[control] eikonal one source with nmin=1 maps the cells it reaches',
+          got is not None and got['phase'].any(), p.stderr)
 
 
 def test_eikonal(build, work):
@@ -17246,9 +17287,11 @@ def test_eikonal(build, work):
     write_double(rq, xy32, axr)
     write_double(cq, curve, axc)
     tms = {}
+    ## one master is one source: nmin=1 maps its cells (issue #677)
+    one = [x for x in base if not x.startswith('nmin=')] + ['nmin=1']
     for tag, rx, cx in (('f', rp, cp), ('q', rq, cq)):
         tf6 = work / f'ek6_{tag}_times.rsf'
-        p, got = ek_run(build, work, f'e6{tag}', vp, rx, *base, f'ref={cx}', 'stackr=300',
+        p, got = ek_run(build, work, f'e6{tag}', vp, rx, *one, f'ref={cx}', 'stackr=300',
                         'master=24', f'timesout={tf6}')
         if got is not None:
             tms[tag] = (got, read_output(tf6), out_format(tf6))
@@ -23100,6 +23143,7 @@ def main():
         test_geometry(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
+        test_eikonal_hits_sources(build, work)
         test_pickheatmap(build, work)
         test_matchfilter(build, work)
         test_pickclean(build, work)

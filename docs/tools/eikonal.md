@@ -40,7 +40,7 @@ that for group times) and its slowness within 1/vmax= and 1/vmin=;
 the slowness and its azimuth go to the station's cell. Per cell and
 band with at least nmin= sources: the velocity, the inverse of the
 mean slowness; the scatter, the standard deviation of the slowness
-over the sources over its mean; and when the phase azimuths fill at
+over the station fits over its mean; and when the phase azimuths fill at
 least cov= of eight 45 degree sectors, the fit s = s0 + a cos 2psi +
 b sin 2psi, whose s0 gives the velocity instead, its amplitude
 sqrt(a^2 + b^2)/s0 the anisotropy and 90 degrees plus half the angle
@@ -65,7 +65,8 @@ adds to no cell, and stderr counts them. Output: x on axis 1 and y
 on axis 2 at the cell centres, frequency on axis 3, the phase
 velocity in m/s, zero where a cell has fewer than nmin= sources;
 groupout= the group velocity, scatterout= and groupscatterout= the
-scatters, hitsout= the sources in each cell's phase sums, anisout=,
+scatters, hitsout= the sources in each cell's phase sums (a source counts once,
+however many of its stations the cell holds), anisout=,
 fastout=, groupanisout= and groupfastout= the anisotropy and fast
 azimuth where the fit was made, zero elsewhere. The sources run in
 sequence, a master's slab at a time, and their stations in parallel
