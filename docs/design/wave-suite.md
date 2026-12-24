@@ -1,6 +1,6 @@
 # The wave suite: modelling, imaging and inversion on finite differences
 
-Updated 2026-12-21 11:56 MST
+Updated 2026-12-23 23:15 MST
 
 Written 2026-12-20 09:27 MST as part of step 0 of phase 11 (ADR 0070), the
 counterpart of `passive-suite.md`: the map of where each wave and
@@ -258,3 +258,16 @@ example.
 2. The journal DOI of Pels, Shragge and Girard (2026) when it
    appears, which the audit asks for.
 3. The reviews of the `gabbro-wave` branches of sect. 3.
+4. ~~What a writer reads of the re-pin, the layout of the 3-D tools,
+   where the adjoint propagation lives, and when the adjusted
+   free-surface stencils come.~~ Ruled 2026-12-21 10:54 MST (ADR 0070,
+   amended): a writer reads the re-pin's merged documents on `main`,
+   never the reader's notes, drafts or branches; item 4 is two new
+   tools, `acoustic3d` and `elastic3d`, sharing `src/wave`, the 2-D
+   tools unchanged; the adjoint propagation is written in
+   `gabbro-wave` beside the forward loop, its dot-product test a gate
+   there, with `gabbro-image` keeping the RTM operator's and
+   `gabbro-inversion` the FWI gradient (ADR 0079, amended); the
+   stencils of Kristek and others (2002) go into `elastic2d` after
+   the five additions of sect. 4's last item and before `elastic3d`,
+   at order 4 only. *Noted 2026-12-23 23:15 MST.*
