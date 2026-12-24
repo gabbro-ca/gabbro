@@ -23,8 +23,8 @@
 
 use rayon::prelude::*;
 
-pub use super::fft::{good_size, half_len, Complex};
-use super::fft::RealFft;
+pub use super::fft::{good_size, half_len, scale, Complex, Norm};
+use super::fft::{spectrum_unit, RealFft};
 
 use crate::axis::snap;
 use crate::meta::Value;
@@ -63,11 +63,7 @@ pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
         d: snap(1.0 / (nfft as f64 * ax1.d)),
         o: 0.0,
         label: Some("Frequency".into()),
-        unit: match ax1.unit.as_deref() {
-            None | Some("") => None,
-            Some("s") => Some("Hz".into()),
-            Some(u) => Some(format!("1/{u}")),
-        },
+        unit: spectrum_unit(ax1.unit.as_deref()),
     };
     let rec = Replaced {
         n: Some(nfft),
@@ -155,58 +151,6 @@ pub fn inverse_meta(m: &Meta, n1: Option<usize>) -> Result<(usize, Meta)> {
     out.remove_prefix("fft1_");
     out.axes[0] = inverse_axis(ax1, nfft, &rec);
     Ok((nfft, out))
-}
-
-/// Which direction carries the 1/n, in numpy's names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Norm {
-    /// forward unscaled, inverse divided by n
-    #[default]
-    Backward,
-    /// both directions scaled by 1/sqrt(n)
-    Ortho,
-    /// forward divided by n, inverse unscaled
-    Forward,
-}
-
-impl Norm {
-    /// The names, as numpy has them.
-    pub const NAMES: [&str; 3] = ["backward", "ortho", "forward"];
-}
-
-impl std::str::FromStr for Norm {
-    type Err = crate::Error;
-
-    fn from_str(s: &str) -> Result<Norm> {
-        Ok(match s {
-            "backward" => Norm::Backward,
-            "ortho" => Norm::Ortho,
-            "forward" => Norm::Forward,
-            _ => bail!("norm={s} is not backward, ortho, or forward"),
-        })
-    }
-}
-
-/// The factor applied after a transform of length `nfft` in direction
-/// `inverse` under `norm`.
-pub fn scale(norm: Norm, inverse: bool, nfft: usize) -> f64 {
-    match norm {
-        Norm::Ortho => 1.0 / (nfft as f64).sqrt(),
-        Norm::Forward => {
-            if inverse {
-                1.0
-            } else {
-                1.0 / nfft as f64
-            }
-        }
-        Norm::Backward => {
-            if inverse {
-                1.0 / nfft as f64
-            } else {
-                1.0
-            }
-        }
-    }
 }
 
 /// The length `--opt` pads `n` to: [`good_size`].

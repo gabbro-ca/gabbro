@@ -9,7 +9,7 @@
 
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use num_complex::Complex;
 
@@ -22,7 +22,9 @@ use crate::kernels::cut::Cut;
 use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::filter::{FilterPlan, Response};
 use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
+use crate::kernels::fft::ComplexFft;
 use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::fft3::{Fft3, Planned};
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::pad::{move_rows, AxisPad, Pad};
 use crate::kernels::quantile::{Notes, Quantile};
@@ -363,6 +365,91 @@ impl TraceRun for Fft1Run {
             }
             _ => bail!("fft1 was handed samples of the wrong type"),
         })
+    }
+}
+
+// ---- fft3 ---------------------------------------------------------------------
+
+struct Fft3Spec(Fft3);
+
+/// `gb fft3`: the complex transform of every line along one axis, its
+/// zero frequency in the middle by default, or its inverse. Axis 1 goes
+/// trace by trace, any other a slab of the axes up to it at a time.
+pub fn fft3(f: Fft3) -> Step {
+    Box::new(Fft3Spec(f))
+}
+
+impl StepSpec for Fft3Spec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// Along axis 1 the threads' lines and scratch are held to the
+    /// pipeline's budget (--mem), on as many threads as it holds; along
+    /// another axis the plan holds them to it with the slabs.
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        if !matches!(dtype, Dtype::C32 | Dtype::C64) {
+            bail!(
+                "complex samples only, and this input is {}; run dd first to make it complex, or fft1 for a \
+                 real-to-complex transform along axis 1",
+                dtype.name()
+            );
+        }
+        let mut planned = self.0.plan(m)?;
+        if holds_nothing(m) {
+            return Ok(nothing(planned.meta, dtype));
+        }
+        if self.0.axis == 1 {
+            planned.workers = planned.workers_within(self.0.dir, budget)?;
+        }
+        let meta = planned.meta.clone();
+        let run = Fft3Run { plan: OnceLock::new(), esize: dtype.size(), planned };
+        let run = if self.0.axis == 1 { Run::Trace(Box::new(run)) } else { Run::Slab(self.0.axis, Box::new(run)) };
+        Ok(Started { meta, dtype, run })
+    }
+}
+
+struct Fft3Run {
+    planned: Planned,
+    /// made with the first block, so a length past the budget is refused
+    /// before its transform is planned
+    plan: OnceLock<ComplexFft>,
+    esize: usize,
+}
+
+impl Fft3Run {
+    fn block(&self, b: Block) -> Result<Block> {
+        let p = &self.planned;
+        let plan = self.plan.get_or_init(|| ComplexFft::new(p.nfft));
+        Ok(match b {
+            Block::C32(v) => {
+                let mut out = vec![Complex::new(0.0f32, 0.0); v.len() / p.slab_in() * p.slab_out()];
+                p.slabs(plan, &v, &mut out);
+                Block::C32(out)
+            }
+            Block::C64(v) => {
+                let mut out = vec![Complex::new(0.0f64, 0.0); v.len() / p.slab_in() * p.slab_out()];
+                p.slabs(plan, &v, &mut out);
+                Block::C64(out)
+            }
+            _ => bail!("fft3 was handed samples that are not complex"),
+        })
+    }
+}
+
+impl TraceRun for Fft3Run {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Fft3Run::block(self, b)
+    }
+}
+
+impl SlabRun for Fft3Run {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Fft3Run::block(self, b)
+    }
+
+    fn more(&self, n: usize) -> usize {
+        self.planned.more(n, self.esize)
     }
 }
 

@@ -22,7 +22,7 @@ use rustfft::{Fft, FftPlanner};
 
 use rayon::prelude::*;
 
-use crate::{mem, Error, Real, Result};
+use crate::{bail, mem, Error, Real, Result};
 
 /// Rows of `n` doubles one worker's [`RealScratch`] holds at a length
 /// [`good_size`] gives: the samples and the half spectrum (`n/2+1`
@@ -100,9 +100,108 @@ pub fn good_size(n: usize) -> usize {
     }
 }
 
+/// The next length at or above `n` with no prime factor beyond 31, for
+/// a complex transform, which needs no even length (1 stays 1); None
+/// when there is none below `usize::MAX`. Built from products of the
+/// primes, so a length near `usize::MAX` is found as fast as a short one
+/// (a scan one integer at a time takes hours there).
+pub fn good_complex_size(n: usize) -> Option<usize> {
+    const ODD: [u128; 10] = [31, 29, 23, 19, 17, 13, 11, 7, 5, 3];
+    // the least product at or above n of prod and powers of primes and of
+    // two, when below best; the power of two is found at once
+    fn least(primes: &[u128], prod: u128, n: u128, best: &mut u128) {
+        let Some((&p, rest)) = primes.split_first() else {
+            *best = (*best).min(prod * n.div_ceil(prod).next_power_of_two());
+            return;
+        };
+        let mut q = prod;
+        while q < *best {
+            least(rest, q, n, best);
+            q *= p;
+        }
+    }
+    let n = n.max(1) as u128;
+    let mut best = n.next_power_of_two();
+    least(&ODD, 1, n, &mut best);
+    usize::try_from(best).ok().filter(|&b| b < usize::MAX)
+}
+
+/// Whether `n` has no prime factor beyond 31.
+pub(crate) fn smooth(n: usize) -> bool {
+    let mut m = n;
+    for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
+        while m.is_multiple_of(p) {
+            m /= p;
+        }
+    }
+    m == 1
+}
+
+/// The unit of a spectrum axis over an axis in `unit`: Hz for seconds,
+/// else 1/unit, and none for none.
+pub fn spectrum_unit(unit: Option<&str>) -> Option<String> {
+    match unit {
+        None | Some("") => None,
+        Some("s") => Some("Hz".into()),
+        Some(u) => Some(format!("1/{u}")),
+    }
+}
+
 /// The bins of a half spectrum of a real length `n`.
 pub fn half_len(n: usize) -> usize {
     n / 2 + 1
+}
+
+/// Which direction carries the 1/n, in numpy's names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Norm {
+    /// forward unscaled, inverse divided by n
+    #[default]
+    Backward,
+    /// both directions scaled by 1/sqrt(n)
+    Ortho,
+    /// forward divided by n, inverse unscaled
+    Forward,
+}
+
+impl Norm {
+    /// The names, as numpy has them.
+    pub const NAMES: [&str; 3] = ["backward", "ortho", "forward"];
+}
+
+impl std::str::FromStr for Norm {
+    type Err = crate::Error;
+
+    fn from_str(s: &str) -> Result<Norm> {
+        Ok(match s {
+            "backward" => Norm::Backward,
+            "ortho" => Norm::Ortho,
+            "forward" => Norm::Forward,
+            _ => bail!("norm={s} is not backward, ortho, or forward"),
+        })
+    }
+}
+
+/// The factor applied after a transform of length `nfft` in direction
+/// `inverse` under `norm`.
+pub fn scale(norm: Norm, inverse: bool, nfft: usize) -> f64 {
+    match norm {
+        Norm::Ortho => 1.0 / (nfft as f64).sqrt(),
+        Norm::Forward => {
+            if inverse {
+                1.0
+            } else {
+                1.0 / nfft as f64
+            }
+        }
+        Norm::Backward => {
+            if inverse {
+                1.0 / nfft as f64
+            } else {
+                1.0
+            }
+        }
+    }
 }
 
 /// The real transform of one length, both ways.
@@ -212,6 +311,16 @@ impl ComplexFft {
         false
     }
 
+    /// The most values [`ComplexFft::scratch`] holds for a length `n`,
+    /// known before the transform is planned: the line and a scratch of
+    /// about the line for a length with no prime factor beyond 31, and up
+    /// to several times it otherwise (a long prime factor can take
+    /// Bluestein's padded transform, three of a power of two past 2n).
+    pub fn scratch_len(n: usize) -> usize {
+        let work = if smooth(n) { n } else { n.saturating_mul(12) };
+        n.saturating_add(work)
+    }
+
     /// A thread's rows, zeroed.
     pub fn scratch(&self) -> ComplexScratch {
         let work = self.fwd.get_inplace_scratch_len().max(self.inv.get_inplace_scratch_len());
@@ -294,6 +403,21 @@ mod tests {
         assert_eq!(good_size(37), 38);
         assert_eq!(good_size(1000), 1000);
         assert_eq!(good_size(1009), 1012);
+        assert_eq!(good_complex_size(0), Some(1));
+        assert_eq!(good_complex_size(37), Some(38));
+        assert_eq!(good_complex_size(1009), Some(1012));
+        assert_eq!(good_complex_size(1013), Some(1014));
+        assert_eq!(good_complex_size(961), Some(961));
+        assert_eq!(good_complex_size(usize::MAX), None);
+        // the least such length, as a scan finds it, near and far
+        for n in (0..3000).chain([1_000_000_007, 4_294_967_311]) {
+            let scan = (n.max(1)..).find(|&k| smooth(k)).unwrap();
+            assert_eq!(good_complex_size(n), Some(scan), "{n}");
+        }
+        // past 1e18 at once: a scan there takes hours
+        let far = good_complex_size(1_000_000_000_000_000_001).unwrap();
+        assert!(smooth(far) && far > 1_000_000_000_000_000_000 && far < 1_000_100_000_000_000_000, "{far}");
+        assert_eq!(good_complex_size(1 << 63), Some(1 << 63));
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
     }
@@ -365,6 +489,14 @@ mod tests {
         w.real.fill(9.0);
         f.load(&mut w, &[1.0f64, 2.0]);
         assert_eq!(w.real, vec![1.0, 2.0, 0.0, 0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn the_scratch_is_never_more_than_counted() {
+        for n in [1, 7, 31, 37, 64, 101, 1009, 1517, 4099, 12288, 65537, 1_000_003] {
+            let w = ComplexFft::new(n).scratch();
+            assert!(w.data.len() + w.work.len() <= ComplexFft::scratch_len(n), "{n}: {}", w.work.len());
+        }
     }
 
     #[test]
