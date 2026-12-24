@@ -4,8 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/in/main.c.
 
-use crate::kernels::disfil::fmt_double;
 use crate::meta::parse_double;
+use crate::token;
 
 /// The columns the fields of an axis line start at, laid out to line up
 /// with the reference tool's report.
@@ -53,7 +53,7 @@ fn axis_num(tok: Option<&str>) -> String {
         None => "?".into(),
         Some(t) => match parse_double(t) {
             Some(v) if v.is_infinite() => "?".into(),
-            Some(v) => fmt_double(v),
+            Some(v) => token::double(v),
             None => t.into(),
         },
     }

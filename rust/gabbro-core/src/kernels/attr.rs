@@ -7,78 +7,10 @@
 // after Blue (1978), with the thresholds of Anderson (2017), where C's
 // overflow past 1e154 and underflow below 1e-154.
 
-use crate::kernels::disfil::{fmt_double, fmt_float, Sample};
+use crate::kernels::disfil::Sample;
+use crate::kernels::squares::Squares;
+use crate::token;
 use crate::{bail, Error, Result};
-
-/// 2^-511 and 2^486: the square of a term below the first is subnormal
-/// or zero, and squares of terms past the second can overflow once added.
-const TSML: f64 = f64::from_bits((1023 - 511) << 52);
-const TBIG: f64 = f64::from_bits((1023 + 486) << 52);
-/// 2^537 and 2^-538, what a term below TSML and one past TBIG are
-/// multiplied by before they are squared.
-const SSML: f64 = f64::from_bits((1023 + 537) << 52);
-const SBIG: f64 = f64::from_bits((1023 - 538) << 52);
-
-/// A sum of squares (or of products a b of terms of one size) that
-/// neither overflows nor underflows on its way: a term past 2^486 is
-/// scaled down and one below 2^-511 up before it is squared, each into
-/// its own sum, and the middle ones go in as they are, so a sum of
-/// middle terms alone is the plain one to the bit.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-struct Squares {
-    sml: f64,
-    med: f64,
-    big: f64,
-}
-
-impl Squares {
-    /// Add `a b`, `b` no larger than `a` in size (a square, or Welford's
-    /// two deviations).
-    fn add(&mut self, a: f64, b: f64) {
-        let m = a.abs();
-        if m > TBIG {
-            self.big += (a * SBIG) * (b * SBIG);
-        } else if m < TSML {
-            self.sml += (a * SSML) * (b * SSML);
-        } else {
-            self.med += a * b;
-        }
-    }
-
-    /// The sum as `(c, s)`, the sum being c^2 s, with s of a size that
-    /// neither overflows nor underflows wherever the sum's root does not.
-    /// The small sum is lost below the rounding of a big one; against a
-    /// middle one the two roots add as hi^2 (1 + (lo/hi)^2). A nan in
-    /// any part (Welford's inf - inf) makes the sum nan.
-    fn parts(&self) -> (f64, f64) {
-        let med = self.med > 0.0 || self.med.is_nan();
-        if self.big.is_nan() || self.sml.is_nan() {
-            (1.0, f64::NAN)
-        } else if self.big > 0.0 {
-            (1.0 / SBIG, if med { self.big + (self.med * SBIG) * SBIG } else { self.big })
-        } else if self.sml > 0.0 && med {
-            let (a, b) = (self.med.sqrt(), self.sml.sqrt() / SSML);
-            let (lo, hi) = if a < b { (a, b) } else { (b, a) };
-            (1.0, hi * hi * (1.0 + (lo / hi) * (lo / hi)))
-        } else if self.sml > 0.0 {
-            (1.0 / SSML, self.sml)
-        } else {
-            (1.0, self.med)
-        }
-    }
-
-    /// sqrt(sum / k)
-    fn root(&self, k: f64) -> f64 {
-        let (c, s) = self.parts();
-        c * (s / k).sqrt()
-    }
-
-    /// sum / k
-    fn over(&self, k: f64) -> f64 {
-        let (c, s) = self.parts();
-        c * (c * (s / k))
-    }
-}
 
 /// The statistics one value at a time: of the value, or for complex
 /// data of its amplitude, with the extremes of the real and imaginary
@@ -154,8 +86,10 @@ impl Stats {
     /// Welford's update of the running mean and of the squared
     /// deviations from it, before `n` counts the value.
     fn moments(&mut self, v: f64) {
-        let dx = v - self.mean;
-        self.mean += dx / (self.n + 1) as f64;
+        let (dx, k) = (v - self.mean, (self.n + 1) as f64);
+        // two finite values a difference apart past the largest double
+        // step by their shares
+        self.mean += if dx.is_infinite() && v.is_finite() && self.mean.is_finite() { v / k - self.mean / k } else { dx / k };
         self.m2.add(dx, v - self.mean);
     }
 
@@ -214,8 +148,10 @@ impl Stats {
         self.sumsq.root(self.n as f64)
     }
 
+    /// The plain sum over n, or where that sum overflows and the values
+    /// do not (two of 1e308), Welford's running mean.
     pub fn mean(&self) -> f64 {
-        self.sum / self.n as f64
+        if self.sum.is_infinite() && self.mean.is_finite() { self.mean } else { self.sum / self.n as f64 }
     }
 
     pub fn norm(&self) -> f64 {
@@ -244,7 +180,7 @@ impl Stats {
 
     /// One statistic as `--want` prints it, bare.
     pub fn one(&self, want: Want) -> String {
-        let f = |v: f64| fmt_float(v as f32);
+        let f = |v: f64| token::float(v as f32);
         match want {
             Want::Rms => f(self.rms()),
             Want::Mean => f(self.mean()),
@@ -262,7 +198,7 @@ impl Stats {
     /// an extreme with its place, axis 1 first and counted from 1, in a
     /// cube of `counts`.
     pub fn text(&self, counts: &[usize]) -> String {
-        let f = |v: f64| fmt_float(v as f32);
+        let f = |v: f64| token::float(v as f32);
         let at = |pos: u64| {
             let mut s = String::from(" at");
             let mut rest = pos;
@@ -293,7 +229,7 @@ impl Stats {
     /// or an infinity, which json has no number for, is the string
     /// `"nan"`, `"inf"` or `"-inf"`, so a reader can still tell them apart.
     pub fn json(&self, schema: &str) -> String {
-        let d = |v: f64| if v.is_finite() { fmt_double(v) } else { format!("\"{}\"", fmt_double(v)) };
+        let d = |v: f64| if v.is_finite() { token::double(v) } else { format!("\"{}\"", token::double(v)) };
         let mut s = format!("{{\"schema\":\"{schema}\"");
         for (name, v) in [("rms", self.rms()), ("mean", self.mean()), ("norm", self.norm()), ("variance", self.variance()), ("stddev", self.stddev())] {
             s.push_str(&format!(",\"{name}\":{}", d(v)));
@@ -391,5 +327,19 @@ mod tests {
     fn a_nan_or_an_infinity_in_the_json_is_a_string() {
         let j = of(&[1.0, f32::NAN, f32::INFINITY, -2.0]).json("gabbro.attr/1");
         assert!(j.contains("\"max\":\"inf\"") && j.contains("\"rms\":\"nan\"") && j.contains("\"min\":-2"), "{j}");
+    }
+
+    #[test]
+    fn a_mean_past_the_largest_double_in_sum_holds() {
+        let mut s = Stats::new(false);
+        s.scalar(1e308);
+        s.scalar(1e308);
+        assert_eq!(s.mean(), 1e308);
+        s.scalar(-1e308);
+        assert!((s.mean() / (1e308 / 3.0) - 1.0).abs() < 1e-15, "{}", s.mean());
+        let mut s = Stats::new(false);
+        s.scalar(f64::INFINITY);
+        s.scalar(1.0);
+        assert_eq!(s.mean(), f64::INFINITY);
     }
 }

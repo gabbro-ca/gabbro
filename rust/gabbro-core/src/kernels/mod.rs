@@ -43,6 +43,7 @@ pub mod smooth;
 pub mod sort;
 pub mod spike;
 pub mod spray;
+pub(crate) mod squares;
 pub mod stack;
 pub mod stretch;
 pub mod taper;

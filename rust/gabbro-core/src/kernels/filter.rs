@@ -23,7 +23,7 @@
 
 
 use crate::kernels::fft::{padded_len, ZeroPhase, SCRATCH_ROWS};
-use crate::kernels::spike::num;
+use crate::token;
 use crate::{bail, Real, Result};
 
 /// A piecewise-linear amplitude response: breakpoint frequencies, strictly
@@ -50,7 +50,7 @@ impl Response {
         }
         for (key, v) in [("f", &f), ("a", &a)] {
             if let Some(x) = v.iter().find(|x| !x.is_finite()) {
-                bail!("--{key} holds {}, not a number a response can take", num(*x));
+                bail!("--{key} holds {}, not a number a response can take", token::double(*x));
             }
         }
         if f[0] < 0.0 {
@@ -127,8 +127,8 @@ impl FilterPlan {
         if resp.top() > nyq {
             bail!(
                 "--f={} is past the Nyquist 1/(2 d1) = {}, a frequency the data cannot hold",
-                num(resp.top()),
-                num(nyq)
+                token::double(resp.top()),
+                token::double(nyq)
             );
         }
         let mut nfft = n1;

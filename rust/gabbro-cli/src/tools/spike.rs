@@ -45,9 +45,9 @@ pub struct Args {
     /// each spike's sample on an axis, counted from 1, comma-separated; 0 covers the axis [default: 0]
     #[arg(long, value_name = "AXIS=K,K,..", value_parser = cli::axis_value::<String>)]
     pub k: Vec<(usize, String)>,
-    /// the number of spikes [default: 1]
+    /// the number of spikes; 0 makes a cube of zeros [default: 1]
     #[arg(long)]
-    pub nsp: Option<i64>,
+    pub nsp: Option<usize>,
     /// each spike's magnitude, comma-separated [default: 1]
     #[arg(long, value_name = "M,M,..")]
     pub mag: Option<String>,
