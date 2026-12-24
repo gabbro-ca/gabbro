@@ -4449,7 +4449,7 @@ mod tests {
         }
         for d in [0.0, -0.004, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             m.axes[0].d = d;
-            let e = positive_d1(&m.axes[0]).err().expect("refused");
+            let e = positive_d1(&m.axes[0]).expect_err("refused");
             assert!(e.to_string().contains("no finite, positive sampling interval"), "{d}: {e}");
         }
     }
