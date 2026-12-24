@@ -155,17 +155,37 @@ pub fn inverse_meta(m: &Meta, n1: Option<usize>) -> Result<(usize, Meta)> {
 
 /// The length `--opt` pads `n` to: [`good_size`].
 pub fn opt_len(n: usize) -> Result<usize> {
+    // a power of two lies below 2n, so a length past half of usize has none
+    if n > usize::MAX / 2 {
+        bail!("--opt finds no length at or past {n} to pad to");
+    }
     Ok(good_size(n))
 }
 
 /// Both transforms of one length, made once and shared by every thread.
 pub struct Fft1Plan {
     fft: RealFft,
+    /// the most traces transformed at once, each a thread's scratch
+    workers: usize,
 }
 
 impl Fft1Plan {
     pub fn new(nfft: usize) -> Fft1Plan {
-        Fft1Plan { fft: RealFft::new(nfft) }
+        Fft1Plan::on(nfft, rayon::current_num_threads())
+    }
+
+    /// [`Fft1Plan::new`] making no more than `workers` scratches at once
+    /// (what a memory budget holds), so a block's traces run on at most
+    /// that many threads.
+    pub fn on(nfft: usize, workers: usize) -> Fft1Plan {
+        Fft1Plan { fft: RealFft::new(nfft), workers: workers.max(1) }
+    }
+
+    /// Traces a job takes at the least among `ntr`, so the jobs, each with
+    /// a scratch of its own, are no more than the workers: one when every
+    /// thread may hold a scratch.
+    fn share(&self, ntr: usize) -> usize {
+        if self.workers < rayon::current_num_threads() { ntr.div_ceil(self.workers).max(1) } else { 1 }
     }
 
     pub fn nfft(&self) -> usize {
@@ -189,7 +209,8 @@ impl Fft1Plan {
         assert_eq!(input.len() % n1, 0);
         assert_eq!(out.len(), input.len() / n1 * nc);
         let s = scale(norm, false, nfft);
-        input.par_chunks(n1).zip(out.par_chunks_mut(nc)).for_each_init(
+        let share = self.share(input.len() / n1);
+        input.par_chunks(n1).zip(out.par_chunks_mut(nc)).with_min_len(share).for_each_init(
             || self.fft.scratch(),
             |w, (src, dst)| {
                 self.fft.load(w, src);
@@ -210,7 +231,8 @@ impl Fft1Plan {
         assert_eq!(input.len() % nc, 0);
         assert_eq!(out.len(), input.len() / nc * nfft);
         let s = scale(norm, true, nfft);
-        input.par_chunks(nc).zip(out.par_chunks_mut(nfft)).for_each_init(
+        let share = self.share(input.len() / nc);
+        input.par_chunks(nc).zip(out.par_chunks_mut(nfft)).with_min_len(share).for_each_init(
             || self.fft.scratch(),
             |w, (src, dst)| {
                 for (c, x) in w.spec.iter_mut().zip(src) {
@@ -250,6 +272,21 @@ pub fn fft1_inverse<T: Real>(input: &[Complex<T>], ntraces: usize, nfft: usize, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_worker_transforms_as_every_thread_does() {
+        let (n1, ntr, nfft) = (100, 37, 128);
+        let x: Vec<f32> = (0..n1 * ntr).map(|i| (i as f32 * 0.37).sin()).collect();
+        let mut a = vec![Complex::new(0.0f32, 0.0); ntr * half_len(nfft)];
+        let mut b = a.clone();
+        Fft1Plan::new(nfft).forward_into(&x, n1, &mut a, Norm::Backward);
+        Fft1Plan::on(nfft, 1).forward_into(&x, n1, &mut b, Norm::Backward);
+        assert_eq!(a, b);
+        let (mut c, mut d) = (vec![0.0f32; ntr * nfft], vec![0.0f32; ntr * nfft]);
+        Fft1Plan::new(nfft).inverse_into(&a, &mut c, Norm::Backward);
+        Fft1Plan::on(nfft, 1).inverse_into(&a, &mut d, Norm::Backward);
+        assert_eq!(c, d);
+    }
 
     #[test]
     fn an_inverse_length_must_match_the_bins_whatever_its_size() {
