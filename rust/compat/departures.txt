@@ -110,6 +110,11 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the output of out= is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the input is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the input of -i is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the output is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the file of green= is refused in the sentence of a side output, and nothing is written
 
 # smooth along axis 1 streams in the port, so a small mem= has nothing
 # to refuse, for float or double
@@ -147,6 +152,7 @@ nmo vel=v in out=v --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
 [control] timeshift shifts=x out=x --help prints the help
+[control] matchfilter green=x out=x --help prints the help
 
 # correlate: the lag options are named as the port spells them
 # (--maxlag=-1 where C says maxlag=-1), a type refusal has the port's
@@ -174,3 +180,9 @@ convolve (float or double data only): a native_int file still gets "run dd first
 # spells its options
 timeshift T6 a table of two shifts for three traces is refused in one sentence, nothing written
 timeshift T6 a call with no shifts= is refused
+
+# matchfilter: the options are named as the port spells them in the
+# refusals, and C's "eps= is not negative" says "must not be"
+matchfilter M4 refuses a negative eps=
+matchfilter M4 refuses tmin= above tmax=
+matchfilter M4 refuses an empty band

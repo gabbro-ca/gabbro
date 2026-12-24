@@ -33,7 +33,7 @@ pub const SCRATCH_ROWS: usize = 2;
 /// the half-length complex transform's twiddles, each way, three rows)
 /// and the response on the half spectrum (half a row), as measured on a
 /// padded length of 2e7.
-const SHARED_ROWS: f64 = 3.5;
+pub const SHARED_ROWS: f64 = 3.5;
 
 /// The fast length for a zero-padded real transform of `asked` samples
 /// (a trace and its filter's effective length), refused before anything

@@ -58,6 +58,7 @@ use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
 use crate::kernels::convolve;
+use crate::kernels::matchfilter::{self, Params as MatchParams};
 use crate::kernels::timeshift::{Interp, Shifter, Shifts};
 use crate::kernels::correlate::{self, Lags};
 use crate::kernels::plane::Slope;
@@ -2811,6 +2812,171 @@ impl TraceRun for TimeshiftRun {
             Block::F32(v) => Block::F32(self.traces(&v, first)),
             Block::F64(v) => Block::F64(self.traces(&v, first)),
             _ => bail!("timeshift was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- matchfilter -------------------------------------------------------------
+
+/// W of a matchfilter run, complex, with the header it is written under,
+/// kept for the tool to write as --specout once the run is done. Clones
+/// share it.
+#[derive(Debug, Clone, Default)]
+pub struct Spectrum(std::sync::Arc<Mutex<Option<Held>>>);
+
+/// W, complex, and the header it is written under.
+type Held = (Meta, Vec<Complex<f32>>);
+
+impl Spectrum {
+    /// W and its header, once a run has made them.
+    pub fn take(&self) -> Option<Held> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
+    }
+
+    fn put(&self, held: Held) {
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(held);
+    }
+}
+
+/// What `gb matchfilter` is asked: the modelled gather, and the filter's
+/// options.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatchfilterArgs {
+    pub green: PathBuf,
+    pub params: MatchParams,
+}
+
+struct MatchfilterSpec(MatchfilterArgs, Spectrum);
+
+/// `gb matchfilter`: the one filter that takes every trace of the green
+/// gather to the matching trace of the input, at the lags asked for, one
+/// trace. Both gathers stream, the green one read beside the input a
+/// block at a time; W goes to `spectrum`.
+pub fn matchfilter(a: MatchfilterArgs, spectrum: Spectrum) -> Result<Step> {
+    Ok(Box::new(MatchfilterSpec(a, spectrum)))
+}
+
+impl StepSpec for MatchfilterSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// The transform's buffers are held to the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
+        let green = crate::io::Reader::open(Some(&self.0.green))?;
+        real_only("matchfilter", dtype)?;
+        let gtype = green.dtype();
+        if Precision::of(gtype).is_none() {
+            bail!("--green must be float or double, and {} is {}", self.0.green.display(), gtype.name());
+        }
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 2 && !a.d.is_nan() && a.d > 0.0 => a.clone(),
+            _ => bail!("a gather needs time on axis 1, two samples or more at a positive interval"),
+        };
+        let gm = green.meta();
+        let g1 = gm.axes.first().cloned().unwrap_or_else(|| Axis::new(1, 1.0, 0.0));
+        let (total, gtotal): (usize, usize) = (m.counts().iter().product(), gm.counts().iter().product());
+        if g1.n != a1.n || g1.d != a1.d || g1.o != a1.o || gtotal != total {
+            bail!(
+                "--green must have the input's time axis and traces: it has n1={} d1={} o1={} and {gtotal} samples, \
+                 the input n1={} d1={} o1={} and {total}",
+                g1.n,
+                dix::num(g1.d),
+                dix::num(g1.o),
+                a1.n,
+                dix::num(a1.d),
+                dix::num(a1.o)
+            );
+        }
+        let plan = self.0.params.plan(a1.n, a1.d, budget)?;
+        if holds_nothing(m) {
+            bail!("no trace pair holds samples in both gathers, so there is nothing to match");
+        }
+        let mut meta = m.clone();
+        meta.axes[0] = Axis { n: plan.nlag(), o: snap(a1.d * plan.jmin() as f64), label: Some("Lag".into()), ..a1.clone() };
+        for ax in &mut meta.axes[1..] {
+            *ax = Axis::new(1, 1.0, 0.0);
+        }
+        let (nc, df) = plan.bins();
+        let mut spec = m.clone();
+        spec.axes[0] = Axis { label: Some("Frequency".into()), unit: Some("Hz".into()), ..Axis::new(nc, df, 0.0) };
+        for ax in &mut spec.axes[1..] {
+            *ax = Axis::new(1, 1.0, 0.0);
+        }
+        let state = MatchState { next: 0, green, sums: Some(plan.sums()) };
+        let run = MatchfilterRun {
+            plan,
+            n1: a1.n,
+            ntr: total / a1.n,
+            dtype,
+            gtype,
+            state: Mutex::new(state),
+            spec,
+            spectrum: self.1.clone(),
+        };
+        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// Where a matchfilter run is: the next trace expected, the green gather
+/// read up to it, and the sums so far.
+struct MatchState {
+    next: usize,
+    green: crate::io::Reader,
+    sums: Option<matchfilter::Sums>,
+}
+
+struct MatchfilterRun {
+    plan: matchfilter::Plan,
+    n1: usize,
+    ntr: usize,
+    dtype: Dtype,
+    gtype: Dtype,
+    state: Mutex<MatchState>,
+    /// The header W is written under.
+    spec: Meta,
+    /// Where W goes.
+    spectrum: Spectrum,
+}
+
+impl MatchfilterRun {
+    fn add<T: Real>(&self, sums: &mut matchfilter::Sums, d: &[T], g: &Block) -> Result<()> {
+        match g {
+            Block::F32(g) => self.plan.add(sums, d, g),
+            Block::F64(g) => self.plan.add(sums, d, g),
+            _ => bail!("--green was read as samples of the wrong type"),
+        }
+        Ok(())
+    }
+}
+
+impl TraceRun for MatchfilterRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        let mut st = self.state.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let n = b.len() / self.n1;
+        if first != st.next {
+            bail!("matchfilter was handed trace {first} where it expected trace {}", st.next);
+        }
+        let g = Block::read(&mut st.green, self.gtype, n * self.n1).map_err(|e| {
+            if e.message() == "the input ended early" { Error::new("--green ended early") } else { e.from_step("--green") }
+        })?;
+        let mut sums = st.sums.take().ok_or_else(|| Error::new("matchfilter ran past its last trace"))?;
+        match &b {
+            Block::F32(d) => self.add(&mut sums, d, &g)?,
+            Block::F64(d) => self.add(&mut sums, d, &g)?,
+            _ => bail!("matchfilter was handed samples of the wrong type"),
+        }
+        st.next += n;
+        if st.next < self.ntr {
+            st.sums = Some(sums);
+            return Ok(Block::empty(self.dtype));
+        }
+        st.green.end().map_err(|e| e.from_step("--green"))?;
+        let (w, spectrum) = self.plan.finish(sums)?;
+        self.spectrum.put((self.spec.clone(), spectrum.iter().map(|c| Complex::new(c.re as f32, c.im as f32)).collect()));
+        Ok(match self.dtype {
+            Dtype::F32 => Block::F32(w.iter().map(|&v| v as f32).collect()),
+            _ => Block::F64(w),
         })
     }
 }
