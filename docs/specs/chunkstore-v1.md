@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-24 10:46 MST
+Updated 2026-12-24 11:41 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -100,8 +100,8 @@ A store without `finished` reads as finished. Changed 2026-12-24 10:46 MST
 (the ultrareview of 2026-12-24): the writer marked the last history
 line ` (unfinished)` instead, so a finished store whose last line
 ended that way was refused, and a store that lost chunks after it was
-finished read as zeros. The Rust writer on the rust branch still
-makes the history mark, which we haven't changed yet.
+finished read as zeros. The Rust writer on the rust branch writes
+and reads the same two keys (branch rust-zarr-finished).
 
 An axis of zero samples is a store of no samples, as it is an RSF
 file of none (`rsf-v1.md`): a table of no rows, as `pickphase
