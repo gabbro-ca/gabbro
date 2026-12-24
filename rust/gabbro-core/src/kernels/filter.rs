@@ -21,9 +21,8 @@
 //! lengths for pocketfft's), which samples the response on another grid:
 //! the two agree only to the padding's residue (about 1e-3 of the peak).
 
-use rayon::prelude::*;
 
-use crate::kernels::fft::{padded_len, Complex, RealFft, RealScratch, SCRATCH_ROWS};
+use crate::kernels::fft::{padded_len, ZeroPhase, SCRATCH_ROWS};
 use crate::kernels::spike::num;
 use crate::{bail, Real, Result};
 
@@ -105,11 +104,7 @@ impl Response {
 /// A filter settled for one trace length and interval: the response on
 /// the transform's bins and the transforms, built once and applied to
 /// any number of traces.
-pub struct FilterPlan {
-    n1: usize,
-    h: Vec<f64>,
-    fft: RealFft,
-}
+pub struct FilterPlan(ZeroPhase);
 
 impl FilterPlan {
     /// Settle `resp` for traces of `n1` samples at interval `d1`, zero
@@ -125,8 +120,8 @@ impl FilterPlan {
         if n1 == 0 {
             bail!("axis 1 is empty, so there is no trace to filter");
         }
-        if d1.is_nan() || d1 <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        if !(d1.is_finite() && d1 > 0.0) {
+            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
         }
         let nyq = 1.0 / (2.0 * d1);
         if resp.top() > nyq {
@@ -144,38 +139,18 @@ impl FilterPlan {
             let len = resp.effective_len(d1, n1);
             nfft = padded_len(n1 as f64 + len, SCRATCH_ROWS, budget, "widen the narrowest interval between breakpoints")?;
         }
-        let h = (0..nfft / 2 + 1).map(|k| resp.at(k as f64 / (nfft as f64 * d1))).collect();
-        Ok(FilterPlan { n1, h, fft: RealFft::new(nfft) })
+        Ok(FilterPlan(ZeroPhase::new(n1, nfft, d1, |f| resp.at(f))))
     }
 
     /// The transform length: n1, or the padded length.
     pub fn nfft(&self) -> usize {
-        self.fft.len()
-    }
-
-    fn trace<T: Real>(&self, t: &mut [T], w: &mut RealScratch) {
-        self.fft.load(w, t);
-        self.fft.forward(w);
-        for (c, &h) in w.spec.iter_mut().zip(&self.h) {
-            *c = Complex::new(c.re * h, c.im * h);
-        }
-        // the inverse drops the imaginary parts at 0 and Nyquist
-        self.fft.inverse(w);
-        let scale = 1.0 / self.nfft() as f64;
-        for (v, &x) in t.iter_mut().zip(&w.real[..self.n1]) {
-            *v = T::of_f64(x * scale);
-        }
+        self.0.nfft()
     }
 
     /// Filter every trace of `data` (a whole number of n1-sample traces,
-    /// axis 1 fastest) in place, traces in parallel. Each trace is
-    /// computed alone, so the result does not depend on the threads.
+    /// axis 1 fastest) in place, traces in parallel.
     pub fn apply<T: Real>(&self, data: &mut [T]) -> Result<()> {
-        if !data.len().is_multiple_of(self.n1) {
-            bail!("{} samples are not a whole number of traces of {}", data.len(), self.n1);
-        }
-        data.par_chunks_mut(self.n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
-        Ok(())
+        self.0.apply(data)
     }
 }
 

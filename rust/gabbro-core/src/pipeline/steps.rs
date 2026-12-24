@@ -89,10 +89,14 @@ impl StepSpec for FilterSpec {
             bail!("filter works on real samples (float or double), and this input is {}{more}", dtype.name());
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
+        // traces of no samples: none out, as bandpass
+        if ax1.n == 0 {
+            return Ok(nothing(m.clone(), dtype));
+        }
         // settles every refusal on the axis before the output exists
         let plan = FilterPlan::new(ax1.n, ax1.d, &self.resp, self.pad, budget)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to filter");
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
         }
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(FilterRun(plan))) })
     }
@@ -130,13 +134,14 @@ impl StepSpec for PsdSpec {
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
         // settles every refusal on the axis before the output exists
         let plan = PsdPlan::new(ax1.n, ax1.d, self.0)?;
-        if m.counts().iter().product::<usize>() == 0 {
-            bail!("the input holds nothing to transform");
-        }
         let mut meta = m.clone();
         // the frequency axis fft1 gives the same trace: 0 by 1/(n d1), in
         // Hz for seconds and 1/unit for any other unit
         meta.axes[0] = crate::kernels::fft1::forward_axis(ax1, ax1.n)?.0;
+        // no traces: none out, on the frequency axis
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
         Ok(Started { meta, dtype, run: Run::Trace(Box::new(PsdRun(plan))) })
     }
 }
@@ -284,11 +289,13 @@ impl StepSpec for Fft1Spec {
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
         let nin = ax1.n;
+        // a trace of no samples has no spectrum, and the pipeline can't
+        // count traces of none to pad them
         if nin == 0 {
-            bail!("the input has no axis 1 to transform");
+            bail!("axis 1 is empty, so there is no trace to transform");
         }
-        if ax1.d.is_nan() || ax1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
+        if !(ax1.d.is_finite() && ax1.d > 0.0) {
+            bail!("axis 1 has no finite, positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
         }
         let (nfft, meta) = match self.dir {
             Fft1::Forward { n1, opt } => {
@@ -1472,7 +1479,7 @@ impl StepSpec for DixSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("dix", dtype)?;
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to invert along") };
-        if ax1.d.is_nan() || ax1.d <= 0.0 {
+        if !(ax1.d.is_finite() && ax1.d > 0.0) {
             bail!("axis 1 has no positive sampling interval (d1); put d1= first");
         }
         if ax1.o.is_nan() || ax1.o < 0.0 {
