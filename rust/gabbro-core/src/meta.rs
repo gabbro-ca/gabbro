@@ -225,6 +225,14 @@ pub fn history_line_ok(line: &str) -> bool {
     !line.contains('\n')
 }
 
+/// An integer past int64 as typed: an optional sign and decimal digits,
+/// nothing else, too many for an i64. Kept as its text, since a double
+/// would drop its digits past the 17th, and written bare (#601).
+pub fn long_int(s: &str) -> bool {
+    let body = s.strip_prefix(['+', '-']).unwrap_or(s);
+    !body.is_empty() && body.bytes().all(|b| b.is_ascii_digit()) && s.parse::<i64>().is_err()
+}
+
 /// An integer is an optional minus sign and decimal digits, nothing else.
 pub fn parse_int64(s: &str) -> Option<i64> {
     let body = s.strip_prefix('-').unwrap_or(s);

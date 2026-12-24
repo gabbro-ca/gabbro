@@ -676,7 +676,8 @@ impl Header {
         };
         for k in &self.keys {
             match &k.val {
-                Value::Str(s) => kv(&mut b, &k.key, s, true),
+                // an integer past int64 as typed is bare, as C writes it (#601)
+                Value::Str(s) => kv(&mut b, &k.key, s, !crate::meta::long_int(s)),
                 Value::Int(i) => kv(&mut b, &k.key, &i.to_string(), false),
                 Value::Float(f) => kv(&mut b, &k.key, &token::double(*f), false),
             }
@@ -1703,6 +1704,22 @@ mod tests {
         assert_eq!(token::double(1234567.0), "1234567");
         assert_eq!(token::double(-0.0), "-0");
         assert_eq!(token::double(0.1 + 0.2), "0.30000000000000004");
+    }
+
+    #[test]
+    fn an_integer_past_int64_is_written_bare_and_text_quoted() {
+        let mut h = Header::default();
+        let mut m = Meta::of_shape(&[2]);
+        for (k, v) in [("x", "12345678901234567891"), ("y", "-99999999999999999999"), ("t", "12345"), ("u", " 12345678901234567891"), ("w", "field")] {
+            m.keys.push(Kv::new(k, v));
+        }
+        h.set_meta(&m).unwrap();
+        let text = String::from_utf8(h.compose(None)).unwrap();
+        for line in ["x=12345678901234567891", "y=-99999999999999999999", "t=\"12345\"", "u=\" 12345678901234567891\"", "w=\"field\""] {
+            assert!(text.lines().any(|l| l.trim() == line), "{line} in {text}");
+        }
+        let back = Header::read(text.as_bytes()).unwrap().meta();
+        assert_eq!(back.get("x"), Some(&Value::Str("12345678901234567891".into())));
     }
 
     #[test]
