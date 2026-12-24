@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `31546590` (2026-12-24) io: a zarr store keeps its finished state out of the history, and counts its chunks
 - `55c86b37` (2026-12-24) Merge ci-runner-comment: ci: the runner comment says the jobs run on github's runners (#675)
 - `1ba81de1` (2026-12-24) Merge c-output-forms: attr json writes a non-finite value as a string, and put keeps a long integer as typed (#674)
 - `5f371f78` (2026-12-24) Merge c-sums: detrend, velan, slant: a knot between samples, and float sums kept in double (#673)
