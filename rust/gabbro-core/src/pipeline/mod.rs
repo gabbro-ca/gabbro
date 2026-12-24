@@ -26,6 +26,8 @@
 pub mod side;
 pub mod steps;
 
+use std::path::PathBuf;
+
 
 
 use crate::io::dtype::Dtype;
@@ -101,6 +103,12 @@ pub trait SlabRun: Send {
     fn more(&self, n: usize) -> usize {
         let _ = n;
         0
+    }
+
+    /// The files it reads as it runs (a side file opened at its start
+    /// and read a slab at a time), which no output may overwrite.
+    fn reads(&self) -> Vec<PathBuf> {
+        Vec::new()
     }
 }
 
@@ -341,7 +349,8 @@ impl Pipeline {
         // a step that needs the whole cube holds its input and its output
         // (or working copy) at once, and while a run of trace steps sits
         // between it and an earlier one, that one's result too; a slab
-        // step holds a slab in and its slab out at the least
+        // step holds a slab in and its slab out at the least, and a trace
+        // step a trace in and its trace out
         let budget = budget as usize;
         let mut feeding = 0;
         let mut after_whole = false;
@@ -353,7 +362,7 @@ impl Pipeline {
                     let slab = slab_bytes(stage, after, *k).saturating_add(run.more(1));
                     Some((slab, if *k == 2 { "a whole panel" } else { "a whole slab of its first axes" }, "its output"))
                 }
-                Run::Trace(_) => None,
+                Run::Trace(_) => Some((slab_bytes(stage, after, 1), "a whole trace", "its output")),
             };
             if let Some((need, what, with)) = held
                 && need > budget
@@ -395,6 +404,19 @@ impl Plan {
     /// The output's format.
     pub fn dtype(&self) -> Dtype {
         self.out.dtype
+    }
+
+    /// The files the steps read as the run goes (pwd's --dip, read a
+    /// panel at a time), which an output must not overwrite, as the
+    /// input's own files.
+    pub fn reads(&self) -> Vec<PathBuf> {
+        self.steps
+            .iter()
+            .flat_map(|(run, _)| match run {
+                Run::Slab(_, r) => r.reads(),
+                _ => Vec::new(),
+            })
+            .collect()
     }
 
     /// Run the steps over the samples of `src` (the input this plan was
