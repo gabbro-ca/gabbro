@@ -428,6 +428,30 @@ fn a_side_output_is_not_the_redirected_stdout() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("--rmsout='s.arrows' is also an input or the output"));
 }
 
+/// winselect reads a file twice, an RSF file through its one open and a
+/// store opened again, and holds a pipe: each keeps the same windows.
+#[test]
+fn winselect_keeps_the_same_windows_from_a_file_a_store_and_a_pipe() {
+    let dir = workdir("winselect_twice");
+    // five windows of 2 by 2, window w all w + 1
+    let mut v = b"n1=2\nn2=2\nn3=5\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    v.extend_from_slice(SEP);
+    (0..5).flat_map(|w| [w as f32 + 1.0; 4]).for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+    fs::write(dir.join("in.rsf"), &v).unwrap();
+    ok(gb(&dir, &["cp", "in.rsf", "in.zarr"]).output().unwrap());
+    let samples_of = |o: Output| {
+        let raw = ok(o).stdout;
+        let k = raw.windows(3).position(|w| w == SEP).expect("a packed output");
+        raw[k + 3..].as_chunks::<4>().0.iter().map(|&c| f32::from_ne_bytes(c)).collect::<Vec<f32>>()
+    };
+    let keep = ["--keep=50", "--format=rsf"];
+    let file = samples_of(gb(&dir, &[&["winselect", "in.rsf"][..], &keep].concat()).output().unwrap());
+    let store = samples_of(gb(&dir, &[&["winselect", "in.zarr"][..], &keep].concat()).output().unwrap());
+    let pipe = samples_of(gb(&dir, &[&["winselect"][..], &keep].concat()).stdin(File::open(dir.join("in.rsf")).unwrap()).output().unwrap());
+    let want: Vec<f32> = [1.0f32, 2.0, 3.0].iter().flat_map(|&x| [x; 4]).collect();
+    assert_eq!((&file, &store, &pipe), (&want, &want, &want));
+}
+
 #[test]
 fn failure_leaves_nothing_behind() {
     // the header promises three traces and the pipe holds two

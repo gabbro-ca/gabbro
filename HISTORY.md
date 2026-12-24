@@ -141,6 +141,7 @@ Newest entries appear at the top of each section.
 - `fa03ca62` (2026-12-23) Merge rust-review-fixes-3: rust: review of the merged numerics, minimums and types (#635)
 - `f1210c25` (2026-12-23) Merge rust-slab-run: rust: gather and panel tools hold a few slabs at a time (#633)
 - `a74ef5b0` (2026-12-23) Merge rust-empty-spectra: rust: filter and psd take an empty input, and filter shares bandpass's plan (#634)
+- `5ecb7728` (2026-12-22) rust: winselect's copying pass reads the windows it ranked
 - `a4859ed9` (2026-12-22) rust: the pipe tests' two helpers are unix-only, as the tests are
 - `635600fc` (2026-12-22) Merge rust-empty-input: rust: an input of no samples gives an output of none (#632)
 - `8ae58c86` (2026-12-22) Merge rust-psd: rust: port psd (#613)

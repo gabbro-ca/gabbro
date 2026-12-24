@@ -12,6 +12,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
@@ -56,7 +57,10 @@ const HOLD_BYTES: u64 = 64 << 20;
                   axis 2 is labelled Window, as segment writes it, since its windows lie where the receivers \
                   belong; transp --plane=23 puts them on axis 3.\n\n\
                   A file input is read twice and never held whole, a few windows at a time in the ranking pass \
-                  and one in the copying pass; a piped input is held whole within --mem, and past it spilled to \
+                  and one in the copying pass: an RSF file through its one open, so the windows copied are the \
+                  ones ranked even if another file is moved onto its name meanwhile, and a store or an arrow file \
+                  opened again, refused if any of its files changed between the two reads. A piped input is held \
+                  whole within --mem, and past it spilled to \
                   a scratch file in the --rsf-absdatapath directory (or gabbro/rsf in the user's cache \
                   directory), from which the kept windows are read back. Float or double data; run dd first for \
                   anything else. Each sample is held, spilled and copied in the input's own type, so --mem \
@@ -116,12 +120,57 @@ impl Args {
 }
 
 /// Where the copying pass finds the windows the ranking pass read: the
-/// input file again, the whole of a pipe in memory, or a pipe's scratch
-/// file.
+/// same open input back at its start (an RSF file, mapped or parsed
+/// whole), a store or an arrow file opened again and held to being the
+/// files it was, the whole of a pipe in memory, or a pipe's scratch file.
 enum Again {
-    File(PathBuf),
+    Rewound,
+    Reopened(PathBuf, Vec<FileId>),
     Held(Block),
     Spilled(Spill),
+}
+
+/// A file of the input as it is on disk, to tell that a second open of a
+/// store or an arrow file reads the files the first did: its path, size,
+/// modification time and, on unix, its device and inode.
+#[derive(Debug, PartialEq)]
+struct FileId {
+    path: PathBuf,
+    len: Option<u64>,
+    modified: Option<SystemTime>,
+    node: Option<(u64, u64)>,
+}
+
+/// The files `paths` name as they are now, a store's walked whole (not
+/// through a link inside it), in path order.
+fn file_ids(paths: &[PathBuf]) -> Vec<FileId> {
+    let mut ids = Vec::new();
+    let mut todo = paths.to_vec();
+    while let Some(path) = todo.pop() {
+        let m = std::fs::metadata(&path).ok();
+        let link = std::fs::symlink_metadata(&path).is_ok_and(|l| l.file_type().is_symlink());
+        if m.as_ref().is_some_and(|m| m.is_dir()) && (!link || paths.contains(&path)) {
+            todo.extend(std::fs::read_dir(&path).into_iter().flatten().flatten().map(|e| e.path()));
+        }
+        let (len, modified, node) = match &m {
+            Some(m) => (Some(m.len()), m.modified().ok(), node(m)),
+            None => (None, None, None),
+        };
+        ids.push(FileId { path, len, modified, node });
+    }
+    ids.sort_by(|a, b| a.path.cmp(&b.path));
+    ids
+}
+
+#[cfg(unix)]
+fn node(m: &std::fs::Metadata) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    Some((m.dev(), m.ino()))
+}
+
+#[cfg(not(unix))]
+fn node(_: &std::fs::Metadata) -> Option<(u64, u64)> {
+    None
 }
 
 /// The scratch file a pipe past --mem is spilled to: made new, and its
@@ -215,6 +264,19 @@ fn pass_over(inp: &mut Reader, at: usize, to: usize, buf: &mut [u8]) -> Result<(
     Ok(())
 }
 
+/// The `kept` windows of a file input, `buf.len()` bytes each and in
+/// order, read from `inp` at its start and written to `out`.
+fn copy_kept(inp: &mut Reader, kept: &[usize], buf: &mut [u8], out: &mut impl Sink) -> Result<()> {
+    let mut at = 0;
+    for &w in kept {
+        pass_over(inp, at, w, buf)?;
+        inp.read(buf)?;
+        out.write(buf)?;
+        at = w + 1;
+    }
+    Ok(())
+}
+
 /// An axis of `n` windows, labelled Window with d=1 and o=0, as C makes
 /// the axis of a side output.
 fn window_axis(n: usize) -> Axis {
@@ -275,14 +337,20 @@ impl ToolArgs for Args {
         let name = inputs[0].as_ref().map_or_else(|| "stdin".to_string(), |p| p.display().to_string());
         let Windows { nwin, per } = steps::winselect_input(&meta, dtype, &name)?;
         let bytes = per * dtype.size();
-        let mut files = inp.files();
+        let ins = inp.files();
+        let mut files = ins.clone();
         files.extend(cli::side_files(&[drop]));
 
-        // a file is read again; a pipe is held whole, or spilled past --mem
+        // a file is read again: an RSF binary held whole from its start, so
+        // the copy is of the very samples ranked even if the name is given
+        // to another file meanwhile (a rewind before any read tells that it
+        // can go back), and a store or an arrow file opened again. A pipe
+        // is held whole, or spilled past --mem
         let mut again = match inputs[0].clone().filter(|p| p.is_file() || reads_store(p)) {
-            Some(p) => Again::File(p),
-            None if nwin as u128 * bytes as u128 <= budget as u128 => Again::Held(Block::empty(dtype)),
-            None => Again::Spilled(Spill::open(&self.common)?),
+            Some(_) if inp.rewind() => Again::Rewound,
+            Some(p) if !matches!(inp, Reader::Rsf(_)) => Again::Reopened(p, file_ids(&ins)),
+            _ if nwin as u128 * bytes as u128 <= budget as u128 => Again::Held(Block::empty(dtype)),
+            _ => Again::Spilled(Spill::open(&self.common)?),
         };
         let drop = match drop {
             Some(p) => dropped(p, nwin)?,
@@ -357,14 +425,20 @@ impl ToolArgs for Args {
                     out.write(&buf)?;
                 }
             }
-            Again::File(p) => {
+            Again::Rewound => {
+                inp.rewind();
+                copy_kept(&mut inp, &kept, &mut buf, &mut out)?;
+            }
+            Again::Reopened(p, ranked) => {
                 let mut inp = Reader::open(Some(&p))?;
-                let mut at = 0;
-                for &w in &kept {
-                    pass_over(&mut inp, at, w, &mut buf)?;
-                    inp.read(&mut buf)?;
-                    out.write(&buf)?;
-                    at = w + 1;
+                copy_kept(&mut inp, &kept, &mut buf, &mut out)?;
+                // before the output is finished, so a refusal leaves none
+                if file_ids(&inp.files()) != ranked {
+                    bail!(
+                        "{name} changed while it was read twice, once to rank the windows and once to copy the kept \
+                         ones, so the windows copied may not be the ones ranked; run it again on an input nothing \
+                         writes to meanwhile"
+                    );
                 }
             }
         }
@@ -374,5 +448,40 @@ impl ToolArgs for Args {
             cli::write_side(Self::NAME, &self.common, path, &side, Dtype::I32, side::int_block(&idx), &files)?;
         }
         out.finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_store_written_again_or_another_file_on_its_name_is_not_what_was_ranked() {
+        let dir = std::env::temp_dir().join(format!("gb-winselect-ids-{}", std::process::id()));
+        let store = dir.join("s.zarr");
+        let chunk = store.join("c").join("0").join("0");
+        std::fs::create_dir_all(chunk.parent().unwrap()).unwrap();
+        std::fs::write(store.join("zarr.json"), "{}").unwrap();
+        std::fs::write(&chunk, [1u8; 8]).unwrap();
+        // a link inside the store back to it is listed, not followed
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&store, store.join("up")).unwrap();
+        let paths = [store.clone()];
+        let ranked = file_ids(&paths);
+        assert_eq!(ranked.len(), if cfg!(unix) { 6 } else { 5 }, "{ranked:?}");
+        assert_eq!(file_ids(&paths), ranked);
+        std::fs::write(&chunk, [2u8; 16]).unwrap();
+        assert_ne!(file_ids(&paths), ranked);
+
+        // the same bytes under the same name, but another file
+        let arrows = dir.join("a.arrows");
+        std::fs::write(&arrows, [3u8; 8]).unwrap();
+        let ranked = file_ids(std::slice::from_ref(&arrows));
+        std::fs::write(dir.join("b.arrows"), [3u8; 8]).unwrap();
+        std::fs::rename(dir.join("b.arrows"), &arrows).unwrap();
+        if cfg!(unix) {
+            assert_ne!(file_ids(std::slice::from_ref(&arrows)), ranked);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
