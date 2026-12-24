@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bb803cd6` (2026-12-24) attr json writes a non-finite value as a string, and put keeps a long integer as typed
 - `258b4700` (2026-12-24) Merge zarr-missing-chunk-fill: io: a zarr chunk never written reads as the fill value, and a store whose run didn't finish is refused (#651)
 - `2dbc64d3` (2026-12-23) Merge zarr-group-refuse: io: the zarr writer refuses to replace a Zarr group (#645)
 - `3cac2c3c` (2026-12-23) io: a zarr store whose run didn't finish is refused by its mark
