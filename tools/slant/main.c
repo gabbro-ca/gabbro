@@ -142,14 +142,6 @@ static double val(const float *f, const double *d, int64_t k)
     return d != NULL ? d[k] : (double)f[k];
 }
 
-/* v added into sample k: a float trace takes it narrowed, as the
- * float path has always summed its lines. */
-static void add(float *f, double *d, int64_t k, double v)
-{
-    if (d != NULL) d[k] += v;
-    else           f[k] += (float)v;
-}
-
 int gb_tool_slant(int argc, char **argv)
 {
     gb_args   a;
@@ -157,9 +149,8 @@ int gb_tool_slant(int argc, char **argv)
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
     float    *data = NULL;
-    float    *res  = NULL;
     double   *ddat = NULL;      /* a double input's samples */
-    double   *dres = NULL;      /* and its output */
+    double   *dres = NULL;      /* the output, summed in double for either type */
     double   *xoff = NULL;      /* the offsets of x=, when given */
     const char *xpath, *xu;
     char      xunit[64];
@@ -366,16 +357,19 @@ int gb_tool_slant(int argc, char **argv)
     dlen  = (size_t)total + (inverse ? 0 : 2 * ntr);
     rlen  = (size_t)nrest * (size_t)n1 * (size_t)nout
           + (inverse ? 2 * ntr : 0);
+    /* the lines are summed in double for either type and a float
+     * output is narrowed once as it is written, so a float panel is
+     * the double one narrowed: summed into float, the small traces
+     * beside a loud one were lost (issue #623). */
     if (dbl) {
         ddat = dlen <= SIZE_MAX / sizeof *ddat
              ? malloc(dlen * sizeof *ddat) : NULL;
-        dres = calloc(rlen, sizeof *dres);
     } else {
         data = dlen <= SIZE_MAX / sizeof *data
              ? malloc(dlen * sizeof *data) : NULL;
-        res  = calloc(rlen, sizeof *res);
     }
-    if (dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) {
+    dres = calloc(rlen, sizeof *dres);
+    if ((dbl ? ddat == NULL : data == NULL) || dres == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -399,8 +393,7 @@ int gb_tool_slant(int argc, char **argv)
              * weights on the two time samples around the line. */
             for (k = 0; k < np; k++) {
                 const int64_t at  = (rest * np + k) * n1;
-                float        *dst = dbl ? NULL : res + at;
-                double       *dsd = dbl ? dres + at : NULL;
+                double       *dsd = dres + at;
                 double        p   = p0 + (double)k * dp;
 
                 for (j = 0; j < n2; j++) {
@@ -417,8 +410,8 @@ int gb_tool_slant(int argc, char **argv)
                         double f;
 
                         crossing((double)i + sh, &m, &f);
-                        add(dst, dsd, i, (1.0 - f) * val(src, srd, m)
-                                       + f         * val(src, srd, m + 1));
+                        dsd[i] += (1.0 - f) * val(src, srd, m)
+                                + f         * val(src, srd, m + 1);
                     }
                 }
             }
@@ -433,8 +426,7 @@ int gb_tool_slant(int argc, char **argv)
 
                 for (j = 0; j < nx; j++) {
                     const int64_t at  = (rest * nx + j) * (n1 + 2) + 1;
-                    float        *dst = dbl ? NULL : res + at;
-                    double       *dsd = dbl ? dres + at : NULL;
+                    double       *dsd = dres + at;
                     double        x   = xoff != NULL ? xoff[j]
                                                      : x0 + (double)j * dx;
                     double        sh  = p * x / ax1.d;
@@ -445,15 +437,15 @@ int gb_tool_slant(int argc, char **argv)
                         double f;
 
                         crossing((double)i + sh, &m, &f);
-                        add(dst, dsd, m,     (1.0 - f) * val(src, srd, i));
-                        add(dst, dsd, m + 1, f         * val(src, srd, i));
+                        dsd[m]     += (1.0 - f) * val(src, srd, i);
+                        dsd[m + 1] += f         * val(src, srd, i);
                     }
                 }
             }
         }
     }
     if (inverse)
-        unpad_traces(dbl ? (void *)dres : (void *)res, es, ntr, (size_t)n1);
+        unpad_traces(dres, sizeof *dres, ntr, (size_t)n1);
 
     out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("slant", &e); goto done; }
@@ -508,18 +500,14 @@ int gb_tool_slant(int argc, char **argv)
             goto done;
         }
     }
-    if ((dbl ? gb_write_reals(out, dres,
-                              (size_t)nrest * (size_t)n1 * (size_t)nout, &e)
-             : gb_write_floats(out, res,
-                               (size_t)nrest * (size_t)n1 * (size_t)nout,
-                               &e)) < 0) {
+    if (gb_write_reals(out, dres,
+                       (size_t)nrest * (size_t)n1 * (size_t)nout, &e) < 0) {
         rc = gbcli_fail("slant", &e);
         goto done;
     }
 
 done:
     free(data);
-    free(res);
     free(ddat);
     free(dres);
     free(xoff);

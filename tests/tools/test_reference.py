@@ -6759,6 +6759,46 @@ def velan_ref(arr, t, x, vgrid, rect, direct=False):
     return out
 
 
+def test_velan_float_blocks(build, work):
+    '''
+    A float gather's window sums were differences of prefix sums over
+    the whole trace, so after loud samples a quiet window scored 0
+    (issue #622). They are now the double gather's blocked sums, and a
+    float panel is the double one narrowed, to the bit.
+    '''
+    n1, n2 = 400, 4
+    loud   = np.ones((n2, n1), dtype='=f4')
+    loud[:, :100] = 1e9
+    axes   = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'), rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm')]
+    src, src8 = work / 'vfb_loud.rsf', work / 'vfb_loud8.rsf'
+    out, out8 = work / 'vfb_out.rsf', work / 'vfb_out8.rsf'
+    write_input(src, loud, axes)
+    write_double(src8, loud.astype('=f8'), axes)
+    args = ['v0=100000', 'dv=1', 'nv=1', 'rect=5']
+    p = run(build, 'velan', *args, src, out=out)
+    q = run(build, 'velan', *args, src8, out=out8)
+    check('velan on the loud gather runs, float and double', p.returncode == 0 and q.returncode == 0,
+          p.stderr + q.stderr)
+    if p.returncode or q.returncode:
+        return
+    got = read_output(out).reshape(-1)
+    check('velan: a quiet window of a float gather after loud samples scores 1, as the double one does',
+          np.array_equal(got[380:385], np.ones(5, dtype='=f4')), f'{got[380:385]}')
+    rng = np.random.default_rng(20261224)
+    arr = (rng.standard_normal((2, 12, 120)) * 10.0 ** rng.uniform(-2, 2, (2, 12, 1))).astype('=f4')
+    axes = [rsf.Axis(120, 0.004, 0.0, 'Time', 's'), rsf.Axis(12, 25.0, 50.0, 'Offset', 'm'),
+            rsf.Axis(2, 1.0, 0.0, None, None)]
+    write_input(src, arr, axes)
+    write_double(src8, arr.astype('=f8'), axes)
+    args = ['v0=1500', 'dv=100', 'nv=8', 'rect=7']
+    p = run(build, 'velan', *args, src, out=out)
+    q = run(build, 'velan', *args, src8, out=out8)
+    check('velan: a float panel is the double one narrowed, to the bit',
+          p.returncode == 0 and q.returncode == 0
+          and np.array_equal(read_output(out), read_output(out8).astype('=f4')),
+          p.stderr + q.stderr)
+
+
 def test_velan(build, work):
     rng = np.random.default_rng(20260923)
     n1, n2, d1, d2 = 50, 6, 0.004, 50.0
@@ -6990,6 +7030,48 @@ def slant_adj(mm, t, x, p):
             np.add.at(out[j], m, (1 - f) * src)
             np.add.at(out[j], m + 1, f * src)
     return out[:, 1:-1]
+
+
+def test_slant_double_sums(build, work):
+    '''
+    A float gather's lines were summed into float, so small traces
+    beside a loud one were lost (issue #623). They are summed in
+    double for either type, and a float panel is the double one
+    narrowed, to the bit, the forward and inv=y alike.
+    '''
+    g = np.ones((65, 4), dtype='=f4')
+    g[0] = 1e8
+    axes = [rsf.Axis(4, 0.004, 0.0, 'Time', 's'), rsf.Axis(65, 1.0, 0.0, 'Offset', 'm')]
+    src, src8 = work / 'sds_g.rsf', work / 'sds_g8.rsf'
+    out, out8 = work / 'sds_f.rsf', work / 'sds_f8.rsf'
+    write_input(src, g, axes)
+    p = run(build, 'slant', 'p0=0', 'dp=1', 'np=1', src, out=out)
+    check('slant: one trace of 1e8 and 64 of 1 stack at slope 0 to 100000064',
+          p.returncode == 0 and np.array_equal(read_output(out).reshape(-1), np.full(4, 100000064.0, '=f4')),
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)}')
+    rng = np.random.default_rng(20261224)
+    arr = (rng.standard_normal((48, 64)) * 10.0 ** rng.uniform(-3, 3, (48, 1))).astype('=f4')
+    axes = [rsf.Axis(64, 0.004, 0.0, 'Time', 's'), rsf.Axis(48, 10.0, 0.0, 'Offset', 'm')]
+    write_input(src, arr, axes)
+    write_double(src8, arr.astype('=f8'), axes)
+    fwd = ['p0=-0.0005', 'dp=0.00002', 'np=50']
+    p = run(build, 'slant', *fwd, src, out=out)
+    q = run(build, 'slant', *fwd, src8, out=out8)
+    check('slant: a float panel is the double one narrowed, to the bit',
+          p.returncode == 0 and q.returncode == 0
+          and np.array_equal(read_output(out), read_output(out8).astype('=f4')), p.stderr + q.stderr)
+    if p.returncode or q.returncode:
+        return
+    pd     = work / 'sds_pd.rsf'
+    bf, bd = work / 'sds_bf.rsf', work / 'sds_bd.rsf'
+    pf     = out
+    p = run(build, 'dd', 'type=double', out, out=pd)
+    check('[control] dd widens the panel, keys and all', p.returncode == 0, p.stderr)
+    p = run(build, 'slant', 'inv=y', pf, out=bf)
+    q = run(build, 'slant', 'inv=y', pd, out=bd)
+    check('slant inv=y: a float adjoint is the double one narrowed, to the bit',
+          p.returncode == 0 and q.returncode == 0
+          and np.array_equal(read_output(bf), read_output(bd).astype('=f4')), p.stderr + q.stderr)
 
 
 def test_slant(build, work):
@@ -9496,6 +9578,25 @@ def spline_trend_ref(y, knot_samples, smooth_samples, npass, conv):
         if np.sqrt(np.mean(s ** 2)) <= conv * max(np.sqrt(np.mean(y ** 2)), 1e-30):
             break
     return trend
+
+
+def test_detrend_knot_between(build, work):
+    '''
+    smooth=0 took the sample nearest each knot, so a knot between
+    samples left a line's slope times the distance in the residual
+    (issue #616). The knot value is now the trace there, linear between
+    the samples on either side, and a line comes off at any spacing.
+    '''
+    n1, d1 = 600, 0.5
+    src, out = work / 'dkb_in.rsf', work / 'dkb_out.rsf'
+    line = (0.01 * d1 * np.arange(n1) + 3.0).astype('=f4')
+    write_input(src, line[None, :], [rsf.Axis(n1, d1, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None)])
+    for knot in ('17.3', '17.5', '11.1'):
+        p = run(build, 'detrend', f'knot={knot}', 'smooth=0', src, out=out)
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'detrend knot={knot} smooth=0 takes a line off to float rounding',
+              got is not None and np.abs(got).max() < 1e-5,
+              p.stderr if got is None else f'max residual {np.abs(got).max()}')
 
 
 def test_detrend(build, work):
@@ -22659,8 +22760,10 @@ def main():
         test_inmo(build, work)
         test_inmo_blocks(build, work)
         test_velan(build, work)
+        test_velan_float_blocks(build, work)
         test_dix(build, work)
         test_slant(build, work)
+        test_slant_double_sums(build, work)
         test_nmo_x(build, work)
         test_inmo_x(build, work)
         test_mutter_x(build, work)
@@ -22725,6 +22828,7 @@ def main():
         test_datavec(build, work)
         test_refrhead(build, work)
         test_detrend(build, work)
+        test_detrend_knot_between(build, work)
         test_threads(build, work)
         test_offgather(build, work)
         test_offgather_hand(build, work)
