@@ -58,6 +58,7 @@ use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::slant;
 use crate::kernels::convolve;
+use crate::kernels::timeshift::{Interp, Shifter, Shifts};
 use crate::kernels::correlate::{self, Lags};
 use crate::kernels::plane::Slope;
 use crate::kernels::pwd::Pwd;
@@ -2721,6 +2722,95 @@ impl TraceRun for ConvolveRun {
             Block::F32(v) => Block::F32(self.traces(&v)),
             Block::F64(v) => Block::F64(self.traces(&v)),
             _ => bail!("convolve was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- timeshift ----------------------------------------------------------------
+
+/// What `gb timeshift` is asked: the table of shifts, one for each trace
+/// in axis-1 units, the factor on every shift, and how a shift of part of
+/// a sample is made.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeshiftArgs {
+    pub shifts: PathBuf,
+    pub scale: f64,
+    pub interp: Interp,
+}
+
+struct TimeshiftSpec(TimeshiftArgs, Notes);
+
+/// `gb timeshift`: each trace moved along axis 1 by its own shift. The
+/// table is read when the step starts; the input streams. How many traces
+/// are shifted wholly past their ends is said to `notes`.
+pub fn timeshift(a: TimeshiftArgs, notes: Notes) -> Result<Step> {
+    if !a.scale.is_finite() {
+        bail!("--scale={} is not finite", dix::num(a.scale));
+    }
+    Ok(Box::new(TimeshiftSpec(a, notes)))
+}
+
+impl StepSpec for TimeshiftSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("timeshift", dtype)?;
+        let a1 = match m.axes.first() {
+            Some(a) if a.n >= 1 => a.clone(),
+            _ => bail!("the input holds no samples on axis 1"),
+        };
+        if !(a1.d > 0.0 && a1.d.is_finite()) {
+            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        }
+        if holds_nothing(m) {
+            return Ok(nothing(m.clone(), dtype));
+        }
+        let ntr = m.counts().iter().product::<usize>() / a1.n;
+        let table = side::read_real_if("shifts", &self.0.shifts, |t| {
+            let held: usize = t.counts().iter().product();
+            if held != ntr {
+                bail!("--shifts holds {held} values and the input {ntr} traces: one shift for each trace");
+            }
+            Ok(())
+        })?;
+        let shifts = Shifts::new(&table.values, self.0.scale, a1.d, !table.is_double())?;
+        let shifter = Shifter::new(shifts, self.0.interp, a1.n)?;
+        let gone = shifter.gone();
+        if gone > 0 {
+            self.1.say(format!(
+                "note: {gone} of {ntr} traces are shifted past their ends by more than {}, and are zero",
+                dix::num(a1.n as f64 * a1.d)
+            ));
+        }
+        let run = TimeshiftRun { shifter, n: a1.n };
+        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+    }
+}
+
+/// Every trace shifted by its own shift.
+struct TimeshiftRun {
+    shifter: Shifter,
+    n: usize,
+}
+
+impl TimeshiftRun {
+    /// The traces of `v`, the first of them the input's trace `first`,
+    /// in parallel.
+    fn traces<T: Real>(&self, v: &[T], first: usize) -> Vec<T> {
+        use rayon::prelude::*;
+        let mut out = vec![T::zero(); v.len()];
+        out.par_chunks_exact_mut(self.n).zip(v.par_chunks_exact(self.n)).enumerate().for_each_init(
+            || self.shifter.work(),
+            |w, (j, (o, x))| self.shifter.trace(first + j, x, w, o),
+        );
+        out
+    }
+}
+
+impl TraceRun for TimeshiftRun {
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.traces(&v, first)),
+            Block::F64(v) => Block::F64(self.traces(&v, first)),
+            _ => bail!("timeshift was handed samples of the wrong type"),
         })
     }
 }

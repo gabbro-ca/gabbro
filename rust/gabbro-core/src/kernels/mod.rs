@@ -49,6 +49,7 @@ pub mod stack;
 pub mod stretch;
 pub mod taper;
 pub mod threshold;
+pub mod timeshift;
 pub mod transp;
 pub mod velan;
 pub mod wavelet;
