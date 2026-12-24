@@ -128,7 +128,7 @@ pub fn real_transform_bytes(n: usize, workers: usize) -> f64 {
 }
 
 /// Whether `n` has no prime factor beyond 31.
-fn small_factors(n: usize) -> bool {
+pub(crate) fn small_factors(n: usize) -> bool {
     let mut m = n;
     for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
         while m.is_multiple_of(p) {
@@ -177,17 +177,6 @@ pub fn good_complex_size(n: usize) -> Option<usize> {
     let mut best = n.next_power_of_two();
     least(&ODD, 1, n, &mut best);
     usize::try_from(best).ok().filter(|&b| b < usize::MAX)
-}
-
-/// Whether `n` has no prime factor beyond 31.
-pub(crate) fn smooth(n: usize) -> bool {
-    let mut m = n;
-    for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
-        while m.is_multiple_of(p) {
-            m /= p;
-        }
-    }
-    m == 1
 }
 
 /// The unit of a spectrum axis over an axis in `unit`: Hz for seconds,
@@ -370,7 +359,7 @@ impl ComplexFft {
     /// to several times it otherwise (a long prime factor can take
     /// Bluestein's padded transform, three of a power of two past 2n).
     pub fn scratch_len(n: usize) -> usize {
-        let work = if smooth(n) { n } else { n.saturating_mul(12) };
+        let work = if small_factors(n) { n } else { n.saturating_mul(12) };
         n.saturating_add(work)
     }
 
@@ -464,12 +453,12 @@ mod tests {
         assert_eq!(good_complex_size(usize::MAX), None);
         // the least such length, as a scan finds it, near and far
         for n in (0..3000).chain([1_000_000_007, 4_294_967_311]) {
-            let scan = (n.max(1)..).find(|&k| smooth(k)).unwrap();
+            let scan = (n.max(1)..).find(|&k| small_factors(k)).unwrap();
             assert_eq!(good_complex_size(n), Some(scan), "{n}");
         }
         // past 1e18 at once: a scan there takes hours
         let far = good_complex_size(1_000_000_000_000_000_001).unwrap();
-        assert!(smooth(far) && far > 1_000_000_000_000_000_000 && far < 1_000_100_000_000_000_000, "{far}");
+        assert!(small_factors(far) && far > 1_000_000_000_000_000_000 && far < 1_000_100_000_000_000_000, "{far}");
         assert_eq!(good_complex_size(1 << 63), Some(1 << 63));
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);

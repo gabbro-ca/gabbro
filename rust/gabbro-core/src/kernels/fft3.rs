@@ -9,7 +9,7 @@ use std::num::NonZeroUsize;
 
 use rayon::prelude::*;
 
-use super::fft::{good_complex_size, scale, smooth, spectrum_unit, Complex, ComplexFft, ComplexScratch, Norm};
+use super::fft::{good_complex_size, scale, small_factors, spectrum_unit, Complex, ComplexFft, ComplexScratch, Norm};
 use crate::axis::snap;
 use crate::meta::Value;
 use crate::{bail, mem, Axis, Meta, Real, Result};
@@ -219,7 +219,7 @@ impl Planned {
             if n.is_some() {
                 give.push("a shorter --n");
             }
-            if !opt && !smooth(self.nfft) {
+            if !opt && !small_factors(self.nfft) {
                 give.push("--opt (a length with no prime factor past 31 needs far less)");
             }
         }
