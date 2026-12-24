@@ -176,7 +176,7 @@ nmo vel=v in out=v --help prints the help
 [control] pwd dip=x out=x --help prints the help
 [control] pwsmooth dip=x out=x --help prints the help
 [control] winselect drop=x out=x --help prints the help
-
+[control] beamsteer recs=x out=x --help prints the help
 # eventmask's refusal of windows on axis 2 is the step's, which says "the
 # input" where C names the file, and spells transp's option --plane=23
 eventmask refuses segment's 3-d output, windows on axis 2 (#366)

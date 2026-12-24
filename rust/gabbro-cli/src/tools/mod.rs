@@ -13,6 +13,7 @@ use crate::cli;
 pub mod agc;
 pub mod attr;
 pub mod bandpass;
+pub mod beamsteer;
 pub mod chain;
 pub mod clip;
 pub mod cp;
@@ -129,6 +130,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<agc::Args>(),
     tool::<attr::Args>(),
     tool::<bandpass::Args>(),
+    tool::<beamsteer::Args>(),
     tool::<clip::Args>(),
     tool::<cp::Args>(),
     tool::<cut::Args>(),

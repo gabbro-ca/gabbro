@@ -9,6 +9,7 @@ pub mod window;
 pub mod agc;
 pub mod attr;
 pub mod bandpass;
+pub mod beamsteer;
 pub mod clip;
 pub mod cut;
 pub mod deburst;

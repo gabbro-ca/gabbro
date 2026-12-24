@@ -60,6 +60,7 @@ use crate::kernels::taper::{Shape, Taper};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::kernels::put::{key_ok, Put};
 use crate::kernels::velan::{Scan, Velan};
+use crate::kernels::beamsteer::{Beamsteer, Steer};
 use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::meta::parse_double;
 use crate::kernels::mutter::{self, Mutter, Weight};
@@ -2864,6 +2865,102 @@ impl SlabRun for VelanRun {
             Block::F32(v) => Block::F32(self.scan.panels(&v)),
             Block::F64(v) => Block::F64(self.scan.panels(&v)),
             _ => bail!("velan was handed samples of the wrong type"),
+        })
+    }
+}
+
+// ---- beamsteer ----------------------------------------------------------------
+
+struct BeamsteerSpec {
+    b: Beamsteer,
+    recs: PathBuf,
+    stack: bool,
+}
+
+/// `gb beamsteer`: the slowness panel of each window (time on axis 1,
+/// receivers on axis 2, windows on axis 3), the receivers at the
+/// coordinates of the file `recs` (`--recs`), or with `stack` the panels
+/// of every window summed into one. A window at a time, or with `stack`
+/// the whole input at once.
+pub fn beamsteer(b: Beamsteer, recs: PathBuf, stack: bool) -> Result<Step> {
+    b.check()?;
+    Ok(Box::new(BeamsteerSpec { b, recs, stack }))
+}
+
+impl StepSpec for BeamsteerSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        real_only("beamsteer", dtype)?;
+        if m.axes.len() < 2 {
+            bail!("a window needs receivers on axis 2");
+        }
+        if let Some((i, a)) = m.axes.iter().enumerate().skip(3).find(|(_, a)| a.n > 1) {
+            bail!("axis {} has {} indices; windows live on axis 3, so put or transp first", i + 1, a.n);
+        }
+        let (a1, n2) = (&m.axes[0], m.axes[1].n);
+        if a1.n < 2 || n2 < 2 {
+            bail!("a window needs at least two samples and two receivers");
+        }
+        if !a1.d.is_finite() || a1.d <= 0.0 {
+            bail!("d1={} must be positive and finite", token::double(a1.d));
+        }
+        // recs is a table of coordinates, not samples: its type does not
+        // set the output's
+        let recs = side::read_real("recs", &self.recs)?;
+        if recs.meta.axes.first().is_none_or(|a| a.n != 2) || recs.values.len() != 2 * n2 {
+            bail!("--recs must be n1=2 by n2={n2}");
+        }
+        let steer = self.b.plan(a1.n, a1.d, recs.values.as_chunks::<2>().0)?;
+        let mut meta = m.clone();
+        meta.axes[0] = self.b.axis();
+        meta.axes[1] = self.b.axis();
+        // which way p points goes with the panel, so a reader need not
+        // assume it
+        meta.set("beamsteer_slowness", "propagation")?;
+        let nwin = m.axes.get(2).map_or(1, |a| a.n);
+        let npan = if self.stack { 1 } else { nwin };
+        match meta.axes.get_mut(2) {
+            Some(a) => a.n = npan,
+            None => meta.axes.push(Axis { n: npan, d: 1.0, o: 0.0, label: Some("Window".into()), unit: None }),
+        }
+        if self.stack {
+            // one panel, whatever the axes past 3 held (an empty one too)
+            for a in &mut meta.axes[3..] {
+                a.n = 1;
+            }
+            return Ok(Started { meta, dtype, run: Run::Whole(Box::new(BeamsteerRun(steer))) });
+        }
+        if holds_nothing(m) {
+            return Ok(nothing(meta, dtype));
+        }
+        Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(BeamsteerRun(steer))) })
+    }
+}
+
+struct BeamsteerRun(Steer);
+
+/// A few windows at a time, each window's receivers transformed and its
+/// grid swept on every thread.
+impl SlabRun for BeamsteerRun {
+    fn block(&self, _first: usize, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.panels(&v)),
+            Block::F64(v) => Block::F64(self.0.panels(&v)),
+            _ => bail!("beamsteer was handed samples of the wrong type"),
+        })
+    }
+
+    fn more(&self, _n: usize) -> usize {
+        self.0.bytes(rayon::current_num_threads())
+    }
+}
+
+/// Every window at once, the panels summed into one.
+impl WholeRun for BeamsteerRun {
+    fn run(&self, b: Block) -> Result<Block> {
+        Ok(match b {
+            Block::F32(v) => Block::F32(self.0.stacked(&v)),
+            Block::F64(v) => Block::F64(self.0.stacked(&v)),
+            _ => bail!("beamsteer was handed samples of the wrong type"),
         })
     }
 }
