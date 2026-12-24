@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c2597455` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 297c8069 (#687); ZarrIn::open takes #687's finished and chunk-count checks and this branch's read_rows; HISTORY keeps both sides
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
 - `9230eed8` (2026-12-24) rust: a zarr store short of the chunks its writer stored is read, with a note
 - `3e074c1e` (2026-12-24) rust: a zarr store keeps its finished state out of the history, and counts its chunks
