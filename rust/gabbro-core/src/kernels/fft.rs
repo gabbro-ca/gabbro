@@ -141,16 +141,14 @@ pub(crate) fn small_factors(n: usize) -> bool {
 /// The next even length at or above `n` with no prime factor beyond 31 (1
 /// stays 1). Those lengths transform about as fast as powers of two with
 /// realfft, where any other even length is about 3x slower and an odd one
-/// slower again.
+/// slower again. Twice the least such length at or above half of `n`,
+/// found as [`good_complex_size`] finds it, so a long `n` takes no scan;
+/// every caller holds `n` to half of `usize` first.
 pub fn good_size(n: usize) -> usize {
     if n <= 1 {
         return 1;
     }
-    let mut n = n + n % 2;
-    while !small_factors(n) {
-        n += 2;
-    }
-    n
+    good_complex_size(n.div_ceil(2)).and_then(|k| k.checked_mul(2)).expect("an even length past usize")
 }
 
 /// The next length at or above `n` with no prime factor beyond 31, for
@@ -460,6 +458,15 @@ mod tests {
         let far = good_complex_size(1_000_000_000_000_000_001).unwrap();
         assert!(small_factors(far) && far > 1_000_000_000_000_000_000 && far < 1_000_100_000_000_000_000, "{far}");
         assert_eq!(good_complex_size(1 << 63), Some(1 << 63));
+        // the even ones: the least as a scan by twos finds it, and far
+        // ones at once
+        for n in (2..3000).chain([1_000_000_007, 4_294_967_311]) {
+            let scan = (n + n % 2..).step_by(2).find(|&k| small_factors(k)).unwrap();
+            assert_eq!(good_size(n), scan, "{n}");
+        }
+        let far = good_size(300_000_000_000_000_010);
+        assert!(far.is_multiple_of(2) && small_factors(far) && (300_000_000_000_000_010..300_100_000_000_000_000).contains(&far), "{far}");
+        assert_eq!(good_size(usize::MAX / 2), 1 << 63);
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
     }

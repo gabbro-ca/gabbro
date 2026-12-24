@@ -306,6 +306,10 @@ mod tests {
         assert_eq!(good_size(2 * 37), 76);
         assert_eq!(good_size(2 * 31 * 31), 2 * 31 * 31);
         assert_eq!(opt_len(2146636801).unwrap(), good_size(2146636801));
+        // the longest --opt takes is found at once, where a scan by twos
+        // there takes hours
+        let far = opt_len(usize::MAX / 2).unwrap();
+        assert!(far >= usize::MAX / 2 && far.is_multiple_of(2) && good_size(far) == far, "{far}");
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
     }
