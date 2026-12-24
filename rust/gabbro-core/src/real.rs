@@ -59,4 +59,3 @@ macro_rules! real {
 
 real!(f32);
 real!(f64);
-
