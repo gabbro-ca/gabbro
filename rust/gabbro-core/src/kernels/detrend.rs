@@ -32,7 +32,7 @@ use std::str::FromStr;
 use rayon::prelude::*;
 
 use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
-use crate::kernels::spike::num;
+use crate::token;
 use crate::{bail, mem, Real, Result};
 
 /// How a pass draws the trend.
@@ -88,7 +88,7 @@ impl Params {
     pub fn check(&self) -> Result<(f64, f64)> {
         let finite = |key: &str, v: f64| -> Result<()> {
             if !v.is_finite() {
-                bail!("--{key}={} is not finite", num(v));
+                bail!("--{key}={} is not finite", token::double(v));
             }
             Ok(())
         };
@@ -339,11 +339,11 @@ impl DetrendPlan {
         let sig = smooth / d1;
         // a running mean of no width in samples has nothing to weigh
         if p.kind == Kind::Gauss && sig <= 0.0 {
-            bail!("--smooth={} is no width at d1={}; give a wider --smooth", num(smooth), num(d1));
+            bail!("--smooth={} is no width at d1={}; give a wider --smooth", token::double(smooth), token::double(d1));
         }
         // the extension and the transform are counted in usize, with room
         if 3.0 * sig > (isize::MAX as usize / 32 - n1) as f64 {
-            bail!("--smooth={} reaches further than memory can count samples", num(smooth));
+            bail!("--smooth={} reaches further than memory can count samples", token::double(smooth));
         }
         let h = if sig > 0.0 { (3.0 * sig).ceil() as usize } else { 0 };
         let next = n1 + 2 * h;
@@ -354,7 +354,7 @@ impl DetrendPlan {
                 bail!(
                     "--smooth={} extends each trace to {next} samples, about {} GB of buffers for one thread, more than \
                      the {} GB budget; give a smaller --smooth or a larger --mem (gigabytes)",
-                    num(smooth),
+                    token::double(smooth),
                     mem::gigabytes(bytes as f64, true),
                     mem::gigabytes(budget as f64, false)
                 );
@@ -369,12 +369,12 @@ impl DetrendPlan {
                     nk += 1.0; // the end knot
                 }
                 if nk < 2.0 || span < knot {
-                    bail!("a trace of {} is shorter than two knots at --knot={}", num(span), num(knot));
+                    bail!("a trace of {} is shorter than two knots at --knot={}", token::double(span), token::double(knot));
                 }
                 // C's bound was an int's count; a knot closer than a sample
                 // is never a trend, and bounds the count by the trace
                 if nk > n1 as f64 {
-                    bail!("--knot={} is closer than a sample (d1={}), so there would be more knots than samples", num(knot), num(d1));
+                    bail!("--knot={} is closer than a sample (d1={}), so there would be more knots than samples", token::double(knot), token::double(d1));
                 }
                 let nk = nk as usize;
                 fits(one_set(n1, next, 40 * nk as u64))?;

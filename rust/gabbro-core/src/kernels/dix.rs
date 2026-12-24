@@ -5,19 +5,8 @@
 // Provenance: port of tools/dix/main.c; the forward step is written so
 // close velocities do not cancel, where C's t1 a^2 - t0 b^2 does.
 
+use crate::token;
 use crate::{bail, Real, Result};
-
-/// A number for a message as the C tools print one: positional, never
-/// an exponent, the shortest that reads back, and nan, inf or -inf.
-pub fn num(v: f64) -> String {
-    if v.is_nan() {
-        "nan".into()
-    } else if v.is_infinite() {
-        (if v > 0.0 { "inf" } else { "-inf" }).into()
-    } else {
-        v.to_string()
-    }
-}
 
 /// Dix's inversion along a time axis of `n1` samples from `o` in steps
 /// of `d`, forward (rms to interval) or, with `inverse`, back.
@@ -42,7 +31,7 @@ impl Dix {
         for (k, tr) in v.chunks_exact_mut(n1).enumerate() {
             let at = first + k + 1;
             if let Some(i) = tr.iter().position(|&x| x.is_nan() || x <= T::zero()) {
-                bail!("trace {at} holds {} at sample {}, not a velocity", num(tr[i].as_()), i + 1);
+                bail!("trace {at} holds {} at sample {}, not a velocity", token::double(tr[i].as_()), i + 1);
             }
             if !self.inverse {
                 // w = t vrms^2, and vint^2 its slope; from the deep end, so
@@ -137,9 +126,9 @@ mod tests {
 
     #[test]
     fn numbers_print_as_the_c_tools_do() {
-        assert_eq!(num(0.1f32 as f64), "0.10000000149011612");
-        assert_eq!(num(1e20), "100000000000000000000");
-        assert_eq!(num(-0.0), "-0");
-        assert_eq!(num(f64::NEG_INFINITY), "-inf");
+        assert_eq!(token::double(0.1f32 as f64), "0.10000000149011612");
+        assert_eq!(token::double(1e20), "100000000000000000000");
+        assert_eq!(token::double(-0.0), "-0");
+        assert_eq!(token::double(f64::NEG_INFINITY), "-inf");
     }
 }

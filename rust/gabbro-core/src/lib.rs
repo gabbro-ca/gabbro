@@ -25,6 +25,7 @@ pub mod mem;
 pub mod meta;
 pub mod pipeline;
 pub mod real;
+pub mod token;
 
 pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
