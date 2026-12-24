@@ -131,6 +131,15 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d82b0e89` (2026-12-23) rust: spray's key map runs over every axis a cube may have, as #636 allows
+- `217d3bb6` (2026-12-23) Merge rust-spray-stale-keys: rust: spray moves a key past the last axis up too, so no two take one name (#654)
+- `cb2297b3` (2026-12-23) rust: good_size finds its length as good_complex_size does, with no scan
+- `54dda552` (2026-12-23) rust: one small_factors in fft.rs, since #637 and #638 each brought a copy
+- `fa289c7d` (2026-12-23) Merge rust-fft1-budget: rust: fft1 holds its transform to --mem before planning it (#638)
+- `6beb1477` (2026-12-23) Merge rust-fft3: rust: port fft3 (#637)
+- `5b685425` (2026-12-23) Merge rust-rsf-limits: rust: RSF's limits stay in the RSF writer (#636)
+- `fa03ca62` (2026-12-23) Merge rust-review-fixes-3: rust: review of the merged numerics, minimums and types (#635)
+- `f1210c25` (2026-12-23) Merge rust-slab-run: rust: gather and panel tools hold a few slabs at a time (#633)
 - `a74ef5b0` (2026-12-23) Merge rust-empty-spectra: rust: filter and psd take an empty input, and filter shares bandpass's plan (#634)
 - `508258bc` (2026-12-23) rust: zarr and arrow outputs leave groups and pipes alone, and zarr buffers stay bounded
 - `a4859ed9` (2026-12-22) rust: the pipe tests' two helpers are unix-only, as the tests are

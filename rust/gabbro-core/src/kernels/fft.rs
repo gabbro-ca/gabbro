@@ -22,7 +22,7 @@ use rustfft::{Fft, FftPlanner};
 
 use rayon::prelude::*;
 
-use crate::{mem, Error, Real, Result};
+use crate::{bail, mem, Error, Real, Result};
 
 /// Rows of `n` doubles one worker's [`RealScratch`] holds at a length
 /// [`good_size`] gives: the samples and the half spectrum (`n/2+1`
@@ -53,56 +53,195 @@ pub fn padded_len(asked: f64, per_worker: usize, budget: u64, shorter: &str) -> 
 /// [`padded_len`] for `workers` threads.
 fn padded_len_on(asked: f64, per_worker: usize, workers: usize, budget: u64, shorter: &str) -> Result<usize> {
     let rows = (per_worker * workers) as f64 + SHARED_ROWS;
-    // no allocation may pass what memory can address, whatever --mem says
-    let room = budget.min(isize::MAX as u64) as f64;
     let bytes = |n: f64| rows * n * size_of::<f64>() as f64;
-    let refuse = |n: f64| {
+    let refuse = |n: f64, over: String| {
         Error::new(format!(
-            "--pad needs a transform of {n} samples (the trace and the filter's effective length), about {} GB of \
-             buffers on {workers} thread{}, more than the {} GB budget; {shorter}, give a larger --mem (gigabytes), \
-             or leave out --pad",
-            mem::gigabytes(bytes(n), true),
-            if workers == 1 { "" } else { "s" },
-            mem::gigabytes(room, false)
+            "--pad needs a transform of {n} samples (the trace and the filter's effective length), {over}; \
+             {shorter}, give a larger --mem (gigabytes), or leave out --pad"
         ))
     };
-    // a length that is not a number never fits
-    if asked.is_nan() || bytes(asked) > room {
-        return Err(refuse(asked));
+    if let Err(over) = within(bytes(asked), workers, budget) {
+        return Err(refuse(asked, over));
     }
     let n = good_size(asked.max(1.0) as usize);
-    if bytes(n as f64) > room {
-        return Err(refuse(n as f64));
-    }
+    within(bytes(n as f64), workers, budget).map_err(|over| refuse(n as f64, over))?;
     Ok(n)
+}
+
+/// Whether a transform's buffers of `need` bytes on `workers` threads fit
+/// `budget` (and what memory can address, whatever --mem says); if not,
+/// the words for the refusal ("about 2.1 GB of buffers on 8 threads, more
+/// than the 1 GB budget"). A need that is not a number never fits.
+pub fn within(need: f64, workers: usize, budget: u64) -> std::result::Result<(), String> {
+    let room = budget.min(isize::MAX as u64) as f64;
+    if need <= room {
+        return Ok(());
+    }
+    Err(format!(
+        "about {} GB of buffers on {workers} thread{}, more than the {} GB budget",
+        mem::gigabytes(need, true),
+        if workers == 1 { "" } else { "s" },
+        mem::gigabytes(room, false)
+    ))
+}
+
+/// What realfft holds for a length, by its factors, as measured on
+/// realfft 3.5 (allocations counted while planning and after): rows of
+/// `n` complex values of a worker's working space, and rows of `n`
+/// doubles of the plans every worker shares, at their peak while they are
+/// made.
+struct Holds {
+    work: f64,
+    shared: f64,
+}
+
+impl Holds {
+    fn of(n: usize) -> Holds {
+        if !small_factors(n) {
+            // a long prime factor takes Bluestein's transform, padded past
+            // 2n to a power of two: up to 7 rows of work (at 4099) and 34
+            // shared (at primes just past a power of two)
+            Holds { work: 7.0, shared: 34.0 }
+        } else if n.is_multiple_of(2) {
+            Holds { work: 0.0, shared: SHARED_ROWS }
+        } else {
+            // an odd length is a full complex transform: 2 rows at 21 or
+            // 3125, one at a prime such as 31
+            Holds { work: 2.0, shared: 4.0 }
+        }
+    }
+}
+
+/// The doubles one worker's [`RealScratch`] holds at most for a
+/// transform of any length `n`: the samples, the half spectrum, and
+/// realfft's working space ([`Holds`]).
+pub fn real_scratch_doubles(n: usize) -> f64 {
+    let work = Holds::of(n).work;
+    let n = n as f64;
+    n + 2.0 * (n / 2.0 + 1.0) + 2.0 * work * n
+}
+
+/// The bytes a real transform of `n` holds at most on `workers` threads:
+/// each worker's [`RealScratch`], and the plans they share.
+pub fn real_transform_bytes(n: usize, workers: usize) -> f64 {
+    (workers as f64 * real_scratch_doubles(n) + Holds::of(n).shared * n as f64) * size_of::<f64>() as f64
+}
+
+/// Whether `n` has no prime factor beyond 31.
+pub(crate) fn small_factors(n: usize) -> bool {
+    let mut m = n;
+    for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
+        while m.is_multiple_of(p) {
+            m /= p;
+        }
+    }
+    m == 1
 }
 
 /// The next even length at or above `n` with no prime factor beyond 31 (1
 /// stays 1). Those lengths transform about as fast as powers of two with
 /// realfft, where any other even length is about 3x slower and an odd one
-/// slower again.
+/// slower again. Twice the least such length at or above half of `n`,
+/// found as [`good_complex_size`] finds it, so a long `n` takes no scan;
+/// every caller holds `n` to half of `usize` first.
 pub fn good_size(n: usize) -> usize {
     if n <= 1 {
         return 1;
     }
-    let mut n = n + n % 2;
-    loop {
-        let mut m = n;
-        for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
-            while m.is_multiple_of(p) {
-                m /= p;
-            }
+    good_complex_size(n.div_ceil(2)).and_then(|k| k.checked_mul(2)).expect("an even length past usize")
+}
+
+/// The next length at or above `n` with no prime factor beyond 31, for
+/// a complex transform, which needs no even length (1 stays 1); None
+/// when there is none below `usize::MAX`. Built from products of the
+/// primes, so a length near `usize::MAX` is found as fast as a short one
+/// (a scan one integer at a time takes hours there).
+pub fn good_complex_size(n: usize) -> Option<usize> {
+    const ODD: [u128; 10] = [31, 29, 23, 19, 17, 13, 11, 7, 5, 3];
+    // the least product at or above n of prod and powers of primes and of
+    // two, when below best; the power of two is found at once
+    fn least(primes: &[u128], prod: u128, n: u128, best: &mut u128) {
+        let Some((&p, rest)) = primes.split_first() else {
+            *best = (*best).min(prod * n.div_ceil(prod).next_power_of_two());
+            return;
+        };
+        let mut q = prod;
+        while q < *best {
+            least(rest, q, n, best);
+            q *= p;
         }
-        if m == 1 {
-            return n;
-        }
-        n += 2;
+    }
+    let n = n.max(1) as u128;
+    let mut best = n.next_power_of_two();
+    least(&ODD, 1, n, &mut best);
+    usize::try_from(best).ok().filter(|&b| b < usize::MAX)
+}
+
+/// The unit of a spectrum axis over an axis in `unit`: Hz for seconds,
+/// else 1/unit, and none for none.
+pub fn spectrum_unit(unit: Option<&str>) -> Option<String> {
+    match unit {
+        None | Some("") => None,
+        Some("s") => Some("Hz".into()),
+        Some(u) => Some(format!("1/{u}")),
     }
 }
 
 /// The bins of a half spectrum of a real length `n`.
 pub fn half_len(n: usize) -> usize {
     n / 2 + 1
+}
+
+/// Which direction carries the 1/n, in numpy's names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Norm {
+    /// forward unscaled, inverse divided by n
+    #[default]
+    Backward,
+    /// both directions scaled by 1/sqrt(n)
+    Ortho,
+    /// forward divided by n, inverse unscaled
+    Forward,
+}
+
+impl Norm {
+    /// The names, as numpy has them.
+    pub const NAMES: [&str; 3] = ["backward", "ortho", "forward"];
+}
+
+impl std::str::FromStr for Norm {
+    type Err = crate::Error;
+
+    fn from_str(s: &str) -> Result<Norm> {
+        Ok(match s {
+            "backward" => Norm::Backward,
+            "ortho" => Norm::Ortho,
+            "forward" => Norm::Forward,
+            _ => bail!("norm={s} is not backward, ortho, or forward"),
+        })
+    }
+}
+
+/// The factor applied after a transform of length `nfft` in direction
+/// `inverse` under `norm`.
+pub fn scale(norm: Norm, inverse: bool, nfft: usize) -> f64 {
+    match norm {
+        Norm::Ortho => 1.0 / (nfft as f64).sqrt(),
+        Norm::Forward => {
+            if inverse {
+                1.0
+            } else {
+                1.0 / nfft as f64
+            }
+        }
+        Norm::Backward => {
+            if inverse {
+                1.0 / nfft as f64
+            } else {
+                1.0
+            }
+        }
+    }
 }
 
 /// The real transform of one length, both ways.
@@ -212,6 +351,16 @@ impl ComplexFft {
         false
     }
 
+    /// The most values [`ComplexFft::scratch`] holds for a length `n`,
+    /// known before the transform is planned: the line and a scratch of
+    /// about the line for a length with no prime factor beyond 31, and up
+    /// to several times it otherwise (a long prime factor can take
+    /// Bluestein's padded transform, three of a power of two past 2n).
+    pub fn scratch_len(n: usize) -> usize {
+        let work = if small_factors(n) { n } else { n.saturating_mul(12) };
+        n.saturating_add(work)
+    }
+
     /// A thread's rows, zeroed.
     pub fn scratch(&self) -> ComplexScratch {
         let work = self.fwd.get_inplace_scratch_len().max(self.inv.get_inplace_scratch_len());
@@ -294,8 +443,41 @@ mod tests {
         assert_eq!(good_size(37), 38);
         assert_eq!(good_size(1000), 1000);
         assert_eq!(good_size(1009), 1012);
+        assert_eq!(good_complex_size(0), Some(1));
+        assert_eq!(good_complex_size(37), Some(38));
+        assert_eq!(good_complex_size(1009), Some(1012));
+        assert_eq!(good_complex_size(1013), Some(1014));
+        assert_eq!(good_complex_size(961), Some(961));
+        assert_eq!(good_complex_size(usize::MAX), None);
+        // the least such length, as a scan finds it, near and far
+        for n in (0..3000).chain([1_000_000_007, 4_294_967_311]) {
+            let scan = (n.max(1)..).find(|&k| small_factors(k)).unwrap();
+            assert_eq!(good_complex_size(n), Some(scan), "{n}");
+        }
+        // past 1e18 at once: a scan there takes hours
+        let far = good_complex_size(1_000_000_000_000_000_001).unwrap();
+        assert!(small_factors(far) && far > 1_000_000_000_000_000_000 && far < 1_000_100_000_000_000_000, "{far}");
+        assert_eq!(good_complex_size(1 << 63), Some(1 << 63));
+        // the even ones: the least as a scan by twos finds it, and far
+        // ones at once
+        for n in (2..3000).chain([1_000_000_007, 4_294_967_311]) {
+            let scan = (n + n % 2..).step_by(2).find(|&k| small_factors(k)).unwrap();
+            assert_eq!(good_size(n), scan, "{n}");
+        }
+        let far = good_size(300_000_000_000_000_010);
+        assert!(far.is_multiple_of(2) && small_factors(far) && (300_000_000_000_000_010..300_100_000_000_000_000).contains(&far), "{far}");
+        assert_eq!(good_size(usize::MAX / 2), 1 << 63);
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
+    }
+
+    #[test]
+    fn a_workers_scratch_is_never_more_than_counted() {
+        for n in [1, 2, 7, 21, 31, 37, 64, 101, 1009, 1013, 2018, 3125, 4099, 8198, 1517, 65537, 12288, 531_441, 1_000_003, 2_000_006] {
+            let w = RealFft::new(n).scratch();
+            let doubles = w.real.len() + 2 * (w.spec.len() + w.work.len());
+            assert!(doubles as f64 <= real_scratch_doubles(n), "{n}: {doubles}");
+        }
     }
 
     #[test]
@@ -365,6 +547,14 @@ mod tests {
         w.real.fill(9.0);
         f.load(&mut w, &[1.0f64, 2.0]);
         assert_eq!(w.real, vec![1.0, 2.0, 0.0, 0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn the_scratch_is_never_more_than_counted() {
+        for n in [1, 7, 31, 37, 64, 101, 1009, 1517, 4099, 12288, 65537, 1_000_003] {
+            let w = ComplexFft::new(n).scratch();
+            assert!(w.data.len() + w.work.len() <= ComplexFft::scratch_len(n), "{n}: {}", w.work.len());
+        }
     }
 
     #[test]
