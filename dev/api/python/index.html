@@ -1585,6 +1585,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="ChunkWriter">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.zarr_store.ChunkWriter.close" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -4369,6 +4386,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="ChunkWriter">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gabbro.io.zarr_store.ChunkWriter.close" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -7380,6 +7414,24 @@ when a zarr pair is asked for without it installed.</p>
 
 
 
+<div class="doc doc-object doc-function">
+
+
+<h5 id="gabbro.io.zarr_store.ChunkWriter.close" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">close</span><span class="p">()</span></code>
+
+<a href="#gabbro.io.zarr_store.ChunkWriter.close" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+        <p>every sample is in: the store loses its unfinished mark.</p>
+
+
+    </div>
+
+</div>
+
 
 
   </div>
@@ -7419,7 +7471,9 @@ sliced.</p>
 
     <div class="doc doc-contents ">
 
-        <p>create a store and return a writer whose .array you fill.</p>
+        <p>create a store and return a writer whose .array you fill; the
+store reads back once the writer is closed (or its with block ends
+without an error), and is refused as unfinished until then.</p>
 
 
     </div>
@@ -18765,7 +18819,7 @@ axes, as a map). returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>c34e6026fa4b</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>f8c43c088427</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

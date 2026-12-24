@@ -1958,7 +1958,7 @@
 
 
 <h1 id="chunkstore-v1-the-hypercube-on-zarr-v3">ChunkStore v1: the hypercube on Zarr v3<a class="headerlink" href="#chunkstore-v1-the-hypercube-on-zarr-v3" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-19 12:40 MST</p>
+<p>Updated 2026-12-23 21:51 MST</p>
 <p><strong>Status:</strong> normative. Written 2026-09-07, ahead of the
 <code>gabbro.io.zarr_store</code> implementation it governs (the
 build-the-gate-first rule of the phase 6 handoff). The chunked
@@ -2010,12 +2010,30 @@ strings are shortest-round-trip), free keys byte for byte, and the
 The RSF binary's byte layout (packed versus <code>GB_DATAPATH</code> mirror)
 is placement, not content, and is not preserved; <code>pack=</code> and the
 datapath rules govern the destination as for every writer.</p>
-<p>"Bit for bit" holds only for a store whose every chunk is present:
-a chunk that was never written, or was lost in a partial copy,
-reads back from Zarr as the fill value, so the reader counts the
-initialized chunks against the chunk grid and refuses an incomplete
-store by name rather than convert it to a cube with zeros where the
-chunk was.</p>
+<p>A chunk that was never written reads as the array's fill value, as
+Zarr has it. zarr-python leaves out a chunk whose samples are all
+the fill value (zero, for a store this writer makes), and it reads
+back as those same bytes, so a store with chunks absent is a store
+and converts bit for bit. The reader cannot tell a chunk lost in a
+partial copy, or by an object store, from one never written: it
+reads as the fill value too, so a copy is checked against its
+source (a checksum, or the object store's own), not by reading it.
+Changed 2026-12-23 14:20 MST: the reader refused a store with a
+chunk absent (the 2026-09-26 review, F7), and so refused one this
+writer had made whenever a chunk was all zeros.</p>
+<p>A run that dies part way leaves chunks it had not written yet, and
+those read as the fill value too, so a writer marks the store until
+its last sample is in: the last history line ends in
+<code>(unfinished)</code> (a store with no history gets the line
+<code># a write (unfinished)</code>), and the mark comes off when the writer
+closes. A write that raises keeps the mark. A reader refuses a store
+still marked, quoting the line:</p>
+<div class="language-text highlight"><pre><span></span><code>&lt;path&gt;: the run writing it didn't finish (&lt;line&gt;), so samples it
+had not written yet would read as zeros; run it again
+(docs/specs/chunkstore-v1.md, Round trip)
+</code></pre></div>
+<p>Added 2026-12-23 21:51 MST, with the change above; the Rust writer
+on the rust branch makes the same mark.</p>
 <p>An axis of zero samples is a store of no samples, as it is an RSF
 file of none (<code>rsf-v1.md</code>): a table of no rows, as <code>pickphase
 none=empty</code> writes one, converts both ways with its axes, keys and
@@ -2052,8 +2070,9 @@ apply a default to data.</p>
   type; it converts to SEG-Y where a format code exists for it.</li>
 <li>A <code>chunk=</code> list that does not match the axis count, or a chunk
   of zero, is refused before anything is written.</li>
-<li>A store with a chunk missing is refused, naming how many of the
-  grid are absent (the round-trip section above).</li>
+<li>A store whose last history line ends in <code>(unfinished)</code> is
+  refused, quoting the line: the run writing it died (the round-trip
+  section above).</li>
 <li>A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose <code>keys</code> hold anything but
   strings, whose <code>history</code> is not a list of lines, or whose <code>axes</code>
@@ -2082,7 +2101,7 @@ two further editors), which is backward compatible with 3.0.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>c34e6026fa4b</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>f8c43c088427</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
