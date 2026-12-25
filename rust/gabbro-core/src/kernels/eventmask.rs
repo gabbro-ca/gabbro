@@ -60,10 +60,11 @@ impl EventMask {
         if n1 == 0 {
             bail!("axis 1 is empty, so a window has no envelope to stack");
         }
-        if 2 * self.len > n1 {
-            bail!("--len={} tapers {} samples of a window of {n1}", self.len, 2 * self.len);
+        // both counted wide: twice a --len or a --rect past half of what usize holds wraps in it to one that fits
+        let tapered = 2 * self.len as u128;
+        if tapered > n1 as u128 {
+            bail!("--len={} tapers {tapered} samples of a window of {n1}", self.len);
         }
-        // counted wide: a --rect past half of what usize holds wraps to a small box in it
         let boxed = 2 * self.rect.get() as u128 - 1;
         if boxed > n1 as u128 {
             bail!("--rect={} puts a {boxed}-sample box on a window of {n1}", self.rect);
@@ -229,6 +230,14 @@ mod tests {
         assert_eq!(msg(op(20.0, 10.0, 150, 1), 8), "--len=150 tapers 300 samples of a window of 8");
         assert_eq!(msg(op(20.0, 10.0, 0, 5), 8), "--rect=5 puts a 9-sample box on a window of 8");
         assert!(msg(op(20.0, 10.0, 0, 1), 0).contains("empty"));
+    }
+
+    #[test]
+    fn a_len_whose_taper_is_past_what_a_count_holds_is_refused_as_any_too_long() {
+        // 2 len wraps to 0 in usize, a taper that would fit any window
+        let len = usize::MAX / 2 + 1;
+        let e = op(20.0, 10.0, len, 1).plan(64).err().map(|e| e.to_string()).unwrap_or_default();
+        assert_eq!(e, format!("--len={len} tapers {} samples of a window of 64", 2 * len as u128));
     }
 
     #[test]
