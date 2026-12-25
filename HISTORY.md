@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0f8e1ac47` (2026-12-24) rust: a side output --rsf-form cannot spell is refused before any work, naming its option
 - `76b349dfc` (2026-12-24) rust: beamsteer's beam sum keeps every rounding in order unless the build is algebraic
 - `2648f7ee` (2026-12-24) rust: no output overwrites the --green gather matchfilter reads as it runs
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
