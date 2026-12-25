@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `37a83ed4` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 9f832d53 (#694, #693); HISTORY keeps both sides
 - `b0a8d8b4` (2026-12-24) Merge rust-zerocross-nonfinite: rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does (#693)
 - `af861391` (2026-12-24) Merge rust-review-1224-fixes: rust: the fixes from the local review of 78fac1ce..297c8069 (#694)
 - `efd7e11ea` (2026-12-24) rust: histogram refuses an output its options cannot give before the input is read
@@ -147,6 +148,7 @@ Newest entries appear at the top of each section.
 - `2648f7ee` (2026-12-24) rust: no output overwrites the --green gather matchfilter reads as it runs
 - `899b0f3b8` (2026-12-24) rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does
 - `8bab2f0cf` (2026-12-24) zerocross: a trace holding a sample that is not finite is left out and counted
+- `c2597455` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 297c8069 (#687); ZarrIn::open takes #687's finished and chunk-count checks and this branch's read_rows; HISTORY keeps both sides
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
 - `9230eed8` (2026-12-24) rust: a zarr store short of the chunks its writer stored is read, with a note
 - `3e074c1e` (2026-12-24) rust: a zarr store keeps its finished state out of the history, and counts its chunks
@@ -178,6 +180,7 @@ Newest entries appear at the top of each section.
 - `56e20135` (2026-12-20) rust: firstmotion, ported
 - `67f4be15` (2026-12-23) rust: one runner for a tool run as a pipeline of one, in cli.rs
 - `23cb9248` (2026-12-23) rust: the output is held to its inputs by the whole same-file rule
+- `6b71cc21` (2026-12-23) rust: a compressed zarr chunk is read whole, and a failed arrow run through a link leaves the link
 - `d82b0e89` (2026-12-23) rust: spray's key map runs over every axis a cube may have, as #636 allows
 - `217d3bb6` (2026-12-23) Merge rust-spray-stale-keys: rust: spray moves a key past the last axis up too, so no two take one name (#654)
 - `cb2297b3` (2026-12-23) rust: good_size finds its length as good_complex_size does, with no scan
@@ -188,6 +191,7 @@ Newest entries appear at the top of each section.
 - `fa03ca62` (2026-12-23) Merge rust-review-fixes-3: rust: review of the merged numerics, minimums and types (#635)
 - `f1210c25` (2026-12-23) Merge rust-slab-run: rust: gather and panel tools hold a few slabs at a time (#633)
 - `a74ef5b0` (2026-12-23) Merge rust-empty-spectra: rust: filter and psd take an empty input, and filter shares bandpass's plan (#634)
+- `508258bc` (2026-12-23) rust: zarr and arrow outputs leave groups and pipes alone, and zarr buffers stay bounded
 - `5ecb7728` (2026-12-22) rust: winselect's copying pass reads the windows it ranked
 - `a4859ed9` (2026-12-22) rust: the pipe tests' two helpers are unix-only, as the tests are
 - `635600fc` (2026-12-22) Merge rust-empty-input: rust: an input of no samples gives an output of none (#632)

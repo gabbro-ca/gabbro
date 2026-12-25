@@ -21,7 +21,7 @@ use std::sync::Arc;
 use num_complex::Complex;
 use serde_json::{json, Map, Value};
 use rayon::prelude::*;
-use zarrs::array::{data_type, ArrayBytes, CodecOptions, Array, ArrayBuilder, DataType, ElementOwned};
+use zarrs::array::{data_type, ArrayBytes, CodecOptions, Array, ArrayBuilder, DataType};
 use zarrs::filesystem::FilesystemStore;
 use zarrs::storage::byte_range::ByteRangeIterator;
 use zarrs::storage::{
@@ -194,14 +194,48 @@ fn batch() -> u64 {
     rayon::current_num_threads().clamp(1, 32) as u64
 }
 
+/// Bytes one read or write of a store holds: a chunk per thread, as
+/// many as make about `CHUNK_BYTES` each, so a store's buffers stay near
+/// the pipeline's own blocks however large a store's chunks are.
+fn budget() -> usize {
+    CHUNK_BYTES * batch() as usize
+}
+
+/// Rows of the slowest axis a read takes: a chunk per thread when that
+/// fits `budget` bytes, else as many whole chunks as fit, else as many
+/// rows as fit (at least one), which reads part of a chunk. A chunk that
+/// must be decoded `whole` for any part of it is read whole, one at least.
+fn read_rows(chunk_rows: u64, row_bytes: usize, budget: usize, batch: u64, whole: bool) -> u64 {
+    let fit = (budget / row_bytes.max(1)).max(1) as u64;
+    match chunk_rows * batch {
+        all if all <= fit => all,
+        _ if fit >= chunk_rows || whole => (fit / chunk_rows).max(1) * chunk_rows,
+        _ => fit,
+    }
+}
+
+/// Whether zarrs decodes a whole chunk of `array` for any part of it
+/// read: a bytes-to-bytes codec (zstd, zarr-python's default) compresses
+/// the chunk as one, so reading it a part at a time decodes it once a part.
+fn decodes_whole(array: &Array<Store>) -> bool {
+    !array.codecs().bytes_to_bytes_codecs().is_empty()
+}
+
+/// Chunks of `chunk_bytes` a write stores per call: one per thread, or as
+/// many as fit `budget` bytes (at least one, since a chunk is stored whole).
+fn write_chunks(chunk_bytes: usize, budget: usize, batch: u64) -> u64 {
+    ((budget / chunk_bytes.max(1)) as u64).clamp(1, batch)
+}
+
 fn zerr(path: &Path, e: impl std::fmt::Display) -> Error {
     Error::io(format!("{}: {e}", path.display()))
 }
 
-/// Whether `path` names a store rather than an RSF file: a directory
-/// with a zarr.json, or any path that is not `.rsf` (the native format).
-pub fn is_store(path: &Path) -> bool {
-    path.join("zarr.json").is_file() || path.extension().is_none_or(|e| e != "rsf")
+/// What the zarr.json at `path` says the node is ("array" or "group"),
+/// or None when there is none or it does not parse.
+fn node_type(path: &Path) -> Option<String> {
+    let v: Value = serde_json::from_str(&fs::read_to_string(path.join("zarr.json")).ok()?).ok()?;
+    v.get("node_type")?.as_str().map(str::to_string)
 }
 
 /// A store's element type for samples of `dtype`.
@@ -367,11 +401,6 @@ pub(crate) fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) ->
     Ok(m)
 }
 
-/// Host-order bytes of `T` samples, copied out of zarr's typed vector.
-fn bytes_of<T: bytemuck::Pod>(v: &[T]) -> &[u8] {
-    bytemuck::cast_slice(v)
-}
-
 /// A store open for reading: its header, its samples' type, and the
 /// samples in order, a run of chunks along the slowest axis at a time.
 pub struct ZarrIn {
@@ -411,12 +440,15 @@ impl ZarrIn {
             Some(want) => check_chunks(path, want)?.into_iter().collect(),
             None => Vec::new(),
         };
-        let rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get() * batch();
+        let chunk_rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get();
+        let row_bytes = shape[1..].iter().product::<u64>() as usize * dtype.size();
+        let rows = read_rows(chunk_rows, row_bytes, budget(), batch(), decodes_whole(&array));
         Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, notes, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
 
     /// The next run of rows of the slowest axis (a batch of whole chunks
-    /// of it, which zarrs decodes in parallel).
+    /// of it, which zarrs decodes in parallel, or part of one large chunk
+    /// stored uncompressed), as the decoded bytes themselves, host order.
     fn fill(&mut self) -> Result<()> {
         let shape = self.array.shape();
         if self.next >= shape[0] {
@@ -425,25 +457,8 @@ impl ZarrIn {
         let end = (self.next + self.rows).min(shape[0]);
         let ranges: Vec<std::ops::Range<u64>> =
             std::iter::once(self.next..end).chain(shape[1..].iter().map(|&n| 0..n)).collect();
-        fn get<T: ElementOwned + bytemuck::Pod>(a: &Array<Store>, r: &[std::ops::Range<u64>]) -> Result<Vec<u8>> {
-            let v: Vec<T> = a.retrieve_array_subset(&r).map_err(|e| Error::io(e.to_string()))?;
-            Ok(bytes_of(&v).to_vec())
-        }
-        let a = &self.array;
-        self.buf = match self.dtype {
-            Dtype::I8 => get::<i8>(a, &ranges)?,
-            Dtype::I16 => get::<i16>(a, &ranges)?,
-            Dtype::I32 => get::<i32>(a, &ranges)?,
-            Dtype::I64 => get::<i64>(a, &ranges)?,
-            Dtype::U8 => get::<u8>(a, &ranges)?,
-            Dtype::U16 => get::<u16>(a, &ranges)?,
-            Dtype::U32 => get::<u32>(a, &ranges)?,
-            Dtype::U64 => get::<u64>(a, &ranges)?,
-            Dtype::F32 => get::<f32>(a, &ranges)?,
-            Dtype::F64 => get::<f64>(a, &ranges)?,
-            Dtype::C32 => get::<Complex<f32>>(a, &ranges)?,
-            Dtype::C64 => get::<Complex<f64>>(a, &ranges)?,
-        };
+        let got: ArrayBytes<'static> = self.array.retrieve_array_subset(&ranges).map_err(|e| Error::io(e.to_string()))?;
+        self.buf = got.into_fixed().map_err(|e| Error::io(e.to_string()))?.into_owned();
         self.at = 0;
         self.next = end;
         Ok(())
@@ -482,17 +497,16 @@ struct Writing {
     next: u64,
     rows: u64,
     row_bytes: usize,
+    /// Bytes stored per call: whole chunks, within `budget`.
+    batch_bytes: usize,
     pending: Vec<u8>,
 }
 
 impl ZarrOut {
     /// A store to be written at `path`: refused when `path` exists and is
-    /// not a zarr array (somebody's data); an existing store is replaced
-    /// whole when the header comes.
+    /// not a zarr array (somebody's data, or a group of arrays); an
+    /// existing array is replaced whole when the header comes.
     pub fn create(path: &Path, inputs: &[PathBuf]) -> Result<ZarrOut> {
-        if path.exists() && !path.join("zarr.json").is_file() {
-            bail!("{} exists and is not a zarr array; refusing to replace it", path.display());
-        }
         // the store itself, or one holding an input (a group around the array read)
         let holds = |i: &PathBuf| match (fs::canonicalize(i), fs::canonicalize(path)) {
             (Ok(i), Ok(o)) => i.starts_with(o),
@@ -500,6 +514,17 @@ impl ZarrOut {
         };
         if inputs.iter().any(|i| same_file(i, path) || holds(i)) {
             bail!("'{}' is also an input; a tool cannot read and overwrite one store. write to another name, then mv", path.display());
+        }
+        if path.exists() {
+            match node_type(path).as_deref() {
+                Some("array") => {}
+                Some("group") => bail!(
+                    "{} is a zarr group (node_type \"group\" in its zarr.json), which may hold other arrays; \
+                     refusing to replace it. write to another name",
+                    path.display()
+                ),
+                _ => bail!("{} exists and is not a zarr array; refusing to replace it", path.display()),
+            }
         }
         Ok(ZarrOut { path: path.to_path_buf(), state: None, done: false })
     }
@@ -600,7 +625,9 @@ impl Sink for ZarrOut {
             .build(store, "/")
             .map_err(|e| zerr(&self.path, e))?;
         array.store_metadata().map_err(|e| zerr(&self.path, e))?;
-        self.state = Some(Writing { array, meta: m.clone(), next: 0, rows, row_bytes, pending: Vec::new() });
+        let chunk_bytes = rows as usize * row_bytes;
+        let batch_bytes = write_chunks(chunk_bytes, budget(), batch()) as usize * chunk_bytes;
+        self.state = Some(Writing { array, meta: m.clone(), next: 0, rows, row_bytes, batch_bytes, pending: Vec::new() });
         Ok(())
     }
 
@@ -614,7 +641,7 @@ impl Sink for ZarrOut {
         // a batch of chunks at a time, which zarrs encodes in parallel,
         // straight from `bytes` where whole batches lie; only the rows of
         // a batch not yet complete wait in `pending`
-        let batch_bytes = (w.rows * batch()) as usize * w.row_bytes;
+        let batch_bytes = w.batch_bytes;
         let mut bytes = bytes;
         if !w.pending.is_empty() {
             let k = (batch_bytes - w.pending.len()).min(bytes.len());
@@ -830,5 +857,111 @@ mod tests {
         let m = meta_of(Path::new("x"), &[5], &attrs).unwrap();
         assert_eq!(m.axes[0].d, 0.004);
         assert_eq!(m.get("survey"), Some(&KeyValue::Str("north".into())));
+    }
+
+    #[test]
+    fn a_zarr_group_is_never_replaced() {
+        let p = store_path("group");
+        fs::create_dir_all(p.join("vx")).unwrap();
+        fs::write(p.join("zarr.json"), r#"{"zarr_format": 3, "node_type": "group"}"#).unwrap();
+        fs::write(p.join("vx").join("zarr.json"), r#"{"zarr_format": 3, "node_type": "array"}"#).unwrap();
+        let e = ZarrOut::create(&p, &[]).err().expect("a group is refused");
+        assert!(e.message().contains("zarr group"), "{}", e.message());
+        assert!(p.join("vx").join("zarr.json").is_file());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn an_array_is_replaced_and_a_bad_zarr_json_is_refused() {
+        let p = store_path("replace");
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&meta(), Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&[1.0f32; 12])).unwrap();
+        out.finish().unwrap();
+        assert!(ZarrOut::create(&p, &[]).is_ok());
+        fs::write(p.join("zarr.json"), "not json").unwrap();
+        let e = ZarrOut::create(&p, &[]).err().expect("refused");
+        assert!(e.message().contains("not a zarr array"), "{}", e.message());
+        let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn a_read_or_write_holds_at_most_its_budget() {
+        let mib = 1usize << 20;
+        // small chunks: one per thread, as before
+        assert_eq!(read_rows(4, 2 * mib, 256 * mib, 32, false), 128);
+        assert_eq!(write_chunks(8 * mib, 256 * mib, 32), 32);
+        // 600 MiB rows: one row a read, one chunk a write
+        assert_eq!(read_rows(1, 600 * mib, 256 * mib, 32, false), 1);
+        assert_eq!(write_chunks(600 * mib, 256 * mib, 32), 1);
+        // zarr-python's 125-row chunks of 12 MiB rows: part of one chunk
+        assert_eq!(read_rows(125, 12 * mib, 256 * mib, 32, false), 21);
+        // chunks that fit only a few at a time: whole ones
+        assert_eq!(read_rows(10, 8 * mib, 256 * mib, 32, false), 30);
+        assert_eq!(write_chunks(80 * mib, 256 * mib, 32), 3);
+        // rows of no samples
+        assert_eq!(read_rows(4, 0, 256 * mib, 32, false), 128);
+    }
+
+    #[test]
+    fn a_compressed_chunk_is_read_whole_however_large() {
+        let mib = 1usize << 20;
+        // zarr-python's 125-row chunks of 12 MiB rows, zstd: one whole chunk
+        assert_eq!(read_rows(125, 12 * mib, 256 * mib, 32, true), 125);
+        // one chunk of the whole cube (64 rows of 3.8 MiB): all of it
+        assert_eq!(read_rows(64, 4_000_000, 8 * mib, 1, true), 64);
+        // what fits does not change: small chunks, or a few whole ones
+        assert_eq!(read_rows(4, 2 * mib, 256 * mib, 32, true), 128);
+        assert_eq!(read_rows(10, 8 * mib, 256 * mib, 32, true), 30);
+    }
+
+    #[test]
+    fn a_zstd_store_decodes_whole_and_reads_back() {
+        let p = store_path("zstd");
+        fs::create_dir_all(&p).unwrap();
+        let m = Meta::of_shape(&[3, 10]);
+        let data: Vec<f32> = (0..30).map(|i| i as f32).collect();
+        let mut attrs = Map::new();
+        attrs.insert(ATTR.into(), attribute(&m));
+        let codec = Arc::new(zarrs::array::codec::ZstdCodec::new(3, false));
+        let array = ArrayBuilder::new(vec![10, 3], vec![10, 3], data_type(Dtype::F32), 0.0f32)
+            .bytes_to_bytes_codecs(vec![codec])
+            .attributes(attrs)
+            .build(Arc::new(LocalStore::new(&p).unwrap()), "/")
+            .unwrap();
+        array.store_metadata().unwrap();
+        array.store_chunk(&[0, 0], ArrayBytes::new_flen(bytemuck::cast_slice::<f32, u8>(&data))).unwrap();
+        let mut zin = ZarrIn::open(&p).unwrap();
+        assert!(decodes_whole(&zin.array));
+        let mut back = vec![0f32; 30];
+        zin.read(bytemuck::cast_slice_mut(&mut back)).unwrap();
+        assert_eq!(back, data);
+        // gb's own stores hold their chunks as they are
+        let q = store_path("plain");
+        let mut out = ZarrOut::create(&q, &[]).unwrap();
+        out.start(&m, Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&data)).unwrap();
+        out.finish().unwrap();
+        assert!(!decodes_whole(&ZarrIn::open(&q).unwrap().array));
+        let _ = fs::remove_dir_all(&p);
+        let _ = fs::remove_dir_all(&q);
+    }
+
+    #[test]
+    fn reads_of_part_of_a_chunk_give_the_samples_back() {
+        let p = store_path("part");
+        let m = Meta::of_shape(&[3, 10]);
+        let data: Vec<f32> = (0..30).map(|i| i as f32).collect();
+        let mut out = ZarrOut::create(&p, &[]).unwrap();
+        out.start(&m, Dtype::F32).unwrap();
+        out.write(bytemuck::cast_slice(&data)).unwrap();
+        out.finish().unwrap();
+        let mut zin = ZarrIn::open(&p).unwrap();
+        // the 10 traces are one chunk; read them 3 at a time
+        zin.rows = 3;
+        let mut back = vec![0f32; 30];
+        zin.read(bytemuck::cast_slice_mut(&mut back)).unwrap();
+        assert_eq!(back, data);
+        let _ = fs::remove_dir_all(&p);
     }
 }
