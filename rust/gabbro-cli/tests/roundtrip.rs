@@ -428,6 +428,53 @@ fn a_side_output_is_not_the_redirected_stdout() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("--rmsout='s.arrows' is also an input or the output"));
 }
 
+/// A side output whose samples are not float has no xdr or ascii form:
+/// under --rsf-form it is refused naming its option before any sample is
+/// read (the inputs here are pipes that end early, which a read would
+/// say first), and nothing is written. Named as a store, which has no
+/// form, it is written beside the output in its form.
+#[test]
+fn a_side_output_the_form_cannot_spell_is_refused_before_any_work() {
+    let dir = workdir("side-form");
+    // five windows of 2 by 2 in the header and three in the pipe, float and double
+    let short = |format: &str, bytes: Vec<u8>| {
+        let mut v = format!("n1=2\nn2=2\nn3=5\nd1=0.004\ndata_format=\"{format}\"\nin=\"stdin\"\n").into_bytes();
+        v.extend_from_slice(SEP);
+        v.extend_from_slice(&bytes);
+        v
+    };
+    let float = short("native_float", (0..12).flat_map(|i| (i as f32).to_ne_bytes()).collect());
+    let double = short("native_double", (0..12).flat_map(|i| (i as f64).to_ne_bytes()).collect());
+    ok(gb(&dir, &["spike", "--n=1=2", "--d=1=0.004", "--n=2=2", "--n=3=5", "--out=g.rsf"]).output().unwrap());
+    let calls: [(&[&str], &[u8], &str, &str); 3] = [
+        (&["winselect", "--keep=60", "--keepout=side.rsf"], &float, "keepout", "int32"),
+        (&["winselect", "--keep=60", "--rmsout=side.rsf"], &double, "rmsout", "float64"),
+        (&["matchfilter", "--green=g.rsf", "--specout=side.rsf"], &float, "specout", "complex64"),
+    ];
+    for form in ["xdr", "ascii"] {
+        let as_form = format!("--rsf-form={form}");
+        for (call, input, key, holds) in calls {
+            let args = [call, &[as_form.as_str(), "--out=o.rsf"]].concat();
+            let mut child = gb(&dir, &args).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+            // refused before a read, so the pipe may close under the write
+            let _ = child.stdin.take().unwrap().write_all(input);
+            let o = child.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            let said = format!("--{key}='side.rsf' would hold {holds} samples, and an RSF {form} binary holds float samples only");
+            assert!(!o.status.success() && err.contains(&said), "{args:?}: {err}");
+            assert!(!dir.join("o.rsf").exists() && !dir.join("side.rsf").exists(), "{args:?}");
+        }
+    }
+    // a store has no form: the side output is written, and the output is xdr
+    ok(gb(&dir, &["spike", "--n=1=2", "--d=1=0.004", "--n=2=2", "--n=3=5", "--out=in.rsf"]).output().unwrap());
+    for call in [&["winselect", "in.rsf", "--keep=60", "--keepout=side.zarr"][..], &["matchfilter", "in.rsf", "--green=g.rsf", "--specout=side.zarr"]] {
+        let _ = fs::remove_dir_all(dir.join("side.zarr"));
+        ok(gb(&dir, &[call, &["--rsf-form=xdr", "--out=o.rsf"]].concat()).output().unwrap());
+        assert!(dir.join("side.zarr/zarr.json").is_file(), "{call:?}");
+        assert!(read_rsf(&dir.join("o.rsf")).0.contains("data_format=\"xdr_float\""), "{call:?}");
+    }
+}
+
 /// winselect reads a file twice, an RSF file through its one open and a
 /// store opened again, and holds a pipe: each keeps the same windows.
 #[test]

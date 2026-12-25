@@ -324,6 +324,7 @@ impl ToolArgs for Args {
         cli::side_clash(self.common.out.as_deref().or(self.common.o.as_deref()), &[drop])?;
         let outs = [("keepout", self.keepout.as_deref()), ("rmsout", self.rmsout.as_deref())];
         cli::side_outputs(&self.common, &[drop], &outs)?;
+        cli::side_form(&self.common, "keepout", self.keepout.as_deref(), Dtype::I32)?;
         let (inputs, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[drop])?;
         let budget = cli::mem_bytes(self.mem)?.unwrap_or_else(gabbro_core::mem::default_budget);
@@ -336,6 +337,8 @@ impl ToolArgs for Args {
         let (meta, dtype) = (inp.meta(), inp.dtype());
         let name = inputs[0].as_ref().map_or_else(|| "stdin".to_string(), |p| p.display().to_string());
         let Windows { nwin, per } = steps::winselect_input(&meta, dtype, &name)?;
+        // --rmsout holds the input's type, known before the ranking pass
+        cli::side_form(&self.common, "rmsout", self.rmsout.as_deref(), dtype)?;
         let bytes = per * dtype.size();
         let ins = inp.files();
         let mut files = ins.clone();

@@ -255,6 +255,14 @@ pub fn side_outputs(common: &Common, ins: &[Option<&Path>], outs: &[(&str, Optio
     Ok(())
 }
 
+/// A side output of `dtype` samples held to this call's --rsf-form before
+/// any work ([`side::check_form`](gabbro_core::pipeline::side::check_form)):
+/// one an RSF file cannot spell in that form is refused naming its
+/// option `key`, where its writer would refuse it once the run is done.
+pub fn side_form(common: &Common, key: &str, path: Option<&Path>, dtype: Dtype) -> Result<()> {
+    path.map_or(Ok(()), |p| gabbro_core::pipeline::side::check_form(key, p, dtype, common.form()))
+}
+
 /// Write a side output whole ([`side::write`](gabbro_core::pipeline::side::write)),
 /// its RSF samples placed as this call's --rsf-reldatapath or
 /// --rsf-absdatapath places the output's, and say under the tool's name
