@@ -1765,14 +1765,14 @@ impl StepSpec for DixSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("dix", dtype)?;
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to invert along") };
-        ax1.interval(1)?;
+        let d = ax1.interval(1)?;
         if !(ax1.o.is_finite() && ax1.o >= 0.0) {
             bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", token::double(ax1.o));
         }
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = Dix { n1: ax1.n, o: ax1.o, d: ax1.d, inverse: self.inverse };
+        let run = Dix { n1: ax1.n, o: ax1.o, d, inverse: self.inverse };
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DixRun(run))) })
     }
 }
@@ -2452,7 +2452,7 @@ impl StepSpec for SlantSpec {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to share a line between");
         }
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?;
         if a.inv || a.x.is_none() {
             header_finite("d2", a2.d)?;
             header_finite("o2", a2.o)?;
@@ -2531,7 +2531,7 @@ impl StepSpec for SlantSpec {
             meta.remove_prefix("slant_");
             meta.axes[1] = Axis { n: nx, d: dx, o: x0, label: Some(label), unit };
             let x = xoff.unwrap_or_else(|| steps(x0, dx, nx));
-            SlantRun { inv: true, n1, d1: a1.d, nin: n2, p: steps(a2.o, a2.d, n2), x }
+            SlantRun { inv: true, n1, d1, nin: n2, p: steps(a2.o, a2.d, n2), x }
         } else {
             let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.map_or(0.0, Positive::get), a.np.map_or(0, NonZeroUsize::get));
             let unit = match (a1.unit.as_deref(), xunit.as_deref()) {
@@ -2552,7 +2552,7 @@ impl StepSpec for SlantSpec {
                 meta.set("slant_x", p.to_string_lossy().into_owned())?;
             }
             let x = xoff.unwrap_or_else(|| steps(a2.o, a2.d, n2));
-            SlantRun { inv: false, n1, d1: a1.d, nin: n2, p: steps(p0, dp, np), x }
+            SlantRun { inv: false, n1, d1, nin: n2, p: steps(p0, dp, np), x }
         };
         // no samples in: none out, unless the panel would be made of none
         if holds_nothing(m) {
@@ -2570,7 +2570,7 @@ impl StepSpec for SlantSpec {
 struct SlantRun {
     inv: bool,
     n1: usize,
-    d1: f64,
+    d1: Positive,
     nin: usize,
     p: Vec<f64>,
     x: Vec<f64>,
@@ -2658,7 +2658,7 @@ impl MoveoutArgs {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?;
         let mut keys = vec![("o1", a1.o)];
         if self.x.is_none() {
             keys.extend([("d2", a2.d), ("o2", a2.o)]);
@@ -2704,7 +2704,7 @@ impl MoveoutArgs {
             (None, Some(v)) => (vec![v; n1], false),
             (None, None) => bail!("no --v or --vel names a velocity"),
         };
-        Ok((Moveout { n1, o1: a1.o, d1: a1.d, vel, n2: a2.n, o2: a2.o, d2: a2.d, x }, dbl))
+        Ok((Moveout { n1, o1: a1.o, d1, vel, n2: a2.n, o2: a2.o, d2: a2.d, x }, dbl))
     }
 }
 
@@ -2823,7 +2823,7 @@ impl StepSpec for VelanSpec {
         if a1.n < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?;
         let mut header = vec![("o1", a1.o)];
         if self.x.is_none() {
             header.extend([("d2", a2.d), ("o2", a2.o)]);
@@ -2861,7 +2861,7 @@ impl StepSpec for VelanSpec {
             }
             return Ok(nothing(meta, dtype));
         }
-        let scan = Scan { n1: a1.n, o1: a1.o, d1: a1.d, offsets, v: self.v };
+        let scan = Scan { n1: a1.n, o1: a1.o, d1, offsets, v: self.v };
         let run = VelanRun { scan, note, notes: self.notes.clone() };
         Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(run)) })
     }
@@ -2919,14 +2919,14 @@ impl StepSpec for BeamsteerSpec {
         if a1.n < 2 || n2 < 2 {
             bail!("a window needs at least two samples and two receivers");
         }
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?;
         // recs is a table of coordinates, not samples: its type does not
         // set the output's
         let recs = side::read_real("recs", &self.recs)?;
         if recs.meta.axes.first().is_none_or(|a| a.n != 2) || recs.values.len() != 2 * n2 {
             bail!("--recs must be n1=2 by n2={n2}");
         }
-        let steer = self.b.plan(a1.n, a1.d, recs.values.as_chunks::<2>().0)?;
+        let steer = self.b.plan(a1.n, d1, recs.values.as_chunks::<2>().0)?;
         let mut meta = m.clone();
         meta.axes[0] = self.b.axis();
         meta.axes[1] = self.b.axis();
@@ -3022,7 +3022,7 @@ impl StepSpec for DispersionSpec {
         let Some(ng) = m.counts()[2..].iter().try_fold(1usize, |p, &n| p.checked_mul(n)) else {
             bail!("the input holds more gathers than can be counted")
         };
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?;
         // time runs from the source: a two-sided lag gather starts before
         // zero, and its acausal lags would be taken for arrivals
         if a1.o < 0.0 {
@@ -3031,7 +3031,7 @@ impl StepSpec for DispersionSpec {
                 token::double(a1.o)
             );
         }
-        let band = self.d.band(n1, a1.d)?;
+        let band = self.d.band(n1, d1)?;
         // --x holds one row of n2 offsets for every gather, or a row per
         // gather; it is a table of offsets, so its type does not set the
         // output's
@@ -3109,7 +3109,7 @@ impl StepSpec for DispersionSpec {
         meta.set("dispersion_live", PENDING)?;
         meta.set("dispersion_norm", if self.d.norm { "y" } else { "n" })?;
         meta.set("dispersion_fnorm", if self.d.fnorm { "y" } else { "n" })?;
-        let run = DispersionRun { t: self.d.plan(n1, a1.d, n2, band, offsets), note, notes: self.notes.clone() };
+        let run = DispersionRun { t: self.d.plan(n1, d1, n2, band, offsets), note, notes: self.notes.clone() };
         Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
     }
 }
@@ -3279,11 +3279,11 @@ impl StepSpec for ConvolveSpec {
         };
         let f = side::read_real_or_stdin_if("filter", &self.0.filter, |m| single(m).map(drop))?;
         let f1 = single(&f.meta)?;
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?;
         if f1.d != a1.d {
             bail!("the filter's d1={} is not the data's d1={}", token::double(f1.d), token::double(a1.d));
         }
-        let lag = convolve::first_lag(f1.o, a1.d, a1.n, f1.n)?;
+        let lag = convolve::first_lag(f1.o, d1, a1.n, f1.n)?;
         let out = if dtype == Dtype::F64 || f.is_double() { Dtype::F64 } else { Dtype::F32 };
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
@@ -3357,7 +3357,7 @@ impl StepSpec for TimeshiftSpec {
             Some(a) if a.n >= 1 => a.clone(),
             _ => bail!("the input holds no samples on axis 1"),
         };
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?;
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
@@ -3369,7 +3369,7 @@ impl StepSpec for TimeshiftSpec {
             }
             Ok(())
         })?;
-        let shifts = Shifts::new(&table.values, self.0.scale, a1.d, !table.is_double())?;
+        let shifts = Shifts::new(&table.values, self.0.scale, d1, !table.is_double())?;
         let shifter = Shifter::new(shifts, self.0.interp, a1.n)?;
         let gone = shifter.gone();
         if gone > 0 {
@@ -4166,10 +4166,10 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
         );
     }
     let ntr = m.axes.get(1).map_or(1, |ax| ax.n);
-    ax1.interval(1)?;
+    let d1 = ax1.interval(1)?;
     let p = &a.params;
-    let nb = firstmotion::span(p.before.get(), ax1.d, n1 + 1);
-    let na = firstmotion::span(p.after.get(), ax1.d, n1 + 1);
+    let nb = firstmotion::span(p.before, d1, n1 + 1);
+    let na = firstmotion::span(p.after, d1, n1 + 1);
     if na < 1 {
         bail!(
             "--after={} is shorter than one sample of {}; the first motion is searched for in the samples it spans \
@@ -4196,7 +4196,7 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
     };
     let (oepoch, oids) = (bound("record_epoch1", epoch), bound("record_mseed_ids", ids));
     let nev = ev.values.len() / 3;
-    let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, ax1.d, nb, na, p)?;
+    let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, d1, nb, na, p)?;
     let table = |n1: usize, n2: usize, key: &str, cols: &str| {
         firstmotion::table_meta(n1, n2, key, cols, oepoch.as_deref(), oids.as_deref())
     };
@@ -4268,7 +4268,7 @@ impl WholeRun for FirstmotionRun {
 pub struct Correlations {
     pub nt: usize,
     pub o1: f64,
-    pub d1: f64,
+    pub d1: Positive,
     pub nrec: usize,
     pub block: usize,
     /// the block as given, or its name (or 0) when not
@@ -4294,15 +4294,16 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     if n3 != nrec {
         bail!("every station must be a master: n3={n3} but n2={nrec}");
     }
-    a1.interval(1)?;
+    let d1 = a1.interval(1)?;
     if !a1.o.is_finite() {
         bail!("axis 1 must be lag, with a finite o1");
     }
     if a1.n < 2 || a1.n > 1 << 26 {
         bail!("the lag axis is too short or too long");
     }
-    if z.fmax.is_nan() || z.fmax >= 0.5 / a1.d {
-        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(0.5 / a1.d));
+    let nyq = 0.5 / d1.get();
+    if z.fmax.is_nan() || z.fmax >= nyq {
+        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(nyq));
     }
     let names = m.get("xcorr_blocks").map(|v| v.to_string());
     let nblk = m.axes[3..].iter().map(|a| a.n).product();
@@ -4310,7 +4311,7 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     let (block, bname) = zerocross::block(name, names.as_deref(), z.block.as_deref(), nblk, n4)?;
     let label = z.block.clone().unwrap_or_else(|| if names.is_some() { bname.clone() } else { "0".into() });
     let (kernel, fold, note) = zerocross::kernel_of(names.is_some(), &label, &bname, z.kernel, z.fold)?;
-    Ok(Correlations { nt: a1.n, o1: a1.o, d1: a1.d, nrec, block, label, kernel, fold, note })
+    Ok(Correlations { nt: a1.n, o1: a1.o, d1, nrec, block, label, kernel, fold, note })
 }
 
 /// zerocross's `--recs`, `path`: the x and y in metres of each of the

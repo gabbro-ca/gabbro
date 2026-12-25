@@ -13,7 +13,7 @@
 
 use multiversion::multiversion;
 
-use crate::{bail, Real, Result};
+use crate::{bail, Positive, Real, Result};
 use crate::token;
 
 /// The first tap's lag in whole samples, from the filter's `o` and the
@@ -22,7 +22,8 @@ use crate::token;
 /// of the quotient where that is more. A lag past any overlap of a trace
 /// of `n` samples and a filter of `nf` taps gives every sum zero, and is
 /// moved to that edge, which gives the same zeros.
-pub fn first_lag(o: f64, d: f64, n: usize, nf: usize) -> Result<i64> {
+pub fn first_lag(o: f64, d: Positive, n: usize, nf: usize) -> Result<i64> {
+    let d = d.get();
     if !o.is_finite() {
         bail!("the filter's o1={} is not finite", token::double(o));
     }
@@ -62,6 +63,7 @@ pub fn trace<T: Real, U: Real>(x: &[T], fr: &[f64], lag: i64, out: &mut [U]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     /// The sum as C writes it: every tap, each tested against the trace.
     fn by_definition(x: &[f64], f: &[f64], lag: i64) -> Vec<f64> {
@@ -93,13 +95,13 @@ mod tests {
 
     #[test]
     fn the_first_lag_is_on_the_grid_or_refused() {
-        assert_eq!(first_lag(-0.008, 0.004, 100, 5).unwrap(), -2);
-        assert_eq!(first_lag(0.0, 1.0, 100, 5).unwrap(), 0);
-        assert_eq!(first_lag(1e300, 1.0, 100, 5).unwrap(), 100);
-        assert_eq!(first_lag(-1e300, 1.0, 100, 5).unwrap(), -105);
-        assert_eq!(first_lag(1.0, 1e-320, 100, 5).unwrap(), 100);
+        assert_eq!(first_lag(-0.008, pos(0.004), 100, 5).unwrap(), -2);
+        assert_eq!(first_lag(0.0, pos(1.0), 100, 5).unwrap(), 0);
+        assert_eq!(first_lag(1e300, pos(1.0), 100, 5).unwrap(), 100);
+        assert_eq!(first_lag(-1e300, pos(1.0), 100, 5).unwrap(), -105);
+        assert_eq!(first_lag(1.0, pos(1e-320), 100, 5).unwrap(), 100);
         let e = |r: Result<i64>| r.unwrap_err().to_string();
-        assert_eq!(e(first_lag(0.5, 1.0, 5, 2)), "the filter's o1=0.5 is not on the data's grid of d1=1");
-        assert!(e(first_lag(f64::INFINITY, 1.0, 5, 2)).contains("is not finite"));
+        assert_eq!(e(first_lag(0.5, pos(1.0), 5, 2)), "the filter's o1=0.5 is not on the data's grid of d1=1");
+        assert!(e(first_lag(f64::INFINITY, pos(1.0), 5, 2)).contains("is not finite"));
     }
 }

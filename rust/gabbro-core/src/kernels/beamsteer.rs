@@ -74,8 +74,9 @@ impl Beamsteer {
     /// the receivers at `xy` (x and y of each, `n2` of them). Refuses a
     /// --ref past the receivers, a non-finite --fmax, a band that holds
     /// no bin of the window's transform and a coordinate that is not
-    /// finite. Wants `n1 >= 2`, `n2 >= 2` and a positive finite `d1`.
-    pub fn plan(&self, n1: usize, d1: f64, xy: &[[f64; 2]]) -> Result<Steer> {
+    /// finite. Wants `n1 >= 2` and `n2 >= 2`.
+    pub fn plan(&self, n1: usize, d1: Positive, xy: &[[f64; 2]]) -> Result<Steer> {
+        let d1 = d1.get();
         let n2 = xy.len();
         if let Some(r) = self.reference
             && r >= n2
@@ -267,7 +268,7 @@ mod tests {
         // the tool.toml example: receivers at x = 0 and 100, a spike at the
         // first sample of both
         let b = steer(0.01, 3);
-        let s = b.plan(2, 1.0, &[[0.0, 0.0], [100.0, 0.0]]).unwrap();
+        let s = b.plan(2, pos(1.0), &[[0.0, 0.0], [100.0, 0.0]]).unwrap();
         let p = s.panels(&[1.0f32, 0.0, 1.0, 0.0]);
         assert_eq!(p, vec![0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5]);
     }
@@ -281,7 +282,7 @@ mod tests {
         let (px, py) = (4e-4, -2e-4);
         let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 20.0, 0.4, px * x + py * y)).collect();
         let b = steer(1e-3, 11);
-        let s = b.plan(n1, dt, &xy).unwrap();
+        let s = b.plan(n1, pos(dt), &xy).unwrap();
         let p = s.panels(&win);
         let at = |p_: f64| ((p_ + 1e-3) / 2e-4).round() as usize;
         let peak = at(py) * 11 + at(px);
@@ -295,8 +296,8 @@ mod tests {
         let (n1, dt) = (64, 0.004);
         let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0]];
         let win: Vec<f64> = xy.iter().flat_map(|&[x, _]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x)).collect();
-        let a = steer(1e-3, 5).plan(n1, dt, &xy).unwrap().panels(&win);
-        let b = Beamsteer { reference: Some(2), ..steer(1e-3, 5) }.plan(n1, dt, &xy).unwrap().panels(&win);
+        let a = steer(1e-3, 5).plan(n1, pos(dt), &xy).unwrap().panels(&win);
+        let b = Beamsteer { reference: Some(2), ..steer(1e-3, 5) }.plan(n1, pos(dt), &xy).unwrap().panels(&win);
         for (x, y) in a.iter().zip(&b) {
             assert!((x - y).abs() < 1e-12, "{x} {y}");
         }
@@ -308,7 +309,7 @@ mod tests {
         let xy = [[0.0, 0.0], [50.0, 0.0]];
         let mut data: Vec<f32> = xy.iter().flat_map(|_| ricker(n1, dt, 10.0, 0.1, 0.0)).map(|v| v as f32).collect();
         data.extend(vec![0.0f32; 2 * n1]);
-        let s = steer(1e-3, 3).plan(n1, dt, &xy).unwrap();
+        let s = steer(1e-3, 3).plan(n1, pos(dt), &xy).unwrap();
         let each = s.panels(&data);
         assert!(each[9..].iter().all(|&v| v == 0.0));
         assert_eq!(s.stacked(&data), each[..9].to_vec());
@@ -320,7 +321,7 @@ mod tests {
         let (n1, dt) = (64, 0.004);
         let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0], [70.0, -110.0]];
         let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x - 1e-4 * y)).collect();
-        let s = steer(1e-3, 5).plan(n1, dt, &xy).unwrap();
+        let s = steer(1e-3, 5).plan(n1, pos(dt), &xy).unwrap();
         let got = s.panels(&win);
         // the same sum by the plain operators, which never fuse or reorder
         let mut spec = vec![Complex::new(0.0, 0.0); s.rel.len() * s.nk];
@@ -368,7 +369,7 @@ mod tests {
         assert!(msg(steer(1.0, 1)).contains("--np=1 must be odd"));
         assert!(msg(steer(1.0, (1 << 33) + 1)).contains("more points than memory"));
         assert!(msg(Beamsteer { fmin: -1.0, ..steer(1.0, 3) }).contains("--fmin=-1 must not be negative"));
-        let plan = |b: Beamsteer, xy: &[[f64; 2]]| b.plan(8, 0.5, xy).err().map(|e| e.to_string()).unwrap_or_default();
+        let plan = |b: Beamsteer, xy: &[[f64; 2]]| b.plan(8, pos(0.5), xy).err().map(|e| e.to_string()).unwrap_or_default();
         let two = [[0.0, 0.0], [1.0, 0.0]];
         assert!(plan(Beamsteer { reference: Some(2), ..steer(1.0, 3) }, &two).contains("--ref=2 names a receiver"));
         // bins are 0.25 Hz apart up to 1 Hz
@@ -378,6 +379,6 @@ mod tests {
         assert!(plan(Beamsteer { fmax: Some(f64::NAN), ..steer(1.0, 3) }, &two).contains("--fmax=nan is not finite"));
         assert!(plan(steer(1.0, 3), &[[0.0, 0.0], [f64::NAN, 0.0]]).contains("--recs holds nan for receiver 1"));
         // an edge on a bin's own frequency keeps the bin
-        assert!(Beamsteer { fmin: 0.25, fmax: Some(0.25), ..steer(1.0, 3) }.plan(8, 0.5, &two).is_ok());
+        assert!(Beamsteer { fmin: 0.25, fmax: Some(0.25), ..steer(1.0, 3) }.plan(8, pos(0.5), &two).is_ok());
     }
 }

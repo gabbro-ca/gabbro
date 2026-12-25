@@ -43,7 +43,7 @@ impl Velan {
 pub struct Scan {
     pub n1: usize,
     pub o1: f64,
-    pub d1: f64,
+    pub d1: Positive,
     pub offsets: Vec<f64>,
     pub v: Velan,
 }
@@ -85,7 +85,7 @@ impl Scan {
 /// (a free function, since a multiversioned one takes no `self`).
 #[multiversion(targets = "simd")]
 fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
-    let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1);
+    let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1.get());
     w.stk.fill(0.0);
     w.nrg.fill(0.0);
     for (trace, &x) in gather.chunks_exact(n1).zip(&scan.offsets) {
@@ -214,7 +214,7 @@ mod tests {
     }
 
     fn scan(n1: usize, offsets: Vec<f64>, v0: f64, dv: f64, nv: usize, rect: usize) -> Scan {
-        Scan { n1, o1: 0.0, d1: 1.0, offsets, v: Velan { v0: pos(v0), dv: pos(dv), nv: nz(nv), rect: nz(rect) } }
+        Scan { n1, o1: 0.0, d1: pos(1.0), offsets, v: Velan { v0: pos(v0), dv: pos(dv), nv: nz(nv), rect: nz(rect) } }
     }
 
     #[test]
