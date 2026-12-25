@@ -3581,6 +3581,12 @@ impl MatchfilterRun {
 }
 
 impl TraceRun for MatchfilterRun {
+    /// The files --green reads, which no output may overwrite while the
+    /// trace pairs are taken from them.
+    fn reads(&self) -> Vec<PathBuf> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).green.files()
+    }
+
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         let mut st = self.state.lock().map_err(|_| Error::new("an earlier block failed"))?;
         let n = b.len() / self.n1;
@@ -4264,6 +4270,11 @@ impl WholeRun for FirstmotionRun {
     fn run(&self, b: Block) -> Result<Block> {
         let t0 = std::time::Instant::now();
         let n1 = self.plan.n1;
+        // an empty axis past 2 leaves no samples for the traces axis 2
+        // counts, which the tool alone finds as it reads the first
+        if b.len() < self.plan.picks.ntr * n1 {
+            bail!("the input ended early");
+        }
         let mut x = vec![0.0; n1];
         let mut m = self.plan.picks.motions();
         for tr in 0..self.plan.picks.ntr {

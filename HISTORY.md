@@ -131,6 +131,18 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `efd7e11ea` (2026-12-24) rust: histogram refuses an output its options cannot give before the input is read
+- `a8ff9709b` (2026-12-24) rust: an eventmask --len past half of what a count holds is refused, not a panic
+- `4eb730498` (2026-12-24) rust: winselect and firstmotion refuse an output its options cannot give before a sample is read
+- `a4bffc628` (2026-12-24) rust: the README's eight older dates carry their time and zone
+- `f01540906` (2026-12-24) rust: three README entries of 2026-12-23 carry their time and zone
+- `b4497a3d4` (2026-12-24) rust: a --rect past what a count holds is the whole trace in deburst and refused in eventmask
+- `3115e4406` (2026-12-24) rust: a second file beside --with= or --filter= is refused, not taken as the output
+- `52f53fa15` (2026-12-24) rust: firstmotion as a step says the input ended early on an empty axis past 2
+- `7f03977f0` (2026-12-24) rust: eventmask's --maskout as a store or an arrow stream takes no datapath or form
+- `0f8e1ac47` (2026-12-24) rust: a side output --rsf-form cannot spell is refused before any work, naming its option
+- `76b349dfc` (2026-12-24) rust: beamsteer's beam sum keeps every rounding in order unless the build is algebraic
+- `2648f7ee` (2026-12-24) rust: no output overwrites the --green gather matchfilter reads as it runs
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
 - `9230eed8` (2026-12-24) rust: a zarr store short of the chunks its writer stored is read, with a note
 - `3e074c1e` (2026-12-24) rust: a zarr store keeps its finished state out of the history, and counts its chunks

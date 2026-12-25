@@ -20,7 +20,9 @@ use crate::tools::ToolArgs;
     name = "convolve",
     long_about = "Each trace of the input is convolved with the one-trace filter: out(t) = sum over taps of \
                   flt(tau) in(t - tau). The filter is the second positional file, as in gb convolve in.rsf \
-                  flt.rsf out.rsf, or --filter=FILE, which a step of gb chain or a call from python must use. \
+                  flt.rsf out.rsf, or --filter=FILE, which a step of gb chain or a call from python must use; \
+                  beside --filter the output is named by --out or goes to standard output, and a second file is \
+                  refused. \
                   The filter's own axis says where its taps are: its o1 is the lag of the first tap and must be \
                   on the data's grid (a multiple of the data's d1), so a filter made with o1=0 is causal and one \
                   centred with a negative o1 is zero phase. The output stays on the input's grid; what the sum \
@@ -57,7 +59,7 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let (common, filter, inputs) =
-            cli::second_input(&self.common, self.filter.as_deref(), "two inputs: the data and the filter")?;
+            cli::second_input(&self.common, "filter", self.filter.as_deref(), "two inputs: the data and the filter")?;
         let (_, output) = common.files(1)?;
         cli::side_clash(output.as_deref(), &[Some(filter.as_path())])?;
         let mut p = Pipeline::new();

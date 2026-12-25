@@ -214,24 +214,7 @@ impl Writer {
         form: Encoding,
         inputs: &[PathBuf],
     ) -> Result<Writer> {
-        let kind = match (container, path) {
-            (Some(c), _) => c,
-            (None, Some(p)) if is_stream_name(p) => Container::Arrow,
-            (None, Some(p)) if writes_store(p) => Container::Zarr,
-            (None, Some(_)) => Container::Rsf,
-            (None, None) if layout != Layout::Auto || form != Encoding::Native => Container::Rsf,
-            (None, None) => Container::Arrow,
-        };
-        if layout != Layout::Auto && kind != Container::Rsf {
-            let what = kind.what();
-            match (container, path) {
-                (None, Some(p)) => bail!("{} is {what}, which has no RSF datapath; name it .rsf for one", p.display()),
-                _ => bail!("{what} has no RSF datapath; only RSF does"),
-            }
-        }
-        if form != Encoding::Native && kind != Container::Rsf {
-            bail!("{} has no RSF form (xdr or ascii); only RSF does", kind.what());
-        }
+        let kind = Self::kind(path, container, &layout, form)?;
         let refuse_input = |p: &Path| -> Result<()> {
             if inputs.iter().any(|i| same_file(i, p)) {
                 bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", p.display());
@@ -261,6 +244,47 @@ impl Writer {
                 Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, io::stdout())), None)))
             }
         }
+    }
+
+    /// The container the output at `path` (stdout for None) is written
+    /// as, refused when it is given a layout or a form and is not RSF.
+    fn kind(path: Option<&Path>, container: Option<Container>, layout: &Layout, form: Encoding) -> Result<Container> {
+        let kind = match (container, path) {
+            (Some(c), _) => c,
+            (None, Some(p)) if is_stream_name(p) => Container::Arrow,
+            (None, Some(p)) if writes_store(p) => Container::Zarr,
+            (None, Some(_)) => Container::Rsf,
+            (None, None) if *layout != Layout::Auto || form != Encoding::Native => Container::Rsf,
+            (None, None) => Container::Arrow,
+        };
+        if *layout != Layout::Auto && kind != Container::Rsf {
+            let what = kind.what();
+            match (container, path) {
+                (None, Some(p)) => bail!("{} is {what}, which has no RSF datapath; name it .rsf for one", p.display()),
+                _ => bail!("{what} has no RSF datapath; only RSF does"),
+            }
+        }
+        if form != Encoding::Native && kind != Container::Rsf {
+            bail!("{} has no RSF form (xdr or ascii); only RSF does", kind.what());
+        }
+        Ok(kind)
+    }
+
+    /// What [`Writer::create_as`] refuses of an output's options alone,
+    /// with nothing made: a layout or a form on an output that is not RSF,
+    /// and samples of `dtype` its form can't spell. A tool that makes its
+    /// output once its input is read asks this before it reads.
+    pub fn check_as(
+        path: Option<&Path>,
+        dtype: Dtype,
+        container: Option<Container>,
+        layout: &Layout,
+        form: Encoding,
+    ) -> Result<()> {
+        if Self::kind(path, container, layout, form)? == Container::Rsf {
+            check_encoding(dtype, form)?;
+        }
+        Ok(())
     }
 
     /// Where an RSF output's binary went, when worth saying.
