@@ -10,6 +10,7 @@ use rayon::prelude::*;
 
 use multiversion::multiversion;
 
+use crate::lanes::dot;
 use crate::{bail, Real, Result};
 
 /// The symmetric Toeplitz system `sum_k p[k] r[|j-k|] = g[j]`, j = 0..n-1,
@@ -49,33 +50,30 @@ fn levinson(r: &[f64], g: &[f64], p: &mut [f64], a: &mut [f64], tmp: &mut [f64])
     Some(())
 }
 
-/// The lags 0..r.len() of one trace's autocorrelation, added into `r`.
+/// The lags 0..r.len() of one trace's autocorrelation, added into `r`,
+/// each lag a [`dot`] in its fixed order.
 #[multiversion(targets = "simd")]
 fn autocorr<T: Real>(x: &[T], r: &mut [f64]) {
     for (j, r) in r.iter_mut().enumerate() {
-        for (a, b) in x.iter().zip(x.get(j..).unwrap_or_default()) {
-            let (a, b): (f64, f64) = (a.as_(), b.as_());
-            *r = r.fadd(a.fmul(b));
-        }
+        *r += dot(x, x.get(j..).unwrap_or_default());
     }
 }
 
 /// The prediction error of the trace `y` (a copy of it in `x`, in
 /// double) under the filter `p` at a prediction distance of `gap`,
 /// causal, zeros before the trace starts, a float sample narrowed once.
+/// `prev` is `p` reversed, so the taps line up with the samples they
+/// reach, oldest first, for a [`dot`].
 #[multiversion(targets = "simd")]
-fn apply_trace<T: Real>(y: &mut [T], x: &mut Vec<f64>, p: &[f64], gap: usize) {
+fn apply_trace<T: Real>(y: &mut [T], x: &mut Vec<f64>, prev: &[f64], gap: usize) {
     x.clear();
     x.extend(y.iter().map(|&v| -> f64 { v.as_() }));
+    let nf = prev.len();
     for (t, y) in y.iter_mut().enumerate() {
-        let mut acc = x[t];
         // the taps k that reach back to a sample, x[t - gap - k]
         let end = (t + 1).saturating_sub(gap);
-        let taps = end.min(p.len());
-        for (&pk, &xj) in p[..taps].iter().zip(x[end - taps..end].iter().rev()) {
-            acc = acc.fsub(pk.fmul(xj));
-        }
-        *y = T::of_f64(acc);
+        let taps = end.min(nf);
+        *y = T::of_f64(x[t] - dot(&prev[nf - taps..], &x[end - taps..end]));
     }
 }
 
@@ -131,6 +129,7 @@ impl Deco {
                     w.r.resize(self.nlag(), 0.0);
                     autocorr(y, &mut w.r);
                     self.design(&mut w.r, p, &mut w.a, &mut w.tmp).ok_or(k)?;
+                    p.reverse();
                     apply_trace(y, &mut w.x, p, self.gap);
                     Ok(())
                 },
@@ -154,6 +153,7 @@ impl Deco {
         if self.design(&mut w.r, &mut p, &mut w.a, &mut w.tmp).is_none() {
             bail!("the normal equations are singular; raise --eps");
         }
+        p.reverse();
         v.par_chunks_mut(n1).for_each_init(Vec::new, |x, y| apply_trace(y, x, &p, self.gap));
         Ok(())
     }
@@ -197,9 +197,9 @@ mod tests {
 
     #[test]
     fn the_filter_reaches_back_only_to_samples_of_the_trace() {
-        for n1 in [0, 1, 2, 7] {
+        for n1 in [0, 1, 2, 7, 3 * crate::lanes::LANES + 1] {
             for gap in [0, 1, 3] {
-                for nf in [1, 3, 9] {
+                for nf in [1, 3, 9, 2 * crate::lanes::LANES + 3] {
                     let p: Vec<f64> = (0..nf).map(|k| 0.5 - 0.1 * k as f64).collect();
                     let x: Vec<f64> = (0..n1).map(|t| ((t * 37) % 11) as f64 - 5.0).collect();
                     let want: Vec<f64> = (0..n1)
@@ -214,7 +214,8 @@ mod tests {
                         })
                         .collect();
                     let mut got = x.clone();
-                    apply_trace(&mut got, &mut Vec::new(), &p, gap);
+                    let prev: Vec<f64> = p.iter().rev().copied().collect();
+                    apply_trace(&mut got, &mut Vec::new(), &prev, gap);
                     for (g, w) in got.iter().zip(&want) {
                         assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "n1 {n1} gap {gap} nf {nf}: {got:?} {want:?}");
                     }
@@ -236,17 +237,45 @@ mod tests {
         }
         let (mut p, mut a, mut t) = (vec![0.0; 3], Vec::new(), Vec::new());
         d.design(&mut r, &mut p, &mut a, &mut t).unwrap();
+        p.reverse();
         let mut want = x.clone();
         for tr in want.chunks_mut(10) {
             apply_trace(tr, &mut Vec::new(), &p, d.gap);
         }
-        if cfg!(feature = "algebraic") {
-            // the algebraic sums may compile the two calls' loops apart
-            for (g, w) in e.iter().zip(&want) {
-                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{e:?} {want:?}");
-            }
-        } else {
-            assert_eq!(e, want);
+        assert_eq!(e, want);
+    }
+
+    /// FNV-1a over the bytes of `v`.
+    fn digest<T: bytemuck::Pod>(v: &[T]) -> u64 {
+        bytemuck::cast_slice::<T, u8>(v).iter().fold(0xcbf29ce484222325, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+    }
+
+    #[test]
+    fn the_output_bytes_are_pinned() {
+        // a run long enough to fill the lanes and leave a tail; the
+        // digests were taken on macOS arm64 and every ci leg holds them
+        // (#646). A build with other lanes writes other bytes, as its
+        // version says.
+        if crate::lanes::LANES != crate::lanes::DEFAULT_LANES {
+            eprintln!("skipped: the digests are a build of {} lanes", crate::lanes::DEFAULT_LANES);
+            return;
         }
+        let (n1, ntr) = (517, 12);
+        let mut s = 12345u64;
+        let x: Vec<f64> = (0..n1 * ntr)
+            .map(|_| {
+                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                (s >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+            })
+            .collect();
+        let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+        let d = Deco { nf: 37, gap: 3, eps: 0.01 };
+        let (mut a, mut b, mut c, mut e) = (x.clone(), xf.clone(), x.clone(), xf.clone());
+        d.traces(&mut a, n1, 0).unwrap();
+        d.traces(&mut b, n1, 0).unwrap();
+        d.ensemble(&mut c, n1).unwrap();
+        d.ensemble(&mut e, n1).unwrap();
+        let got = [digest(&a), digest(&b), digest(&c), digest(&e)];
+        assert_eq!(got, [0x311bce1da1e49346, 0x4535ca458d78de36, 0x784af0aa28b1a898, 0xddad11b247e645ff], "{got:#x?}");
     }
 }
