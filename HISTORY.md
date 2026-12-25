@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `899b0f3b8` (2026-12-24) rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does
 - `8bab2f0cf` (2026-12-24) zerocross: a trace holding a sample that is not finite is left out and counted
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
 - `9230eed8` (2026-12-24) rust: a zarr store short of the chunks its writer stored is read, with a note
