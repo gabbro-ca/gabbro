@@ -475,6 +475,36 @@ fn a_side_output_the_form_cannot_spell_is_refused_before_any_work() {
     }
 }
 
+/// correlate and convolve take their second input by position, as C
+/// does, or by --with= and --filter=. Beside the option a second file is
+/// refused: C reads it as the second input, and taken as the output it
+/// would be written over. The output then goes by --out, and the
+/// samples are those of the call by position.
+#[test]
+fn a_second_file_beside_a_named_second_input_is_refused_not_written_over() {
+    let dir = workdir("second-input-both-ways");
+    ok(gb(&dir, &["spike", "--n=1=16", "--d=1=0.004", "--n=2=2", "--k=1=4", "--out=a.rsf"]).output().unwrap());
+    ok(gb(&dir, &["spike", "--n=1=16", "--d=1=0.004", "--k=1=6", "--out=b.rsf"]).output().unwrap());
+    ok(gb(&dir, &["spike", "--n=1=16", "--d=1=0.004", "--k=1=9", "--out=c.rsf"]).output().unwrap());
+    let keep = fs::read(dir.join("b.rsf")).unwrap();
+    for (tool, key) in [("correlate", "with"), ("convolve", "filter")] {
+        let named = format!("--{key}=c.rsf");
+        let calls: [&[&str]; 3] =
+            [&[tool, "a.rsf", "b.rsf", &named], &[tool, "a.rsf", "b.rsf", "o.rsf", &named], &[tool, "a.rsf", "b.rsf", &named, "--out=o.rsf"]];
+        for args in calls {
+            let o = gb(&dir, args).output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            let said = err.contains("'b.rsf' is one file too many") && err.contains(&format!("--{key} names"));
+            assert!(!o.status.success() && said, "{args:?}: {err}");
+            assert_eq!(fs::read(dir.join("b.rsf")).unwrap(), keep, "{args:?}");
+            assert!(!dir.join("o.rsf").exists(), "{args:?}");
+        }
+        ok(gb(&dir, &[tool, "a.rsf", &named, "--out=named.rsf"]).output().unwrap());
+        ok(gb(&dir, &[tool, "a.rsf", "c.rsf", "placed.rsf"]).output().unwrap());
+        assert_eq!(read_rsf(&dir.join("named.rsf")).2, read_rsf(&dir.join("placed.rsf")).2, "{tool}");
+    }
+}
+
 /// eventmask's --maskout named as a store or an arrow stream is written
 /// whatever datapath or form the call gives its RSF output, as every
 /// other side output is (neither has a datapath or a form), and one

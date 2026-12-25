@@ -23,7 +23,8 @@ use crate::tools::ToolArgs;
                   trace, correlated against every trace of the first, or as many traces as the first with every \
                   axis but axis 1 the same, correlated pairwise; the two lengths along axis 1 may differ. The \
                   second input is the second positional file, as in gb correlate a.rsf b.rsf out.rsf, or \
-                  --with=FILE, which a step of gb chain or a call from python must use. Axis 1 becomes lag, from \
+                  --with=FILE, which a step of gb chain or a call from python must use; beside --with the output \
+                  is named by --out or goes to standard output, and a second file is refused. Axis 1 becomes lag, from \
                   --minlag to --maxlag, maxlag - minlag + 1 samples at the data's interval, so that o1 = oa - ob \
                   + minlag d: the axis carries the true time lag, origins included, and the autocorrelation of a \
                   file with itself peaks at lag zero. --maxlag is in samples and is the longer length less one \
@@ -72,7 +73,7 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        let (common, with, inputs) = cli::second_input(&self.common, self.with.as_deref(), "two inputs to correlate")?;
+        let (common, with, inputs) = cli::second_input(&self.common, "with", self.with.as_deref(), "two inputs to correlate")?;
         let (_, output) = common.files(1)?;
         cli::side_clash(output.as_deref(), &[Some(with.as_path())])?;
         let mut p = Pipeline::new();

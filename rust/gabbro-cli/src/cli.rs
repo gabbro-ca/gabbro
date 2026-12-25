@@ -172,12 +172,24 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
 /// refused with `missing` when there is none. The options
 /// come back with that positional taken out, so the rest are the input
 /// and the output as for any tool, with the second input and the inputs
-/// the history line records. Naming it both ways leaves a positional too
-/// many, which the files' own rule refuses.
-pub fn second_input(common: &Common, named: Option<&Path>, missing: &str) -> Result<(Common, PathBuf, Vec<Option<PathBuf>>)> {
+/// the history line records. Beside `--key=FILE` a second positional is
+/// refused: C reads it as the second input, so taken as the output here
+/// it would be a file the caller means to read, written over. The output
+/// is then named by `--out` or `-o`, or goes to standard output.
+pub fn second_input(common: &Common, key: &str, named: Option<&Path>, missing: &str) -> Result<(Common, PathBuf, Vec<Option<PathBuf>>)> {
     let mut rest = common.clone();
     let second = match named {
-        Some(p) => p.to_path_buf(),
+        Some(p) => {
+            if let Some(extra) = rest.files.get(1) {
+                bail!(
+                    "'{}' is one file too many: --{key} names the second input, so one input is read, and the output \
+                     is named by --out (or -o) or goes to standard output. without --{key} a second file is read as \
+                     the second input, so it is not taken as the output here",
+                    extra.display()
+                );
+            }
+            p.to_path_buf()
+        }
         None if rest.files.len() < 2 => bail!("{missing}"),
         None => rest.files.remove(1),
     };
