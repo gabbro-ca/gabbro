@@ -162,6 +162,7 @@ impl Deco {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lanes::testing::{default_lanes, digest, noise};
 
     #[test]
     fn a_one_tap_filter_on_the_wavelet_1_half() {
@@ -245,29 +246,17 @@ mod tests {
         assert_eq!(e, want);
     }
 
-    /// FNV-1a over the bytes of `v`.
-    fn digest<T: bytemuck::Pod>(v: &[T]) -> u64 {
-        bytemuck::cast_slice::<T, u8>(v).iter().fold(0xcbf29ce484222325, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3))
-    }
-
     #[test]
     fn the_output_bytes_are_pinned() {
         // a run long enough to fill the lanes and leave a tail; the
         // digests were taken on macOS arm64 and every ci leg holds them
         // (#646). A build with other lanes writes other bytes, as its
         // version says.
-        if crate::lanes::LANES != crate::lanes::DEFAULT_LANES {
-            eprintln!("skipped: the digests are a build of {} lanes", crate::lanes::DEFAULT_LANES);
+        if !default_lanes() {
             return;
         }
         let (n1, ntr) = (517, 12);
-        let mut s = 12345u64;
-        let x: Vec<f64> = (0..n1 * ntr)
-            .map(|_| {
-                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                (s >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
-            })
-            .collect();
+        let x = noise(n1 * ntr, 12345);
         let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
         let d = Deco { nf: 37, gap: 3, eps: 0.01 };
         let (mut a, mut b, mut c, mut e) = (x.clone(), xf.clone(), x.clone(), xf.clone());

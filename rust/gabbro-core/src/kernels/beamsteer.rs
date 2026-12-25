@@ -10,6 +10,7 @@
 use std::f64::consts::PI;
 use std::num::NonZeroUsize;
 
+use multiversion::multiversion;
 use rayon::prelude::*;
 
 use crate::axis::{snap, Axis};
@@ -19,6 +20,22 @@ use crate::token;
 
 /// The refusal of a --pmax that is missing or not positive.
 pub const PMAX: &str = "--pmax must be given and positive, the slowness half-width in s/m";
+
+/// `beam[k] += band[k] z step^k`, the phasor turned a bin at a time, each
+/// product fused into its sum (`mul_add`, rounded once), so the bits are
+/// the same on every cpu (a free function, for multiversion, which takes
+/// an FMA where the cpu has one: without it `mul_add` is a libm call).
+#[multiversion(targets = "simd")]
+fn steer(beam: &mut [Complex<f64>], band: &[Complex<f64>], mut z: Complex<f64>, step: Complex<f64>) {
+    for (b, &s) in beam.iter_mut().zip(band) {
+        b.re = (-s.im).mul_add(z.im, s.re.mul_add(z.re, b.re));
+        b.im = s.im.mul_add(z.re, s.re.mul_add(z.im, b.im));
+        z = Complex::new(
+            z.re.mul_add(step.re, -(z.im * step.im)),
+            z.re.mul_add(step.im, z.im * step.re),
+        );
+    }
+}
 
 /// A beam steer as asked for: the grid's half-width `pmax` in s/m and its
 /// `np` points per slowness axis (odd, so zero is on it), the band from
@@ -200,19 +217,9 @@ impl Steer {
                         // the phasor at the band's first bin and its step
                         // per bin, so no sine runs inside the bin loop
                         let tau = px * dx + py * dy;
-                        let mut z = Complex::from_polar(1.0, 2.0 * PI * kmin as f64 * self.df * tau);
+                        let z = Complex::from_polar(1.0, 2.0 * PI * kmin as f64 * self.df * tau);
                         let step = Complex::from_polar(1.0, 2.0 * PI * self.df * tau);
-                        for (b, &s) in beam.iter_mut().zip(band) {
-                            // algebraic, so the compiler may fuse these
-                            // where the target has an fma (as C's contract)
-                            // and leave them plain where it has none
-                            b.re = b.re.algebraic_add(s.re.algebraic_mul(z.re).algebraic_sub(s.im.algebraic_mul(z.im)));
-                            b.im = b.im.algebraic_add(s.re.algebraic_mul(z.im).algebraic_add(s.im.algebraic_mul(z.re)));
-                            z = Complex::new(
-                                z.re.algebraic_mul(step.re).algebraic_sub(z.im.algebraic_mul(step.im)),
-                                z.re.algebraic_mul(step.im).algebraic_add(z.im.algebraic_mul(step.re)),
-                            );
-                        }
+                        steer(beam, band, z, step);
                     }
                     *o += beam.iter().map(|b| b.norm_sqr()).sum::<f64>() / (n2 * n2) / energy;
                 }

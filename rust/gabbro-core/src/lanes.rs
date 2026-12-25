@@ -6,7 +6,7 @@
 
 //! A hot sum written as one running total is one long chain of adds, so
 //! it neither vectorizes nor hides the add's latency, and letting the
-//! compiler reorder it (`algebraic`) makes its last bits follow the cpu
+//! compiler reorder it (`algebraic_add` and its kin) makes its last bits follow the cpu
 //! and the build. [`dot`] keeps [`LANES`] running sums instead: product k
 //! goes to sum `k % LANES`, each product is fused into its sum
 //! (`mul_add`, rounded once, as IEEE 754 defines it), the sums are folded
@@ -61,9 +61,42 @@ pub(crate) fn dot<A: Real, B: Real>(a: &[A], b: &[B]) -> f64 {
     s
 }
 
+/// What the kernels' tests of fixed-order sums share: noise of a fixed
+/// seed, and a digest of an output's bytes to pin on every ci leg.
+#[cfg(test)]
+pub(crate) mod testing {
+    /// `n` samples in [-1, 1) from a linear congruential generator.
+    pub(crate) fn noise(n: usize, seed: u64) -> Vec<f64> {
+        let mut s = seed;
+        (0..n)
+            .map(|_| {
+                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                (s >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+            })
+            .collect()
+    }
+
+    /// FNV-1a over the bytes of `v`.
+    pub(crate) fn digest<T: bytemuck::Pod>(v: &[T]) -> u64 {
+        bytemuck::cast_slice::<T, u8>(v).iter().fold(0xcbf29ce484222325, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+    }
+
+    /// Whether this build's lanes are the default, which the pinned
+    /// digests were taken with (a build of other lanes writes other bytes,
+    /// as its version says), saying so on stderr when not.
+    pub(crate) fn default_lanes() -> bool {
+        let ok = super::LANES == super::DEFAULT_LANES;
+        if !ok {
+            eprintln!("skipped: the digests are a build of {} lanes", super::DEFAULT_LANES);
+        }
+        ok
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::testing::noise;
     use multiversion::multiversion;
 
     /// The same sum under multiversion, which takes an FMA where the cpu
@@ -73,16 +106,6 @@ mod tests {
     #[multiversion(targets = "simd")]
     fn dot_dispatched(a: &[f64], b: &[f64]) -> f64 {
         dot(a, b)
-    }
-
-    fn noise(n: usize, seed: u64) -> Vec<f64> {
-        let mut s = seed;
-        (0..n)
-            .map(|_| {
-                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                (s >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
-            })
-            .collect()
     }
 
     /// The rounding error of `a * b`, exactly, by Dekker's product, which
