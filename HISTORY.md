@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4eb730498` (2026-12-24) rust: winselect and firstmotion refuse an output its options cannot give before a sample is read
 - `a4bffc628` (2026-12-24) rust: the README's eight older dates carry their time and zone
 - `f01540906` (2026-12-24) rust: three README entries of 2026-12-23 carry their time and zone
 - `b4497a3d4` (2026-12-24) rust: a --rect past what a count holds is the whole trace in deburst and refused in eventmask
