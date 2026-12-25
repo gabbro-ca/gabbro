@@ -12,7 +12,7 @@ use gabbro_core::io::Reader;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::velan::Velan;
 use gabbro_core::pipeline::{self, steps, Pipeline, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{bail, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -46,11 +46,11 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// first trial velocity, in offset units per time unit; must be given and positive
-    #[arg(long)]
-    pub v0: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub v0: Option<Positive>,
     /// trial velocity step, in offset units per time unit; must be given and positive
-    #[arg(long)]
-    pub dv: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub dv: Option<Positive>,
     /// how many trial velocities; must be given and positive
     #[arg(long, value_parser = cli::count)]
     pub nv: Option<NonZeroUsize>,

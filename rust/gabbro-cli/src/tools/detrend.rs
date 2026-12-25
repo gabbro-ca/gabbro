@@ -12,7 +12,7 @@ use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::detrend::{Kind, Params};
 use gabbro_core::pipeline::{side, steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{bail, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -50,8 +50,8 @@ pub struct Args {
     #[arg(id = "type", long = "type", value_parser = PossibleValuesParser::new(Kind::NAMES).try_map(|s| s.parse::<Kind>()), default_value = "spline")]
     pub kind: Kind,
     /// --type=spline: the knot spacing in axis-1 units; must be given
-    #[arg(long)]
-    pub knot: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub knot: Option<Positive>,
     /// the Gaussian's standard deviation in axis-1 units; spline: for the knot values (0 takes the trace at the knot), default
     /// --knot/2; gauss: the running mean's, and must be given
     #[arg(long)]

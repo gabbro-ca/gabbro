@@ -39,7 +39,7 @@ use std::num::NonZeroUsize;
 use std::f64::consts::PI;
 
 use crate::kernels::fft::{padded_len, ZeroPhase, SCRATCH_ROWS};
-use crate::{bail, mem, Real, Result};
+use crate::{bail, mem, Positive, Real, Result};
 
 /// How the two corners make one response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -74,9 +74,9 @@ impl std::str::FromStr for Design {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bandpass {
     /// Low corner, in cycles per axis-1 unit: cut below it.
-    pub flo: Option<f64>,
+    pub flo: Option<Positive>,
     /// High corner, in cycles per axis-1 unit: cut above it.
-    pub fhi: Option<f64>,
+    pub fhi: Option<Positive>,
     /// Order of the low cut (the C default is 4).
     pub nlo: NonZeroUsize,
     /// Order of the high cut (the C default is 4).
@@ -108,20 +108,23 @@ impl Bandpass {
     /// The order of either cut when none is given.
     pub const ORDER: NonZeroUsize = NonZeroUsize::new(4).unwrap();
 
-    /// The checks that need no data: a corner given, corners positive,
-    /// and a band that is not empty (an order is at least 1 by its type).
+    /// The low corner, as a plain number.
+    fn lo(&self) -> Option<f64> {
+        self.flo.map(Positive::get)
+    }
+
+    /// The high corner, as a plain number.
+    fn hi(&self) -> Option<f64> {
+        self.fhi.map(Positive::get)
+    }
+
+    /// The checks that need no data: a corner given, and a band that is
+    /// not empty (a corner is positive and an order at least 1 by its
+    /// type).
     pub fn validate(&self) -> Result<()> {
         if self.flo.is_none() && self.fhi.is_none() {
             bail!("no flo or fhi names a corner");
         }
-        if let Some(f) = self.flo
-            && (f.is_nan() || f <= 0.0) {
-                bail!("flo must be a positive frequency");
-            }
-        if let Some(f) = self.fhi
-            && (f.is_nan() || f <= 0.0) {
-                bail!("fhi must be a positive frequency");
-            }
         if let (Some(lo), Some(hi)) = (self.flo, self.fhi)
             && lo >= hi {
                 bail!("flo={lo} is at or above fhi={hi}, an empty band");
@@ -134,11 +137,11 @@ impl Bandpass {
 }
 
 /// The amplitude response at frequency f raised to `passes`: the cuts
-/// given multiplied (validate makes a given corner positive), or the
+/// given multiplied (a given corner is positive by its type), or the
 /// band of order `nlo`, zero at f=0.
 fn response(f: f64, p: &Bandpass) -> f64 {
     let mut h = 1.0;
-    match (p.design, p.flo, p.fhi) {
+    match (p.design, p.lo(), p.hi()) {
         (Design::Band, Some(flo), Some(fhi)) => {
             if f.is_nan() || f <= 0.0 {
                 return 0.0;
@@ -147,10 +150,10 @@ fn response(f: f64, p: &Bandpass) -> f64 {
             h = 1.0 / (1.0 + x.powf(2.0 * p.nlo.get() as f64)).sqrt();
         }
         _ => {
-            if let Some(flo) = p.flo {
+            if let Some(flo) = p.lo() {
                 h *= if f > 0.0 { 1.0 / (1.0 + (flo / f).powf(2.0 * p.nlo.get() as f64)).sqrt() } else { 0.0 };
             }
-            if let Some(fhi) = p.fhi {
+            if let Some(fhi) = p.hi() {
                 h *= 1.0 / (1.0 + (f / fhi).powf(2.0 * p.nhi.get() as f64)).sqrt();
             }
         }
@@ -189,13 +192,13 @@ fn band_rate(flo: f64, fhi: f64, n: usize) -> f64 {
 fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
     let mut rate = f64::INFINITY;
     let band = p.design == Design::Band;
-    match (band, p.flo, p.fhi) {
+    match (band, p.lo(), p.hi()) {
         (true, Some(flo), Some(fhi)) => rate = band_rate(flo, fhi, p.nlo.get()),
         _ => {
-            if let Some(flo) = p.flo {
+            if let Some(flo) = p.lo() {
                 rate = flo * (PI / (2.0 * p.nlo.get() as f64)).sin();
             }
-            if let Some(fhi) = p.fhi
+            if let Some(fhi) = p.hi()
                 && fhi * (PI / (2.0 * p.nhi.get() as f64)).sin() < rate
             {
                 rate = fhi * (PI / (2.0 * p.nhi.get() as f64)).sin();
@@ -217,7 +220,7 @@ fn effective_len(p: &Bandpass, d: f64, n: usize) -> f64 {
 /// order.
 fn shorter(p: &Bandpass) -> &'static str {
     let rate = |f: f64, n: NonZeroUsize| f * (PI / (2.0 * n.get() as f64)).sin();
-    match (p.design, p.flo, p.fhi) {
+    match (p.design, p.lo(), p.hi()) {
         (Design::Band, ..) => "widen the band or lower its order",
         (_, Some(lo), Some(hi)) if rate(hi, p.nhi) < rate(lo, p.nlo) => "raise --fhi or lower --nhi",
         (_, Some(_), _) => "raise --flo or lower --nlo",
@@ -233,20 +236,18 @@ pub struct BandpassPlan(ZeroPhase);
 impl BandpassPlan {
     /// Settle `params` for traces of `n1` samples at interval `d1`.
     /// Refuses an empty axis 1 (one sample is a trace, see the module
-    /// docs), a non-positive d1, a corner at or past the Nyquist 1/(2
-    /// d1), and a padded transform whose buffers, every worker's scratch
-    /// and the plans, do not fit `budget` bytes ([`padded_len`]), before
-    /// any of them is allocated.
-    pub fn new(n1: usize, d1: f64, params: &Bandpass, budget: u64) -> Result<BandpassPlan> {
+    /// docs), a corner at or past the Nyquist 1/(2 d1), and a padded
+    /// transform whose buffers, every worker's scratch and the plans, do
+    /// not fit `budget` bytes ([`padded_len`]), before any of them is
+    /// allocated.
+    pub fn new(n1: usize, d1: Positive, params: &Bandpass, budget: u64) -> Result<BandpassPlan> {
+        let d1 = d1.get();
         params.validate()?;
         if n1 == 0 {
             bail!("axis 1 is empty, so there is no trace to filter");
         }
-        if !(d1.is_finite() && d1 > 0.0) {
-            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
-        }
         let nyq = 1.0 / (2.0 * d1);
-        if [params.flo, params.fhi].into_iter().flatten().any(|f| f >= nyq) {
+        if [params.lo(), params.hi()].into_iter().flatten().any(|f| f >= nyq) {
             bail!("a corner at or past the Nyquist 1/(2 d1) = {nyq} cuts nothing");
         }
         let mut nfft = n1;
@@ -276,7 +277,7 @@ impl BandpassPlan {
 /// docs for the filter; the refusals are [`Bandpass::validate`]'s and
 /// [`BandpassPlan::new`]'s, a padded transform held to the node's
 /// default budget.
-pub fn bandpass<T: Real>(data: &mut [T], n1: usize, d1: f64, params: &Bandpass) -> Result<()> {
+pub fn bandpass<T: Real>(data: &mut [T], n1: usize, d1: Positive, params: &Bandpass) -> Result<()> {
     BandpassPlan::new(n1, d1, params, mem::default_budget())?.apply(data)
 }
 
@@ -284,6 +285,7 @@ pub fn bandpass<T: Real>(data: &mut [T], n1: usize, d1: f64, params: &Bandpass) 
 mod tests {
     use super::*;
     use crate::kernels::fft::good_size;
+    use crate::positive::pos;
 
     const GIB: u64 = 1 << 30;
 
@@ -291,7 +293,7 @@ mod tests {
     fn cosine_at_the_high_corner() {
         // the tool's own example: cos(2 pi x/4), n1=8, fhi=0.25 halves its power
         let mut x: Vec<f32> = (0..8).map(|i| (2.0 * PI * i as f64 / 4.0).cos() as f32).collect();
-        bandpass(&mut x, 8, 1.0, &Bandpass { fhi: Some(0.25), ..Default::default() }).unwrap();
+        bandpass(&mut x, 8, pos(1.0), &Bandpass { fhi: Some(pos(0.25)), ..Default::default() }).unwrap();
         let r = std::f32::consts::FRAC_1_SQRT_2;
         for (i, want) in [r, 0.0, -r, 0.0, r, 0.0, -r, 0.0].iter().enumerate() {
             assert!((x[i] - want).abs() < 1e-6, "sample {i}: {} vs {want}", x[i]);
@@ -302,14 +304,14 @@ mod tests {
     fn highpass_removes_the_mean_and_pad_trims() {
         let n1 = 37;
         let mut x = vec![3.0f32; 2 * n1];
-        let p = Bandpass { flo: Some(0.05), pad: true, ..Default::default() };
-        let plan = BandpassPlan::new(n1, 1.0, &p, GIB).unwrap();
+        let p = Bandpass { flo: Some(pos(0.05)), pad: true, ..Default::default() };
+        let plan = BandpassPlan::new(n1, pos(1.0), &p, GIB).unwrap();
         assert!(plan.nfft() >= n1 && good_size(plan.nfft()) == plan.nfft());
         plan.apply(&mut x).unwrap();
         assert_eq!(x.len(), 2 * n1);
         // circular: a constant has nothing but f=0, which flo removes
         let mut y = vec![3.0f32; n1];
-        bandpass(&mut y, n1, 1.0, &Bandpass { flo: Some(0.05), ..Default::default() }).unwrap();
+        bandpass(&mut y, n1, pos(1.0), &Bandpass { flo: Some(pos(0.05)), ..Default::default() }).unwrap();
         assert!(y.iter().all(|v| v.abs() < 1e-5));
     }
 
@@ -317,11 +319,11 @@ mod tests {
     fn f64_agrees_with_f32() {
         let n1 = 101;
         let x: Vec<f64> = (0..3 * n1).map(|i| ((i * 7919) % 97) as f64 / 97.0 - 0.5).collect();
-        let p = Bandpass { flo: Some(0.05), fhi: Some(0.3), pad: true, ..Default::default() };
+        let p = Bandpass { flo: Some(pos(0.05)), fhi: Some(pos(0.3)), pad: true, ..Default::default() };
         let mut d = x.clone();
-        bandpass(&mut d, n1, 1.0, &p).unwrap();
+        bandpass(&mut d, n1, pos(1.0), &p).unwrap();
         let mut s: Vec<f32> = x.iter().map(|&v| v as f32).collect();
-        bandpass(&mut s, n1, 1.0, &p).unwrap();
+        bandpass(&mut s, n1, pos(1.0), &p).unwrap();
         for (a, b) in d.iter().zip(&s) {
             assert!((a - *b as f64).abs() < 1e-6);
         }
@@ -333,21 +335,21 @@ mod tests {
         // cut and the band design take it to zero, passes raise |H(0)|
         let one = |p: Bandpass| {
             let mut x = vec![2.5f32, -4.0, 0.75];
-            bandpass(&mut x, 1, 0.004, &p).unwrap();
+            bandpass(&mut x, 1, pos(0.004), &p).unwrap();
             x
         };
-        assert_eq!(one(Bandpass { fhi: Some(40.0), ..Default::default() }), [2.5, -4.0, 0.75]);
-        assert_eq!(one(Bandpass { fhi: Some(40.0), passes: NonZeroUsize::new(3).unwrap(), ..Default::default() }), [2.5, -4.0, 0.75]);
-        assert_eq!(one(Bandpass { flo: Some(5.0), fhi: Some(40.0), ..Default::default() }), [0.0; 3]);
-        assert_eq!(one(Bandpass { flo: Some(5.0), fhi: Some(40.0), design: Design::Band, ..Default::default() }), [0.0; 3]);
+        assert_eq!(one(Bandpass { fhi: Some(pos(40.0)), ..Default::default() }), [2.5, -4.0, 0.75]);
+        assert_eq!(one(Bandpass { fhi: Some(pos(40.0)), passes: NonZeroUsize::new(3).unwrap(), ..Default::default() }), [2.5, -4.0, 0.75]);
+        assert_eq!(one(Bandpass { flo: Some(pos(5.0)), fhi: Some(pos(40.0)), ..Default::default() }), [0.0; 3]);
+        assert_eq!(one(Bandpass { flo: Some(pos(5.0)), fhi: Some(pos(40.0)), design: Design::Band, ..Default::default() }), [0.0; 3]);
     }
 
     #[test]
     fn a_one_sample_trace_padded_takes_the_impulse_response_at_zero_lag() {
         // the linear convolution at the one sample: x times h[0], the mean of
         // the response over every bin of the padded transform, both halves
-        let p = Bandpass { fhi: Some(40.0), pad: true, ..Default::default() };
-        let plan = BandpassPlan::new(1, 0.004, &p, GIB).unwrap();
+        let p = Bandpass { fhi: Some(pos(40.0)), pad: true, ..Default::default() };
+        let plan = BandpassPlan::new(1, pos(0.004), &p, GIB).unwrap();
         let n = plan.nfft();
         assert!(n > 1, "the pad reaches past the one sample");
         let whole: f64 = (0..n).map(|k| plan.0.response()[k.min(n - k)]).sum();
@@ -371,19 +373,19 @@ mod tests {
 
     #[test]
     fn a_padded_transform_past_the_budget_is_refused_naming_what_shortens_it() {
-        let err = |p: Bandpass, budget: u64| BandpassPlan::new(1000, 0.004, &p, budget).err().map(|e| e.to_string()).unwrap_or_default();
+        let err = |p: Bandpass, budget: u64| BandpassPlan::new(1000, pos(0.004), &p, budget).err().map(|e| e.to_string()).unwrap_or_default();
         // flo=1e-11 at d1=0.004 asks the trace and 1.4e14 samples more
-        let e = err(Bandpass { flo: Some(1e-11), pad: true, ..Default::default() }, GIB);
+        let e = err(Bandpass { flo: Some(pos(1e-11)), pad: true, ..Default::default() }, GIB);
         assert!(e.starts_with("--pad needs a transform of 143643976371303 samples (the trace and the filter's effective length), about "), "{e}");
         assert!(e.ends_with(" GB budget; raise --flo or lower --nlo, give a larger --mem (gigabytes), or leave out --pad"), "{e}");
         // the slow corner is the one named, and under the band design its width
-        let e = err(Bandpass { flo: Some(1e-9), fhi: Some(1e-8), pad: true, nhi: NonZeroUsize::new(100).unwrap(), ..Default::default() }, GIB);
+        let e = err(Bandpass { flo: Some(pos(1e-9)), fhi: Some(pos(1e-8)), pad: true, nhi: NonZeroUsize::new(100).unwrap(), ..Default::default() }, GIB);
         assert!(e.contains("; raise --fhi or lower --nhi, "), "{e}");
-        let e = err(Bandpass { flo: Some(10.0), fhi: Some(10.0 + 1e-6), pad: true, design: Design::Band, ..Default::default() }, GIB);
+        let e = err(Bandpass { flo: Some(pos(10.0)), fhi: Some(pos(10.0 + 1e-6)), pad: true, design: Design::Band, ..Default::default() }, GIB);
         assert!(e.contains("; widen the band or lower its order, "), "{e}");
         // flo=5 pads to a few hundred samples: within a megabyte, not a kilobyte
-        let p = Bandpass { flo: Some(5.0), pad: true, ..Default::default() };
-        assert!(BandpassPlan::new(1000, 0.004, &p, 1 << 20).is_ok());
+        let p = Bandpass { flo: Some(pos(5.0)), pad: true, ..Default::default() };
+        assert!(BandpassPlan::new(1000, pos(0.004), &p, 1 << 20).is_ok());
         assert!(err(p, 1 << 10).contains(" GB budget; raise --flo or lower --nlo, "));
     }
 
@@ -391,12 +393,10 @@ mod tests {
     fn refusals() {
         let p = |flo, fhi| Bandpass { flo, fhi, ..Default::default() };
         assert!(p(None, None).validate().is_err());
-        assert!(p(Some(-1.0), None).validate().is_err());
-        assert!(p(Some(0.3), Some(0.2)).validate().is_err());
-        assert!(BandpassPlan::new(8, 1.0, &p(None, Some(0.5)), GIB).is_err()); // Nyquist
-        let e = BandpassPlan::new(0, 1.0, &p(None, Some(0.2)), GIB).err().map(|e| e.to_string());
+        assert!(p(Some(pos(0.3)), Some(pos(0.2))).validate().is_err());
+        assert!(BandpassPlan::new(8, pos(1.0), &p(None, Some(pos(0.5))), GIB).is_err()); // Nyquist
+        let e = BandpassPlan::new(0, pos(1.0), &p(None, Some(pos(0.2))), GIB).err().map(|e| e.to_string());
         assert_eq!(e.as_deref(), Some("axis 1 is empty, so there is no trace to filter"));
-        assert!(BandpassPlan::new(8, 0.0, &p(None, Some(0.2)), GIB).is_err());
         assert_eq!(good_size(13), 14);
         assert_eq!(good_size(17), 18);
     }

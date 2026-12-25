@@ -8,7 +8,7 @@
 use crate::axis::Axis;
 use crate::meta::{Meta, MAX_AXES};
 use crate::token;
-use crate::{bail, Result};
+use crate::{bail, Positive, Result};
 
 /// The `n` numbers of a comma-separated list, read as C's strtod reads
 /// each: a list shorter than `n` repeats its last entry, a longer one
@@ -38,7 +38,7 @@ pub fn list(what: &str, s: &str, n: usize) -> Result<Vec<f64>> {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Spike {
     pub n: Vec<Option<i64>>,
-    pub d: Vec<Option<f64>>,
+    pub d: Vec<Option<Positive>>,
     pub o: Vec<Option<f64>>,
     pub label: Vec<Option<String>>,
     pub unit: Vec<Option<String>>,
@@ -110,12 +110,9 @@ impl Spike {
         }
         let mut axes = Vec::with_capacity(nd);
         for (ax, &len) in (1..=nd).zip(&n) {
-            let d = at(&self.d, ax).unwrap_or(if ax == 1 { 0.004 } else { 0.1 });
-            // zero would give every sample one coordinate, and a negative
-            // interval reverses the axis, which reverse does
-            if !(d.is_finite() && d > 0.0) {
-                bail!("--d={ax}={} must be finite and positive", token::double(d));
-            }
+            // a Positive: zero would give every sample one coordinate, and
+            // a negative interval reverses the axis, which reverse does
+            let d = at(&self.d, ax).map_or(if ax == 1 { 0.004 } else { 0.1 }, Positive::get);
             let mut a = Axis::new(len, d, at(&self.o, ax).unwrap_or(0.0));
             a.label = Some(at(&self.label, ax).unwrap_or_else(|| (if ax == 1 { "Time" } else { "Distance" }).into()));
             a.unit = Some(at(&self.unit, ax).unwrap_or_else(|| (if ax == 1 { "s" } else { "km" }).into()));
@@ -200,7 +197,5 @@ mod tests {
         assert!(plan(Spike::default()).contains("required"));
         assert!(plan(Spike { n: vec![Some(0)], ..Spike::default() }).contains("must be positive"));
         assert!(plan(Spike { n: vec![Some(4)], k: vec![Some("5".into())], ..Spike::default() }).contains("outside 0..4"));
-        assert!(plan(Spike { n: vec![Some(4)], d: vec![Some(0.0)], ..Spike::default() }).contains("--d=1=0"));
-        assert!(plan(Spike { n: vec![Some(4)], d: vec![Some(f64::INFINITY)], ..Spike::default() }).contains("finite"));
     }
 }

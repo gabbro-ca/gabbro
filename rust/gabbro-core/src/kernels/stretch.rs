@@ -11,7 +11,7 @@ use std::str::FromStr;
 use crate::axis::snap;
 use crate::meta::{Meta, Value};
 use crate::token;
-use crate::{bail, Error, Real, Result};
+use crate::{bail, Error, Positive, Real, Result};
 
 const KEY_RULE: &str = "stretch_rule";
 const KEY_POWER: &str = "stretch_power";
@@ -74,7 +74,7 @@ impl Map {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct StretchArgs {
     pub rule: Option<Rule>,
-    pub power: Option<f64>,
+    pub power: Option<Positive>,
     pub n1: Option<NonZeroUsize>,
     pub inverse: bool,
 }
@@ -89,22 +89,14 @@ pub struct Stretch {
 
 impl StretchArgs {
     fn power(&self) -> f64 {
-        self.power.unwrap_or(2.0)
+        self.power.map_or(2.0, Positive::get)
     }
 
-    /// The refusals that need no input: a power that is not finite, one
-    /// under the log rule, and one that is not positive.
+    /// The refusal that needs no input: a power under the log rule (one
+    /// is positive by its type).
     pub fn validate(&self) -> Result<()> {
-        let power = self.power();
-        if !power.is_finite() {
-            bail!("--power={} is not finite", token::double(power));
-        }
-        let rule = self.rule.unwrap_or_default();
-        if rule == Rule::Log && self.power.is_some() {
+        if self.rule == Some(Rule::Log) && self.power.is_some() {
             bail!("--power means nothing under --rule=log");
-        }
-        if rule == Rule::Pow && (power.is_nan() || power <= 0.0) {
-            bail!("--power must be positive");
         }
         Ok(())
     }
@@ -120,15 +112,11 @@ impl StretchArgs {
         let Some(ax1) = m.axes.first().filter(|a| a.n > 0) else {
             bail!("axis 1 is empty, so there is no trace to stretch")
         };
-        if ax1.d.is_nan() || ax1.d <= 0.0 {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
+        let d = ax1.interval(1)?.get();
+        if !ax1.o.is_finite() {
+            bail!("o1={} is not finite", token::double(ax1.o));
         }
-        for (key, v) in [("d1", ax1.d), ("o1", ax1.o)] {
-            if !v.is_finite() {
-                bail!("{key}={} is not finite", token::double(v));
-            }
-        }
-        let (nin, o, d) = (ax1.n, ax1.o, ax1.d);
+        let (nin, o) = (ax1.n, ax1.o);
         let mut out = m.clone();
         let (nout, at) = if !self.inverse {
             let rule = self.rule.unwrap_or_default();
@@ -208,10 +196,8 @@ impl StretchArgs {
                 if self.power.is_some() && p != power {
                     bail!("--power contradicts the stretch_power the forward recorded");
                 }
-                if !(p.is_finite() && p > 0.0) {
-                    bail!("the recorded stretch_power is not a positive finite number");
-                }
-                power = p;
+                let Some(p) = Positive::new(p) else { bail!("the recorded stretch_power is not a positive finite number") };
+                power = p.get();
             }
             let rec_n = m.get(KEY_N).and_then(Value::as_int);
             // a recorded count and --n1 compare as numbers, so a recorded 0
@@ -315,6 +301,7 @@ impl Stretch {
 mod tests {
     use super::*;
     use crate::Axis;
+    use crate::positive::pos;
 
     fn ramp_meta(n: usize, d: f64, o: f64) -> Meta {
         let mut a = Axis::new(n, d, o);
@@ -352,9 +339,7 @@ mod tests {
     #[test]
     fn refusals() {
         let e = |a: StretchArgs| a.validate().unwrap_err().message().to_string();
-        assert_eq!(e(StretchArgs { power: Some(f64::INFINITY), ..Default::default() }), "--power=inf is not finite");
-        assert_eq!(e(StretchArgs { rule: Some(Rule::Log), power: Some(2.0), ..Default::default() }), "--power means nothing under --rule=log");
-        assert_eq!(e(StretchArgs { power: Some(0.0), ..Default::default() }), "--power must be positive");
+        assert_eq!(e(StretchArgs { rule: Some(Rule::Log), power: Some(pos(2.0)), ..Default::default() }), "--power means nothing under --rule=log");
         let p = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
         assert_eq!(p(StretchArgs { rule: Some(Rule::Log), ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--rule=log needs an axis that starts after t=0");
         assert_eq!(p(StretchArgs { inverse: true, ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--inv on a file with no stretch_ keys needs --n1 to say the count to restore");

@@ -14,10 +14,10 @@ use rayon::prelude::*;
 
 use crate::axis::{snap, Axis};
 use crate::kernels::fft::{half_len, Complex, RealFft};
-use crate::{bail, Real, Result};
+use crate::{bail, Positive, Real, Result};
 use crate::token;
 
-/// The refusal of a --pmax that is missing or not positive.
+/// The refusal of a missing --pmax.
 pub const PMAX: &str = "--pmax must be given and positive, the slowness half-width in s/m";
 
 /// A beam steer as asked for: the grid's half-width `pmax` in s/m and its
@@ -26,7 +26,7 @@ pub const PMAX: &str = "--pmax must be given and positive, the slowness half-wid
 /// the delays are measured from (the centroid when `reference` is None).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Beamsteer {
-    pub pmax: f64,
+    pub pmax: Positive,
     pub np: NonZeroUsize,
     pub fmin: f64,
     pub fmax: Option<f64>,
@@ -34,17 +34,12 @@ pub struct Beamsteer {
 }
 
 impl Beamsteer {
-    /// The checks before any input, in the C tool's order: a positive and
-    /// finite --pmax, a finite --fmin, an odd --np of at least 3 and a
-    /// --fmin at or above zero.
+    /// The checks before any input, in the C tool's order: a finite
+    /// --fmin, an odd --np of at least 3 and a --fmin at or above zero
+    /// (--pmax is positive by its type).
     pub fn check(&self) -> Result<()> {
-        if self.pmax.is_nan() || self.pmax <= 0.0 {
-            bail!("{PMAX}");
-        }
-        for (key, v) in [("pmax", self.pmax), ("fmin", self.fmin)] {
-            if !v.is_finite() {
-                bail!("--{key}={} is not finite", token::double(v));
-            }
+        if !self.fmin.is_finite() {
+            bail!("--fmin={} is not finite", token::double(self.fmin));
         }
         let np = self.np.get();
         if np < 3 || np.is_multiple_of(2) {
@@ -61,7 +56,7 @@ impl Beamsteer {
 
     /// The grid's spacing.
     fn dp(&self) -> f64 {
-        2.0 * self.pmax / (self.np.get() - 1) as f64
+        2.0 * self.pmax.get() / (self.np.get() - 1) as f64
     }
 
     /// Axes 1 and 2 of a panel: the slowness grid, px or py.
@@ -69,7 +64,7 @@ impl Beamsteer {
         Axis {
             n: self.np.get(),
             d: snap(self.dp()),
-            o: -self.pmax,
+            o: -self.pmax.get(),
             label: Some("Slowness".into()),
             unit: Some("s/m".into()),
         }
@@ -121,7 +116,7 @@ impl Beamsteer {
             df,
             rel,
             np: self.np.get(),
-            pmax: self.pmax,
+            pmax: self.pmax.get(),
             dp: self.dp(),
         })
     }
@@ -250,9 +245,10 @@ impl Steer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn steer(pmax: f64, np: usize) -> Beamsteer {
-        Beamsteer { pmax, np: NonZeroUsize::new(np).unwrap(), fmin: 0.0, fmax: None, reference: None }
+        Beamsteer { pmax: pos(pmax), np: NonZeroUsize::new(np).unwrap(), fmin: 0.0, fmax: None, reference: None }
     }
 
     /// A Ricker wavelet of peak frequency `f` centered at `t0`, `n` samples
@@ -368,8 +364,6 @@ mod tests {
     #[test]
     fn refusals() {
         let msg = |b: Beamsteer| b.check().unwrap_err().to_string();
-        assert!(msg(steer(0.0, 3)).contains("--pmax must be given and positive"));
-        assert!(msg(steer(f64::INFINITY, 3)).contains("--pmax=inf is not finite"));
         assert!(msg(steer(1.0, 4)).contains("--np=4 must be odd"));
         assert!(msg(steer(1.0, 1)).contains("--np=1 must be odd"));
         assert!(msg(steer(1.0, (1 << 33) + 1)).contains("more points than memory"));

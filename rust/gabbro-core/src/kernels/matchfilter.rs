@@ -19,7 +19,7 @@ use std::f64::consts::PI;
 use rayon::prelude::*;
 
 use super::fft::{good_size, Complex, RealFft, RealScratch, SCRATCH_ROWS, SHARED_ROWS};
-use crate::{bail, mem, Error, Real, Result};
+use crate::{bail, mem, Error, Positive, Real, Result};
 use crate::token;
 
 /// What the filter is asked: the damping, the band its mean power is
@@ -121,9 +121,10 @@ impl Params {
     /// The plan for gathers of `n1` samples at `d1`, refused where an
     /// option is out of its range or the transform's buffers do not fit
     /// `budget` bytes.
-    pub fn plan(&self, n1: usize, d1: f64, budget: u64) -> Result<Plan> {
-        if n1 < 2 || d1.is_nan() || d1 <= 0.0 {
-            bail!("a gather needs time on axis 1, two samples or more at a positive interval");
+    pub fn plan(&self, n1: usize, d1: Positive, budget: u64) -> Result<Plan> {
+        let d1 = d1.get();
+        if n1 < 2 {
+            bail!("a gather needs time on axis 1, two samples or more");
         }
         let nf = match self.nfft {
             None => good_size(2 * n1),
@@ -329,6 +330,7 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     #[test]
     fn a_trace_and_itself_two_samples_later_give_a_spike_at_two() {
@@ -336,7 +338,7 @@ mod tests {
         let mut d = vec![0.0f64; 8];
         g[2] = 1.0;
         d[4] = 1.0;
-        let p = Params { eps: 0.0, tmin: Some(0.0), tmax: Some(0.012), ..Params::default() }.plan(8, 0.004, u64::MAX).unwrap();
+        let p = Params { eps: 0.0, tmin: Some(0.0), tmax: Some(0.012), ..Params::default() }.plan(8, pos(0.004), u64::MAX).unwrap();
         let mut s = p.sums();
         p.add(&mut s, &d, &g);
         let (w, _) = p.finish(s).unwrap();
@@ -349,7 +351,7 @@ mod tests {
         let n1 = 20;
         let d: Vec<f64> = (0..n1 * 40).map(|k| ((k * 37) % 23) as f64 - 11.0).collect();
         let g: Vec<f64> = (0..n1 * 40).map(|k| ((k * 13) % 17) as f64 - 8.0).collect();
-        let p = Params::default().plan(n1, 0.004, u64::MAX).unwrap();
+        let p = Params::default().plan(n1, pos(0.004), u64::MAX).unwrap();
         let mut whole = p.sums();
         p.add(&mut whole, &d, &g);
         let want = p.finish(whole).unwrap().0;
@@ -364,15 +366,15 @@ mod tests {
 
     #[test]
     fn options_out_of_range_are_refused() {
-        let e = |p: Params| p.plan(200, 0.004, u64::MAX).err().unwrap().to_string();
+        let e = |p: Params| p.plan(200, pos(0.004), u64::MAX).err().unwrap().to_string();
         assert!(e(Params { nfft: Some(398), ..Params::default() }).contains("at least 399"));
         assert!(e(Params { eps: -1.0, ..Params::default() }).contains("--eps must not be negative"));
         assert!(e(Params { tmin: Some(0.1), tmax: Some(0.0), ..Params::default() }).contains("--tmin at or below --tmax"));
         assert!(e(Params { tmax: Some(1.0), ..Params::default() }).contains("within the 0.796 s each way"));
         assert!(e(Params { fmin: 50.0, fmax: Some(40.0), ..Params::default() }).contains("--fmin from 0 and below --fmax"));
         assert!(e(Params { taper: 1.0, ..Params::default() }).contains("--taper"));
-        assert!(Params::default().plan(1, 0.004, u64::MAX).err().unwrap().to_string().contains("two samples or more"));
-        let big = Params { nfft: Some(1 << 30), ..Params::default() }.plan(200, 0.004, 1 << 30).err().unwrap();
+        assert!(Params::default().plan(1, pos(0.004), u64::MAX).err().unwrap().to_string().contains("two samples or more"));
+        let big = Params { nfft: Some(1 << 30), ..Params::default() }.plan(200, pos(0.004), 1 << 30).err().unwrap();
         assert_eq!(big.kind(), crate::ErrorKind::OutOfMemory);
         assert!(big.to_string().contains("or a smaller --nfft"), "{big}");
     }

@@ -13,7 +13,7 @@ use crate::axis::Axis;
 use crate::kernels::spike::list;
 use crate::meta::Meta;
 use crate::token;
-use crate::{bail, Error, Result};
+use crate::{bail, Error, Positive, Result};
 
 /// The wavelet `--type` names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -45,12 +45,12 @@ pub struct Wavelet {
     /// [`Kind::Ricker`] unless given.
     pub kind: Option<Kind>,
     pub n1: Option<NonZeroUsize>,
-    pub d1: Option<f64>,
+    pub d1: Option<Positive>,
     pub o1: Option<f64>,
     pub t0: Option<f64>,
     pub mag: Option<f64>,
     /// The Ricker peak frequency.
-    pub freq: Option<f64>,
+    pub freq: Option<Positive>,
     /// The Ormsby corners, comma-separated.
     pub f: Option<String>,
 }
@@ -91,17 +91,14 @@ fn ormsby(f: &[f64; 4], t: f64) -> f64 {
 }
 
 impl Wavelet {
-    /// The wavelet, every option checked: a count given and a positive interval,
-    /// the options of the one type given, and its frequencies below the
-    /// Nyquist 1/(2 d1), the Ormsby corners strictly ascending from zero
-    /// or more. The peak is at the middle of the trace unless --t0 says.
+    /// The wavelet, every option checked: a count given, the options of
+    /// the one type given, and its frequencies below the Nyquist 1/(2 d1),
+    /// the Ormsby corners strictly ascending from zero or more (the
+    /// interval and the Ricker frequency are positive by their type). The peak is at the middle of the trace unless --t0 says.
     pub fn plan(&self) -> Result<WaveletPlan> {
         let kind = self.kind.unwrap_or_default();
         let Some(n1) = self.n1.map(NonZeroUsize::get) else { bail!("no --n1 says how many samples") };
-        let d1 = self.d1.unwrap_or(0.004);
-        if !(d1.is_finite() && d1 > 0.0) {
-            bail!("--d1={} is not a finite, positive interval", token::double(d1));
-        }
+        let d1 = self.d1.map_or(0.004, Positive::get);
         let o1 = self.o1.unwrap_or(0.0);
         let t0 = self.t0.unwrap_or(o1 + 0.5 * (n1 - 1) as f64 * d1);
         let nyq = 1.0 / (2.0 * d1);
@@ -109,10 +106,7 @@ impl Wavelet {
             if self.f.is_some() {
                 bail!("--f is ormsby's; ricker takes --freq");
             }
-            let freq = self.freq.unwrap_or(25.0);
-            if !(freq.is_finite() && freq > 0.0) {
-                bail!("--freq={} is not a frequency", token::double(freq));
-            }
+            let freq = self.freq.map_or(25.0, Positive::get);
             if freq >= nyq {
                 bail!("--freq={} is at or past the Nyquist 1/(2 d1) = {}", token::double(freq), token::double(nyq));
             }
@@ -167,10 +161,11 @@ impl WaveletPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     #[test]
     fn the_peak_is_mag_at_t0() {
-        let w = Wavelet { n1: NonZeroUsize::new(3), d1: Some(1.0), freq: Some(0.1), mag: Some(2.0), ..Wavelet::default() };
+        let w = Wavelet { n1: NonZeroUsize::new(3), d1: Some(pos(1.0)), freq: Some(pos(0.1)), mag: Some(2.0), ..Wavelet::default() };
         let s = w.plan().unwrap().samples();
         assert_eq!(s[1], 2.0);
         assert_eq!(s[0], s[2]);
@@ -182,7 +177,7 @@ mod tests {
     fn what_does_not_fit_the_trace_is_refused() {
         let plan = |w: Wavelet| w.plan().err().map(|e| e.message().to_string()).unwrap_or_default();
         let w = Wavelet { n1: NonZeroUsize::new(101), ..Wavelet::default() };
-        assert_eq!(plan(Wavelet { freq: Some(200.0), ..w.clone() }), "--freq=200 is at or past the Nyquist 1/(2 d1) = 125");
+        assert_eq!(plan(Wavelet { freq: Some(pos(200.0)), ..w.clone() }), "--freq=200 is at or past the Nyquist 1/(2 d1) = 125");
         assert!(plan(Wavelet { kind: Some(Kind::Ormsby), f: Some("5,4,40,50".into()), ..w.clone() }).contains("ascend"));
         assert!(plan(Wavelet { kind: Some(Kind::Ormsby), ..w.clone() }).contains("needs its corners"));
         assert!(plan(Wavelet { f: Some("1,2,3,4".into()), ..w.clone() }).contains("ormsby's"));
