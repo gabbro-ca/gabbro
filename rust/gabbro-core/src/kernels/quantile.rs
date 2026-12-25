@@ -82,8 +82,7 @@ impl Quantile {
             if self.abs {
                 *x = x.abs();
             }
-            // -0 as 0, so values that compare equal are equal bits; a plain
-            // add, since an algebraic one (Real::fadd) may be dropped
+            // -0 as 0, so values that compare equal are equal bits
             *x = *x + T::zero();
             x.is_finite()
         });

@@ -120,9 +120,9 @@ fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work)
             let f = p - m as f64;
             let (a, b): (f64, f64) = (trace[m].as_(), trace[m + 1].as_());
             let (a, b) = (a * scale, b * scale);
-            let s = (1.0 - f).fmul(a).fadd(f.fmul(b));
-            *stk = stk.fadd(s);
-            *nrg = nrg.fadd(s.fmul(s));
+            let s = (1.0 - f) * a + f * b;
+            *stk += s;
+            *nrg += s * s;
         }
     }
 }

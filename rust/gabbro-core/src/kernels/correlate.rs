@@ -13,7 +13,7 @@
 
 use multiversion::multiversion;
 
-use crate::{bail, Real, Result};
+use crate::{bail, lanes::dot, Real, Result};
 
 /// The window of lags of two traces of `na` and `nb` samples: `max`
 /// defaults to the longer length less one, every lag at which the two
@@ -82,16 +82,14 @@ pub fn lags<T: Real, U: Real, V: Real>(a: &[T], b: &[U], min: i64, out: &mut [V]
             continue;
         }
         let (a, b) = (&a[(lo + l) as usize..(hi + l) as usize], &b[lo as usize..hi as usize]);
-        *c = V::of_f64(a.iter().zip(b).fold(0.0f64, |s, (x, y)| {
-            let (x, y): (f64, f64) = (x.as_(), y.as_());
-            s.fadd(x.fmul(y))
-        }));
+        *c = V::of_f64(dot(a, b));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lanes::testing::{default_lanes, digest, noise};
 
     /// numpy.correlate(a, b, 'full') by its definition, the lags from
     /// -(nb - 1) to na - 1.
@@ -104,8 +102,10 @@ mod tests {
 
     #[test]
     fn every_window_of_lags_is_the_full_correlation_sliced_and_zero_past_it() {
-        let a: Vec<f64> = (0..7).map(|k| ((k * 37) % 11) as f64 - 5.0).collect();
-        for nb in [1, 3, 7, 10] {
+        // small integers, so every sum is exact, in lanes or not; 17 and up
+        // reach the lanes and their fold
+        for (na, nb) in [(7, 1), (7, 3), (7, 7), (7, 10), (50, 17), (50, 33), (40, 45)] {
+            let a: Vec<f64> = (0..na).map(|k| ((k * 37) % 11) as f64 - 5.0).collect();
             let b: Vec<f64> = (0..nb).map(|k| ((k * 13) % 7) as f64 - 3.0).collect();
             let want = full(&a, &b);
             let w = Lags::new(a.len(), nb, None, None).unwrap();
@@ -134,5 +134,22 @@ mod tests {
             e(Lags::new(5, 3, Some(1), Some(2))),
             "--minlag=2 is above --maxlag=1; the lags run from --minlag to --maxlag"
         );
+    }
+
+    #[test]
+    fn the_output_bytes_are_pinned() {
+        // stability across cpus (the sums by definition are the test above):
+        // taken on macOS arm64, held on every ci leg
+        if !default_lanes() {
+            return;
+        }
+        let a = noise(1500, 31);
+        let b = noise(203, 32);
+        let af: Vec<f32> = a.iter().map(|&v| v as f32).collect();
+        let (mut c, mut d) = (vec![0.0f64; 401], vec![0.0f32; 401]);
+        lags(&a, &b, -200, &mut c);
+        lags(&af, &b, -150, &mut d);
+        let got = [digest(&c), digest(&d)];
+        assert_eq!(got, [0x492c2ff065b05eb6, 0x044b754f4aacf237], "{got:#x?}");
     }
 }
