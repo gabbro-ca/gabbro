@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `af861391` (2026-12-24) Merge rust-review-1224-fixes: rust: the fixes from the local review of 78fac1ce..297c8069 (#694)
 - `efd7e11ea` (2026-12-24) rust: histogram refuses an output its options cannot give before the input is read
 - `a8ff9709b` (2026-12-24) rust: an eventmask --len past half of what a count holds is refused, not a panic
 - `4eb730498` (2026-12-24) rust: winselect and firstmotion refuse an output its options cannot give before a sample is read
