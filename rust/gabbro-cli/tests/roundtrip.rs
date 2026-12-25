@@ -768,6 +768,43 @@ fn a_chain_never_writes_over_the_dip_it_reads() {
     }
 }
 
+/// Nothing writes over the gather matchfilter's --green streams beside
+/// the input a block at a time: the output is refused before it exists,
+/// by the header's name or its binary's, by the tool alone and as a step
+/// of a chain, and the gather is left as it was.
+#[test]
+fn nothing_writes_over_the_green_gather_matchfilter_reads() {
+    let dir = workdir("matchfilter-green-output");
+    fs::create_dir_all(dir.join("dd")).unwrap();
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    let gather = ["--n=1=50", "--d=1=0.004", "--n=2=4"];
+    ok(gb(&dir, &[&["spike", "--k=1=20", "--out=in.rsf"][..], &gather].concat()).output().unwrap());
+    // one green gather with its binary in dd/, one packed
+    ok(gb(&dir, &[&["spike", "--k=1=10", "--out=g.rsf", "--rsf-reldatapath=dd"][..], &gather].concat()).output().unwrap());
+    ok(gb(&dir, &[&["spike", "--k=1=10", "--out=p.rsf"][..], &gather].concat()).output().unwrap());
+    // the plain calls run, so the refusals below are the rule's
+    ok(gb(&dir, &["matchfilter", "in.rsf", "--green=g.rsf", "--out=o.rsf"]).output().unwrap());
+    ok(gb(&dir, &["chain", "in.rsf", "o.rsf", "--", "matchfilter", "--green=p.rsf"]).output().unwrap());
+    let under_dd = ["--out=sub/g.rsf", "--rsf-reldatapath=../dd"];
+    let calls: [&[&str]; 5] = [
+        &["chain", "in.rsf", "g.rsf", "--", "matchfilter", "--green=g.rsf"],
+        &["chain", "in.rsf", "p.rsf", "--", "matchfilter", "--green=p.rsf"],
+        &["chain", "in.rsf", under_dd[0], under_dd[1], "--", "matchfilter", "--green=g.rsf"],
+        &["matchfilter", "in.rsf", "--green=g.rsf", under_dd[0], under_dd[1]],
+        &["matchfilter", "in.rsf", "--green=p.rsf", "--out=p.rsf"],
+    ];
+    let held = ["g.rsf", "dd/g.rsf@", "p.rsf"];
+    let keep: Vec<Vec<u8>> = held.iter().map(|f| fs::read(dir.join(f)).unwrap()).collect();
+    for call in calls {
+        let o = gb(&dir, call).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("is also an input"), "{call:?}: {err}");
+        for (f, was) in held.iter().zip(&keep) {
+            assert_eq!(&fs::read(dir.join(f)).unwrap(), was, "{call:?} changed {f}");
+        }
+    }
+}
+
 /// A count of bins past what memory holds (a mistyped --n1) is refused
 /// before any bin is made, alone and in a chain, and nothing is written.
 #[test]

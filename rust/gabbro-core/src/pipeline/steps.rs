@@ -3581,6 +3581,12 @@ impl MatchfilterRun {
 }
 
 impl TraceRun for MatchfilterRun {
+    /// The files --green reads, which no output may overwrite while the
+    /// trace pairs are taken from them.
+    fn reads(&self) -> Vec<PathBuf> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).green.files()
+    }
+
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         let mut st = self.state.lock().map_err(|_| Error::new("an earlier block failed"))?;
         let n = b.len() / self.n1;
