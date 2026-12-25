@@ -469,12 +469,12 @@ fn a_side_output_the_form_cannot_spell_is_refused_before_any_work() {
     }
 }
 
-/// winselect and firstmotion make their output once the input is read,
-/// and what its options cannot give is refused before that: samples the
-/// form has no spelling for, and a form or a datapath on an output that
-/// is not RSF. The inputs here are pipes that end early, which a read
-/// would say first, and nothing is written: not winselect's --rmsout
-/// either, which holds the output's type and so falls with it.
+/// winselect, firstmotion and histogram make their output once the input
+/// is read, and what its options cannot give is refused before that:
+/// samples the form has no spelling for, and a form or a datapath on an
+/// output that is not RSF. The inputs here are pipes that end early,
+/// which a read would say first, and nothing is written: not winselect's
+/// --rmsout either, which holds the output's type and so falls with it.
 #[test]
 fn an_output_its_options_cannot_give_is_refused_before_the_input_is_read() {
     let dir = workdir("output-options-early");
@@ -489,16 +489,19 @@ fn an_output_its_options_cannot_give_is_refused_before_the_input_is_read() {
     // four traces of 50 floats in the header and one in the pipe
     let record = short("n1=50\nn2=4\n", "native_float", (0..50).flat_map(|i| (i as f32).to_ne_bytes()).collect());
     one_pick(&dir);
-    let tools: [(&[&str], &[u8]); 2] = [
-        (&["winselect", "--keep=60", "--rmsout=side.rsf"], &windows),
-        (&["firstmotion", "--picks=pk.rsf", "--events=ev.rsf", "--up=1", "--polout=side.rsf"], &record),
+    // each with the type its output holds: the input's, the labels' and the counts'
+    let tools: [(&[&str], &[u8], &str); 3] = [
+        (&["winselect", "--keep=60", "--rmsout=side.rsf"], &windows, "float64"),
+        (&["firstmotion", "--picks=pk.rsf", "--events=ev.rsf", "--up=1", "--polout=side.rsf"], &record, "float64"),
+        (&["histogram", "--n1=4", "--min=0", "--max=50"], &record, "int32"),
     ];
-    let refused: [(&[&str], &str); 3] = [
-        (&["--rsf-form=xdr", "--out=o.rsf"], "an RSF xdr binary holds float samples only, not float64"),
-        (&["--rsf-form=ascii", "--out=o.zarr"], "a zarr store has no RSF form"),
-        (&["--rsf-reldatapath", "--out=o.zarr"], "o.zarr is a zarr store, which has no RSF datapath"),
-    ];
-    for (tool, input) in tools {
+    for (tool, input, holds) in tools {
+        let unspelled = format!("an RSF xdr binary holds float samples only, not {holds}");
+        let refused: [(&[&str], &str); 3] = [
+            (&["--rsf-form=xdr", "--out=o.rsf"], &unspelled),
+            (&["--rsf-form=ascii", "--out=o.zarr"], "a zarr store has no RSF form"),
+            (&["--rsf-reldatapath", "--out=o.zarr"], "o.zarr is a zarr store, which has no RSF datapath"),
+        ];
         for (opts, said) in refused {
             let args = [tool, opts].concat();
             let mut child = gb(&dir, &args).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
