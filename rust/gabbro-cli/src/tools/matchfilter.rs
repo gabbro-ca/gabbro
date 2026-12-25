@@ -119,6 +119,7 @@ impl ToolArgs for Args {
         let (inputs, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[green])?;
         cli::side_outputs(&self.common, &[green], &[("specout", self.specout.as_deref())])?;
+        cli::side_form(&self.common, "specout", self.specout.as_deref(), Dtype::C32)?;
         let spectrum = Spectrum::default();
         let stamp = cli::stamp(Self::NAME, m, &inputs);
         let mut p = Pipeline::new();

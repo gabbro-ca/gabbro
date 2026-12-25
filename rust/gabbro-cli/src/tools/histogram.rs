@@ -73,6 +73,9 @@ impl ToolArgs for Args {
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let h = self.histogram();
         let (inputs, output) = self.common.files(1)?;
+        // the counts are int whatever the input holds, so what the output's
+        // options cannot give is refused before the input opens
+        self.common.check_output(output.as_deref(), Dtype::I32)?;
         let mut inp = Reader::open(inputs[0].as_deref())?;
         for note in inp.notes() {
             eprintln!("histogram: {note}");

@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 
 use crate::io::any::writes_store;
 use crate::io::dtype::{Dtype, Precision};
+use crate::io::rsf::check_encoding;
 use crate::io::{Block, Encoding, Layout, Reader, Sink, Source, Writer};
 use crate::meta::Meta;
 use crate::{bail, Result};
@@ -176,10 +177,34 @@ pub fn write(path: &Path, meta: &Meta, dtype: Dtype, block: Block, layout: Layou
 /// as large as the output), its format and placement as [`write`]'s. The
 /// caller starts, writes and finishes it.
 pub fn writer(path: &Path, meta: &Meta, dtype: Dtype, layout: Layout, form: Encoding, inputs: &[PathBuf]) -> Result<Writer> {
-    let stream = path.extension().is_some_and(|e| e == "arrows" || e == "arrow");
     // a store or a stream has no datapath and no form
-    let (layout, form) = if writes_store(path) || stream { (Layout::Auto, Encoding::Native) } else { (layout, form) };
+    let (layout, form) = if writes_rsf(path) { (layout, form) } else { (Layout::Auto, Encoding::Native) };
     Writer::create_as(Some(path), meta, dtype, None, layout, form, inputs)
+}
+
+/// Whether the side output `path` is written as RSF, which alone has a
+/// datapath and a form: a store or an arrow stream has neither.
+fn writes_rsf(path: &Path) -> bool {
+    let stream = path.extension().is_some_and(|e| e == "arrows" || e == "arrow");
+    !(writes_store(path) || stream)
+}
+
+/// The side output `path` named by `--key`, of `dtype` samples, held to
+/// the form the call asks of its RSF files: refused when RSF cannot
+/// spell them so (only float has an xdr and an ascii form). The file's
+/// writer refuses the same as it is made, which for a side output
+/// written whole is once the run is done, so a tool asks here before any
+/// work. A store or an arrow stream has no form and holds any samples.
+pub fn check_form(key: &str, path: &Path, dtype: Dtype, form: Encoding) -> Result<()> {
+    if writes_rsf(path) && check_encoding(dtype, form).is_err() {
+        bail!(
+            "--{key}='{}' would hold {dtype} samples, and an RSF {} binary holds float samples only; name it as a \
+             store or an arrow stream (.zarr, .arrows), which have no form, or leave out --rsf-form",
+            path.display(),
+            form.name()
+        );
+    }
+    Ok(())
 }
 
 #[cfg(test)]

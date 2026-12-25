@@ -444,6 +444,12 @@ pub fn same_note(same: usize) -> String {
     format!("{same} pair(s) of stations at one point dropped")
 }
 
+/// The line said when traces holding a sample that is not finite were
+/// left out, in ftan's words (issue #681).
+pub fn bad_note(bad: u64) -> String {
+    format!("{bad} trace(s) held a sample that is not finite and were left out")
+}
+
 /// The side outputs a run makes besides the dots, which decide what is
 /// computed: the curves (and their mask) and the group velocities, whose
 /// ratio is taken even with no ratio gate.
@@ -489,7 +495,8 @@ pub struct Scan {
 /// One master's pairs, in order: the dots (axis 1 the crossings, then
 /// the branches, then the pairs), and when asked for the curves, their
 /// mask and the group velocities, and the counts of the crossings found,
-/// dropped by the ratio and kept.
+/// dropped by the ratio and kept, and of the traces left out for a
+/// sample that is not finite.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Master {
     pub dots: Vec<Complex<f32>>,
@@ -499,6 +506,7 @@ pub struct Master {
     pub crossings: u64,
     pub low: u64,
     pub kept: u64,
+    pub bad: u64,
 }
 
 fn next_pow2(n: usize) -> usize {
@@ -643,6 +651,7 @@ impl Scan {
             out.crossings += p.crossings;
             out.low += p.low;
             out.kept += p.kept;
+            out.bad += p.bad;
         }
         out
     }
@@ -650,13 +659,16 @@ impl Scan {
     /// One pair: the trace `x` of nt lags, its stations `r_m` metres apart.
     fn pair(&self, x: &[f32], r_m: f32, w: &mut Work) -> Master {
         let (nt, it0, nfft, ntc, nz, nb) = (self.nt, self.it0, self.nfft, self.ntc, self.nz, self.nb);
+        // a trace holding a sample that is not finite is left out, read
+        // as zeros, and counted, as ftan has it (issue #681)
+        let bad = x.iter().any(|v| !v.is_finite());
         // the causal trace, folded
         let fold = self.fold.sign();
         w.tbuf.fill(0.0);
         let kmv = (nt - 1 - it0).min(nfft - 1);
         for k in 0..=kmv {
-            let fwd = x[it0 + k];
-            let rev = if fold != 0 && k <= it0 { x[it0 - k] } else { 0.0 };
+            let fwd = if bad { 0.0 } else { x[it0 + k] };
+            let rev = if !bad && fold != 0 && k <= it0 { x[it0 - k] } else { 0.0 };
             w.tbuf[k] = if fold != 0 { 0.5f32 * (fwd + fold as f32 * rev) } else { fwd };
         }
         let m = self.t0mute;
@@ -683,7 +695,7 @@ impl Scan {
         // the crossings, each a dot on every branch
         w.dots.fill((0.0, 0.0));
         w.cnt.fill(0);
-        let mut out = Master::default();
+        let mut out = Master { bad: u64::from(bad), ..Master::default() };
         if self.sides.gvel {
             out.gvel = vec![Complex::new(0.0, 0.0); nz];
         }
@@ -1167,5 +1179,30 @@ mod tests {
         }
         assert!(m.dots[4..8].iter().all(|d| d.re == 0.0 && d.im == 0.0));
         assert_eq!(summary(1, &m, 0.0), "1 pair(s), 4 crossings, 4 kept (no ratio gate)");
+    }
+
+    #[test]
+    fn a_trace_holding_a_sample_that_is_not_finite_is_left_out_and_counted() {
+        // issue #681: the same pair of spikes, beside a copy with one nan and
+        // one with an inf; each spoiled pair keeps its place with zeros
+        let (nh, dt, j) = (100usize, 0.01, 10usize);
+        let n = 2 * nh + 1;
+        let mut x = vec![0.0f32; 3 * n];
+        for p in 0..3 {
+            x[p * n + nh + j] = 1.0;
+            x[p * n + nh - j] = 1.0;
+        }
+        x[n + 3] = f32::NAN;
+        x[2 * n + nh] = f32::INFINITY;
+        let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 8, nbranch: 3, pad: Some(4096), ..Default::default() };
+        let s = Scan::new(&z, Kernel::J0, Fold::Even, n, -(nh as f64) * dt, dt, Sides::default()).unwrap();
+        let m = s.master(&x, &[(0, 1000.0), (1, 1000.0), (2, 1000.0)]);
+        assert_eq!((m.dots.len(), m.crossings, m.kept, m.bad), (72, 4, 4, 2));
+        assert!(m.dots[..24].iter().any(|d| d.re != 0.0));
+        assert!(m.dots[24..].iter().all(|d| d.re == 0.0 && d.im == 0.0));
+        assert_eq!(bad_note(m.bad), "2 trace(s) held a sample that is not finite and were left out");
+        let clean = s.master(&x[..n], &[(0, 1000.0)]);
+        assert_eq!(clean.dots[..], m.dots[..24]);
+        assert_eq!(clean.bad, 0);
     }
 }
