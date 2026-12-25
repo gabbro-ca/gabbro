@@ -1961,7 +1961,7 @@ dots volume is held in memory.</p>
 <td><code>ref=</code></td>
 <td>string, file in</td>
 <td><code>-</code></td>
-<td>a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 &gt;= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says. Refused: two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2</td>
+<td>a reference curve: float, frequency on axis 1; n2 = 1 the curve, n2 = 3 its third row, n2 &gt;= 4 its third and fourth rows (an HVSR envelope's median and 95th percentile) blended by p95wt=; m/s, or km/s when its largest value is below 50, which stderr says; a bin of zero, as pickpanel writes outside its curve, is outside the curve and is left out and counted on stderr, the curve held at its ends past them. Refused: a curve zero at every frequency, two or more rows on an axis 2 labelled Pair (the picks of pickdisp, ftan and this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), and n2 = 2</td>
 </tr>
 <tr>
 <td><code>recs=</code></td>
@@ -2193,7 +2193,7 @@ gbpickheatmap<span class="w"> </span><span class="nv">pairs</span><span class="o
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>346b20bec92e</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>c588d772df0c</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
