@@ -71,7 +71,7 @@ def test_a_plane_wave_peaks_at_its_slowness(recs):
 
 @pytest.mark.parametrize("kw, match", [
     ({"np": 4}, "must be odd"),
-    ({"pmax": 0.0}, "must be given and positive"),
+    ({"pmax": 0.0}, "not a finite number above zero"),
     ({"ref": 5}, "names a receiver the input lacks"),
     ({"fmin": 200.0}, "no frequency bin"),
 ])

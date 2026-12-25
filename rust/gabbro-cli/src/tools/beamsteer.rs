@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use clap::ArgMatches;
 use gabbro_core::kernels::beamsteer::{Beamsteer, PMAX};
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{bail, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -44,8 +44,8 @@ pub struct Args {
     #[arg(long, value_name = "FILE")]
     pub recs: Option<PathBuf>,
     /// the grid's half-width in slowness, s/m; must be given and positive
-    #[arg(long)]
-    pub pmax: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub pmax: Option<Positive>,
     /// grid points per slowness axis; odd, at least 3 [default: 51]
     #[arg(long, value_parser = cli::count)]
     pub np: Option<NonZeroUsize>,

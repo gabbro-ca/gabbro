@@ -68,6 +68,18 @@ deburst (float or double data only): a complex file is refused with the truth, n
 pwd (the dip file must be float or double): a native_int file still gets "run dd first"
 pwd (the dip file must be float or double): a complex file is refused with the truth, never "run dd first"
 
+# a value that must be finite and above zero is refused by the option's
+# own parser, in clap's three lines, before the tool runs
+firstmotion refuses before=0 in one line
+firstmotion refuses before=-1 in one line
+firstmotion refuses before=nan in one line
+firstmotion refuses before=inf in one line
+firstmotion refuses after=0 in one line
+firstmotion refuses after=-0.05 in one line
+firstmotion refuses snr=0 in one line
+firstmotion refuses snr=-3 in one line
+firstmotion refuses snr=inf in one line
+
 # a refusal names the option the way the rust command line spells it
 # (--count where C's says count=)
 stack refuses count=live with op=argmax, in one line

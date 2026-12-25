@@ -7,7 +7,7 @@
 use rayon::prelude::*;
 
 use crate::axis::snap_sum;
-use crate::Real;
+use crate::{Positive, Real};
 use crate::token;
 
 /// The moveout of a gather: its time axis, the rms velocity at each
@@ -18,7 +18,7 @@ use crate::token;
 pub struct Moveout {
     pub n1: usize,
     pub o1: f64,
-    pub d1: f64,
+    pub d1: Positive,
     /// one positive velocity per time sample
     pub vel: Vec<f64>,
     pub n2: usize,
@@ -41,7 +41,7 @@ pub struct Map {
 impl Moveout {
     /// The zero-offset time of sample `i`.
     pub fn t0(&self, i: usize) -> f64 {
-        self.o1 + i as f64 * self.d1
+        self.o1 + i as f64 * self.d1.get()
     }
 
     /// The offset of trace `j` of a gather.
@@ -108,11 +108,11 @@ fn samples(n: u64) -> &'static str {
 /// The end of a line that names the longest band: `wide` samples from
 /// sample `iwide` of the trace at offset `at`.
 pub fn band_place(mo: &Moveout, wide: usize, iwide: usize, at: f64) -> String {
-    let b1 = token::double(snap_sum(mo.o1, iwide as f64 * mo.d1));
+    let b1 = token::double(snap_sum(mo.o1, iwide as f64 * mo.d1.get()));
     if wide == 1 {
         format!("at zero-offset time {b1} at offset {}", token::double(at))
     } else {
-        let b2 = token::double(snap_sum(mo.o1, (iwide + wide - 1) as f64 * mo.d1));
+        let b2 = token::double(snap_sum(mo.o1, (iwide + wide - 1) as f64 * mo.d1.get()));
         format!("from zero-offset time {b1} to {b2} at offset {}", token::double(at))
     }
 }
@@ -132,7 +132,7 @@ impl Nmo {
     /// `t` is zeroed: muted, or past the end of the trace.
     fn gone(&self, i: usize, t: f64) -> bool {
         let mo = &self.mo;
-        (self.stretch != 0.0 && t > self.stretch * mo.t0(i)) || (t - mo.o1) / mo.d1 > (mo.n1 - 1) as f64
+        (self.stretch != 0.0 && t > self.stretch * mo.t0(i)) || (t - mo.o1) / mo.d1.get() > (mo.n1 - 1) as f64
     }
 
     /// The gathers of `inp`, n2 traces of n1 samples each, corrected into
@@ -151,7 +151,7 @@ impl Nmo {
                     *oi = U::zero();
                     continue;
                 }
-                let mut p = (t - mo.o1) / mo.d1;
+                let mut p = (t - mo.o1) / mo.d1.get();
                 if p > (n1 - 1) as f64 {
                     *oi = U::zero();
                     continue;
@@ -216,7 +216,7 @@ impl Nmo {
                  {nturn} of {} offsets, up to zero-offset time {} at offset {}",
                 samples(ncorn),
                 mo.n2,
-                token::double(snap_sum(mo.o1, ideep as f64 * mo.d1)),
+                token::double(snap_sum(mo.o1, ideep as f64 * mo.d1.get())),
                 token::double(mo.shown(jdeep))
             ));
         }
@@ -297,8 +297,8 @@ impl Inmo {
                 *oi = U::of_f64((1.0 - f) * at(lo) + f * at(hi));
                 continue;
             }
-            let t0 = mo.o1 + mo.d1 * (lo as f64 + (ti - t[lo]) / (t[hi] - t[lo]));
-            let mut p = (t0 - mo.o1) / mo.d1;
+            let t0 = mo.o1 + mo.d1.get() * (lo as f64 + (ti - t[lo]) / (t[hi] - t[lo]));
+            let mut p = (t0 - mo.o1) / mo.d1.get();
             if p < 0.0 {
                 p = 0.0;
             }
@@ -384,7 +384,7 @@ impl Correction for Inmo {
                  to zero-offset time {} at offset {}",
                 samples(nzero),
                 mo.n2,
-                token::double(snap_sum(mo.o1, ideep as f64 * mo.d1)),
+                token::double(snap_sum(mo.o1, ideep as f64 * mo.d1.get())),
                 token::double(mo.shown(jdeep))
             ));
         }
@@ -404,9 +404,10 @@ impl Correction for Inmo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn moveout(n1: usize, d1: f64, vel: Vec<f64>, n2: usize, d2: f64) -> Moveout {
-        Moveout { n1, o1: 0.0, d1, vel, n2, o2: 0.0, d2, x: None }
+        Moveout { n1, o1: 0.0, d1: pos(d1), vel, n2, o2: 0.0, d2, x: None }
     }
 
     #[test]

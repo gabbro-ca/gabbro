@@ -14,10 +14,10 @@ use rayon::prelude::*;
 
 use crate::axis::{snap, Axis};
 use crate::kernels::fft::{half_len, Complex, RealFft};
-use crate::{bail, Real, Result};
+use crate::{bail, Positive, Real, Result};
 use crate::token;
 
-/// The refusal of a --pmax that is missing or not positive.
+/// The refusal of a missing --pmax.
 pub const PMAX: &str = "--pmax must be given and positive, the slowness half-width in s/m";
 
 /// A beam steer as asked for: the grid's half-width `pmax` in s/m and its
@@ -26,7 +26,7 @@ pub const PMAX: &str = "--pmax must be given and positive, the slowness half-wid
 /// the delays are measured from (the centroid when `reference` is None).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Beamsteer {
-    pub pmax: f64,
+    pub pmax: Positive,
     pub np: NonZeroUsize,
     pub fmin: f64,
     pub fmax: Option<f64>,
@@ -34,17 +34,12 @@ pub struct Beamsteer {
 }
 
 impl Beamsteer {
-    /// The checks before any input, in the C tool's order: a positive and
-    /// finite --pmax, a finite --fmin, an odd --np of at least 3 and a
-    /// --fmin at or above zero.
+    /// The checks before any input, in the C tool's order: a finite
+    /// --fmin, an odd --np of at least 3 and a --fmin at or above zero
+    /// (--pmax is positive by its type).
     pub fn check(&self) -> Result<()> {
-        if self.pmax.is_nan() || self.pmax <= 0.0 {
-            bail!("{PMAX}");
-        }
-        for (key, v) in [("pmax", self.pmax), ("fmin", self.fmin)] {
-            if !v.is_finite() {
-                bail!("--{key}={} is not finite", token::double(v));
-            }
+        if !self.fmin.is_finite() {
+            bail!("--fmin={} is not finite", token::double(self.fmin));
         }
         let np = self.np.get();
         if np < 3 || np.is_multiple_of(2) {
@@ -61,7 +56,7 @@ impl Beamsteer {
 
     /// The grid's spacing.
     fn dp(&self) -> f64 {
-        2.0 * self.pmax / (self.np.get() - 1) as f64
+        2.0 * self.pmax.get() / (self.np.get() - 1) as f64
     }
 
     /// Axes 1 and 2 of a panel: the slowness grid, px or py.
@@ -69,7 +64,7 @@ impl Beamsteer {
         Axis {
             n: self.np.get(),
             d: snap(self.dp()),
-            o: -self.pmax,
+            o: -self.pmax.get(),
             label: Some("Slowness".into()),
             unit: Some("s/m".into()),
         }
@@ -79,8 +74,9 @@ impl Beamsteer {
     /// the receivers at `xy` (x and y of each, `n2` of them). Refuses a
     /// --ref past the receivers, a non-finite --fmax, a band that holds
     /// no bin of the window's transform and a coordinate that is not
-    /// finite. Wants `n1 >= 2`, `n2 >= 2` and a positive finite `d1`.
-    pub fn plan(&self, n1: usize, d1: f64, xy: &[[f64; 2]]) -> Result<Steer> {
+    /// finite. Wants `n1 >= 2` and `n2 >= 2`.
+    pub fn plan(&self, n1: usize, d1: Positive, xy: &[[f64; 2]]) -> Result<Steer> {
+        let d1 = d1.get();
         let n2 = xy.len();
         if let Some(r) = self.reference
             && r >= n2
@@ -121,7 +117,7 @@ impl Beamsteer {
             df,
             rel,
             np: self.np.get(),
-            pmax: self.pmax,
+            pmax: self.pmax.get(),
             dp: self.dp(),
         })
     }
@@ -250,9 +246,10 @@ impl Steer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn steer(pmax: f64, np: usize) -> Beamsteer {
-        Beamsteer { pmax, np: NonZeroUsize::new(np).unwrap(), fmin: 0.0, fmax: None, reference: None }
+        Beamsteer { pmax: pos(pmax), np: NonZeroUsize::new(np).unwrap(), fmin: 0.0, fmax: None, reference: None }
     }
 
     /// A Ricker wavelet of peak frequency `f` centered at `t0`, `n` samples
@@ -271,7 +268,7 @@ mod tests {
         // the tool.toml example: receivers at x = 0 and 100, a spike at the
         // first sample of both
         let b = steer(0.01, 3);
-        let s = b.plan(2, 1.0, &[[0.0, 0.0], [100.0, 0.0]]).unwrap();
+        let s = b.plan(2, pos(1.0), &[[0.0, 0.0], [100.0, 0.0]]).unwrap();
         let p = s.panels(&[1.0f32, 0.0, 1.0, 0.0]);
         assert_eq!(p, vec![0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5]);
     }
@@ -285,7 +282,7 @@ mod tests {
         let (px, py) = (4e-4, -2e-4);
         let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 20.0, 0.4, px * x + py * y)).collect();
         let b = steer(1e-3, 11);
-        let s = b.plan(n1, dt, &xy).unwrap();
+        let s = b.plan(n1, pos(dt), &xy).unwrap();
         let p = s.panels(&win);
         let at = |p_: f64| ((p_ + 1e-3) / 2e-4).round() as usize;
         let peak = at(py) * 11 + at(px);
@@ -299,8 +296,8 @@ mod tests {
         let (n1, dt) = (64, 0.004);
         let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0]];
         let win: Vec<f64> = xy.iter().flat_map(|&[x, _]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x)).collect();
-        let a = steer(1e-3, 5).plan(n1, dt, &xy).unwrap().panels(&win);
-        let b = Beamsteer { reference: Some(2), ..steer(1e-3, 5) }.plan(n1, dt, &xy).unwrap().panels(&win);
+        let a = steer(1e-3, 5).plan(n1, pos(dt), &xy).unwrap().panels(&win);
+        let b = Beamsteer { reference: Some(2), ..steer(1e-3, 5) }.plan(n1, pos(dt), &xy).unwrap().panels(&win);
         for (x, y) in a.iter().zip(&b) {
             assert!((x - y).abs() < 1e-12, "{x} {y}");
         }
@@ -312,7 +309,7 @@ mod tests {
         let xy = [[0.0, 0.0], [50.0, 0.0]];
         let mut data: Vec<f32> = xy.iter().flat_map(|_| ricker(n1, dt, 10.0, 0.1, 0.0)).map(|v| v as f32).collect();
         data.extend(vec![0.0f32; 2 * n1]);
-        let s = steer(1e-3, 3).plan(n1, dt, &xy).unwrap();
+        let s = steer(1e-3, 3).plan(n1, pos(dt), &xy).unwrap();
         let each = s.panels(&data);
         assert!(each[9..].iter().all(|&v| v == 0.0));
         assert_eq!(s.stacked(&data), each[..9].to_vec());
@@ -324,7 +321,7 @@ mod tests {
         let (n1, dt) = (64, 0.004);
         let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0], [70.0, -110.0]];
         let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x - 1e-4 * y)).collect();
-        let s = steer(1e-3, 5).plan(n1, dt, &xy).unwrap();
+        let s = steer(1e-3, 5).plan(n1, pos(dt), &xy).unwrap();
         let got = s.panels(&win);
         // the same sum by the plain operators, which never fuse or reorder
         let mut spec = vec![Complex::new(0.0, 0.0); s.rel.len() * s.nk];
@@ -368,13 +365,11 @@ mod tests {
     #[test]
     fn refusals() {
         let msg = |b: Beamsteer| b.check().unwrap_err().to_string();
-        assert!(msg(steer(0.0, 3)).contains("--pmax must be given and positive"));
-        assert!(msg(steer(f64::INFINITY, 3)).contains("--pmax=inf is not finite"));
         assert!(msg(steer(1.0, 4)).contains("--np=4 must be odd"));
         assert!(msg(steer(1.0, 1)).contains("--np=1 must be odd"));
         assert!(msg(steer(1.0, (1 << 33) + 1)).contains("more points than memory"));
         assert!(msg(Beamsteer { fmin: -1.0, ..steer(1.0, 3) }).contains("--fmin=-1 must not be negative"));
-        let plan = |b: Beamsteer, xy: &[[f64; 2]]| b.plan(8, 0.5, xy).err().map(|e| e.to_string()).unwrap_or_default();
+        let plan = |b: Beamsteer, xy: &[[f64; 2]]| b.plan(8, pos(0.5), xy).err().map(|e| e.to_string()).unwrap_or_default();
         let two = [[0.0, 0.0], [1.0, 0.0]];
         assert!(plan(Beamsteer { reference: Some(2), ..steer(1.0, 3) }, &two).contains("--ref=2 names a receiver"));
         // bins are 0.25 Hz apart up to 1 Hz
@@ -384,6 +379,6 @@ mod tests {
         assert!(plan(Beamsteer { fmax: Some(f64::NAN), ..steer(1.0, 3) }, &two).contains("--fmax=nan is not finite"));
         assert!(plan(steer(1.0, 3), &[[0.0, 0.0], [f64::NAN, 0.0]]).contains("--recs holds nan for receiver 1"));
         // an edge on a bin's own frequency keeps the bin
-        assert!(Beamsteer { fmin: 0.25, fmax: Some(0.25), ..steer(1.0, 3) }.plan(8, 0.5, &two).is_ok());
+        assert!(Beamsteer { fmin: 0.25, fmax: Some(0.25), ..steer(1.0, 3) }.plan(8, pos(0.5), &two).is_ok());
     }
 }

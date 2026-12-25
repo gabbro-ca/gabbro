@@ -10,7 +10,7 @@ use std::num::NonZeroUsize;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::deburst::{Back, Clip, Deburst, Domain, Level};
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{bail, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -62,8 +62,8 @@ pub struct Args {
     #[arg(long, value_parser = cli::count)]
     pub rect: Option<NonZeroUsize>,
     /// --back=local: the threshold is this many times the running median [default: 3]
-    #[arg(long)]
-    pub ratio: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub ratio: Option<Positive>,
     /// --domain=time, --clip=hard: passes, each on the last one's output [default: 1]
     #[arg(long, value_parser = cli::count)]
     pub niter: Option<NonZeroUsize>,
@@ -87,6 +87,9 @@ pub enum Background {
     Global,
     Local,
 }
+
+/// --ratio when not given.
+const RATIO: Positive = Positive::new(3.0).unwrap();
 
 impl Args {
     /// The one threshold of a trace.
@@ -141,7 +144,7 @@ impl Args {
                 let Some(rect) = self.rect else {
                     bail!("--back=local needs --rect, the running median's half-width plus one in bins");
                 };
-                Ok(Domain::Freq(Back::Local { rect, ratio: self.ratio.unwrap_or(3.0) }))
+                Ok(Domain::Freq(Back::Local { rect, ratio: self.ratio.unwrap_or(RATIO) }))
             }
         }
     }

@@ -108,12 +108,7 @@ impl Fft3 {
         if a.n == 0 {
             bail!("axis {axis} is empty, so there is no line to transform");
         }
-        if !(a.d.is_finite() && a.d > 0.0) {
-            bail!(
-                "axis {axis} has no finite, positive sampling interval (d{axis}), so the transformed axis cannot be \
-                 derived; put d{axis}= first"
-            );
-        }
+        a.interval(axis)?;
         let mut meta = m.clone();
         meta.remove_prefix(&key(axis, ""));
         let (nfft, shift, inverse) = match self.dir {
