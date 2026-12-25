@@ -3175,7 +3175,7 @@ impl StepSpec for CorrelateSpec {
             Some(a) if a.n >= 1 => a.clone(),
             _ => bail!("the first input has no axis 1 to correlate along"),
         };
-        a1.interval(1)?;
+        let d1 = a1.interval(1)?.get();
         let b = side::read_real_or_stdin("with", &self.0.with)?;
         let b1 = match b.meta.axes.first() {
             Some(a) if a.n >= 1 => a.clone(),
@@ -3203,7 +3203,7 @@ impl StepSpec for CorrelateSpec {
         let lags = Lags::new(na, nb, self.0.maxlag, self.0.minlag)?;
         let out = if dtype == Dtype::F64 || b.is_double() { Dtype::F64 } else { Dtype::F32 };
         let mut meta = m.clone();
-        let o = snap(a1.o - b1.o + lags.min() as f64 * a1.d);
+        let o = snap(a1.o - b1.o + lags.min() as f64 * d1);
         meta.axes[0] = Axis { n: lags.len(), o, label: Some("Lag".into()), ..a1 };
         if holds_nothing(m) {
             return Ok(nothing(meta, out));
@@ -3375,7 +3375,7 @@ impl StepSpec for TimeshiftSpec {
         if gone > 0 {
             self.1.say(format!(
                 "note: {gone} of {ntr} traces are shifted past their ends by more than {}, and are zero",
-                token::double(a1.n as f64 * a1.d)
+                token::double(a1.n as f64 * d1.get())
             ));
         }
         let run = TimeshiftRun { shifter, n: a1.n };
@@ -3491,7 +3491,7 @@ impl StepSpec for MatchfilterSpec {
             bail!("no trace pair holds samples in both gathers, so there is nothing to match");
         }
         let mut meta = m.clone();
-        meta.axes[0] = Axis { n: plan.nlag(), o: snap(a1.d * plan.jmin() as f64), label: Some("Lag".into()), ..a1.clone() };
+        meta.axes[0] = Axis { n: plan.nlag(), o: snap(d1.get() * plan.jmin() as f64), label: Some("Lag".into()), ..a1.clone() };
         for ax in &mut meta.axes[1..] {
             *ax = Axis::new(1, 1.0, 0.0);
         }
@@ -4188,7 +4188,7 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
     }
     let ev = fm_table("events", &a.events, 3, "event,start,picks", "event, start, picks")?;
     firstmotion::hold(&ev.meta, "events", epoch.as_deref(), ids.as_deref(), true, false, notes)?;
-    firstmotion::check_events(&ev.values, ax1.o, ax1.d, n1)?;
+    firstmotion::check_events(&ev.values, ax1.o, d1.get(), n1)?;
     let pk = fm_table("picks", &a.picks, 5, "event,station,phase,time,unc", "event, station, phase, time, unc")?;
     firstmotion::hold(&pk.meta, "picks", epoch.as_deref(), ids.as_deref(), false, true, notes)?;
     let bound = |key: &str, own: Option<String>| {
