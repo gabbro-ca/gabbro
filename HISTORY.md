@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `52f53fa15` (2026-12-24) rust: firstmotion as a step says the input ended early on an empty axis past 2
 - `7f03977f0` (2026-12-24) rust: eventmask's --maskout as a store or an arrow stream takes no datapath or form
 - `0f8e1ac47` (2026-12-24) rust: a side output --rsf-form cannot spell is refused before any work, naming its option
 - `76b349dfc` (2026-12-24) rust: beamsteer's beam sum keeps every rounding in order unless the build is algebraic
