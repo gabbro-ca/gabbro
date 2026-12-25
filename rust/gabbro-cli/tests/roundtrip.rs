@@ -663,6 +663,29 @@ fn empty_rsf(dir: &Path, name: &str, n: &[usize]) {
     fs::write(dir.join(format!("{name}.rsf")), h).unwrap();
 }
 
+/// A record whose header holds traces on axis 2 and an empty axis past
+/// it holds no samples: firstmotion says the input ended early as a step
+/// of a chain too, where it is handed the whole record, as it does alone.
+#[test]
+fn firstmotion_on_an_empty_axis_past_2_ends_early_alone_and_in_a_chain() {
+    let dir = workdir("firstmotion-empty-axis");
+    empty_rsf(&dir, "rec", &[50, 4, 0]);
+    // one event at 0.02 s with one P pick 0.03 s after it at station 0
+    for (name, n1, row) in [("ev.rsf", 3, &[0.0f32, 0.02, 1.0][..]), ("pk.rsf", 5, &[0.0, 0.0, 0.0, 0.03, 0.01])] {
+        let mut v = format!("n1={n1}\nn2=1\ndata_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
+        v.extend_from_slice(SEP);
+        row.iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+        fs::write(dir.join(name), v).unwrap();
+    }
+    let step = ["firstmotion", "--picks=pk.rsf", "--events=ev.rsf", "--up=1"];
+    for args in [[&step[..], &["rec.rsf", "--out=o.rsf"]].concat(), [&["chain", "rec.rsf", "o.rsf", "--"][..], &step].concat()] {
+        let o = gb(&dir, &args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("the input ended early") && !err.contains("panicked"), "{args:?}: {err}");
+        assert!(!dir.join("o.rsf").exists(), "{args:?}");
+    }
+}
+
 /// The n1.. of an RSF header, in order.
 fn counts(hdr: &str) -> Vec<usize> {
     let mut dict = Dict::new();

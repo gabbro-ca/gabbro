@@ -4270,6 +4270,11 @@ impl WholeRun for FirstmotionRun {
     fn run(&self, b: Block) -> Result<Block> {
         let t0 = std::time::Instant::now();
         let n1 = self.plan.n1;
+        // an empty axis past 2 leaves no samples for the traces axis 2
+        // counts, which the tool alone finds as it reads the first
+        if b.len() < self.plan.picks.ntr * n1 {
+            bail!("the input ended early");
+        }
         let mut x = vec![0.0; n1];
         let mut m = self.plan.picks.motions();
         for tr in 0..self.plan.picks.ntr {
