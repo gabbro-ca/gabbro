@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b0a8d8b4` (2026-12-24) Merge rust-zerocross-nonfinite: rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does (#693)
 - `af861391` (2026-12-24) Merge rust-review-1224-fixes: rust: the fixes from the local review of 78fac1ce..297c8069 (#694)
 - `efd7e11ea` (2026-12-24) rust: histogram refuses an output its options cannot give before the input is read
 - `a8ff9709b` (2026-12-24) rust: an eventmask --len past half of what a count holds is refused, not a panic
