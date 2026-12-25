@@ -475,6 +475,36 @@ fn a_side_output_the_form_cannot_spell_is_refused_before_any_work() {
     }
 }
 
+/// eventmask's --maskout named as a store or an arrow stream is written
+/// whatever datapath or form the call gives its RSF output, as every
+/// other side output is (neither has a datapath or a form), and one
+/// named .rsf takes both.
+#[test]
+fn eventmask_writes_its_masks_to_a_store_or_a_stream_beside_an_rsf_output_with_a_datapath_or_a_form() {
+    let dir = workdir("eventmask-maskout");
+    ok(gb(&dir, &["spike", "--n=1=64", "--d=1=0.004", "--n=2=3", "--n=3=4", "--k=1=20", "--out=in.rsf"]).output().unwrap());
+    let masks_of = |name: &str| ok(gb(&dir, &["cp", name, "--format=rsf"]).output().unwrap()).stdout;
+    ok(gb(&dir, &["eventmask", "in.rsf", "--len=8", "--out=o.rsf", "--maskout=want.rsf"]).output().unwrap());
+    let want = read_rsf(&dir.join("want.rsf")).2;
+    assert_eq!(want.len(), 64 * 4);
+    for placed in ["--rsf-reldatapath", "--rsf-form=xdr"] {
+        for side in ["m.zarr", "m.arrows", "m.rsf"] {
+            let args = ["eventmask", "in.rsf", "--len=8", "--out=o.rsf", placed, &format!("--maskout={side}")];
+            let o = gb(&dir, &args).output().unwrap();
+            assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+            // read back through gb, whatever it was written as
+            let raw = masks_of(side);
+            let k = raw.windows(3).position(|w| w == SEP).expect("a packed copy");
+            let got: Vec<f32> = raw[k + 3..].as_chunks::<4>().0.iter().map(|&c| f32::from_ne_bytes(c)).collect();
+            assert_eq!(got, want, "{args:?}");
+        }
+        // the .rsf masks took the datapath or the form the call named
+        let hdr = String::from_utf8_lossy(&fs::read(dir.join("m.rsf")).unwrap()).into_owned();
+        let took = if placed == "--rsf-form=xdr" { "data_format=\"xdr_float\"" } else { "in=\"m.rsf@\"" };
+        assert!(hdr.contains(took), "{placed}: {hdr}");
+    }
+}
+
 /// winselect reads a file twice, an RSF file through its one open and a
 /// store opened again, and holds a pipe: each keeps the same windows.
 #[test]
