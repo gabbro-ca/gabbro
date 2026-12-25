@@ -203,14 +203,15 @@ impl Steer {
                         let mut z = Complex::from_polar(1.0, 2.0 * PI * kmin as f64 * self.df * tau);
                         let step = Complex::from_polar(1.0, 2.0 * PI * self.df * tau);
                         for (b, &s) in beam.iter_mut().zip(band) {
-                            // algebraic, so the compiler may fuse these
+                            // Real's fadd, fsub and fmul: every rounding in
+                            // order by default, and in a build with the
+                            // algebraic feature the compiler may fuse these
                             // where the target has an fma (as C's contract)
-                            // and leave them plain where it has none
-                            b.re = b.re.algebraic_add(s.re.algebraic_mul(z.re).algebraic_sub(s.im.algebraic_mul(z.im)));
-                            b.im = b.im.algebraic_add(s.re.algebraic_mul(z.im).algebraic_add(s.im.algebraic_mul(z.re)));
+                            b.re = b.re.fadd(s.re.fmul(z.re).fsub(s.im.fmul(z.im)));
+                            b.im = b.im.fadd(s.re.fmul(z.im).fadd(s.im.fmul(z.re)));
                             z = Complex::new(
-                                z.re.algebraic_mul(step.re).algebraic_sub(z.im.algebraic_mul(step.im)),
-                                z.re.algebraic_mul(step.im).algebraic_add(z.im.algebraic_mul(step.re)),
+                                z.re.fmul(step.re).fsub(z.im.fmul(step.im)),
+                                z.re.fmul(step.im).fadd(z.im.fmul(step.re)),
                             );
                         }
                     }
@@ -315,6 +316,53 @@ mod tests {
         let each = s.panels(&data);
         assert!(each[9..].iter().all(|&v| v == 0.0));
         assert_eq!(s.stacked(&data), each[..9].to_vec());
+    }
+
+    #[test]
+    fn the_beam_sum_keeps_every_rounding_in_order_unless_the_build_is_algebraic() {
+        // receivers off both axes and a band of many bins
+        let (n1, dt) = (64, 0.004);
+        let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0], [70.0, -110.0]];
+        let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x - 1e-4 * y)).collect();
+        let s = steer(1e-3, 5).plan(n1, dt, &xy).unwrap();
+        let got = s.panels(&win);
+        // the same sum by the plain operators, which never fuse or reorder
+        let mut spec = vec![Complex::new(0.0, 0.0); s.rel.len() * s.nk];
+        let mut w = s.fft.scratch();
+        for (band, trace) in spec.chunks_mut(s.nk).zip(win.chunks(n1)) {
+            s.fft.load(&mut w, trace);
+            s.fft.forward(&mut w);
+            band.copy_from_slice(&w.spec[s.kmin..s.kmin + s.nk]);
+        }
+        let n2 = xy.len() as f64;
+        let energy = spec.iter().map(|z| z.norm_sqr()).sum::<f64>() / n2;
+        let mut want = Vec::with_capacity(s.panel());
+        for iy in 0..s.np {
+            let py = -s.pmax + iy as f64 * s.dp;
+            for ix in 0..s.np {
+                let px = -s.pmax + ix as f64 * s.dp;
+                let mut beam = vec![Complex::new(0.0, 0.0); s.nk];
+                for (band, &(dx, dy)) in spec.chunks_exact(s.nk).zip(&s.rel) {
+                    let tau = px * dx + py * dy;
+                    let mut z = Complex::from_polar(1.0, 2.0 * PI * s.kmin as f64 * s.df * tau);
+                    let step = Complex::from_polar(1.0, 2.0 * PI * s.df * tau);
+                    for (b, &v) in beam.iter_mut().zip(band) {
+                        b.re += v.re * z.re - v.im * z.im;
+                        b.im += v.re * z.im + v.im * z.re;
+                        z = Complex::new(z.re * step.re - z.im * step.im, z.re * step.im + z.im * step.re);
+                    }
+                }
+                want.push(beam.iter().map(|b| b.norm_sqr()).sum::<f64>() / (n2 * n2) / energy);
+            }
+        }
+        if cfg!(feature = "algebraic") {
+            // the algebraic sums may fuse and reorder, which moves the last bits
+            for (g, w) in got.iter().zip(&want) {
+                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{got:?} {want:?}");
+            }
+        } else {
+            assert_eq!(got, want);
+        }
     }
 
     #[test]
