@@ -4440,6 +4440,10 @@ impl WholeRun for ZerocrossRun {
             all.crossings += one.crossings;
             all.low += one.low;
             all.kept += one.kept;
+            all.bad += one.bad;
+        }
+        if all.bad > 0 {
+            self.notes.say(zerocross::bad_note(all.bad));
         }
         self.notes.say(zerocross::summary(self.pairs.len(), &all, self.smin));
         Ok(Block::C32(all.dots))

@@ -56,7 +56,9 @@ use crate::tools::ToolArgs;
                   (master, receiver, their x and y), the layout raytomo and pickheatmap read; --gvelout is each \
                   kept crossing's group velocity, r over the time of the ratio's envelope peak. --t0mute zeroes \
                   that many samples at zero lag and ramps the next as many back; --t0half halves the zero-lag \
-                  sample, which removes a constant offset from the one-sided spectrum of a folded trace.\n\n\
+                  sample, which removes a constant offset from the one-sided spectrum of a folded trace. A \
+                  trace holding a sample that is not finite gives no dot, its pair kept with zeros, and stderr \
+                  counts such traces.\n\n\
                   One master's correlations are held at a time, and its pairs run in parallel; the bytes do not \
                   depend on the thread count. The side outputs are held whole and written once every master is \
                   done, each in the format its name gives. Float or double data: a double volume is read as float, \
@@ -330,6 +332,7 @@ impl ToolArgs for Args {
                 all.crossings += one.crossings;
                 all.low += one.low;
                 all.kept += one.kept;
+                all.bad += one.bad;
                 if self.pairout.is_some() {
                     table.extend(pairs.table(k, &xy));
                 }
@@ -349,6 +352,9 @@ impl ToolArgs for Args {
         side(&self.maskout, scan.curves_meta(npair, false), Dtype::F32, Block::F32(all.mask))?;
         side(&self.pairout, scan.pairs_meta(npair), Dtype::F32, Block::F32(table))?;
         side(&self.gvelout, scan.gvel_meta(npair), Dtype::C32, Block::C32(all.gvel))?;
+        if all.bad > 0 {
+            eprintln!("zerocross: {}", zerocross::bad_note(all.bad));
+        }
         eprintln!("zerocross: {said}");
         out.finish()
     }

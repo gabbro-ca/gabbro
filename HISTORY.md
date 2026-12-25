@@ -144,6 +144,8 @@ Newest entries appear at the top of each section.
 - `0f8e1ac47` (2026-12-24) rust: a side output --rsf-form cannot spell is refused before any work, naming its option
 - `76b349dfc` (2026-12-24) rust: beamsteer's beam sum keeps every rounding in order unless the build is algebraic
 - `2648f7ee` (2026-12-24) rust: no output overwrites the --green gather matchfilter reads as it runs
+- `899b0f3b8` (2026-12-24) rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does
+- `8bab2f0cf` (2026-12-24) zerocross: a trace holding a sample that is not finite is left out and counted
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
 - `9230eed8` (2026-12-24) rust: a zarr store short of the chunks its writer stored is read, with a note
 - `3e074c1e` (2026-12-24) rust: a zarr store keeps its finished state out of the history, and counts its chunks
