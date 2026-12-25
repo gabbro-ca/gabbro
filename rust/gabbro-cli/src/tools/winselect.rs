@@ -337,8 +337,9 @@ impl ToolArgs for Args {
         let (meta, dtype) = (inp.meta(), inp.dtype());
         let name = inputs[0].as_ref().map_or_else(|| "stdin".to_string(), |p| p.display().to_string());
         let Windows { nwin, per } = steps::winselect_input(&meta, dtype, &name)?;
-        // --rmsout holds the input's type, known before the ranking pass
-        cli::side_form(&self.common, "rmsout", self.rmsout.as_deref(), dtype)?;
+        // the output holds the input's type, known before the ranking pass;
+        // --rmsout holds it too, so the output's refusal speaks for both
+        self.common.check_output(output.as_deref(), dtype)?;
         let bytes = per * dtype.size();
         let ins = inp.files();
         let mut files = ins.clone();

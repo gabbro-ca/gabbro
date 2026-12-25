@@ -436,28 +436,22 @@ fn a_side_output_is_not_the_redirected_stdout() {
 #[test]
 fn a_side_output_the_form_cannot_spell_is_refused_before_any_work() {
     let dir = workdir("side-form");
-    // five windows of 2 by 2 in the header and three in the pipe, float and double
-    let short = |format: &str, bytes: Vec<u8>| {
-        let mut v = format!("n1=2\nn2=2\nn3=5\nd1=0.004\ndata_format=\"{format}\"\nin=\"stdin\"\n").into_bytes();
-        v.extend_from_slice(SEP);
-        v.extend_from_slice(&bytes);
-        v
-    };
-    let float = short("native_float", (0..12).flat_map(|i| (i as f32).to_ne_bytes()).collect());
-    let double = short("native_double", (0..12).flat_map(|i| (i as f64).to_ne_bytes()).collect());
+    // five windows of 2 by 2 floats in the header and three in the pipe
+    let mut float = b"n1=2\nn2=2\nn3=5\nd1=0.004\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    float.extend_from_slice(SEP);
+    (0..12).for_each(|i| float.extend_from_slice(&(i as f32).to_ne_bytes()));
     ok(gb(&dir, &["spike", "--n=1=2", "--d=1=0.004", "--n=2=2", "--n=3=5", "--out=g.rsf"]).output().unwrap());
-    let calls: [(&[&str], &[u8], &str, &str); 3] = [
-        (&["winselect", "--keep=60", "--keepout=side.rsf"], &float, "keepout", "int32"),
-        (&["winselect", "--keep=60", "--rmsout=side.rsf"], &double, "rmsout", "float64"),
-        (&["matchfilter", "--green=g.rsf", "--specout=side.rsf"], &float, "specout", "complex64"),
+    let calls: [(&[&str], &str, &str); 2] = [
+        (&["winselect", "--keep=60", "--keepout=side.rsf"], "keepout", "int32"),
+        (&["matchfilter", "--green=g.rsf", "--specout=side.rsf"], "specout", "complex64"),
     ];
     for form in ["xdr", "ascii"] {
         let as_form = format!("--rsf-form={form}");
-        for (call, input, key, holds) in calls {
+        for (call, key, holds) in calls {
             let args = [call, &[as_form.as_str(), "--out=o.rsf"]].concat();
             let mut child = gb(&dir, &args).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
             // refused before a read, so the pipe may close under the write
-            let _ = child.stdin.take().unwrap().write_all(input);
+            let _ = child.stdin.take().unwrap().write_all(&float);
             let o = child.wait_with_output().unwrap();
             let err = String::from_utf8_lossy(&o.stderr);
             let said = format!("--{key}='side.rsf' would hold {holds} samples, and an RSF {form} binary holds float samples only");
@@ -472,6 +466,49 @@ fn a_side_output_the_form_cannot_spell_is_refused_before_any_work() {
         ok(gb(&dir, &[call, &["--rsf-form=xdr", "--out=o.rsf"]].concat()).output().unwrap());
         assert!(dir.join("side.zarr/zarr.json").is_file(), "{call:?}");
         assert!(read_rsf(&dir.join("o.rsf")).0.contains("data_format=\"xdr_float\""), "{call:?}");
+    }
+}
+
+/// winselect and firstmotion make their output once the input is read,
+/// and what its options cannot give is refused before that: samples the
+/// form has no spelling for, and a form or a datapath on an output that
+/// is not RSF. The inputs here are pipes that end early, which a read
+/// would say first, and nothing is written: not winselect's --rmsout
+/// either, which holds the output's type and so falls with it.
+#[test]
+fn an_output_its_options_cannot_give_is_refused_before_the_input_is_read() {
+    let dir = workdir("output-options-early");
+    let short = |shape: &str, format: &str, bytes: Vec<u8>| {
+        let mut v = format!("{shape}d1=0.004\ndata_format=\"{format}\"\nin=\"stdin\"\n").into_bytes();
+        v.extend_from_slice(SEP);
+        v.extend_from_slice(&bytes);
+        v
+    };
+    // five windows of 2 by 2 doubles in the header and three in the pipe
+    let windows = short("n1=2\nn2=2\nn3=5\n", "native_double", (0..12).flat_map(|i| (i as f64).to_ne_bytes()).collect());
+    // four traces of 50 floats in the header and one in the pipe
+    let record = short("n1=50\nn2=4\n", "native_float", (0..50).flat_map(|i| (i as f32).to_ne_bytes()).collect());
+    one_pick(&dir);
+    let tools: [(&[&str], &[u8]); 2] = [
+        (&["winselect", "--keep=60", "--rmsout=side.rsf"], &windows),
+        (&["firstmotion", "--picks=pk.rsf", "--events=ev.rsf", "--up=1", "--polout=side.rsf"], &record),
+    ];
+    let refused: [(&[&str], &str); 3] = [
+        (&["--rsf-form=xdr", "--out=o.rsf"], "an RSF xdr binary holds float samples only, not float64"),
+        (&["--rsf-form=ascii", "--out=o.zarr"], "a zarr store has no RSF form"),
+        (&["--rsf-reldatapath", "--out=o.zarr"], "o.zarr is a zarr store, which has no RSF datapath"),
+    ];
+    for (tool, input) in tools {
+        for (opts, said) in refused {
+            let args = [tool, opts].concat();
+            let mut child = gb(&dir, &args).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+            // refused before a read, so the pipe may close under the write
+            let _ = child.stdin.take().unwrap().write_all(input);
+            let o = child.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            assert!(!o.status.success() && err.contains(said) && !err.contains("ended early"), "{args:?}: {err}");
+            assert!(["o.rsf", "o.zarr", "side.rsf"].iter().all(|f| !dir.join(f).exists()), "{args:?}");
+        }
     }
 }
 
@@ -693,6 +730,17 @@ fn empty_rsf(dir: &Path, name: &str, n: &[usize]) {
     fs::write(dir.join(format!("{name}.rsf")), h).unwrap();
 }
 
+/// One event at 0.02 s (ev.rsf) with one P pick 0.03 s after it at
+/// station 0 (pk.rsf), the two tables firstmotion reads.
+fn one_pick(dir: &Path) {
+    for (name, n1, row) in [("ev.rsf", 3, &[0.0f32, 0.02, 1.0][..]), ("pk.rsf", 5, &[0.0, 0.0, 0.0, 0.03, 0.01])] {
+        let mut v = format!("n1={n1}\nn2=1\ndata_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
+        v.extend_from_slice(SEP);
+        row.iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+        fs::write(dir.join(name), v).unwrap();
+    }
+}
+
 /// A record whose header holds traces on axis 2 and an empty axis past
 /// it holds no samples: firstmotion says the input ended early as a step
 /// of a chain too, where it is handed the whole record, as it does alone.
@@ -700,13 +748,7 @@ fn empty_rsf(dir: &Path, name: &str, n: &[usize]) {
 fn firstmotion_on_an_empty_axis_past_2_ends_early_alone_and_in_a_chain() {
     let dir = workdir("firstmotion-empty-axis");
     empty_rsf(&dir, "rec", &[50, 4, 0]);
-    // one event at 0.02 s with one P pick 0.03 s after it at station 0
-    for (name, n1, row) in [("ev.rsf", 3, &[0.0f32, 0.02, 1.0][..]), ("pk.rsf", 5, &[0.0, 0.0, 0.0, 0.03, 0.01])] {
-        let mut v = format!("n1={n1}\nn2=1\ndata_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
-        v.extend_from_slice(SEP);
-        row.iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
-        fs::write(dir.join(name), v).unwrap();
-    }
+    one_pick(&dir);
     let step = ["firstmotion", "--picks=pk.rsf", "--events=ev.rsf", "--up=1"];
     for args in [[&step[..], &["rec.rsf", "--out=o.rsf"]].concat(), [&["chain", "rec.rsf", "o.rsf", "--"][..], &step].concat()] {
         let o = gb(&dir, &args).output().unwrap();

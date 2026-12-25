@@ -105,6 +105,14 @@ impl Common {
         Writer::create_as(path, meta, dtype, self.container(), self.layout(), self.form(), inputs)
     }
 
+    /// What [`Common::writer`] would refuse of these options alone for an
+    /// output of `dtype` samples at `path`, with nothing made
+    /// ([`Writer::check_as`]): a tool that makes its output once its input
+    /// is read asks this first, so the refusal costs no read.
+    pub fn check_output(&self, path: Option<&Path>, dtype: Dtype) -> Result<()> {
+        Writer::check_as(path, dtype, self.container(), &self.layout(), self.form())
+    }
+
     /// `n` inputs and the output: the positionals in order, `--out`
     /// taking the output's place. None stands for stdin or stdout.
     pub fn files(&self, n: usize) -> Result<(Vec<Option<PathBuf>>, Option<PathBuf>)> {
