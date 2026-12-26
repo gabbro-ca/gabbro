@@ -17,6 +17,8 @@
 //! All arithmetic is double, whatever the samples' type, in the C
 //! header's order.
 
+use itertools::izip;
+
 use crate::Real;
 
 /// The slope of every sample of a cube, in time samples per trace: one
@@ -28,12 +30,45 @@ pub enum Slope {
 }
 
 impl Slope {
-    /// The slope at sample `k` of the cube.
-    pub fn at(&self, k: usize) -> f64 {
+    /// The slopes of the trace of `n1` samples that starts at sample `at`
+    /// of the cube.
+    pub fn trace(&self, at: usize, n1: usize) -> SlopeTrace<'_> {
         match self {
-            Slope::Const(p) => *p,
-            Slope::Field(v) => v[k],
+            Slope::Const(p) => SlopeTrace::Const(*p),
+            Slope::Field(v) => SlopeTrace::Field(&v[at..at + n1]),
         }
+    }
+}
+
+/// The slopes of one trace, a [`Slope`] cut to it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SlopeTrace<'a> {
+    Const(f64),
+    Field(&'a [f64]),
+}
+
+impl SlopeTrace<'_> {
+    /// The slope at sample `i`.
+    pub fn at(&self, i: usize) -> f64 {
+        match self {
+            SlopeTrace::Const(p) => *p,
+            SlopeTrace::Field(v) => v[i],
+        }
+    }
+
+    /// The slope at the position `q` in samples, linearly interpolated
+    /// and clamped to the trace (at least 2 samples); nan reads the first.
+    pub fn interp(&self, q: f64) -> f64 {
+        let v = match self {
+            SlopeTrace::Const(p) => return *p,
+            SlopeTrace::Field(v) => v,
+        };
+        let n1 = v.len();
+        debug_assert!(n1 >= 2, "a slope trace of {n1} samples");
+        let q = if q.is_nan() || q < 0.0 { 0.0 } else { q.min((n1 - 1) as f64) };
+        let k = (q as usize).min(n1 - 2);
+        let f = q - k as f64;
+        (1.0 - f) * v[k] + f * v[k + 1]
     }
 }
 
@@ -42,19 +77,19 @@ pub fn coef(f: f64) -> [f64; 3] {
     [(1.0 - f) * (2.0 - f) / 12.0, (2.0 - f) * (2.0 + f) / 6.0, (1.0 + f) * (2.0 + f) / 12.0]
 }
 
-/// Sample `m` of the trace of `n1` (at least 3) that starts at sample `at`
-/// of `x`, widened; off either end, the quadratic through the three
-/// samples at that end.
-pub fn tap<T: Real>(x: &[T], at: usize, n1: usize, m: i64) -> f64 {
-    let v = |k: usize| -> f64 { x[k].as_() };
-    if m >= 0 && m < n1 as i64 {
-        return v(at + m as usize);
+/// Sample `m` of `trace` (at least 3 samples), widened; off either end,
+/// the quadratic through the three samples at that end.
+pub fn tap<T: Real>(trace: &[T], m: i64) -> f64 {
+    if let Some(v) = usize::try_from(m).ok().and_then(|m| trace.get(m)) {
+        return v.as_();
     }
-    let (u, a, b, c) = if m < 0 {
-        (m as f64, v(at), v(at + 1), v(at + 2))
+    let msg = "a plane-wave trace has at least 3 samples";
+    let wide = |v: &T| -> f64 { v.as_() };
+    let (u, [a, b, c]) = if m < 0 {
+        (m as f64, trace.first_chunk::<3>().expect(msg).each_ref().map(wide))
     } else {
-        let e = at + n1 - 1;
-        ((n1 as i64 - 1 - m) as f64, v(e), v(e - 1), v(e - 2))
+        let [c, b, a] = trace.last_chunk::<3>().expect(msg).each_ref().map(wide);
+        ((trace.len() as i64 - 1 - m) as f64, [a, b, c])
     };
     0.5 * (u - 1.0) * (u - 2.0) * a - u * (u - 2.0) * b + 0.5 * u * (u - 1.0) * c
 }
@@ -66,18 +101,18 @@ pub fn norm(f: f64) -> f64 {
     (1.0 - f2 / 12.0 + f2 * f2 / 12.0).sqrt()
 }
 
-/// The destructor's residual at sample `i` of the pair whose left trace
-/// starts at sample `left` of `x` and right trace at `right`, for the
-/// slope `s`: [B_f(1/Z) right - B_f(Z) Z^n left] / N(f), the sum over k =
-/// -1, 0, 1 of b_k (right(i+k) - left(i-n-k)), divided by N(f).
-pub fn resid<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s: f64) -> f64 {
+/// The destructor's residual at sample `i` of the pair of traces `left`
+/// and `right`, for the slope `s`: [B_f(1/Z) right - B_f(Z) Z^n left] /
+/// N(f), the sum over k = -1, 0, 1 of b_k (right(i+k) - left(i-n-k)),
+/// divided by N(f).
+pub fn resid<T: Real>(left: &[T], right: &[T], i: usize, s: f64) -> f64 {
     let fl = (s + 0.5).floor();
     let f = s - fl;
     let n = fl as i64;
     let b = coef(f);
     let mut d = [0.0; 3];
     for (k, d) in (-1i64..=1).zip(d.iter_mut()) {
-        *d = tap(x, right, n1, i as i64 + k) - tap(x, left, n1, i as i64 - n - k);
+        *d = tap(right, i as i64 + k) - tap(left, i as i64 - n - k);
     }
     let rho = b[0] * d[0] + b[1] * d[1] + b[2] * d[2];
     rho / norm(f)
@@ -86,7 +121,7 @@ pub fn resid<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s
 /// [`resid`] and its derivative in the slope `s`, for dip's Gauss-Newton
 /// step: the weights' derivatives in f, (2f - 3)/12, -f/3 and (2f + 3)/12,
 /// and N(f)'s, (f^3/3 - f/6)/(2 N(f)), as pw_coef and pw_norm give them.
-pub fn resid_d<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s: f64) -> (f64, f64) {
+pub fn resid_d<T: Real>(left: &[T], right: &[T], i: usize, s: f64) -> (f64, f64) {
     let fl = (s + 0.5).floor();
     let f = s - fl;
     let n = fl as i64;
@@ -94,7 +129,7 @@ pub fn resid_d<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize,
     let db = [(2.0 * f - 3.0) / 12.0, -f / 3.0, (2.0 * f + 3.0) / 12.0];
     let mut d = [0.0; 3];
     for (k, d) in (-1i64..=1).zip(d.iter_mut()) {
-        *d = tap(x, right, n1, i as i64 + k) - tap(x, left, n1, i as i64 - n - k);
+        *d = tap(right, i as i64 + k) - tap(left, i as i64 - n - k);
     }
     let rho = b[0] * d[0] + b[1] * d[1] + b[2] * d[2];
     let nn = norm(f);
@@ -122,30 +157,34 @@ pub fn move_trace(x: &[f64], sig: &[f64], y: &mut [f64], wk: &mut [f64]) {
     let (lo, rest) = wk[..4 * n1].split_at_mut(n1);
     let (di, rest) = rest.split_at_mut(n1);
     let (up, rh) = rest.split_at_mut(n1);
-    for i in 0..n1 {
-        let nf = (sig[i] + 0.5).floor();
-        let f = sig[i] - nf;
+    for (i, (lo, di, up, rh, &s)) in izip!(&mut *lo, &mut *di, &mut *up, &mut *rh, &sig[..n1]).enumerate() {
+        let nf = (s + 0.5).floor();
+        let f = s - nf;
         let c = i as i64 - nf as i64;
-        let (xm, x0, xp) = (tap(x, 0, n1, c - 1), tap(x, 0, n1, c), tap(x, 0, n1, c + 1));
+        let (xm, x0, xp) = (tap(x, c - 1), tap(x, c), tap(x, c + 1));
         if i == 0 || i == n1 - 1 {
-            (lo[i], di[i], up[i]) = (0.0, 1.0, 0.0);
-            rh[i] = lagrange(f, xm, x0, xp);
+            (*lo, *di, *up) = (0.0, 1.0, 0.0);
+            *rh = lagrange(f, xm, x0, xp);
             continue;
         }
         let b = coef(f);
-        (lo[i], di[i], up[i]) = (b[0], b[1], b[2]);
-        rh[i] = b[0] * xp + b[1] * x0 + b[2] * xm;
+        (*lo, *di, *up) = (b[0], b[1], b[2]);
+        *rh = b[0] * xp + b[1] * x0 + b[2] * xm;
     }
     up[0] /= di[0];
     rh[0] /= di[0];
-    for i in 1..n1 {
-        let p = di[i] - lo[i] * up[i - 1];
-        up[i] /= p;
-        rh[i] = (rh[i] - lo[i] * rh[i - 1]) / p;
+    let (mut pu, mut pr) = (up[0], rh[0]);
+    for (up, rh, &lo, &di) in izip!(&mut up[1..], &mut rh[1..], &lo[1..], &di[1..]) {
+        let p = di - lo * pu;
+        (pu, pr) = (*up / p, (*rh - lo * pr) / p);
+        (*up, *rh) = (pu, pr);
     }
-    y[n1 - 1] = rh[n1 - 1];
-    for i in (0..n1 - 1).rev() {
-        y[i] = rh[i] - up[i] * y[i + 1];
+    let (last, head) = y[..n1].split_last_mut().expect("a trace of at least 1 sample");
+    *last = pr;
+    let mut py = pr;
+    for (y, &rh, &up) in izip!(head, &rh[..n1 - 1], &up[..n1 - 1]).rev() {
+        py = rh - up * py;
+        *y = py;
     }
 }
 
@@ -175,10 +214,11 @@ impl Plan {
         let mut piv: Vec<f64> = (0..n1).map(|i| if edge(i) { 1.0 } else { b[1] }).collect();
         let mut up: Vec<f64> = (0..n1).map(|i| if edge(i) { 0.0 } else { b[2] }).collect();
         up[0] /= piv[0];
-        for i in 1..n1 {
-            let p = piv[i] - lo[i] * up[i - 1];
-            up[i] /= p;
-            piv[i] = p;
+        let mut pu = up[0];
+        for (up, piv, &lo) in izip!(&mut up[1..], &mut piv[1..], &lo[1..]) {
+            let p = *piv - lo * pu;
+            pu = *up / p;
+            (*up, *piv) = (pu, p);
         }
         Plan { lo, up, piv, nf, f, b }
     }
@@ -189,19 +229,20 @@ impl Plan {
         let [b0, b1, b2] = self.b;
         for (i, r) in rh[..n1].iter_mut().enumerate() {
             let c = i as i64 - self.nf as i64;
-            let (xm, x0, xp) = (tap(x, 0, n1, c - 1), tap(x, 0, n1, c), tap(x, 0, n1, c + 1));
+            let (xm, x0, xp) = (tap(x, c - 1), tap(x, c), tap(x, c + 1));
             *r = if i == 0 || i == n1 - 1 { lagrange(self.f, xm, x0, xp) } else { b0 * xp + b1 * x0 + b2 * xm };
         }
         rh[0] /= self.piv[0];
         let mut pr = rh[0];
-        for ((r, &lo), &piv) in rh[1..n1].iter_mut().zip(&self.lo[1..n1]).zip(&self.piv[1..n1]) {
+        for (r, &lo, &piv) in izip!(&mut rh[1..n1], &self.lo[1..n1], &self.piv[1..n1]) {
             pr = (*r - lo * pr) / piv;
             *r = pr;
         }
-        y[n1 - 1] = pr;
-        for i in (0..n1 - 1).rev() {
-            pr = rh[i] - self.up[i] * pr;
-            y[i] = pr;
+        let (last, head) = y[..n1].split_last_mut().expect("a trace of at least 1 sample");
+        *last = pr;
+        for (y, &rh, &up) in izip!(head, &rh[..n1 - 1], &self.up[..n1 - 1]).rev() {
+            pr = rh - up * pr;
+            *y = pr;
         }
     }
 }
@@ -224,7 +265,7 @@ mod tests {
         let x: Vec<f64> = (0..5).map(|i| (i * i) as f64 - 2.0 * i as f64).collect();
         for m in -3i64..8 {
             let want = (m * m - 2 * m) as f64;
-            assert!((tap(&x, 0, 5, m) - want).abs() < 1e-12, "m={m}");
+            assert!((tap(&x, m) - want).abs() < 1e-12, "m={m}");
         }
     }
 
@@ -236,7 +277,8 @@ mod tests {
         for s in [0.25, 0.6, -0.4, 1.3] {
             let f = s - (s + 0.5f64).floor();
             for i in 0..n1 {
-                let r = resid(&x, 0, n1, n1, i, s);
+                let (left, right) = x.split_at(n1);
+                let r = resid(left, right, i, s);
                 assert!((r - (s - 0.6) / norm(f)).abs() < 1e-6, "s={s} i={i} r={r}");
             }
         }

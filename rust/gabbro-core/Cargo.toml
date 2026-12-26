@@ -23,6 +23,7 @@ bytemuck   = { workspace = true }
 num-complex = { workspace = true }
 memmap2 = { workspace = true }
 rayon   = { workspace = true }
+itertools = { workspace = true }
 realfft = { workspace = true }
 rustfft = { workspace = true }
 num-traits = { workspace = true }

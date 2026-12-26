@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/pwsmooth/main.c.
 
+use itertools::izip;
 use rayon::prelude::*;
 
 use crate::kernels::plane::{move_trace, Plan, Slope};
@@ -56,30 +57,15 @@ fn on_trace(q: f64, n1: usize) -> bool {
     q >= 0.0 && q <= (n1 - 1) as f64
 }
 
-/// Whether the three samples about the walked position `q`, on the trace,
-/// of the trace at sample `at` of `x` hold one that is not finite.
-fn reads_bad<T: Real>(x: &[T], at: usize, n1: usize, q: f64) -> bool {
+/// Whether the three samples of `trace` about the walked position `q`, on
+/// the trace, hold one that is not finite.
+fn reads_bad<T: Real>(trace: &[T], q: f64) -> bool {
     // q lies on the trace, so its nearest sample does too
     let c = (q + 0.5).floor() as i64;
-    (c - 1..=c + 1).any(|k| k >= 0 && k < n1 as i64 && !x[at + k as usize].is_finite())
+    (c - 1..=c + 1).any(|k| usize::try_from(k).ok().and_then(|k| trace.get(k)).is_some_and(|v| !v.is_finite()))
 }
 
 impl Pwsmooth {
-    /// The slope of the trace at sample `at` of the cube at the walked
-    /// position `q`, linearly interpolated in time and clamped to the
-    /// axis.
-    fn slope_at(&self, at: usize, q: f64) -> f64 {
-        let v = match &self.slope {
-            Slope::Const(p) => return *p,
-            Slope::Field(v) => v,
-        };
-        let n1 = self.n1;
-        let q = if q.is_nan() || q < 0.0 { 0.0 } else { q.min((n1 - 1) as f64) };
-        let k = (q as usize).min(n1 - 2);
-        let f = q - k as f64;
-        (1.0 - f) * v[at + k] + f * v[at + k + 1]
-    }
-
     /// Each panel of `x` smoothed into `out`. `bad` is whether any sample
     /// of `x` is not finite: the moves read such a sample as 0, and it and
     /// every output whose walk reads it are nan. The sums are double for
@@ -118,10 +104,10 @@ impl Pwsmooth {
         wk.resize(4 * n1, 0.0);
         let r = rect as f64;
         let w0 = r / (r * r);
-        for k in 0..np {
-            acc[k] = w0 * x[k].as_();
-            wsum[k] = w0;
+        for (a, &v) in acc.iter_mut().zip(&x[..np]) {
+            *a = w0 * v.as_();
         }
+        wsum.fill(w0);
         // side 0 walks right, side 1 left. after step m, mv holds at trace
         // j the trace j+m (j-m) moved to j, one trace a step, each with
         // the slope of the pair it crosses, and q the position the walk
@@ -131,10 +117,12 @@ impl Pwsmooth {
         // sample is dropped. in place: trace j takes its next step from
         // trace j+1 (j-1) before that one takes its own.
         for side in 0..2 {
-            for k in 0..np {
-                let v: f64 = x[k].as_();
-                mv[k] = if v.is_finite() { v } else { 0.0 };
-                q[k] = (k % n1) as f64;
+            for (mv, q, x) in izip!(mv.chunks_exact_mut(n1), q.chunks_exact_mut(n1), x[..np].chunks_exact(n1)) {
+                for (i, (mv, q, &v)) in izip!(mv, q, x).enumerate() {
+                    let v: f64 = v.as_();
+                    *mv = if v.is_finite() { v } else { 0.0 };
+                    *q = i as f64;
+                }
             }
             for m in 1..rect.min(n2) {
                 let wm = (rect - m) as f64 / (r * r);
@@ -146,11 +134,14 @@ impl Pwsmooth {
                         (j, j - 1, j - 1, j - m, j - m)
                     };
                     let at = j * n1;
-                    for i in 0..n1 {
-                        let sp = self.slope.at(pan + pair * n1 + i);
-                        let st = self.slope_at(pan + walk * n1, q[at + i]);
-                        q[at + i] += if side == 0 { st } else { -st };
-                        sig[i] = if side == 0 { -sp } else { sp };
+                    let q_row = &mut q[at..][..n1];
+                    let (pair_s, walk_s) =
+                        (self.slope.trace(pan + pair * n1, n1), self.slope.trace(pan + walk * n1, n1));
+                    for (i, (q, sig)) in q_row.iter_mut().zip(sig.iter_mut()).enumerate() {
+                        let sp = pair_s.at(i);
+                        let st = walk_s.interp(*q);
+                        *q += if side == 0 { st } else { -st };
+                        *sig = if side == 0 { -sp } else { sp };
                     }
                     let (xs, ys) = if from > j {
                         let (a, b) = mv.split_at_mut(from * n1);
@@ -163,21 +154,23 @@ impl Pwsmooth {
                         Some(p) => p[side].apply(xs, ys, wk),
                         None => move_trace(xs, sig, ys, wk),
                     }
-                    for k in at..at + n1 {
-                        if !on_trace(q[k], n1) {
+                    // ys is now trace j's move, mv's row at
+                    let src = &x[src * n1..][..n1];
+                    for (&q, acc, wsum, &mv) in izip!(&*q_row, &mut acc[at..][..n1], &mut wsum[at..][..n1], &*ys) {
+                        if !on_trace(q, n1) {
                             continue;
                         }
-                        if bad && reads_bad(x, src * n1, n1, q[k]) {
-                            acc[k] = f64::NAN;
+                        if bad && reads_bad(src, q) {
+                            *acc = f64::NAN;
                         }
-                        acc[k] += wm * mv[k];
-                        wsum[k] += wm;
+                        *acc += wm * mv;
+                        *wsum += wm;
                     }
                 }
             }
         }
-        for (k, o) in out.iter_mut().enumerate() {
-            *o = U::of_f64(acc[k] / wsum[k]);
+        for (o, &a, &w) in izip!(out, &*acc, &*wsum) {
+            *o = U::of_f64(a / w);
         }
     }
 }

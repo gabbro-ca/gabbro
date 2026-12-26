@@ -7,7 +7,7 @@
 
 use rayon::prelude::*;
 
-use crate::kernels::plane::{resid, Slope};
+use crate::kernels::plane::{resid, Slope, SlopeTrace};
 use crate::Real;
 
 /// The destructor over panels of `n1` samples (at least 3) by `n2` traces
@@ -27,14 +27,26 @@ impl Pwd {
     /// narrowed once.
     pub fn apply<T: Real, U: Real>(&self, x: &[T], out: &mut [U]) {
         let (n1, n2) = (self.n1, self.n2);
+        debug_assert_eq!(x.len() % (n1 * n2), 0, "whole panels");
         out.par_chunks_mut(n1).enumerate().for_each(|(t, o)| {
             if t % n2 == n2 - 1 {
                 o.fill(U::zero());
                 return;
             }
-            let left = t * n1;
-            for (i, oi) in o.iter_mut().enumerate() {
-                *oi = U::of_f64(resid(x, left, left + n1, n1, i, self.slope.at(left + i)));
+            // not the panel's last trace, so the one after it is there; a
+            // loop for each kind of slope keeps the match out of the samples
+            let (left, right) = x[t * n1..][..2 * n1].split_at(n1);
+            match self.slope.trace(t * n1, n1) {
+                SlopeTrace::Const(p) => {
+                    for (i, oi) in o.iter_mut().enumerate() {
+                        *oi = U::of_f64(resid(left, right, i, p));
+                    }
+                }
+                SlopeTrace::Field(row) => {
+                    for (i, (oi, &s)) in o.iter_mut().zip(row).enumerate() {
+                        *oi = U::of_f64(resid(left, right, i, s));
+                    }
+                }
             }
         });
     }
@@ -63,7 +75,7 @@ mod tests {
         let mut out = vec![0.0f64; x.len()];
         k.apply(&x, &mut out);
         for i in 0..n1 {
-            assert_eq!(out[i], resid(&x, 0, n1, n1, i, field[i]));
+            assert_eq!(out[i], resid(&x[..n1], &x[n1..2 * n1], i, field[i]));
             assert_eq!(out[n1 + i], 0.0);
         }
     }
