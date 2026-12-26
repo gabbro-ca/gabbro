@@ -45,7 +45,9 @@ layout raytomo and pickheatmap read; gvelout= is each kept crossing's
 group velocity, r over the time of the ratio's envelope peak. t0mute=
 zeroes that many samples at zero lag and ramps the next as many back;
 t0half=y halves the zero-lag sample, which removes a constant offset
-from the one-sided spectrum of a folded trace. One master's
+from the one-sided spectrum of a folded trace. A trace holding a
+sample that is not finite gives no dot, its pair kept with zeros, and
+stderr counts such traces. One master's
 correlations are held at a time. Float or double data: a double
 volume is read as float, as dd type=float would narrow it, and one
 line on stderr says so, since the dots are the program's binary32

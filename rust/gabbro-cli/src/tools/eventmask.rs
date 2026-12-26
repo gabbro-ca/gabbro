@@ -7,10 +7,9 @@
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use clap::ArgMatches;
-use gabbro_core::io::Writer;
 use gabbro_core::kernels::eventmask::EventMask;
 use gabbro_core::pipeline::steps::{self, MaskOut};
-use gabbro_core::pipeline::Step;
+use gabbro_core::pipeline::{side, Step};
 use gabbro_core::{bail, Dtype, Meta, Result};
 
 use crate::cli;
@@ -94,9 +93,11 @@ impl ToolArgs for Args {
         let layout = self.common.layout();
         let form = self.common.form();
         let at = path.clone();
+        // as every side output: a store or an arrow stream takes neither
+        // the datapath nor the form the call gives its RSF output
         let masks = MaskOut::new(move |meta: &Meta, dtype: Dtype| {
             let meta = Meta { history: vec![stamp.clone()], ..meta.clone() };
-            Writer::create_as(Some(&at), &meta, dtype, None, layout.clone(), form, &files)
+            side::writer(&at, &meta, dtype, layout.clone(), form, &files)
         });
         cli::run_step(Self::NAME, m, &self.common, None, steps::eventmask(self.op(), Some(masks.clone()))?)?;
         let Some(file) = masks.take() else { return Ok(()) };

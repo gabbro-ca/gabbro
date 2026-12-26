@@ -79,6 +79,12 @@ pub trait TraceRun: Send {
     /// `first` is the index, among all the traces this step sees, of the
     /// block's first trace.
     fn block(&self, first: usize, b: Block) -> Result<Block>;
+
+    /// The files it reads as it runs (a side file opened at its start
+    /// and read a block at a time), which no output may overwrite.
+    fn reads(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
 }
 
 /// A step that works on whole slabs of its input's first k axes: each
@@ -407,14 +413,16 @@ impl Plan {
     }
 
     /// The files the steps read as the run goes (pwd's --dip, read a
-    /// panel at a time), which an output must not overwrite, as the
-    /// input's own files.
+    /// panel at a time, and matchfilter's --green, a block of traces at
+    /// a time), which an output must not overwrite, as the input's own
+    /// files.
     pub fn reads(&self) -> Vec<PathBuf> {
         self.steps
             .iter()
             .flat_map(|(run, _)| match run {
+                Run::Trace(r) => r.reads(),
                 Run::Slab(_, r) => r.reads(),
-                _ => Vec::new(),
+                Run::Whole(_) => Vec::new(),
             })
             .collect()
     }

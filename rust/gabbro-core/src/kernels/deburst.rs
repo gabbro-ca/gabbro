@@ -148,12 +148,14 @@ fn threshold(level: Level, a: &[f64], sorted: &mut Vec<f64>) -> f64 {
 }
 
 /// The running median of `v` over the box of `2 r - 1` values around
-/// each, clipped at the ends, into `out`; `held` is the box's copy.
+/// each, clipped at the ends, into `out`; `held` is the box's copy. An
+/// `r` at or past the values makes every box the whole of them, however
+/// large it is.
 fn running_median(v: &[f64], r: usize, out: &mut [f64], held: &mut Vec<f64>) {
     let n = v.len();
     for (i, o) in out.iter_mut().enumerate() {
         held.clear();
-        held.extend_from_slice(&v[i.saturating_sub(r - 1)..(i + r).min(n)]);
+        held.extend_from_slice(&v[i.saturating_sub(r - 1)..i.saturating_add(r).min(n)]);
         let m = held.len();
         let (below, &mut upper, _) = held.select_nth_unstable_by(m / 2, ranked);
         *o = match below.iter().max_by(|a, b| ranked(a, b)) {
@@ -327,6 +329,17 @@ mod tests {
         let mut out = [0.0; 5];
         running_median(&[5.0, 1.0, 4.0, 2.0, 3.0], 2, &mut out, &mut Vec::new());
         assert_eq!(out, [3.0, 4.0, 2.0, 3.0, 2.5]);
+    }
+
+    #[test]
+    fn a_running_median_box_past_the_values_is_the_whole_of_them() {
+        // the last is a rect no index can be added to in usize
+        let v = [5.0, 1.0, 4.0, 2.0, 3.0];
+        for r in [5, usize::MAX] {
+            let mut out = [0.0; 5];
+            running_median(&v, r, &mut out, &mut Vec::new());
+            assert_eq!(out, [3.0; 5], "{r}");
+        }
     }
 
     #[test]
