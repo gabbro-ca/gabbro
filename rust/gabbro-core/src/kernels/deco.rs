@@ -25,27 +25,33 @@ fn levinson(r: &[f64], g: &[f64], p: &mut [f64], a: &mut [f64], tmp: &mut [f64])
     a[0] = 1.0;
     p[0] = g[0] / alpha;
     for m in 1..n {
+        // r[m - j] for j in 0..m is r[1..=m] backwards
         let mut e = 0.0;
-        for j in 0..m {
-            e += a[j] * r[m - j];
+        for (&aj, &rj) in a[..m].iter().zip(r[1..=m].iter().rev()) {
+            e += aj * rj;
         }
         let k = -e / alpha;
-        for j in 0..=m {
-            tmp[j] = (if j < m { a[j] } else { 0.0 }) + k * (if j > 0 { a[m - j] } else { 0.0 });
+        // a[j] + k a[m - j], with a[m] and a[-1] zero; the zero terms stay
+        // written out, so a NaN or a signed zero rounds as it did
+        tmp[0] = a[0] + k * 0.0;
+        for (t, (&aj, &am)) in tmp[1..m].iter_mut().zip(a[1..m].iter().zip(a[1..m].iter().rev())) {
+            *t = aj + k * am;
         }
+        tmp[m] = 0.0 + k * a[0];
         a[..=m].copy_from_slice(&tmp[..=m]);
         alpha *= 1.0 - k * k;
         if alpha.is_nan() || alpha <= 0.0 {
             return None;
         }
         let mut nu = g[m];
-        for j in 0..m {
-            nu -= p[j] * r[m - j];
+        for (&pj, &rj) in p[..m].iter().zip(r[1..=m].iter().rev()) {
+            nu -= pj * rj;
         }
         let q = nu / alpha;
-        for j in 0..=m {
-            p[j] = (if j < m { p[j] } else { 0.0 }) + q * a[m - j];
+        for (pj, &am) in p[..m].iter_mut().zip(a[1..=m].iter().rev()) {
+            *pj += q * am;
         }
+        p[m] = 0.0 + q * a[0];
     }
     Some(())
 }
