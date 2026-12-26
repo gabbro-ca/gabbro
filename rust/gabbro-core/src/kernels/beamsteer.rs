@@ -325,6 +325,49 @@ mod tests {
     }
 
     #[test]
+    fn the_beam_sum_fuses_each_product_into_its_sum() {
+        // receivers off both axes and a band of many bins
+        let (n1, dt) = (64, 0.004);
+        let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0], [70.0, -110.0]];
+        let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x - 1e-4 * y)).collect();
+        let s = steer(1e-3, 5).plan(n1, dt, &xy).unwrap();
+        let got = s.panels(&win);
+        // the same sum written out, each product fused into its sum
+        let mut spec = vec![Complex::new(0.0, 0.0); s.rel.len() * s.nk];
+        let mut w = s.fft.scratch();
+        for (band, trace) in spec.chunks_mut(s.nk).zip(win.chunks(n1)) {
+            s.fft.load(&mut w, trace);
+            s.fft.forward(&mut w);
+            band.copy_from_slice(&w.spec[s.kmin..s.kmin + s.nk]);
+        }
+        let n2 = xy.len() as f64;
+        let energy = spec.iter().map(|z| z.norm_sqr()).sum::<f64>() / n2;
+        let mut want = Vec::with_capacity(s.panel());
+        for iy in 0..s.np {
+            let py = -s.pmax + iy as f64 * s.dp;
+            for ix in 0..s.np {
+                let px = -s.pmax + ix as f64 * s.dp;
+                let mut beam = vec![Complex::new(0.0, 0.0); s.nk];
+                for (band, &(dx, dy)) in spec.chunks_exact(s.nk).zip(&s.rel) {
+                    let tau = px * dx + py * dy;
+                    let mut z = Complex::from_polar(1.0, 2.0 * PI * s.kmin as f64 * s.df * tau);
+                    let step = Complex::from_polar(1.0, 2.0 * PI * s.df * tau);
+                    for (b, &v) in beam.iter_mut().zip(band) {
+                        b.re = (-v.im).mul_add(z.im, v.re.mul_add(z.re, b.re));
+                        b.im = v.im.mul_add(z.re, v.re.mul_add(z.im, b.im));
+                        z = Complex::new(
+                            z.re.mul_add(step.re, -(z.im * step.im)),
+                            z.re.mul_add(step.im, z.im * step.re),
+                        );
+                    }
+                }
+                want.push(beam.iter().map(|b| b.norm_sqr()).sum::<f64>() / (n2 * n2) / energy);
+            }
+        }
+        assert_eq!(got, want);
+    }
+
+    #[test]
     fn refusals() {
         let msg = |b: Beamsteer| b.check().unwrap_err().to_string();
         assert!(msg(steer(0.0, 3)).contains("--pmax must be given and positive"));

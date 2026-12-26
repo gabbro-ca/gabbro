@@ -185,6 +185,9 @@ impl ToolArgs for Args {
         let (inputs, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[picks, events])?;
         let args = self.args()?;
+        // the labels are double whatever the record holds, so what the
+        // output's options cannot give is refused before the record opens
+        self.common.check_output(output.as_deref(), Dtype::F64)?;
 
         let mut inp = Reader::open(inputs[0].as_deref())?;
         for note in inp.notes() {

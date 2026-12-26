@@ -105,6 +105,14 @@ impl Common {
         Writer::create_as(path, meta, dtype, self.container(), self.layout(), self.form(), inputs)
     }
 
+    /// What [`Common::writer`] would refuse of these options alone for an
+    /// output of `dtype` samples at `path`, with nothing made
+    /// ([`Writer::check_as`]): a tool that makes its output once its input
+    /// is read asks this first, so the refusal costs no read.
+    pub fn check_output(&self, path: Option<&Path>, dtype: Dtype) -> Result<()> {
+        Writer::check_as(path, dtype, self.container(), &self.layout(), self.form())
+    }
+
     /// `n` inputs and the output: the positionals in order, `--out`
     /// taking the output's place. None stands for stdin or stdout.
     pub fn files(&self, n: usize) -> Result<(Vec<Option<PathBuf>>, Option<PathBuf>)> {
@@ -172,12 +180,24 @@ pub fn axis_value<T: std::str::FromStr>(s: &str) -> std::result::Result<(usize, 
 /// refused with `missing` when there is none. The options
 /// come back with that positional taken out, so the rest are the input
 /// and the output as for any tool, with the second input and the inputs
-/// the history line records. Naming it both ways leaves a positional too
-/// many, which the files' own rule refuses.
-pub fn second_input(common: &Common, named: Option<&Path>, missing: &str) -> Result<(Common, PathBuf, Vec<Option<PathBuf>>)> {
+/// the history line records. Beside `--key=FILE` a second positional is
+/// refused: C reads it as the second input, so taken as the output here
+/// it would be a file the caller means to read, written over. The output
+/// is then named by `--out` or `-o`, or goes to standard output.
+pub fn second_input(common: &Common, key: &str, named: Option<&Path>, missing: &str) -> Result<(Common, PathBuf, Vec<Option<PathBuf>>)> {
     let mut rest = common.clone();
     let second = match named {
-        Some(p) => p.to_path_buf(),
+        Some(p) => {
+            if let Some(extra) = rest.files.get(1) {
+                bail!(
+                    "'{}' is one file too many: --{key} names the second input, so one input is read, and the output \
+                     is named by --out (or -o) or goes to standard output. without --{key} a second file is read as \
+                     the second input, so it is not taken as the output here",
+                    extra.display()
+                );
+            }
+            p.to_path_buf()
+        }
         None if rest.files.len() < 2 => bail!("{missing}"),
         None => rest.files.remove(1),
     };
@@ -253,6 +273,14 @@ pub fn side_outputs(common: &Common, ins: &[Option<&Path>], outs: &[(&str, Optio
         }
     }
     Ok(())
+}
+
+/// A side output of `dtype` samples held to this call's --rsf-form before
+/// any work ([`side::check_form`](gabbro_core::pipeline::side::check_form)):
+/// one an RSF file cannot spell in that form is refused naming its
+/// option `key`, where its writer would refuse it once the run is done.
+pub fn side_form(common: &Common, key: &str, path: Option<&Path>, dtype: Dtype) -> Result<()> {
+    path.map_or(Ok(()), |p| gabbro_core::pipeline::side::check_form(key, p, dtype, common.form()))
 }
 
 /// Write a side output whole ([`side::write`](gabbro_core::pipeline::side::write)),

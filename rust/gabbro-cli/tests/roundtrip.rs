@@ -428,6 +428,153 @@ fn a_side_output_is_not_the_redirected_stdout() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("--rmsout='s.arrows' is also an input or the output"));
 }
 
+/// A side output whose samples are not float has no xdr or ascii form:
+/// under --rsf-form it is refused naming its option before any sample is
+/// read (the inputs here are pipes that end early, which a read would
+/// say first), and nothing is written. Named as a store, which has no
+/// form, it is written beside the output in its form.
+#[test]
+fn a_side_output_the_form_cannot_spell_is_refused_before_any_work() {
+    let dir = workdir("side-form");
+    // five windows of 2 by 2 floats in the header and three in the pipe
+    let mut float = b"n1=2\nn2=2\nn3=5\nd1=0.004\ndata_format=\"native_float\"\nin=\"stdin\"\n".to_vec();
+    float.extend_from_slice(SEP);
+    (0..12).for_each(|i| float.extend_from_slice(&(i as f32).to_ne_bytes()));
+    ok(gb(&dir, &["spike", "--n=1=2", "--d=1=0.004", "--n=2=2", "--n=3=5", "--out=g.rsf"]).output().unwrap());
+    let calls: [(&[&str], &str, &str); 2] = [
+        (&["winselect", "--keep=60", "--keepout=side.rsf"], "keepout", "int32"),
+        (&["matchfilter", "--green=g.rsf", "--specout=side.rsf"], "specout", "complex64"),
+    ];
+    for form in ["xdr", "ascii"] {
+        let as_form = format!("--rsf-form={form}");
+        for (call, key, holds) in calls {
+            let args = [call, &[as_form.as_str(), "--out=o.rsf"]].concat();
+            let mut child = gb(&dir, &args).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+            // refused before a read, so the pipe may close under the write
+            let _ = child.stdin.take().unwrap().write_all(&float);
+            let o = child.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            let said = format!("--{key}='side.rsf' would hold {holds} samples, and an RSF {form} binary holds float samples only");
+            assert!(!o.status.success() && err.contains(&said), "{args:?}: {err}");
+            assert!(!dir.join("o.rsf").exists() && !dir.join("side.rsf").exists(), "{args:?}");
+        }
+    }
+    // a store has no form: the side output is written, and the output is xdr
+    ok(gb(&dir, &["spike", "--n=1=2", "--d=1=0.004", "--n=2=2", "--n=3=5", "--out=in.rsf"]).output().unwrap());
+    for call in [&["winselect", "in.rsf", "--keep=60", "--keepout=side.zarr"][..], &["matchfilter", "in.rsf", "--green=g.rsf", "--specout=side.zarr"]] {
+        let _ = fs::remove_dir_all(dir.join("side.zarr"));
+        ok(gb(&dir, &[call, &["--rsf-form=xdr", "--out=o.rsf"]].concat()).output().unwrap());
+        assert!(dir.join("side.zarr/zarr.json").is_file(), "{call:?}");
+        assert!(read_rsf(&dir.join("o.rsf")).0.contains("data_format=\"xdr_float\""), "{call:?}");
+    }
+}
+
+/// winselect, firstmotion and histogram make their output once the input
+/// is read, and what its options cannot give is refused before that:
+/// samples the form has no spelling for, and a form or a datapath on an
+/// output that is not RSF. The inputs here are pipes that end early,
+/// which a read would say first, and nothing is written: not winselect's
+/// --rmsout either, which holds the output's type and so falls with it.
+#[test]
+fn an_output_its_options_cannot_give_is_refused_before_the_input_is_read() {
+    let dir = workdir("output-options-early");
+    let short = |shape: &str, format: &str, bytes: Vec<u8>| {
+        let mut v = format!("{shape}d1=0.004\ndata_format=\"{format}\"\nin=\"stdin\"\n").into_bytes();
+        v.extend_from_slice(SEP);
+        v.extend_from_slice(&bytes);
+        v
+    };
+    // five windows of 2 by 2 doubles in the header and three in the pipe
+    let windows = short("n1=2\nn2=2\nn3=5\n", "native_double", (0..12).flat_map(|i| (i as f64).to_ne_bytes()).collect());
+    // four traces of 50 floats in the header and one in the pipe
+    let record = short("n1=50\nn2=4\n", "native_float", (0..50).flat_map(|i| (i as f32).to_ne_bytes()).collect());
+    one_pick(&dir);
+    // each with the type its output holds: the input's, the labels' and the counts'
+    let tools: [(&[&str], &[u8], &str); 3] = [
+        (&["winselect", "--keep=60", "--rmsout=side.rsf"], &windows, "float64"),
+        (&["firstmotion", "--picks=pk.rsf", "--events=ev.rsf", "--up=1", "--polout=side.rsf"], &record, "float64"),
+        (&["histogram", "--n1=4", "--min=0", "--max=50"], &record, "int32"),
+    ];
+    for (tool, input, holds) in tools {
+        let unspelled = format!("an RSF xdr binary holds float samples only, not {holds}");
+        let refused: [(&[&str], &str); 3] = [
+            (&["--rsf-form=xdr", "--out=o.rsf"], &unspelled),
+            (&["--rsf-form=ascii", "--out=o.zarr"], "a zarr store has no RSF form"),
+            (&["--rsf-reldatapath", "--out=o.zarr"], "o.zarr is a zarr store, which has no RSF datapath"),
+        ];
+        for (opts, said) in refused {
+            let args = [tool, opts].concat();
+            let mut child = gb(&dir, &args).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+            // refused before a read, so the pipe may close under the write
+            let _ = child.stdin.take().unwrap().write_all(input);
+            let o = child.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            assert!(!o.status.success() && err.contains(said) && !err.contains("ended early"), "{args:?}: {err}");
+            assert!(["o.rsf", "o.zarr", "side.rsf"].iter().all(|f| !dir.join(f).exists()), "{args:?}");
+        }
+    }
+}
+
+/// correlate and convolve take their second input by position, as C
+/// does, or by --with= and --filter=. Beside the option a second file is
+/// refused: C reads it as the second input, and taken as the output it
+/// would be written over. The output then goes by --out, and the
+/// samples are those of the call by position.
+#[test]
+fn a_second_file_beside_a_named_second_input_is_refused_not_written_over() {
+    let dir = workdir("second-input-both-ways");
+    ok(gb(&dir, &["spike", "--n=1=16", "--d=1=0.004", "--n=2=2", "--k=1=4", "--out=a.rsf"]).output().unwrap());
+    ok(gb(&dir, &["spike", "--n=1=16", "--d=1=0.004", "--k=1=6", "--out=b.rsf"]).output().unwrap());
+    ok(gb(&dir, &["spike", "--n=1=16", "--d=1=0.004", "--k=1=9", "--out=c.rsf"]).output().unwrap());
+    let keep = fs::read(dir.join("b.rsf")).unwrap();
+    for (tool, key) in [("correlate", "with"), ("convolve", "filter")] {
+        let named = format!("--{key}=c.rsf");
+        let calls: [&[&str]; 3] =
+            [&[tool, "a.rsf", "b.rsf", &named], &[tool, "a.rsf", "b.rsf", "o.rsf", &named], &[tool, "a.rsf", "b.rsf", &named, "--out=o.rsf"]];
+        for args in calls {
+            let o = gb(&dir, args).output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            let said = err.contains("'b.rsf' is one file too many") && err.contains(&format!("--{key} names"));
+            assert!(!o.status.success() && said, "{args:?}: {err}");
+            assert_eq!(fs::read(dir.join("b.rsf")).unwrap(), keep, "{args:?}");
+            assert!(!dir.join("o.rsf").exists(), "{args:?}");
+        }
+        ok(gb(&dir, &[tool, "a.rsf", &named, "--out=named.rsf"]).output().unwrap());
+        ok(gb(&dir, &[tool, "a.rsf", "c.rsf", "placed.rsf"]).output().unwrap());
+        assert_eq!(read_rsf(&dir.join("named.rsf")).2, read_rsf(&dir.join("placed.rsf")).2, "{tool}");
+    }
+}
+
+/// eventmask's --maskout named as a store or an arrow stream is written
+/// whatever datapath or form the call gives its RSF output, as every
+/// other side output is (neither has a datapath or a form), and one
+/// named .rsf takes both.
+#[test]
+fn eventmask_writes_its_masks_to_a_store_or_a_stream_beside_an_rsf_output_with_a_datapath_or_a_form() {
+    let dir = workdir("eventmask-maskout");
+    ok(gb(&dir, &["spike", "--n=1=64", "--d=1=0.004", "--n=2=3", "--n=3=4", "--k=1=20", "--out=in.rsf"]).output().unwrap());
+    let masks_of = |name: &str| ok(gb(&dir, &["cp", name, "--format=rsf"]).output().unwrap()).stdout;
+    ok(gb(&dir, &["eventmask", "in.rsf", "--len=8", "--out=o.rsf", "--maskout=want.rsf"]).output().unwrap());
+    let want = read_rsf(&dir.join("want.rsf")).2;
+    assert_eq!(want.len(), 64 * 4);
+    for placed in ["--rsf-reldatapath", "--rsf-form=xdr"] {
+        for side in ["m.zarr", "m.arrows", "m.rsf"] {
+            let args = ["eventmask", "in.rsf", "--len=8", "--out=o.rsf", placed, &format!("--maskout={side}")];
+            let o = gb(&dir, &args).output().unwrap();
+            assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+            // read back through gb, whatever it was written as
+            let raw = masks_of(side);
+            let k = raw.windows(3).position(|w| w == SEP).expect("a packed copy");
+            let got: Vec<f32> = raw[k + 3..].as_chunks::<4>().0.iter().map(|&c| f32::from_ne_bytes(c)).collect();
+            assert_eq!(got, want, "{args:?}");
+        }
+        // the .rsf masks took the datapath or the form the call named
+        let hdr = String::from_utf8_lossy(&fs::read(dir.join("m.rsf")).unwrap()).into_owned();
+        let took = if placed == "--rsf-form=xdr" { "data_format=\"xdr_float\"" } else { "in=\"m.rsf@\"" };
+        assert!(hdr.contains(took), "{placed}: {hdr}");
+    }
+}
+
 /// winselect reads a file twice, an RSF file through its one open and a
 /// store opened again, and holds a pipe: each keeps the same windows.
 #[test]
@@ -584,6 +731,34 @@ fn empty_rsf(dir: &Path, name: &str, n: &[usize]) {
     fs::write(dir.join(format!("{name}.rsf@")), b"").unwrap();
     h += &format!("esize=4\ndata_format=\"native_float\"\nin=\"{name}.rsf@\"\n");
     fs::write(dir.join(format!("{name}.rsf")), h).unwrap();
+}
+
+/// One event at 0.02 s (ev.rsf) with one P pick 0.03 s after it at
+/// station 0 (pk.rsf), the two tables firstmotion reads.
+fn one_pick(dir: &Path) {
+    for (name, n1, row) in [("ev.rsf", 3, &[0.0f32, 0.02, 1.0][..]), ("pk.rsf", 5, &[0.0, 0.0, 0.0, 0.03, 0.01])] {
+        let mut v = format!("n1={n1}\nn2=1\ndata_format=\"native_float\"\nin=\"stdin\"\n").into_bytes();
+        v.extend_from_slice(SEP);
+        row.iter().for_each(|x| v.extend_from_slice(&x.to_ne_bytes()));
+        fs::write(dir.join(name), v).unwrap();
+    }
+}
+
+/// A record whose header holds traces on axis 2 and an empty axis past
+/// it holds no samples: firstmotion says the input ended early as a step
+/// of a chain too, where it is handed the whole record, as it does alone.
+#[test]
+fn firstmotion_on_an_empty_axis_past_2_ends_early_alone_and_in_a_chain() {
+    let dir = workdir("firstmotion-empty-axis");
+    empty_rsf(&dir, "rec", &[50, 4, 0]);
+    one_pick(&dir);
+    let step = ["firstmotion", "--picks=pk.rsf", "--events=ev.rsf", "--up=1"];
+    for args in [[&step[..], &["rec.rsf", "--out=o.rsf"]].concat(), [&["chain", "rec.rsf", "o.rsf", "--"][..], &step].concat()] {
+        let o = gb(&dir, &args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("the input ended early") && !err.contains("panicked"), "{args:?}: {err}");
+        assert!(!dir.join("o.rsf").exists(), "{args:?}");
+    }
 }
 
 /// The n1.. of an RSF header, in order.
@@ -765,6 +940,43 @@ fn a_chain_never_writes_over_the_dip_it_reads() {
         let err = String::from_utf8_lossy(&o.stderr);
         assert!(!o.status.success() && err.contains("is also an input"), "{step:?}: {err}");
         assert_eq!(fs::read(dir.join("p.rsf")).unwrap(), keep, "{step:?}");
+    }
+}
+
+/// Nothing writes over the gather matchfilter's --green streams beside
+/// the input a block at a time: the output is refused before it exists,
+/// by the header's name or its binary's, by the tool alone and as a step
+/// of a chain, and the gather is left as it was.
+#[test]
+fn nothing_writes_over_the_green_gather_matchfilter_reads() {
+    let dir = workdir("matchfilter-green-output");
+    fs::create_dir_all(dir.join("dd")).unwrap();
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    let gather = ["--n=1=50", "--d=1=0.004", "--n=2=4"];
+    ok(gb(&dir, &[&["spike", "--k=1=20", "--out=in.rsf"][..], &gather].concat()).output().unwrap());
+    // one green gather with its binary in dd/, one packed
+    ok(gb(&dir, &[&["spike", "--k=1=10", "--out=g.rsf", "--rsf-reldatapath=dd"][..], &gather].concat()).output().unwrap());
+    ok(gb(&dir, &[&["spike", "--k=1=10", "--out=p.rsf"][..], &gather].concat()).output().unwrap());
+    // the plain calls run, so the refusals below are the rule's
+    ok(gb(&dir, &["matchfilter", "in.rsf", "--green=g.rsf", "--out=o.rsf"]).output().unwrap());
+    ok(gb(&dir, &["chain", "in.rsf", "o.rsf", "--", "matchfilter", "--green=p.rsf"]).output().unwrap());
+    let under_dd = ["--out=sub/g.rsf", "--rsf-reldatapath=../dd"];
+    let calls: [&[&str]; 5] = [
+        &["chain", "in.rsf", "g.rsf", "--", "matchfilter", "--green=g.rsf"],
+        &["chain", "in.rsf", "p.rsf", "--", "matchfilter", "--green=p.rsf"],
+        &["chain", "in.rsf", under_dd[0], under_dd[1], "--", "matchfilter", "--green=g.rsf"],
+        &["matchfilter", "in.rsf", "--green=g.rsf", under_dd[0], under_dd[1]],
+        &["matchfilter", "in.rsf", "--green=p.rsf", "--out=p.rsf"],
+    ];
+    let held = ["g.rsf", "dd/g.rsf@", "p.rsf"];
+    let keep: Vec<Vec<u8>> = held.iter().map(|f| fs::read(dir.join(f)).unwrap()).collect();
+    for call in calls {
+        let o = gb(&dir, call).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("is also an input"), "{call:?}: {err}");
+        for (f, was) in held.iter().zip(&keep) {
+            assert_eq!(&fs::read(dir.join(f)).unwrap(), was, "{call:?} changed {f}");
+        }
     }
 }
 
