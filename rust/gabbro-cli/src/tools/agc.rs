@@ -8,7 +8,7 @@ use std::num::NonZeroUsize;
 
 use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
-use gabbro_core::pipeline::{steps, Step};
+use gabbro_core::pipeline::{Step, steps};
 use gabbro_core::{Dtype, Result};
 
 use crate::cli;
@@ -77,7 +77,9 @@ impl ToolArgs for Args {
         };
         let mut out_meta = meta.clone();
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("agc: {note}");
         }

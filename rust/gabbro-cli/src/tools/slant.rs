@@ -8,10 +8,10 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use clap::ArgMatches;
-use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::steps::{self, SlantArgs};
-use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
+use gabbro_core::kernels::quantile::Notes;
+use gabbro_core::pipeline::Step;
+use gabbro_core::pipeline::steps::{self, SlantArgs};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -113,6 +113,13 @@ impl ToolArgs for Args {
         let (_, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         let notes = Notes::default();
-        cli::run_noted(Self::NAME, m, &self.common, steps::slant(self.slant(), notes.clone())?, &notes, &[self.x.as_deref()])
+        cli::run_noted(
+            Self::NAME,
+            m,
+            &self.common,
+            steps::slant(self.slant(), notes.clone())?,
+            &notes,
+            &[self.x.as_deref()],
+        )
     }
 }

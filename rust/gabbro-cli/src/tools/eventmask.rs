@@ -4,13 +4,13 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/eventmask/main.c.
 
-use std::num::NonZeroUsize;
-use std::path::PathBuf;
 use clap::ArgMatches;
 use gabbro_core::kernels::eventmask::EventMask;
 use gabbro_core::pipeline::steps::{self, MaskOut};
-use gabbro_core::pipeline::{side, Step};
-use gabbro_core::{bail, Dtype, Meta, Result};
+use gabbro_core::pipeline::{Step, side};
+use gabbro_core::{Dtype, Meta, Result, bail};
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -59,7 +59,12 @@ pub struct Args {
 
 impl Args {
     fn op(&self) -> EventMask {
-        EventMask { pct: self.pct, ramp: self.ramp, len: self.len, rect: self.rect }
+        EventMask {
+            pct: self.pct,
+            ramp: self.ramp,
+            len: self.len,
+            rect: self.rect,
+        }
     }
 }
 
@@ -84,7 +89,13 @@ impl ToolArgs for Args {
     /// output; a run that fails leaves neither.
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let Some(path) = self.maskout.clone() else {
-            return cli::run_step(Self::NAME, m, &self.common, None, steps::eventmask(self.op(), None)?);
+            return cli::run_step(
+                Self::NAME,
+                m,
+                &self.common,
+                None,
+                steps::eventmask(self.op(), None)?,
+            );
         };
         cli::side_outputs(&self.common, &[], &[("maskout", Some(&path))])?;
         let (inputs, _) = self.common.files(1)?;
@@ -96,11 +107,22 @@ impl ToolArgs for Args {
         // as every side output: a store or an arrow stream takes neither
         // the datapath nor the form the call gives its RSF output
         let masks = MaskOut::new(move |meta: &Meta, dtype: Dtype| {
-            let meta = Meta { history: vec![stamp.clone()], ..meta.clone() };
+            let meta = Meta {
+                history: vec![stamp.clone()],
+                ..meta.clone()
+            };
             side::writer(&at, &meta, dtype, layout.clone(), form, &files)
         });
-        cli::run_step(Self::NAME, m, &self.common, None, steps::eventmask(self.op(), Some(masks.clone()))?)?;
-        let Some(file) = masks.take() else { return Ok(()) };
+        cli::run_step(
+            Self::NAME,
+            m,
+            &self.common,
+            None,
+            steps::eventmask(self.op(), Some(masks.clone()))?,
+        )?;
+        let Some(file) = masks.take() else {
+            return Ok(());
+        };
         let note = file.note().map(str::to_string);
         file.finish()?;
         if let Some(note) = note {

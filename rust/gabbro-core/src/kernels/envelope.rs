@@ -17,7 +17,7 @@
 use rayon::prelude::*;
 
 use crate::kernels::fft::{Complex, ComplexFft, ComplexScratch};
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// Which part of the analytic signal `x + i H(x)` a trace becomes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +43,10 @@ impl EnvelopePlan {
         if n1 == 0 {
             bail!("axis 1 is empty, so there is no trace to transform");
         }
-        Ok(EnvelopePlan { fft: ComplexFft::new(n1), output })
+        Ok(EnvelopePlan {
+            fft: ComplexFft::new(n1),
+            output,
+        })
     }
 
     fn trace<T: Real>(&self, t: &mut [T], w: &mut ComplexScratch) {
@@ -66,9 +69,13 @@ impl EnvelopePlan {
     pub fn apply<T: Real>(&self, data: &mut [T]) -> Result<()> {
         let n1 = self.fft.len();
         if !data.len().is_multiple_of(n1) {
-            bail!("{} samples are not a whole number of traces of {n1}", data.len());
+            bail!(
+                "{} samples are not a whole number of traces of {n1}",
+                data.len()
+            );
         }
-        data.par_chunks_mut(n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
+        data.par_chunks_mut(n1)
+            .for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
         Ok(())
     }
 }
@@ -113,7 +120,9 @@ mod tests {
     fn a_cosine_of_whole_cycles_has_envelope_one_and_quadrature_the_sine() {
         for n in [8usize, 9, 64, 63] {
             let cycles = 2.0;
-            let x: Vec<f64> = (0..n).map(|i| (2.0 * PI * cycles * i as f64 / n as f64).cos()).collect();
+            let x: Vec<f64> = (0..n)
+                .map(|i| (2.0 * PI * cycles * i as f64 / n as f64).cos())
+                .collect();
             let mut e = x.clone();
             envelope(&mut e, n, Output::Envelope).unwrap();
             assert!(e.iter().all(|v| (v - 1.0).abs() < 1e-12), "n={n}: {e:?}");
@@ -152,18 +161,29 @@ mod tests {
 
     #[test]
     fn an_empty_axis_and_partial_traces_are_refused() {
-        let Err(e) = EnvelopePlan::new(0, Output::Envelope) else { panic!("an empty axis should be refused") };
+        let Err(e) = EnvelopePlan::new(0, Output::Envelope) else {
+            panic!("an empty axis should be refused")
+        };
         assert!(e.to_string().contains("axis 1 is empty"), "{e}");
         let mut v = vec![0.0f32; 5];
-        assert!(envelope(&mut v, 2, Output::Envelope).is_err(), "5 samples are not whole traces of 2");
+        assert!(
+            envelope(&mut v, 2, Output::Envelope).is_err(),
+            "5 samples are not whole traces of 2"
+        );
     }
 
     #[test]
     fn a_huge_trace_has_a_finite_envelope() {
         let n = 8;
-        let x: Vec<f64> = (0..n).map(|i| 1e300 * (2.0 * PI * i as f64 / 4.0).cos()).collect();
+        let x: Vec<f64> = (0..n)
+            .map(|i| 1e300 * (2.0 * PI * i as f64 / 4.0).cos())
+            .collect();
         let mut e = x.clone();
         envelope(&mut e, n, Output::Envelope).unwrap();
-        assert!(e.iter().all(|v| v.is_finite() && (v / 1e300 - 1.0).abs() < 1e-12), "{e:?}");
+        assert!(
+            e.iter()
+                .all(|v| v.is_finite() && (v / 1e300 - 1.0).abs() < 1e-12),
+            "{e:?}"
+        );
     }
 }

@@ -7,7 +7,7 @@
 
 use crate::axis::snap_sum;
 use crate::meta::row_key;
-use crate::{bail, Kv, Meta, Result};
+use crate::{Kv, Meta, Result, bail};
 
 /// What was asked of one axis: zeros before it, zeros after it, and the
 /// length once padded (which sets the zeros after when they are not
@@ -46,8 +46,10 @@ pub fn move_rows(m: &mut Meta, to: impl Fn(usize) -> Option<usize>) {
         return;
     }
     let keys = std::mem::take(&mut m.keys);
-    let (named, other): (Vec<Kv>, Vec<Kv>) = keys.into_iter().partition(|kv| kv.key.starts_with("key"));
-    let (rows, words): (Vec<Kv>, Vec<Kv>) = named.into_iter().partition(|kv| row_key(&kv.key).is_some());
+    let (named, other): (Vec<Kv>, Vec<Kv>) =
+        keys.into_iter().partition(|kv| kv.key.starts_with("key"));
+    let (rows, words): (Vec<Kv>, Vec<Kv>) =
+        named.into_iter().partition(|kv| row_key(&kv.key).is_some());
     let mut moved: Vec<(usize, Kv)> = rows
         .into_iter()
         .filter_map(|kv| {
@@ -56,7 +58,11 @@ pub fn move_rows(m: &mut Meta, to: impl Fn(usize) -> Option<usize>) {
         })
         .collect();
     moved.sort_by_key(|(r, _)| *r);
-    m.keys = other.into_iter().chain(words).chain(moved.into_iter().map(|(_, kv)| kv)).collect();
+    m.keys = other
+        .into_iter()
+        .chain(words)
+        .chain(moved.into_iter().map(|(_, kv)| kv))
+        .collect();
 }
 
 impl Pad {
@@ -67,7 +73,12 @@ impl Pad {
         if nd == 0 {
             bail!("the input has no axis to pad");
         }
-        if let Some((i, _)) = asked.iter().enumerate().skip(nd).find(|(_, p)| !p.is_empty()) {
+        if let Some((i, _)) = asked
+            .iter()
+            .enumerate()
+            .skip(nd)
+            .find(|(_, p)| !p.is_empty())
+        {
             bail!("axis {} outside the input's {nd}", i + 1);
         }
         let none = AxisPad::default();
@@ -78,7 +89,9 @@ impl Pad {
             if b < 0 || e < 0 {
                 bail!("negative padding on axis {ax}");
             }
-            let Ok(nin) = i64::try_from(a.n) else { bail!("axis {ax} has more samples than an int64 counts") };
+            let Ok(nin) = i64::try_from(a.n) else {
+                bail!("axis {ax} has more samples than an int64 counts")
+            };
             let Some(mut sum) = b.checked_add(nin).and_then(|s| s.checked_add(e)) else {
                 bail!("axis {ax} would hold more samples than an int64 counts");
             };
@@ -90,17 +103,27 @@ impl Pad {
                 } else {
                     sum = total;
                     if total < b.saturating_add(nin) {
-                        bail!("--n={ax}={total} holds less than the axis; pad never removes anything");
+                        bail!(
+                            "--n={ax}={total} holds less than the axis; pad never removes anything"
+                        );
                     }
                 }
             }
             nout.push(sum as usize);
             beg.push(b as usize);
         }
-        if nout.iter().try_fold(1i64, |acc, &n| acc.checked_mul(i64::try_from(n).ok()?)).is_none() {
+        if nout
+            .iter()
+            .try_fold(1i64, |acc, &n| acc.checked_mul(i64::try_from(n).ok()?))
+            .is_none()
+        {
             bail!("the padded shape n1*..*n{nd} overflows int64");
         }
-        Ok(Pad { nin: m.counts(), nout, beg })
+        Ok(Pad {
+            nin: m.counts(),
+            nout,
+            beg,
+        })
     }
 
     /// The output's header: each axis its padded length, its origin moved
@@ -147,8 +170,16 @@ impl Pad {
     /// trace, at the start) through trace `first + k - 1`'s own (the
     /// last output trace, at the end).
     pub fn out_span(&self, first: usize, k: usize) -> (usize, usize) {
-        let start = if first == 0 { 0 } else { self.out_trace(first - 1) + 1 };
-        let end = if first + k >= self.traces_in() { self.traces_out() } else { self.out_trace(first + k - 1) + 1 };
+        let start = if first == 0 {
+            0
+        } else {
+            self.out_trace(first - 1) + 1
+        };
+        let end = if first + k >= self.traces_in() {
+            self.traces_out()
+        } else {
+            self.out_trace(first + k - 1) + 1
+        };
         (start, end)
     }
 
@@ -173,13 +204,19 @@ mod tests {
     use crate::Axis;
 
     fn pads(v: &[(Option<i64>, Option<i64>, Option<i64>)]) -> Vec<AxisPad> {
-        v.iter().map(|&(beg, end, n)| AxisPad { beg, end, n }).collect()
+        v.iter()
+            .map(|&(beg, end, n)| AxisPad { beg, end, n })
+            .collect()
     }
 
     #[test]
     fn traces_land_inside_their_zeros() {
         let m = Meta::of_shape(&[2, 2]);
-        let pad = Pad::new(&m, &pads(&[(Some(1), None, None), (Some(1), Some(1), None)])).unwrap();
+        let pad = Pad::new(
+            &m,
+            &pads(&[(Some(1), None, None), (Some(1), Some(1), None)]),
+        )
+        .unwrap();
         assert_eq!(pad.nout, [3, 4]);
         let src: Vec<u8> = vec![1, 2, 3, 4];
         let (start, end) = pad.out_span(0, 2);
@@ -198,22 +235,48 @@ mod tests {
         let pad = Pad::new(&m, &pads(&[(None, None, None), (Some(1), None, Some(7))])).unwrap();
         assert_eq!(pad.nout, [4, 7]);
         let err = |p| Pad::new(&m, &pads(p)).unwrap_err().to_string();
-        assert_eq!(err(&[(None, None, None), (Some(1), Some(1), Some(7))]), "--n=2=7 disagrees with beg+n+end=5");
-        assert_eq!(err(&[(Some(2), None, Some(5))]), "--n=1=5 holds less than the axis; pad never removes anything");
+        assert_eq!(
+            err(&[(None, None, None), (Some(1), Some(1), Some(7))]),
+            "--n=2=7 disagrees with beg+n+end=5"
+        );
+        assert_eq!(
+            err(&[(Some(2), None, Some(5))]),
+            "--n=1=5 holds less than the axis; pad never removes anything"
+        );
         assert_eq!(err(&[(Some(-1), None, None)]), "negative padding on axis 1");
-        assert_eq!(err(&[(None, None, None), (None, None, None), (Some(1), None, None)]), "axis 3 outside the input's 2");
+        assert_eq!(
+            err(&[
+                (None, None, None),
+                (None, None, None),
+                (Some(1), None, None)
+            ]),
+            "axis 3 outside the input's 2"
+        );
     }
 
     #[test]
     fn the_origin_moves_back_and_the_rows_follow() {
-        let mut m = Meta { axes: vec![Axis::new(3, 0.01, 2.0), Axis::new(2, 1.0, 0.0)], ..Meta::default() };
-        for (k, v) in [("key1", "a"), ("keyword", "w"), ("x", "1"), ("key3", "c"), ("key4", "stale")] {
+        let mut m = Meta {
+            axes: vec![Axis::new(3, 0.01, 2.0), Axis::new(2, 1.0, 0.0)],
+            ..Meta::default()
+        };
+        for (k, v) in [
+            ("key1", "a"),
+            ("keyword", "w"),
+            ("x", "1"),
+            ("key3", "c"),
+            ("key4", "stale"),
+        ] {
             m.set(k, v).unwrap();
         }
         let pad = Pad::new(&m, &pads(&[(Some(200), None, None)])).unwrap();
         let out = pad.meta(&m);
         assert_eq!((out.axes[0].n, out.axes[0].o), (203, 0.0));
-        let keys: Vec<_> = out.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect();
+        let keys: Vec<_> = out
+            .keys
+            .iter()
+            .map(|kv| format!("{}={}", kv.key, kv.val))
+            .collect();
         assert_eq!(keys, ["x=1", "keyword=w", "key201=a", "key203=c"]);
     }
 }

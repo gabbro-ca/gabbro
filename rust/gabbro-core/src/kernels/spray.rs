@@ -6,7 +6,7 @@
 
 use crate::axis::Axis;
 use crate::kernels::pad::move_rows;
-use crate::{bail, Meta, Result, MAX_AXES};
+use crate::{MAX_AXES, Meta, Result, bail};
 
 /// The new axis and where it goes (1-based): the axes from `axis` up
 /// move up by one.
@@ -21,7 +21,10 @@ impl Spray {
     /// an input that already has the most axes a cube may have.
     pub fn check(&self, m: &Meta) -> Result<()> {
         if m.axes.len() >= MAX_AXES {
-            bail!("the input has {} axes, the most a cube may have, so there is no room for another", m.axes.len());
+            bail!(
+                "the input has {} axes, the most a cube may have, so there is no room for another",
+                m.axes.len()
+            );
         }
         let top = m.axes.len() + 1;
         if self.axis < 1 || self.axis > top {
@@ -43,7 +46,9 @@ impl Spray {
     /// axis's key takes.
     pub fn meta(&self, m: &Meta) -> Meta {
         let mut out = m.clone();
-        let to: Vec<usize> = (1..=MAX_AXES).map(|ax| if ax < self.axis { ax } else { ax + 1 }).collect();
+        let to: Vec<usize> = (1..=MAX_AXES)
+            .map(|ax| if ax < self.axis { ax } else { ax + 1 })
+            .collect();
         out.move_axis_keys(&to);
         if self.axis == 1 {
             move_rows(&mut out, |_| None);
@@ -80,7 +85,10 @@ mod tests {
     use crate::Kv;
 
     fn spray(axis: usize, n: usize) -> Spray {
-        Spray { axis, new: Axis::new(n, 1.0, 0.0) }
+        Spray {
+            axis,
+            new: Axis::new(n, 1.0, 0.0),
+        }
     }
 
     #[test]
@@ -88,24 +96,43 @@ mod tests {
         assert!(spray(10, 2).check(&Meta::of_shape(&[2; 9])).is_ok());
         let full = Meta::of_shape(&[1; MAX_AXES]);
         for axis in [1, MAX_AXES, MAX_AXES + 1] {
-            assert!(spray(axis, 2).check(&full).is_err_and(|e| e.to_string().contains("no room")));
+            assert!(
+                spray(axis, 2)
+                    .check(&full)
+                    .is_err_and(|e| e.to_string().contains("no room"))
+            );
         }
     }
 
     #[test]
     fn groups_repeat_in_order() {
-        assert_eq!(repeat_groups(&[1, 2, 3, 4], 1, 2, 2), [1, 2, 1, 2, 3, 4, 3, 4]);
-        assert_eq!(repeat_groups(&[1u8, 2, 3, 4], 2, 1, 3), [1, 2, 1, 2, 1, 2, 3, 4, 3, 4, 3, 4]);
+        assert_eq!(
+            repeat_groups(&[1, 2, 3, 4], 1, 2, 2),
+            [1, 2, 1, 2, 3, 4, 3, 4]
+        );
+        assert_eq!(
+            repeat_groups(&[1u8, 2, 3, 4], 2, 1, 3),
+            [1, 2, 1, 2, 1, 2, 3, 4, 3, 4, 3, 4]
+        );
         assert_eq!(repeat_groups(&[1, 2, 3], 1, 2, 2), [1, 2, 1, 2]);
     }
 
     #[test]
     fn the_axes_above_move_up_with_their_keys() {
         let mut m = Meta::of_shape(&[6, 4]);
-        m.keys = vec![Kv::new("epoch1", "t"), Kv::new("key1", "a"), Kv::new("keyword", "w"), Kv::new("x", "1")];
+        m.keys = vec![
+            Kv::new("epoch1", "t"),
+            Kv::new("key1", "a"),
+            Kv::new("keyword", "w"),
+            Kv::new("x", "1"),
+        ];
         let out = spray(1, 3).meta(&m);
         assert_eq!(out.counts(), [3, 6, 4]);
-        let keys: Vec<_> = out.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect();
+        let keys: Vec<_> = out
+            .keys
+            .iter()
+            .map(|kv| format!("{}={}", kv.key, kv.val))
+            .collect();
         assert_eq!(keys, ["epoch2=t", "x=1", "keyword=w"]);
         let out = spray(3, 2).meta(&m);
         assert_eq!(out.counts(), [6, 4, 2]);
@@ -116,22 +143,57 @@ mod tests {
     #[test]
     fn a_key_past_the_last_axis_moves_up_and_takes_no_name_in_use() {
         let mut m = Meta::of_shape(&[6, 4]);
-        let keys = [("epoch2", "t2"), ("epoch3", "old"), ("coord3", "c.rsf"), ("coord_z", "z.rsf"), ("coord_z_axis", "3"), ("epoch9", "nine")];
+        let keys = [
+            ("epoch2", "t2"),
+            ("epoch3", "old"),
+            ("coord3", "c.rsf"),
+            ("coord_z", "z.rsf"),
+            ("coord_z_axis", "3"),
+            ("epoch9", "nine"),
+        ];
         m.keys = keys.iter().map(|(k, v)| Kv::new(*k, *v)).collect();
-        let listed = |out: &Meta| out.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect::<Vec<_>>();
+        let listed = |out: &Meta| {
+            out.keys
+                .iter()
+                .map(|kv| format!("{}={}", kv.key, kv.val))
+                .collect::<Vec<_>>()
+        };
         // epoch2 moves to 3, so the stale epoch3 moves past it to 4
         let out = spray(2, 5).meta(&m);
-        assert_eq!(listed(&out), ["epoch3=t2", "epoch4=old", "coord4=c.rsf", "coord_z=z.rsf", "coord_z_axis=4", "epoch10=nine"]);
+        assert_eq!(
+            listed(&out),
+            [
+                "epoch3=t2",
+                "epoch4=old",
+                "coord4=c.rsf",
+                "coord_z=z.rsf",
+                "coord_z_axis=4",
+                "epoch10=nine"
+            ]
+        );
         // a new last axis is never named by a key that named none before
         let out = spray(3, 5).meta(&m);
-        assert_eq!(listed(&out), ["epoch2=t2", "epoch4=old", "coord4=c.rsf", "coord_z=z.rsf", "coord_z_axis=4", "epoch10=nine"]);
+        assert_eq!(
+            listed(&out),
+            [
+                "epoch2=t2",
+                "epoch4=old",
+                "coord4=c.rsf",
+                "coord_z=z.rsf",
+                "coord_z_axis=4",
+                "epoch10=nine"
+            ]
+        );
     }
 
     #[test]
     fn a_place_past_one_beyond_the_last_axis_is_refused() {
         let m = Meta::of_shape(&[6, 4]);
         assert!(spray(3, 2).check(&m).is_ok());
-        assert_eq!(spray(4, 2).check(&m).unwrap_err().to_string(), "--axis=4 outside 1..3");
+        assert_eq!(
+            spray(4, 2).check(&m).unwrap_err().to_string(),
+            "--axis=4 outside 1..3"
+        );
         assert!(spray(0, 2).check(&m).is_err());
     }
 }

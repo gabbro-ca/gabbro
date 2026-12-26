@@ -6,8 +6,8 @@
 
 use rayon::prelude::*;
 
-use crate::kernels::plane::{move_trace, Plan, Slope};
 use crate::Real;
+use crate::kernels::plane::{Plan, Slope, move_trace};
 
 /// The smoother over panels of `n1` samples (at least 3) by `n2` traces
 /// (at least 2), reaching `rect - 1` traces to each side (rect at least
@@ -74,7 +74,11 @@ impl Pwsmooth {
             Slope::Field(v) => v,
         };
         let n1 = self.n1;
-        let q = if q.is_nan() || q < 0.0 { 0.0 } else { q.min((n1 - 1) as f64) };
+        let q = if q.is_nan() || q < 0.0 {
+            0.0
+        } else {
+            q.min((n1 - 1) as f64)
+        };
         let k = (q as usize).min(n1 - 2);
         let f = q - k as f64;
         (1.0 - f) * v[at + k] + f * v[at + k + 1]
@@ -92,9 +96,12 @@ impl Pwsmooth {
             Slope::Const(p) => Some([Plan::new(-p, self.n1), Plan::new(p, self.n1)]),
             Slope::Field(_) => None,
         };
-        out.par_chunks_mut(np).zip(x.par_chunks(np)).enumerate().for_each_init(Work::default, |w, (r, (o, x))| {
-            self.panel(x, r * np, o, bad, plans.as_ref(), w)
-        });
+        out.par_chunks_mut(np)
+            .zip(x.par_chunks(np))
+            .enumerate()
+            .for_each_init(Work::default, |w, (r, (o, x))| {
+                self.panel(x, r * np, o, bad, plans.as_ref(), w)
+            });
     }
 
     /// One panel `x`, whose first sample is sample `pan` of the cube, into
@@ -110,7 +117,14 @@ impl Pwsmooth {
     ) {
         let (n1, n2, rect) = (self.n1, self.n2, self.rect);
         let np = n1 * n2;
-        let Work { q, acc, wsum, mv, sig, wk } = w;
+        let Work {
+            q,
+            acc,
+            wsum,
+            mv,
+            sig,
+            wk,
+        } = w;
         for v in [&mut *q, &mut *acc, &mut *wsum, &mut *mv] {
             v.resize(np, 0.0);
         }
@@ -189,8 +203,15 @@ mod tests {
     #[test]
     fn a_ramp_at_its_own_dip_passes_through_unchanged() {
         let (n1, n2) = (4, 3);
-        let x: Vec<f32> = (0..n2).flat_map(|j| (0..n1).map(move |i| i as f32 - 0.5 * j as f32)).collect();
-        let k = Pwsmooth { n1, n2, rect: 2, slope: Slope::Const(0.5) };
+        let x: Vec<f32> = (0..n2)
+            .flat_map(|j| (0..n1).map(move |i| i as f32 - 0.5 * j as f32))
+            .collect();
+        let k = Pwsmooth {
+            n1,
+            n2,
+            rect: 2,
+            slope: Slope::Const(0.5),
+        };
         let mut out = vec![0.0f32; x.len()];
         k.apply(&x, &mut out, false);
         for (a, b) in out.iter().zip(&x) {
@@ -203,7 +224,13 @@ mod tests {
         let (n1, n2) = (7, 5);
         let x: Vec<f64> = (0..n1 * n2).map(|k| ((k * 37) % 11) as f64 - 5.0).collect();
         let mut a = vec![0.0f64; x.len()];
-        Pwsmooth { n1, n2, rect: 3, slope: Slope::Const(0.0) }.apply(&x, &mut a, false);
+        Pwsmooth {
+            n1,
+            n2,
+            rect: 3,
+            slope: Slope::Const(0.0),
+        }
+        .apply(&x, &mut a, false);
         for j in 0..n2 {
             for i in 0..n1 {
                 let (mut s, mut w) = (3.0 / 9.0 * x[j * n1 + i], 3.0 / 9.0);
@@ -221,8 +248,20 @@ mod tests {
         for p in [0.25, -0.5, 1.0, -2.75] {
             let mut c = vec![0.0f64; x.len()];
             let mut d = vec![0.0f64; x.len()];
-            Pwsmooth { n1, n2, rect: 4, slope: Slope::Const(p) }.apply(&x, &mut c, false);
-            Pwsmooth { n1, n2, rect: 4, slope: Slope::Field(vec![p; n1 * n2]) }.apply(&x, &mut d, false);
+            Pwsmooth {
+                n1,
+                n2,
+                rect: 4,
+                slope: Slope::Const(p),
+            }
+            .apply(&x, &mut c, false);
+            Pwsmooth {
+                n1,
+                n2,
+                rect: 4,
+                slope: Slope::Field(vec![p; n1 * n2]),
+            }
+            .apply(&x, &mut d, false);
             assert_eq!(c, d, "p={p}");
         }
     }
@@ -235,6 +274,9 @@ mod tests {
              whose walk reads it are written nan"
         );
         let two = nonfinite_line(2, 7, 5);
-        assert!(two.starts_with("2 input samples are not finite, the first at sample 2 of trace 1;"), "{two}");
+        assert!(
+            two.starts_with("2 input samples are not finite, the first at sample 2 of trace 1;"),
+            "{two}"
+        );
     }
 }

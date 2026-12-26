@@ -4,7 +4,7 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/clip/main.c.
 
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// The bounds of a clip, as given. A float input is clipped at them
 /// narrowed to float, a double one at them as they are, as the C tool
@@ -53,27 +53,57 @@ mod tests {
     #[test]
     fn both_sides_one_side_and_nan() {
         let mut v = [-3.0f32, -0.5, 0.0, 2.5, f32::NAN];
-        Clip { lower: Some(-1.0), upper: Some(2.0) }.apply(&mut v);
+        Clip {
+            lower: Some(-1.0),
+            upper: Some(2.0),
+        }
+        .apply(&mut v);
         assert_eq!(&v[..4], &[-1.0, -0.5, 0.0, 2.0]);
         assert!(v[4].is_nan());
         let mut v = [-3.0f64, 3.0];
-        Clip { lower: None, upper: Some(0.0) }.apply(&mut v);
+        Clip {
+            lower: None,
+            upper: Some(0.0),
+        }
+        .apply(&mut v);
         assert_eq!(v, [-3.0, 0.0]);
     }
 
     #[test]
     fn a_float_input_meets_the_bound_narrowed_to_float() {
         let mut v = [1.0f32];
-        Clip { lower: None, upper: Some(0.1) }.apply(&mut v);
+        Clip {
+            lower: None,
+            upper: Some(0.1),
+        }
+        .apply(&mut v);
         assert_eq!(v[0], 0.1f64 as f32);
         let mut v = [1.0f64];
-        Clip { lower: None, upper: Some(0.1) }.apply(&mut v);
+        Clip {
+            lower: None,
+            upper: Some(0.1),
+        }
+        .apply(&mut v);
         assert_eq!(v[0], 0.1);
     }
 
     #[test]
     fn an_empty_range_is_refused() {
-        assert!(Clip { lower: Some(2.0), upper: Some(1.0) }.validate().is_err());
-        assert!(Clip { lower: Some(1.0), upper: Some(1.0) }.validate().is_ok());
+        assert!(
+            Clip {
+                lower: Some(2.0),
+                upper: Some(1.0)
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Clip {
+                lower: Some(1.0),
+                upper: Some(1.0)
+            }
+            .validate()
+            .is_ok()
+        );
     }
 }

@@ -17,7 +17,11 @@ use crate::{Dtype, Real, Result};
 /// where the box holds only zeros (or a NaN).
 #[inline]
 fn gain(x: f64, (c, s): (f64, f64), cnt: f64, level: f64) -> f64 {
-    if s > 0.0 { x * level / (c * (s / cnt).sqrt()) } else { 0.0 }
+    if s > 0.0 {
+        x * level / (c * (s / cnt).sqrt())
+    } else {
+        0.0
+    }
 }
 
 /// The parts the squares are summed in: the plain squares alone, or for
@@ -43,7 +47,11 @@ fn share(x: f64, p: usize, np: usize) -> f64 {
 /// A box's sum `at` of each part, joined.
 #[inline]
 fn joined(np: usize, at: impl Fn(usize) -> f64) -> (f64, f64) {
-    if np == 1 { (1.0, at(0)) } else { squares::parts(at(0), at(1), at(2)) }
+    if np == 1 {
+        (1.0, at(0))
+    } else {
+        squares::parts(at(0), at(1), at(2))
+    }
 }
 
 /// Automatic gain control over boxes of half-width `rect[k] - 1` on axis
@@ -74,7 +82,13 @@ impl Agc {
     /// than its axis).
     pub fn new(counts: &[usize], rect: &[usize], level: f64) -> Agc {
         let top = rect.iter().rposition(|&r| r > 1).unwrap_or(0);
-        let mut a = Agc { counts: counts.to_vec(), rect: rect.to_vec(), level, top, cnt: Vec::new() };
+        let mut a = Agc {
+            counts: counts.to_vec(),
+            rect: rect.to_vec(),
+            level,
+            top,
+            cnt: Vec::new(),
+        };
         let mut cnt = vec![1.0; a.slab()];
         a.box_block(&mut cnt, &mut Lines::default());
         a.cnt = cnt;
@@ -133,7 +147,11 @@ impl Agc {
             |(ss, lines), x| {
                 // a trace whose squares all add as they are takes the
                 // plain ones, which the three parts would give to the bit
-                let np = if np > 1 && x.iter().all(|&x| squares::middle(x.as_())) { 1 } else { np };
+                let np = if np > 1 && x.iter().all(|&x| squares::middle(x.as_())) {
+                    1
+                } else {
+                    np
+                };
                 if ss.len() < np {
                     ss.resize(np, vec![0.0f64; n1]);
                 }
@@ -170,7 +188,11 @@ impl Agc {
         write: impl FnMut(&[f64]) -> Result<()>,
     ) -> Result<()> {
         let lines = self.counts.iter().product::<usize>() / self.line();
-        let np = if dtype == Dtype::F64 { nparts::<f64>() } else { nparts::<f32>() };
+        let np = if dtype == Dtype::F64 {
+            nparts::<f64>()
+        } else {
+            nparts::<f32>()
+        };
         self.slide_lines(lines, np, read, write)
     }
 
@@ -210,30 +232,31 @@ impl Agc {
             }
         };
         // slab jo of a line whose slabs are in up to its box's last
-        let mut emit = |xs: &mut [f64], sums: &[Vec<f64>], run: &[Vec<f64>], now: usize, jo: usize| {
-            let lo = (jo + 1).saturating_sub(r);
-            let hi = (jo + r - 1).min(nk - 1);
-            let x = &mut xs[(jo % r) * slab..][..slab];
-            let suf = (lo % w) * slab;
-            let (two, head) = (lo / w != hi / w, lo.is_multiple_of(w));
-            let span = (hi - lo + 1) as f64;
-            // a box's sum of one part: the suffix of the block its first
-            // slab is in, the running prefix of the next, or both
-            let sum = |p: usize, i: usize| {
-                let (s, q) = (sums[p][suf + i], run[p][i]);
-                if two {
-                    s + q
-                } else if head {
-                    q
-                } else {
-                    s
+        let mut emit =
+            |xs: &mut [f64], sums: &[Vec<f64>], run: &[Vec<f64>], now: usize, jo: usize| {
+                let lo = (jo + 1).saturating_sub(r);
+                let hi = (jo + r - 1).min(nk - 1);
+                let x = &mut xs[(jo % r) * slab..][..slab];
+                let suf = (lo % w) * slab;
+                let (two, head) = (lo / w != hi / w, lo.is_multiple_of(w));
+                let span = (hi - lo + 1) as f64;
+                // a box's sum of one part: the suffix of the block its first
+                // slab is in, the running prefix of the next, or both
+                let sum = |p: usize, i: usize| {
+                    let (s, q) = (sums[p][suf + i], run[p][i]);
+                    if two {
+                        s + q
+                    } else if head {
+                        q
+                    } else {
+                        s
+                    }
+                };
+                for (i, (x, &c)) in x.iter_mut().zip(&self.cnt).enumerate() {
+                    *x = gain(*x, joined(now, |p| sum(p, i)), c * span, self.level);
                 }
+                write(x)
             };
-            for (i, (x, &c)) in x.iter_mut().zip(&self.cnt).enumerate() {
-                *x = gain(*x, joined(now, |p| sum(p, i)), c * span, self.level);
-            }
-            write(x)
-        };
         for _ in 0..lines {
             let mut now = 1;
             for j in 0..nk {
@@ -329,12 +352,21 @@ mod tests {
                 let (mut ss, mut cnt) = (0.0, 0.0);
                 for (q, &xq) in x.iter().enumerate() {
                     let iq = idx(q);
-                    if ip.iter().zip(&iq).zip(rect).all(|((&a, &b), &r)| a.abs_diff(b) < r) {
+                    if ip
+                        .iter()
+                        .zip(&iq)
+                        .zip(rect)
+                        .all(|((&a, &b), &r)| a.abs_diff(b) < r)
+                    {
                         ss += xq * xq;
                         cnt += 1.0;
                     }
                 }
-                if ss > 0.0 { x[p] * level / (ss / cnt).sqrt() } else { 0.0 }
+                if ss > 0.0 {
+                    x[p] * level / (ss / cnt).sqrt()
+                } else {
+                    0.0
+                }
             })
             .collect()
     }
@@ -349,8 +381,23 @@ mod tests {
     #[test]
     fn traces_and_slides_match_the_definition() {
         let counts = [9, 6, 5];
-        let x: Vec<f64> = (0..270).map(|k| if k % 17 < 3 { 0.0 } else { ((k * 7919) % 101) as f64 * 0.11 - 5.0 }).collect();
-        for rect in [vec![3, 1, 1], vec![1, 2, 1], vec![4, 3, 1], vec![2, 1, 3], vec![1, 1, 2], vec![5, 3, 3]] {
+        let x: Vec<f64> = (0..270)
+            .map(|k| {
+                if k % 17 < 3 {
+                    0.0
+                } else {
+                    ((k * 7919) % 101) as f64 * 0.11 - 5.0
+                }
+            })
+            .collect();
+        for rect in [
+            vec![3, 1, 1],
+            vec![1, 2, 1],
+            vec![4, 3, 1],
+            vec![2, 1, 3],
+            vec![1, 1, 2],
+            vec![5, 3, 3],
+        ] {
             let a = Agc::new(&counts, &rect, 2.5);
             let got = if a.along_1() {
                 let mut v = x.clone();
@@ -360,7 +407,10 @@ mod tests {
                 a.whole(&x).unwrap()
             };
             for (g, w) in got.iter().zip(brute(&x, &counts, &rect, 2.5)) {
-                assert!((g - w).abs() < 1e-12 * w.abs().max(1.0), "{rect:?}: {g} vs {w}");
+                assert!(
+                    (g - w).abs() < 1e-12 * w.abs().max(1.0),
+                    "{rect:?}: {g} vs {w}"
+                );
             }
         }
     }
@@ -372,12 +422,41 @@ mod tests {
         // each slab too); every box without the nan or a loud sample
         // keeps its gain, and a box of ones is exactly the level
         let n = 200;
-        let line: Vec<f64> = (0..n).map(|k| if k == 7 { f64::NAN } else if (20..160).contains(&k) { 1e9 } else { 1.0 }).collect();
+        let line: Vec<f64> = (0..n)
+            .map(|k| {
+                if k == 7 {
+                    f64::NAN
+                } else if (20..160).contains(&k) {
+                    1e9
+                } else {
+                    1.0
+                }
+            })
+            .collect();
         for (counts, rect, x) in [
-            (vec![n, 2], vec![4, 1], line.iter().flat_map(|&v| [v]).chain(line.iter().map(|&v| -v)).collect::<Vec<_>>()),
-            (vec![2, n], vec![1, 4], line.iter().flat_map(|&v| [v, -v]).collect()),
-            (vec![3, n], vec![2, 5], line.iter().flat_map(|&v| [v, 1.0, 1.0]).collect()),
-            (vec![2, 3, n], vec![2, 1, 3], line.iter().flat_map(|&v| [v; 6]).collect()),
+            (
+                vec![n, 2],
+                vec![4, 1],
+                line.iter()
+                    .flat_map(|&v| [v])
+                    .chain(line.iter().map(|&v| -v))
+                    .collect::<Vec<_>>(),
+            ),
+            (
+                vec![2, n],
+                vec![1, 4],
+                line.iter().flat_map(|&v| [v, -v]).collect(),
+            ),
+            (
+                vec![3, n],
+                vec![2, 5],
+                line.iter().flat_map(|&v| [v, 1.0, 1.0]).collect(),
+            ),
+            (
+                vec![2, 3, n],
+                vec![2, 1, 3],
+                line.iter().flat_map(|&v| [v; 6]).collect(),
+            ),
         ] {
             let a = Agc::new(&counts, &rect, 1.0);
             let got = if a.along_1() {
@@ -389,10 +468,17 @@ mod tests {
             };
             let want = brute(&x, &counts, &rect, 1.0);
             for (k, (g, w)) in got.iter().zip(&want).enumerate() {
-                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{rect:?} at {k}: {g} vs {w}");
+                assert!(
+                    (g - w).abs() <= 1e-12 * w.abs().max(1.0),
+                    "{rect:?} at {k}: {g} vs {w}"
+                );
             }
             let last = got.len() - got.len() / n;
-            assert!(got[last..].iter().all(|&g| g.abs() == 1.0), "{rect:?}: {:?}", &got[last..]);
+            assert!(
+                got[last..].iter().all(|&g| g.abs() == 1.0),
+                "{rect:?}: {:?}",
+                &got[last..]
+            );
         }
     }
 
@@ -404,17 +490,35 @@ mod tests {
         for c in [1e200, -1e200, 1e-200, 1e-300] {
             let mut v = vec![c; 40];
             Agc::new(&[40], &[5], 2.0).traces(&mut v);
-            assert!(v.iter().all(|&x| (x - 2.0f64.copysign(c)).abs() < 1e-12), "{c}: {v:?}");
-            let w = Agc::new(&[4, 10], &[1, 3], 2.0).whole(&vec![c; 40]).unwrap();
-            assert!(w.iter().all(|&x| (x - 2.0f64.copysign(c)).abs() < 1e-12), "{c}: {w:?}");
+            assert!(
+                v.iter().all(|&x| (x - 2.0f64.copysign(c)).abs() < 1e-12),
+                "{c}: {v:?}"
+            );
+            let w = Agc::new(&[4, 10], &[1, 3], 2.0)
+                .whole(&vec![c; 40])
+                .unwrap();
+            assert!(
+                w.iter().all(|&x| (x - 2.0f64.copysign(c)).abs() < 1e-12),
+                "{c}: {w:?}"
+            );
         }
         let mut v = vec![1.0f64; 40];
         v[20] = 1e160;
         let mut g = v.clone();
         Agc::new(&[40], &[3], 1.0).traces(&mut g);
         assert!((g[20] - 5f64.sqrt()).abs() < 1e-12, "{}", g[20]);
-        assert!(g[19] > 0.0 && g[19] < 1e-150 && g[21] > 0.0, "{} {}", g[19], g[21]);
-        assert!(g.iter().enumerate().all(|(i, &x)| (18..=22).contains(&i) || (x - 1.0).abs() < 1e-12), "{g:?}");
+        assert!(
+            g[19] > 0.0 && g[19] < 1e-150 && g[21] > 0.0,
+            "{} {}",
+            g[19],
+            g[21]
+        );
+        assert!(
+            g.iter()
+                .enumerate()
+                .all(|(i, &x)| (18..=22).contains(&i) || (x - 1.0).abs() < 1e-12),
+            "{g:?}"
+        );
         // a float trace takes the plain squares, the same as before
         let f: Vec<f32> = (0..40).map(|i| (i as f32 * 0.3).sin()).collect();
         let (mut a, b) = (f.clone(), Agc::new(&[40], &[4], 1.0));
@@ -430,10 +534,16 @@ mod tests {
         // so the definition's plain squares still give the gain: in one
         // trace of three, and partway along one line of three of a slide,
         // between slabs of samples that square as they are
-        let mut x: Vec<f64> = (0..120).map(|k| ((k * 7919) % 101) as f64 * 0.11 - 5.0).collect();
+        let mut x: Vec<f64> = (0..120)
+            .map(|k| ((k * 7919) % 101) as f64 * 0.11 - 5.0)
+            .collect();
         x[66] = 1e150;
         x[67] = -3e149;
-        for (counts, rect) in [(vec![40, 3], vec![5, 1]), (vec![4, 10, 3], vec![1, 3, 1]), (vec![4, 10, 3], vec![2, 4, 1])] {
+        for (counts, rect) in [
+            (vec![40, 3], vec![5, 1]),
+            (vec![4, 10, 3], vec![1, 3, 1]),
+            (vec![4, 10, 3], vec![2, 4, 1]),
+        ] {
             let a = Agc::new(&counts, &rect, 1.5);
             let got = if a.along_1() {
                 let mut v = x.clone();
@@ -443,7 +553,10 @@ mod tests {
                 a.whole(&x).unwrap()
             };
             for (k, (g, w)) in got.iter().zip(brute(&x, &counts, &rect, 1.5)).enumerate() {
-                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{rect:?} at {k}: {g} vs {w}");
+                assert!(
+                    (g - w).abs() <= 1e-12 * w.abs().max(1.0),
+                    "{rect:?} at {k}: {g} vs {w}"
+                );
             }
         }
     }

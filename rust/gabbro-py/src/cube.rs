@@ -9,8 +9,8 @@
 use std::path::{Path, PathBuf};
 
 use gabbro_core::io::rsf::is_reserved;
-use gabbro_core::meta::history_line_ok;
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
+use gabbro_core::meta::history_line_ok;
 use gabbro_core::{Axis, Kv, Meta, Value};
 use numpy::{PyArray1, PyUntypedArray};
 use pyo3::exceptions::{PyImportError, PyTypeError, PyValueError};
@@ -18,7 +18,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
 
 use crate::io::{dtype_from, open, write_rsf};
-use crate::{err, counts_of_shape};
+use crate::{counts_of_shape, err};
 
 /// Axis(n, d=1.0, o=0.0, label=None, unit=None)
 ///
@@ -33,8 +33,16 @@ impl PyAxis {
     #[new]
     #[pyo3(signature = (n, d=1.0, o=0.0, label=None, unit=None))]
     fn new(n: i64, d: f64, o: f64, label: Option<String>, unit: Option<String>) -> PyResult<Self> {
-        let n = usize::try_from(n).map_err(|_| PyValueError::new_err(format!("an axis holds 0 or more samples, not {n}")))?;
-        Ok(PyAxis(Axis { n, d, o, label, unit }))
+        let n = usize::try_from(n).map_err(|_| {
+            PyValueError::new_err(format!("an axis holds 0 or more samples, not {n}"))
+        })?;
+        Ok(PyAxis(Axis {
+            n,
+            d,
+            o,
+            label,
+            unit,
+        }))
     }
 
     #[getter]
@@ -73,10 +81,19 @@ impl PyAxis {
             }
         };
         let a = &self.0;
-        Ok(format!("Axis(n={}, d={}, o={}, label={}, unit={})", a.n, a.d, a.o, s(&a.label)?, s(&a.unit)?))
+        Ok(format!(
+            "Axis(n={}, d={}, o={}, label={}, unit={})",
+            a.n,
+            a.d,
+            a.o,
+            s(&a.label)?,
+            s(&a.unit)?
+        ))
     }
 
-    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
+    fn __reduce__<'py>(
+        slf: &Bound<'py, Self>,
+    ) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
         let a = &slf.get().0;
         let args = (a.n, a.d, a.o, a.label.clone(), a.unit.clone()).into_pyobject(slf.py())?;
         Ok((slf.get_type(), args))
@@ -91,7 +108,11 @@ pub(crate) fn axis_from(ob: &Bound<'_, PyAny>) -> PyResult<Axis> {
     }
     let s = |name: &str| -> PyResult<Option<String>> {
         let v = ob.getattr(name)?;
-        if v.is_none() { Ok(None) } else { Ok(Some(v.str()?.to_string())) }
+        if v.is_none() {
+            Ok(None)
+        } else {
+            Ok(Some(v.str()?.to_string()))
+        }
     };
     Ok(Axis {
         n: ob.getattr("n")?.extract()?,
@@ -122,8 +143,14 @@ fn value_from(v: &Bound<'_, PyAny>) -> PyResult<Value> {
 pub(crate) fn keys_from(ob: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<Kv>> {
     let Some(ob) = ob else { return Ok(Vec::new()) };
     let pairs: Vec<(String, Bound<'_, PyAny>)> = match ob.cast::<PyDict>() {
-        Ok(d) => d.iter().map(|(k, v)| Ok((k.extract()?, v))).collect::<PyResult<_>>()?,
-        Err(_) => ob.try_iter()?.map(|kv| kv?.extract()).collect::<PyResult<_>>()?,
+        Ok(d) => d
+            .iter()
+            .map(|(k, v)| Ok((k.extract()?, v)))
+            .collect::<PyResult<_>>()?,
+        Err(_) => ob
+            .try_iter()?
+            .map(|kv| kv?.extract())
+            .collect::<PyResult<_>>()?,
     };
     let mut m = Meta::default();
     for (k, v) in pairs {
@@ -134,7 +161,9 @@ pub(crate) fn keys_from(ob: Option<&Bound<'_, PyAny>>) -> PyResult<Vec<Kv>> {
 
 /// The counts of an array-like's axes (its `shape` reversed), axis 1 first.
 pub(crate) fn counts_of(data: &Bound<'_, PyAny>) -> PyResult<Vec<usize>> {
-    Ok(counts_of_shape(&data.getattr("shape")?.extract::<Vec<usize>>()?))
+    Ok(counts_of_shape(
+        &data.getattr("shape")?.extract::<Vec<usize>>()?,
+    ))
 }
 
 /// Whether `ob` can be a cube's storage as it is: anything with a `shape`,
@@ -148,21 +177,44 @@ pub(crate) fn is_storage(ob: &Bound<'_, PyAny>) -> PyResult<bool> {
         return Ok(false);
     }
     // a dtype numpy reads (a torch tensor's isn't), else it is converted
-    Ok(ob.py().import("numpy")?.call_method1("dtype", (ob.getattr("dtype")?,)).is_ok())
+    Ok(ob
+        .py()
+        .import("numpy")?
+        .call_method1("dtype", (ob.getattr("dtype")?,))
+        .is_ok())
 }
 
 /// `ob` as storage: itself when it is one, else `np.asanyarray(ob)`.
 fn storage<'py>(ob: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
-    if is_storage(ob)? { Ok(ob.clone()) } else { ob.py().import("numpy")?.call_method1("asanyarray", (ob,)) }
+    if is_storage(ob)? {
+        Ok(ob.clone())
+    } else {
+        ob.py().import("numpy")?.call_method1("asanyarray", (ob,))
+    }
 }
 
 /// zarr-python, or the ImportError saying how to get it.
 /// zarr-python 2 counts as missing: its API and store layout are older.
 pub(crate) fn zarr(py: Python<'_>) -> PyResult<Bound<'_, PyModule>> {
-    let missing = || PyImportError::new_err("a cube on disk needs zarr-python 3: pip install gabbro-rs[zarr]");
-    let z = py.import("zarr").map_err(|e| if e.is_instance_of::<PyImportError>(py) { missing() } else { e })?;
-    let version: String = z.getattr("__version__").and_then(|v| v.extract()).unwrap_or_default();
-    match version.split('.').next().and_then(|m| m.parse::<u32>().ok()) {
+    let missing = || {
+        PyImportError::new_err("a cube on disk needs zarr-python 3: pip install gabbro-rs[zarr]")
+    };
+    let z = py.import("zarr").map_err(|e| {
+        if e.is_instance_of::<PyImportError>(py) {
+            missing()
+        } else {
+            e
+        }
+    })?;
+    let version: String = z
+        .getattr("__version__")
+        .and_then(|v| v.extract())
+        .unwrap_or_default();
+    match version
+        .split('.')
+        .next()
+        .and_then(|m| m.parse::<u32>().ok())
+    {
         Some(major) if major >= 3 => Ok(z),
         _ => Err(missing()),
     }
@@ -171,26 +223,42 @@ pub(crate) fn zarr(py: Python<'_>) -> PyResult<Bound<'_, PyModule>> {
 /// The header a store's "gabbro" attribute gives (a `zarr.Array`, or
 /// anything with an `attrs` mapping holding one), or None. `name` names it
 /// in messages.
-pub(crate) fn header_of(py: Python<'_>, storage: &Bound<'_, PyAny>, name: &Path) -> PyResult<Option<Meta>> {
-    let Ok(attrs) = storage.getattr("attrs") else { return Ok(None) };
-    if !attrs.call_method1("__contains__", ("gabbro",)).and_then(|b| b.extract::<bool>()).unwrap_or(false) {
+pub(crate) fn header_of(
+    py: Python<'_>,
+    storage: &Bound<'_, PyAny>,
+    name: &Path,
+) -> PyResult<Option<Meta>> {
+    let Ok(attrs) = storage.getattr("attrs") else {
+        return Ok(None);
+    };
+    if !attrs
+        .call_method1("__contains__", ("gabbro",))
+        .and_then(|b| b.extract::<bool>())
+        .unwrap_or(false)
+    {
         return Ok(None);
     }
     let all = PyDict::new(py);
     all.set_item("gabbro", attrs.get_item("gabbro")?)?;
-    let text: String = py.import("json")?.call_method1("dumps", (all,))?.extract()?;
+    let text: String = py
+        .import("json")?
+        .call_method1("dumps", (all,))?
+        .extract()?;
     let shape: Vec<u64> = storage.getattr("shape")?.extract()?;
     meta_of_json(name, &shape, &text).map(Some).map_err(err)
 }
 
 /// The "gabbro" attribute for `meta`, as a python object to store.
 fn attribute_of<'py>(py: Python<'py>, meta: &Meta) -> PyResult<Bound<'py, PyAny>> {
-    py.import("json")?.call_method1("loads", (attribute_json(meta),))
+    py.import("json")?
+        .call_method1("loads", (attribute_json(meta),))
 }
 
 fn check_history(history: &[String]) -> PyResult<()> {
     match history.iter().find(|h| !history_line_ok(h)) {
-        Some(h) => Err(PyValueError::new_err(format!("a history line is one line: {h:?}"))),
+        Some(h) => Err(PyValueError::new_err(format!(
+            "a history line is one line: {h:?}"
+        ))),
         None => Ok(()),
     }
 }
@@ -222,7 +290,11 @@ fn shortcut(
 ) -> PyResult<Cube> {
     let history = history.unwrap_or_default();
     check_history(&history)?;
-    let meta = Meta { axes: axes_from(&axes)?, keys: keys_from(keys)?, history };
+    let meta = Meta {
+        axes: axes_from(&axes)?,
+        keys: keys_from(keys)?,
+        history,
+    };
     let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
     let np = py.import("numpy")?;
     let dt = match dtype {
@@ -236,7 +308,10 @@ fn shortcut(
         };
         return Cube::make(&data, meta);
     };
-    if path.extension().is_some_and(|e| e == "rsf" || e == "arrows" || e == "arrow") {
+    if path
+        .extension()
+        .is_some_and(|e| e == "rsf" || e == "arrows" || e == "arrow")
+    {
         return Err(PyValueError::new_err(format!(
             "{}: a cube on disk is a zarr store; name it something other than .rsf or .arrows",
             path.display()
@@ -249,7 +324,10 @@ fn shortcut(
     dtype_from(dt.cast()?)?;
     let zarr = zarr(py)?;
     if path.exists() {
-        return Err(PyValueError::new_err(format!("{} exists; a new store is never written over something", path.display())));
+        return Err(PyValueError::new_err(format!(
+            "{} exists; a new store is never written over something",
+            path.display()
+        )));
     }
     let shape64: Vec<u64> = shape.iter().map(|&n| n as u64).collect();
     let attrs = PyDict::new(py);
@@ -257,7 +335,10 @@ fn shortcut(
     let kw = PyDict::new(py);
     kw.set_item("store", path.to_string_lossy())?;
     kw.set_item("shape", &shape)?;
-    kw.set_item("chunks", chunk_shape(&shape64, dt.getattr("itemsize")?.extract()?))?;
+    kw.set_item(
+        "chunks",
+        chunk_shape(&shape64, dt.getattr("itemsize")?.extract()?),
+    )?;
     kw.set_item("dtype", &dt)?;
     match fill {
         Some(f) => kw.set_item("fill_value", f)?,
@@ -288,7 +369,10 @@ impl Cube {
     pub(crate) fn make(data: &Bound<'_, PyAny>, meta: Meta) -> PyResult<Cube> {
         let data = storage(data)?;
         meta.check_counts(&counts_of(&data)?).map_err(err)?;
-        Ok(Cube { data: data.unbind(), meta })
+        Ok(Cube {
+            data: data.unbind(),
+            meta,
+        })
     }
 }
 
@@ -305,7 +389,11 @@ impl Cube {
         let py = data.py();
         let arr = storage(data)?;
         // a zarr array brings its header, unless the call gives one
-        let name = arr.getattr("store").and_then(|s| s.str()).map(|s| s.to_string()).unwrap_or_else(|_| "the array".into());
+        let name = arr
+            .getattr("store")
+            .and_then(|s| s.str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|_| "the array".into());
         let base = header_of(py, &arr, Path::new(&name))?;
         let axes = match (axes, &base) {
             (Some(a), _) => a.iter().map(axis_from).collect::<PyResult<_>>()?,
@@ -316,9 +404,18 @@ impl Cube {
             (None, Some(m)) => m.keys.clone(),
             (k, _) => keys_from(k)?,
         };
-        let history = history.or_else(|| base.map(|m| m.history)).unwrap_or_default();
+        let history = history
+            .or_else(|| base.map(|m| m.history))
+            .unwrap_or_default();
         check_history(&history)?;
-        Cube::make(&arr, Meta { axes, keys, history })
+        Cube::make(
+            &arr,
+            Meta {
+                axes,
+                keys,
+                history,
+            },
+        )
     }
 
     #[getter]
@@ -422,9 +519,14 @@ impl Cube {
     fn save_header(&self, py: Python<'_>) -> PyResult<()> {
         let data = self.data.bind(py);
         let writable = data.hasattr("attrs")?
-            && data.getattr("read_only").and_then(|r| r.extract::<bool>()).is_ok_and(|r| !r);
+            && data
+                .getattr("read_only")
+                .and_then(|r| r.extract::<bool>())
+                .is_ok_and(|r| !r);
         if !writable {
-            return Err(PyTypeError::new_err("only a cube backed by a writable zarr store keeps its header on disk"));
+            return Err(PyTypeError::new_err(
+                "only a cube backed by a writable zarr store keeps its header on disk",
+            ));
         }
         let new = PyDict::new(py);
         new.set_item("gabbro", attribute_of(py, &self.meta)?)?;
@@ -456,9 +558,17 @@ impl Cube {
     }
 
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
-        let ax: Vec<String> =
-            self.meta.axes.iter().map(|a| format!("{}[{}]", a.label.as_deref().unwrap_or("?"), a.n)).collect();
-        Ok(format!("<Cube {} axes=({})>", self.data.bind(py).getattr("dtype")?, ax.join(", ")))
+        let ax: Vec<String> = self
+            .meta
+            .axes
+            .iter()
+            .map(|a| format!("{}[{}]", a.label.as_deref().unwrap_or("?"), a.n))
+            .collect();
+        Ok(format!(
+            "<Cube {} axes=({})>",
+            self.data.bind(py).getattr("dtype")?,
+            ax.join(", ")
+        ))
     }
 
     /// A cube with some parts replaced and the rest kept.
@@ -476,7 +586,11 @@ impl Cube {
                 Some(a) => a.iter().map(axis_from).collect::<PyResult<_>>()?,
                 None => self.meta.axes.clone(),
             },
-            keys: if keys.is_some() { keys_from(keys)? } else { self.meta.keys.clone() },
+            keys: if keys.is_some() {
+                keys_from(keys)?
+            } else {
+                self.meta.keys.clone()
+            },
             history: history.unwrap_or_else(|| self.meta.history.clone()),
         };
         Cube::make(data.unwrap_or(self.data.bind(py)), meta)
@@ -499,20 +613,32 @@ impl Cube {
         reldatapath: Option<&Bound<'_, PyAny>>,
         absdatapath: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<()> {
-        write_rsf(py, self.data.bind(py), &self.meta, &path, crate::pipeline::layout(reldatapath, absdatapath)?)
+        write_rsf(
+            py,
+            self.data.bind(py),
+            &self.meta,
+            &path,
+            crate::pipeline::layout(reldatapath, absdatapath)?,
+        )
     }
 
-    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
+    fn __reduce__<'py>(
+        slf: &Bound<'py, Self>,
+    ) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
         let py = slf.py();
         let c = slf.borrow();
-        let args = (c.data.clone_ref(py), c.axes(py)?, c.keys(py)?, c.history()).into_pyobject(py)?;
+        let args =
+            (c.data.clone_ref(py), c.axes(py)?, c.keys(py)?, c.history()).into_pyobject(py)?;
         Ok((slf.get_type(), args))
     }
 }
 
 /// `x` as a cube's data and header when it carries axes (a Cube, an RSF
 /// file object, a path), else None for a plain array.
-pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<Option<(Bound<'py, PyAny>, Meta)>> {
+pub(crate) fn to_cube<'py>(
+    py: Python<'py>,
+    x: &Bound<'py, PyAny>,
+) -> PyResult<Option<(Bound<'py, PyAny>, Meta)>> {
     if let Ok(c) = x.cast::<Cube>() {
         let c = c.borrow();
         return Ok(Some((c.data.bind(py).clone(), c.meta.clone())));
@@ -523,9 +649,15 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
     }
     if x.hasattr("axes")? && x.hasattr("__array__")? && x.cast::<PyUntypedArray>().is_err() {
         // gabbro.io.rsf.RsfFile: its axes, header and history
-        let axes = x.getattr("axes")?.try_iter()?.map(|a| axis_from(&a?)).collect::<PyResult<_>>()?;
+        let axes = x
+            .getattr("axes")?
+            .try_iter()?
+            .map(|a| axis_from(&a?))
+            .collect::<PyResult<_>>()?;
         let mut keys = Vec::new();
-        if let Ok(h) = x.getattr("header") && let Ok(d) = h.cast::<PyDict>() {
+        if let Ok(h) = x.getattr("header")
+            && let Ok(d) = h.cast::<PyDict>()
+        {
             for (k, v) in d.iter() {
                 let k: String = k.extract()?;
                 if !is_reserved(&k) {
@@ -534,12 +666,24 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
             }
         }
         let mut history = x.getattr("history").ok();
-        if let Some(h) = &history && h.is_callable() {
+        if let Some(h) = &history
+            && h.is_callable()
+        {
             history = Some(h.call0()?);
         }
-        let history = history.map(|h| h.extract::<Vec<String>>()).transpose()?.unwrap_or_default();
+        let history = history
+            .map(|h| h.extract::<Vec<String>>())
+            .transpose()?
+            .unwrap_or_default();
         let data = py.import("numpy")?.call_method1("asarray", (x,))?;
-        return Ok(Some((data, Meta { axes, keys, history })));
+        return Ok(Some((
+            data,
+            Meta {
+                axes,
+                keys,
+                history,
+            },
+        )));
     }
     Ok(None)
 }

@@ -13,8 +13,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use filepath::FilePath;
 use same_file::Handle;
 
-use crate::{bail, Result};
-
+use crate::{Result, bail};
 
 // ---- platform helpers ----------------------------------------------------
 //
@@ -36,7 +35,7 @@ pub(crate) fn std_is_file(which: Std, h: &Handle) -> bool {
     let file = h.as_file().metadata().map(|m| m.is_file()).unwrap_or(false);
     #[cfg(windows)]
     let file = file && {
-        use winapi_util::{file::typ, HandleRef};
+        use winapi_util::{HandleRef, file::typ};
         let r = match which {
             Std::In => HandleRef::stdin(),
             Std::Out => HandleRef::stdout(),
@@ -54,7 +53,9 @@ pub(crate) fn std_is_file(which: Std, h: &Handle) -> bool {
 /// file. C writes the header alone there; the port writes nothing.
 pub(crate) fn refuse_terminal() -> Result<()> {
     if io::stdout().is_terminal() {
-        bail!("standard output is a terminal, which can't hold binary samples; name the output, or redirect or pipe it");
+        bail!(
+            "standard output is a terminal, which can't hold binary samples; name the output, or redirect or pipe it"
+        );
     }
     Ok(())
 }
@@ -69,26 +70,34 @@ pub(crate) fn stream_path(which: Std, h: &Handle) -> Option<PathBuf> {
 
 /// `path` names the regular file on standard input.
 pub(crate) fn is_stdin(path: &Path) -> bool {
-    let Ok(stdin) = Handle::stdin() else { return false };
+    let Ok(stdin) = Handle::stdin() else {
+        return false;
+    };
     if !std_is_file(Std::In, &stdin) {
         return false;
     }
     // a stat first: only a regular file can be the one stdin is, and an
     // open of anything else (a named pipe) would wait for a writer or take
     // the bytes its reader is owed
-    fs::metadata(path).is_ok_and(|m| m.is_file()) && Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
+    fs::metadata(path).is_ok_and(|m| m.is_file())
+        && Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
 }
 
 /// `path` names the regular file standard output is redirected to.
 pub(crate) fn is_stdout(path: &Path) -> bool {
-    let Ok(stdout) = Handle::stdout() else { return false };
+    let Ok(stdout) = Handle::stdout() else {
+        return false;
+    };
     if !std_is_file(Std::Out, &stdout) {
         return false;
     }
     // a stat first: only a regular file can be the one stdout is, and an
     // open of anything else (a named pipe) would wait for a writer or take
     // the bytes its reader is owed
-    fs::metadata(path).is_ok_and(|m| m.is_file()) && Handle::from_path(path).map(|h| h == stdout).unwrap_or(false)
+    fs::metadata(path).is_ok_and(|m| m.is_file())
+        && Handle::from_path(path)
+            .map(|h| h == stdout)
+            .unwrap_or(false)
 }
 
 /// `a` and `b` name one file; false when either is not there. On unix
@@ -118,7 +127,9 @@ pub(crate) fn plain(p: PathBuf) -> PathBuf {
     if let Some(Component::Prefix(pre)) = c.next() {
         let rest = c.as_path();
         match pre.kind() {
-            Prefix::VerbatimDisk(d) => return PathBuf::from(format!("{}:", char::from(d))).join(rest),
+            Prefix::VerbatimDisk(d) => {
+                return PathBuf::from(format!("{}:", char::from(d))).join(rest);
+            }
             Prefix::VerbatimUNC(server, share) => {
                 let mut unc = std::ffi::OsString::from(r"\\");
                 unc.push(server);
@@ -141,11 +152,9 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
     std::env::home_dir()
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[cfg(windows)]
     #[test]

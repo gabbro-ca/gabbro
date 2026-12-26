@@ -7,7 +7,7 @@
 
 use std::f64::consts::PI;
 
-use crate::{bail, Error, Real, Result};
+use crate::{Error, Real, Result, bail};
 
 /// The shape of the taper over `tlen` past the mute time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -98,7 +98,11 @@ impl Mutter {
     pub fn apply<T: Real>(&self, v: &mut [T], first: usize) {
         for (k, tr) in v.chunks_exact_mut(self.n1).enumerate() {
             let g = first + k;
-            let tmute = if self.times.len() == self.n2 { self.times[g % self.n2] } else { self.times[g] };
+            let tmute = if self.times.len() == self.n2 {
+                self.times[g % self.n2]
+            } else {
+                self.times[g]
+            };
             for (i, s) in tr.iter_mut().enumerate() {
                 let t = self.o1 + i as f64 * self.d1;
                 *s = T::of_f64(s.as_() * self.w.at(t, tmute));
@@ -111,27 +115,50 @@ impl Mutter {
 mod tests {
     use super::*;
 
-    const SHARP: Weight = Weight { tlen: 0.0, inner: false, taper: Taper::Linear };
+    const SHARP: Weight = Weight {
+        tlen: 0.0,
+        inner: false,
+        taper: Taper::Linear,
+    };
 
     #[test]
     fn a_sharp_mute_keeps_the_sample_on_the_line() {
         assert_eq!(SHARP.at(1.0, 1.0), 1.0);
         assert_eq!(SHARP.at(0.5, 1.0), 0.0);
-        let inner = Weight { inner: true, ..SHARP };
+        let inner = Weight {
+            inner: true,
+            ..SHARP
+        };
         assert_eq!((inner.at(1.0, 1.0), inner.at(1.5, 1.0)), (1.0, 0.0));
     }
 
     #[test]
     fn the_tapers_rise_from_the_line_to_one_tlen_past_it() {
         let lin = Weight { tlen: 2.0, ..SHARP };
-        assert_eq!([0.0, 1.0, 2.0, 3.0, 4.0].map(|t| lin.at(t, 1.0)), [0.0, 0.0, 0.5, 1.0, 1.0]);
-        let cos = Weight { taper: Taper::Cosine, ..lin };
-        assert_eq!([1.0, 2.0, 3.0].map(|t| cos.at(t, 1.0)), [0.0, 0.5 - 0.5 * (PI * 0.5).cos(), 1.0]);
+        assert_eq!(
+            [0.0, 1.0, 2.0, 3.0, 4.0].map(|t| lin.at(t, 1.0)),
+            [0.0, 0.0, 0.5, 1.0, 1.0]
+        );
+        let cos = Weight {
+            taper: Taper::Cosine,
+            ..lin
+        };
+        assert_eq!(
+            [1.0, 2.0, 3.0].map(|t| cos.at(t, 1.0)),
+            [0.0, 0.5 - 0.5 * (PI * 0.5).cos(), 1.0]
+        );
     }
 
     #[test]
     fn the_line_on_a_gather_of_ones_and_times_per_gather() {
-        let m = Mutter { n1: 4, o1: 0.0, d1: 1.0, n2: 3, times: line(0.0, 1.0, 0.0, &[0.0, 1.0, 2.0]), w: SHARP };
+        let m = Mutter {
+            n1: 4,
+            o1: 0.0,
+            d1: 1.0,
+            n2: 3,
+            times: line(0.0, 1.0, 0.0, &[0.0, 1.0, 2.0]),
+            w: SHARP,
+        };
         let mut v = vec![1.0f32; 24];
         m.apply(&mut v, 0);
         let one: Vec<f32> = vec![1., 1., 1., 1., 0., 1., 1., 1., 0., 0., 1., 1.];
@@ -145,7 +172,14 @@ mod tests {
 
     #[test]
     fn a_time_for_every_trace_of_the_input() {
-        let m = Mutter { n1: 2, o1: 0.0, d1: 1.0, n2: 1, times: vec![0.0, 1.0, 2.0], w: SHARP };
+        let m = Mutter {
+            n1: 2,
+            o1: 0.0,
+            d1: 1.0,
+            n2: 1,
+            times: vec![0.0, 1.0, 2.0],
+            w: SHARP,
+        };
         let mut v = vec![3.0f32; 6];
         m.apply(&mut v, 0);
         assert_eq!(v, [3., 3., 0., 3., 0., 0.]);
@@ -153,7 +187,14 @@ mod tests {
 
     #[test]
     fn a_float_sample_is_scaled_in_double_and_rounded_once() {
-        let m = Mutter { n1: 3, o1: 0.0, d1: 1.0, n2: 1, times: vec![0.0], w: Weight { tlen: 3.0, ..SHARP } };
+        let m = Mutter {
+            n1: 3,
+            o1: 0.0,
+            d1: 1.0,
+            n2: 1,
+            times: vec![0.0],
+            w: Weight { tlen: 3.0, ..SHARP },
+        };
         let mut v = [0.1f32; 3];
         m.apply(&mut v, 0);
         assert_eq!(v[1], (0.1f32 as f64 * (1.0 / 3.0)) as f32);

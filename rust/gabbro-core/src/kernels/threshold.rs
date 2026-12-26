@@ -5,7 +5,7 @@
 // Provenance: port of tools/threshold/main.c.
 
 use crate::token;
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// What a threshold does to the values it keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -81,10 +81,18 @@ mod tests {
     #[test]
     fn hard_keeps_the_threshold_itself_and_soft_shrinks() {
         let mut v = [-2.0f32, -0.5, 0.0, 1.0, 3.0];
-        Threshold { value: 1.0, mode: Mode::Hard }.apply(&mut v);
+        Threshold {
+            value: 1.0,
+            mode: Mode::Hard,
+        }
+        .apply(&mut v);
         assert_eq!(v, [-2.0, 0.0, 0.0, 1.0, 3.0]);
         let mut v = [-2.0f64, -0.5, 1.0, 3.0];
-        Threshold { value: 1.0, mode: Mode::Soft }.apply(&mut v);
+        Threshold {
+            value: 1.0,
+            mode: Mode::Soft,
+        }
+        .apply(&mut v);
         assert_eq!(v, [-1.0, 0.0, 0.0, 2.0]);
     }
 
@@ -92,20 +100,40 @@ mod tests {
     fn a_float_input_meets_the_threshold_narrowed_to_float() {
         let x = 0.1f64 as f32;
         let mut v = [x];
-        Threshold { value: 0.1, mode: Mode::Hard }.apply(&mut v);
+        Threshold {
+            value: 0.1,
+            mode: Mode::Hard,
+        }
+        .apply(&mut v);
         assert_eq!(v[0], x);
         let mut v = [0.1 - 1e-12f64];
-        Threshold { value: 0.1, mode: Mode::Hard }.apply(&mut v);
+        Threshold {
+            value: 0.1,
+            mode: Mode::Hard,
+        }
+        .apply(&mut v);
         assert_eq!(v[0], 0.0);
     }
 
     #[test]
     fn a_nan_stays_and_a_bad_threshold_is_refused() {
         let mut v = [f32::NAN];
-        Threshold { value: 1.0, mode: Mode::Soft }.apply(&mut v);
+        Threshold {
+            value: 1.0,
+            mode: Mode::Soft,
+        }
+        .apply(&mut v);
         assert!(v[0].is_nan());
         for bad in [0.0, -1.0, f64::INFINITY, f64::NAN] {
-            assert!(Threshold { value: bad, mode: Mode::Hard }.validate().is_err(), "{bad}");
+            assert!(
+                Threshold {
+                    value: bad,
+                    mode: Mode::Hard
+                }
+                .validate()
+                .is_err(),
+                "{bad}"
+            );
         }
         assert!("medium".parse::<Mode>().is_err());
     }

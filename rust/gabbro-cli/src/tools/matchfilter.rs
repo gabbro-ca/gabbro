@@ -8,12 +8,12 @@
 use std::path::{Path, PathBuf};
 
 use clap::ArgMatches;
-use gabbro_core::io::dtype::Dtype;
 use gabbro_core::io::Block;
+use gabbro_core::io::dtype::Dtype;
 use gabbro_core::kernels::matchfilter::Params;
 use gabbro_core::pipeline::steps::{self, MatchfilterArgs, Spectrum};
 use gabbro_core::pipeline::{Pipeline, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -80,7 +80,9 @@ impl Args {
     fn green(&self) -> Result<&Path> {
         match &self.green {
             Some(g) => Ok(g),
-            None => bail!("--green must name the modelled gather, the one the filter takes to the input"),
+            None => bail!(
+                "--green must name the modelled gather, the one the filter takes to the input"
+            ),
         }
     }
 
@@ -96,7 +98,13 @@ impl Args {
             nfft: self.nfft,
             norm: self.norm,
         };
-        steps::matchfilter(MatchfilterArgs { green: green.to_path_buf(), params }, spectrum)
+        steps::matchfilter(
+            MatchfilterArgs {
+                green: green.to_path_buf(),
+                params,
+            },
+            spectrum,
+        )
     }
 }
 
@@ -118,7 +126,11 @@ impl ToolArgs for Args {
         let green = Some(self.green()?);
         let (inputs, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[green])?;
-        cli::side_outputs(&self.common, &[green], &[("specout", self.specout.as_deref())])?;
+        cli::side_outputs(
+            &self.common,
+            &[green],
+            &[("specout", self.specout.as_deref())],
+        )?;
         cli::side_form(&self.common, "specout", self.specout.as_deref(), Dtype::C32)?;
         let spectrum = Spectrum::default();
         let stamp = cli::stamp(Self::NAME, m, &inputs);
@@ -132,7 +144,15 @@ impl ToolArgs for Args {
             meta.history.push(stamp);
             let mut files: Vec<PathBuf> = inputs.into_iter().flatten().collect();
             files.extend(cli::side_files(&[green]));
-            cli::write_side(Self::NAME, &self.common, path, &meta, Dtype::C32, Block::C32(w), &files)?;
+            cli::write_side(
+                Self::NAME,
+                &self.common,
+                path,
+                &meta,
+                Dtype::C32,
+                Block::C32(w),
+                &files,
+            )?;
         }
         Ok(())
     }

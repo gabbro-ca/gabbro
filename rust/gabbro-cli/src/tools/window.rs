@@ -7,8 +7,8 @@
 use std::num::NonZeroUsize;
 
 use gabbro_core::kernels::window::AxisSel;
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -72,10 +72,28 @@ impl ToolArgs for Args {
         if self.rows.as_ref().is_some_and(Vec::is_empty) {
             bail!("--rows names nothing");
         }
-        let (n, f, j) = (cli::by_axis("n", &self.n)?, cli::by_axis("f", &self.f)?, cli::by_axis("j", &self.j)?);
-        let (min, max) = (cli::by_axis("min", &self.min)?, cli::by_axis("max", &self.max)?);
-        let axes = [n.len(), f.len(), j.len(), min.len(), max.len()].into_iter().max().unwrap_or(0);
-        let sels = (0..axes).map(|k| AxisSel { f: at(&f, k), j: at(&j, k), n: at(&n, k), min: at(&min, k), max: at(&max, k) }).collect();
+        let (n, f, j) = (
+            cli::by_axis("n", &self.n)?,
+            cli::by_axis("f", &self.f)?,
+            cli::by_axis("j", &self.j)?,
+        );
+        let (min, max) = (
+            cli::by_axis("min", &self.min)?,
+            cli::by_axis("max", &self.max)?,
+        );
+        let axes = [n.len(), f.len(), j.len(), min.len(), max.len()]
+            .into_iter()
+            .max()
+            .unwrap_or(0);
+        let sels = (0..axes)
+            .map(|k| AxisSel {
+                f: at(&f, k),
+                j: at(&j, k),
+                n: at(&n, k),
+                min: at(&min, k),
+                max: at(&max, k),
+            })
+            .collect();
         Ok(steps::window(sels, self.rows.clone(), !self.no_squeeze))
     }
 }

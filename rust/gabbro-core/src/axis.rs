@@ -18,7 +18,13 @@ pub struct Axis {
 
 impl Axis {
     pub fn new(n: usize, d: f64, o: f64) -> Self {
-        Axis { n, d, o, label: None, unit: None }
+        Axis {
+            n,
+            d,
+            o,
+            label: None,
+            unit: None,
+        }
     }
 }
 
@@ -54,7 +60,9 @@ pub fn snap_sum(a: f64, b: f64) -> f64 {
     if s != 0.0 && s.abs().log10().floor() as i32 - 14 >= em {
         return snap(s);
     }
-    let Ok(dec) = usize::try_from(-em) else { return snap(s) };
+    let Ok(dec) = usize::try_from(-em) else {
+        return snap(s);
+    };
     if dec > 340 {
         return snap(s);
     }

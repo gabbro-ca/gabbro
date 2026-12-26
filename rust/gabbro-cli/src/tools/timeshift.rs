@@ -7,13 +7,13 @@
 
 use std::path::PathBuf;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::timeshift::Interp;
-use gabbro_core::pipeline::steps::{self, TimeshiftArgs};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::steps::{self, TimeshiftArgs};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -58,7 +58,14 @@ impl Args {
         let Some(shifts) = &self.shifts else {
             bail!("no --shifts names the table of shifts, one for each trace");
         };
-        steps::timeshift(TimeshiftArgs { shifts: shifts.clone(), scale: self.scale, interp: self.interp }, notes)
+        steps::timeshift(
+            TimeshiftArgs {
+                shifts: shifts.clone(),
+                scale: self.scale,
+                interp: self.interp,
+            },
+            notes,
+        )
     }
 }
 
@@ -78,6 +85,13 @@ impl ToolArgs for Args {
         cli::side_clash(output.as_deref(), &[self.shifts.as_deref()])?;
         let notes = Notes::default();
         let step = self.step_with(notes.clone())?;
-        cli::run_noted(Self::NAME, m, &self.common, step, &notes, &[self.shifts.as_deref()])
+        cli::run_noted(
+            Self::NAME,
+            m,
+            &self.common,
+            step,
+            &notes,
+            &[self.shifts.as_deref()],
+        )
     }
 }

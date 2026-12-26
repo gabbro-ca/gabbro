@@ -13,7 +13,7 @@ use rayon::prelude::*;
 
 use crate::axis::Axis;
 use crate::token;
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// The velocity axis of a scan, `nv` trial velocities from `v0` in steps
 /// of `dv`, and its window, `2 rect - 1` samples around each time.
@@ -49,7 +49,13 @@ impl Velan {
             (Some(x), Some(t)) if !x.is_empty() && !t.is_empty() => Some(format!("{x}/{t}")),
             _ => None,
         };
-        Axis { n: self.nv.get(), d: self.dv, o: self.v0, label: Some("Velocity".into()), unit }
+        Axis {
+            n: self.nv.get(),
+            d: self.dv,
+            o: self.v0,
+            label: Some("Velocity".into()),
+            unit,
+        }
     }
 }
 
@@ -81,17 +87,19 @@ impl Scan {
         let rect = self.v.rect.get().min(n1);
         let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
         // the gathers in parallel, each one's panel as on one thread
-        out.par_chunks_exact_mut(nv * n1).zip(data.par_chunks_exact(n1 * n2)).for_each_init(
-            || Work::new(n1, 2 * rect - 1),
-            |w, (panel, gather)| {
-                let scale = scale(gather);
-                for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
-                    let v = self.v.v0 + k as f64 * self.v.dv;
-                    moveout(self, gather, v, scale, w);
-                    w.semblance(n2, rect, row);
-                }
-            },
-        );
+        out.par_chunks_exact_mut(nv * n1)
+            .zip(data.par_chunks_exact(n1 * n2))
+            .for_each_init(
+                || Work::new(n1, 2 * rect - 1),
+                |w, (panel, gather)| {
+                    let scale = scale(gather);
+                    for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
+                        let v = self.v.v0 + k as f64 * self.v.dv;
+                        moveout(self, gather, v, scale, w);
+                        w.semblance(n2, rect, row);
+                    }
+                },
+            );
         out
     }
 }
@@ -136,8 +144,16 @@ fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work)
 /// scaled (that window scores 0, where unscaled the gather would have
 /// given inf or nan everywhere).
 fn scale<T: Real>(gather: &[T]) -> f64 {
-    let top = gather.iter().map(|&x| -> f64 { x.as_() }).map(f64::abs).filter(|x| x.is_finite()).fold(0.0, f64::max);
-    let (lo, hi) = (f64::from_bits((1023 - 480) << 52), f64::from_bits((1023 + 480) << 52));
+    let top = gather
+        .iter()
+        .map(|&x| -> f64 { x.as_() })
+        .map(f64::abs)
+        .filter(|x| x.is_finite())
+        .fold(0.0, f64::max);
+    let (lo, hi) = (
+        f64::from_bits((1023 - 480) << 52),
+        f64::from_bits((1023 + 480) << 52),
+    );
     if top == 0.0 || (lo..=hi).contains(&top) {
         return 1.0;
     }
@@ -162,7 +178,15 @@ struct Work {
 impl Work {
     fn new(n1: usize, len: usize) -> Work {
         let z = |n| vec![0.0; n];
-        Work { stk: z(n1), nrg: z(n1), hx: z(n1), hy: z(n1), tx: z(n1), ty: z(n1), len }
+        Work {
+            stk: z(n1),
+            nrg: z(n1),
+            hx: z(n1),
+            hy: z(n1),
+            tx: z(n1),
+            ty: z(n1),
+            len,
+        }
     }
 
     /// The semblance of each time sample into `row`: the squared stack
@@ -229,7 +253,18 @@ mod tests {
     }
 
     fn scan(n1: usize, offsets: Vec<f64>, v0: f64, dv: f64, nv: usize, rect: usize) -> Scan {
-        Scan { n1, o1: 0.0, d1: 1.0, offsets, v: Velan { v0, dv, nv: nz(nv), rect: nz(rect) } }
+        Scan {
+            n1,
+            o1: 0.0,
+            d1: 1.0,
+            offsets,
+            v: Velan {
+                v0,
+                dv,
+                nv: nz(nv),
+                rect: nz(rect),
+            },
+        }
     }
 
     #[test]
@@ -275,7 +310,9 @@ mod tests {
         // a power of two times a gather changes no semblance, where the
         // squares of 1e160 were inf (nan scores) and of 1e-170 zero
         let s = scan(30, vec![0.0, 3.0, 7.0, 12.0], 1.5, 0.5, 6, 3);
-        let g: Vec<f64> = (0..120).map(|k| ((k * 7919) % 97) as f64 / 40.0 - 1.0).collect();
+        let g: Vec<f64> = (0..120)
+            .map(|k| ((k * 7919) % 97) as f64 / 40.0 - 1.0)
+            .collect();
         let want = s.panels(&g);
         assert!(want.iter().all(|x| x.is_finite()) && want.iter().any(|&x| x > 0.0));
         for c in [2f64.powi(540), 2f64.powi(-560), 2f64.powi(1000)] {
@@ -304,18 +341,34 @@ mod tests {
 
     #[test]
     fn the_velocity_axis_and_its_unit() {
-        let v = Velan { v0: 1400.0, dv: 25.0, nv: nz(60), rect: nz(5) };
+        let v = Velan {
+            v0: 1400.0,
+            dv: 25.0,
+            nv: nz(60),
+            rect: nz(5),
+        };
         let a = v.axis(Some("m"), Some("s"));
-        assert_eq!((a.n, a.d, a.o, a.label.as_deref(), a.unit.as_deref()), (60, 25.0, 1400.0, Some("Velocity"), Some("m/s")));
+        assert_eq!(
+            (a.n, a.d, a.o, a.label.as_deref(), a.unit.as_deref()),
+            (60, 25.0, 1400.0, Some("Velocity"), Some("m/s"))
+        );
         assert_eq!(v.axis(Some(""), Some("s")).unit, None);
         assert_eq!(v.axis(Some("m"), None).unit, None);
     }
 
     #[test]
     fn a_bad_velocity_axis_is_refused() {
-        let ok = Velan { v0: 1.0, dv: 1.0, nv: nz(1), rect: nz(1) };
+        let ok = Velan {
+            v0: 1.0,
+            dv: 1.0,
+            nv: nz(1),
+            rect: nz(1),
+        };
         assert!(ok.validate().is_ok());
-        let e = Velan { v0: f64::NAN, ..ok }.validate().unwrap_err().to_string();
+        let e = Velan { v0: f64::NAN, ..ok }
+            .validate()
+            .unwrap_err()
+            .to_string();
         assert!(e.contains("--v0=nan is not finite"), "{e}");
         assert!(Velan { dv: 0.0, ..ok }.validate().is_err());
     }
@@ -324,6 +377,9 @@ mod tests {
     fn a_window_past_the_axis_is_the_whole_axis() {
         let g: Vec<f64> = (0..12).map(|i| ((i * 7) % 5) as f64).collect();
         let whole = scan(6, vec![0.0, 1.0], 1.0, 1.0, 2, 6).panels(&g);
-        assert_eq!(scan(6, vec![0.0, 1.0], 1.0, 1.0, 2, usize::MAX).panels(&g), whole);
+        assert_eq!(
+            scan(6, vec![0.0, 1.0], 1.0, 1.0, 2, usize::MAX).panels(&g),
+            whole
+        );
     }
 }

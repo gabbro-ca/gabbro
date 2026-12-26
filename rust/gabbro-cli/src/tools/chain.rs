@@ -7,10 +7,10 @@
 
 use std::path::PathBuf;
 
-use clap::parser::ValueSource;
 use clap::ArgMatches;
+use clap::parser::ValueSource;
 use gabbro_core::pipeline::{Pipeline, Step};
-use gabbro_core::{bail, Error, Result};
+use gabbro_core::{Error, Result, bail};
 
 use crate::cli;
 use crate::tools::find;
@@ -35,7 +35,12 @@ pub struct Args {
     #[command(flatten)]
     pub common: cli::Common,
     /// the steps, after the files and a --
-    #[arg(last = true, required = true, allow_hyphen_values = true, value_name = "TOOL OPTIONS : TOOL OPTIONS ...")]
+    #[arg(
+        last = true,
+        required = true,
+        allow_hyphen_values = true,
+        value_name = "TOOL OPTIONS : TOOL OPTIONS ..."
+    )]
     pub steps: Vec<String>,
 }
 
@@ -64,11 +69,21 @@ pub fn parse<S: AsRef<str>>(words: &[S], inputs: &[Option<PathBuf>]) -> Result<P
     p.name_steps();
     let words: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
     for (i, seg) in words.split(|w| *w == ":").enumerate() {
-        let Some(&name) = seg.first() else { bail!("an empty step (two ':' in a row, or one at an end)") };
+        let Some(&name) = seg.first() else {
+            bail!("an empty step (two ':' in a row, or one at an end)")
+        };
         let tool = find(name).ok_or_else(|| Error::new(format!("no tool named '{name}'")))?;
-        let Some(step_of) = tool.step else { bail!("{name} cannot be a step") };
-        let m = tool.cli().try_get_matches_from(seg).map_err(|e| Error::new(format!("{name}: {e}")))?;
-        let given = |id: &str| m.try_contains_id(id).unwrap_or(false) && m.value_source(id) == Some(ValueSource::CommandLine);
+        let Some(step_of) = tool.step else {
+            bail!("{name} cannot be a step")
+        };
+        let m = tool
+            .cli()
+            .try_get_matches_from(seg)
+            .map_err(|e| Error::new(format!("{name}: {e}")))?;
+        let given = |id: &str| {
+            m.try_contains_id(id).unwrap_or(false)
+                && m.value_source(id) == Some(ValueSource::CommandLine)
+        };
         if let Some((_, what)) = CHAIN_OPTIONS.iter().find(|(id, _)| given(id)) {
             bail!("{name}: {what}, given before the --, not a step's");
         }

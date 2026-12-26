@@ -7,14 +7,14 @@
 
 use std::path::PathBuf;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::mutter::{Taper, Weight};
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::token;
-use gabbro_core::pipeline::steps::{self, MuteBy};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::steps::{self, MuteBy};
+use gabbro_core::token;
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -133,13 +133,28 @@ impl Args {
         if let Some(t) = self.taper
             && tlen == 0.0
         {
-            eprintln!("mutter: --taper={} shapes nothing without --tlen; the cut is sharp", t.name());
+            eprintln!(
+                "mutter: --taper={} shapes nothing without --tlen; the cut is sharp",
+                t.name()
+            );
         }
         let by = match &self.tmute {
             Some(p) => MuteBy::Times(p.clone()),
-            None => MuteBy::Line { t0, slope, x0, x: self.x.clone() },
+            None => MuteBy::Line {
+                t0,
+                slope,
+                x0,
+                x: self.x.clone(),
+            },
         };
-        Ok((by, Weight { tlen, inner: self.inner, taper }))
+        Ok((
+            by,
+            Weight {
+                tlen,
+                inner: self.inner,
+                taper,
+            },
+        ))
     }
 }
 
@@ -164,6 +179,13 @@ impl ToolArgs for Args {
         cli::side_clash(output.as_deref(), &sides)?;
         let (by, w) = self.mute()?;
         let notes = Notes::default();
-        cli::run_noted(Self::NAME, m, &self.common, steps::mutter(by, w, notes.clone()), &notes, &sides)
+        cli::run_noted(
+            Self::NAME,
+            m,
+            &self.common,
+            steps::mutter(by, w, notes.clone()),
+            &notes,
+            &sides,
+        )
     }
 }

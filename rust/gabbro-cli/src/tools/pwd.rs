@@ -8,9 +8,9 @@
 use std::path::PathBuf;
 
 use clap::ArgMatches;
-use gabbro_core::pipeline::steps::{self, SlopeBy};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::steps::{self, SlopeBy};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -90,6 +90,12 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        cli::run_sided(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |_| self.step())
+        cli::run_sided(
+            Self::NAME,
+            m,
+            &self.common,
+            &[self.slope.dip.as_deref()],
+            |_| self.step(),
+        )
     }
 }

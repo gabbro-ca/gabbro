@@ -6,8 +6,8 @@
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::noise::{Kind, Noise};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;

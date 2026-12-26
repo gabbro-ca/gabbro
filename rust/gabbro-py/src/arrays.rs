@@ -5,15 +5,21 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: original work.
 
-
-use numpy::{dtype, PyArray, PyArrayDescr, PyReadonlyArrayDyn, PyUntypedArray, PyUntypedArrayMethods};
+use numpy::{
+    PyArray, PyArrayDescr, PyReadonlyArrayDyn, PyUntypedArray, PyUntypedArrayMethods, dtype,
+};
 use pyo3::prelude::*;
 
 /// numpy's `require(a, dtype, ["C", "A"])`: `a` itself when it is already
 /// a native, C-contiguous, aligned array of the dtype (or of any dtype, for
 /// `None`), else a converted copy.
-pub(crate) fn require<'py>(py: Python<'py>, a: &Bound<'py, PyAny>, dt: Option<Bound<'py, PyAny>>) -> PyResult<Bound<'py, PyAny>> {
-    py.import("numpy")?.call_method1("require", (a, dt, ["C", "A"]))
+pub(crate) fn require<'py>(
+    py: Python<'py>,
+    a: &Bound<'py, PyAny>,
+    dt: Option<Bound<'py, PyAny>>,
+) -> PyResult<Bound<'py, PyAny>> {
+    py.import("numpy")?
+        .call_method1("require", (a, dt, ["C", "A"]))
 }
 
 /// The files `a`'s memory is mapped from: an `np.memmap`, or a view of
@@ -37,7 +43,11 @@ pub(crate) fn mapped_files(a: &Bound<'_, PyAny>) -> PyResult<Vec<std::path::Path
 }
 
 /// The bytes, dtype and shape of `a` (any dtype) as a C-contiguous array.
-pub(crate) type RawBytes<'py> = (PyReadonlyArrayDyn<'py, u8>, Bound<'py, PyArrayDescr>, Vec<usize>);
+pub(crate) type RawBytes<'py> = (
+    PyReadonlyArrayDyn<'py, u8>,
+    Bound<'py, PyArrayDescr>,
+    Vec<usize>,
+);
 
 pub(crate) fn raw_bytes<'py>(py: Python<'py>, a: &Bound<'py, PyAny>) -> PyResult<RawBytes<'py>> {
     let arr = match a.cast::<PyUntypedArray>() {
@@ -46,7 +56,9 @@ pub(crate) fn raw_bytes<'py>(py: Python<'py>, a: &Bound<'py, PyAny>) -> PyResult
     };
     let x = arr.cast::<PyUntypedArray>()?;
     let (dt, shape) = (x.dtype(), x.shape().to_vec());
-    let bytes = arr.call_method1("view", (dtype::<u8>(py),))?.call_method1("reshape", (-1,))?;
+    let bytes = arr
+        .call_method1("view", (dtype::<u8>(py),))?
+        .call_method1("reshape", (-1,))?;
     Ok((bytes.extract()?, dt, shape))
 }
 
@@ -57,5 +69,6 @@ pub(crate) fn from_bytes<'py>(
     shape: Vec<usize>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let flat = PyArray::from_vec(py, data).into_any();
-    flat.call_method1("view", (dtype,))?.call_method1("reshape", (shape,))
+    flat.call_method1("view", (dtype,))?
+        .call_method1("reshape", (shape,))
 }

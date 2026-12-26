@@ -19,9 +19,9 @@ use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::firstmotion::{self, Params};
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::steps::{self, FirstmotionArgs};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::pipeline::steps::{self, FirstmotionArgs};
+use gabbro_core::{Dtype, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -127,7 +127,9 @@ impl Args {
     /// two tables named, then the numbers.
     fn args(&self) -> Result<FirstmotionArgs> {
         let up = firstmotion::up(self.up.as_deref())?;
-        let Some(picks) = self.picks.clone() else { bail!("--picks must be given, the picks pickphase writes") };
+        let Some(picks) = self.picks.clone() else {
+            bail!("--picks must be given, the picks pickphase writes")
+        };
         let Some(events) = self.events.clone() else {
             bail!("--events must be given, the events pickphase --eventsout writes")
         };
@@ -140,7 +142,11 @@ impl Args {
             frac: self.frac.unwrap_or(Params::FRAC),
         };
         params.check()?;
-        Ok(FirstmotionArgs { params, picks, events })
+        Ok(FirstmotionArgs {
+            params,
+            picks,
+            events,
+        })
     }
 }
 
@@ -151,10 +157,20 @@ fn progress(mode: u8, done: usize, total: usize, t0: Instant) {
         return;
     }
     let now = t0.elapsed().as_secs_f64();
-    let left = if done > 0 { now * (total - done) as f64 / done as f64 } else { 0.0 };
-    let (head, pad) = if mode == 2 { ("\r", "      ") } else { ("", "") };
+    let left = if done > 0 {
+        now * (total - done) as f64 / done as f64
+    } else {
+        0.0
+    };
+    let (head, pad) = if mode == 2 {
+        ("\r", "      ")
+    } else {
+        ("", "")
+    };
     let end = if mode == 2 && done < total { "" } else { "\n" };
-    eprint!("{head}firstmotion: {done} of {total} traces, {now:.0} s elapsed, about {left:.0} s left{pad}{end}");
+    eprint!(
+        "{head}firstmotion: {done} of {total} traces, {now:.0} s elapsed, about {left:.0} s left{pad}{end}"
+    );
 }
 
 /// The record is read one trace at a time, after --events and --picks are
@@ -171,7 +187,9 @@ impl ToolArgs for Args {
     fn step(&self) -> Result<Step> {
         let args = self.args()?;
         if self.polout.is_some() {
-            bail!("--polout is written by gb firstmotion run alone; as a step of a chain it gives the labels only");
+            bail!(
+                "--polout is written by gb firstmotion run alone; as a step of a chain it gives the labels only"
+            );
         }
         steps::firstmotion(args, Notes::default())
     }
@@ -180,8 +198,15 @@ impl ToolArgs for Args {
         let t_run = Instant::now();
         let (picks, events) = (self.picks.as_deref(), self.events.as_deref());
         // the files the call names, as C's front end holds them as it parses
-        cli::side_clash(self.common.out.as_deref().or(self.common.o.as_deref()), &[picks, events])?;
-        cli::side_outputs(&self.common, &[picks, events], &[("polout", self.polout.as_deref())])?;
+        cli::side_clash(
+            self.common.out.as_deref().or(self.common.o.as_deref()),
+            &[picks, events],
+        )?;
+        cli::side_outputs(
+            &self.common,
+            &[picks, events],
+            &[("polout", self.polout.as_deref())],
+        )?;
         let (inputs, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[picks, events])?;
         let args = self.args()?;
@@ -212,7 +237,11 @@ impl ToolArgs for Args {
         };
         let t0 = Instant::now();
         progress(mode, 0, ntr, t0);
-        let mut b = if dtype == Dtype::F64 { Block::F64(vec![0.0; n1]) } else { Block::F32(vec![0.0; n1]) };
+        let mut b = if dtype == Dtype::F64 {
+            Block::F64(vec![0.0; n1])
+        } else {
+            Block::F32(vec![0.0; n1])
+        };
         let mut x = vec![0.0; n1];
         let mut motions = plan.picks.motions();
         for tr in 0..ntr {
@@ -236,7 +265,9 @@ impl ToolArgs for Args {
         let stamp = cli::stamp(Self::NAME, m, &inputs);
         let mut out_meta = plan.meta.clone();
         out_meta.history.push(stamp.clone());
-        let mut out = self.common.writer(output.as_deref(), &out_meta, Dtype::F64, &files)?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, Dtype::F64, &files)?;
         if let Some(note) = out.note() {
             eprintln!("firstmotion: {note}");
         }
@@ -246,9 +277,20 @@ impl ToolArgs for Args {
             let mut pol_meta = plan.pol_meta.clone();
             pol_meta.history.push(stamp);
             let pol = Block::F64(std::mem::take(&mut lab.pol));
-            cli::write_side(Self::NAME, &self.common, path, &pol_meta, Dtype::F64, pol, &files)?;
+            cli::write_side(
+                Self::NAME,
+                &self.common,
+                path,
+                &pol_meta,
+                Dtype::F64,
+                pol,
+                &files,
+            )?;
         }
-        eprintln!("firstmotion: {}", lab.summary(t_run.elapsed().as_secs_f64()));
+        eprintln!(
+            "firstmotion: {}",
+            lab.summary(t_run.elapsed().as_secs_f64())
+        );
         out.finish()
     }
 }

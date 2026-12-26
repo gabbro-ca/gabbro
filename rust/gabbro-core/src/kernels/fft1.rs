@@ -23,12 +23,12 @@
 
 use rayon::prelude::*;
 
-pub use super::fft::{good_size, half_len, scale, Complex, Norm};
-use super::fft::{spectrum_unit, RealFft};
+pub use super::fft::{Complex, Norm, good_size, half_len, scale};
+use super::fft::{RealFft, spectrum_unit};
 
 use crate::axis::snap;
 use crate::meta::Value;
-use crate::{bail, Axis, Meta, Real, Result};
+use crate::{Axis, Meta, Real, Result, bail};
 
 /// Header keys a forward transform records about the axis it replaced,
 /// so the inverse gives axis 1 back as typed: the real length, and the
@@ -56,7 +56,9 @@ pub struct Replaced {
 /// Frequency, in Hz for seconds and 1/unit otherwise.
 pub fn forward_axis(ax1: &Axis, nfft: usize) -> Result<(Axis, Replaced)> {
     if !(ax1.d.is_finite() && ax1.d > 0.0) {
-        bail!("axis 1 has no finite, positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
+        bail!(
+            "axis 1 has no finite, positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first"
+        );
     }
     let out = Axis {
         n: half_len(nfft),
@@ -112,7 +114,9 @@ pub fn inverse_axis(ax1: &Axis, nfft: usize, rec: &Replaced) -> Axis {
 /// What a forward transform recorded in `m`, when it made it.
 pub fn recorded(m: &Meta) -> Replaced {
     Replaced {
-        n: m.get(KEY_N).and_then(Value::as_int).and_then(|n| usize::try_from(n).ok()),
+        n: m.get(KEY_N)
+            .and_then(Value::as_int)
+            .and_then(|n| usize::try_from(n).ok()),
         o: m.get(KEY_O).and_then(Value::as_f64),
         d: m.get(KEY_D).and_then(Value::as_f64),
         label: m.get(KEY_LABEL).map(Value::to_string),
@@ -124,7 +128,9 @@ pub fn recorded(m: &Meta) -> Replaced {
 /// becomes frequency ([`forward_axis`]) and the axis it replaced is
 /// recorded in the `KEY_*` keys.
 pub fn forward_meta(m: &Meta, nfft: usize) -> Result<Meta> {
-    let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+    let Some(ax1) = m.axes.first() else {
+        bail!("the input has no axis 1 to transform")
+    };
     let (oax, rec) = forward_axis(ax1, nfft)?;
     let mut out = m.clone();
     out.axes[0] = oax;
@@ -144,7 +150,9 @@ pub fn forward_meta(m: &Meta, nfft: usize) -> Result<Meta> {
 /// when given, else what the forward recorded; the recorded axis comes
 /// back and the `fft1_` keys go.
 pub fn inverse_meta(m: &Meta, n1: Option<usize>) -> Result<(usize, Meta)> {
-    let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+    let Some(ax1) = m.axes.first() else {
+        bail!("the input has no axis 1 to transform")
+    };
     let rec = recorded(m);
     let nfft = inverse_len(ax1.n, n1, &rec)?;
     let mut out = m.clone();
@@ -178,14 +186,21 @@ impl Fft1Plan {
     /// (what a memory budget holds), so a block's traces run on at most
     /// that many threads.
     pub fn on(nfft: usize, workers: usize) -> Fft1Plan {
-        Fft1Plan { fft: RealFft::new(nfft), workers: workers.max(1) }
+        Fft1Plan {
+            fft: RealFft::new(nfft),
+            workers: workers.max(1),
+        }
     }
 
     /// Traces a job takes at the least among `ntr`, so the jobs, each with
     /// a scratch of its own, are no more than the workers: one when every
     /// thread may hold a scratch.
     fn share(&self, ntr: usize) -> usize {
-        if self.workers < rayon::current_num_threads() { ntr.div_ceil(self.workers).max(1) } else { 1 }
+        if self.workers < rayon::current_num_threads() {
+            ntr.div_ceil(self.workers).max(1)
+        } else {
+            1
+        }
     }
 
     pub fn nfft(&self) -> usize {
@@ -197,29 +212,41 @@ impl Fft1Plan {
     /// per thread, never more than there are.
     pub fn block_traces(&self, n1: usize, ntr: usize) -> usize {
         let row = self.nfft().max(n1).max(half_len(self.nfft()));
-        ((1usize << 22) / row).max(4 * rayon::current_num_threads()).min(ntr)
+        ((1usize << 22) / row)
+            .max(4 * rayon::current_num_threads())
+            .min(ntr)
     }
 
     /// Forward, in parallel over traces: each `n1`-sample trace of
     /// `input` is zero-padded to `nfft` and its half spectrum written to
     /// the matching `nfft/2+1` bins of `out`. Wants `n1 <= nfft`.
-    pub fn forward_into<T: Real>(&self, input: &[T], n1: usize, out: &mut [Complex<T>], norm: Norm) {
+    pub fn forward_into<T: Real>(
+        &self,
+        input: &[T],
+        n1: usize,
+        out: &mut [Complex<T>],
+        norm: Norm,
+    ) {
         let (nfft, nc) = (self.nfft(), self.fft.bins());
         assert!(n1 >= 1 && n1 <= nfft, "fft1 pads, it never cuts");
         assert_eq!(input.len() % n1, 0);
         assert_eq!(out.len(), input.len() / n1 * nc);
         let s = scale(norm, false, nfft);
         let share = self.share(input.len() / n1);
-        input.par_chunks(n1).zip(out.par_chunks_mut(nc)).with_min_len(share).for_each_init(
-            || self.fft.scratch(),
-            |w, (src, dst)| {
-                self.fft.load(w, src);
-                self.fft.forward(w);
-                for (o, c) in dst.iter_mut().zip(&w.spec) {
-                    *o = Complex::new(T::of_f64(c.re * s), T::of_f64(c.im * s));
-                }
-            },
-        );
+        input
+            .par_chunks(n1)
+            .zip(out.par_chunks_mut(nc))
+            .with_min_len(share)
+            .for_each_init(
+                || self.fft.scratch(),
+                |w, (src, dst)| {
+                    self.fft.load(w, src);
+                    self.fft.forward(w);
+                    for (o, c) in dst.iter_mut().zip(&w.spec) {
+                        *o = Complex::new(T::of_f64(c.re * s), T::of_f64(c.im * s));
+                    }
+                },
+            );
     }
 
     /// Inverse, in parallel over traces: each `nfft/2+1`-bin half
@@ -232,24 +259,34 @@ impl Fft1Plan {
         assert_eq!(out.len(), input.len() / nc * nfft);
         let s = scale(norm, true, nfft);
         let share = self.share(input.len() / nc);
-        input.par_chunks(nc).zip(out.par_chunks_mut(nfft)).with_min_len(share).for_each_init(
-            || self.fft.scratch(),
-            |w, (src, dst)| {
-                for (c, x) in w.spec.iter_mut().zip(src) {
-                    *c = Complex::new(x.re.as_(), x.im.as_());
-                }
-                self.fft.inverse(w);
-                for (o, &h) in dst.iter_mut().zip(&w.real) {
-                    *o = T::of_f64(h * s);
-                }
-            },
-        );
+        input
+            .par_chunks(nc)
+            .zip(out.par_chunks_mut(nfft))
+            .with_min_len(share)
+            .for_each_init(
+                || self.fft.scratch(),
+                |w, (src, dst)| {
+                    for (c, x) in w.spec.iter_mut().zip(src) {
+                        *c = Complex::new(x.re.as_(), x.im.as_());
+                    }
+                    self.fft.inverse(w);
+                    for (o, &h) in dst.iter_mut().zip(&w.real) {
+                        *o = T::of_f64(h * s);
+                    }
+                },
+            );
     }
 }
 
 /// The half spectra of `ntraces` real traces of `n1` samples, each
 /// zero-padded to `nfft` (`n1 <= nfft`): `ntraces * (nfft/2+1)` bins.
-pub fn fft1_forward<T: Real>(input: &[T], n1: usize, ntraces: usize, nfft: usize, norm: Norm) -> Vec<Complex<T>> {
+pub fn fft1_forward<T: Real>(
+    input: &[T],
+    n1: usize,
+    ntraces: usize,
+    nfft: usize,
+    norm: Norm,
+) -> Vec<Complex<T>> {
     assert_eq!(input.len(), n1 * ntraces);
     let mut out = vec![Complex::new(T::zero(), T::zero()); ntraces * half_len(nfft)];
     if ntraces > 0 {
@@ -260,7 +297,12 @@ pub fn fft1_forward<T: Real>(input: &[T], n1: usize, ntraces: usize, nfft: usize
 
 /// The real traces of length `nfft` whose half spectra are `input`,
 /// `ntraces` of `nfft/2+1` bins each: `ntraces * nfft` samples.
-pub fn fft1_inverse<T: Real>(input: &[Complex<T>], ntraces: usize, nfft: usize, norm: Norm) -> Vec<T> {
+pub fn fft1_inverse<T: Real>(
+    input: &[Complex<T>],
+    ntraces: usize,
+    nfft: usize,
+    norm: Norm,
+) -> Vec<T> {
     assert_eq!(input.len(), ntraces * half_len(nfft));
     let mut out = vec![T::zero(); ntraces * nfft];
     if ntraces > 0 {
@@ -292,8 +334,13 @@ mod tests {
     fn an_inverse_length_must_match_the_bins_whatever_its_size() {
         let none = Replaced::default();
         assert_eq!(inverse_len(1073741826, None, &none).unwrap(), 2147483650);
-        let msg = inverse_len(1073741824, Some(5), &none).unwrap_err().to_string();
-        assert_eq!(msg, "a real length of 5 does not match a half spectrum of 1073741824 bins (2147483646 or 2147483647 would)");
+        let msg = inverse_len(1073741824, Some(5), &none)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            msg,
+            "a real length of 5 does not match a half spectrum of 1073741824 bins (2147483646 or 2147483647 would)"
+        );
     }
 
     #[test]
@@ -309,7 +356,10 @@ mod tests {
         // the longest --opt takes is found at once, where a scan by twos
         // there takes hours
         let far = opt_len(usize::MAX / 2).unwrap();
-        assert!(far >= usize::MAX / 2 && far.is_multiple_of(2) && good_size(far) == far, "{far}");
+        assert!(
+            far >= usize::MAX / 2 && far.is_multiple_of(2) && good_size(far) == far,
+            "{far}"
+        );
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
     }
@@ -319,7 +369,11 @@ mod tests {
         // a constant has its whole spectrum in the zero bin
         let s = fft1_forward(&[1.0f32; 8], 8, 1, 8, Norm::Backward);
         assert_eq!(s[0], Complex::new(8.0, 0.0));
-        assert!(s[1..].iter().all(|c| c.re.abs() < 1e-6 && c.im.abs() < 1e-6));
+        assert!(
+            s[1..]
+                .iter()
+                .all(|c| c.re.abs() < 1e-6 && c.im.abs() < 1e-6)
+        );
         // a delayed spike: X[f] = exp(-2 pi i f k / n), the negative exponent
         let mut x = vec![0.0f32; 6];
         x[1] = 1.0;
@@ -336,7 +390,9 @@ mod tests {
         for nfft in [1usize, 2, 3, 7, 8, 13, 64] {
             for norm in [Norm::Backward, Norm::Ortho, Norm::Forward] {
                 let ntr = 3;
-                let x: Vec<f32> = (0..nfft * ntr).map(|i| ((i * 7919) % 101) as f32 / 10.0 - 5.0).collect();
+                let x: Vec<f32> = (0..nfft * ntr)
+                    .map(|i| ((i * 7919) % 101) as f32 / 10.0 - 5.0)
+                    .collect();
                 let s = fft1_forward(&x, nfft, ntr, nfft, norm);
                 let y = fft1_inverse(&s, ntr, nfft, norm);
                 for (a, b) in x.iter().zip(&y) {
@@ -350,14 +406,22 @@ mod tests {
     fn padding() {
         // n1=3 padded to 8 is the transform of the zero-extended trace
         let a = fft1_forward(&[1.0f32, 2.0, 3.0], 3, 1, 8, Norm::Ortho);
-        let b = fft1_forward(&[1.0f32, 2.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0], 8, 1, 8, Norm::Ortho);
+        let b = fft1_forward(
+            &[1.0f32, 2.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            8,
+            1,
+            8,
+            Norm::Ortho,
+        );
         assert_eq!(a, b);
     }
 
     #[test]
     fn double_precision() {
         // f64 in, complex128 out, and back: a round trip to f64 precision
-        let x64: Vec<f64> = (0..30).map(|i| (i as f64 * 0.37).sin() + 1e-9 * i as f64).collect();
+        let x64: Vec<f64> = (0..30)
+            .map(|i| (i as f64 * 0.37).sin() + 1e-9 * i as f64)
+            .collect();
         let x32: Vec<f32> = x64.iter().map(|&v| v as f32).collect();
         let s64 = fft1_forward(&x64, 10, 3, 10, Norm::Backward);
         let s32 = fft1_forward(&x32, 10, 3, 10, Norm::Backward);
@@ -368,6 +432,10 @@ mod tests {
         }
         // the round trip through f32 cannot hold the 1e-9 ramp
         let y32 = fft1_inverse(&s32, 3, 10, Norm::Backward);
-        assert!(x64.iter().zip(&y32).any(|(a, &b)| (a - b as f64).abs() > 1e-10));
+        assert!(
+            x64.iter()
+                .zip(&y32)
+                .any(|(a, &b)| (a - b as f64).abs() > 1e-10)
+        );
     }
 }

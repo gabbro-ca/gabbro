@@ -7,12 +7,12 @@
 
 use std::path::PathBuf;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::detrend::{Kind, Params};
-use gabbro_core::pipeline::{side, steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, side, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -114,14 +114,22 @@ impl ToolArgs for Args {
 
     fn step(&self) -> Result<Step> {
         if self.trendout.is_some() {
-            bail!("--trendout writes a second file, which a step of a chain cannot; run gb detrend alone for it");
+            bail!(
+                "--trendout writes a second file, which a step of a chain cannot; run gb detrend alone for it"
+            );
         }
         steps::detrend(self.params())
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let Some(tpath) = self.trendout.as_deref() else {
-            return cli::run_step(Self::NAME, m, &self.common, self.mem, steps::detrend(self.params())?);
+            return cli::run_step(
+                Self::NAME,
+                m,
+                &self.common,
+                self.mem,
+                steps::detrend(self.params())?,
+            );
         };
         // the same-file rule first, as C's front end has it while it parses
         cli::side_outputs(&self.common, &[], &[("trendout", Some(tpath))])?;
@@ -138,11 +146,20 @@ impl ToolArgs for Args {
         let mut out_meta = meta.clone();
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
         let files = inp.files();
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &files)?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &files)?;
         if let Some(note) = out.note() {
             eprintln!("detrend: {note}");
         }
-        let mut tout = side::writer(tpath, &out_meta, dtype, self.common.layout(), self.common.form(), &files)?;
+        let mut tout = side::writer(
+            tpath,
+            &out_meta,
+            dtype,
+            self.common.layout(),
+            self.common.form(),
+            &files,
+        )?;
         if let Some(note) = tout.note() {
             eprintln!("detrend: {note}");
         }

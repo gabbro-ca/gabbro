@@ -12,10 +12,10 @@ use std::num::NonZeroUsize;
 
 use rayon::prelude::*;
 
-use crate::axis::{snap, Axis};
-use crate::kernels::fft::{half_len, Complex, RealFft};
-use crate::{bail, Real, Result};
+use crate::axis::{Axis, snap};
+use crate::kernels::fft::{Complex, RealFft, half_len};
 use crate::token;
+use crate::{Real, Result, bail};
 
 /// The refusal of a --pmax that is missing or not positive.
 pub const PMAX: &str = "--pmax must be given and positive, the slowness half-width in s/m";
@@ -50,7 +50,11 @@ impl Beamsteer {
         if np < 3 || np.is_multiple_of(2) {
             bail!("--np={np} must be odd and at least 3, so the grid has a center");
         }
-        if np.checked_mul(np).and_then(|n| n.checked_mul(size_of::<f64>())).is_none() {
+        if np
+            .checked_mul(np)
+            .and_then(|n| n.checked_mul(size_of::<f64>()))
+            .is_none()
+        {
             bail!("--np={np} makes a grid of more points than memory can address");
         }
         if self.fmin < 0.0 {
@@ -102,14 +106,19 @@ impl Beamsteer {
         }
         for (j, p) in xy.iter().enumerate() {
             if let Some(&v) = p.iter().find(|v| !v.is_finite()) {
-                bail!("--recs holds {} for receiver {j}, not a coordinate", token::double(v));
+                bail!(
+                    "--recs holds {} for receiver {j}, not a coordinate",
+                    token::double(v)
+                );
             }
         }
         let (kmin, kmax) = (kmin as usize, kmax as usize);
         let (x0, y0) = match self.reference {
             Some(r) => (xy[r][0], xy[r][1]),
             None => {
-                let (sx, sy) = xy.iter().fold((0.0, 0.0), |(sx, sy), &[x, y]| (sx + x, sy + y));
+                let (sx, sy) = xy
+                    .iter()
+                    .fold((0.0, 0.0), |(sx, sy), &[x, y]| (sx + x, sy + y));
                 (sx / n2 as f64, sy / n2 as f64)
             }
         };
@@ -176,14 +185,16 @@ impl Steer {
     fn add_panel<T: Real>(&self, win: &[T], spec: &mut [Complex<f64>], out: &mut [f64]) {
         let (n1, nk, kmin) = (self.fft.len(), self.nk, self.kmin);
         let n2 = self.rel.len() as f64;
-        spec.par_chunks_mut(nk).zip(win.par_chunks(n1)).for_each_init(
-            || self.fft.scratch(),
-            |w, (band, trace)| {
-                self.fft.load(w, trace);
-                self.fft.forward(w);
-                band.copy_from_slice(&w.spec[kmin..kmin + nk]);
-            },
-        );
+        spec.par_chunks_mut(nk)
+            .zip(win.par_chunks(n1))
+            .for_each_init(
+                || self.fft.scratch(),
+                |w, (band, trace)| {
+                    self.fft.load(w, trace);
+                    self.fft.forward(w);
+                    band.copy_from_slice(&w.spec[kmin..kmin + nk]);
+                },
+            );
         let energy = spec.iter().map(|z| z.norm_sqr()).sum::<f64>() / n2;
         // a dead window adds nothing, and so does one whose energy is nan
         if energy.is_nan() || energy <= 0.0 {
@@ -200,7 +211,8 @@ impl Steer {
                         // the phasor at the band's first bin and its step
                         // per bin, so no sine runs inside the bin loop
                         let tau = px * dx + py * dy;
-                        let mut z = Complex::from_polar(1.0, 2.0 * PI * kmin as f64 * self.df * tau);
+                        let mut z =
+                            Complex::from_polar(1.0, 2.0 * PI * kmin as f64 * self.df * tau);
                         let step = Complex::from_polar(1.0, 2.0 * PI * self.df * tau);
                         for (b, &s) in beam.iter_mut().zip(band) {
                             // Real's fadd, fsub and fmul: every rounding in
@@ -252,7 +264,13 @@ mod tests {
     use super::*;
 
     fn steer(pmax: f64, np: usize) -> Beamsteer {
-        Beamsteer { pmax, np: NonZeroUsize::new(np).unwrap(), fmin: 0.0, fmax: None, reference: None }
+        Beamsteer {
+            pmax,
+            np: NonZeroUsize::new(np).unwrap(),
+            fmin: 0.0,
+            fmax: None,
+            reference: None,
+        }
     }
 
     /// A Ricker wavelet of peak frequency `f` centered at `t0`, `n` samples
@@ -281,16 +299,28 @@ mod tests {
         // five receivers in a cross, a Ricker reaching each at p . x with p
         // on the grid: the panel is one there and less everywhere else
         let (n1, dt) = (256, 0.004);
-        let xy = [[0.0, 0.0], [200.0, 0.0], [-200.0, 0.0], [0.0, 200.0], [0.0, -200.0]];
+        let xy = [
+            [0.0, 0.0],
+            [200.0, 0.0],
+            [-200.0, 0.0],
+            [0.0, 200.0],
+            [0.0, -200.0],
+        ];
         let (px, py) = (4e-4, -2e-4);
-        let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 20.0, 0.4, px * x + py * y)).collect();
+        let win: Vec<f64> = xy
+            .iter()
+            .flat_map(|&[x, y]| ricker(n1, dt, 20.0, 0.4, px * x + py * y))
+            .collect();
         let b = steer(1e-3, 11);
         let s = b.plan(n1, dt, &xy).unwrap();
         let p = s.panels(&win);
         let at = |p_: f64| ((p_ + 1e-3) / 2e-4).round() as usize;
         let peak = at(py) * 11 + at(px);
         assert!((p[peak] - 1.0).abs() < 1e-3, "{}", p[peak]);
-        let (best, _) = p.iter().enumerate().fold((0, 0.0), |m, (i, &v)| if v > m.1 { (i, v) } else { m });
+        let (best, _) = p
+            .iter()
+            .enumerate()
+            .fold((0, 0.0), |m, (i, &v)| if v > m.1 { (i, v) } else { m });
         assert_eq!(best, peak);
     }
 
@@ -298,9 +328,18 @@ mod tests {
     fn the_reference_drops_out_of_the_semblance() {
         let (n1, dt) = (64, 0.004);
         let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0]];
-        let win: Vec<f64> = xy.iter().flat_map(|&[x, _]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x)).collect();
+        let win: Vec<f64> = xy
+            .iter()
+            .flat_map(|&[x, _]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x))
+            .collect();
         let a = steer(1e-3, 5).plan(n1, dt, &xy).unwrap().panels(&win);
-        let b = Beamsteer { reference: Some(2), ..steer(1e-3, 5) }.plan(n1, dt, &xy).unwrap().panels(&win);
+        let b = Beamsteer {
+            reference: Some(2),
+            ..steer(1e-3, 5)
+        }
+        .plan(n1, dt, &xy)
+        .unwrap()
+        .panels(&win);
         for (x, y) in a.iter().zip(&b) {
             assert!((x - y).abs() < 1e-12, "{x} {y}");
         }
@@ -310,7 +349,11 @@ mod tests {
     fn stacking_sums_the_panels_and_a_dead_window_adds_nothing() {
         let (n1, dt) = (32, 0.01);
         let xy = [[0.0, 0.0], [50.0, 0.0]];
-        let mut data: Vec<f32> = xy.iter().flat_map(|_| ricker(n1, dt, 10.0, 0.1, 0.0)).map(|v| v as f32).collect();
+        let mut data: Vec<f32> = xy
+            .iter()
+            .flat_map(|_| ricker(n1, dt, 10.0, 0.1, 0.0))
+            .map(|v| v as f32)
+            .collect();
         data.extend(vec![0.0f32; 2 * n1]);
         let s = steer(1e-3, 3).plan(n1, dt, &xy).unwrap();
         let each = s.panels(&data);
@@ -323,7 +366,10 @@ mod tests {
         // receivers off both axes and a band of many bins
         let (n1, dt) = (64, 0.004);
         let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0], [70.0, -110.0]];
-        let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x - 1e-4 * y)).collect();
+        let win: Vec<f64> = xy
+            .iter()
+            .flat_map(|&[x, y]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x - 1e-4 * y))
+            .collect();
         let s = steer(1e-3, 5).plan(n1, dt, &xy).unwrap();
         let got = s.panels(&win);
         // the same sum by the plain operators, which never fuse or reorder
@@ -349,7 +395,10 @@ mod tests {
                     for (b, &v) in beam.iter_mut().zip(band) {
                         b.re += v.re * z.re - v.im * z.im;
                         b.im += v.re * z.im + v.im * z.re;
-                        z = Complex::new(z.re * step.re - z.im * step.im, z.re * step.im + z.im * step.re);
+                        z = Complex::new(
+                            z.re * step.re - z.im * step.im,
+                            z.re * step.im + z.im * step.re,
+                        );
                     }
                 }
                 want.push(beam.iter().map(|b| b.norm_sqr()).sum::<f64>() / (n2 * n2) / energy);
@@ -358,7 +407,10 @@ mod tests {
         if cfg!(feature = "algebraic") {
             // the algebraic sums may fuse and reorder, which moves the last bits
             for (g, w) in got.iter().zip(&want) {
-                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{got:?} {want:?}");
+                assert!(
+                    (g - w).abs() <= 1e-12 * w.abs().max(1.0),
+                    "{got:?} {want:?}"
+                );
             }
         } else {
             assert_eq!(got, want);
@@ -373,17 +425,85 @@ mod tests {
         assert!(msg(steer(1.0, 4)).contains("--np=4 must be odd"));
         assert!(msg(steer(1.0, 1)).contains("--np=1 must be odd"));
         assert!(msg(steer(1.0, (1 << 33) + 1)).contains("more points than memory"));
-        assert!(msg(Beamsteer { fmin: -1.0, ..steer(1.0, 3) }).contains("--fmin=-1 must not be negative"));
-        let plan = |b: Beamsteer, xy: &[[f64; 2]]| b.plan(8, 0.5, xy).err().map(|e| e.to_string()).unwrap_or_default();
+        assert!(
+            msg(Beamsteer {
+                fmin: -1.0,
+                ..steer(1.0, 3)
+            })
+            .contains("--fmin=-1 must not be negative")
+        );
+        let plan = |b: Beamsteer, xy: &[[f64; 2]]| {
+            b.plan(8, 0.5, xy)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default()
+        };
         let two = [[0.0, 0.0], [1.0, 0.0]];
-        assert!(plan(Beamsteer { reference: Some(2), ..steer(1.0, 3) }, &two).contains("--ref=2 names a receiver"));
+        assert!(
+            plan(
+                Beamsteer {
+                    reference: Some(2),
+                    ..steer(1.0, 3)
+                },
+                &two
+            )
+            .contains("--ref=2 names a receiver")
+        );
         // bins are 0.25 Hz apart up to 1 Hz
-        assert!(plan(Beamsteer { fmin: 1.1, ..steer(1.0, 3) }, &two).contains("no frequency bin"));
-        assert!(plan(Beamsteer { fmin: 0.3, fmax: Some(0.4), ..steer(1.0, 3) }, &two).contains("no frequency bin"));
-        assert!(plan(Beamsteer { fmax: Some(-1.0), ..steer(1.0, 3) }, &two).contains("no frequency bin"));
-        assert!(plan(Beamsteer { fmax: Some(f64::NAN), ..steer(1.0, 3) }, &two).contains("--fmax=nan is not finite"));
-        assert!(plan(steer(1.0, 3), &[[0.0, 0.0], [f64::NAN, 0.0]]).contains("--recs holds nan for receiver 1"));
+        assert!(
+            plan(
+                Beamsteer {
+                    fmin: 1.1,
+                    ..steer(1.0, 3)
+                },
+                &two
+            )
+            .contains("no frequency bin")
+        );
+        assert!(
+            plan(
+                Beamsteer {
+                    fmin: 0.3,
+                    fmax: Some(0.4),
+                    ..steer(1.0, 3)
+                },
+                &two
+            )
+            .contains("no frequency bin")
+        );
+        assert!(
+            plan(
+                Beamsteer {
+                    fmax: Some(-1.0),
+                    ..steer(1.0, 3)
+                },
+                &two
+            )
+            .contains("no frequency bin")
+        );
+        assert!(
+            plan(
+                Beamsteer {
+                    fmax: Some(f64::NAN),
+                    ..steer(1.0, 3)
+                },
+                &two
+            )
+            .contains("--fmax=nan is not finite")
+        );
+        assert!(
+            plan(steer(1.0, 3), &[[0.0, 0.0], [f64::NAN, 0.0]])
+                .contains("--recs holds nan for receiver 1")
+        );
         // an edge on a bin's own frequency keeps the bin
-        assert!(Beamsteer { fmin: 0.25, fmax: Some(0.25), ..steer(1.0, 3) }.plan(8, 0.5, &two).is_ok());
+        assert!(
+            Beamsteer {
+                fmin: 0.25,
+                fmax: Some(0.25),
+                ..steer(1.0, 3)
+            }
+            .plan(8, 0.5, &two)
+            .is_ok()
+        );
     }
 }

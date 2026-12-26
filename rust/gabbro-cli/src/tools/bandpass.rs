@@ -8,8 +8,8 @@ use std::num::NonZeroUsize;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::bandpass::{Bandpass, Design};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -86,12 +86,17 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        let (mut nlo, mut nhi) = (self.nlo.unwrap_or(Bandpass::ORDER), self.nhi.unwrap_or(Bandpass::ORDER));
+        let (mut nlo, mut nhi) = (
+            self.nlo.unwrap_or(Bandpass::ORDER),
+            self.nhi.unwrap_or(Bandpass::ORDER),
+        );
         // the band design has one order, from whichever of the two is given
         if self.design == Design::Band {
             match (self.nlo, self.nhi) {
                 (Some(lo), Some(hi)) if lo != hi => {
-                    bail!("--design=band has one order: give --nlo and --nhi the same, or one of them")
+                    bail!(
+                        "--design=band has one order: give --nlo and --nhi the same, or one of them"
+                    )
                 }
                 (None, Some(hi)) => nlo = hi,
                 _ => {}
@@ -99,6 +104,14 @@ impl ToolArgs for Args {
             nhi = nlo;
         }
         let passes = self.passes.unwrap_or(NonZeroUsize::MIN);
-        steps::bandpass(Bandpass { flo: self.flo, fhi: self.fhi, nlo, nhi, pad: self.pad, design: self.design, passes })
+        steps::bandpass(Bandpass {
+            flo: self.flo,
+            fhi: self.fhi,
+            nlo,
+            nhi,
+            pad: self.pad,
+            design: self.design,
+            passes,
+        })
     }
 }

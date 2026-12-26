@@ -5,8 +5,8 @@
 // Provenance: port of tools/filter/main.c.
 
 use gabbro_core::kernels::filter::Response;
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -68,6 +68,9 @@ impl ToolArgs for Args {
         if self.f.is_empty() || self.a.is_empty() {
             bail!("--f and --a name the breakpoints; both are needed");
         }
-        Ok(steps::filter(Response::new(self.f.clone(), self.a.clone())?, self.pad))
+        Ok(steps::filter(
+            Response::new(self.f.clone(), self.a.clone())?,
+            self.pad,
+        ))
     }
 }

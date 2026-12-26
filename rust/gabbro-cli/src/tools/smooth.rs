@@ -6,8 +6,8 @@
 
 use std::num::NonZeroUsize;
 
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -53,6 +53,9 @@ impl ToolArgs for Args {
 
     fn step(&self) -> Result<Step> {
         let rect = cli::by_axis("rect", &self.rect)?;
-        Ok(steps::smooth_step(rect, self.repeat.unwrap_or(NonZeroUsize::MIN)))
+        Ok(steps::smooth_step(
+            rect,
+            self.repeat.unwrap_or(NonZeroUsize::MIN),
+        ))
     }
 }

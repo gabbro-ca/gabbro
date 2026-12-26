@@ -5,9 +5,9 @@
 // Provenance: port of tools/quantile/main.c.
 
 use clap::ArgMatches;
-use gabbro_core::kernels::quantile::{Notes, Quantile};
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::kernels::quantile::{Notes, Quantile};
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -61,6 +61,13 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        cli::run_noted(Self::NAME, m, &self.common, steps::quantile(self.quantile()?, notes.clone()), &notes, &[])
+        cli::run_noted(
+            Self::NAME,
+            m,
+            &self.common,
+            steps::quantile(self.quantile()?, notes.clone()),
+            &notes,
+            &[],
+        )
     }
 }

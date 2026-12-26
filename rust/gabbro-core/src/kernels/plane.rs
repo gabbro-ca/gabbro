@@ -39,7 +39,11 @@ impl Slope {
 
 /// The weights b_-1, b_0, b_1 of B_f at the fraction `f`.
 pub fn coef(f: f64) -> [f64; 3] {
-    [(1.0 - f) * (2.0 - f) / 12.0, (2.0 - f) * (2.0 + f) / 6.0, (1.0 + f) * (2.0 + f) / 12.0]
+    [
+        (1.0 - f) * (2.0 - f) / 12.0,
+        (2.0 - f) * (2.0 + f) / 6.0,
+        (1.0 + f) * (2.0 + f) / 12.0,
+    ]
 }
 
 /// Sample `m` of the trace of `n1` (at least 3) that starts at sample `at`
@@ -86,7 +90,14 @@ pub fn resid<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s
 /// [`resid`] and its derivative in the slope `s`, for dip's Gauss-Newton
 /// step: the weights' derivatives in f, (2f - 3)/12, -f/3 and (2f + 3)/12,
 /// and N(f)'s, (f^3/3 - f/6)/(2 N(f)), as pw_coef and pw_norm give them.
-pub fn resid_d<T: Real>(x: &[T], left: usize, right: usize, n1: usize, i: usize, s: f64) -> (f64, f64) {
+pub fn resid_d<T: Real>(
+    x: &[T],
+    left: usize,
+    right: usize,
+    n1: usize,
+    i: usize,
+    s: f64,
+) -> (f64, f64) {
     let fl = (s + 0.5).floor();
     let f = s - fl;
     let n = fl as i64;
@@ -180,7 +191,14 @@ impl Plan {
             up[i] /= p;
             piv[i] = p;
         }
-        Plan { lo, up, piv, nf, f, b }
+        Plan {
+            lo,
+            up,
+            piv,
+            nf,
+            f,
+            b,
+        }
     }
 
     /// The trace `x` moved into `y`; `rh` is work of n1.
@@ -190,11 +208,19 @@ impl Plan {
         for (i, r) in rh[..n1].iter_mut().enumerate() {
             let c = i as i64 - self.nf as i64;
             let (xm, x0, xp) = (tap(x, 0, n1, c - 1), tap(x, 0, n1, c), tap(x, 0, n1, c + 1));
-            *r = if i == 0 || i == n1 - 1 { lagrange(self.f, xm, x0, xp) } else { b0 * xp + b1 * x0 + b2 * xm };
+            *r = if i == 0 || i == n1 - 1 {
+                lagrange(self.f, xm, x0, xp)
+            } else {
+                b0 * xp + b1 * x0 + b2 * xm
+            };
         }
         rh[0] /= self.piv[0];
         let mut pr = rh[0];
-        for ((r, &lo), &piv) in rh[1..n1].iter_mut().zip(&self.lo[1..n1]).zip(&self.piv[1..n1]) {
+        for ((r, &lo), &piv) in rh[1..n1]
+            .iter_mut()
+            .zip(&self.lo[1..n1])
+            .zip(&self.piv[1..n1])
+        {
             pr = (*r - lo * pr) / piv;
             *r = pr;
         }
@@ -232,7 +258,9 @@ mod tests {
     fn a_ramp_leaves_its_slope_error_over_the_norm() {
         // two traces of the ramp i - 0.6 j: the residual at s is (s - 0.6) / N(f)
         let n1 = 12;
-        let x: Vec<f32> = (0..2).flat_map(|j| (0..n1).map(move |i| i as f32 - 0.6 * j as f32)).collect();
+        let x: Vec<f32> = (0..2)
+            .flat_map(|j| (0..n1).map(move |i| i as f32 - 0.6 * j as f32))
+            .collect();
         for s in [0.25, 0.6, -0.4, 1.3] {
             let f = s - (s + 0.5f64).floor();
             for i in 0..n1 {
@@ -246,7 +274,9 @@ mod tests {
     fn a_move_reads_a_quadratic_at_its_slope_and_a_plan_gives_the_same_bits() {
         // y(i) = x(i - s): the move of a quadratic is that quadratic shifted
         let n1 = 16;
-        let x: Vec<f64> = (0..n1).map(|i| 0.01 * (i * i) as f64 + 0.3 * i as f64).collect();
+        let x: Vec<f64> = (0..n1)
+            .map(|i| 0.01 * (i * i) as f64 + 0.3 * i as f64)
+            .collect();
         let mut wk = vec![0.0; 4 * n1];
         let mut rh = vec![0.0; n1];
         for s in [0.0, 0.3, -0.5, 0.5, 1.2, -2.75] {

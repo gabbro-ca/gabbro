@@ -11,7 +11,7 @@ use std::str::FromStr;
 use crate::axis::snap;
 use crate::meta::{Meta, Value};
 use crate::token;
-use crate::{bail, Error, Real, Result};
+use crate::{Error, Real, Result, bail};
 
 const KEY_RULE: &str = "stretch_rule";
 const KEY_POWER: &str = "stretch_power";
@@ -65,7 +65,11 @@ impl Map {
     }
 
     fn inv(self, s: f64) -> f64 {
-        if self.log { s.exp() } else { s.powf(1.0 / self.power) }
+        if self.log {
+            s.exp()
+        } else {
+            s.powf(1.0 / self.power)
+        }
     }
 }
 
@@ -132,7 +136,10 @@ impl StretchArgs {
         let mut out = m.clone();
         let (nout, at) = if !self.inverse {
             let rule = self.rule.unwrap_or_default();
-            let map = Map { log: rule == Rule::Log, power: self.power() };
+            let map = Map {
+                log: rule == Rule::Log,
+                power: self.power(),
+            };
             let t0 = o;
             let t1 = o + (nin - 1) as f64 * d;
             if map.log && (t0.is_nan() || t0 <= 0.0) {
@@ -160,7 +167,11 @@ impl StretchArgs {
                 );
             }
             // a one-sample trace takes the mapped width of its own step
-            let ds = if nin == 1 { snap(map.fwd(t0 + d) - map.fwd(t0)) } else { snap((s1 - s0) / (nout - 1) as f64) };
+            let ds = if nin == 1 {
+                snap(map.fwd(t0 + d) - map.fwd(t0))
+            } else {
+                snap((s1 - s0) / (nout - 1) as f64)
+            };
             if !s0.is_finite() || !s1.is_finite() || !ds.is_finite() {
                 bail!(
                     "--power={} maps the axis past the largest double; the stretched interval is not finite",
@@ -168,11 +179,21 @@ impl StretchArgs {
                 );
             }
             if nin == 1 && ds <= 0.0 {
-                bail!("d1={} at t={} maps to no width under the stretch, so the one sample has no interval", token::double(d), token::double(t0));
+                bail!(
+                    "d1={} at t={} maps to no width under the stretch, so the one sample has no interval",
+                    token::double(d),
+                    token::double(t0)
+                );
             }
-            let at = (0..nout).map(|j| (map.inv(s0 + j as f64 * ds) - o) / d).collect();
+            let at = (0..nout)
+                .map(|j| (map.inv(s0 + j as f64 * ds) - o) / d)
+                .collect();
             let t = ax1.label.as_deref().unwrap_or("t");
-            let label = if map.log { format!("log({t})") } else { format!("{t}^{}", token::double(map.power)) };
+            let label = if map.log {
+                format!("log({t})")
+            } else {
+                format!("{t}^{}", token::double(map.power))
+            };
             out.axes[0].n = nout;
             out.axes[0].o = s0;
             out.axes[0].d = ds;
@@ -217,10 +238,14 @@ impl StretchArgs {
             // a recorded count and --n1 compare as numbers, so a recorded 0
             // or a negative one is refused below
             let nout = match (rec_n.map(i128::from), self.n1.map(|n| n.get() as i128)) {
-                (Some(r), Some(n)) if n != r => bail!("--n1 contradicts the stretch_n the forward recorded"),
+                (Some(r), Some(n)) if n != r => {
+                    bail!("--n1 contradicts the stretch_n the forward recorded")
+                }
                 (Some(r), _) => r,
                 (None, Some(n)) => n,
-                (None, None) => bail!("--inv on a file with no stretch_ keys needs --n1 to say the count to restore"),
+                (None, None) => bail!(
+                    "--inv on a file with no stretch_ keys needs --n1 to say the count to restore"
+                ),
             };
             if nout < 1 {
                 bail!("the recorded count leaves nothing to sample");
@@ -260,7 +285,9 @@ impl StretchArgs {
             if !t0.is_finite() || !(td.is_finite() && td > 0.0) {
                 bail!("the grid to restore has no finite origin and positive finite interval");
             }
-            let at = (0..nout).map(|j| (map.fwd(t0 + j as f64 * td) - o) / d).collect();
+            let at = (0..nout)
+                .map(|j| (map.fwd(t0 + j as f64 * td) - o) / d)
+                .collect();
             let label = m.get(KEY_LABEL).map(Value::to_string);
             let unit = m.get(KEY_UNIT).map(Value::to_string);
             out.remove_prefix("stretch_");
@@ -301,7 +328,11 @@ impl Stretch {
             for (o, &p) in dst.iter_mut().zip(&self.at) {
                 // as C clamps: a NaN index stays NaN, and reads as 0
                 let p = if p < 0.0 { 0.0 } else { p };
-                let p = if p > (n - 1) as f64 { (n - 1) as f64 } else { p };
+                let p = if p > (n - 1) as f64 {
+                    (n - 1) as f64
+                } else {
+                    p
+                };
                 let k = (p as usize).min(n - 2);
                 let f = p - k as f64;
                 let (a, b): (f64, f64) = (src[k].as_(), src[k + 1].as_());
@@ -320,51 +351,142 @@ mod tests {
         let mut a = Axis::new(n, d, o);
         a.label = Some("Time".into());
         a.unit = Some("s".into());
-        Meta { axes: vec![a, Axis::new(2, 1.0, 0.0)], ..Meta::default() }
+        Meta {
+            axes: vec![a, Axis::new(2, 1.0, 0.0)],
+            ..Meta::default()
+        }
     }
 
     #[test]
     fn the_ramp_t_on_t_1_to_4_under_t_squared() {
-        let (m, s) = StretchArgs::default().plan(&ramp_meta(4, 1.0, 1.0)).unwrap();
+        let (m, s) = StretchArgs::default()
+            .plan(&ramp_meta(4, 1.0, 1.0))
+            .unwrap();
         let ax = &m.axes[0];
-        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()), (4, 1.0, 5.0, Some("Time^2"), None));
+        assert_eq!(
+            (ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()),
+            (4, 1.0, 5.0, Some("Time^2"), None)
+        );
         let x = [1.0f32, 2.0, 3.0, 4.0, 1.0, 2.0, 3.0, 4.0];
         let mut out = [0.0f32; 8];
         s.apply(&x, &mut out);
-        assert_eq!(out[..4], [1.0, 6.0f64.sqrt() as f32, 11.0f64.sqrt() as f32, 4.0]);
+        assert_eq!(
+            out[..4],
+            [1.0, 6.0f64.sqrt() as f32, 11.0f64.sqrt() as f32, 4.0]
+        );
         assert_eq!(m.get(KEY_RULE), Some(&Value::from("pow")));
         assert_eq!(m.get(KEY_N), Some(&Value::Int(4)));
     }
 
     #[test]
     fn the_inverse_restores_the_axis_as_recorded() {
-        let (mid, _) = StretchArgs { rule: Some(Rule::Log), ..Default::default() }.plan(&ramp_meta(48, 0.004, 0.1)).unwrap();
-        let (back, s) = StretchArgs { inverse: true, ..Default::default() }.plan(&mid).unwrap();
+        let (mid, _) = StretchArgs {
+            rule: Some(Rule::Log),
+            ..Default::default()
+        }
+        .plan(&ramp_meta(48, 0.004, 0.1))
+        .unwrap();
+        let (back, s) = StretchArgs {
+            inverse: true,
+            ..Default::default()
+        }
+        .plan(&mid)
+        .unwrap();
         let ax = &back.axes[0];
-        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()), (48, 0.1, 0.004, Some("Time"), Some("s")));
+        assert_eq!(
+            (ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()),
+            (48, 0.1, 0.004, Some("Time"), Some("s"))
+        );
         assert!(back.keys.iter().all(|kv| !kv.key.starts_with("stretch_")));
         assert_eq!(s.nout(), 48);
         let e = |a: StretchArgs| a.plan(&mid).unwrap_err().message().to_string();
-        assert_eq!(e(StretchArgs { inverse: true, rule: Some(Rule::Pow), ..Default::default() }), "--rule contradicts the stretch_rule the forward recorded");
-        assert_eq!(e(StretchArgs { inverse: true, n1: NonZeroUsize::new(7), ..Default::default() }), "--n1 contradicts the stretch_n the forward recorded");
+        assert_eq!(
+            e(StretchArgs {
+                inverse: true,
+                rule: Some(Rule::Pow),
+                ..Default::default()
+            }),
+            "--rule contradicts the stretch_rule the forward recorded"
+        );
+        assert_eq!(
+            e(StretchArgs {
+                inverse: true,
+                n1: NonZeroUsize::new(7),
+                ..Default::default()
+            }),
+            "--n1 contradicts the stretch_n the forward recorded"
+        );
     }
 
     #[test]
     fn refusals() {
         let e = |a: StretchArgs| a.validate().unwrap_err().message().to_string();
-        assert_eq!(e(StretchArgs { power: Some(f64::INFINITY), ..Default::default() }), "--power=inf is not finite");
-        assert_eq!(e(StretchArgs { rule: Some(Rule::Log), power: Some(2.0), ..Default::default() }), "--power means nothing under --rule=log");
-        assert_eq!(e(StretchArgs { power: Some(0.0), ..Default::default() }), "--power must be positive");
-        let p = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
-        assert_eq!(p(StretchArgs { rule: Some(Rule::Log), ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--rule=log needs an axis that starts after t=0");
-        assert_eq!(p(StretchArgs { inverse: true, ..Default::default() }, &ramp_meta(4, 1.0, 0.0)), "--inv on a file with no stretch_ keys needs --n1 to say the count to restore");
-        assert_eq!(p(StretchArgs::default(), &ramp_meta(0, 1.0, 0.0)), "axis 1 is empty, so there is no trace to stretch");
         assert_eq!(
-            p(StretchArgs { n1: NonZeroUsize::new(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
+            e(StretchArgs {
+                power: Some(f64::INFINITY),
+                ..Default::default()
+            }),
+            "--power=inf is not finite"
+        );
+        assert_eq!(
+            e(StretchArgs {
+                rule: Some(Rule::Log),
+                power: Some(2.0),
+                ..Default::default()
+            }),
+            "--power means nothing under --rule=log"
+        );
+        assert_eq!(
+            e(StretchArgs {
+                power: Some(0.0),
+                ..Default::default()
+            }),
+            "--power must be positive"
+        );
+        let p = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
+        assert_eq!(
+            p(
+                StretchArgs {
+                    rule: Some(Rule::Log),
+                    ..Default::default()
+                },
+                &ramp_meta(4, 1.0, 0.0)
+            ),
+            "--rule=log needs an axis that starts after t=0"
+        );
+        assert_eq!(
+            p(
+                StretchArgs {
+                    inverse: true,
+                    ..Default::default()
+                },
+                &ramp_meta(4, 1.0, 0.0)
+            ),
+            "--inv on a file with no stretch_ keys needs --n1 to say the count to restore"
+        );
+        assert_eq!(
+            p(StretchArgs::default(), &ramp_meta(0, 1.0, 0.0)),
+            "axis 1 is empty, so there is no trace to stretch"
+        );
+        assert_eq!(
+            p(
+                StretchArgs {
+                    n1: NonZeroUsize::new(1),
+                    ..Default::default()
+                },
+                &ramp_meta(4, 1.0, 1.0)
+            ),
             "--n1=1 is one sample, and the stretched axis runs from s=1 to s=16, two ends one sample cannot hold; give 2 or more"
         );
         assert_eq!(
-            p(StretchArgs { inverse: true, n1: NonZeroUsize::new(1), ..Default::default() }, &ramp_meta(4, 1.0, 1.0)),
+            p(
+                StretchArgs {
+                    inverse: true,
+                    n1: NonZeroUsize::new(1),
+                    ..Default::default()
+                },
+                &ramp_meta(4, 1.0, 1.0)
+            ),
             "--n1=1 is one sample, and the axis to restore runs from t=1 to t=2, two ends one sample cannot hold; give 2 or more"
         );
     }
@@ -376,32 +498,77 @@ mod tests {
         let (m, s) = StretchArgs::default().plan(&one).unwrap();
         let ax = &m.axes[0];
         let width = snap((0.1f64 + 0.004).powf(2.0) - 0.1f64.powf(2.0));
-        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref()), (1, 0.01, width, Some("Time^2")));
+        assert_eq!(
+            (ax.n, ax.o, ax.d, ax.label.as_deref()),
+            (1, 0.01, width, Some("Time^2"))
+        );
         assert!((width - 0.000816).abs() < 1e-15, "{width}");
         let mut out = [0.0f32; 2];
         s.apply(&[-3.5f32, 8.0], &mut out);
         assert_eq!(out, [-3.5, 8.0]);
         // under log the point is ln 0.1, the width ln(0.104/0.1)
-        let (m, _) = StretchArgs { rule: Some(Rule::Log), ..Default::default() }.plan(&one).unwrap();
-        assert_eq!((m.axes[0].n, m.axes[0].o, m.axes[0].d), (1, snap(0.1f64.ln()), snap((0.1f64 + 0.004).ln() - 0.1f64.ln())));
+        let (m, _) = StretchArgs {
+            rule: Some(Rule::Log),
+            ..Default::default()
+        }
+        .plan(&one)
+        .unwrap();
+        assert_eq!(
+            (m.axes[0].n, m.axes[0].o, m.axes[0].d),
+            (
+                1,
+                snap(0.1f64.ln()),
+                snap((0.1f64 + 0.004).ln() - 0.1f64.ln())
+            )
+        );
         // and back to the axis as typed, the sample unchanged
-        let (back, s) = StretchArgs { inverse: true, ..Default::default() }.plan(&m).unwrap();
+        let (back, s) = StretchArgs {
+            inverse: true,
+            ..Default::default()
+        }
+        .plan(&m)
+        .unwrap();
         let ax = &back.axes[0];
-        assert_eq!((ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()), (1, 0.1, 0.004, Some("Time"), Some("s")));
+        assert_eq!(
+            (ax.n, ax.o, ax.d, ax.label.as_deref(), ax.unit.as_deref()),
+            (1, 0.1, 0.004, Some("Time"), Some("s"))
+        );
         let mut out = [0.0f64; 2];
         s.apply(&[6.25f64, -1.0], &mut out);
         assert_eq!(out, [6.25, -1.0]);
         // with no stretch_ keys --n1=1 restores the mapped width of the step
-        let (back, _) = StretchArgs { inverse: true, n1: NonZeroUsize::new(1), ..Default::default() }.plan(&ramp_meta(1, 0.5, 4.0)).unwrap();
-        assert_eq!((back.axes[0].n, back.axes[0].o, back.axes[0].d), (1, 2.0, snap((4.0f64 + 0.5).powf(0.5) - 4.0f64.powf(0.5))));
+        let (back, _) = StretchArgs {
+            inverse: true,
+            n1: NonZeroUsize::new(1),
+            ..Default::default()
+        }
+        .plan(&ramp_meta(1, 0.5, 4.0))
+        .unwrap();
+        assert_eq!(
+            (back.axes[0].n, back.axes[0].o, back.axes[0].d),
+            (1, 2.0, snap((4.0f64 + 0.5).powf(0.5) - 4.0f64.powf(0.5)))
+        );
         // more samples than one over one point have no interval
         let e = |a: StretchArgs, m: &Meta| a.plan(m).unwrap_err().message().to_string();
         assert_eq!(
-            e(StretchArgs { n1: NonZeroUsize::new(3), ..Default::default() }, &one),
+            e(
+                StretchArgs {
+                    n1: NonZeroUsize::new(3),
+                    ..Default::default()
+                },
+                &one
+            ),
             "a one-sample trace lies at the one point t=0.1, and --n1=3 samples over one point have no interval; leave --n1 out, or give 1"
         );
         assert_eq!(
-            e(StretchArgs { inverse: true, n1: NonZeroUsize::new(3), ..Default::default() }, &ramp_meta(1, 0.5, 4.0)),
+            e(
+                StretchArgs {
+                    inverse: true,
+                    n1: NonZeroUsize::new(3),
+                    ..Default::default()
+                },
+                &ramp_meta(1, 0.5, 4.0)
+            ),
             "a one-sample trace lies at the one point s=4, and 3 samples to restore over one point have no interval; it restores to one (--n1=1)"
         );
     }

@@ -18,9 +18,9 @@ use std::f64::consts::PI;
 
 use rayon::prelude::*;
 
-use super::fft::{good_size, Complex, RealFft, RealScratch, SCRATCH_ROWS, SHARED_ROWS};
-use crate::{bail, mem, Error, Real, Result};
+use super::fft::{Complex, RealFft, RealScratch, SCRATCH_ROWS, SHARED_ROWS, good_size};
 use crate::token;
+use crate::{Error, Real, Result, bail, mem};
 
 /// What the filter is asked: the damping, the band its mean power is
 /// taken over, the lags written and their taper (seconds), the padded
@@ -40,7 +40,16 @@ pub struct Params {
 
 impl Default for Params {
     fn default() -> Params {
-        Params { eps: 0.01, fmin: 0.0, fmax: None, tmin: None, tmax: None, taper: 0.0, nfft: None, norm: false }
+        Params {
+            eps: 0.01,
+            fmin: 0.0,
+            fmax: None,
+            tmin: None,
+            tmax: None,
+            taper: 0.0,
+            nfft: None,
+            norm: false,
+        }
     }
 }
 
@@ -69,7 +78,12 @@ struct Part {
 
 impl Part {
     fn new(nc: usize) -> Part {
-        Part { num: vec![Complex::new(0.0, 0.0); nc], den: vec![0.0; nc], pairs: 0, used: 0 }
+        Part {
+            num: vec![Complex::new(0.0, 0.0); nc],
+            den: vec![0.0; nc],
+            pairs: 0,
+            used: 0,
+        }
     }
 
     fn add(&mut self, o: &Part) {
@@ -144,7 +158,11 @@ impl Params {
                 mem::gigabytes(bytes, true),
                 if workers == 1 { "" } else { "s" },
                 mem::gigabytes(room, false),
-                if self.nfft.is_some() { " or a smaller --nfft" } else { "" }
+                if self.nfft.is_some() {
+                    " or a smaller --nfft"
+                } else {
+                    ""
+                }
             )));
         }
         let nc = nf / 2 + 1;
@@ -156,7 +174,9 @@ impl Params {
             bail!("--eps must not be negative: 0 divides by the green's functions' power alone");
         }
         if fmax.is_nan() || self.fmin.is_nan() || fmax <= self.fmin || self.fmin < 0.0 {
-            bail!("--fmin and --fmax give the band whose mean power --eps scales, --fmin from 0 and below --fmax");
+            bail!(
+                "--fmin and --fmax give the band whose mean power --eps scales, --fmin from 0 and below --fmax"
+            );
         }
         let (jmin, jmax) = ((tmin / d1).round(), (tmax / d1).round());
         let reach = (n1 - 1) as f64;
@@ -171,7 +191,9 @@ impl Params {
         let nlag = (jmax - jmin + 1) as usize;
         let ntap = (self.taper / d1).round();
         if self.taper.is_nan() || self.taper < 0.0 || 2.0 * ntap > nlag as f64 {
-            bail!("--taper is the length of the cosine at each end of the window, from 0 to half of it");
+            bail!(
+                "--taper is the length of the cosine at each end of the window, from 0 to half of it"
+            );
         }
         Ok(Plan {
             n1,
@@ -206,13 +228,22 @@ impl Plan {
     /// Sums of no pairs.
     pub fn sums(&self) -> Sums {
         let nc = self.fft.bins();
-        Sums { done: Part::new(nc), open: Part::new(nc) }
+        Sums {
+            done: Part::new(nc),
+            open: Part::new(nc),
+        }
     }
 
     /// The pairs of traces of `d` (recorded) and `g` (modelled), `n1`
     /// samples each, added to `part` one at a time. A pair with a trace of
     /// no samples or one not finite is left out.
-    fn pairs<T: Real, U: Real>(&self, part: &mut Part, (wd, wg): &mut (RealScratch, RealScratch), d: &[T], g: &[U]) {
+    fn pairs<T: Real, U: Real>(
+        &self,
+        part: &mut Part,
+        (wd, wg): &mut (RealScratch, RealScratch),
+        d: &[T],
+        g: &[U],
+    ) {
         let n1 = self.n1;
         let norm = |x: &[f64]| x.iter().map(|v| v * v).sum::<f64>().sqrt();
         for (d, g) in d.chunks_exact(n1).zip(g.chunks_exact(n1)) {
@@ -229,7 +260,13 @@ impl Plan {
             }
             self.fft.forward(wd);
             self.fft.forward(wg);
-            for (((nu, de), dk), gk) in part.num.iter_mut().zip(&mut part.den).zip(&wd.spec).zip(&wg.spec) {
+            for (((nu, de), dk), gk) in part
+                .num
+                .iter_mut()
+                .zip(&mut part.den)
+                .zip(&wd.spec)
+                .zip(&wg.spec)
+            {
                 *nu += gk.conj() * dk;
                 *de += gk.norm_sqr();
             }
@@ -306,7 +343,11 @@ impl Plan {
             .zip(&s.den)
             .map(|(nu, de)| {
                 let s = de + self.eps * mean;
-                if s > 0.0 { nu / s } else { Complex::new(0.0, 0.0) }
+                if s > 0.0 {
+                    nu / s
+                } else {
+                    Complex::new(0.0, 0.0)
+                }
             })
             .collect();
         let mut scratch = self.fft.scratch();
@@ -314,8 +355,9 @@ impl Plan {
         self.fft.inverse(&mut scratch);
         let nf = self.fft.len() as i64;
         let scale = 1.0 / nf as f64;
-        let mut lags: Vec<f64> =
-            (0..self.nlag as i64).map(|k| scratch.real[(self.jmin + k).rem_euclid(nf) as usize] * scale).collect();
+        let mut lags: Vec<f64> = (0..self.nlag as i64)
+            .map(|k| scratch.real[(self.jmin + k).rem_euclid(nf) as usize] * scale)
+            .collect();
         let (front, back) = lags.split_at_mut(self.ntap);
         for (k, (a, b)) in front.iter_mut().zip(back.iter_mut().rev()).enumerate() {
             let t = 0.5 - 0.5 * (PI * k as f64 / self.ntap as f64).cos();
@@ -336,18 +378,30 @@ mod tests {
         let mut d = vec![0.0f64; 8];
         g[2] = 1.0;
         d[4] = 1.0;
-        let p = Params { eps: 0.0, tmin: Some(0.0), tmax: Some(0.012), ..Params::default() }.plan(8, 0.004, u64::MAX).unwrap();
+        let p = Params {
+            eps: 0.0,
+            tmin: Some(0.0),
+            tmax: Some(0.012),
+            ..Params::default()
+        }
+        .plan(8, 0.004, u64::MAX)
+        .unwrap();
         let mut s = p.sums();
         p.add(&mut s, &d, &g);
         let (w, _) = p.finish(s).unwrap();
         let want = [0.0, 0.0, 1.0, 0.0];
-        assert!(w.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{w:?}");
+        assert!(
+            w.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12),
+            "{w:?}"
+        );
     }
 
     #[test]
     fn the_sums_are_the_same_whatever_the_blocks() {
         let n1 = 20;
-        let d: Vec<f64> = (0..n1 * 40).map(|k| ((k * 37) % 23) as f64 - 11.0).collect();
+        let d: Vec<f64> = (0..n1 * 40)
+            .map(|k| ((k * 37) % 23) as f64 - 11.0)
+            .collect();
         let g: Vec<f64> = (0..n1 * 40).map(|k| ((k * 13) % 17) as f64 - 8.0).collect();
         let p = Params::default().plan(n1, 0.004, u64::MAX).unwrap();
         let mut whole = p.sums();
@@ -365,14 +419,65 @@ mod tests {
     #[test]
     fn options_out_of_range_are_refused() {
         let e = |p: Params| p.plan(200, 0.004, u64::MAX).err().unwrap().to_string();
-        assert!(e(Params { nfft: Some(398), ..Params::default() }).contains("at least 399"));
-        assert!(e(Params { eps: -1.0, ..Params::default() }).contains("--eps must not be negative"));
-        assert!(e(Params { tmin: Some(0.1), tmax: Some(0.0), ..Params::default() }).contains("--tmin at or below --tmax"));
-        assert!(e(Params { tmax: Some(1.0), ..Params::default() }).contains("within the 0.796 s each way"));
-        assert!(e(Params { fmin: 50.0, fmax: Some(40.0), ..Params::default() }).contains("--fmin from 0 and below --fmax"));
-        assert!(e(Params { taper: 1.0, ..Params::default() }).contains("--taper"));
-        assert!(Params::default().plan(1, 0.004, u64::MAX).err().unwrap().to_string().contains("two samples or more"));
-        let big = Params { nfft: Some(1 << 30), ..Params::default() }.plan(200, 0.004, 1 << 30).err().unwrap();
+        assert!(
+            e(Params {
+                nfft: Some(398),
+                ..Params::default()
+            })
+            .contains("at least 399")
+        );
+        assert!(
+            e(Params {
+                eps: -1.0,
+                ..Params::default()
+            })
+            .contains("--eps must not be negative")
+        );
+        assert!(
+            e(Params {
+                tmin: Some(0.1),
+                tmax: Some(0.0),
+                ..Params::default()
+            })
+            .contains("--tmin at or below --tmax")
+        );
+        assert!(
+            e(Params {
+                tmax: Some(1.0),
+                ..Params::default()
+            })
+            .contains("within the 0.796 s each way")
+        );
+        assert!(
+            e(Params {
+                fmin: 50.0,
+                fmax: Some(40.0),
+                ..Params::default()
+            })
+            .contains("--fmin from 0 and below --fmax")
+        );
+        assert!(
+            e(Params {
+                taper: 1.0,
+                ..Params::default()
+            })
+            .contains("--taper")
+        );
+        assert!(
+            Params::default()
+                .plan(1, 0.004, u64::MAX)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("two samples or more")
+        );
+        let big = Params {
+            nfft: Some(1 << 30),
+            ..Params::default()
+        }
+        .plan(200, 0.004, 1 << 30)
+        .err()
+        .unwrap();
         assert_eq!(big.kind(), crate::ErrorKind::OutOfMemory);
         assert!(big.to_string().contains("or a smaller --nfft"), "{big}");
     }

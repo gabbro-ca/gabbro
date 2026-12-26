@@ -28,12 +28,10 @@ pub mod steps;
 
 use std::path::PathBuf;
 
-
-
 use crate::io::dtype::Dtype;
 pub use crate::io::{Block, Sink, Source};
 use crate::meta::{Meta, Value};
-use crate::{bail, mem, Error, Result};
+use crate::{Error, Result, bail, mem};
 
 /// A step as the user asked for it: a tool and its options, not yet
 /// fitted to an input. Starting it on a header checks that input (every
@@ -168,7 +166,10 @@ impl Block {
             Block::F64(v) => Block::F64(op.gather(v, 1)),
             Block::C32(v) => Block::C32(op.gather(v, 1)),
             Block::C64(v) => Block::C64(op.gather(v, 1)),
-            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: op.gather(bytes, *esize) },
+            Block::Raw { esize, bytes } => Block::Raw {
+                esize: *esize,
+                bytes: op.gather(bytes, *esize),
+            },
         }
     }
 }
@@ -301,8 +302,17 @@ impl Pipeline {
     }
 
     /// Add a step, the tool it is, and the history line it writes.
-    pub fn push(&mut self, name: impl Into<String>, spec: Step, stamp: impl Into<String>) -> &mut Self {
-        self.entries.push(Entry { spec, name: name.into(), stamp: stamp.into() });
+    pub fn push(
+        &mut self,
+        name: impl Into<String>,
+        spec: Step,
+        stamp: impl Into<String>,
+    ) -> &mut Self {
+        self.entries.push(Entry {
+            spec,
+            name: name.into(),
+            stamp: stamp.into(),
+        });
         self
     }
 
@@ -343,14 +353,35 @@ impl Pipeline {
         let (mut m, mut f) = (meta.clone(), dtype);
         let mut steps = Vec::with_capacity(self.entries.len());
         for e in &self.entries {
-            let started = e.spec.start_within(&m, f, budget).map_err(|err| blame(err, &e.name))?;
-            steps.push((started.run, Stage { counts: m.counts(), dtype: f }));
+            let started = e
+                .spec
+                .start_within(&m, f, budget)
+                .map_err(|err| blame(err, &e.name))?;
+            steps.push((
+                started.run,
+                Stage {
+                    counts: m.counts(),
+                    dtype: f,
+                },
+            ));
             m = started.meta;
             m.history.push(e.stamp.clone());
             f = started.dtype;
         }
-        let input = Stage { counts: meta.counts(), dtype };
-        let plan = Plan { input, steps, out: Stage { counts: m.counts(), dtype: f }, meta: m, budget: 0 };
+        let input = Stage {
+            counts: meta.counts(),
+            dtype,
+        };
+        let plan = Plan {
+            input,
+            steps,
+            out: Stage {
+                counts: m.counts(),
+                dtype: f,
+            },
+            meta: m,
+            budget: 0,
+        };
 
         // a step that needs the whole cube holds its input and its output
         // (or working copy) at once, and while a run of trace steps sits
@@ -360,13 +391,31 @@ impl Pipeline {
         let budget = budget as usize;
         let mut feeding = 0;
         let mut after_whole = false;
-        let outs: Vec<&Stage> = plan.steps.iter().skip(1).map(|(_, s)| s).chain([&plan.out]).collect();
+        let outs: Vec<&Stage> = plan
+            .steps
+            .iter()
+            .skip(1)
+            .map(|(_, s)| s)
+            .chain([&plan.out])
+            .collect();
         for (((run, stage), e), after) in plan.steps.iter().zip(&self.entries).zip(outs) {
             let held = match run {
-                Run::Whole(_) => Some((stage.bytes().saturating_mul(2).saturating_add(feeding), "the whole cube", "its working copy")),
+                Run::Whole(_) => Some((
+                    stage.bytes().saturating_mul(2).saturating_add(feeding),
+                    "the whole cube",
+                    "its working copy",
+                )),
                 Run::Slab(k, run) => {
                     let slab = slab_bytes(stage, after, *k).saturating_add(run.more(1));
-                    Some((slab, if *k == 2 { "a whole panel" } else { "a whole slab of its first axes" }, "its output"))
+                    Some((
+                        slab,
+                        if *k == 2 {
+                            "a whole panel"
+                        } else {
+                            "a whole slab of its first axes"
+                        },
+                        "its output",
+                    ))
                 }
                 Run::Trace(_) => Some((slab_bytes(stage, after, 1), "a whole trace", "its output")),
             };
@@ -379,7 +428,10 @@ impl Pipeline {
                     mem::gigabytes(budget as f64, false)
                 );
                 return Err(if self.named {
-                    Error::new(format!("{what}; raise it with --mem, or split the chain here")).from_step(&e.name)
+                    Error::new(format!(
+                        "{what}; raise it with --mem, or split the chain here"
+                    ))
+                    .from_step(&e.name)
                 } else {
                     Error::new(format!("{what}; raise it with --mem (gigabytes)"))
                 });
@@ -396,7 +448,13 @@ impl Pipeline {
 
     /// Plan and run in one go, for a caller that needs no header before
     /// the sink starts (a sink in memory, say).
-    pub fn run(&self, meta: &Meta, dtype: Dtype, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
+    pub fn run(
+        &self,
+        meta: &Meta,
+        dtype: Dtype,
+        src: &mut dyn Source,
+        sink: &mut dyn Sink,
+    ) -> Result<()> {
         self.plan(meta, dtype)?.run(src, sink)
     }
 }
@@ -432,33 +490,66 @@ impl Plan {
     /// a time and pushed through the steps, each passing what it makes to
     /// the next, a whole step once it has all of its input.
     pub fn run(self, src: &mut dyn Source, sink: &mut dyn Sink) -> Result<()> {
-        let Plan { input, steps, out, meta: out_meta, budget } = self;
+        let Plan {
+            input,
+            steps,
+            out,
+            meta: out_meta,
+            budget,
+        } = self;
         let dtype = out.dtype;
         // traces per block: sized by the widest trace anywhere (fft1 --n1
         // can make each far wider than it came in), so a block stays near
         // BLOCK_BYTES at every step
-        let widest = steps.iter().map(|(_, s)| s.trace_bytes()).chain([input.trace_bytes(), out.trace_bytes()]).max().unwrap_or(1);
+        let widest = steps
+            .iter()
+            .map(|(_, s)| s.trace_bytes())
+            .chain([input.trace_bytes(), out.trace_bytes()])
+            .max()
+            .unwrap_or(1);
         let per = (BLOCK_BYTES / widest.max(1)).max(1);
         // the stages, from the sink back to the first step
-        let mut down: Box<dyn Down + '_> = Box::new(ToSink { sink, start: Some((out_meta, dtype)) });
+        let mut down: Box<dyn Down + '_> = Box::new(ToSink {
+            sink,
+            start: Some((out_meta, dtype)),
+        });
         let mut after = out;
         for (run, stage) in steps.into_iter().rev() {
             down = match run {
-                Run::Trace(run) => Box::new(TraceStage { run, n1: stage.n1(), seen: 0, next: down }),
+                Run::Trace(run) => Box::new(TraceStage {
+                    run,
+                    n1: stage.n1(),
+                    seen: 0,
+                    next: down,
+                }),
                 Run::Slab(k, run) => {
                     let slab = stage.slab(k);
                     // at least one slab a call, as many as fill a block or
                     // keep every thread busy, within the budget (what the
                     // step holds past its slabs counted as if it grew with
                     // them, which only ever runs fewer at once)
-                    let bytes = slab_bytes(&stage, &after, k).saturating_add(run.more(1)).max(1);
+                    let bytes = slab_bytes(&stage, &after, k)
+                        .saturating_add(run.more(1))
+                        .max(1);
                     let fill = (BLOCK_BYTES / bytes).max(rayon::current_num_threads());
                     let group = fill.min(budget / 2 / bytes).clamp(1, stage.slabs(k).max(1));
-                    Box::new(SlabStage { run, slab, group, pending: Block::empty(stage.dtype), seen: 0, next: down })
+                    Box::new(SlabStage {
+                        run,
+                        slab,
+                        group,
+                        pending: Block::empty(stage.dtype),
+                        seen: 0,
+                        next: down,
+                    })
                 }
                 Run::Whole(run) => {
                     let chunk = per.max(1) * after.n1();
-                    Box::new(WholeStage { run, held: Block::empty(stage.dtype), chunk, next: down })
+                    Box::new(WholeStage {
+                        run,
+                        held: Block::empty(stage.dtype),
+                        chunk,
+                        next: down,
+                    })
                 }
             };
             after = stage;
@@ -482,7 +573,10 @@ impl Plan {
 
 /// Bytes of a slab of the first `k` axes into a step and of its slab out.
 fn slab_bytes(stage: &Stage, after: &Stage, k: usize) -> usize {
-    stage.slab(k).saturating_mul(stage.dtype.size()).saturating_add(after.slab(k).saturating_mul(after.dtype.size()))
+    stage
+        .slab(k)
+        .saturating_mul(stage.dtype.size())
+        .saturating_add(after.slab(k).saturating_mul(after.dtype.size()))
 }
 
 /// Where a running step's output goes: the next step, or the sink.
@@ -536,7 +630,9 @@ impl Down for ToSink<'_> {
     fn abandon(&mut self) {}
 
     fn late(&mut self, keys: Vec<(String, Value)>) -> Result<()> {
-        let Some((m, _)) = &mut self.start else { bail!("a header key came after the output was started") };
+        let Some((m, _)) = &mut self.start else {
+            bail!("a header key came after the output was started")
+        };
         for (key, val) in keys {
             if m.get(&key) == Some(&Value::Str(PENDING.into())) {
                 m.set(&key, val)?;
@@ -659,7 +755,8 @@ impl Down for WholeStage<'_> {
             // a copied piece at a time, so the result and one piece are
             // all that is held
             for at in (0..result.len()).step_by(self.chunk) {
-                self.next.push(result.slice(at, self.chunk.min(result.len() - at)))?;
+                self.next
+                    .push(result.slice(at, self.chunk.min(result.len() - at)))?;
             }
             drop(result);
         }
@@ -704,7 +801,11 @@ mod tests {
     impl StepSpec for Counted {
         fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
             self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(Through)) })
+            Ok(Started {
+                meta: m.clone(),
+                dtype,
+                run: Run::Trace(Box::new(Through)),
+            })
         }
     }
 
@@ -712,7 +813,11 @@ mod tests {
     fn each_step_starts_once_for_the_header_and_the_run() {
         let starts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let mut p = Pipeline::new();
-        p.push("a", Box::new(Counted(starts.clone())), "# a").push("b", Box::new(Counted(starts.clone())), "# b");
+        p.push("a", Box::new(Counted(starts.clone())), "# a").push(
+            "b",
+            Box::new(Counted(starts.clone())),
+            "# b",
+        );
         let meta = Meta::of_shape(&[4, 2]);
         let data: Vec<u8> = (0..8u32).flat_map(|v| (v as f32).to_ne_bytes()).collect();
         let plan = p.plan(&meta, Dtype::F32).unwrap();
@@ -739,7 +844,9 @@ mod tests {
     impl SlabRun for Tag {
         fn block(&self, first: usize, b: Block) -> Result<Block> {
             self.1.lock().unwrap().push(b.len() / self.0);
-            let Block::F32(mut v) = b else { bail!("not float") };
+            let Block::F32(mut v) = b else {
+                bail!("not float")
+            };
             for (k, s) in v.chunks_mut(self.0).enumerate() {
                 s.iter_mut().for_each(|x| *x += 1000.0 * (first + k) as f32);
             }
@@ -751,7 +858,11 @@ mod tests {
 
     impl StepSpec for Spec {
         fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
-            Ok(Started { meta: m.clone(), dtype, run: (self.0)(m) })
+            Ok(Started {
+                meta: m.clone(),
+                dtype,
+                run: (self.0)(m),
+            })
         }
     }
 
@@ -760,7 +871,8 @@ mod tests {
         let n: usize = shape.iter().product();
         let data: Vec<u8> = (0..n).flat_map(|v| (v as f32).to_ne_bytes()).collect();
         let mut sink = Collect::default();
-        p.run(&meta, Dtype::F32, &mut Bytes::new(&data), &mut sink).unwrap();
+        p.run(&meta, Dtype::F32, &mut Bytes::new(&data), &mut sink)
+            .unwrap();
         bytemuck::pod_collect_to_vec(&sink.bytes)
     }
 
@@ -773,21 +885,29 @@ mod tests {
         let mut p = Pipeline::new();
         p.push("t", Box::new(Spec(|_| Run::Trace(Box::new(Through)))), "#");
         let tag: Box<dyn StepSpec> = Box::new(TagSpec(s2));
-        p.push("s", tag, "#").push("w", Box::new(Spec(|_| Run::Whole(Box::new(Held)))), "#");
+        p.push("s", tag, "#")
+            .push("w", Box::new(Spec(|_| Run::Whole(Box::new(Held)))), "#");
         let got = run(&p, &shape);
         assert_eq!(got.len(), 15 * 200_000);
         for (i, x) in got.iter().enumerate() {
             assert_eq!(*x, i as f32 + 1000.0 * (i / 15) as f32, "sample {i}");
         }
         let sizes = sizes.lock().unwrap();
-        assert!(sizes.len() > 1 && sizes.iter().sum::<usize>() == 200_000, "{sizes:?}");
+        assert!(
+            sizes.len() > 1 && sizes.iter().sum::<usize>() == 200_000,
+            "{sizes:?}"
+        );
     }
 
     struct TagSpec(std::sync::Arc<std::sync::Mutex<Vec<usize>>>);
 
     impl StepSpec for TagSpec {
         fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
-            Ok(Started { meta: m.clone(), dtype, run: Run::Slab(2, Box::new(Tag(15, self.0.clone()))) })
+            Ok(Started {
+                meta: m.clone(),
+                dtype,
+                run: Run::Slab(2, Box::new(Tag(15, self.0.clone()))),
+            })
         }
     }
 
@@ -826,7 +946,11 @@ mod tests {
                 Some(v) => meta.set("seen", v)?,
                 None => meta.keys.clear(),
             }
-            Ok(Started { meta, dtype, run: Run::Trace(Box::new(Through)) })
+            Ok(Started {
+                meta,
+                dtype,
+                run: Run::Trace(Box::new(Through)),
+            })
         }
     }
 
@@ -836,7 +960,11 @@ mod tests {
         fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
             let mut meta = m.clone();
             meta.set("seen", PENDING)?;
-            Ok(Started { meta, dtype, run: Run::Whole(Box::new(Counts)) })
+            Ok(Started {
+                meta,
+                dtype,
+                run: Run::Whole(Box::new(Counts)),
+            })
         }
     }
 
@@ -845,25 +973,43 @@ mod tests {
         // through the steps after it, and for an output of none too; a step
         // after it that sets the key again or drops it keeps what it did
         for (after, shape, want) in [
-            (Spec(|_| Run::Trace(Box::new(Through))), [300, 4], Some(Value::Int(7))),
-            (Spec(|_| Run::Trace(Box::new(Through))), [300, 0], Some(Value::Int(7))),
+            (
+                Spec(|_| Run::Trace(Box::new(Through))),
+                [300, 4],
+                Some(Value::Int(7)),
+            ),
+            (
+                Spec(|_| Run::Trace(Box::new(Through))),
+                [300, 0],
+                Some(Value::Int(7)),
+            ),
         ] {
             let mut p = Pipeline::new();
             p.push("t", Box::new(Spec(|_| Run::Trace(Box::new(Through)))), "#")
                 .push("w", Box::new(Pends), "#")
                 .push("t2", Box::new(after), "#");
             let meta = Meta::of_shape(&shape);
-            let data: Vec<u8> = (0..shape[0] * shape[1]).flat_map(|v| (v as f32).to_ne_bytes()).collect();
+            let data: Vec<u8> = (0..shape[0] * shape[1])
+                .flat_map(|v| (v as f32).to_ne_bytes())
+                .collect();
             let mut sink = Collect::default();
-            p.run(&meta, Dtype::F32, &mut Bytes::new(&data), &mut sink).unwrap();
+            p.run(&meta, Dtype::F32, &mut Bytes::new(&data), &mut sink)
+                .unwrap();
             assert_eq!(sink.meta.get("seen"), want.as_ref(), "{shape:?}");
             assert_eq!(sink.bytes, data);
         }
         for (after, want) in [(Sets(Some(99)), Some(Value::Int(99))), (Sets(None), None)] {
             let mut p = Pipeline::new();
-            p.push("w", Box::new(Pends), "#").push("s", Box::new(after), "#");
+            p.push("w", Box::new(Pends), "#")
+                .push("s", Box::new(after), "#");
             let mut sink = Collect::default();
-            p.run(&Meta::of_shape(&[2, 2]), Dtype::F32, &mut Bytes::new(&[0u8; 16]), &mut sink).unwrap();
+            p.run(
+                &Meta::of_shape(&[2, 2]),
+                Dtype::F32,
+                &mut Bytes::new(&[0u8; 16]),
+                &mut sink,
+            )
+            .unwrap();
             assert_eq!(sink.meta.get("seen"), want.as_ref());
         }
     }
@@ -871,8 +1017,13 @@ mod tests {
     #[test]
     fn a_slab_past_the_budget_is_refused_before_any_output() {
         let mut p = Pipeline::new();
-        p.push("s", Box::new(TagSpec(Default::default())), "#").budget(100);
-        let e = p.plan(&Meta::of_shape(&[5, 3, 4]), Dtype::F32).err().unwrap().to_string();
+        p.push("s", Box::new(TagSpec(Default::default())), "#")
+            .budget(100);
+        let e = p
+            .plan(&Meta::of_shape(&[5, 3, 4]), Dtype::F32)
+            .err()
+            .unwrap()
+            .to_string();
         assert!(e.contains("needs a whole panel in memory"), "{e}");
     }
 }

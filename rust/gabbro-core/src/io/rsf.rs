@@ -19,12 +19,14 @@ use memmap2::Mmap;
 use same_file::Handle;
 
 use crate::axis::Axis;
-use crate::meta::{parse_double, parse_int64};
 use crate::io::dtype::{Dtype, Precision};
-use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
+use crate::io::stream::{
+    Std, home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path,
+};
 use crate::meta::{Kv, Meta, Value};
+use crate::meta::{parse_double, parse_int64};
 use crate::token;
-use crate::{bail, Error, Result};
+use crate::{Error, Result, bail};
 // ---- the header grammar --------------------------------------------------
 /// The stems of an axis's keys: `n1`, `d1`, `o1`, `label1`, `unit1`.
 const AXIS_KEYS: [&str; 5] = ["n", "d", "o", "label", "unit"];
@@ -100,16 +102,26 @@ fn native_name(dtype: Dtype) -> Option<&'static str> {
 
 /// The `data_format` of `dtype` in `encoding`, if RSF has one.
 fn format_name(dtype: Dtype, encoding: Encoding) -> Option<&'static str> {
-    DATA_FORMATS.iter().find(|&&(_, d, e)| d == dtype && e == encoding).map(|(n, ..)| *n)
+    DATA_FORMATS
+        .iter()
+        .find(|&&(_, d, e)| d == dtype && e == encoding)
+        .map(|(n, ..)| *n)
 }
 
 /// The element type and encoding a `data_format` names, with the names
 /// there are when it names none.
 pub fn parse_data_format(name: &str) -> std::result::Result<(Dtype, Encoding), String> {
-    DATA_FORMATS.iter().find(|(n, ..)| *n == name).map(|&(_, d, e)| (d, e)).ok_or_else(|| {
-        let names: Vec<&str> = DATA_FORMATS.iter().map(|(n, ..)| *n).collect();
-        format!("no data_format named '{name}' (there are {})", names.join(", "))
-    })
+    DATA_FORMATS
+        .iter()
+        .find(|(n, ..)| *n == name)
+        .map(|&(_, d, e)| (d, e))
+        .ok_or_else(|| {
+            let names: Vec<&str> = DATA_FORMATS.iter().map(|(n, ..)| *n).collect();
+            format!(
+                "no data_format named '{name}' (there are {})",
+                names.join(", ")
+            )
+        })
 }
 
 /// Refuse samples of `dtype` in a binary of `encoding`: only float has an
@@ -143,13 +155,22 @@ pub fn check_writable(m: &Meta, dtype: Dtype) -> Result<()> {
 /// separator.
 fn check_meta(m: &Meta) -> Result<()> {
     if m.axes.len() > MAX_DIM {
-        bail!("RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead", m.axes.len());
+        bail!(
+            "RSF holds at most {MAX_DIM} axes, and this cube has {}; write a zarr store instead",
+            m.axes.len()
+        );
     }
     if let Some(kv) = m.keys.iter().find(|kv| is_reserved(&kv.key)) {
-        bail!("RSF uses the key '{}' for the shape or the binary, so it can't be a free key; rename it, or write a zarr store", kv.key);
+        bail!(
+            "RSF uses the key '{}' for the shape or the binary, so it can't be a free key; rename it, or write a zarr store",
+            kv.key
+        );
     }
     if let Some(kv) = m.keys.iter().find(|kv| kv.key.len() >= KEY_MAX) {
-        bail!("RSF reads a key of {KEY_MAX} bytes or more as prose, so '{}...' can't be written; shorten it, or write a zarr store", &kv.key[..kv.key.floor_char_boundary(32)]);
+        bail!(
+            "RSF reads a key of {KEY_MAX} bytes or more as prose, so '{}...' can't be written; shorten it, or write a zarr store",
+            &kv.key[..kv.key.floor_char_boundary(32)]
+        );
     }
     if let Some(kv) = m.keys.iter().find(|kv| !is_key(&kv.key)) {
         bail!(
@@ -159,17 +180,36 @@ fn check_meta(m: &Meta) -> Result<()> {
     }
     for (i, ax) in m.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
         if ax.n > i32::MAX as usize {
-            bail!("axis {i} has {} samples, past the {} an RSF header holds; write a zarr store instead", ax.n, i32::MAX);
+            bail!(
+                "axis {i} has {} samples, past the {} an RSF header holds; write a zarr store instead",
+                ax.n,
+                i32::MAX
+            );
         }
-        if [&ax.label, &ax.unit].into_iter().flatten().any(|s| !value_ok(s)) {
-            bail!("the label or unit of axis {i} holds a newline or the binary separator, which an RSF header can't carry");
+        if [&ax.label, &ax.unit]
+            .into_iter()
+            .flatten()
+            .any(|s| !value_ok(s))
+        {
+            bail!(
+                "the label or unit of axis {i} holds a newline or the binary separator, which an RSF header can't carry"
+            );
         }
     }
-    if let Some(kv) = m.keys.iter().find(|kv| matches!(&kv.val, Value::Str(s) if !value_ok(s))) {
-        bail!("the value of '{}' holds a newline or the binary separator, which an RSF header can't carry; write a zarr store", kv.key);
+    if let Some(kv) = m
+        .keys
+        .iter()
+        .find(|kv| matches!(&kv.val, Value::Str(s) if !value_ok(s)))
+    {
+        bail!(
+            "the value of '{}' holds a newline or the binary separator, which an RSF header can't carry; write a zarr store",
+            kv.key
+        );
     }
     if m.history.iter().any(|line| !value_ok(line)) {
-        bail!("a history line holds a newline or the binary separator, which an RSF header can't carry");
+        bail!(
+            "a history line holds a newline or the binary separator, which an RSF header can't carry"
+        );
     }
     Ok(())
 }
@@ -209,7 +249,11 @@ impl Dict {
             }
             None => {
                 self.index.insert(key.to_string(), self.items.len());
-                self.items.push(Binding { key: key.into(), val: val.into(), quoted });
+                self.items.push(Binding {
+                    key: key.into(),
+                    val: val.into(),
+                    quoted,
+                });
             }
         }
     }
@@ -219,11 +263,16 @@ impl Dict {
     }
 
     pub fn quoted(&self, key: &str) -> bool {
-        self.index.get(key).map(|&i| self.items[i].quoted).unwrap_or(false)
+        self.index
+            .get(key)
+            .map(|&i| self.items[i].quoted)
+            .unwrap_or(false)
     }
 
     pub fn remove(&mut self, key: &str) -> bool {
-        let Some(i) = self.index.remove(key) else { return false };
+        let Some(i) = self.index.remove(key) else {
+            return false;
+        };
         self.items.remove(i);
         for v in self.index.values_mut() {
             if *v > i {
@@ -254,7 +303,9 @@ fn is_key_char(c: u8) -> bool {
 }
 /// Whether `k` reads back as one key: a key start, then key characters.
 fn is_key(k: &str) -> bool {
-    k.as_bytes().split_first().is_some_and(|(&c, rest)| is_key_start(c) && rest.iter().all(|&c| is_key_char(c)))
+    k.as_bytes()
+        .split_first()
+        .is_some_and(|(&c, rest)| is_key_start(c) && rest.iter().all(|&c| is_key_char(c)))
 }
 fn is_blank(c: u8) -> bool {
     c == b' ' || c == b'\t'
@@ -567,7 +618,11 @@ impl Header {
         for i in 1..=ndim {
             // an axis inside ndim with no binding is one sample
             let mut ax = Axis::default();
-            if let Some(n) = dict.get(&format!("n{i}")).and_then(parse_int).and_then(|n| usize::try_from(n).ok()) {
+            if let Some(n) = dict
+                .get(&format!("n{i}"))
+                .and_then(parse_int)
+                .and_then(|n| usize::try_from(n).ok())
+            {
                 ax.n = n;
             }
             for (stem, at) in [("d", &mut ax.d), ("o", &mut ax.o)] {
@@ -584,16 +639,32 @@ impl Header {
             axes.push(ax);
         }
         // axis keys past the last axis (a stray d3= with no n3=) are dropped
-        let keys = dict.iter().filter(|kv| !is_reserved(&kv.key)).map(|kv| Kv::new(kv.key.as_str(), kv.val.as_str())).collect();
-        let h = Header { axes, keys, history, dtype, encoding, data_in: dict.get("in").map(str::to_string), not_numbers };
+        let keys = dict
+            .iter()
+            .filter(|kv| !is_reserved(&kv.key))
+            .map(|kv| Kv::new(kv.key.as_str(), kv.val.as_str()))
+            .collect();
+        let h = Header {
+            axes,
+            keys,
+            history,
+            dtype,
+            encoding,
+            data_in: dict.get("in").map(str::to_string),
+            not_numbers,
+        };
         if h.size().is_none() {
             bail!("the product of n1..n{} overflows int64", h.ndim());
         }
         if encoding != Encoding::Ascii {
             if let Some(n) = dict.get("esize").and_then(parse_int)
-                && n as usize != h.esize() {
-                    bail!("esize={n} disagrees with {}", dict.get("data_format").unwrap_or("native_float"));
-                }
+                && n as usize != h.esize()
+            {
+                bail!(
+                    "esize={n} disagrees with {}",
+                    dict.get("data_format").unwrap_or("native_float")
+                );
+            }
             if h.bytes().is_none_or(|b| i64::try_from(b).is_err()) {
                 bail!("the byte count of the shape overflows int64");
             }
@@ -624,12 +695,16 @@ impl Header {
 
     /// Elements in the file, or None when the product overflows.
     pub fn size(&self) -> Option<i64> {
-        self.axes.iter().try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
+        self.axes
+            .iter()
+            .try_fold(1i64, |p, a| p.checked_mul(i64::try_from(a.n).ok()?))
     }
 
     /// Bytes in a native or xdr binary, or None when the count overflows.
     pub fn bytes(&self) -> Option<u64> {
-        u64::try_from(self.size()?).ok()?.checked_mul(self.esize() as u64)
+        u64::try_from(self.size()?)
+            .ok()?
+            .checked_mul(self.esize() as u64)
     }
 
     /// Bytes per element in a native or xdr binary.
@@ -693,7 +768,12 @@ impl Header {
             }
         }
         kv(&mut b, "esize", &self.esize().to_string(), false);
-        kv(&mut b, "data_format", format_name(self.dtype, self.encoding).unwrap_or("native_float"), true);
+        kv(
+            &mut b,
+            "data_format",
+            format_name(self.dtype, self.encoding).unwrap_or("native_float"),
+            true,
+        );
         if let Some(v) = &self.data_in {
             kv(&mut b, "in", v, true);
         }
@@ -703,7 +783,11 @@ impl Header {
     /// The format-free part of this header: its axes, its free keys (as
     /// text) and its history.
     pub fn meta(&self) -> Meta {
-        Meta { axes: self.axes.clone(), keys: self.keys.clone(), history: self.history.clone() }
+        Meta {
+            axes: self.axes.clone(),
+            keys: self.keys.clone(),
+            history: self.history.clone(),
+        }
     }
 
     /// Take `m`'s axes, keys and history into this (fresh output) header,
@@ -744,7 +828,9 @@ pub(crate) fn mirror_rel(dir: &Path, home: Option<&Path>) -> PathBuf {
     for c in dir.components() {
         match c {
             Component::Prefix(p) => match p.kind() {
-                Prefix::Disk(d) | Prefix::VerbatimDisk(d) => rel.push(char::from(d).to_ascii_uppercase().to_string()),
+                Prefix::Disk(d) | Prefix::VerbatimDisk(d) => {
+                    rel.push(char::from(d).to_ascii_uppercase().to_string())
+                }
                 Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
                     rel.push("unc");
                     rel.push(server);
@@ -842,7 +928,9 @@ enum Spelling {
     Native,
     Xdr,
     /// `column` numbers are on the line being written.
-    Ascii { column: usize },
+    Ascii {
+        column: usize,
+    },
 }
 
 impl Spelling {
@@ -870,7 +958,9 @@ impl Spelling {
         let bad = |e: Error| io::Error::new(io::ErrorKind::InvalidInput, e.to_string());
         match self {
             Spelling::Native => w.write_all(bytes),
-            Spelling::Xdr => floats(bytes).map_err(bad)?.try_for_each(|v| w.write_all(&v.to_be_bytes())),
+            Spelling::Xdr => floats(bytes)
+                .map_err(bad)?
+                .try_for_each(|v| w.write_all(&v.to_be_bytes())),
             Spelling::Ascii { column } => {
                 for v in floats(bytes).map_err(bad)? {
                     match v.abs() {
@@ -902,17 +992,29 @@ impl Spelling {
 /// whitespace (commas too), nothing else.
 fn parse_ascii(text: &[u8], count: usize) -> Result<Vec<f32>> {
     let mut out = Vec::new();
-    out.try_reserve_exact(count).map_err(|_| Error::out_of_memory("out of memory for the ascii samples"))?;
-    for tok in text.split(|&c| is_space(c) || c == b',').filter(|t| !t.is_empty()) {
+    out.try_reserve_exact(count)
+        .map_err(|_| Error::out_of_memory("out of memory for the ascii samples"))?;
+    for tok in text
+        .split(|&c| is_space(c) || c == b',')
+        .filter(|t| !t.is_empty())
+    {
         let v = std::str::from_utf8(tok).ok().and_then(parse_double);
         match v {
             Some(v) if out.len() < count => out.push(v as f32),
-            Some(_) => bail!("ascii binary holds more than the {count} samples the header declares"),
-            None => bail!("ascii binary holds '{}', not a number", String::from_utf8_lossy(tok)),
+            Some(_) => {
+                bail!("ascii binary holds more than the {count} samples the header declares")
+            }
+            None => bail!(
+                "ascii binary holds '{}', not a number",
+                String::from_utf8_lossy(tok)
+            ),
         }
     }
     if out.len() < count {
-        bail!("ascii binary holds {} samples, header declares {count}", out.len());
+        bail!(
+            "ascii binary holds {} samples, header declares {count}",
+            out.len()
+        );
     }
     Ok(out)
 }
@@ -967,7 +1069,10 @@ impl RsfIn {
     /// What the header holds that was read as something else, worth
     /// saying once (see [`Header::number_notes`]).
     pub fn notes(&self) -> Vec<String> {
-        let file = self.path.as_ref().map_or("stdin".to_string(), |p| p.display().to_string());
+        let file = self
+            .path
+            .as_ref()
+            .map_or("stdin".to_string(), |p| p.display().to_string());
         self.header.number_notes(&file)
     }
 
@@ -976,7 +1081,8 @@ impl RsfIn {
     pub fn open(path: Option<&Path>) -> Result<RsfIn> {
         match path {
             Some(p) => {
-                let f = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
+                let f = File::open(p)
+                    .map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
                 Self::open_after(Some((p, f)), Vec::new())
             }
             None => Self::open_after(None, Vec::new()),
@@ -989,7 +1095,9 @@ impl RsfIn {
     /// a second open would wait for a writer that is gone.
     pub(crate) fn open_after(named: Option<(&Path, File)>, head: Vec<u8>) -> Result<RsfIn> {
         let path = named.as_ref().map(|(p, _)| *p);
-        let name = path.map(|p| p.display().to_string()).unwrap_or_else(|| "stdin".into());
+        let name = path
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "stdin".into());
         // a named file is owned; stdin is borrowed through a handle that
         // never closes it
         let stdin;
@@ -1000,10 +1108,18 @@ impl RsfIn {
             }
             None => {
                 stdin = Handle::stdin()?;
-                (stdin.as_file(), stream_path(Std::In, &stdin), std_is_file(Std::In, &stdin))
+                (
+                    stdin.as_file(),
+                    stream_path(Std::In, &stdin),
+                    std_is_file(Std::In, &stdin),
+                )
             }
         };
-        let start = if seekable { (&mut &*file).stream_position()? } else { 0 };
+        let start = if seekable {
+            (&mut &*file).stream_position()?
+        } else {
+            0
+        };
         let (text, rest) = slurp(&mut io::Cursor::new(head).chain(file))?;
         if let Some(nul) = text.iter().position(|&c| c == 0) {
             bail!("header holds a NUL byte at offset {nul}");
@@ -1011,14 +1127,20 @@ impl RsfIn {
         let header = Header::read(&text)?;
         if header.ndim() == 0 {
             if text.is_empty() && rest.is_none() {
-                bail!("'{name}' is empty (0 bytes); an output redirected onto its input is the usual cause");
+                bail!(
+                    "'{name}' is empty (0 bytes); an output redirected onto its input is the usual cause"
+                );
             }
             bail!("'{name}' is not an RSF header (no n1= line)");
         }
         let count = header.size().unwrap() as usize;
         // a text binary is any length; its sample count is checked as it parses
         let ascii = header.encoding == Encoding::Ascii;
-        let want = if ascii { None } else { Some(count * header.esize()) };
+        let want = if ascii {
+            None
+        } else {
+            Some(count * header.esize())
+        };
         let held = |have: usize| want.is_none_or(|w| w == have);
 
         let mut binary = None;
@@ -1027,13 +1149,26 @@ impl RsfIn {
                 // packed and seekable: map the whole file, binary after the separator
                 let off = start as usize + text.len() + SEP.len();
                 let map = map_file(file)?;
-                let have = map.as_ref().map(|m| m.len()).unwrap_or(0).saturating_sub(off);
+                let have = map
+                    .as_ref()
+                    .map(|m| m.len())
+                    .unwrap_or(0)
+                    .saturating_sub(off);
                 if !held(have) {
-                    bail!("{name}: packed binary holds {have} bytes, header declares {}", want.unwrap_or(0));
+                    bail!(
+                        "{name}: packed binary holds {have} bytes, header declares {}",
+                        want.unwrap_or(0)
+                    );
                 }
                 drop(rest);
                 binary = stream_path.clone().map(|p| (p, off));
-                Source::Mapped(Mapped { map, binary: off..off + have }, 0)
+                Source::Mapped(
+                    Mapped {
+                        map,
+                        binary: off..off + have,
+                    },
+                    0,
+                )
             }
             // packed on a pipe: the bytes past the separator, then the rest
             // of that same pipe (a named one, or stdin)
@@ -1045,7 +1180,10 @@ impl RsfIn {
                 Source::Stream(Box::new(io::Cursor::new(rest).chain(tail)))
             }
             None => {
-                let in_val = header.data_in.as_deref().ok_or_else(|| Error::new("header has no in= key"))?;
+                let in_val = header
+                    .data_in
+                    .as_deref()
+                    .ok_or_else(|| Error::new("header has no in= key"))?;
                 if in_val == "stdin" {
                     bail!("in=stdin but the stream holds no binary separator");
                 }
@@ -1059,7 +1197,10 @@ impl RsfIn {
                 // a name that holds no file is said to be what it is before
                 // it is opened: opening a named pipe waits for a writer
                 let misfit = |p: &Path| match binary_misfit(p, ascii, count) {
-                    Some(what) => Err(Error::new(format!("{name}: in= names {what}, not a file ({})", p.display()))),
+                    Some(what) => Err(Error::new(format!(
+                        "{name}: in= names {what}, not a file ({})",
+                        p.display()
+                    ))),
                     None => Ok(()),
                 };
                 let mut bin_path = resolve(stream_path.as_deref());
@@ -1073,7 +1214,12 @@ impl RsfIn {
                             Error::io(format!("cannot open binary '{}': {e}", bin_path.display()))
                         })?
                     }
-                    Err(e) => return Err(Error::io(format!("cannot open binary '{}': {e}", bin_path.display()))),
+                    Err(e) => {
+                        return Err(Error::io(format!(
+                            "cannot open binary '{}': {e}",
+                            bin_path.display()
+                        )));
+                    }
                 };
                 let have = bf.metadata()?.len() as usize;
                 if !held(have) {
@@ -1084,7 +1230,13 @@ impl RsfIn {
                     );
                 }
                 binary = Some((bin_path, 0));
-                Source::Mapped(Mapped { map: map_file(&bf)?, binary: 0..have }, 0)
+                Source::Mapped(
+                    Mapped {
+                        map: map_file(&bf)?,
+                        binary: 0..have,
+                    },
+                    0,
+                )
             }
         };
         let mut src = src;
@@ -1094,16 +1246,23 @@ impl RsfIn {
                 Source::Mapped(m, _) => Cow::Borrowed(m.bytes()),
                 Source::Stream(r) => {
                     let mut t = Vec::new();
-                    r.read_to_end(&mut t).map_err(|e| Error::io(format!("cannot read binary: {e}")))?;
+                    r.read_to_end(&mut t)
+                        .map_err(|e| Error::io(format!("cannot read binary: {e}")))?;
                     Cow::Owned(t)
                 }
                 Source::Parsed(..) => unreachable!("parsed only here"),
             };
-            let samples = parse_ascii(&text, count).map_err(|e| Error::new(format!("{name}: {e}")))?;
+            let samples =
+                parse_ascii(&text, count).map_err(|e| Error::new(format!("{name}: {e}")))?;
             src = Source::Parsed(bytemuck::cast_slice(&samples).to_vec(), 0);
             binary = None;
         }
-        Ok(RsfIn { header, path: path.map(Path::to_path_buf), binary, src })
+        Ok(RsfIn {
+            header,
+            path: path.map(Path::to_path_buf),
+            binary,
+            src,
+        })
     }
 
     /// The whole binary as one slice of host-order samples, when it is
@@ -1187,7 +1346,11 @@ impl RsfIn {
     /// The precision of a real-valued input, or an error naming its type.
     pub fn precision(&self) -> Result<Precision> {
         let d = self.header.dtype;
-        Precision::of(d).ok_or_else(|| Error::new(format!("real samples only (float or double), and this input is {d}")))
+        Precision::of(d).ok_or_else(|| {
+            Error::new(format!(
+                "real samples only (float or double), and this input is {d}"
+            ))
+        })
     }
 }
 
@@ -1221,7 +1384,8 @@ pub fn default_scratch() -> Option<PathBuf> {
     } else if cfg!(target_os = "macos") {
         home_dir().map(|h| h.join("Library").join("Caches"))
     } else {
-        absolute(std::env::var_os("XDG_CACHE_HOME")).or_else(|| home_dir().map(|h| h.join(".cache")))
+        absolute(std::env::var_os("XDG_CACHE_HOME"))
+            .or_else(|| home_dir().map(|h| h.join(".cache")))
     };
     cache.map(|c| c.join("gabbro").join("rsf"))
 }
@@ -1233,7 +1397,11 @@ enum Binary {
     /// A file of its own, named by `in=` as `in_val`. Split, it sits in a
     /// mirror of the header's directory below `mirror_root`,
     /// whose emptied directories a discarded output removes again.
-    File { path: PathBuf, in_val: String, mirror_root: Option<PathBuf> },
+    File {
+        path: PathBuf,
+        in_val: String,
+        mirror_root: Option<PathBuf>,
+    },
 }
 
 /// A file an output writes, and whether it was there before: one it
@@ -1281,7 +1449,8 @@ pub struct RsfOut {
 
 fn mkdir_parents(p: &Path) -> Result<()> {
     if let Some(dir) = p.parent() {
-        fs::create_dir_all(dir).map_err(|e| Error::io(format!("cannot create directory '{}': {e}", dir.display())))?;
+        fs::create_dir_all(dir)
+            .map_err(|e| Error::io(format!("cannot create directory '{}': {e}", dir.display())))?;
     }
     Ok(())
 }
@@ -1305,7 +1474,12 @@ impl RsfOut {
     /// The samples are spelled as `form` says (an xdr or ascii form holds
     /// float samples only, which [`Sink::start`](crate::io::Sink::start)
     /// checks).
-    pub fn create_guarded(path: Option<&Path>, layout: Layout, form: Encoding, inputs: &[PathBuf]) -> Result<RsfOut> {
+    pub fn create_guarded(
+        path: Option<&Path>,
+        layout: Layout,
+        form: Encoding,
+        inputs: &[PathBuf],
+    ) -> Result<RsfOut> {
         let mut note = None;
         let stdout = Handle::stdout().ok();
         let (hdr_file, binary, hdr): (Option<Target>, Binary, Stream) = match path {
@@ -1324,13 +1498,26 @@ impl RsfOut {
                     // the shell made it, or emptied it (>), or kept what it
                     // held (>> or 1<>), which a failed run must leave; the
                     // length is the open file's, whatever its name is now
-                    let kept = stdout.as_ref().and_then(|h| h.as_file().metadata().ok()).map(|m| m.len());
-                    (Some(Target { path: r, made: kept == Some(0), kept }), binary, stream(io::stdout()))
+                    let kept = stdout
+                        .as_ref()
+                        .and_then(|h| h.as_file().metadata().ok())
+                        .map(|m| m.len());
+                    (
+                        Some(Target {
+                            path: r,
+                            made: kept == Some(0),
+                            kept,
+                        }),
+                        binary,
+                        stream(io::stdout()),
+                    )
                 }
                 None => {
                     refuse_terminal()?;
                     if matches!(layout, Layout::Relative(_) | Layout::Absolute(_)) {
-                        bail!("a pipe has no name to place a binary file by; name the output, or leave it packed");
+                        bail!(
+                            "a pipe has no name to place a binary file by; name the output, or leave it packed"
+                        );
                     }
                     (None, Binary::Packed, stream(io::stdout()))
                 }
@@ -1345,13 +1532,36 @@ impl RsfOut {
                 }
                 let meta = fs::metadata(p).ok();
                 let special = meta.as_ref().is_some_and(|m| !m.is_file());
-                let binary = if special { Binary::Packed } else { plan_binary(p, &layout, &mut note)? };
+                let binary = if special {
+                    Binary::Packed
+                } else {
+                    plan_binary(p, &layout, &mut note)?
+                };
                 refuse(p, &binary, inputs)?;
-                let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
-                (Some(Target { path: p.to_path_buf(), made: meta.is_none(), kept: Some(0) }), binary, stream(f))
+                let f = File::create(p)
+                    .map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
+                (
+                    Some(Target {
+                        path: p.to_path_buf(),
+                        made: meta.is_none(),
+                        kept: Some(0),
+                    }),
+                    binary,
+                    stream(f),
+                )
             }
         };
-        Ok(RsfOut { header: Header::default(), stamp: None, hdr_file, binary, bin_file: None, stage: Stage::Header(hdr), written: 0, spelling: Spelling::of(form), note })
+        Ok(RsfOut {
+            header: Header::default(),
+            stamp: None,
+            hdr_file,
+            binary,
+            bin_file: None,
+            stage: Stage::Header(hdr),
+            written: 0,
+            spelling: Spelling::of(form),
+            note,
+        })
     }
 
     /// This writer's own history line, emitted after the inherited ones.
@@ -1365,7 +1575,9 @@ impl RsfOut {
 
     /// Write the header, if it is not out yet, and open the binary.
     fn start_samples(&mut self) -> Result<()> {
-        let Stage::Header(hdr) = &mut self.stage else { return Ok(()) };
+        let Stage::Header(hdr) = &mut self.stage else {
+            return Ok(());
+        };
         let in_val = match &self.binary {
             Binary::Packed => "stdin",
             Binary::File { in_val, .. } => in_val,
@@ -1383,14 +1595,21 @@ impl RsfOut {
             text.push(b'\n');
             text.extend_from_slice(SEP);
         }
-        hdr.write_all(&text).map_err(|e| Error::io(format!("cannot write header: {e}")))?;
+        hdr.write_all(&text)
+            .map_err(|e| Error::io(format!("cannot write header: {e}")))?;
         let bin = match &self.binary {
             Binary::Packed => None,
             Binary::File { path, .. } => {
-                hdr.flush().map_err(|e| Error::io(format!("cannot write header: {e}")))?;
-                self.bin_file = Some(Target { path: path.clone(), made: !path.exists(), kept: Some(0) });
-                let f = File::create(path)
-                    .map_err(|e| Error::io(format!("cannot create binary '{}': {e}", path.display())))?;
+                hdr.flush()
+                    .map_err(|e| Error::io(format!("cannot write header: {e}")))?;
+                self.bin_file = Some(Target {
+                    path: path.clone(),
+                    made: !path.exists(),
+                    kept: Some(0),
+                });
+                let f = File::create(path).map_err(|e| {
+                    Error::io(format!("cannot create binary '{}': {e}", path.display()))
+                })?;
                 Some(stream(f))
             }
         };
@@ -1405,8 +1624,12 @@ impl RsfOut {
     /// is not out. An xdr or ascii binary takes whole floats.
     pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
         self.start_samples()?;
-        let Stage::Samples { hdr, bin } = &mut self.stage else { bail!("the output is closed") };
-        self.spelling.write(bin.as_mut().unwrap_or(hdr), bytes).map_err(|e| Error::io(format!("cannot write binary: {e}")))?;
+        let Stage::Samples { hdr, bin } = &mut self.stage else {
+            bail!("the output is closed")
+        };
+        self.spelling
+            .write(bin.as_mut().unwrap_or(hdr), bytes)
+            .map_err(|e| Error::io(format!("cannot write binary: {e}")))?;
         self.written += bytes.len() as u64;
         Ok(())
     }
@@ -1425,9 +1648,12 @@ impl RsfOut {
             );
         }
         if let Stage::Samples { hdr, bin } = &mut self.stage {
-            self.spelling.finish(bin.as_mut().unwrap_or(hdr)).map_err(|e| Error::io(format!("cannot write binary: {e}")))?;
+            self.spelling
+                .finish(bin.as_mut().unwrap_or(hdr))
+                .map_err(|e| Error::io(format!("cannot write binary: {e}")))?;
             for w in bin.iter_mut().chain([hdr]) {
-                w.flush().map_err(|e| Error::io(format!("cannot flush output: {e}")))?;
+                w.flush()
+                    .map_err(|e| Error::io(format!("cannot flush output: {e}")))?;
             }
         }
         self.stage = Stage::Done;
@@ -1438,7 +1664,9 @@ impl RsfOut {
     /// and the mirror directories it made empty.
     fn discard(&mut self) {
         fn remove(t: &Target) {
-            let Ok(m) = fs::symlink_metadata(&t.path) else { return };
+            let Ok(m) = fs::symlink_metadata(&t.path) else {
+                return;
+            };
             let ft = m.file_type();
             if !(ft.is_file() || ft.is_symlink()) {
                 return;
@@ -1447,7 +1675,10 @@ impl RsfOut {
                 return;
             }
             if let Some(kept) = t.kept {
-                let _ = fs::OpenOptions::new().write(true).open(&t.path).and_then(|f| f.set_len(kept));
+                let _ = fs::OpenOptions::new()
+                    .write(true)
+                    .open(&t.path)
+                    .and_then(|f| f.set_len(kept));
             }
         }
         self.stage = Stage::Done;
@@ -1456,9 +1687,16 @@ impl RsfOut {
         if let Some(t) = &self.hdr_file {
             remove(t);
         }
-        if let Binary::File { path, mirror_root, .. } = &self.binary {
+        if let Binary::File {
+            path, mirror_root, ..
+        } = &self.binary
+        {
             // a binary planned but not yet opened was there before, if at all
-            remove(self.bin_file.as_ref().unwrap_or(&Target { path: path.clone(), made: false, kept: Some(0) }));
+            remove(self.bin_file.as_ref().unwrap_or(&Target {
+                path: path.clone(),
+                made: false,
+                kept: Some(0),
+            }));
             if let Some(root) = mirror_root {
                 let mut dir = path.parent();
                 while let Some(d) = dir {
@@ -1506,7 +1744,10 @@ fn refuse(target: &Path, binary: &Binary, inputs: &[PathBuf]) -> Result<()> {
     };
     for t in [Some(target), bin].into_iter().flatten() {
         if inputs.iter().any(|i| same_file(i, t)) {
-            bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", t.display());
+            bail!(
+                "'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv",
+                t.display()
+            );
         }
     }
     Ok(())
@@ -1516,7 +1757,10 @@ fn refuse(target: &Path, binary: &Binary, inputs: &[PathBuf]) -> Result<()> {
 /// relative to it, or in the mirror of its directory under an absolute
 /// root (made here), with a note when the header itself is under that root.
 fn plan_binary(path: &Path, layout: &Layout, note: &mut Option<String>) -> Result<Binary> {
-    let base = path.file_name().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default();
+    let base = path
+        .file_name()
+        .map(|b| b.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let root = match layout {
         Layout::Auto | Layout::Packed => return Ok(Binary::Packed),
         Layout::Relative(dir) => return relative_binary(path, dir, &base),
@@ -1529,14 +1773,25 @@ fn plan_binary(path: &Path, layout: &Layout, note: &mut Option<String>) -> Resul
             ))
         })?,
     };
-    fs::create_dir_all(&root).map_err(|e| Error::io(format!("cannot create directory '{}': {e}", root.display())))?;
-    let rroot = resolve(&root).map_err(|e| Error::io(format!("cannot resolve directory '{}': {e}", root.display())))?;
+    fs::create_dir_all(&root)
+        .map_err(|e| Error::io(format!("cannot create directory '{}': {e}", root.display())))?;
+    let rroot = resolve(&root).map_err(|e| {
+        Error::io(format!(
+            "cannot resolve directory '{}': {e}",
+            root.display()
+        ))
+    })?;
     let dir = match path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
         _ => std::env::current_dir()?,
     };
-    let rdir = resolve(&dir)
-        .map_err(|e| Error::io(format!("cannot resolve directory '{}' of '{}': {e}", dir.display(), path.display())))?;
+    let rdir = resolve(&dir).map_err(|e| {
+        Error::io(format!(
+            "cannot resolve directory '{}' of '{}': {e}",
+            dir.display(),
+            path.display()
+        ))
+    })?;
     if rdir.starts_with(&rroot) {
         *note = Some(format!(
             "note: '{}' is under '{}', where binaries live and work does not; keep headers and scripts in a \
@@ -1546,11 +1801,18 @@ fn plan_binary(path: &Path, layout: &Layout, note: &mut Option<String>) -> Resul
         ));
     }
     let rhome = home_dir().and_then(|h| resolve(&h).ok());
-    let mut bin = rroot.join(mirror_rel(&rdir, rhome.as_deref())).join(&base).into_os_string();
+    let mut bin = rroot
+        .join(mirror_rel(&rdir, rhome.as_deref()))
+        .join(&base)
+        .into_os_string();
     bin.push("@");
     let bin = PathBuf::from(bin);
     mkdir_parents(&bin)?;
-    Ok(Binary::File { in_val: bin.to_string_lossy().into_owned(), path: bin, mirror_root: Some(rroot) })
+    Ok(Binary::File {
+        in_val: bin.to_string_lossy().into_owned(),
+        path: bin,
+        mirror_root: Some(rroot),
+    })
 }
 
 /// The binary at `dir/<base>@` next to the header `path`, with `in=` the
@@ -1565,24 +1827,42 @@ fn relative_binary(path: &Path, dir: &Path, base: &str) -> Result<Binary> {
             dir.display()
         );
     }
-    let rel: PathBuf = dir.components().filter(|c| !matches!(c, Component::CurDir)).collect();
+    let rel: PathBuf = dir
+        .components()
+        .filter(|c| !matches!(c, Component::CurDir))
+        .collect();
     let in_val = rel.join(format!("{base}@"));
-    let hdir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let hdir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     let bin = hdir.join(&in_val);
     // the deepest directory there already: everything made below it is ours
     let mut kept = bin.parent().unwrap_or(Path::new("."));
     while !kept.as_os_str().is_empty() && !kept.is_dir() {
         kept = kept.parent().unwrap_or(Path::new("."));
     }
-    let kept = if kept.as_os_str().is_empty() { Path::new(".") } else { kept };
-    let made_root = if kept == bin.parent().unwrap_or(kept) { None } else { Some(resolve(kept)?) };
+    let kept = if kept.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        kept
+    };
+    let made_root = if kept == bin.parent().unwrap_or(kept) {
+        None
+    } else {
+        Some(resolve(kept)?)
+    };
     mkdir_parents(&bin)?;
     let bin = match &made_root {
         // the cleanup compares resolved paths, so the binary's is resolved too
         Some(_) => resolve(bin.parent().unwrap_or(Path::new(".")))?.join(format!("{base}@")),
         None => bin,
     };
-    Ok(Binary::File { path: bin, in_val: in_val.to_string_lossy().into_owned(), mirror_root: made_root })
+    Ok(Binary::File {
+        path: bin,
+        in_val: in_val.to_string_lossy().into_owned(),
+        mirror_root: made_root,
+    })
 }
 
 #[cfg(test)]
@@ -1600,14 +1880,37 @@ mod tests {
         let text = b"# made\nn1=4\nd1=0.5\no1=2,5\nlabel1=\"t\"\nn2=3\nd3=7\nfoo=\"bar\"\ndata_format=\"native_double\"\nin=\"x@\"\n";
         let h = Header::read(text).unwrap();
         assert_eq!(h.ndim(), 2);
-        assert_eq!((h.axes[0].n, h.axes[0].d, h.axes[0].o, h.axes[0].label.as_deref()), (4, 0.5, 0.0, Some("t")));
+        assert_eq!(
+            (
+                h.axes[0].n,
+                h.axes[0].d,
+                h.axes[0].o,
+                h.axes[0].label.as_deref()
+            ),
+            (4, 0.5, 0.0, Some("t"))
+        );
         assert_eq!((h.axes[1].n, h.axes[1].d), (3, 1.0));
         assert_eq!(h.keys, vec![Kv::new("foo", "bar")]);
-        assert_eq!((h.dtype, h.data_in.as_deref(), h.history.len()), (Dtype::F64, Some("x@"), 1));
+        assert_eq!(
+            (h.dtype, h.data_in.as_deref(), h.history.len()),
+            (Dtype::F64, Some("x@"), 1)
+        );
         let notes = h.number_notes("f.rsf");
-        assert!(notes.len() == 1 && notes[0].contains("o1=2,5") && notes[0].contains("o1=0;"), "{notes:?}");
-        for bad in [&b"n1=-2\n"[..], b"n1=x\n", b"n1=4\nesize=8\n", b"n1=2147483647\nn2=2147483647\nn3=2147483647\n"] {
-            assert!(Header::read(bad).is_err(), "{}", String::from_utf8_lossy(bad));
+        assert!(
+            notes.len() == 1 && notes[0].contains("o1=2,5") && notes[0].contains("o1=0;"),
+            "{notes:?}"
+        );
+        for bad in [
+            &b"n1=-2\n"[..],
+            b"n1=x\n",
+            b"n1=4\nesize=8\n",
+            b"n1=2147483647\nn2=2147483647\nn3=2147483647\n",
+        ] {
+            assert!(
+                Header::read(bad).is_err(),
+                "{}",
+                String::from_utf8_lossy(bad)
+            );
         }
     }
 
@@ -1618,9 +1921,17 @@ mod tests {
         let alpha = b"a_1 \t=x#.";
         let mut lines: Vec<Vec<u8>> = vec![vec![]];
         for _ in 0..5 {
-            lines = lines.iter().flat_map(|l| alpha.iter().map(move |&c| [l.clone(), vec![c]].concat())).collect();
+            lines = lines
+                .iter()
+                .flat_map(|l| alpha.iter().map(move |&c| [l.clone(), vec![c]].concat()))
+                .collect();
             for l in &lines {
-                assert_eq!(has_binding(l), has_binding_by_scan(l), "{:?}", String::from_utf8_lossy(l));
+                assert_eq!(
+                    has_binding(l),
+                    has_binding_by_scan(l),
+                    "{:?}",
+                    String::from_utf8_lossy(l)
+                );
             }
         }
         let mut x = 0x2545_f491u32;
@@ -1634,7 +1945,12 @@ mod tests {
                     alpha[(x % alpha.len() as u32) as usize]
                 })
                 .collect();
-            assert_eq!(has_binding(&l), has_binding_by_scan(&l), "{:?}", String::from_utf8_lossy(&l));
+            assert_eq!(
+                has_binding(&l),
+                has_binding_by_scan(&l),
+                "{:?}",
+                String::from_utf8_lossy(&l)
+            );
         }
     }
 
@@ -1674,10 +1990,22 @@ mod tests {
     #[test]
     fn mirror_unix() {
         let home = Path::new("/home/me");
-        assert_eq!(mirror_rel(Path::new("/home/me/proj/a"), Some(home)), Path::new("myhome/proj/a"));
-        assert_eq!(mirror_rel(Path::new("/home/me"), Some(home)), Path::new("myhome"));
-        assert_eq!(mirror_rel(Path::new("/data/survey"), Some(home)), Path::new("data/survey"));
-        assert_eq!(mirror_rel(Path::new("/home/meet"), Some(home)), Path::new("home/meet"));
+        assert_eq!(
+            mirror_rel(Path::new("/home/me/proj/a"), Some(home)),
+            Path::new("myhome/proj/a")
+        );
+        assert_eq!(
+            mirror_rel(Path::new("/home/me"), Some(home)),
+            Path::new("myhome")
+        );
+        assert_eq!(
+            mirror_rel(Path::new("/data/survey"), Some(home)),
+            Path::new("data/survey")
+        );
+        assert_eq!(
+            mirror_rel(Path::new("/home/meet"), Some(home)),
+            Path::new("home/meet")
+        );
         assert_eq!(mirror_rel(Path::new("/"), None), Path::new(""));
     }
 
@@ -1685,11 +2013,26 @@ mod tests {
     #[test]
     fn mirror_windows() {
         let home = Path::new(r"\\?\C:\Users\me");
-        assert_eq!(mirror_rel(Path::new(r"\\?\C:\Users\me\proj"), Some(home)), Path::new(r"myhome\proj"));
-        assert_eq!(mirror_rel(Path::new(r"\\?\D:\data\survey"), Some(home)), Path::new(r"D\data\survey"));
-        assert_eq!(mirror_rel(Path::new(r"d:\data"), None), Path::new(r"D\data"));
-        assert_eq!(mirror_rel(Path::new(r"\\?\UNC\srv\share\x"), None), Path::new(r"unc\srv\share\x"));
-        assert_eq!(mirror_rel(Path::new(r"\\srv\share\x"), None), Path::new(r"unc\srv\share\x"));
+        assert_eq!(
+            mirror_rel(Path::new(r"\\?\C:\Users\me\proj"), Some(home)),
+            Path::new(r"myhome\proj")
+        );
+        assert_eq!(
+            mirror_rel(Path::new(r"\\?\D:\data\survey"), Some(home)),
+            Path::new(r"D\data\survey")
+        );
+        assert_eq!(
+            mirror_rel(Path::new(r"d:\data"), None),
+            Path::new(r"D\data")
+        );
+        assert_eq!(
+            mirror_rel(Path::new(r"\\?\UNC\srv\share\x"), None),
+            Path::new(r"unc\srv\share\x")
+        );
+        assert_eq!(
+            mirror_rel(Path::new(r"\\srv\share\x"), None),
+            Path::new(r"unc\srv\share\x")
+        );
         for d in [r"\\?\D:\data", r"\\?\UNC\srv\share\x"] {
             assert!(mirror_rel(Path::new(d), None).is_relative());
         }
@@ -1710,16 +2053,31 @@ mod tests {
     fn an_integer_past_int64_is_written_bare_and_text_quoted() {
         let mut h = Header::default();
         let mut m = Meta::of_shape(&[2]);
-        for (k, v) in [("x", "12345678901234567891"), ("y", "-99999999999999999999"), ("t", "12345"), ("u", " 12345678901234567891"), ("w", "field")] {
+        for (k, v) in [
+            ("x", "12345678901234567891"),
+            ("y", "-99999999999999999999"),
+            ("t", "12345"),
+            ("u", " 12345678901234567891"),
+            ("w", "field"),
+        ] {
             m.keys.push(Kv::new(k, v));
         }
         h.set_meta(&m).unwrap();
         let text = String::from_utf8(h.compose(None)).unwrap();
-        for line in ["x=12345678901234567891", "y=-99999999999999999999", "t=\"12345\"", "u=\" 12345678901234567891\"", "w=\"field\""] {
+        for line in [
+            "x=12345678901234567891",
+            "y=-99999999999999999999",
+            "t=\"12345\"",
+            "u=\" 12345678901234567891\"",
+            "w=\"field\"",
+        ] {
             assert!(text.lines().any(|l| l.trim() == line), "{line} in {text}");
         }
         let back = Header::read(text.as_bytes()).unwrap().meta();
-        assert_eq!(back.get("x"), Some(&Value::Str("12345678901234567891".into())));
+        assert_eq!(
+            back.get("x"),
+            Some(&Value::Str("12345678901234567891".into()))
+        );
     }
 
     #[test]
@@ -1736,7 +2094,10 @@ mod tests {
                 assert_eq!(parse_double(&t).map(f64::to_bits), Some(d.to_bits()), "{t}");
             }
         }
-        assert_eq!((token::double(f64::NAN), token::double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
+        assert_eq!(
+            (token::double(f64::NAN), token::double(f64::NEG_INFINITY)),
+            ("nan".into(), "-inf".into())
+        );
     }
 
     /// Read every sample of `hdr` (then `bin`, packed after it) as floats.
@@ -1770,7 +2131,8 @@ mod tests {
         file("x.rsf", [1.0, 2.0, 3.0]);
         let mut inp = RsfIn::open(Some(&dir.join("x.rsf"))).unwrap();
         let mut first = [0.0f32; 3];
-        inp.read_exact(bytemuck::cast_slice_mut(&mut first)).unwrap();
+        inp.read_exact(bytemuck::cast_slice_mut(&mut first))
+            .unwrap();
         // another file moved onto the name between the two reads (windows
         // refuses to replace a file that is mapped, so it cannot happen there)
         if cfg!(unix) {
@@ -1779,11 +2141,21 @@ mod tests {
         }
         assert!(inp.rewind());
         let mut again = [0.0f32; 3];
-        inp.read_exact(bytemuck::cast_slice_mut(&mut again)).unwrap();
+        inp.read_exact(bytemuck::cast_slice_mut(&mut again))
+            .unwrap();
         assert_eq!((first, again), ([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]));
         // a text binary is parsed whole, and goes back the same way
         let text = dir.join("t.rsf");
-        fs::write(&text, [&b"n1=2 data_format=\"ascii_float\" in=\"stdin\"\n"[..], SEP, &b"4 5"[..]].concat()).unwrap();
+        fs::write(
+            &text,
+            [
+                &b"n1=2 data_format=\"ascii_float\" in=\"stdin\"\n"[..],
+                SEP,
+                &b"4 5"[..],
+            ]
+            .concat(),
+        )
+        .unwrap();
         let mut inp = RsfIn::open(Some(&text)).unwrap();
         let mut v = [0.0f32; 2];
         inp.read_exact(bytemuck::cast_slice_mut(&mut v)).unwrap();
@@ -1797,10 +2169,18 @@ mod tests {
     fn xdr_and_ascii_read_as_native_floats() {
         let want = [1.0f32, -2.5, 3.25, 1e-3];
         let xdr: Vec<u8> = want.iter().flat_map(|x| x.to_be_bytes()).collect();
-        let (got, mapped) = floats_of("xdr", "n1=2 n2=2 data_format=\"xdr_float\" in=\"stdin\"\n", &xdr);
+        let (got, mapped) = floats_of(
+            "xdr",
+            "n1=2 n2=2 data_format=\"xdr_float\" in=\"stdin\"\n",
+            &xdr,
+        );
         assert_eq!((got.as_slice(), mapped), (&want[..], false));
         let text = b" 1 -2.5\n3.25, 1e-3\n";
-        let (got, mapped) = floats_of("ascii", "n1=4 data_format=\"ascii_float\" in=\"stdin\"\n", text);
+        let (got, mapped) = floats_of(
+            "ascii",
+            "n1=4 data_format=\"ascii_float\" in=\"stdin\"\n",
+            text,
+        );
         assert_eq!((got.as_slice(), mapped), (&want[..], true));
         assert!(parse_ascii(b"1 2 x", 3).is_err_and(|e| e.to_string().contains("'x'")));
         assert!(parse_ascii(b"1 2", 3).is_err());
@@ -1810,11 +2190,28 @@ mod tests {
     #[test]
     fn xdr_and_ascii_write_and_read_back() {
         use crate::io::Sink;
-        let want: Vec<f32> = vec![1.0, -2.5, 0.1, 1e-30, 3e38, f32::INFINITY, -0.0, 7.0, 8.0, f32::MIN_POSITIVE];
-        let m = Meta { axes: vec![crate::Axis::new(want.len(), 1.0, 0.0)], ..Default::default() };
+        let want: Vec<f32> = vec![
+            1.0,
+            -2.5,
+            0.1,
+            1e-30,
+            3e38,
+            f32::INFINITY,
+            -0.0,
+            7.0,
+            8.0,
+            f32::MIN_POSITIVE,
+        ];
+        let m = Meta {
+            axes: vec![crate::Axis::new(want.len(), 1.0, 0.0)],
+            ..Default::default()
+        };
         let dir = std::env::temp_dir().join(format!("gb-rsf-forms-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        for (form, name) in [(Encoding::Xdr, "xdr_float"), (Encoding::Ascii, "ascii_float")] {
+        for (form, name) in [
+            (Encoding::Xdr, "xdr_float"),
+            (Encoding::Ascii, "ascii_float"),
+        ] {
             let path = dir.join(format!("{name}.rsf"));
             let mut out = RsfOut::create_guarded(Some(&path), Layout::Packed, form, &[]).unwrap();
             out.start(&m, Dtype::F32).unwrap();
@@ -1824,7 +2221,9 @@ mod tests {
             out.finish().unwrap();
             let raw = fs::read(&path).unwrap();
             let at = raw.windows(SEP.len()).position(|w| w == SEP).unwrap();
-            assert!(String::from_utf8_lossy(&raw[..at]).contains(&format!("data_format=\"{name}\"")));
+            assert!(
+                String::from_utf8_lossy(&raw[..at]).contains(&format!("data_format=\"{name}\""))
+            );
             if form == Encoding::Ascii {
                 let text = String::from_utf8(raw[at + SEP.len()..].to_vec()).unwrap();
                 assert_eq!(text, "1 -2.5 0.1 1e-30 3e38 inf -0 7 \n8 1.1754944e-38 \n");
@@ -1832,10 +2231,23 @@ mod tests {
             let mut inp = RsfIn::open(Some(&path)).unwrap();
             let mut got = vec![0.0f32; want.len()];
             inp.read_exact(bytemuck::cast_slice_mut(&mut got)).unwrap();
-            assert_eq!(bytemuck::cast_slice::<f32, u32>(&got), bytemuck::cast_slice::<f32, u32>(&want), "{name}");
+            assert_eq!(
+                bytemuck::cast_slice::<f32, u32>(&got),
+                bytemuck::cast_slice::<f32, u32>(&want),
+                "{name}"
+            );
         }
-        let mut out = RsfOut::create_guarded(Some(&dir.join("int.rsf")), Layout::Packed, Encoding::Xdr, &[]).unwrap();
-        assert!(out.start(&m, Dtype::I32).is_err_and(|e| e.to_string().contains("float samples only, not int32")));
+        let mut out = RsfOut::create_guarded(
+            Some(&dir.join("int.rsf")),
+            Layout::Packed,
+            Encoding::Xdr,
+            &[],
+        )
+        .unwrap();
+        assert!(
+            out.start(&m, Dtype::I32)
+                .is_err_and(|e| e.to_string().contains("float samples only, not int32"))
+        );
         drop(out);
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -1848,12 +2260,21 @@ mod tests {
         assert!(check_writable(&Meta::of_shape(&[1 << 31]), f).is_err());
         for d in Dtype::ALL {
             let named = DATA_FORMATS.iter().any(|(_, t, _)| *t == d);
-            assert_eq!(check_writable(&Meta::of_shape(&[4]), d).is_ok(), named, "{d}");
+            assert_eq!(
+                check_writable(&Meta::of_shape(&[4]), d).is_ok(),
+                named,
+                "{d}"
+            );
         }
-        assert!(check_writable(&Meta::of_shape(&[4]), Dtype::I64).is_err_and(|e| e.to_string().contains("int64")));
+        assert!(
+            check_writable(&Meta::of_shape(&[4]), Dtype::I64)
+                .is_err_and(|e| e.to_string().contains("int64"))
+        );
         let mut keyed = Meta::of_shape(&[4]);
         keyed.set("d1", 0.5).unwrap();
-        assert!(check_writable(&keyed, f).is_err_and(|e| e.to_string().contains("can't be a free key")));
+        assert!(
+            check_writable(&keyed, f).is_err_and(|e| e.to_string().contains("can't be a free key"))
+        );
         let mut long = Meta::of_shape(&[4]);
         long.set(&"k".repeat(KEY_MAX), 1).unwrap();
         assert!(check_writable(&long, f).is_err_and(|e| e.to_string().contains("as prose")));
@@ -1862,7 +2283,10 @@ mod tests {
         assert!(check_writable(&sep, f).is_err_and(|e| e.to_string().contains("binary separator")));
         let mut label = Meta::of_shape(&[4]);
         label.axes[0].label = Some("a\x0c\x0c\x04b".into());
-        assert!(check_writable(&label, f).is_err_and(|e| e.to_string().contains("label or unit of axis 1")));
+        assert!(
+            check_writable(&label, f)
+                .is_err_and(|e| e.to_string().contains("label or unit of axis 1"))
+        );
         let dir = std::env::temp_dir().join(format!("gb-rsf-ten-{}", std::process::id()));
         let path = dir.join("ten.rsf");
         let ten = Meta::of_shape(&[2; 10]);
@@ -1873,7 +2297,16 @@ mod tests {
 
     #[test]
     fn set_meta_refuses_a_free_key_named_like_an_axis_key() {
-        for key in ["n2", "d1", "o3", "label1", "unit9", "esize", "data_format", "in"] {
+        for key in [
+            "n2",
+            "d1",
+            "o3",
+            "label1",
+            "unit9",
+            "esize",
+            "data_format",
+            "in",
+        ] {
             let mut m = Meta::of_shape(&[4, 3]);
             m.keys.push(Kv::new(key, "1"));
             let e = Header::default().set_meta(&m).unwrap_err().to_string();
@@ -1881,7 +2314,9 @@ mod tests {
         }
         let mut m = Meta::of_shape(&[4, 3]);
         m.keys.push(Kv::new("n10", "1"));
-        Header::default().set_meta(&m).expect("n10 names no axis RSF has");
+        Header::default()
+            .set_meta(&m)
+            .expect("n10 names no axis RSF has");
     }
 
     #[test]
@@ -1890,7 +2325,10 @@ mod tests {
             let mut m = Meta::of_shape(&[4]);
             m.keys.push(Kv::new(key, "1"));
             let e = check_writable(&m, Dtype::F32).unwrap_err().to_string();
-            assert!(e.contains("letters, digits and underscores"), "{key:?}: {e}");
+            assert!(
+                e.contains("letters, digits and underscores"),
+                "{key:?}: {e}"
+            );
         }
         let mut m = Meta::of_shape(&[4]);
         m.keys.push(Kv::new("_survey_2", "1"));
@@ -1899,13 +2337,28 @@ mod tests {
 
     #[test]
     fn every_history_line_reads_back_as_history() {
-        let lines = ["# made by gb", "resampled to 4 ms", "scale=2 applied", "", "then nmo with v=1500"];
+        let lines = [
+            "# made by gb",
+            "resampled to 4 ms",
+            "scale=2 applied",
+            "",
+            "then nmo with v=1500",
+        ];
         let mut h = Header::default();
         let mut m = Meta::of_shape(&[4]);
         m.history = lines.iter().map(|s| s.to_string()).collect();
         h.set_meta(&m).unwrap();
         let back = Header::read(&h.compose(None)).unwrap();
-        assert_eq!(back.history, ["# made by gb", "# resampled to 4 ms", "# scale=2 applied", "# ", "then nmo with v=1500"]);
+        assert_eq!(
+            back.history,
+            [
+                "# made by gb",
+                "# resampled to 4 ms",
+                "# scale=2 applied",
+                "# ",
+                "then nmo with v=1500"
+            ]
+        );
         assert!(back.keys.is_empty(), "{:?}", back.keys);
     }
 

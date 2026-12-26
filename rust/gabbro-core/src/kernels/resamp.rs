@@ -6,10 +6,10 @@
 
 use std::num::NonZeroUsize;
 
-use crate::axis::{snap, Axis};
+use crate::axis::{Axis, snap};
 use crate::kernels::quantile::Notes;
 use crate::token;
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// The output grid asked for: its interval, and its origin and count
 /// (the input's origin, and as many as fit, where not given).
@@ -74,7 +74,12 @@ impl Resamp {
             bail!("--o1={} is not finite", token::double(onew));
         }
         if !(onew >= o - eps && onew <= tend + eps) {
-            bail!("--o1={} lies outside the input's axis, {} to {}", token::double(onew), token::double(o), token::double(tend));
+            bail!(
+                "--o1={} lies outside the input's axis, {} to {}",
+                token::double(onew),
+                token::double(o),
+                token::double(tend)
+            );
         }
         let n = match self.n1 {
             Some(n) => {
@@ -93,7 +98,10 @@ impl Resamp {
                 let n = ((tend - onew) / dnew + 1e-9).floor() + 1.0;
                 // past 2^53 the count itself is no longer exact
                 if n > (1u64 << 53) as f64 {
-                    bail!("--d1={} across the input's span gives more samples than a double counts exactly", token::double(dnew));
+                    bail!(
+                        "--d1={} across the input's span gives more samples than a double counts exactly",
+                        token::double(dnew)
+                    );
                 }
                 // as C saturates it: nan to the least, which is then 1
                 if n >= 1.0 { n as usize } else { 1 }
@@ -110,7 +118,14 @@ impl Resamp {
                 token::double(d)
             ));
         }
-        Ok(Grid { nin, o, d, n, onew, dnew })
+        Ok(Grid {
+            nin,
+            o,
+            d,
+            n,
+            onew,
+            dnew,
+        })
     }
 }
 
@@ -139,7 +154,12 @@ mod tests {
     use super::*;
 
     fn grid(d1: f64, o1: Option<f64>, n1: Option<usize>, a: &Axis) -> Result<Grid> {
-        Resamp { d1, o1, n1: n1.and_then(NonZeroUsize::new) }.grid(a, &Notes::default())
+        Resamp {
+            d1,
+            o1,
+            n1: n1.and_then(NonZeroUsize::new),
+        }
+        .grid(a, &Notes::default())
     }
 
     #[test]
@@ -155,10 +175,29 @@ mod tests {
     fn a_grid_past_the_input_is_refused() {
         let a = Axis::new(3, 1.0, 0.0);
         let err = |r: Result<Grid>| r.unwrap_err().to_string();
-        assert_eq!(err(grid(1.0, None, Some(4), &a)), "--n1=4 at --d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates");
-        assert_eq!(err(grid(1.0, Some(2.5), None, &a)), "--o1=2.5 lies outside the input's axis, 0 to 2");
-        assert_eq!(err(grid(1.0, None, None, &Axis::new(0, 1.0, 0.0))), "axis 1 is empty, so there is no trace to resample");
-        assert_eq!(Resamp { d1: -1.0, o1: None, n1: None }.check().unwrap_err().to_string(), "--d1=-1 is not a positive interval");
+        assert_eq!(
+            err(grid(1.0, None, Some(4), &a)),
+            "--n1=4 at --d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates"
+        );
+        assert_eq!(
+            err(grid(1.0, Some(2.5), None, &a)),
+            "--o1=2.5 lies outside the input's axis, 0 to 2"
+        );
+        assert_eq!(
+            err(grid(1.0, None, None, &Axis::new(0, 1.0, 0.0))),
+            "axis 1 is empty, so there is no trace to resample"
+        );
+        assert_eq!(
+            Resamp {
+                d1: -1.0,
+                o1: None,
+                n1: None
+            }
+            .check()
+            .unwrap_err()
+            .to_string(),
+            "--d1=-1 is not a positive interval"
+        );
     }
 
     #[test]
@@ -167,9 +206,18 @@ mod tests {
         let a = Axis::new(1, 0.004, 0.1);
         for d1 in [0.002, 0.004, 0.01] {
             let notes = Notes::default();
-            let g = Resamp { d1, o1: None, n1: None }.grid(&a, &notes).unwrap();
+            let g = Resamp {
+                d1,
+                o1: None,
+                n1: None,
+            }
+            .grid(&a, &notes)
+            .unwrap();
             assert_eq!((g.n, g.onew, g.dnew), (1, 0.1, d1));
-            assert!(notes.take().is_empty(), "d1={d1}: one sample has nothing to alias");
+            assert!(
+                notes.take().is_empty(),
+                "d1={d1}: one sample has nothing to alias"
+            );
             let mut out = [0.0f64];
             g.trace(&[-7.25f64], &mut out);
             assert_eq!(out, [-7.25]);
@@ -177,13 +225,22 @@ mod tests {
         assert_eq!(grid(0.004, Some(0.1), Some(1), &a).unwrap().n, 1);
         // a second sample would reach past the one point: extrapolation
         let e = grid(0.004, None, Some(2), &a).unwrap_err().to_string();
-        assert_eq!(e, "--n1=2 at --d1=0.004 reaches past the input, whose axis ends at 0.1: resamp interpolates, it never extrapolates");
+        assert_eq!(
+            e,
+            "--n1=2 at --d1=0.004 reaches past the input, whose axis ends at 0.1: resamp interpolates, it never extrapolates"
+        );
     }
 
     #[test]
     fn a_coarser_grid_is_said() {
         let notes = Notes::default();
-        Resamp { d1: 0.01, o1: None, n1: None }.grid(&Axis::new(32, 0.004, 0.1), &notes).unwrap();
+        Resamp {
+            d1: 0.01,
+            o1: None,
+            n1: None,
+        }
+        .grid(&Axis::new(32, 0.004, 0.1), &notes)
+        .unwrap();
         assert_eq!(notes.take().len(), 1);
     }
 }

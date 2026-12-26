@@ -7,9 +7,9 @@
 
 use num_complex::Complex;
 
-use super::dtype::Dtype;
 use super::Source;
-use crate::{bail, Result};
+use super::dtype::Dtype;
+use crate::{Result, bail};
 
 /// Samples of a type, in host order: float, double, float complex, double
 /// complex, or raw elements of any other type (which only the steps that
@@ -31,7 +31,10 @@ impl Block {
             Dtype::F64 => Block::F64(Vec::new()),
             Dtype::C32 => Block::C32(Vec::new()),
             Dtype::C64 => Block::C64(Vec::new()),
-            d => Block::Raw { esize: d.size(), bytes: Vec::new() },
+            d => Block::Raw {
+                esize: d.size(),
+                bytes: Vec::new(),
+            },
         }
     }
 
@@ -42,7 +45,10 @@ impl Block {
             Dtype::F64 => Block::F64(collect(bytes)),
             Dtype::C32 => Block::C32(collect(bytes)),
             Dtype::C64 => Block::C64(collect(bytes)),
-            d => Block::Raw { esize: d.size(), bytes: bytes.to_vec() },
+            d => Block::Raw {
+                esize: d.size(),
+                bytes: bytes.to_vec(),
+            },
         }
     }
 
@@ -89,7 +95,10 @@ impl Block {
             Block::F64(v) => Block::F64(vec![0.0; v.len()]),
             Block::C32(v) => Block::C32(vec![Complex::new(0.0, 0.0); v.len()]),
             Block::C64(v) => Block::C64(vec![Complex::new(0.0, 0.0); v.len()]),
-            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: vec![0; bytes.len()] },
+            Block::Raw { esize, bytes } => Block::Raw {
+                esize: *esize,
+                bytes: vec![0; bytes.len()],
+            },
         }
     }
 
@@ -133,7 +142,10 @@ impl Block {
             Block::F64(v) => Block::F64(v.split_off(at)),
             Block::C32(v) => Block::C32(v.split_off(at)),
             Block::C64(v) => Block::C64(v.split_off(at)),
-            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: bytes.split_off(at * *esize) },
+            Block::Raw { esize, bytes } => Block::Raw {
+                esize: *esize,
+                bytes: bytes.split_off(at * *esize),
+            },
         }
     }
 
@@ -157,7 +169,10 @@ impl Block {
             Block::F64(v) => Block::F64(part(v, at, n)),
             Block::C32(v) => Block::C32(part(v, at, n)),
             Block::C64(v) => Block::C64(part(v, at, n)),
-            Block::Raw { esize, bytes } => Block::Raw { esize: *esize, bytes: part(bytes, at * esize, n * esize) },
+            Block::Raw { esize, bytes } => Block::Raw {
+                esize: *esize,
+                bytes: part(bytes, at * esize, n * esize),
+            },
         }
     }
 }

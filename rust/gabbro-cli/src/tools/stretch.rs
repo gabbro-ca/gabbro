@@ -7,9 +7,9 @@
 use std::num::NonZeroUsize;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
-use gabbro_core::kernels::stretch::{Rule, StretchArgs};
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::kernels::stretch::{Rule, StretchArgs};
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -61,6 +61,11 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        steps::stretch(StretchArgs { rule: self.rule, power: self.power, n1: self.n1, inverse: self.inv })
+        steps::stretch(StretchArgs {
+            rule: self.rule,
+            power: self.power,
+            n1: self.n1,
+            inverse: self.inv,
+        })
     }
 }

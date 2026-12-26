@@ -10,7 +10,7 @@ use rayon::prelude::*;
 
 use multiversion::multiversion;
 
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// The symmetric Toeplitz system `sum_k p[k] r[|j-k|] = g[j]`, j = 0..n-1,
 /// solved into `p` by the Levinson recursion, with `a` and `tmp` work
@@ -105,7 +105,13 @@ impl Deco {
     /// The filter of the autocorrelation `r` (lags 0..nf+gap) into `p`:
     /// zero when the zero lag is not positive, else the Levinson solve
     /// with the zero lag raised by eps. None when that is singular.
-    fn design(&self, r: &mut [f64], p: &mut [f64], a: &mut Vec<f64>, tmp: &mut Vec<f64>) -> Option<()> {
+    fn design(
+        &self,
+        r: &mut [f64],
+        p: &mut [f64],
+        a: &mut Vec<f64>,
+        tmp: &mut Vec<f64>,
+    ) -> Option<()> {
         if r[0] > 0.0 {
             r[0] *= 1.0 + self.eps;
             a.resize(self.nf, 0.0);
@@ -138,7 +144,10 @@ impl Deco {
             .filter_map(|r: std::result::Result<(), usize>| r.err())
             .min();
         if let Some(k) = bad {
-            bail!("the normal equations are singular on trace {}; raise --eps", first + k + 1);
+            bail!(
+                "the normal equations are singular on trace {}; raise --eps",
+                first + k + 1
+            );
         }
         Ok(())
     }
@@ -146,15 +155,22 @@ impl Deco {
     /// One filter from the autocorrelation summed over every trace of `v`
     /// (in trace order), applied to each, in place.
     pub fn ensemble<T: Real>(&self, v: &mut [T], n1: usize) -> Result<()> {
-        let mut w = Work { r: vec![0.0; self.nlag()], ..Work::default() };
+        let mut w = Work {
+            r: vec![0.0; self.nlag()],
+            ..Work::default()
+        };
         for x in v.chunks_exact(n1) {
             autocorr(x, &mut w.r);
         }
         let mut p = vec![0.0f64; self.nf];
-        if self.design(&mut w.r, &mut p, &mut w.a, &mut w.tmp).is_none() {
+        if self
+            .design(&mut w.r, &mut p, &mut w.a, &mut w.tmp)
+            .is_none()
+        {
             bail!("the normal equations are singular; raise --eps");
         }
-        v.par_chunks_mut(n1).for_each_init(Vec::new, |x, y| apply_trace(y, x, &p, self.gap));
+        v.par_chunks_mut(n1)
+            .for_each_init(Vec::new, |x, y| apply_trace(y, x, &p, self.gap));
         Ok(())
     }
 }
@@ -167,7 +183,13 @@ mod tests {
     fn a_one_tap_filter_on_the_wavelet_1_half() {
         // p = r1/r0 = 0.5/1.25 = 0.4, and the output x - 0.4 x shifted
         let mut v = [1.0f32, 0.5, 0.0, 0.0];
-        Deco { nf: 1, gap: 1, eps: 0.0 }.traces(&mut v, 4, 0).unwrap();
+        Deco {
+            nf: 1,
+            gap: 1,
+            eps: 0.0,
+        }
+        .traces(&mut v, 4, 0)
+        .unwrap();
         assert_eq!(v, [1.0, 0.1, -0.2, 0.0]);
     }
 
@@ -187,12 +209,27 @@ mod tests {
     #[test]
     fn a_silent_trace_passes_and_a_singular_one_is_named() {
         let mut v = [0.0f64; 8];
-        Deco { nf: 2, gap: 1, eps: 0.0 }.traces(&mut v, 4, 0).unwrap();
+        Deco {
+            nf: 2,
+            gap: 1,
+            eps: 0.0,
+        }
+        .traces(&mut v, 4, 0)
+        .unwrap();
         assert_eq!(v, [0.0; 8]);
         // an infinite sample leaves the recursion nothing finite to divide
         let mut v = [0.0f64, 0.0, 0.0, 0.0, 1.0, f64::INFINITY, 1.0, 1.0];
-        let e = Deco { nf: 2, gap: 1, eps: 0.0 }.traces(&mut v, 4, 6).unwrap_err();
-        assert_eq!(e.message(), "the normal equations are singular on trace 8; raise --eps");
+        let e = Deco {
+            nf: 2,
+            gap: 1,
+            eps: 0.0,
+        }
+        .traces(&mut v, 4, 6)
+        .unwrap_err();
+        assert_eq!(
+            e.message(),
+            "the normal equations are singular on trace 8; raise --eps"
+        );
     }
 
     #[test]
@@ -216,7 +253,10 @@ mod tests {
                     let mut got = x.clone();
                     apply_trace(&mut got, &mut Vec::new(), &p, gap);
                     for (g, w) in got.iter().zip(&want) {
-                        assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "n1 {n1} gap {gap} nf {nf}: {got:?} {want:?}");
+                        assert!(
+                            (g - w).abs() <= 1e-12 * w.abs().max(1.0),
+                            "n1 {n1} gap {gap} nf {nf}: {got:?} {want:?}"
+                        );
                     }
                 }
             }
@@ -225,8 +265,14 @@ mod tests {
 
     #[test]
     fn the_ensemble_filter_is_the_summed_one() {
-        let x: Vec<f64> = (0..40).map(|k| ((k * 7919) % 101) as f64 * 0.1 - 5.0).collect();
-        let d = Deco { nf: 3, gap: 2, eps: 0.01 };
+        let x: Vec<f64> = (0..40)
+            .map(|k| ((k * 7919) % 101) as f64 * 0.1 - 5.0)
+            .collect();
+        let d = Deco {
+            nf: 3,
+            gap: 2,
+            eps: 0.01,
+        };
         let mut e = x.clone();
         d.ensemble(&mut e, 10).unwrap();
         // the same filter by hand

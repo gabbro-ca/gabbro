@@ -41,17 +41,29 @@ macro_rules! real {
 
             #[inline(always)]
             fn fadd(self, o: $t) -> $t {
-                if cfg!(feature = "algebraic") { self.algebraic_add(o) } else { self + o }
+                if cfg!(feature = "algebraic") {
+                    self.algebraic_add(o)
+                } else {
+                    self + o
+                }
             }
 
             #[inline(always)]
             fn fsub(self, o: $t) -> $t {
-                if cfg!(feature = "algebraic") { self.algebraic_sub(o) } else { self - o }
+                if cfg!(feature = "algebraic") {
+                    self.algebraic_sub(o)
+                } else {
+                    self - o
+                }
             }
 
             #[inline(always)]
             fn fmul(self, o: $t) -> $t {
-                if cfg!(feature = "algebraic") { self.algebraic_mul(o) } else { self * o }
+                if cfg!(feature = "algebraic") {
+                    self.algebraic_mul(o)
+                } else {
+                    self * o
+                }
             }
         }
     };

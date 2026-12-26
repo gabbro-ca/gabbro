@@ -13,8 +13,8 @@
 
 use multiversion::multiversion;
 
-use crate::{bail, Real, Result};
 use crate::token;
+use crate::{Real, Result, bail};
 
 /// The first tap's lag in whole samples, from the filter's `o` and the
 /// data's `d`, refused when not finite or off the grid. On the grid is
@@ -29,7 +29,11 @@ pub fn first_lag(o: f64, d: f64, n: usize, nf: usize) -> Result<i64> {
     let lag = o / d;
     let whole = lag.round();
     if lag.is_finite() && (lag - whole).abs() > 1e-6f64.max(2.0 * f64::EPSILON * lag.abs()) {
-        bail!("the filter's o1={} is not on the data's grid of d1={}", token::double(o), token::double(d));
+        bail!(
+            "the filter's o1={} is not on the data's grid of d1={}",
+            token::double(o),
+            token::double(d)
+        );
     }
     let (n, far) = (n as f64, n as f64 + nf as f64);
     Ok(whole.clamp(-far, n) as i64)
@@ -54,8 +58,15 @@ pub fn trace<T: Real, U: Real>(x: &[T], fr: &[f64], lag: i64, out: &mut [U]) {
             *o = U::zero();
             continue;
         }
-        let (f, x) = (&fr[lo as usize..hi as usize], &x[(base + lo) as usize..(base + hi) as usize]);
-        *o = U::of_f64(f.iter().zip(x).fold(0.0f64, |s, (&f, x)| s.fadd(f.fmul(x.as_()))));
+        let (f, x) = (
+            &fr[lo as usize..hi as usize],
+            &x[(base + lo) as usize..(base + hi) as usize],
+        );
+        *o = U::of_f64(
+            f.iter()
+                .zip(x)
+                .fold(0.0f64, |s, (&f, x)| s.fadd(f.fmul(x.as_()))),
+        );
     }
 }
 
@@ -99,7 +110,10 @@ mod tests {
         assert_eq!(first_lag(-1e300, 1.0, 100, 5).unwrap(), -105);
         assert_eq!(first_lag(1.0, 1e-320, 100, 5).unwrap(), 100);
         let e = |r: Result<i64>| r.unwrap_err().to_string();
-        assert_eq!(e(first_lag(0.5, 1.0, 5, 2)), "the filter's o1=0.5 is not on the data's grid of d1=1");
+        assert_eq!(
+            e(first_lag(0.5, 1.0, 5, 2)),
+            "the filter's o1=0.5 is not on the data's grid of d1=1"
+        );
         assert!(e(first_lag(f64::INFINITY, 1.0, 5, 2)).contains("is not finite"));
     }
 }

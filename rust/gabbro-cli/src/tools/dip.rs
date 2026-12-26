@@ -7,9 +7,9 @@
 use std::num::NonZeroUsize;
 
 use clap::ArgMatches;
-use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::kernels::quantile::Notes;
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -83,6 +83,13 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        cli::run_noted(Self::NAME, m, &self.common, self.step_with(notes.clone())?, &notes, &[])
+        cli::run_noted(
+            Self::NAME,
+            m,
+            &self.common,
+            self.step_with(notes.clone())?,
+            &notes,
+            &[],
+        )
     }
 }

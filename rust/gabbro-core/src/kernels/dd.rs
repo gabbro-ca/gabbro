@@ -26,7 +26,10 @@ pub fn type_named(name: &str) -> Option<Dtype> {
 
 /// dd's name for `dtype`, or the numpy name of a type dd has none for.
 pub fn type_name(dtype: Dtype) -> &'static str {
-    TYPES.iter().find(|&&(_, d)| d == dtype).map_or(dtype.name(), |(n, _)| n)
+    TYPES
+        .iter()
+        .find(|&&(_, d)| d == dtype)
+        .map_or(dtype.name(), |(n, _)| n)
 }
 
 /// The samples of `b`, of type `from`, as `to`. Every value passes
@@ -77,9 +80,14 @@ fn to_type<S: Sample>(bytes: &[u8], to: Dtype) -> Block {
 
 /// Samples of `S` in host-order `bytes` as `D`, in one pass. The bytes of
 /// a raw block need not be aligned for `S`, so each sample is read whole.
-#[allow(clippy::chunks_exact_to_as_chunks, reason = "the chunk is a type parameter's size, which as_chunks can't take")]
+#[allow(
+    clippy::chunks_exact_to_as_chunks,
+    reason = "the chunk is a type parameter's size, which as_chunks can't take"
+)]
 fn map<S: Sample, D: Sample>(bytes: &[u8]) -> Block {
-    let v = bytes.chunks_exact(size_of::<S>()).map(|c| D::from_c64(bytemuck::pod_read_unaligned::<S>(c).to_c64()));
+    let v = bytes
+        .chunks_exact(size_of::<S>())
+        .map(|c| D::from_c64(bytemuck::pod_read_unaligned::<S>(c).to_c64()));
     D::block(v.collect())
 }
 
@@ -162,30 +170,51 @@ mod tests {
     use super::*;
 
     fn raw_of<T: Pod>(v: &[T]) -> Block {
-        Block::Raw { esize: size_of::<T>(), bytes: bytemuck::cast_slice(v).to_vec() }
+        Block::Raw {
+            esize: size_of::<T>(),
+            bytes: bytemuck::cast_slice(v).to_vec(),
+        }
     }
 
     #[test]
     fn narrowing_truncates_saturates_and_zeroes_nan() {
         let b = Block::F32(vec![2.7, -2.7, 1e10, -1e10, f32::NAN, 300.0, -1.0]);
-        assert_eq!(convert(b.clone(), Dtype::F32, Dtype::I32), raw_of(&[2i32, -2, i32::MAX, i32::MIN, 0, 300, -1]));
-        assert_eq!(convert(b.clone(), Dtype::F32, Dtype::I16), raw_of(&[2i16, -2, i16::MAX, i16::MIN, 0, 300, -1]));
-        assert_eq!(convert(b.clone(), Dtype::F32, Dtype::U8), raw_of(&[2u8, 0, 255, 0, 0, 255, 0]));
+        assert_eq!(
+            convert(b.clone(), Dtype::F32, Dtype::I32),
+            raw_of(&[2i32, -2, i32::MAX, i32::MIN, 0, 300, -1])
+        );
+        assert_eq!(
+            convert(b.clone(), Dtype::F32, Dtype::I16),
+            raw_of(&[2i16, -2, i16::MAX, i16::MIN, 0, 300, -1])
+        );
+        assert_eq!(
+            convert(b.clone(), Dtype::F32, Dtype::U8),
+            raw_of(&[2u8, 0, 255, 0, 0, 255, 0])
+        );
     }
 
     #[test]
     fn complex_keeps_the_real_part_and_reals_gain_a_zero_one() {
         let z = Block::C32(vec![Complex::new(1.5, -2.0), Complex::new(-3.0, 4.0)]);
-        assert_eq!(convert(z.clone(), Dtype::C32, Dtype::F64), Block::F64(vec![1.5, -3.0]));
+        assert_eq!(
+            convert(z.clone(), Dtype::C32, Dtype::F64),
+            Block::F64(vec![1.5, -3.0])
+        );
         let i = raw_of(&[7i16, -8]);
-        assert_eq!(convert(i.clone(), Dtype::I16, Dtype::C32), Block::C32(vec![Complex::new(7.0, 0.0), Complex::new(-8.0, 0.0)]));
+        assert_eq!(
+            convert(i.clone(), Dtype::I16, Dtype::C32),
+            Block::C32(vec![Complex::new(7.0, 0.0), Complex::new(-8.0, 0.0)])
+        );
     }
 
     #[test]
     fn int_to_double_and_back_is_exact() {
         let i = raw_of(&[i32::MIN, -1, 0, 1, i32::MAX]);
         let d = convert(i.clone(), Dtype::I32, Dtype::F64);
-        assert_eq!(d, Block::F64(vec![i32::MIN as f64, -1.0, 0.0, 1.0, i32::MAX as f64]));
+        assert_eq!(
+            d,
+            Block::F64(vec![i32::MIN as f64, -1.0, 0.0, 1.0, i32::MAX as f64])
+        );
         assert_eq!(convert(d.clone(), Dtype::F64, Dtype::I32), i);
     }
 }

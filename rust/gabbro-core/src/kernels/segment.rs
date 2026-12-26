@@ -9,7 +9,7 @@ use std::num::NonZeroUsize;
 
 use crate::axis::snap;
 use crate::meta::numbered;
-use crate::{bail, Axis, Meta, Result};
+use crate::{Axis, Meta, Result, bail};
 
 /// A cut of axis 1: `len` samples a segment, one starting every `hop`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,9 +45,19 @@ impl Segment {
             label: Some("Window".into()),
             unit: ax1.unit.clone(),
         };
-        let own = Axis { n: self.len.get(), o: 0.0, ..ax1 };
-        out.axes = [own, win].into_iter().chain(m.axes.iter().skip(1).cloned()).collect();
-        let (epochs, mut keys): (Vec<_>, Vec<_>) = out.keys.drain(..).partition(|kv| kv.key.starts_with("epoch"));
+        let own = Axis {
+            n: self.len.get(),
+            o: 0.0,
+            ..ax1
+        };
+        out.axes = [own, win]
+            .into_iter()
+            .chain(m.axes.iter().skip(1).cloned())
+            .collect();
+        let (epochs, mut keys): (Vec<_>, Vec<_>) = out
+            .keys
+            .drain(..)
+            .partition(|kv| kv.key.starts_with("epoch"));
         for mut kv in epochs {
             // every numbered epoch moves up one, as its axis does, so one
             // that names no axis of the input names none of the output
@@ -82,13 +92,21 @@ mod tests {
     use crate::Kv;
 
     fn seg(len: usize, hop: usize) -> Segment {
-        Segment { len: NonZeroUsize::new(len).unwrap(), hop: NonZeroUsize::new(hop).unwrap() }
+        Segment {
+            len: NonZeroUsize::new(len).unwrap(),
+            hop: NonZeroUsize::new(hop).unwrap(),
+        }
     }
 
     #[test]
     fn segments_overlap_and_a_short_tail_is_dropped() {
         let v: Vec<i32> = (0..7).chain(10..17).collect();
-        assert_eq!(seg(3, 2).apply(&v, 7, 1), [0, 1, 2, 2, 3, 4, 4, 5, 6, 10, 11, 12, 12, 13, 14, 14, 15, 16]);
+        assert_eq!(
+            seg(3, 2).apply(&v, 7, 1),
+            [
+                0, 1, 2, 2, 3, 4, 4, 5, 6, 10, 11, 12, 12, 13, 14, 14, 15, 16
+            ]
+        );
         assert_eq!(seg(4, 4).apply(&v, 7, 1), [0, 1, 2, 3, 10, 11, 12, 13]);
         assert!(seg(8, 1).count(7).is_err());
     }
@@ -96,21 +114,62 @@ mod tests {
     #[test]
     fn the_header_puts_the_starts_on_axis_2_and_moves_the_epochs() {
         let m = Meta {
-            axes: vec![Axis { label: Some("Time".into()), unit: Some("s".into()), ..Axis::new(10, 0.1, -1.0) }, Axis::new(3, 2.0, 5.0)],
-            keys: vec![Kv::new("epoch1", "t1"), Kv::new("x", "1"), Kv::new("epoch2", "t2"), Kv::new("epochal", "k")],
+            axes: vec![
+                Axis {
+                    label: Some("Time".into()),
+                    unit: Some("s".into()),
+                    ..Axis::new(10, 0.1, -1.0)
+                },
+                Axis::new(3, 2.0, 5.0),
+            ],
+            keys: vec![
+                Kv::new("epoch1", "t1"),
+                Kv::new("x", "1"),
+                Kv::new("epoch2", "t2"),
+                Kv::new("epochal", "k"),
+            ],
             ..Meta::default()
         };
         let out = seg(4, 2).meta(&m).unwrap();
-        let a: Vec<_> = out.axes.iter().map(|a| (a.n, a.d, a.o, a.label.clone())).collect();
-        assert_eq!(a, [(4, 0.1, 0.0, Some("Time".into())), (4, 0.2, -1.0, Some("Window".into())), (3, 2.0, 5.0, None)]);
+        let a: Vec<_> = out
+            .axes
+            .iter()
+            .map(|a| (a.n, a.d, a.o, a.label.clone()))
+            .collect();
+        assert_eq!(
+            a,
+            [
+                (4, 0.1, 0.0, Some("Time".into())),
+                (4, 0.2, -1.0, Some("Window".into())),
+                (3, 2.0, 5.0, None)
+            ]
+        );
         assert_eq!(out.axes[1].unit.as_deref(), Some("s"));
         let keys: Vec<_> = out.keys.iter().map(|kv| kv.key.as_str()).collect();
         assert_eq!(keys, ["x", "epoch2", "epoch3", "epochal"]);
         // an epoch naming no axis of the input (a stale epoch3 here) moves
         // past the output's axes too, never onto the name epoch2 takes
-        let stale = Meta { keys: vec![Kv::new("epoch2", "t2"), Kv::new("epoch3", "old"), Kv::new(format!("epoch{}", usize::MAX), "z")], ..m };
+        let stale = Meta {
+            keys: vec![
+                Kv::new("epoch2", "t2"),
+                Kv::new("epoch3", "old"),
+                Kv::new(format!("epoch{}", usize::MAX), "z"),
+            ],
+            ..m
+        };
         let out = seg(4, 2).meta(&stale).unwrap();
-        let keys: Vec<_> = out.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect();
-        assert_eq!(keys, ["epoch3=t2", "epoch4=old", format!("epoch{}=z", usize::MAX).as_str()]);
+        let keys: Vec<_> = out
+            .keys
+            .iter()
+            .map(|kv| format!("{}={}", kv.key, kv.val))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "epoch3=t2",
+                "epoch4=old",
+                format!("epoch{}=z", usize::MAX).as_str()
+            ]
+        );
     }
 }

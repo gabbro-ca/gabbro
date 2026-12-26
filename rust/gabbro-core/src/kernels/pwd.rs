@@ -7,8 +7,8 @@
 
 use rayon::prelude::*;
 
-use crate::kernels::plane::{resid, Slope};
 use crate::Real;
+use crate::kernels::plane::{Slope, resid};
 
 /// The destructor over panels of `n1` samples (at least 3) by `n2` traces
 /// (at least 2), along `slope`.
@@ -47,8 +47,14 @@ mod tests {
     #[test]
     fn a_ramp_at_its_own_slope_is_destroyed_and_the_last_trace_is_zero() {
         let (n1, n2) = (6, 3);
-        let x: Vec<f32> = (0..2 * n2).flat_map(|j| (0..n1).map(move |i| i as f32 - 0.5 * (j % n2) as f32)).collect();
-        let k = Pwd { n1, n2, slope: Slope::Const(0.5) };
+        let x: Vec<f32> = (0..2 * n2)
+            .flat_map(|j| (0..n1).map(move |i| i as f32 - 0.5 * (j % n2) as f32))
+            .collect();
+        let k = Pwd {
+            n1,
+            n2,
+            slope: Slope::Const(0.5),
+        };
         let mut out = vec![1.0f32; x.len()];
         k.apply(&x, &mut out);
         assert!(out.iter().all(|v| v.abs() < 1e-6), "{out:?}");
@@ -57,9 +63,15 @@ mod tests {
     #[test]
     fn a_field_reads_its_own_sample_and_a_double_output_keeps_double() {
         let (n1, n2) = (5, 2);
-        let x: Vec<f64> = (0..n2).flat_map(|j| (0..n1).map(move |i| (i * i) as f64 + j as f64)).collect();
+        let x: Vec<f64> = (0..n2)
+            .flat_map(|j| (0..n1).map(move |i| (i * i) as f64 + j as f64))
+            .collect();
         let field: Vec<f64> = (0..n1 * n2).map(|k| 0.1 * k as f64).collect();
-        let k = Pwd { n1, n2, slope: Slope::Field(field.clone()) };
+        let k = Pwd {
+            n1,
+            n2,
+            slope: Slope::Field(field.clone()),
+        };
         let mut out = vec![0.0f64; x.len()];
         k.apply(&x, &mut out);
         for i in 0..n1 {

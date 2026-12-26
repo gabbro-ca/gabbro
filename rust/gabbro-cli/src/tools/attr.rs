@@ -6,16 +6,16 @@
 
 use std::io::Write;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::{Reader, Source};
 use gabbro_core::kernels::attr::{Stats, Want};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Result};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
-use crate::tools::disfil::{report_begin, report_files, samples};
 use crate::tools::ToolArgs;
+use crate::tools::disfil::{report_begin, report_files, samples};
 
 /// Elements a read takes at a time.
 const CHUNK: usize = 4096;

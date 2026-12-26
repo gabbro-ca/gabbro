@@ -31,7 +31,7 @@ use rayon::prelude::*;
 
 use crate::axis::Axis;
 use crate::meta::Meta;
-use crate::{bail, Error, Result};
+use crate::{Error, Result, bail};
 
 /// The most crossings per branch, and the most branches.
 pub const MAXZ: usize = 256;
@@ -231,7 +231,9 @@ impl Zerocross {
             || !self.slopemax.is_finite()
             || self.t0mute < 0
         {
-            bail!("need 0 <= dmin <= dmax, and --smin, --vmin, --v0min and --t0mute not negative, --slopemax finite");
+            bail!(
+                "need 0 <= dmin <= dmax, and --smin, --vmin, --v0min and --t0mute not negative, --slopemax finite"
+            );
         }
         let most = MAXZ as i32;
         if !(1..=most).contains(&self.ncross) || !(1..=most).contains(&self.nbranch) {
@@ -246,7 +248,10 @@ impl Zerocross {
     /// The first diagonal offset of a curve and how many there are: kmin
     /// to kmax, taken the other way round when given so.
     pub fn offsets(&self) -> (i64, usize) {
-        let (lo, hi) = (i64::from(self.kmin.min(self.kmax)), i64::from(self.kmin.max(self.kmax)));
+        let (lo, hi) = (
+            i64::from(self.kmin.min(self.kmax)),
+            i64::from(self.kmin.max(self.kmax)),
+        );
         (lo, (hi - lo + 1) as usize)
     }
 }
@@ -254,7 +259,10 @@ impl Zerocross {
 /// The name at `idx` of a comma-separated list, trimmed of spaces, or ""
 /// past its end.
 fn list_item(names: &str, idx: usize) -> &str {
-    names.split(',').nth(idx).map_or("", |s| s.trim_matches(' '))
+    names
+        .split(',')
+        .nth(idx)
+        .map_or("", |s| s.trim_matches(' '))
 }
 
 /// `s` read whole as strtol reads base 10 (leading white space, a sign,
@@ -272,7 +280,11 @@ fn c_long(s: &str) -> Option<i64> {
     }
     Some(digits.bytes().fold(0i64, |v, b| {
         let d = i64::from(b - b'0');
-        if neg { v.saturating_mul(10).saturating_sub(d) } else { v.saturating_mul(10).saturating_add(d) }
+        if neg {
+            v.saturating_mul(10).saturating_sub(d)
+        } else {
+            v.saturating_mul(10).saturating_add(d)
+        }
     }))
 }
 
@@ -294,7 +306,13 @@ fn head(s: &str, n: usize) -> &str {
 /// the only block of a volume of one block whatever its name, and block 0
 /// where there is no list; several blocks with no ZZ are refused with the
 /// values to give (issue #270).
-pub fn block(src: &str, names: Option<&str>, blk: Option<&str>, nblk: usize, n4: usize) -> Result<(usize, String)> {
+pub fn block(
+    src: &str,
+    names: Option<&str>,
+    blk: Option<&str>,
+    nblk: usize,
+    n4: usize,
+) -> Result<(usize, String)> {
     let given = blk.is_some();
     let blk = blk.unwrap_or(if names.is_some() { "ZZ" } else { "0" });
     let mut ib = None;
@@ -323,7 +341,10 @@ pub fn block(src: &str, names: Option<&str>, blk: Option<&str>, nblk: usize, n4:
         Some(ib) => ib,
         None => {
             let Some(v) = c_long(blk) else {
-                bail!("--block={blk} is not among {}", names.unwrap_or("the blocks, which have no names"));
+                bail!(
+                    "--block={blk} is not among {}",
+                    names.unwrap_or("the blocks, which have no names")
+                );
             };
             match usize::try_from(v).ok().filter(|&v| v < nblk) {
                 Some(v) => v,
@@ -348,25 +369,43 @@ pub fn kernel_of(
     kernel: Option<Kernel>,
     fold: Option<Fold>,
 ) -> Result<(Kernel, Fold, Option<String>)> {
-    let lbl = if blk == bname { bname.to_string() } else { format!("{} ({bname})", head(blk, 32)) };
+    let lbl = if blk == bname {
+        bname.to_string()
+    } else {
+        format!("{} ({bname})", head(blk, 32))
+    };
     let want = match bname {
         _ if !named => None,
         "ZZ" => Some(Kernel::J0),
         "RR" | "TT" => Some(Kernel::Dj1),
         "ZR" | "RZ" => Some(Kernel::J1),
         "RT" | "TR" | "ZT" | "TZ" => {
-            bail!("block {lbl} has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)")
+            bail!(
+                "block {lbl} has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)"
+            )
         }
         _ => None,
     };
     let kern = kernel.or(want).unwrap_or(Kernel::J0);
     if let Some(w) = want.filter(|&w| w != kern) {
-        bail!("block {lbl} reads with --kernel={}, not --kernel={}", w.name(), kern.name());
+        bail!(
+            "block {lbl} reads with --kernel={}, not --kernel={}",
+            w.name(),
+            kern.name()
+        );
     }
-    let fold = fold.unwrap_or(if kern == Kernel::J1 { Fold::Odd } else { Fold::Even });
+    let fold = fold.unwrap_or(if kern == Kernel::J1 {
+        Fold::Odd
+    } else {
+        Fold::Even
+    });
     let odd = kern == Kernel::J1;
     let note = ((odd && fold == Fold::Even) || (!odd && fold == Fold::Odd)).then(|| {
-        format!("fold={} does not match kernel={}: the folded trace cancels the signal", fold.name(), kern.name())
+        format!(
+            "fold={} does not match kernel={}: the folded trace cancels the signal",
+            fold.name(),
+            kern.name()
+        )
     });
     Ok((kern, fold, note))
 }
@@ -390,7 +429,13 @@ impl Pairs {
     /// `dmin` and `dmax`; none is refused.
     pub fn of(xy: &[f64], dmin: f64, dmax: f64) -> Result<Pairs> {
         let nrec = xy.len() / 2;
-        let mut p = Pairs { master: Vec::new(), receiver: Vec::new(), dist: Vec::new(), start: Vec::new(), same: 0 };
+        let mut p = Pairs {
+            master: Vec::new(),
+            receiver: Vec::new(),
+            dist: Vec::new(),
+            start: Vec::new(),
+            same: 0,
+        };
         for i3 in 0..nrec {
             p.start.push(p.master.len());
             for i2 in 0..i3 {
@@ -424,7 +469,9 @@ impl Pairs {
 
     /// The pairs of master `m`: each one's receiver and separation.
     pub fn of_master(&self, m: usize) -> Vec<(usize, f32)> {
-        (self.start[m]..self.start[m + 1]).map(|p| (self.receiver[p], self.dist[p])).collect()
+        (self.start[m]..self.start[m + 1])
+            .map(|p| (self.receiver[p], self.dist[p]))
+            .collect()
     }
 
     /// The rows of the pair table of master `m`: master, receiver, and
@@ -433,7 +480,14 @@ impl Pairs {
         (self.start[m]..self.start[m + 1])
             .flat_map(|p| {
                 let (a, b) = (self.master[p], self.receiver[p]);
-                [a as f32, b as f32, xy[2 * a] as f32, xy[2 * a + 1] as f32, xy[2 * b] as f32, xy[2 * b + 1] as f32]
+                [
+                    a as f32,
+                    b as f32,
+                    xy[2 * a] as f32,
+                    xy[2 * a + 1] as f32,
+                    xy[2 * b] as f32,
+                    xy[2 * b + 1] as f32,
+                ]
             })
             .collect()
     }
@@ -523,7 +577,15 @@ impl Scan {
     /// under the options `z`, the kernel and the fold chosen, making the
     /// side outputs `sides`. The transform is four times nt rounded up to
     /// a power of 2, or pad rounded up; either past 2^26 is refused.
-    pub fn new(z: &Zerocross, kern: Kernel, fold: Fold, nt: usize, o1: f64, d1: f64, sides: Sides) -> Result<Scan> {
+    pub fn new(
+        z: &Zerocross,
+        kern: Kernel,
+        fold: Fold,
+        nt: usize,
+        o1: f64,
+        d1: f64,
+        sides: Sides,
+    ) -> Result<Scan> {
         let it0 = if o1 < 0.0 {
             let v = (-o1 / d1).round();
             if v >= nt as f64 { nt - 1 } else { v as usize }
@@ -574,7 +636,9 @@ impl Scan {
             kz: kern.zeros(nb),
             sides,
             curve_rules: (z.vmin as f32, z.v0min as f32, z.slopemax as f32),
-            pool: (0..rayon::current_num_threads().max(1)).map(|_| Mutex::new(None)).collect(),
+            pool: (0..rayon::current_num_threads().max(1))
+                .map(|_| Mutex::new(None))
+                .collect(),
         })
     }
 
@@ -591,7 +655,14 @@ impl Scan {
     /// The dots' header: complex, axis 1 the crossings, axis 2 the
     /// branches, axis 3 the `npair` pairs, the kernel recorded as kernel=.
     pub fn dots_meta(&self, npair: usize) -> Meta {
-        self.side_meta(vec![labelled(self.nz, 0.0, "Crossing"), labelled(self.nb, 0.0, "Branch"), labelled(npair, 0.0, "Pair")], true)
+        self.side_meta(
+            vec![
+                labelled(self.nz, 0.0, "Crossing"),
+                labelled(self.nb, 0.0, "Branch"),
+                labelled(npair, 0.0, "Pair"),
+            ],
+            true,
+        )
     }
 
     /// The curves' header (complex, with kernel=), and their mask's
@@ -609,17 +680,29 @@ impl Scan {
     /// The pair table's header: float, six values (master, receiver,
     /// their x and y) on axis 1, the pairs on axis 2.
     pub fn pairs_meta(&self, npair: usize) -> Meta {
-        self.side_meta(vec![Axis::new(6, 1.0, 0.0), labelled(npair, 0.0, "Pair")], false)
+        self.side_meta(
+            vec![Axis::new(6, 1.0, 0.0), labelled(npair, 0.0, "Pair")],
+            false,
+        )
     }
 
     /// The group velocities' header: complex (f, U), axis 1 the
     /// crossings, axis 2 the pairs, with kernel=.
     pub fn gvel_meta(&self, npair: usize) -> Meta {
-        self.side_meta(vec![labelled(self.nz, 0.0, "Crossing"), labelled(npair, 0.0, "Pair")], true)
+        self.side_meta(
+            vec![
+                labelled(self.nz, 0.0, "Crossing"),
+                labelled(npair, 0.0, "Pair"),
+            ],
+            true,
+        )
     }
 
     fn side_meta(&self, axes: Vec<Axis>, kernel: bool) -> Meta {
-        let mut m = Meta { axes, ..Meta::default() };
+        let mut m = Meta {
+            axes,
+            ..Meta::default()
+        };
         if kernel {
             // a name of three letters at most, which a header always holds
             let _ = m.set("kernel", self.kern.name());
@@ -658,7 +741,8 @@ impl Scan {
 
     /// One pair: the trace `x` of nt lags, its stations `r_m` metres apart.
     fn pair(&self, x: &[f32], r_m: f32, w: &mut Work) -> Master {
-        let (nt, it0, nfft, ntc, nz, nb) = (self.nt, self.it0, self.nfft, self.ntc, self.nz, self.nb);
+        let (nt, it0, nfft, ntc, nz, nb) =
+            (self.nt, self.it0, self.nfft, self.ntc, self.nz, self.nb);
         // a trace holding a sample that is not finite is left out, read
         // as zeros, and counted, as ftan has it (issue #681)
         let bad = x.iter().any(|v| !v.is_finite());
@@ -668,8 +752,16 @@ impl Scan {
         let kmv = (nt - 1 - it0).min(nfft - 1);
         for k in 0..=kmv {
             let fwd = if bad { 0.0 } else { x[it0 + k] };
-            let rev = if !bad && fold != 0 && k <= it0 { x[it0 - k] } else { 0.0 };
-            w.tbuf[k] = if fold != 0 { 0.5f32 * (fwd + fold as f32 * rev) } else { fwd };
+            let rev = if !bad && fold != 0 && k <= it0 {
+                x[it0 - k]
+            } else {
+                0.0
+            };
+            w.tbuf[k] = if fold != 0 {
+                0.5f32 * (fwd + fold as f32 * rev)
+            } else {
+                fwd
+            };
         }
         let m = self.t0mute;
         if m > 0 {
@@ -695,7 +787,10 @@ impl Scan {
         // the crossings, each a dot on every branch
         w.dots.fill((0.0, 0.0));
         w.cnt.fill(0);
-        let mut out = Master { bad: u64::from(bad), ..Master::default() };
+        let mut out = Master {
+            bad: u64::from(bad),
+            ..Master::default()
+        };
         if self.sides.gvel {
             out.gvel = vec![Complex::new(0.0, 0.0); nz];
         }
@@ -715,7 +810,15 @@ impl Scan {
                     out.crossings += 1;
                     let mut kpk = -1;
                     if (self.smin > 0.0 || self.sides.gvel) && ntc >= 4 {
-                        let (s, k) = snr(&w.causal, self.dt, fx, r_m, &mut w.filt, &mut w.env, &mut w.hbuf);
+                        let (s, k) = snr(
+                            &w.causal,
+                            self.dt,
+                            fx,
+                            r_m,
+                            &mut w.filt,
+                            &mut w.env,
+                            &mut w.hbuf,
+                        );
                         kpk = k;
                         if self.smin > 0.0 && s < self.smin as f32 {
                             out.low += 1;
@@ -755,9 +858,19 @@ impl Scan {
                     let iz = b as i64 + self.kmin + ko as i64;
                     *p = usize::try_from(iz).ok().filter(|&iz| iz < nz);
                 }
-                curve(&w.dots, &w.pidx, nz, (vmin, v0min, slopemax), &mut w.cf, &mut w.cc, &mut w.mtmp);
-                out.curves.extend(w.cf.iter().zip(&w.cc).map(|(&f, &c)| Complex::new(f, c)));
-                out.mask.extend(w.mtmp.iter().map(|&k| if k { 1.0f32 } else { 0.0 }));
+                curve(
+                    &w.dots,
+                    &w.pidx,
+                    nz,
+                    (vmin, v0min, slopemax),
+                    &mut w.cf,
+                    &mut w.cc,
+                    &mut w.mtmp,
+                );
+                out.curves
+                    .extend(w.cf.iter().zip(&w.cc).map(|(&f, &c)| Complex::new(f, c)));
+                out.mask
+                    .extend(w.mtmp.iter().map(|&k| if k { 1.0f32 } else { 0.0 }));
             }
         }
         out
@@ -765,7 +878,10 @@ impl Scan {
 }
 
 fn labelled(n: usize, o: f64, label: &str) -> Axis {
-    Axis { label: Some(label.into()), ..Axis::new(n, 1.0, o) }
+    Axis {
+        label: Some(label.into()),
+        ..Axis::new(n, 1.0, o)
+    }
 }
 
 /// One thread's scratch.
@@ -864,8 +980,20 @@ fn butter3(wc: f64) -> [Biquad; 2] {
     let d1 = -8.0 + 2.0 * w2;
     let d2 = 4.0 - 2.0 * wd + w2;
     [
-        Biquad { b0: k / a0, b1: k / a0, b2: 0.0, a1: -(1.0 - k) / a0, a2: 0.0 },
-        Biquad { b0: w2 / d0, b1: 2.0 * w2 / d0, b2: w2 / d0, a1: d1 / d0, a2: d2 / d0 },
+        Biquad {
+            b0: k / a0,
+            b1: k / a0,
+            b2: 0.0,
+            a1: -(1.0 - k) / a0,
+            a2: 0.0,
+        },
+        Biquad {
+            b0: w2 / d0,
+            b1: 2.0 * w2 / d0,
+            b2: w2 / d0,
+            a1: d1 / d0,
+            a2: d2 / d0,
+        },
     ]
 }
 
@@ -939,7 +1067,15 @@ fn hilbert(x: &[f32], env: &mut [f32], buf: &mut [Complex<f32>]) {
 /// that window less five (at least two), and the peak's sample (-1 for
 /// none). A window past the trace's end, where C reads past its buffers,
 /// holds no peak, and the rms is of the samples there are.
-fn snr(tr: &[f32], dt: f32, fc: f32, r_m: f32, filt: &mut [f32], env: &mut [f32], hbuf: &mut [Complex<f32>]) -> (f32, isize) {
+fn snr(
+    tr: &[f32],
+    dt: f32,
+    fc: f32,
+    r_m: f32,
+    filt: &mut [f32],
+    env: &mut [f32],
+    hbuf: &mut [Complex<f32>],
+) -> (f32, isize) {
     let n = tr.len();
     let bw = fc * 0.15f32;
     let t_max = (n - 1) as f32 * dt;
@@ -972,7 +1108,11 @@ fn snr(tr: &[f32], dt: f32, fc: f32, r_m: f32, filt: &mut [f32], env: &mut [f32]
         rms2 += f64::from(v) * f64::from(v);
         cnt += 1;
     }
-    let mut noise = if cnt > 0 { (rms2 / f64::from(cnt)).sqrt() as f32 } else { 1e-30f32 };
+    let mut noise = if cnt > 0 {
+        (rms2 / f64::from(cnt)).sqrt() as f32
+    } else {
+        1e-30f32
+    };
     if noise < 1e-30f32 {
         noise = 1e-30f32;
     }
@@ -1021,7 +1161,11 @@ fn curve(
         }
         if !first {
             let df = f - prev_f;
-            let slope = if df > 1e-12f32 { (c - prev_c) / df } else { 0.0 };
+            let slope = if df > 1e-12f32 {
+                (c - prev_c) / df
+            } else {
+                0.0
+            };
             if slope > slope_max {
                 mask[b] = true;
                 continue;
@@ -1044,11 +1188,18 @@ fn curve(
 /// The line said once every master is done.
 pub fn summary(npair: usize, m: &Master, smin: f64) -> String {
     let tail = if smin > 0.0 {
-        if m.low > 0 { ", the rest below smin=" } else { "" }
+        if m.low > 0 {
+            ", the rest below smin="
+        } else {
+            ""
+        }
     } else {
         " (no ratio gate)"
     };
-    format!("{npair} pair(s), {} crossings, {} kept{tail}", m.crossings, m.kept)
+    format!(
+        "{npair} pair(s), {} crossings, {} kept{tail}",
+        m.crossings, m.kept
+    )
 }
 
 /// The threads the pairs of a master run on.
@@ -1062,17 +1213,32 @@ mod tests {
 
     #[test]
     fn the_zeros_are_the_kernels_to_float() {
-        let close = |z: &[f32], want: &[f64]| z.iter().zip(want).all(|(&a, &b)| (f64::from(a) - b).abs() < 1e-6);
-        assert!(close(&Kernel::J0.zeros(3), &[2.404825557695773, 5.520078110286311, 8.653727912911013]));
-        assert!(close(&Kernel::J1.zeros(2), &[3.8317059702075125, 7.015586669815619]));
-        assert!(close(&Kernel::Dj1.zeros(2), &[1.8411837813406593, 5.331442773525033]));
+        let close = |z: &[f32], want: &[f64]| {
+            z.iter()
+                .zip(want)
+                .all(|(&a, &b)| (f64::from(a) - b).abs() < 1e-6)
+        };
+        assert!(close(
+            &Kernel::J0.zeros(3),
+            &[2.404825557695773, 5.520078110286311, 8.653727912911013]
+        ));
+        assert!(close(
+            &Kernel::J1.zeros(2),
+            &[3.8317059702075125, 7.015586669815619]
+        ));
+        assert!(close(
+            &Kernel::Dj1.zeros(2),
+            &[1.8411837813406593, 5.331442773525033]
+        ));
         assert_eq!(Kernel::J0.zeros(40).len(), 40);
     }
 
     #[test]
     fn the_transform_is_the_dft() {
         let n = 16;
-        let x: Vec<Complex<f32>> = (0..n).map(|k| Complex::new((k as f32 * 0.7).sin(), (k as f32 * 0.3).cos())).collect();
+        let x: Vec<Complex<f32>> = (0..n)
+            .map(|k| Complex::new((k as f32 * 0.7).sin(), (k as f32 * 0.3).cos()))
+            .collect();
         let mut y = x.clone();
         fft(&mut y, -1);
         for (f, yf) in y.iter().enumerate() {
@@ -1084,64 +1250,165 @@ mod tests {
                     Complex::new(f64::from(v.re), f64::from(v.im)) * Complex::new(a.cos(), a.sin())
                 })
                 .sum();
-            assert!((f64::from(yf.re) - want.re).abs() < 1e-4 && (f64::from(yf.im) - want.im).abs() < 1e-4);
+            assert!(
+                (f64::from(yf.re) - want.re).abs() < 1e-4
+                    && (f64::from(yf.im) - want.im).abs() < 1e-4
+            );
         }
         // forward then inverse is n times the input
         fft(&mut y, 1);
-        assert!(y.iter().zip(&x).all(|(a, b)| (a.re / n as f32 - b.re).abs() < 1e-5 && (a.im / n as f32 - b.im).abs() < 1e-5));
+        assert!(
+            y.iter()
+                .zip(&x)
+                .all(|(a, b)| (a.re / n as f32 - b.re).abs() < 1e-5
+                    && (a.im / n as f32 - b.im).abs() < 1e-5)
+        );
     }
 
     #[test]
     fn the_options_are_checked_in_cs_order() {
         let err = |z: Zerocross| z.check().unwrap_err().to_string();
         assert!(Zerocross::default().check().is_ok());
-        assert_eq!(err(Zerocross { fmin: 2.0, fmax: 1.0, ..Default::default() }), "need 0 < fmin < fmax");
-        assert!(err(Zerocross { smin: -1.0, ..Default::default() }).starts_with("need 0 <= dmin <= dmax, and --smin"));
-        assert!(err(Zerocross { dmin: 5.0, dmax: 1.0, ..Default::default() }).starts_with("need 0 <= dmin"));
-        assert_eq!(err(Zerocross { ncross: 300, ..Default::default() }), "--ncross and --nbranch run from 1 to 256");
-        assert_eq!(err(Zerocross { kmin: 300, kmax: -300, ..Default::default() }), "--kmin to --kmax spans too many offsets");
-        assert_eq!(Zerocross { kmin: 6, kmax: -6, ..Default::default() }.offsets(), (-6, 13));
+        assert_eq!(
+            err(Zerocross {
+                fmin: 2.0,
+                fmax: 1.0,
+                ..Default::default()
+            }),
+            "need 0 < fmin < fmax"
+        );
+        assert!(
+            err(Zerocross {
+                smin: -1.0,
+                ..Default::default()
+            })
+            .starts_with("need 0 <= dmin <= dmax, and --smin")
+        );
+        assert!(
+            err(Zerocross {
+                dmin: 5.0,
+                dmax: 1.0,
+                ..Default::default()
+            })
+            .starts_with("need 0 <= dmin")
+        );
+        assert_eq!(
+            err(Zerocross {
+                ncross: 300,
+                ..Default::default()
+            }),
+            "--ncross and --nbranch run from 1 to 256"
+        );
+        assert_eq!(
+            err(Zerocross {
+                kmin: 300,
+                kmax: -300,
+                ..Default::default()
+            }),
+            "--kmin to --kmax spans too many offsets"
+        );
+        assert_eq!(
+            Zerocross {
+                kmin: 6,
+                kmax: -6,
+                ..Default::default()
+            }
+            .offsets(),
+            (-6, 13)
+        );
     }
 
     #[test]
     fn a_block_is_found_by_name_or_index_as_c_finds_it() {
-        assert_eq!(block("v", Some("ZZ,RR"), None, 2, 2).unwrap(), (0, "ZZ".into()));
-        assert_eq!(block("v", Some("ZZ, RR"), Some("RR"), 2, 2).unwrap(), (1, "RR".into()));
-        assert_eq!(block("v", Some("ZZ,RR"), Some("1"), 2, 2).unwrap(), (1, "RR".into()));
-        assert_eq!(block("v", Some("self"), None, 1, 1).unwrap(), (0, "self".into()));
+        assert_eq!(
+            block("v", Some("ZZ,RR"), None, 2, 2).unwrap(),
+            (0, "ZZ".into())
+        );
+        assert_eq!(
+            block("v", Some("ZZ, RR"), Some("RR"), 2, 2).unwrap(),
+            (1, "RR".into())
+        );
+        assert_eq!(
+            block("v", Some("ZZ,RR"), Some("1"), 2, 2).unwrap(),
+            (1, "RR".into())
+        );
+        assert_eq!(
+            block("v", Some("self"), None, 1, 1).unwrap(),
+            (0, "self".into())
+        );
         assert_eq!(block("v", None, None, 3, 3).unwrap(), (0, String::new()));
-        assert_eq!(block("v", None, Some(" +2"), 3, 3).unwrap(), (2, String::new()));
+        assert_eq!(
+            block("v", None, Some(" +2"), 3, 3).unwrap(),
+            (2, String::new())
+        );
         let err = |names, blk, nblk| block("stdin", names, blk, nblk, 1).unwrap_err().to_string();
-        assert!(err(Some("ZZ,RR"), None, 1).starts_with("stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): "));
-        assert!(err(Some("NN,EE"), None, 2).ends_with("give --block one of those names, or an index from 0 to 1"));
-        assert_eq!(err(Some("self"), Some("ZZ"), 1), "--block=ZZ is not among self");
-        assert_eq!(err(None, Some("x"), 1), "--block=x is not among the blocks, which have no names");
+        assert!(
+            err(Some("ZZ,RR"), None, 1)
+                .starts_with("stdin names 2 blocks in xcorr_blocks= but holds 1 (n4=1): ")
+        );
+        assert!(
+            err(Some("NN,EE"), None, 2)
+                .ends_with("give --block one of those names, or an index from 0 to 1")
+        );
+        assert_eq!(
+            err(Some("self"), Some("ZZ"), 1),
+            "--block=ZZ is not among self"
+        );
+        assert_eq!(
+            err(None, Some("x"), 1),
+            "--block=x is not among the blocks, which have no names"
+        );
         assert_eq!(err(None, Some("5"), 2), "block index 5 outside 2 blocks");
         assert_eq!(err(None, Some("-1"), 2), "block index -1 outside 2 blocks");
     }
 
     #[test]
     fn a_named_block_decides_its_kernel() {
-        assert_eq!(kernel_of(true, "RR", "RR", None, None).unwrap(), (Kernel::Dj1, Fold::Even, None));
-        assert_eq!(kernel_of(true, "ZR", "ZR", None, None).unwrap(), (Kernel::J1, Fold::Odd, None));
-        assert_eq!(kernel_of(false, "0", "", Some(Kernel::J1), None).unwrap().1, Fold::Odd);
-        let e = kernel_of(true, "1", "RT", None, None).unwrap_err().to_string();
-        assert_eq!(e, "block 1 (RT) has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)");
-        let e = kernel_of(true, "1", "RR", Some(Kernel::J0), None).unwrap_err().to_string();
+        assert_eq!(
+            kernel_of(true, "RR", "RR", None, None).unwrap(),
+            (Kernel::Dj1, Fold::Even, None)
+        );
+        assert_eq!(
+            kernel_of(true, "ZR", "ZR", None, None).unwrap(),
+            (Kernel::J1, Fold::Odd, None)
+        );
+        assert_eq!(
+            kernel_of(false, "0", "", Some(Kernel::J1), None).unwrap().1,
+            Fold::Odd
+        );
+        let e = kernel_of(true, "1", "RT", None, None)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            e,
+            "block 1 (RT) has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)"
+        );
+        let e = kernel_of(true, "1", "RR", Some(Kernel::J0), None)
+            .unwrap_err()
+            .to_string();
         assert_eq!(e, "block 1 (RR) reads with --kernel=dj1, not --kernel=j0");
         let (_, _, note) = kernel_of(false, "0", "", Some(Kernel::J1), Some(Fold::Even)).unwrap();
-        assert_eq!(note.as_deref(), Some("fold=even does not match kernel=j1: the folded trace cancels the signal"));
+        assert_eq!(
+            note.as_deref(),
+            Some("fold=even does not match kernel=j1: the folded trace cancels the signal")
+        );
     }
 
     #[test]
     fn the_pairs_are_the_programs_order() {
         let xy = [0.0, 0.0, 3.0, 0.0, 0.0, 4.0, 0.0, 4.0];
         let p = Pairs::of(&xy, 0.0, f64::INFINITY).unwrap();
-        assert_eq!((p.master.clone(), p.receiver.clone(), p.same), (vec![1, 2, 2, 3, 3], vec![0, 0, 1, 0, 1], 1));
+        assert_eq!(
+            (p.master.clone(), p.receiver.clone(), p.same),
+            (vec![1, 2, 2, 3, 3], vec![0, 0, 1, 0, 1], 1)
+        );
         assert_eq!(p.dist, vec![3.0, 4.0, 5.0, 4.0, 5.0]);
         assert_eq!(p.start, vec![0, 0, 1, 3, 5]);
         assert_eq!(p.table(1, &xy), vec![1.0, 0.0, 3.0, 0.0, 0.0, 0.0]);
-        assert_eq!(Pairs::of(&xy, 4.5, 4.9).unwrap_err().to_string(), "no pair between --dmin and --dmax");
+        assert_eq!(
+            Pairs::of(&xy, 4.5, 4.9).unwrap_err().to_string(),
+            "no pair between --dmin and --dmax"
+        );
     }
 
     #[test]
@@ -1151,8 +1418,24 @@ mod tests {
         let (mut cf, mut cc, mut mask) = ([9.0; 4], [9.0; 4], [false; 4]);
         // one per branch: 1 Hz kept, 0.5 Hz falls back, 2 Hz kept (its slope -50 under 0)
         let dots4: Vec<(f32, f32)> = dots.to_vec();
-        let n = curve(&dots4, &pick, 1, (0.0, 0.0, 0.0), &mut cf, &mut cc, &mut mask);
-        assert_eq!((n, cf, cc, mask), (2, [1.0, 2.0, 0.0, 0.0], [900.0, 850.0, 0.0, 0.0], [false, true, false, false]));
+        let n = curve(
+            &dots4,
+            &pick,
+            1,
+            (0.0, 0.0, 0.0),
+            &mut cf,
+            &mut cc,
+            &mut mask,
+        );
+        assert_eq!(
+            (n, cf, cc, mask),
+            (
+                2,
+                [1.0, 2.0, 0.0, 0.0],
+                [900.0, 850.0, 0.0, 0.0],
+                [false, true, false, false]
+            )
+        );
     }
 
     #[test]
@@ -1163,8 +1446,25 @@ mod tests {
         let mut x = vec![0.0f32; 2 * nh + 1];
         x[nh + j] = 1.0;
         x[nh - j] = 1.0;
-        let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 8, nbranch: 3, pad: Some(4096), ..Default::default() };
-        let s = Scan::new(&z, Kernel::J0, Fold::Even, x.len(), -(nh as f64) * dt, dt, Sides::default()).unwrap();
+        let z = Zerocross {
+            fmin: 1.0,
+            fmax: 20.0,
+            smin: 0.0,
+            ncross: 8,
+            nbranch: 3,
+            pad: Some(4096),
+            ..Default::default()
+        };
+        let s = Scan::new(
+            &z,
+            Kernel::J0,
+            Fold::Even,
+            x.len(),
+            -(nh as f64) * dt,
+            dt,
+            Sides::default(),
+        )
+        .unwrap();
         let r = 1000.0f32;
         let m = s.master(&x, &[(0, r)]);
         assert_eq!((m.dots.len(), m.crossings, m.kept, m.low), (24, 4, 4, 0));
@@ -1178,7 +1478,10 @@ mod tests {
             assert_eq!(d.im, (2.0 * PI * f64::from(d.re)) as f32 * r / s.zeros()[g]);
         }
         assert!(m.dots[4..8].iter().all(|d| d.re == 0.0 && d.im == 0.0));
-        assert_eq!(summary(1, &m, 0.0), "1 pair(s), 4 crossings, 4 kept (no ratio gate)");
+        assert_eq!(
+            summary(1, &m, 0.0),
+            "1 pair(s), 4 crossings, 4 kept (no ratio gate)"
+        );
     }
 
     #[test]
@@ -1194,13 +1497,33 @@ mod tests {
         }
         x[n + 3] = f32::NAN;
         x[2 * n + nh] = f32::INFINITY;
-        let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 8, nbranch: 3, pad: Some(4096), ..Default::default() };
-        let s = Scan::new(&z, Kernel::J0, Fold::Even, n, -(nh as f64) * dt, dt, Sides::default()).unwrap();
+        let z = Zerocross {
+            fmin: 1.0,
+            fmax: 20.0,
+            smin: 0.0,
+            ncross: 8,
+            nbranch: 3,
+            pad: Some(4096),
+            ..Default::default()
+        };
+        let s = Scan::new(
+            &z,
+            Kernel::J0,
+            Fold::Even,
+            n,
+            -(nh as f64) * dt,
+            dt,
+            Sides::default(),
+        )
+        .unwrap();
         let m = s.master(&x, &[(0, 1000.0), (1, 1000.0), (2, 1000.0)]);
         assert_eq!((m.dots.len(), m.crossings, m.kept, m.bad), (72, 4, 4, 2));
         assert!(m.dots[..24].iter().any(|d| d.re != 0.0));
         assert!(m.dots[24..].iter().all(|d| d.re == 0.0 && d.im == 0.0));
-        assert_eq!(bad_note(m.bad), "2 trace(s) held a sample that is not finite and were left out");
+        assert_eq!(
+            bad_note(m.bad),
+            "2 trace(s) held a sample that is not finite and were left out"
+        );
         let clean = s.master(&x[..n], &[(0, 1000.0)]);
         assert_eq!(clean.dots[..], m.dots[..24]);
         assert_eq!(clean.bad, 0);
