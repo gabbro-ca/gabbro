@@ -1,3 +1,5 @@
 # commits that only reformat, skipped by git blame (git config blame.ignoreRevsFile .git-blame-ignore-revs; GitHub reads it on its own)
 # rust: cargo fmt over the crates
 e47c587fc20542f434af0a74a24280ce15e8b133
+# rust: cargo fmt over the crates, after the merges
+a5b88ab39b24aa98844a6e7d7ff7f9cc1bc09649
