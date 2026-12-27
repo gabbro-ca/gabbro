@@ -117,9 +117,11 @@ jobs:
   ## (on the runner's own cpu it resolves to the instruction), with the
   ## pinned digests holding the bytes; and the workspace built and tested
   ## with 32 lanes, where the digests skip and the version says +lanes32.
+  ## ubuntu-24.04, since ubuntu-latest (26.04) installs its amd64v3
+  ## packages: its own libc needs AVX2, so nothing runs as a Nehalem there.
   sums:
     name: sums (nehalem, 32 lanes)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         shell: bash
