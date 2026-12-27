@@ -19,23 +19,25 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use num_complex::Complex;
-use serde_json::{json, Map, Value};
 use rayon::prelude::*;
-use zarrs::array::{data_type, ArrayBytes, CodecOptions, Array, ArrayBuilder, DataType, ElementOwned};
+use serde_json::{Map, Value, json};
+use zarrs::array::{
+    Array, ArrayBuilder, ArrayBytes, CodecOptions, DataType, ElementOwned, data_type,
+};
 use zarrs::filesystem::FilesystemStore;
 use zarrs::storage::byte_range::ByteRangeIterator;
 use zarrs::storage::{
-    Bytes, MaybeBytesIterator, OffsetBytesIterator, ReadableStorageTraits, StorageError, StoreKey, StorePrefix,
-    WritableStorageTraits,
+    Bytes, MaybeBytesIterator, OffsetBytesIterator, ReadableStorageTraits, StorageError, StoreKey,
+    StorePrefix, WritableStorageTraits,
 };
 
+use crate::Value as KeyValue;
 use crate::axis::Axis;
 use crate::io::dtype::Dtype;
-use crate::meta::{parse_double, Kv, Meta};
-use crate::Value as KeyValue;
 use crate::io::stream::same_file;
 use crate::io::{Sink, Source};
-use crate::{bail, Error, Result};
+use crate::meta::{Kv, Meta, parse_double};
+use crate::{Error, Result, bail};
 
 /// The attribute holding the header, and the spec version it follows.
 pub(crate) const ATTR: &str = "gabbro";
@@ -59,12 +61,19 @@ struct LocalStore {
 impl LocalStore {
     fn new(root: &Path) -> Result<LocalStore> {
         let fs = FilesystemStore::new(root).map_err(|e| zerr(root, e))?;
-        Ok(LocalStore { fs, root: root.to_path_buf() })
+        Ok(LocalStore {
+            fs,
+            root: root.to_path_buf(),
+        })
     }
 }
 
 impl ReadableStorageTraits for LocalStore {
-    fn get_partial_many<'a>(&'a self, key: &StoreKey, ranges: ByteRangeIterator<'a>) -> std::result::Result<MaybeBytesIterator<'a>, StorageError> {
+    fn get_partial_many<'a>(
+        &'a self,
+        key: &StoreKey,
+        ranges: ByteRangeIterator<'a>,
+    ) -> std::result::Result<MaybeBytesIterator<'a>, StorageError> {
         self.fs.get_partial_many(key, ranges)
     }
 
@@ -95,7 +104,11 @@ impl WritableStorageTraits for LocalStore {
         Ok(())
     }
 
-    fn set_partial_many(&self, key: &StoreKey, values: OffsetBytesIterator) -> std::result::Result<(), StorageError> {
+    fn set_partial_many(
+        &self,
+        key: &StoreKey,
+        values: OffsetBytesIterator,
+    ) -> std::result::Result<(), StorageError> {
         self.fs.set_partial_many(key, values)
     }
 
@@ -117,7 +130,9 @@ impl WritableStorageTraits for LocalStore {
 /// its writer stored, when it says one (docs/specs/chunkstore-v1.md,
 /// Round trip). A store with neither key reads as zarr has it.
 pub(crate) fn check_finished(path: &Path, attrs: &Map<String, Value>) -> Result<Option<u64>> {
-    let Some(a) = attrs.get(ATTR).and_then(Value::as_object) else { return Ok(None) };
+    let Some(a) = attrs.get(ATTR).and_then(Value::as_object) else {
+        return Ok(None);
+    };
     match a.get("finished") {
         None | Some(Value::Bool(true)) => {}
         Some(Value::Bool(false)) => bail!(
@@ -125,13 +140,19 @@ pub(crate) fn check_finished(path: &Path, attrs: &Map<String, Value>) -> Result<
              written yet would read as zeros; run it again (docs/specs/chunkstore-v1.md, Round trip)",
             path.display()
         ),
-        Some(_) => bail!("{}: the {ATTR} attribute finished is not true or false", path.display()),
+        Some(_) => bail!(
+            "{}: the {ATTR} attribute finished is not true or false",
+            path.display()
+        ),
     }
     match a.get("stored_chunks") {
         None => Ok(None),
         Some(v) => match v.as_u64() {
             Some(n) => Ok(Some(n)),
-            None => bail!("{}: the {ATTR} attribute stored_chunks is not a count", path.display()),
+            None => bail!(
+                "{}: the {ATTR} attribute stored_chunks is not a count",
+                path.display()
+            ),
         },
     }
 }
@@ -144,7 +165,11 @@ fn stored_chunks(path: &Path) -> Result<u64> {
         let mut n = 0;
         for e in fs::read_dir(d)? {
             let e = e?;
-            n += if e.file_type()?.is_dir() { files(&e.path())? } else { 1 };
+            n += if e.file_type()?.is_dir() {
+                files(&e.path())?
+            } else {
+                1
+            };
         }
         Ok(n)
     }
@@ -234,7 +259,9 @@ fn dtype_of(dt: &DataType) -> Option<Dtype> {
 pub fn chunk_shape(shape: &[u64], esize: usize) -> Vec<u64> {
     let row_bytes = shape[1..].iter().product::<u64>() as usize * esize;
     let rows = (CHUNK_BYTES / row_bytes.max(1)).clamp(1, shape[0].max(1) as usize) as u64;
-    std::iter::once(rows).chain(shape[1..].iter().map(|&n| n.max(1))).collect()
+    std::iter::once(rows)
+        .chain(shape[1..].iter().map(|&n| n.max(1)))
+        .collect()
 }
 
 /// The `gabbro` attribute for a header, as JSON text (for writers outside
@@ -249,8 +276,12 @@ pub fn attribute_json(m: &Meta) -> String {
 /// names the store in messages. Its chunks are not counted: the array
 /// may be anywhere, and the count is `ZarrIn::open`'s, for a local store.
 pub fn meta_of_json(path: &Path, shape: &[u64], attrs: &str) -> Result<Meta> {
-    let attrs: Map<String, Value> =
-        serde_json::from_str(attrs).map_err(|e| Error::new(format!("{}: the attributes are not a JSON object: {e}", path.display())))?;
+    let attrs: Map<String, Value> = serde_json::from_str(attrs).map_err(|e| {
+        Error::new(format!(
+            "{}: the attributes are not a JSON object: {e}",
+            path.display()
+        ))
+    })?;
     let m = meta_of(path, shape, &attrs)?;
     check_finished(path, &attrs)?;
     Ok(m)
@@ -297,7 +328,11 @@ pub(crate) fn attribute(m: &Meta) -> Value {
             Value::Object(e)
         })
         .collect();
-    let keys: Map<String, Value> = m.keys.iter().map(|kv| (kv.key.clone(), json_value(&kv.val))).collect();
+    let keys: Map<String, Value> = m
+        .keys
+        .iter()
+        .map(|kv| (kv.key.clone(), json_value(&kv.val)))
+        .collect();
     json!({ "store": STORE_VERSION, "axes": axes, "keys": keys, "history": m.history })
 }
 
@@ -318,14 +353,22 @@ fn attribute_written(m: &Meta, stored: Option<u64>) -> Value {
 pub(crate) fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) -> Result<Meta> {
     let counts: Vec<usize> = shape.iter().rev().map(|&n| n as usize).collect();
     let mut m = Meta::of_shape(&counts);
-    let Some(a) = attrs.get(ATTR) else { return Ok(m) };
+    let Some(a) = attrs.get(ATTR) else {
+        return Ok(m);
+    };
     let bad = |what: &str| Error::new(format!("{}: the {ATTR} attribute {what}", path.display()));
     let num = |v: Option<&Value>, default: f64| -> Result<f64> {
         match v {
             None => Ok(default),
-            Some(Value::String(s)) => parse_double(s).ok_or_else(|| bad("has an axis number that does not parse")),
-            Some(Value::Number(x)) => x.as_f64().ok_or_else(|| bad("has an axis number that does not parse")),
-            Some(_) => Err(bad("has an axis number that is neither a number nor a decimal string")),
+            Some(Value::String(s)) => {
+                parse_double(s).ok_or_else(|| bad("has an axis number that does not parse"))
+            }
+            Some(Value::Number(x)) => x
+                .as_f64()
+                .ok_or_else(|| bad("has an axis number that does not parse")),
+            Some(_) => Err(bad(
+                "has an axis number that is neither a number nor a decimal string",
+            )),
         }
     };
     let text = |v: Option<&Value>| -> Result<Option<String>> {
@@ -338,31 +381,58 @@ pub(crate) fn meta_of(path: &Path, shape: &[u64], attrs: &Map<String, Value>) ->
     if let Some(axes) = a.get("axes") {
         let axes = axes.as_array().ok_or_else(|| bad("axes is not a list"))?;
         if axes.len() != m.axes.len() {
-            return Err(bad(&format!("names {} axes for a {}-axis array", axes.len(), m.axes.len())));
+            return Err(bad(&format!(
+                "names {} axes for a {}-axis array",
+                axes.len(),
+                m.axes.len()
+            )));
         }
         for (ax, e) in m.axes.iter_mut().zip(axes) {
-            let e = e.as_object().ok_or_else(|| bad("has an axis that is not a mapping"))?;
-            *ax = Axis { n: ax.n, d: num(e.get("d"), 1.0)?, o: num(e.get("o"), 0.0)?, label: text(e.get("label"))?, unit: text(e.get("unit"))? };
+            let e = e
+                .as_object()
+                .ok_or_else(|| bad("has an axis that is not a mapping"))?;
+            *ax = Axis {
+                n: ax.n,
+                d: num(e.get("d"), 1.0)?,
+                o: num(e.get("o"), 0.0)?,
+                label: text(e.get("label"))?,
+                unit: text(e.get("unit"))?,
+            };
         }
     }
     if let Some(keys) = a.get("keys") {
-        let keys = keys.as_object().ok_or_else(|| bad("keys is not a mapping"))?;
+        let keys = keys
+            .as_object()
+            .ok_or_else(|| bad("keys is not a mapping"))?;
         for (k, v) in keys {
             let val = match v {
                 Value::String(s) => KeyValue::Str(s.clone()),
                 Value::Number(x) => match (x.as_i64(), x.as_f64()) {
                     (Some(i), _) => KeyValue::Int(i),
                     (None, Some(f)) if !x.is_u64() => KeyValue::Float(f),
-                    _ => return Err(bad(&format!("key {k} holds an integer past the range of an i64"))),
+                    _ => {
+                        return Err(bad(&format!(
+                            "key {k} holds an integer past the range of an i64"
+                        )));
+                    }
                 },
                 _ => return Err(bad("keys hold something other than numbers and strings")),
             };
-            m.keys.push(Kv { key: k.clone(), val });
+            m.keys.push(Kv {
+                key: k.clone(),
+                val,
+            });
         }
     }
     if let Some(h) = a.get("history") {
-        let h = h.as_array().ok_or_else(|| bad("history is not a list of lines"))?;
-        m.history = h.iter().map(|l| l.as_str().map(str::to_string)).collect::<Option<_>>().ok_or_else(|| bad("history is not a list of lines"))?;
+        let h = h
+            .as_array()
+            .ok_or_else(|| bad("history is not a list of lines"))?;
+        m.history = h
+            .iter()
+            .map(|l| l.as_str().map(str::to_string))
+            .collect::<Option<_>>()
+            .ok_or_else(|| bad("history is not a list of lines"))?;
     }
     Ok(m)
 }
@@ -401,7 +471,11 @@ impl ZarrIn {
             bail!("{}: a 0-axis array is not a hypercube", path.display());
         }
         let Some(dtype) = dtype_of(array.data_type()) else {
-            bail!("{}: gabbro holds no {} samples", path.display(), array.data_type());
+            bail!(
+                "{}: gabbro holds no {} samples",
+                path.display(),
+                array.data_type()
+            );
         };
         let meta = meta_of(path, &shape, array.attributes())?;
         // a chunk never written reads as the fill value, as zarr has it;
@@ -411,8 +485,22 @@ impl ZarrIn {
             Some(want) => check_chunks(path, want)?.into_iter().collect(),
             None => Vec::new(),
         };
-        let rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get() * batch();
-        Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, notes, array, next: 0, rows, buf: Vec::new(), at: 0 })
+        let rows = array
+            .chunk_shape(&vec![0; shape.len()])
+            .map_err(|e| zerr(path, e))?[0]
+            .get()
+            * batch();
+        Ok(ZarrIn {
+            path: path.to_path_buf(),
+            meta,
+            dtype,
+            notes,
+            array,
+            next: 0,
+            rows,
+            buf: Vec::new(),
+            at: 0,
+        })
     }
 
     /// The next run of rows of the slowest axis (a batch of whole chunks
@@ -423,10 +511,16 @@ impl ZarrIn {
             bail!("the input ended early");
         }
         let end = (self.next + self.rows).min(shape[0]);
-        let ranges: Vec<std::ops::Range<u64>> =
-            std::iter::once(self.next..end).chain(shape[1..].iter().map(|&n| 0..n)).collect();
-        fn get<T: ElementOwned + bytemuck::Pod>(a: &Array<Store>, r: &[std::ops::Range<u64>]) -> Result<Vec<u8>> {
-            let v: Vec<T> = a.retrieve_array_subset(&r).map_err(|e| Error::io(e.to_string()))?;
+        let ranges: Vec<std::ops::Range<u64>> = std::iter::once(self.next..end)
+            .chain(shape[1..].iter().map(|&n| 0..n))
+            .collect();
+        fn get<T: ElementOwned + bytemuck::Pod>(
+            a: &Array<Store>,
+            r: &[std::ops::Range<u64>],
+        ) -> Result<Vec<u8>> {
+            let v: Vec<T> = a
+                .retrieve_array_subset(&r)
+                .map_err(|e| Error::io(e.to_string()))?;
             Ok(bytes_of(&v).to_vec())
         }
         let a = &self.array;
@@ -491,7 +585,10 @@ impl ZarrOut {
     /// whole when the header comes.
     pub fn create(path: &Path, inputs: &[PathBuf]) -> Result<ZarrOut> {
         if path.exists() && !path.join("zarr.json").is_file() {
-            bail!("{} exists and is not a zarr array; refusing to replace it", path.display());
+            bail!(
+                "{} exists and is not a zarr array; refusing to replace it",
+                path.display()
+            );
         }
         // the store itself, or one holding an input (a group around the array read)
         let holds = |i: &PathBuf| match (fs::canonicalize(i), fs::canonicalize(path)) {
@@ -499,9 +596,16 @@ impl ZarrOut {
             _ => false,
         };
         if inputs.iter().any(|i| same_file(i, path) || holds(i)) {
-            bail!("'{}' is also an input; a tool cannot read and overwrite one store. write to another name, then mv", path.display());
+            bail!(
+                "'{}' is also an input; a tool cannot read and overwrite one store. write to another name, then mv",
+                path.display()
+            );
         }
-        Ok(ZarrOut { path: path.to_path_buf(), state: None, done: false })
+        Ok(ZarrOut {
+            path: path.to_path_buf(),
+            state: None,
+            done: false,
+        })
     }
 
     /// Write `bytes`, whole rows of the slowest axis, after those written:
@@ -522,15 +626,23 @@ impl ZarrOut {
         let first = w.next / w.rows;
         let a = &w.array;
         let tail = vec![0u64; a.shape().len() - 1];
-        whole.par_chunks(chunk_bytes).enumerate().try_for_each(|(i, c)| {
-            let idx: Vec<u64> = std::iter::once(first + i as u64).chain(tail.iter().copied()).collect();
-            a.store_chunk_opt(&idx, ArrayBytes::new_flen(c), &opts).map_err(ioerr)
-        })?;
+        whole
+            .par_chunks(chunk_bytes)
+            .enumerate()
+            .try_for_each(|(i, c)| {
+                let idx: Vec<u64> = std::iter::once(first + i as u64)
+                    .chain(tail.iter().copied())
+                    .collect();
+                a.store_chunk_opt(&idx, ArrayBytes::new_flen(c), &opts)
+                    .map_err(ioerr)
+            })?;
         if !rest.is_empty() {
             let from = w.next + (whole.len() / w.row_bytes) as u64;
-            let ranges: Vec<std::ops::Range<u64>> =
-                std::iter::once(from..w.next + n).chain(a.shape()[1..].iter().map(|&k| 0..k)).collect();
-            a.store_array_subset_opt(&ranges, ArrayBytes::new_flen(rest), &opts).map_err(ioerr)?;
+            let ranges: Vec<std::ops::Range<u64>> = std::iter::once(from..w.next + n)
+                .chain(a.shape()[1..].iter().map(|&k| 0..k))
+                .collect();
+            a.store_array_subset_opt(&ranges, ArrayBytes::new_flen(rest), &opts)
+                .map_err(ioerr)?;
         }
         w.next += n;
         Ok(())
@@ -547,12 +659,23 @@ impl ZarrOut {
                 w.next = w.array.shape()[0];
             }
             if w.next != w.array.shape()[0] {
-                bail!("{}: {} of {} rows written", self.path.display(), w.next, w.array.shape()[0]);
+                bail!(
+                    "{}: {} of {} rows written",
+                    self.path.display(),
+                    w.next,
+                    w.array.shape()[0]
+                );
             }
             // every row is in, and every chunk stored (zeros too): the
             // header says finished, with the count
-            let stored = if w.row_bytes == 0 { 0 } else { w.array.shape()[0].div_ceil(w.rows) };
-            w.array.attributes_mut().insert(ATTR.into(), attribute_written(&w.meta, Some(stored)));
+            let stored = if w.row_bytes == 0 {
+                0
+            } else {
+                w.array.shape()[0].div_ceil(w.rows)
+            };
+            w.array
+                .attributes_mut()
+                .insert(ATTR.into(), attribute_written(&w.meta, Some(stored)));
             write_metadata(&self.path, &w.array)?;
         } else {
             bail!("{}: no header was written", self.path.display());
@@ -600,12 +723,21 @@ impl Sink for ZarrOut {
             .build(store, "/")
             .map_err(|e| zerr(&self.path, e))?;
         array.store_metadata().map_err(|e| zerr(&self.path, e))?;
-        self.state = Some(Writing { array, meta: m.clone(), next: 0, rows, row_bytes, pending: Vec::new() });
+        self.state = Some(Writing {
+            array,
+            meta: m.clone(),
+            next: 0,
+            rows,
+            row_bytes,
+            pending: Vec::new(),
+        });
         Ok(())
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
-        let Some(w) = &mut self.state else { bail!("{}: samples before the header", self.path.display()) };
+        let Some(w) = &mut self.state else {
+            bail!("{}: samples before the header", self.path.display())
+        };
         // rows of no samples (an empty axis below the slowest) store
         // nothing; `finish` counts them
         if w.row_bytes == 0 {
@@ -669,8 +801,14 @@ mod tests {
         out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
         // no Drop cleanup, as a hard kill leaves it
         std::mem::forget(out);
-        let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
-        assert!(e.message().contains("didn't finish") && e.message().contains("finished: false"), "{}", e.message());
+        let e = ZarrIn::open(&p)
+            .err()
+            .expect("an unfinished store is refused");
+        assert!(
+            e.message().contains("didn't finish") && e.message().contains("finished: false"),
+            "{}",
+            e.message()
+        );
         let _ = fs::remove_dir_all(&p);
     }
 
@@ -681,7 +819,9 @@ mod tests {
         out.start(&Meta::of_shape(&[4, 3]), Dtype::F32).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
         std::mem::forget(out);
-        let e = ZarrIn::open(&p).err().expect("an unfinished store is refused");
+        let e = ZarrIn::open(&p)
+            .err()
+            .expect("an unfinished store is refused");
         assert!(e.message().contains("didn't finish"), "{}", e.message());
         let _ = fs::remove_dir_all(&p);
     }
@@ -736,7 +876,11 @@ mod tests {
     fn chunk_files(p: &Path) -> Vec<PathBuf> {
         fn walk(d: &Path, out: &mut Vec<PathBuf>) {
             for e in fs::read_dir(d).unwrap().map(|e| e.unwrap().path()) {
-                if e.is_dir() { walk(&e, out) } else { out.push(e) }
+                if e.is_dir() {
+                    walk(&e, out)
+                } else {
+                    out.push(e)
+                }
             }
         }
         let mut v = Vec::new();
@@ -758,7 +902,11 @@ mod tests {
         // fills with zeros, and the count cannot tell that from a loss
         let mut back = ZarrIn::open(&p).unwrap();
         assert_eq!(back.notes.len(), 1);
-        assert!(back.notes[0].contains("1 of the 1 chunks its writer stored are not there"), "{}", back.notes[0]);
+        assert!(
+            back.notes[0].contains("1 of the 1 chunks its writer stored are not there"),
+            "{}",
+            back.notes[0]
+        );
         let mut buf = vec![1u8; 48];
         back.read(&mut buf).unwrap();
         assert!(buf.iter().all(|&b| b == 0));
@@ -798,7 +946,10 @@ mod tests {
         assert_eq!(back.meta.history, meta().history);
         assert!(!p.join("zarr.json.tmp").exists());
         let a = &back.array.attributes()[ATTR];
-        assert_eq!((a["finished"].clone(), a["stored_chunks"].clone()), (json!(true), json!(1)));
+        assert_eq!(
+            (a["finished"].clone(), a["stored_chunks"].clone()),
+            (json!(true), json!(1))
+        );
         let _ = fs::remove_dir_all(&p);
     }
 
@@ -842,9 +993,20 @@ mod tests {
             });
             assert_eq!(a["keys"], want, "pass {pass}");
             let k = &a["keys"];
-            assert!(k["z"].is_i64() && k["x"].is_f64() && k["key2"].is_f64() && k["m"].is_f64(), "pass {pass}: {k}");
-            assert!(k["m"].as_f64().is_some_and(|v| v.is_sign_negative()), "pass {pass}: the sign of -0.0");
-            let back = meta_of(Path::new("x"), &[4], &Map::from_iter([(ATTR.to_string(), a)])).unwrap();
+            assert!(
+                k["z"].is_i64() && k["x"].is_f64() && k["key2"].is_f64() && k["m"].is_f64(),
+                "pass {pass}: {k}"
+            );
+            assert!(
+                k["m"].as_f64().is_some_and(|v| v.is_sign_negative()),
+                "pass {pass}: the sign of -0.0"
+            );
+            let back = meta_of(
+                Path::new("x"),
+                &[4],
+                &Map::from_iter([(ATTR.to_string(), a)]),
+            )
+            .unwrap();
             let mut h = Header::default();
             h.set_meta(&back).unwrap();
             let out = String::from_utf8(h.compose(None)).unwrap();
@@ -852,9 +1014,25 @@ mod tests {
             // and what was bare and is no such number in quotes
             let got: Vec<&str> = out.lines().take_while(|l| !l.starts_with("n1=")).collect();
             let lines = [
-                "z=42", "t0=\"1362117600.123456789\"", "date=\"2013.10\"", "ver=\"1.10\"", "rev=\"1234e56\"", "sta=\"NAN\"",
-                "x=2.0", "y=\"1e5\"", "q=\"inf\"", "w=\"nan\"", "big=\"1e20\"", "long=\"12345678901234567891\"",
-                "key1=\"0.50\"", "key2=1.0", "id=\"007\"", "dt=0.004", "m=-0.0", "name=\"AB 01\"", "num=\"42\"",
+                "z=42",
+                "t0=\"1362117600.123456789\"",
+                "date=\"2013.10\"",
+                "ver=\"1.10\"",
+                "rev=\"1234e56\"",
+                "sta=\"NAN\"",
+                "x=2.0",
+                "y=\"1e5\"",
+                "q=\"inf\"",
+                "w=\"nan\"",
+                "big=\"1e20\"",
+                "long=\"12345678901234567891\"",
+                "key1=\"0.50\"",
+                "key2=1.0",
+                "id=\"007\"",
+                "dt=0.004",
+                "m=-0.0",
+                "name=\"AB 01\"",
+                "num=\"42\"",
             ];
             assert_eq!(got, lines, "pass {pass}");
             m = Header::read(out.as_bytes()).unwrap().meta();

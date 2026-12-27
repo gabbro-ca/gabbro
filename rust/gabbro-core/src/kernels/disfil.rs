@@ -32,8 +32,14 @@ impl Sample {
         match self {
             Sample::F32(v) => format!(" {:>12}", token::float(v)),
             Sample::F64(v) => format!(" {:>12}", token::double(v)),
-            Sample::C32(re, im) => format!(" {:>20}", format!("({},{})", token::float(re), token::float(im))),
-            Sample::C64(re, im) => format!(" {:>20}", format!("({},{})", token::double(re), token::double(im))),
+            Sample::C32(re, im) => format!(
+                " {:>20}",
+                format!("({},{})", token::float(re), token::float(im))
+            ),
+            Sample::C64(re, im) => format!(
+                " {:>20}",
+                format!("({},{})", token::double(re), token::double(im))
+            ),
             Sample::Int(v) => format!("{v:13}"),
         }
     }
@@ -42,7 +48,11 @@ impl Sample {
 impl Listing {
     /// A listing of `per_line` values a line.
     pub fn new(per_line: usize) -> Listing {
-        Listing { pos: 0, per_line: per_line.max(1), col: 0 }
+        Listing {
+            pos: 0,
+            per_line: per_line.max(1),
+            col: 0,
+        }
     }
 
     /// The values a line holds when none is asked for: 3 complex, 5 else.
@@ -85,7 +95,10 @@ mod tests {
             l.push(Sample::F32(v), &mut s);
         }
         l.finish(&mut s);
-        assert_eq!(s, "   0:             0            0            3            0            0\n   5:           0.1\n");
+        assert_eq!(
+            s,
+            "   0:             0            0            3            0            0\n   5:           0.1\n"
+        );
         let mut s = String::new();
         Listing::new(3).push(Sample::Int(-7), &mut s);
         assert_eq!(s, "   0:            -7");

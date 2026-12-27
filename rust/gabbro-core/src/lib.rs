@@ -31,8 +31,8 @@ pub mod token;
 
 pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
-pub use io::{default_scratch, Dtype, Encoding, Layout, Precision, RsfIn, RsfOut};
-pub use meta::{Kv, Meta, Value, MAX_AXES};
+pub use io::{Dtype, Encoding, Layout, Precision, RsfIn, RsfOut, default_scratch};
+pub use meta::{Kv, MAX_AXES, Meta, Value};
 pub use positive::Positive;
 pub use real::Real;
 

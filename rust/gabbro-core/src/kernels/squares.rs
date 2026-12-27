@@ -73,7 +73,14 @@ pub(crate) fn parts(sml: f64, med: f64, big: f64) -> (f64, f64) {
     if big.is_nan() || sml.is_nan() {
         (1.0, f64::NAN)
     } else if big > 0.0 {
-        (1.0 / SBIG, if has_med { big + (med * SBIG) * SBIG } else { big })
+        (
+            1.0 / SBIG,
+            if has_med {
+                big + (med * SBIG) * SBIG
+            } else {
+                big
+            },
+        )
     } else if sml > 0.0 && has_med {
         let (a, b) = (med.sqrt(), sml.sqrt() / SSML);
         let (lo, hi) = if a < b { (a, b) } else { (b, a) };

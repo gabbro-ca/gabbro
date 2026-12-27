@@ -11,10 +11,10 @@ use std::num::NonZeroUsize;
 
 use rayon::prelude::*;
 
-use crate::axis::{snap, Axis};
-use crate::kernels::fft::{half_len, Complex, RealFft};
-use crate::{bail, Positive, Real, Result};
+use crate::axis::{Axis, snap};
+use crate::kernels::fft::{Complex, RealFft, half_len};
 use crate::token;
+use crate::{Positive, Real, Result, bail};
 
 /// Which offsets of a gather whose offsets carry both signs are imaged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,13 +91,21 @@ impl Dispersion {
     /// velocities and --fmin, 0 < vmin < vmax, at least two velocities,
     /// and a --fmin at or above zero.
     pub fn check(&self) -> Result<()> {
-        for (key, v) in [("vmin", self.vmin), ("vmax", self.vmax), ("fmin", self.fmin)] {
+        for (key, v) in [
+            ("vmin", self.vmin),
+            ("vmax", self.vmax),
+            ("fmin", self.fmin),
+        ] {
             if !v.is_finite() {
                 bail!("--{key}={} is not finite", token::double(v));
             }
         }
         if self.vmin <= 0.0 || self.vmax <= self.vmin {
-            bail!("need 0 < --vmin={} < --vmax={}", token::double(self.vmin), token::double(self.vmax));
+            bail!(
+                "need 0 < --vmin={} < --vmax={}",
+                token::double(self.vmin),
+                token::double(self.vmax)
+            );
         }
         if self.nv.get() < 2 {
             bail!("--nv={} must be at least 2", self.nv);
@@ -128,7 +136,11 @@ impl Dispersion {
             bail!("--fmax={} is not finite", token::double(fmax));
         }
         if fmax < self.fmin {
-            bail!("--fmax={} is below --fmin={}", token::double(fmax), token::double(self.fmin));
+            bail!(
+                "--fmax={} is below --fmin={}",
+                token::double(fmax),
+                token::double(self.fmin)
+            );
         }
         // the first bin at or above fmin to the last at or below fmax, a
         // hair of slack each way for an edge on a bin's own frequency;
@@ -139,7 +151,12 @@ impl Dispersion {
             bail!("no frequency bin lies between --fmin and --fmax");
         }
         let (kmin, kmax) = (kmin as usize, kmax as usize);
-        Ok(Band { nfft, kmin, nk: kmax - kmin + 1, df })
+        Ok(Band {
+            nfft,
+            kmin,
+            nk: kmax - kmin + 1,
+            df,
+        })
     }
 
     /// The traces each row of offsets keeps (`xs` holds the rows, `n2`
@@ -151,10 +168,19 @@ impl Dispersion {
     /// one offset.
     pub fn rows(&self, xs: &[f64], n2: usize) -> Result<Offsets> {
         let nrows = xs.len() / n2;
-        let at = |r: usize| if nrows == 1 { String::new() } else { format!("gather {r}: ") };
+        let at = |r: usize| {
+            if nrows == 1 {
+                String::new()
+            } else {
+                format!("gather {r}: ")
+            }
+        };
         for (r, row) in xs.chunks_exact(n2).enumerate() {
             if let Some(j) = row.iter().position(|x| x.is_infinite()) {
-                bail!("{}--x gives trace {j} an infinite offset; a nan offset leaves a trace out", at(r));
+                bail!(
+                    "{}--x gives trace {j} an infinite offset; a nan offset leaves a trace out",
+                    at(r)
+                );
             }
         }
         let sided: Vec<bool> = xs
@@ -214,7 +240,13 @@ impl Dispersion {
                 .map(|run| (run[0], run[1]))
                 .min();
             if let Some((a, b)) = tie {
-                bail!("{}traces {} and {} are at the same offset {}", at(r), keep[a], keep[b], token::double(ax[a]));
+                bail!(
+                    "{}traces {} and {} are at the same offset {}",
+                    at(r),
+                    keep[a],
+                    keep[b],
+                    token::double(ax[a])
+                );
             }
             rows.push(Row { keep, ax });
         }
@@ -231,13 +263,34 @@ impl Dispersion {
             (Some(x), Some(t)) if !x.is_empty() && !t.is_empty() => Some(format!("{x}/{t}")),
             _ => None,
         };
-        Axis { n: self.nv.get(), d: snap(self.dv()), o: self.vmin, label: Some("Velocity".into()), unit }
+        Axis {
+            n: self.nv.get(),
+            d: snap(self.dv()),
+            o: self.vmin,
+            label: Some("Velocity".into()),
+            unit,
+        }
     }
 
     /// The transform fitted to gathers of `n1` samples `d1` apart by `n2`
     /// traces, the band `band` and the traces each gather keeps.
-    pub fn plan(&self, n1: usize, d1: Positive, n2: usize, band: Band, offsets: Offsets) -> Transform {
-        Transform { fft: RealFft::new(band.nfft), n1, d1: d1.get(), n2, band, offsets, d: *self }
+    pub fn plan(
+        &self,
+        n1: usize,
+        d1: Positive,
+        n2: usize,
+        band: Band,
+        offsets: Offsets,
+    ) -> Transform {
+        Transform {
+            fft: RealFft::new(band.nfft),
+            n1,
+            d1: d1.get(),
+            n2,
+            band,
+            offsets,
+            d: *self,
+        }
     }
 
     /// Bytes the transform holds past its input and output, `threads`
@@ -347,7 +400,11 @@ impl Transform {
         for (i, &j) in row.keep.iter().enumerate() {
             self.fft.load(&mut w, traces[j]);
             self.fft.forward(&mut w);
-            for ((at, &z), l) in spec.chunks_exact_mut(nkeep).zip(&w.spec[kmin..kmin + nk]).zip(&mut live) {
+            for ((at, &z), l) in spec
+                .chunks_exact_mut(nkeep)
+                .zip(&w.spec[kmin..kmin + nk])
+                .zip(&mut live)
+            {
                 // the spectrum in data units times time (the transform
                 // scaled by d1), which --norm divides out
                 let mag = z.norm();
@@ -362,30 +419,50 @@ impl Transform {
         // for each velocity the moveout undone and the traces summed
         let mut panel = vec![0.0f64; self.panel()];
         let dv = self.d.dv();
-        panel.par_chunks_exact_mut(nk).enumerate().for_each(|(iv, prow)| {
-            let c = self.d.vmin + iv as f64 * dv;
-            for (k, ((p, at), &cnt)) in prow.iter_mut().zip(spec.chunks_exact(nkeep)).zip(&live).enumerate() {
-                let w = 2.0 * PI * (kmin + k) as f64 * df;
-                let sum = at.iter().zip(&row.ax).fold(Complex::new(0.0, 0.0), |acc, (&s, &x)| {
-                    let (sn, cs) = (w * x / c).sin_cos();
-                    acc + s * Complex::new(cs, sn)
-                });
-                *p = if cnt > 0 { sum.norm() / cnt as f64 } else { 0.0 };
-            }
-        });
+        panel
+            .par_chunks_exact_mut(nk)
+            .enumerate()
+            .for_each(|(iv, prow)| {
+                let c = self.d.vmin + iv as f64 * dv;
+                for (k, ((p, at), &cnt)) in prow
+                    .iter_mut()
+                    .zip(spec.chunks_exact(nkeep))
+                    .zip(&live)
+                    .enumerate()
+                {
+                    let w = 2.0 * PI * (kmin + k) as f64 * df;
+                    let sum =
+                        at.iter()
+                            .zip(&row.ax)
+                            .fold(Complex::new(0.0, 0.0), |acc, (&s, &x)| {
+                                let (sn, cs) = (w * x / c).sin_cos();
+                                acc + s * Complex::new(cs, sn)
+                            });
+                    *p = if cnt > 0 {
+                        sum.norm() / cnt as f64
+                    } else {
+                        0.0
+                    };
+                }
+            });
         if self.d.fnorm {
             let mut top = vec![0.0f64; nk];
             for prow in panel.chunks_exact(nk) {
                 top.iter_mut().zip(prow).for_each(|(t, &v)| *t = t.max(v));
             }
             for prow in panel.chunks_exact_mut(nk) {
-                prow.iter_mut().zip(&top).filter(|(_, t)| **t > 0.0).for_each(|(v, t)| *v /= t);
+                prow.iter_mut()
+                    .zip(&top)
+                    .filter(|(_, t)| **t > 0.0)
+                    .for_each(|(v, t)| *v /= t);
             }
         }
         for (o, &v) in out.iter_mut().zip(&panel) {
             *o = T::of_f64(v);
         }
-        live.into_iter().min().expect("a band holds at least one bin")
+        live.into_iter()
+            .min()
+            .expect("a band holds at least one bin")
     }
 }
 
@@ -412,7 +489,11 @@ mod tests {
     fn two_spikes_one_sample_apart_align_at_their_velocity() {
         // the tool.toml example: n1=8, unit offsets 0 and 1, spikes at
         // samples 0 and 1, one bin at 0.125
-        let d = Dispersion { fmin: 0.125, fmax: Some(0.125), ..disp(1.0, 2.0, 2) };
+        let d = Dispersion {
+            fmin: 0.125,
+            fmax: Some(0.125),
+            ..disp(1.0, 2.0, 2)
+        };
         let band = d.band(8, pos(1.0)).unwrap();
         assert_eq!((band.kmin, band.nk), (1, 1));
         let rows = d.rows(&[0.0, 1.0], 2).unwrap();
@@ -427,7 +508,11 @@ mod tests {
 
     #[test]
     fn a_gather_per_row_and_a_row_for_all_give_the_same_panels() {
-        let d = Dispersion { fmin: 0.125, fmax: Some(0.125), ..disp(1.0, 2.0, 2) };
+        let d = Dispersion {
+            fmin: 0.125,
+            fmax: Some(0.125),
+            ..disp(1.0, 2.0, 2)
+        };
         let band = d.band(8, pos(1.0)).unwrap();
         let mut g = vec![0.0f64; 32];
         g[0] = 1.0;
@@ -435,9 +520,24 @@ mod tests {
         g[16] = 1.0;
         g[25] = 1.0;
         // the second gather at twice the offsets aligns at c = 2
-        let per = d.plan(8, pos(1.0), 2, band, d.rows(&[0.0, 1.0, 0.0, 2.0], 2).unwrap()).panels(&g).0;
-        assert!((per[0] - 1.0).abs() < 1e-12 && (per[3] - 1.0).abs() < 1e-12, "{per:?}");
-        let all = d.plan(8, pos(1.0), 2, band, d.rows(&[0.0, 1.0], 2).unwrap()).panels(&g).0;
+        let per = d
+            .plan(
+                8,
+                pos(1.0),
+                2,
+                band,
+                d.rows(&[0.0, 1.0, 0.0, 2.0], 2).unwrap(),
+            )
+            .panels(&g)
+            .0;
+        assert!(
+            (per[0] - 1.0).abs() < 1e-12 && (per[3] - 1.0).abs() < 1e-12,
+            "{per:?}"
+        );
+        let all = d
+            .plan(8, pos(1.0), 2, band, d.rows(&[0.0, 1.0], 2).unwrap())
+            .panels(&g)
+            .0;
         assert_eq!(all[..2], per[..2]);
     }
 
@@ -458,21 +558,59 @@ mod tests {
     fn the_branches() {
         let x = [-2.0, -1.0, 1.0, 3.0];
         let msg = |d: Dispersion, x: &[f64]| d.rows(x, x.len()).unwrap_err().to_string();
-        assert!(msg(disp(1.0, 2.0, 2), &x).contains("carry both signs, so --offsets must be given"));
-        let fold = Dispersion { offsets: Some(Branch::Fold), ..disp(1.0, 2.0, 2) };
+        assert!(
+            msg(disp(1.0, 2.0, 2), &x).contains("carry both signs, so --offsets must be given")
+        );
+        let fold = Dispersion {
+            offsets: Some(Branch::Fold),
+            ..disp(1.0, 2.0, 2)
+        };
         assert!(msg(fold, &x).contains("traces 1 and 2 are at the same offset 1"));
         // the pair whose first trace comes first, as C names it
-        assert!(msg(fold, &[3.0, 1.0, 2.0, -1.0, -3.0]).contains("traces 0 and 4 are at the same offset 3"));
-        let causal = Dispersion { offsets: Some(Branch::Causal), ..disp(1.0, 2.0, 2) };
-        assert_eq!(causal.rows(&x, 4).unwrap(), Offsets::All(Row { keep: vec![2, 3], ax: vec![1.0, 3.0] }));
-        let acausal = Dispersion { offsets: Some(Branch::Acausal), ..disp(1.0, 2.0, 2) };
+        assert!(
+            msg(fold, &[3.0, 1.0, 2.0, -1.0, -3.0])
+                .contains("traces 0 and 4 are at the same offset 3")
+        );
+        let causal = Dispersion {
+            offsets: Some(Branch::Causal),
+            ..disp(1.0, 2.0, 2)
+        };
+        assert_eq!(
+            causal.rows(&x, 4).unwrap(),
+            Offsets::All(Row {
+                keep: vec![2, 3],
+                ax: vec![1.0, 3.0]
+            })
+        );
+        let acausal = Dispersion {
+            offsets: Some(Branch::Acausal),
+            ..disp(1.0, 2.0, 2)
+        };
         assert!(msg(acausal, &[-2.0, 1.0, 3.0]).contains("--offsets=acausal leaves 1 trace;"));
-        assert_eq!(acausal.rows(&[-2.0, 1.0, 3.0, -1.0], 4).unwrap().of(0).keep, vec![0, 3]);
+        assert_eq!(
+            acausal.rows(&[-2.0, 1.0, 3.0, -1.0], 4).unwrap().of(0).keep,
+            vec![0, 3]
+        );
         // a one-sided row asks no question and a nan leaves its trace out
-        assert_eq!(disp(1.0, 2.0, 2).rows(&[f64::NAN, 1.0, 2.0], 3).unwrap().of(0).keep, vec![1, 2]);
-        assert!(msg(disp(1.0, 2.0, 2), &[f64::NAN, 1.0]).contains("--x leaves 1 trace with an offset"));
-        let two = disp(1.0, 2.0, 2).rows(&[0.0, 1.0, 0.0, f64::INFINITY], 2).unwrap_err().to_string();
-        assert!(two.contains("gather 1: --x gives trace 1 an infinite offset"), "{two}");
+        assert_eq!(
+            disp(1.0, 2.0, 2)
+                .rows(&[f64::NAN, 1.0, 2.0], 3)
+                .unwrap()
+                .of(0)
+                .keep,
+            vec![1, 2]
+        );
+        assert!(
+            msg(disp(1.0, 2.0, 2), &[f64::NAN, 1.0]).contains("--x leaves 1 trace with an offset")
+        );
+        let two = disp(1.0, 2.0, 2)
+            .rows(&[0.0, 1.0, 0.0, f64::INFINITY], 2)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            two.contains("gather 1: --x gives trace 1 an infinite offset"),
+            "{two}"
+        );
     }
 
     #[test]
@@ -482,11 +620,43 @@ mod tests {
         assert!(msg(disp(0.0, 1.0, 2)).contains("need 0 <"));
         assert!(msg(disp(1.0, 2.0, 1)).contains("--nv=1 must be at least 2"));
         assert!(msg(disp(f64::NAN, 2.0, 2)).contains("--vmin=nan is not finite"));
-        assert!(msg(Dispersion { fmin: -1.0, ..disp(1.0, 2.0, 2) }).contains("--fmin=-1 must not be negative"));
+        assert!(
+            msg(Dispersion {
+                fmin: -1.0,
+                ..disp(1.0, 2.0, 2)
+            })
+            .contains("--fmin=-1 must not be negative")
+        );
         let band = |d: Dispersion| d.band(8, pos(1.0)).unwrap_err().to_string();
-        assert!(band(Dispersion { pad: NonZeroUsize::new(4), ..disp(1.0, 2.0, 2) }).contains("--pad=4 is shorter"));
-        assert!(band(Dispersion { fmin: 0.3, fmax: Some(0.2), ..disp(1.0, 2.0, 2) }).contains("is below --fmin"));
-        assert!(band(Dispersion { fmin: 0.13, fmax: Some(0.2), ..disp(1.0, 2.0, 2) }).contains("no frequency bin"));
-        assert!(band(Dispersion { fmax: Some(f64::INFINITY), ..disp(1.0, 2.0, 2) }).contains("not finite"));
+        assert!(
+            band(Dispersion {
+                pad: NonZeroUsize::new(4),
+                ..disp(1.0, 2.0, 2)
+            })
+            .contains("--pad=4 is shorter")
+        );
+        assert!(
+            band(Dispersion {
+                fmin: 0.3,
+                fmax: Some(0.2),
+                ..disp(1.0, 2.0, 2)
+            })
+            .contains("is below --fmin")
+        );
+        assert!(
+            band(Dispersion {
+                fmin: 0.13,
+                fmax: Some(0.2),
+                ..disp(1.0, 2.0, 2)
+            })
+            .contains("no frequency bin")
+        );
+        assert!(
+            band(Dispersion {
+                fmax: Some(f64::INFINITY),
+                ..disp(1.0, 2.0, 2)
+            })
+            .contains("not finite")
+        );
     }
 }

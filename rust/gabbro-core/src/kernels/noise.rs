@@ -6,7 +6,7 @@
 // Provenance: port of tools/noise/main.c (its generator and draws, step
 // for step, so one seed gives the C tool's numbers).
 
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// The distribution of the noise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -86,7 +86,12 @@ pub struct Draws {
 
 impl Draws {
     pub fn new(noise: Noise) -> Self {
-        Draws { noise, sdev: noise.var.sqrt(), s: noise.seed as u64, spare: None }
+        Draws {
+            noise,
+            sdev: noise.var.sqrt(),
+            s: noise.seed as u64,
+            spare: None,
+        }
     }
 
     fn next_normal(&mut self) -> f64 {
@@ -132,7 +137,14 @@ mod tests {
     use super::*;
 
     fn noise(kind: Kind, seed: i64) -> Noise {
-        Noise { kind, seed, var: 1.0, range: 1.0, mean: 0.0, rep: true }
+        Noise {
+            kind,
+            seed,
+            var: 1.0,
+            range: 1.0,
+            mean: 0.0,
+            rep: true,
+        }
     }
 
     #[test]
@@ -157,13 +169,27 @@ mod tests {
 
     #[test]
     fn uniform_stays_in_its_range_and_adding_adds() {
-        let mut d = Draws::new(Noise { range: 0.5, ..noise(Kind::Uniform, -3) });
+        let mut d = Draws::new(Noise {
+            range: 0.5,
+            ..noise(Kind::Uniform, -3)
+        });
         assert!((0..1000).all(|_| d.draw().abs() <= 0.5));
         let mut v = [10.0f64; 4];
         let mut r = [0.0f64; 4];
-        Draws::new(Noise { rep: false, ..noise(Kind::Uniform, 1) }).apply(&mut v);
+        Draws::new(Noise {
+            rep: false,
+            ..noise(Kind::Uniform, 1)
+        })
+        .apply(&mut v);
         Draws::new(noise(Kind::Uniform, 1)).apply(&mut r);
         assert!(v.iter().zip(&r).all(|(x, y)| *x == 10.0 + y));
-        assert!(Noise { var: -1.0, ..noise(Kind::Normal, 0) }.validate().is_err());
+        assert!(
+            Noise {
+                var: -1.0,
+                ..noise(Kind::Normal, 0)
+            }
+            .validate()
+            .is_err()
+        );
     }
 }

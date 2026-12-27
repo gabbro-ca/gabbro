@@ -18,7 +18,11 @@ pub struct Positive(f64);
 impl Positive {
     /// `v`, if it is finite and above zero.
     pub const fn new(v: f64) -> Option<Positive> {
-        if v.is_finite() && v > 0.0 { Some(Positive(v)) } else { None }
+        if v.is_finite() && v > 0.0 {
+            Some(Positive(v))
+        } else {
+            None
+        }
     }
 
     /// The value as a plain `f64`, for the arithmetic.
@@ -55,7 +59,16 @@ mod tests {
         for v in [f64::MIN_POSITIVE, f64::from_bits(1), 0.004, 1e300, f64::MAX] {
             assert_eq!(Positive::new(v).map(Positive::get), Some(v), "{v}");
         }
-        for v in [0.0, -0.0, -0.004, -f64::MIN_POSITIVE, f64::NAN, -f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for v in [
+            0.0,
+            -0.0,
+            -0.004,
+            -f64::MIN_POSITIVE,
+            f64::NAN,
+            -f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ] {
             assert_eq!(Positive::new(v), None, "{v}");
         }
     }

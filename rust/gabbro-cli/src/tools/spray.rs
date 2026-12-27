@@ -9,8 +9,8 @@ use std::num::NonZeroUsize;
 use clap::ArgMatches;
 use gabbro_core::io::Reader;
 use gabbro_core::kernels::spray::Spray;
-use gabbro_core::pipeline::{self, steps, Pipeline, Step};
-use gabbro_core::{bail, Axis, Result};
+use gabbro_core::pipeline::{self, Pipeline, Step, steps};
+use gabbro_core::{Axis, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -53,9 +53,20 @@ pub struct Args {
 
 impl Args {
     fn spray(&self) -> Result<Spray> {
-        let Some(n) = self.n else { bail!("--n must be a positive count") };
-        let new = Axis { n: n.get(), d: self.d.unwrap_or(1.0), o: self.o.unwrap_or(0.0), label: self.label.clone(), unit: self.unit.clone() };
-        Ok(Spray { axis: self.axis.unwrap_or(2), new })
+        let Some(n) = self.n else {
+            bail!("--n must be a positive count")
+        };
+        let new = Axis {
+            n: n.get(),
+            d: self.d.unwrap_or(1.0),
+            o: self.o.unwrap_or(0.0),
+            label: self.label.clone(),
+            unit: self.unit.clone(),
+        };
+        Ok(Spray {
+            axis: self.axis.unwrap_or(2),
+            new,
+        })
     }
 }
 
@@ -81,14 +92,22 @@ impl ToolArgs for Args {
             eprintln!("spray: {note}");
         }
         let mut p = Pipeline::new();
-        p.push(Self::NAME, steps::spray(s.clone()), cli::stamp(Self::NAME, m, &inputs));
+        p.push(
+            Self::NAME,
+            steps::spray(s.clone()),
+            cli::stamp(Self::NAME, m, &inputs),
+        );
         let plan = p.plan(&inp.meta(), inp.dtype())?;
-        let mut out = self.common.writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
+        let mut out =
+            self.common
+                .writer(output.as_deref(), plan.meta(), plan.dtype(), &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("spray: {note}");
         }
         if s.drops_rows(&inp.meta()) {
-            eprintln!("spray: --axis=1 moves the rows of the header table to axis 2, so their names key1=, key2=, ... are dropped");
+            eprintln!(
+                "spray: --axis=1 moves the rows of the header table to axis 2, so their names key1=, key2=, ... are dropped"
+            );
         }
         pipeline::run_files(plan, &mut inp, &mut out)?;
         out.finish()

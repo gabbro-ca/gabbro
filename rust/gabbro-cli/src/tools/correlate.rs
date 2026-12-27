@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use clap::ArgMatches;
 use gabbro_core::pipeline::steps::{self, CorrelateArgs};
 use gabbro_core::pipeline::{Pipeline, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -51,7 +51,11 @@ pub struct Args {
 
 impl Args {
     fn args(&self, with: PathBuf) -> CorrelateArgs {
-        CorrelateArgs { with, maxlag: self.maxlag, minlag: self.minlag }
+        CorrelateArgs {
+            with,
+            maxlag: self.maxlag,
+            minlag: self.minlag,
+        }
     }
 }
 
@@ -67,17 +71,28 @@ impl ToolArgs for Args {
             bail!("as a step correlate needs its second input named by --with=FILE");
         };
         if with.as_os_str() == "-" {
-            bail!("as a step correlate reads its second input from a file, since standard input may be the first");
+            bail!(
+                "as a step correlate reads its second input from a file, since standard input may be the first"
+            );
         }
         steps::correlate(self.args(with.clone()))
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        let (common, with, inputs) = cli::second_input(&self.common, "with", self.with.as_deref(), "two inputs to correlate")?;
+        let (common, with, inputs) = cli::second_input(
+            &self.common,
+            "with",
+            self.with.as_deref(),
+            "two inputs to correlate",
+        )?;
         let (_, output) = common.files(1)?;
         cli::side_clash(output.as_deref(), &[Some(with.as_path())])?;
         let mut p = Pipeline::new();
-        p.push(Self::NAME, steps::correlate(self.args(with))?, cli::stamp(Self::NAME, m, &inputs));
+        p.push(
+            Self::NAME,
+            steps::correlate(self.args(with))?,
+            cli::stamp(Self::NAME, m, &inputs),
+        );
         cli::run_pipeline(Self::NAME, &common, None, p)
     }
 }

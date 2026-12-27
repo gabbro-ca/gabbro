@@ -29,7 +29,10 @@ const SLAB_BYTES: usize = 8 << 20;
 pub(crate) fn local_store(storage: &Bound<'_, PyAny>) -> Option<PathBuf> {
     let find = || -> PyResult<Option<PathBuf>> {
         let py = storage.py();
-        let zarr = py.import("sys")?.getattr("modules")?.call_method1("get", ("zarr",))?;
+        let zarr = py
+            .import("sys")?
+            .getattr("modules")?
+            .call_method1("get", ("zarr",))?;
         if zarr.is_none() || !storage.is_instance(&zarr.getattr("Array")?)? {
             return Ok(None);
         }
@@ -37,8 +40,14 @@ pub(crate) fn local_store(storage: &Bound<'_, PyAny>) -> Option<PathBuf> {
         if !store.is_instance(&zarr.getattr("storage")?.getattr("LocalStore")?)? {
             return Ok(None);
         }
-        let root = py.import("pathlib")?.getattr("Path")?.call1((store.getattr("root")?,))?.call_method0("resolve")?;
-        let dir: PathBuf = root.call_method1("__truediv__", (storage.getattr("path")?,))?.extract()?;
+        let root = py
+            .import("pathlib")?
+            .getattr("Path")?
+            .call1((store.getattr("root")?,))?
+            .call_method0("resolve")?;
+        let dir: PathBuf = root
+            .call_method1("__truediv__", (storage.getattr("path")?,))?
+            .extract()?;
         Ok(dir.join("zarr.json").is_file().then_some(dir))
     };
     find().ok().flatten()
@@ -82,7 +91,10 @@ impl Slabs {
         let k = self.per.min(self.rows - self.next);
         let (from, to) = (self.next, self.next + k);
         self.buf = Python::attach(|py| -> PyResult<Vec<u8>> {
-            let slab = self.obj.bind(py).get_item(PySlice::new(py, from as isize, to as isize, 1))?;
+            let slab =
+                self.obj
+                    .bind(py)
+                    .get_item(PySlice::new(py, from as isize, to as isize, 1))?;
             let slab = py.import("numpy")?.call_method1("asarray", (slab,))?;
             let slab = require(py, &slab, Some(self.dtype.bind(py).clone()))?;
             let (bytes, _, _) = raw_bytes(py, &slab)?;
@@ -90,7 +102,9 @@ impl Slabs {
         })
         .map_err(|e| Error::io(format!("reading rows {from} to {to} of the array: {e}")))?;
         if self.buf.len() != k * self.row_bytes {
-            return Err(Error::new(format!("rows {from} to {to} of the array are not the shape it says")));
+            return Err(Error::new(format!(
+                "rows {from} to {to} of the array are not the shape it says"
+            )));
         }
         (self.next, self.at) = (to, 0);
         Ok(())
@@ -121,7 +135,11 @@ pub(crate) struct Samples {
     pub store: Option<PathBuf>,
 }
 
-pub(crate) fn source_of(py: Python<'_>, storage: &Bound<'_, PyAny>, counts: &[usize]) -> PyResult<Samples> {
+pub(crate) fn source_of(
+    py: Python<'_>,
+    storage: &Bound<'_, PyAny>,
+    counts: &[usize],
+) -> PyResult<Samples> {
     let store = local_store(storage);
     if let Some(dir) = &store {
         match py.detach(|| ZarrIn::open(dir)) {
@@ -129,7 +147,11 @@ pub(crate) fn source_of(py: Python<'_>, storage: &Bound<'_, PyAny>, counts: &[us
             // differ in anything else)
             Ok(z) if z.meta.counts() == counts => {
                 let dtype = z.dtype;
-                return Ok(Samples { source: Box::new(z), dtype, store });
+                return Ok(Samples {
+                    source: Box::new(z),
+                    dtype,
+                    store,
+                });
             }
             Ok(_) => {}
             // a codec the core wasn't built with is read through zarr-python
@@ -141,9 +163,15 @@ pub(crate) fn source_of(py: Python<'_>, storage: &Bound<'_, PyAny>, counts: &[us
     }
     // read in slabs, the store (if any) still guarded from being written over
     let np = py.import("numpy")?;
-    let dt = np.call_method1("dtype", (storage.getattr("dtype")?,))?.call_method1("newbyteorder", ("=",))?;
+    let dt = np
+        .call_method1("dtype", (storage.getattr("dtype")?,))?
+        .call_method1("newbyteorder", ("=",))?;
     let dtype = dtype_from(dt.cast::<PyArrayDescr>()?)?;
-    Ok(Samples { source: Box::new(Slabs::new(storage, &dt, dtype.size())?), dtype, store })
+    Ok(Samples {
+        source: Box::new(Slabs::new(storage, &dt, dtype.size())?),
+        dtype,
+        store,
+    })
 }
 
 /// Write every sample of `s` into `sink` with the header `meta`, a slab at

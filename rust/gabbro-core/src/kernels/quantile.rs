@@ -11,7 +11,7 @@ use rayon::prelude::*;
 
 use crate::axis::Axis;
 use crate::token;
-use crate::{bail, Meta, Real, Result};
+use crate::{Meta, Real, Result, bail};
 
 /// What a step has to say about the data it ran on (the values it left
 /// out, say), kept for the tool to print under its name: a step prints
@@ -28,7 +28,10 @@ impl Notes {
 
     /// The lines said so far, in order, and none kept.
     pub fn take(&self) -> Vec<String> {
-        self.0.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
+        self.0
+            .lock()
+            .map(|mut v| std::mem::take(&mut *v))
+            .unwrap_or_default()
     }
 }
 
@@ -67,8 +70,14 @@ impl Quantile {
     /// The output's header: one sample per percentile on a bare index
     /// axis, and nothing of the input's.
     pub fn meta(&self) -> Meta {
-        let axis = Axis { label: Some("Quantile".into()), ..Axis::new(self.pct.len(), 1.0, 0.0) };
-        Meta { axes: vec![axis], ..Meta::default() }
+        let axis = Axis {
+            label: Some("Quantile".into()),
+            ..Axis::new(self.pct.len(), 1.0, 0.0)
+        };
+        Meta {
+            axes: vec![axis],
+            ..Meta::default()
+        }
     }
 
     /// The percentiles of `v` (all of the input, which is sorted in
@@ -88,7 +97,10 @@ impl Quantile {
         });
         let kept = v.len();
         if kept < total {
-            notes.say(format!("{} nan or inf values left out; the percentiles are of the {kept} finite values", total - kept));
+            notes.say(format!(
+                "{} nan or inf values left out; the percentiles are of the {kept} finite values",
+                total - kept
+            ));
         }
         if kept == 0 {
             bail!("no value is finite; nothing to rank");
@@ -149,7 +161,11 @@ fn lerp(a: f64, b: f64, f: f64) -> f64 {
     if !d.is_finite() {
         return (1.0 - f) * a + f * b;
     }
-    if f < 0.5 { a + d * f } else { b - d * (1.0 - f) }
+    if f < 0.5 {
+        a + d * f
+    } else {
+        b - d * (1.0 - f)
+    }
 }
 
 #[cfg(test)]
@@ -173,7 +189,10 @@ mod tests {
     fn percentiles_interpolate_between_order_statistics() {
         let q = Quantile::parse("0,50,100,12.5", false).unwrap();
         let mut v = vec![4.0f32, 0.0, 2.0, 1.0, 3.0];
-        assert_eq!(q.of(&mut v, &Notes::default()).unwrap(), [0.0, 2.0, 4.0, 0.5]);
+        assert_eq!(
+            q.of(&mut v, &Notes::default()).unwrap(),
+            [0.0, 2.0, 4.0, 0.5]
+        );
         let mut v = vec![0.1f64, 0.1, 0.1, 0.2];
         let q = Quantile::parse("33.3", false).unwrap();
         assert_eq!(q.of(&mut v, &Notes::default()).unwrap(), [0.1]);
@@ -185,20 +204,38 @@ mod tests {
         let q = Quantile::parse("100", true).unwrap();
         let mut v = vec![f64::NAN, -3.0, f64::INFINITY, 1.0];
         assert_eq!(q.of(&mut v, &notes).unwrap(), [3.0]);
-        assert_eq!(notes.take(), ["2 nan or inf values left out; the percentiles are of the 2 finite values"]);
+        assert_eq!(
+            notes.take(),
+            ["2 nan or inf values left out; the percentiles are of the 2 finite values"]
+        );
         let mut v = vec![f32::NAN];
-        assert_eq!(q.of(&mut v, &notes).unwrap_err().to_string(), "no value is finite; nothing to rank");
+        assert_eq!(
+            q.of(&mut v, &notes).unwrap_err().to_string(),
+            "no value is finite; nothing to rank"
+        );
     }
 
     #[test]
     fn a_negative_zero_ranks_as_zero_and_the_threads_change_nothing() {
         let q = Quantile::parse("0,25,50", false).unwrap();
-        let v: Vec<f64> = (0..10_000).map(|k| if k % 2 == 0 { -0.0 } else { 0.0 }).chain([1.0, -1.0]).collect();
-        let one = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+        let v: Vec<f64> = (0..10_000)
+            .map(|k| if k % 2 == 0 { -0.0 } else { 0.0 })
+            .chain([1.0, -1.0])
+            .collect();
+        let one = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap();
         let serial = one.install(|| q.of(&mut v.clone(), &Notes::default()).unwrap());
         let parallel = q.of(&mut v.clone(), &Notes::default()).unwrap();
-        assert_eq!(serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), [(-1.0f64).to_bits(), 0, 0]);
-        assert_eq!(serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), parallel.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+        assert_eq!(
+            serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(),
+            [(-1.0f64).to_bits(), 0, 0]
+        );
+        assert_eq!(
+            serial.iter().map(|x| x.to_bits()).collect::<Vec<_>>(),
+            parallel.iter().map(|x| x.to_bits()).collect::<Vec<_>>()
+        );
     }
 
     #[test]
@@ -209,9 +246,18 @@ mod tests {
 
     #[test]
     fn a_percentile_outside_0_to_100_is_refused() {
-        assert_eq!(Quantile::parse("150", false).unwrap_err().to_string(), "--pct=150 is not between 0 and 100");
-        assert_eq!(Quantile::parse("nan", false).unwrap_err().to_string(), "--pct=nan is not between 0 and 100");
-        assert_eq!(Quantile::parse("5,", false).unwrap_err().to_string(), "--pct: cannot parse '5,'");
+        assert_eq!(
+            Quantile::parse("150", false).unwrap_err().to_string(),
+            "--pct=150 is not between 0 and 100"
+        );
+        assert_eq!(
+            Quantile::parse("nan", false).unwrap_err().to_string(),
+            "--pct=nan is not between 0 and 100"
+        );
+        assert_eq!(
+            Quantile::parse("5,", false).unwrap_err().to_string(),
+            "--pct: cannot parse '5,'"
+        );
         assert_eq!(token::double(1e-5), "0.00001");
     }
 }

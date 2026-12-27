@@ -6,8 +6,8 @@
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::threshold::{Mode, Threshold};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -46,7 +46,12 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        let Some(value) = self.value else { bail!("no --value says where to threshold") };
-        steps::threshold(Threshold { value, mode: self.mode })
+        let Some(value) = self.value else {
+            bail!("no --value says where to threshold")
+        };
+        steps::threshold(Threshold {
+            value,
+            mode: self.mode,
+        })
     }
 }

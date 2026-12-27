@@ -16,13 +16,21 @@
 
 /// A double as a header carries it.
 pub fn double(v: f64) -> String {
-    if v.is_nan() { "nan".into() } else { v.to_string() }
+    if v.is_nan() {
+        "nan".into()
+    } else {
+        v.to_string()
+    }
 }
 
 /// A float as a header carries it: the shortest token that reads back
 /// as the float, which can be shorter than its double's.
 pub fn float(v: f32) -> String {
-    if v.is_nan() { "nan".into() } else { v.to_string() }
+    if v.is_nan() {
+        "nan".into()
+    } else {
+        v.to_string()
+    }
 }
 
 /// A double as a free key carries it, in a header, in `gb put`'s history

@@ -14,69 +14,72 @@ use std::sync::{Arc, Mutex, OnceLock};
 use num_complex::Complex;
 
 use super::side;
-use super::{Block, GatherOp, RealOp, Run, PENDING, SlabRun, Source, Started, Step, StepSpec, TraceRun, WholeRun};
+use super::{
+    Block, GatherOp, PENDING, RealOp, Run, SlabRun, Source, Started, Step, StepSpec, TraceRun,
+    WholeRun,
+};
+use crate::axis::{Axis, snap};
 use crate::io::dtype::{Dtype, Precision};
+use crate::io::rsf::{value_ok, value_plain};
 use crate::io::{Sink, Writer};
+use crate::kernels::agc::Agc;
 use crate::kernels::bandpass::{Bandpass, BandpassPlan};
+use crate::kernels::beamsteer::{Beamsteer, Steer};
 use crate::kernels::clip::Clip;
+use crate::kernels::convolve;
+use crate::kernels::correlate::{self, Lags};
 use crate::kernels::cut::Cut;
 use crate::kernels::deburst::{Deburst, DeburstPlan};
+use crate::kernels::deco::Deco;
 use crate::kernels::detrend::{DetrendPlan, Params as Detrend};
+use crate::kernels::dip::Dip;
+use crate::kernels::dispersion::{Dispersion, Transform, frequency_axis};
+use crate::kernels::dix::Dix;
 use crate::kernels::envelope::{EnvelopePlan, Output};
 use crate::kernels::eventmask::{EventMask, MaskPlan};
-use crate::kernels::filter::{FilterPlan, Response};
-use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
-use crate::kernels::fft::{real_transform_bytes, within, ComplexFft};
-use crate::kernels::fft1::{forward_meta, opt_len, half_len, inverse_meta, Fft1Plan, Norm};
+use crate::kernels::fft::{ComplexFft, real_transform_bytes, within};
+use crate::kernels::fft1::{Fft1Plan, Norm, forward_meta, half_len, inverse_meta, opt_len};
 use crate::kernels::fft3::{Fft3, Planned};
-use crate::kernels::histogram::{Histogram, Range};
-use crate::kernels::pad::{move_rows, AxisPad, Pad};
-use crate::kernels::quantile::{Notes, Quantile};
-use crate::kernels::resamp::{Grid, Resamp};
-use crate::kernels::rotate::Rotate;
-use crate::kernels::smooth::smooth;
-use crate::kernels::spray::{repeat_groups, Spray};
-use crate::kernels::stack::{Acc, Stack};
-use crate::kernels::transp::{transp_meta, Plan, Plane};
-use crate::kernels::window::{pick, window_meta, AxisSel, Win};
-use crate::axis::{snap, Axis};
-use crate::meta::Meta;
-use crate::token;
-use crate::{bail, mem, Error, Positive, Real, Result};
+use crate::kernels::filter::{FilterPlan, Response};
+use crate::kernels::firstmotion;
 use crate::kernels::gain::Gain;
+use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::mask::Mask;
-use crate::kernels::noise::{Draws, Noise};
-use crate::kernels::reverse::{flips, reverse_meta, Reverse};
-use crate::kernels::scale::{multiply, normalize, BlockNorm, Scale};
-use crate::kernels::segment::Segment;
-use crate::kernels::sort::{sort, Order};
-use crate::kernels::threshold::Threshold;
-use crate::kernels::agc::Agc;
-use crate::kernels::deco::Deco;
-use crate::kernels::dip::Dip;
-use crate::kernels::dix::Dix;
-use crate::kernels::stretch::{Stretch, StretchArgs};
-use crate::kernels::taper::{Shape, Taper};
-use crate::io::rsf::{value_ok, value_plain};
-use crate::kernels::put::{key_ok, Put};
-use crate::kernels::velan::{Scan, Velan};
-use crate::kernels::beamsteer::{Beamsteer, Steer};
-use crate::kernels::dispersion::{frequency_axis, Dispersion, Transform};
-use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
-use crate::meta::parse_double;
-use crate::kernels::mutter::{self, Mutter, Weight};
-use crate::kernels::slant;
-use crate::kernels::convolve;
 use crate::kernels::matchfilter::{self, Params as MatchParams};
-use crate::kernels::timeshift::{Interp, Shifter, Shifts};
-use crate::kernels::correlate::{self, Lags};
+use crate::kernels::mutter::{self, Mutter, Weight};
+use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
+use crate::kernels::noise::{Draws, Noise};
+use crate::kernels::pad::{AxisPad, Pad, move_rows};
 use crate::kernels::plane::Slope;
+use crate::kernels::psd::{PsdPlan, Taper as PsdTaper};
+use crate::kernels::put::{Put, key_ok};
 use crate::kernels::pwd::Pwd;
 use crate::kernels::pwsmooth::{self, Pwsmooth};
-use crate::meta::Value;
+use crate::kernels::quantile::{Notes, Quantile};
+use crate::kernels::resamp::{Grid, Resamp};
+use crate::kernels::reverse::{Reverse, flips, reverse_meta};
+use crate::kernels::rotate::Rotate;
+use crate::kernels::scale::{BlockNorm, Scale, multiply, normalize};
+use crate::kernels::segment::Segment;
+use crate::kernels::slant;
+use crate::kernels::smooth::smooth;
+use crate::kernels::sort::{Order, sort};
+use crate::kernels::spray::{Spray, repeat_groups};
+use crate::kernels::stack::{Acc, Stack};
+use crate::kernels::stretch::{Stretch, StretchArgs};
+use crate::kernels::taper::{Shape, Taper};
+use crate::kernels::threshold::Threshold;
+use crate::kernels::timeshift::{Interp, Shifter, Shifts};
+use crate::kernels::transp::{Plan, Plane, transp_meta};
+use crate::kernels::velan::{Scan, Velan};
+use crate::kernels::window::{AxisSel, Win, pick, window_meta};
 use crate::kernels::winselect::Select;
-use crate::kernels::firstmotion;
 use crate::kernels::zerocross::{self, Fold, Kernel, Pairs, Sides, Zerocross};
+use crate::meta::Meta;
+use crate::meta::Value;
+use crate::meta::parse_double;
+use crate::token;
+use crate::{Error, Positive, Real, Result, bail, mem};
 
 // ---- filter -------------------------------------------------------------------
 
@@ -99,10 +102,19 @@ impl StepSpec for FilterSpec {
     /// --pad's transform is held to the pipeline's budget (--mem).
     fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to shape)" } else { "" };
-            bail!("filter works on real samples (float or double), and this input is {}{more}", dtype.name());
+            let more = if dtype.is_complex() {
+                " (a complex spectrum already has fft1's axis to shape)"
+            } else {
+                ""
+            };
+            bail!(
+                "filter works on real samples (float or double), and this input is {}{more}",
+                dtype.name()
+            );
         }
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to filter along")
+        };
         // traces of no samples: none out, as bandpass
         if ax1.n == 0 {
             return Ok(nothing(m.clone(), dtype));
@@ -112,7 +124,11 @@ impl StepSpec for FilterSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(FilterRun(plan))) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(FilterRun(plan))),
+        })
     }
 }
 
@@ -143,9 +159,14 @@ pub fn psd(taper: PsdTaper) -> Step {
 impl StepSpec for PsdSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            bail!("psd works on real samples (float or double), and this input is {}", dtype.name());
+            bail!(
+                "psd works on real samples (float or double), and this input is {}",
+                dtype.name()
+            );
         }
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to transform")
+        };
         // settles every refusal on the axis before the output exists
         let plan = PsdPlan::new(ax1.n, ax1.interval(1)?, self.0)?;
         let mut meta = m.clone();
@@ -156,7 +177,11 @@ impl StepSpec for PsdSpec {
         if holds_nothing(m) {
             return Ok(nothing(meta, dtype));
         }
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(PsdRun(plan))) })
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(PsdRun(plan))),
+        })
     }
 }
 
@@ -194,14 +219,23 @@ pub fn envelope(output: Output) -> Result<Step> {
 impl StepSpec for EnvelopeSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            bail!("envelope works on real samples (float or double), and this input is {}", dtype.name());
+            bail!(
+                "envelope works on real samples (float or double), and this input is {}",
+                dtype.name()
+            );
         }
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform along") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to transform along")
+        };
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
         let plan = EnvelopePlan::new(ax1.n, self.0)?;
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(EnvelopeRun(plan))) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(EnvelopeRun(plan))),
+        })
     }
 }
 
@@ -237,8 +271,14 @@ impl StepSpec for DetrendSpec {
 
     /// The threads' scratch is held to the pipeline's budget (--mem).
     fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
-        let Some(plan) = detrend_plan(&self.0, budget, m, dtype)? else { return Ok(nothing(m.clone(), dtype)) };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DetrendRun(plan))) })
+        let Some(plan) = detrend_plan(&self.0, budget, m, dtype)? else {
+            return Ok(nothing(m.clone(), dtype));
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(DetrendRun(plan))),
+        })
     }
 }
 
@@ -259,11 +299,21 @@ impl TraceRun for DetrendRun {
 /// The plan of [`detrend`]'s step for an input `m` of `dtype`, with its
 /// refusals: `gb detrend --trendout` runs it itself, writing two outputs.
 /// None for an input of no samples, which has nothing to detrend.
-pub fn detrend_plan(params: &Detrend, budget: u64, m: &Meta, dtype: Dtype) -> Result<Option<DetrendPlan>> {
+pub fn detrend_plan(
+    params: &Detrend,
+    budget: u64,
+    m: &Meta,
+    dtype: Dtype,
+) -> Result<Option<DetrendPlan>> {
     if Precision::of(dtype).is_none() {
-        bail!("detrend works on real samples (float or double), and this input is {}", dtype.name());
+        bail!(
+            "detrend works on real samples (float or double), and this input is {}",
+            dtype.name()
+        );
     }
-    let Some(ax1) = m.axes.first() else { bail!("axis 1 needs at least two samples and a positive d1") };
+    let Some(ax1) = m.axes.first() else {
+        bail!("axis 1 needs at least two samples and a positive d1")
+    };
     // traces of no samples: none out, as bandpass
     if ax1.n == 0 {
         return Ok(None);
@@ -286,14 +336,23 @@ pub fn deburst(op: Deburst) -> Result<Step> {
 impl StepSpec for DeburstSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            bail!("deburst works on real samples (float or double), and this input is {}; run dd first", dtype.name());
+            bail!(
+                "deburst works on real samples (float or double), and this input is {}; run dd first",
+                dtype.name()
+            );
         }
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to deburst along") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to deburst along")
+        };
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
         let plan = DeburstPlan::new(ax1.n, self.0)?;
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DeburstRun(plan))) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(DeburstRun(plan))),
+        })
     }
 }
 
@@ -329,10 +388,19 @@ impl StepSpec for BandpassSpec {
     /// --pad's transform is held to the pipeline's budget (--mem).
     fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            let more = if dtype.is_complex() { " (a complex spectrum already has fft1's axis to window)" } else { "" };
-            bail!("bandpass filters real samples (float or double), and this input is {}{more}", dtype.name());
+            let more = if dtype.is_complex() {
+                " (a complex spectrum already has fft1's axis to window)"
+            } else {
+                ""
+            };
+            bail!(
+                "bandpass filters real samples (float or double), and this input is {}{more}",
+                dtype.name()
+            );
         }
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to filter along") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to filter along")
+        };
         // traces of no samples are their own filtered traces
         if ax1.n == 0 {
             return Ok(nothing(m.clone(), dtype));
@@ -342,7 +410,11 @@ impl StepSpec for BandpassSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(BandpassRun(plan))) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(BandpassRun(plan))),
+        })
     }
 }
 
@@ -394,12 +466,19 @@ impl StepSpec for Fft1Spec {
         let inverse = matches!(self.dir, Fft1::Inverse { .. });
         if inverse {
             if !matches!(dtype, Dtype::C32 | Dtype::C64) {
-                bail!("--inv wants a complex half spectrum; this input is not complex (a forward fft1 makes one)");
+                bail!(
+                    "--inv wants a complex half spectrum; this input is not complex (a forward fft1 makes one)"
+                );
             }
         } else if Precision::of(dtype).is_none() {
-            bail!("fft1 transforms real samples (float or double), and this input is {} (--inv takes a complex spectrum back)", dtype.name());
+            bail!(
+                "fft1 transforms real samples (float or double), and this input is {} (--inv takes a complex spectrum back)",
+                dtype.name()
+            );
         }
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to transform")
+        };
         let nin = ax1.n;
         // a trace of no samples has no spectrum, and the pipeline can't
         // count traces of none to pad them
@@ -411,7 +490,9 @@ impl StepSpec for Fft1Spec {
             Fft1::Forward { n1, opt } => {
                 let mut nfft = n1.map_or(nin, NonZeroUsize::get);
                 if nfft < nin {
-                    bail!("--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first");
+                    bail!(
+                        "--n1 {nfft} is shorter than the input's {nin}: fft1 pads, it never cuts; run window first"
+                    );
                 }
                 if opt {
                     nfft = opt_len(nfft)?;
@@ -438,20 +519,45 @@ impl StepSpec for Fft1Spec {
         // many as fit when not (a block's traces then run on that many):
         // refused only when one thread's do not fit
         let threads = rayon::current_num_threads();
-        let Some(workers) = (1..=threads).rev().find(|&w| within(real_transform_bytes(nfft, w), w, budget).is_ok()) else {
-            let over = within(real_transform_bytes(nfft, 1), 1, budget).err().unwrap_or_default();
+        let Some(workers) = (1..=threads)
+            .rev()
+            .find(|&w| within(real_transform_bytes(nfft, w), w, budget).is_ok())
+        else {
+            let over = within(real_transform_bytes(nfft, 1), 1, budget)
+                .err()
+                .unwrap_or_default();
             // what makes the transform shorter, among the options given
             let shorter = match self.dir {
-                Fft1::Forward { n1: Some(_), opt: true } => "a shorter --n1, leave out --opt, or ",
-                Fft1::Forward { n1: Some(_), opt: false } => "a shorter --n1 or ",
-                Fft1::Forward { n1: None, opt: true } => "leave out --opt, or ",
+                Fft1::Forward {
+                    n1: Some(_),
+                    opt: true,
+                } => "a shorter --n1, leave out --opt, or ",
+                Fft1::Forward {
+                    n1: Some(_),
+                    opt: false,
+                } => "a shorter --n1 or ",
+                Fft1::Forward {
+                    n1: None,
+                    opt: true,
+                } => "leave out --opt, or ",
                 Fft1::Inverse { n1: Some(_) } => "a shorter --n1 or ",
                 _ => "",
             };
-            bail!("a transform of {nfft} samples needs {over}; give {shorter}a larger --mem (gigabytes)");
+            bail!(
+                "a transform of {nfft} samples needs {over}; give {shorter}a larger --mem (gigabytes)"
+            );
         };
-        let run = Fft1Run { inverse, norm: self.norm, nin, plan: Fft1Plan::on(nfft, workers) };
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+        let run = Fft1Run {
+            inverse,
+            norm: self.norm,
+            nin,
+            plan: Fft1Plan::on(nfft, workers),
+        };
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -527,8 +633,16 @@ impl StepSpec for Fft3Spec {
             planned.workers = planned.workers_within(self.0.dir, budget)?;
         }
         let meta = planned.meta.clone();
-        let run = Fft3Run { plan: OnceLock::new(), esize: dtype.size(), planned };
-        let run = if self.0.axis == 1 { Run::Trace(Box::new(run)) } else { Run::Slab(self.0.axis, Box::new(run)) };
+        let run = Fft3Run {
+            plan: OnceLock::new(),
+            esize: dtype.size(),
+            planned,
+        };
+        let run = if self.0.axis == 1 {
+            Run::Trace(Box::new(run))
+        } else {
+            Run::Slab(self.0.axis, Box::new(run))
+        };
         Ok(Started { meta, dtype, run })
     }
 }
@@ -588,7 +702,11 @@ struct WindowSpec {
 /// `gb window`: a regular subset of every axis (`sels`, axis 1 first),
 /// or with `names` the named rows of axis 1 (keyN= keys) in that order.
 pub fn window(sels: Vec<AxisSel>, names: Option<Vec<String>>, squeeze: bool) -> Step {
-    Box::new(WindowSpec { sels, squeeze, names })
+    Box::new(WindowSpec {
+        sels,
+        squeeze,
+        names,
+    })
 }
 
 impl StepSpec for WindowSpec {
@@ -602,16 +720,31 @@ impl StepSpec for WindowSpec {
                 let n1 = m.axes.first().map(|a| a.n).unwrap_or(0);
                 let row = |name: &String| {
                     (1..=n1)
-                        .find(|k| m.get(&format!("key{k}")).is_some_and(|v| v.to_string() == *name))
+                        .find(|k| {
+                            m.get(&format!("key{k}"))
+                                .is_some_and(|v| v.to_string() == *name)
+                        })
                         .map(|k| k - 1)
-                        .ok_or_else(|| Error::new(format!("--rows names \"{name}\" but no key1=..key{n1}= holds it")))
+                        .ok_or_else(|| {
+                            Error::new(format!(
+                                "--rows names \"{name}\" but no key1=..key{n1}= holds it"
+                            ))
+                        })
                 };
                 Some(names.iter().map(row).collect::<Result<_>>()?)
             }
         };
         let (wins, meta) = window_meta(m, &self.sels, rows.as_deref(), self.squeeze)?;
-        let run = WindowRun { nin: m.counts(), wins, rows };
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+        let run = WindowRun {
+            nin: m.counts(),
+            wins,
+            rows,
+        };
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -647,7 +780,13 @@ impl GatherOp for WindowBlock<'_> {
         let mut out = Vec::new();
         for (t, trace) in v.chunks_exact((n1 * unit).max(1)).enumerate() {
             if self.run.keeps(self.first + t) {
-                pick(trace, unit, &self.run.wins[0], self.run.rows.as_deref(), &mut out);
+                pick(
+                    trace,
+                    unit,
+                    &self.run.wins[0],
+                    self.run.rows.as_deref(),
+                    &mut out,
+                );
             }
         }
         out
@@ -673,13 +812,20 @@ struct SmoothSpec {
 /// along a slower axis it takes whole slabs of the axes up to it.
 pub fn smooth_step(rect: Vec<Option<NonZeroUsize>>, repeat: NonZeroUsize) -> Step {
     let along_1 = rect.iter().skip(1).all(|r| r.is_none_or(|r| r.get() == 1));
-    Box::new(SmoothSpec { rect, repeat, along_1 })
+    Box::new(SmoothSpec {
+        rect,
+        repeat,
+        along_1,
+    })
 }
 
 impl StepSpec for SmoothSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         if Precision::of(dtype).is_none() {
-            bail!("smooth works on real samples (float or double), and this input is {}", dtype.name());
+            bail!(
+                "smooth works on real samples (float or double), and this input is {}",
+                dtype.name()
+            );
         }
         let nd = m.axes.len();
         if nd == 0 {
@@ -692,16 +838,39 @@ impl StepSpec for SmoothSpec {
             return Ok(nothing(m.clone(), dtype));
         }
         let counts = m.counts();
-        let rect: Vec<NonZeroUsize> = (0..nd).map(|i| self.rect.get(i).copied().flatten().unwrap_or(NonZeroUsize::MIN)).collect();
+        let rect: Vec<NonZeroUsize> = (0..nd)
+            .map(|i| {
+                self.rect
+                    .get(i)
+                    .copied()
+                    .flatten()
+                    .unwrap_or(NonZeroUsize::MIN)
+            })
+            .collect();
         let run = if self.along_1 {
-            Run::Trace(Box::new(SmoothRun { counts, rect, repeat: self.repeat }))
+            Run::Trace(Box::new(SmoothRun {
+                counts,
+                rect,
+                repeat: self.repeat,
+            }))
         } else {
             // slabs of the axes up to the slowest one smoothed along
             let k = rect.iter().rposition(|r| r.get() > 1).map_or(1, |k| k + 1);
             let (counts, rect) = (counts[..k].to_vec(), rect[..k].to_vec());
-            Run::Slab(k, Box::new(SmoothRun { counts, rect, repeat: self.repeat }))
+            Run::Slab(
+                k,
+                Box::new(SmoothRun {
+                    counts,
+                    rect,
+                    repeat: self.repeat,
+                }),
+            )
         };
-        Ok(Started { meta: m.clone(), dtype, run })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run,
+        })
     }
 }
 
@@ -729,7 +898,14 @@ impl TraceRun for SmoothRun {
         // along axis 1 only: this block's traces as a cube of two axes
         let n1 = self.counts[0].max(1);
         let shape = [n1, b.len() / n1];
-        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &[self.rect[0], NonZeroUsize::MIN], repeat: self.repeat })
+        b.apply_real(
+            "smooth",
+            &SmoothOp {
+                shape: &shape,
+                rect: &[self.rect[0], NonZeroUsize::MIN],
+                repeat: self.repeat,
+            },
+        )
     }
 }
 
@@ -738,9 +914,26 @@ impl TraceRun for SmoothRun {
 impl SlabRun for SmoothRun {
     fn block(&self, _first: usize, b: Block) -> Result<Block> {
         let slab: usize = self.counts.iter().product();
-        let shape: Vec<usize> = self.counts.iter().copied().chain([b.len() / slab.max(1)]).collect();
-        let rect: Vec<NonZeroUsize> = self.rect.iter().copied().chain([NonZeroUsize::MIN]).collect();
-        b.apply_real("smooth", &SmoothOp { shape: &shape, rect: &rect, repeat: self.repeat })
+        let shape: Vec<usize> = self
+            .counts
+            .iter()
+            .copied()
+            .chain([b.len() / slab.max(1)])
+            .collect();
+        let rect: Vec<NonZeroUsize> = self
+            .rect
+            .iter()
+            .copied()
+            .chain([NonZeroUsize::MIN])
+            .collect();
+        b.apply_real(
+            "smooth",
+            &SmoothOp {
+                shape: &shape,
+                rect: &rect,
+                repeat: self.repeat,
+            },
+        )
     }
 }
 
@@ -762,8 +955,15 @@ impl StepSpec for TranspSpec {
         if holds_nothing(m) {
             return Ok(nothing(transp_meta(m, self.plane), dtype));
         }
-        let run = TranspRun { plane: self.plane, counts };
-        Ok(Started { meta: transp_meta(m, self.plane), dtype, run: Run::Whole(Box::new(run)) })
+        let run = TranspRun {
+            plane: self.plane,
+            counts,
+        };
+        Ok(Started {
+            meta: transp_meta(m, self.plane),
+            dtype,
+            run: Run::Whole(Box::new(run)),
+        })
     }
 }
 
@@ -787,7 +987,10 @@ impl WholeRun for TranspRun {
 /// The refusal of a tool that works on real samples alone.
 fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
     if Precision::of(dtype).is_none() {
-        bail!("{tool} works on real samples (float or double), and this input is {}", dtype.name());
+        bail!(
+            "{tool} works on real samples (float or double), and this input is {}",
+            dtype.name()
+        );
     }
     Ok(())
 }
@@ -816,8 +1019,15 @@ impl WholeRun for Nothing {
 /// (which holds none either) and type, and nothing to do. Every refusal
 /// of the step's options comes before it, as on any other input.
 fn nothing(meta: Meta, dtype: Dtype) -> Started {
-    debug_assert!(holds_nothing(&meta), "an empty input's output holds samples");
-    Started { meta, dtype, run: Run::Whole(Box::new(Nothing(dtype))) }
+    debug_assert!(
+        holds_nothing(&meta),
+        "an empty input's output holds samples"
+    );
+    Started {
+        meta,
+        dtype,
+        run: Run::Whole(Box::new(Nothing(dtype))),
+    }
 }
 
 /// The samples of a slab run that are not finite, over all of its
@@ -837,14 +1047,18 @@ impl NonFinite {
     /// The counts, whole even if a thread panicked holding them (each
     /// update is one add and one set, never left half done).
     fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Count those of `v`, whose first sample is sample `at` of the input;
     /// whether it holds any.
     fn count<T: Real>(&self, v: &[T], at: usize) -> bool {
         let mut bad = v.iter().enumerate().filter(|(_, x)| !x.is_finite());
-        let Some((first, _)) = bad.next() else { return false };
+        let Some((first, _)) = bad.next() else {
+            return false;
+        };
         let n = 1 + bad.count();
         let mut s = self.seen();
         s.count += n;
@@ -876,7 +1090,11 @@ impl StepSpec for ClipSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ClipRun(self.0))) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(ClipRun(self.0))),
+        })
     }
 }
 
@@ -909,7 +1127,11 @@ impl StepSpec for CutSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("cut", dtype)?;
         let run = CutRun(Cut::new(m, &self.0)?);
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -930,7 +1152,13 @@ impl RealOp for CutBlock<'_> {
 
 impl TraceRun for CutRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
-        b.apply_real("cut", &CutBlock { cut: &self.0, first })
+        b.apply_real(
+            "cut",
+            &CutBlock {
+                cut: &self.0,
+                first,
+            },
+        )
     }
 }
 
@@ -966,7 +1194,10 @@ fn zeros_of(b: &Block, n: usize) -> Block {
         Block::F64(_) => Block::F64(vec![0.0; n]),
         Block::C32(_) => Block::C32(vec![Complex::new(0.0, 0.0); n]),
         Block::C64(_) => Block::C64(vec![Complex::new(0.0, 0.0); n]),
-        Block::Raw { esize, .. } => Block::Raw { esize: *esize, bytes: vec![0; n * esize] },
+        Block::Raw { esize, .. } => Block::Raw {
+            esize: *esize,
+            bytes: vec![0; n * esize],
+        },
     }
 }
 
@@ -979,7 +1210,8 @@ impl PadRun {
     fn traces(&self, first: usize, k: usize, b: &Block) -> Block {
         let (start, end) = self.0.out_span(first, k);
         let mut out = zeros_of(b, (end - start) * self.0.nout[0]);
-        self.0.place(first, b.bytes(), b.esize(), start, out.bytes_mut());
+        self.0
+            .place(first, b.bytes(), b.esize(), start, out.bytes_mut());
         out
     }
 }
@@ -1012,8 +1244,18 @@ impl StepSpec for SpraySpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         self.0.check(m)?;
         let n1 = m.axes.first().map_or(0, |a| a.n);
-        let run = SprayRun { per: self.0.group(m), n1, n: self.0.new.n, dtype, held: Mutex::new((0, Block::empty(dtype))) };
-        Ok(Started { meta: self.0.meta(m), dtype, run: Run::Trace(Box::new(run)) })
+        let run = SprayRun {
+            per: self.0.group(m),
+            n1,
+            n: self.0.new.n,
+            dtype,
+            held: Mutex::new((0, Block::empty(dtype))),
+        };
+        Ok(Started {
+            meta: self.0.meta(m),
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -1048,7 +1290,10 @@ impl TraceRun for SprayRun {
         if self.per == 0 || self.n1 == 0 {
             return Ok(Block::empty(self.dtype));
         }
-        let mut held = self.held.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let mut held = self
+            .held
+            .lock()
+            .map_err(|_| Error::new("an earlier block failed"))?;
         let (next, part) = &mut *held;
         if first != *next {
             bail!("spray was handed trace {first} where it expected trace {next}");
@@ -1058,7 +1303,10 @@ impl TraceRun for SprayRun {
         all.append(b)?;
         let whole = all.len() / self.per * self.per;
         *part = all.slice(whole, all.len() - whole);
-        Ok(all.gather(&Groups { per: self.per, n: self.n }))
+        Ok(all.gather(&Groups {
+            per: self.per,
+            n: self.n,
+        }))
     }
 }
 
@@ -1106,8 +1354,18 @@ impl StepSpec for StackSpec {
             Dtype::F64 => AccOf::F64(Acc::new(self.stack, width, na, o, d)),
             _ => AccOf::F32(Acc::new(self.stack, width, na, o, d)),
         };
-        let run = StackRun { axis, n1, na, ti: inner.checked_div(n1).unwrap_or(0), held: Mutex::new((0, acc)) };
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+        let run = StackRun {
+            axis,
+            n1,
+            na,
+            ti: inner.checked_div(n1).unwrap_or(0),
+            held: Mutex::new((0, acc)),
+        };
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -1166,7 +1424,10 @@ impl StackRun {
 
 impl TraceRun for StackRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
-        let mut held = self.held.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let mut held = self
+            .held
+            .lock()
+            .map_err(|_| Error::new("an earlier block failed"))?;
         let (next, acc) = &mut *held;
         if first != *next {
             bail!("stack was handed trace {first} where it expected trace {next}");
@@ -1199,8 +1460,15 @@ impl StepSpec for QuantileSpec {
         if m.counts().iter().product::<usize>() == 0 {
             bail!("the input holds nothing to rank");
         }
-        let run = QuantileRun { q: self.q.clone(), notes: self.notes.clone() };
-        Ok(Started { meta: self.q.meta(), dtype, run: Run::Whole(Box::new(run)) })
+        let run = QuantileRun {
+            q: self.q.clone(),
+            notes: self.notes.clone(),
+        };
+        Ok(Started {
+            meta: self.q.meta(),
+            dtype,
+            run: Run::Whole(Box::new(run)),
+        })
     }
 }
 
@@ -1246,7 +1514,13 @@ fn histogram_counts(h: &Histogram, b: &Block, r: &Range, notes: &Notes) -> Resul
 /// bin centres) is known only once every value is in. Every refusal
 /// comes before any output exists; the values dropped are said in
 /// `notes`.
-pub fn histogram_of(h: &Histogram, m: &Meta, dtype: Dtype, src: &mut dyn Source, notes: &Notes) -> Result<(Meta, Block)> {
+pub fn histogram_of(
+    h: &Histogram,
+    m: &Meta,
+    dtype: Dtype,
+    src: &mut dyn Source,
+    notes: &Notes,
+) -> Result<(Meta, Block)> {
     histogram_input(m, dtype)?;
     h.fits(mem::default_budget())?;
     let b = Block::read(src, dtype, m.counts().iter().product())?;
@@ -1255,7 +1529,10 @@ pub fn histogram_of(h: &Histogram, m: &Meta, dtype: Dtype, src: &mut dyn Source,
         Block::F64(v) => h.range_of(v)?,
         _ => bail!("histogram was handed samples of the wrong type"),
     };
-    Ok((h.meta(&r, dtype == Dtype::F64), histogram_counts(h, &b, &r, notes)?))
+    Ok((
+        h.meta(&r, dtype == Dtype::F64),
+        histogram_counts(h, &b, &r, notes)?,
+    ))
 }
 
 struct HistogramSpec {
@@ -1278,12 +1555,22 @@ impl StepSpec for HistogramSpec {
     fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         histogram_input(m, dtype)?;
         let (Some(lo), Some(hi)) = (self.h.min, self.h.max) else {
-            bail!("in a chain the bins need --min and --max, since the data's own extremes are not known before it is read; run histogram alone for those");
+            bail!(
+                "in a chain the bins need --min and --max, since the data's own extremes are not known before it is read; run histogram alone for those"
+            );
         };
         let r = self.h.range(lo, hi)?;
         self.h.fits(budget)?;
-        let run = HistogramRun { h: self.h, r, notes: self.notes.clone() };
-        Ok(Started { meta: self.h.meta(&r, dtype == Dtype::F64), dtype: Dtype::I32, run: Run::Whole(Box::new(run)) })
+        let run = HistogramRun {
+            h: self.h,
+            r,
+            notes: self.notes.clone(),
+        };
+        Ok(Started {
+            meta: self.h.meta(&r, dtype == Dtype::F64),
+            dtype: Dtype::I32,
+            run: Run::Whole(Box::new(run)),
+        })
     }
 }
 
@@ -1318,8 +1605,15 @@ impl StepSpec for RotateSpec {
         let meta = r.meta(m);
         // slabs of the axes up to the slowest one turned
         let k = r.rot.iter().rposition(|&x| x != 0).map_or(1, |k| k + 1);
-        let r = Rotate { nin: r.nin[..k].to_vec(), rot: r.rot[..k].to_vec() };
-        let run = if k == 1 { Run::Trace(Box::new(RotateRun(r))) } else { Run::Slab(k, Box::new(RotateRun(r))) };
+        let r = Rotate {
+            nin: r.nin[..k].to_vec(),
+            rot: r.rot[..k].to_vec(),
+        };
+        let run = if k == 1 {
+            Run::Trace(Box::new(RotateRun(r)))
+        } else {
+            Run::Slab(k, Box::new(RotateRun(r)))
+        };
         Ok(Started { meta, dtype, run })
     }
 }
@@ -1362,16 +1656,27 @@ pub fn resamp(r: Resamp, notes: Notes) -> Result<Step> {
 impl StepSpec for ResampSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("resamp", dtype)?;
-        let Some(a) = m.axes.first() else { bail!("the input has no axis 1 to resample along") };
+        let Some(a) = m.axes.first() else {
+            bail!("the input has no axis 1 to resample along")
+        };
         let g = self.r.grid(a, &self.notes)?;
         let mut meta = m.clone();
-        meta.axes[0] = Axis { n: g.n, d: g.dnew, o: g.onew, ..a.clone() };
+        meta.axes[0] = Axis {
+            n: g.n,
+            d: g.dnew,
+            o: g.onew,
+            ..a.clone()
+        };
         // no traces: none to resample (an empty axis 1 is refused by the
         // grid, which has no samples to take its new ones from)
         if holds_nothing(m) {
             return Ok(nothing(meta, dtype));
         }
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(ResampRun(g))) })
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(ResampRun(g))),
+        })
     }
 }
 
@@ -1398,7 +1703,6 @@ impl TraceRun for ResampRun {
     }
 }
 
-
 // ---- threshold ----------------------------------------------------------------
 
 struct ThresholdSpec(Threshold);
@@ -1416,7 +1720,11 @@ impl StepSpec for ThresholdSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(ThresholdRun(self.0))) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(ThresholdRun(self.0))),
+        })
     }
 }
 
@@ -1467,10 +1775,18 @@ impl StepSpec for ScaleSpec {
                     return Ok(nothing(m.clone(), dtype));
                 }
                 let run = ScaleRun::Normalize(scale_block(m, axis), norm);
-                if axis.get() == 1 { Run::Trace(Box::new(run)) } else { Run::Slab(axis.get(), Box::new(run)) }
+                if axis.get() == 1 {
+                    Run::Trace(Box::new(run))
+                } else {
+                    Run::Slab(axis.get(), Box::new(run))
+                }
             }
         };
-        Ok(Started { meta: m.clone(), dtype, run })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run,
+        })
     }
 }
 
@@ -1522,8 +1838,15 @@ impl StepSpec for GainSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = GainRun { gain: self.0, fac: self.0.factors(ax1) };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+        let run = GainRun {
+            gain: self.0,
+            fac: self.0.factors(ax1),
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -1559,7 +1882,11 @@ pub fn mask(k: Mask) -> Result<Step> {
 impl StepSpec for MaskSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("mask", dtype)?;
-        Ok(Started { meta: m.clone(), dtype: Dtype::I32, run: Run::Trace(Box::new(MaskRun(self.0))) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype: Dtype::I32,
+            run: Run::Trace(Box::new(MaskRun(self.0))),
+        })
     }
 }
 
@@ -1572,7 +1899,10 @@ impl TraceRun for MaskRun {
             Block::F64(v) => self.0.apply(v),
             _ => bail!("mask was handed samples of the wrong type"),
         };
-        Ok(Block::Raw { esize: 4, bytes: ones.iter().flat_map(|k| k.to_ne_bytes()).collect() })
+        Ok(Block::Raw {
+            esize: 4,
+            bytes: ones.iter().flat_map(|k| k.to_ne_bytes()).collect(),
+        })
     }
 }
 
@@ -1604,8 +1934,15 @@ impl StepSpec for ReverseSpec {
         }
         // slabs of the axes up to the slowest one flipped
         let k = flip.iter().rposition(|f| *f).map_or(1, |k| k + 1);
-        let run = ReverseRun(Reverse { counts: counts[..k].to_vec(), flip: flip[..k].to_vec() });
-        let run = if k == 1 { Run::Trace(Box::new(run)) } else { Run::Slab(k, Box::new(run)) };
+        let run = ReverseRun(Reverse {
+            counts: counts[..k].to_vec(),
+            flip: flip[..k].to_vec(),
+        });
+        let run = if k == 1 {
+            Run::Trace(Box::new(run))
+        } else {
+            Run::Slab(k, Box::new(run))
+        };
         Ok(Started { meta, dtype, run })
     }
 }
@@ -1645,7 +1982,11 @@ impl StepSpec for NoiseSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("noise", dtype)?;
         let run = NoiseRun(std::sync::Mutex::new(Draws::new(self.0)));
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -1655,7 +1996,10 @@ struct NoiseRun(std::sync::Mutex<Draws>);
 
 impl TraceRun for NoiseRun {
     fn block(&self, _first: usize, mut b: Block) -> Result<Block> {
-        let mut draws = self.0.lock().map_err(|_| Error::new("noise's generator was poisoned"))?;
+        let mut draws = self
+            .0
+            .lock()
+            .map_err(|_| Error::new("noise's generator was poisoned"))?;
         match &mut b {
             Block::F32(v) => draws.apply(v),
             Block::F64(v) => draws.apply(v),
@@ -1685,8 +2029,15 @@ impl StepSpec for SortSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = SortRun { order: self.order, absolute: self.absolute };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Whole(Box::new(run)) })
+        let run = SortRun {
+            order: self.order,
+            absolute: self.absolute,
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Whole(Box::new(run)),
+        })
     }
 }
 
@@ -1727,7 +2078,11 @@ impl StepSpec for SegmentSpec {
         }
         let meta = self.0.meta(m)?;
         let n1 = m.axes.first().map_or(1, |a| a.n);
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(SegmentRun { seg: self.0, n1 })) })
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(SegmentRun { seg: self.0, n1 })),
+        })
     }
 }
 
@@ -1748,7 +2103,6 @@ impl TraceRun for SegmentRun {
     }
 }
 
-
 // ---- dix ----------------------------------------------------------------------
 
 struct DixSpec {
@@ -1764,16 +2118,30 @@ pub fn dix(inverse: bool) -> Step {
 impl StepSpec for DixSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("dix", dtype)?;
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to invert along") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to invert along")
+        };
         let d = ax1.interval(1)?;
         if !(ax1.o.is_finite() && ax1.o >= 0.0) {
-            bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", token::double(ax1.o));
+            bail!(
+                "the time axis starts at o1={}; Dix wants zero-offset time, at or after zero",
+                token::double(ax1.o)
+            );
         }
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = Dix { n1: ax1.n, o: ax1.o, d, inverse: self.inverse };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DixRun(run))) })
+        let run = Dix {
+            n1: ax1.n,
+            o: ax1.o,
+            d,
+            inverse: self.inverse,
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(DixRun(run))),
+        })
     }
 }
 
@@ -1811,7 +2179,12 @@ pub fn taper(shape: Shape, lens: Vec<Option<i64>>, beg: bool, end: bool) -> Resu
     if !beg && !end {
         bail!("--no-beg --no-end tapers nothing");
     }
-    Ok(Box::new(TaperSpec { shape, lens, beg, end }))
+    Ok(Box::new(TaperSpec {
+        shape,
+        lens,
+        beg,
+        end,
+    }))
 }
 
 impl StepSpec for TaperSpec {
@@ -1841,7 +2214,11 @@ impl StepSpec for TaperSpec {
             return Ok(nothing(m.clone(), dtype));
         }
         let run = TaperRun(Taper::new(self.shape, &counts, &lens, self.beg, self.end));
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -1883,7 +2260,12 @@ pub fn agc(rect: Vec<Option<NonZeroUsize>>, level: f64) -> Step {
 /// every refusal made: a type it does not take, a box on an axis the
 /// input lacks or wider than its axis, and no box wider than one sample.
 /// None when the input holds no samples, which leaves nothing to gain.
-pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dtype) -> Result<Option<Agc>> {
+pub fn agc_kernel(
+    rect: &[Option<NonZeroUsize>],
+    level: f64,
+    m: &Meta,
+    dtype: Dtype,
+) -> Result<Option<Agc>> {
     if !level.is_finite() {
         bail!("--level={} must be finite", token::double(level));
     }
@@ -1893,16 +2275,23 @@ pub fn agc_kernel(rect: &[Option<NonZeroUsize>], level: f64, m: &Meta, dtype: Dt
     if let Some(k) = rect.iter().skip(nd).position(Option::is_some) {
         bail!("axis {} outside the input's {nd}", nd + k + 1);
     }
-    let rect: Vec<usize> = (0..nd).map(|k| rect.get(k).copied().flatten().map_or(1, NonZeroUsize::get)).collect();
+    let rect: Vec<usize> = (0..nd)
+        .map(|k| rect.get(k).copied().flatten().map_or(1, NonZeroUsize::get))
+        .collect();
     for (k, (&r, &n)) in rect.iter().zip(&counts).enumerate() {
         let width = 2 * r as u128 - 1;
         // an empty axis has no window to fit
         if n > 0 && width > n as u128 {
-            bail!("--rect={}={r} puts a {width}-sample window on an axis of {n}", k + 1);
+            bail!(
+                "--rect={}={r} puts a {width}-sample window on an axis of {n}",
+                k + 1
+            );
         }
     }
     if rect.iter().all(|&r| r < 2) {
-        bail!("no --rect is 2 or more, so the window is one sample and the output would be all --level");
+        bail!(
+            "no --rect is 2 or more, so the window is one sample and the output would be all --level"
+        );
     }
     if holds_nothing(m) {
         return Ok(None);
@@ -1915,8 +2304,16 @@ impl StepSpec for AgcSpec {
         let Some(a) = agc_kernel(&self.rect, self.level, m, dtype)? else {
             return Ok(nothing(m.clone(), dtype));
         };
-        let run = if a.along_1() { Run::Trace(Box::new(AgcRun(a))) } else { Run::Slab(a.axes(), Box::new(AgcRun(a))) };
-        Ok(Started { meta: m.clone(), dtype, run })
+        let run = if a.along_1() {
+            Run::Trace(Box::new(AgcRun(a)))
+        } else {
+            Run::Slab(a.axes(), Box::new(AgcRun(a)))
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run,
+        })
     }
 }
 
@@ -1962,7 +2359,11 @@ impl StepSpec for StretchSpec {
         if holds_nothing(m) {
             return Ok(nothing(meta, dtype));
         }
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(StretchRun(plan))) })
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(StretchRun(plan))),
+        })
     }
 }
 
@@ -1998,11 +2399,20 @@ struct DecoSpec {
 /// distance `gap`, prewhitened by `eps`, designed per trace or, with
 /// `ensemble`, once from every trace (which needs the whole cube).
 pub fn deco(nf: Option<NonZeroUsize>, gap: NonZeroUsize, eps: f64, ensemble: bool) -> Result<Step> {
-    let Some(nf) = nf else { bail!("no --nf says how many taps the filter has") };
+    let Some(nf) = nf else {
+        bail!("no --nf says how many taps the filter has")
+    };
     if !(eps >= 0.0 && eps.is_finite()) {
-        bail!("--eps={} must be finite and not negative", token::double(eps));
+        bail!(
+            "--eps={} must be finite and not negative",
+            token::double(eps)
+        );
     }
-    let deco = Deco { nf: nf.get(), gap: gap.get(), eps };
+    let deco = Deco {
+        nf: nf.get(),
+        gap: gap.get(),
+        eps,
+    };
     Ok(Box::new(DecoSpec { deco, ensemble }))
 }
 
@@ -2013,14 +2423,27 @@ impl StepSpec for DecoSpec {
         let nin = m.axes.first().map_or(1, |a| a.n);
         let nlag = nf as u128 + gap as u128;
         if m.axes.is_empty() || (nin as u128) < nlag {
-            bail!("--nf={nf} with --gap={gap} needs {nlag} lags of autocorrelation, and the traces hold only {nin} samples");
+            bail!(
+                "--nf={nf} with --gap={gap} needs {nlag} lags of autocorrelation, and the traces hold only {nin} samples"
+            );
         }
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = DecoRun { deco: self.deco, n1: nin };
-        let run = if self.ensemble { Run::Whole(Box::new(run)) } else { Run::Trace(Box::new(run)) };
-        Ok(Started { meta: m.clone(), dtype, run })
+        let run = DecoRun {
+            deco: self.deco,
+            n1: nin,
+        };
+        let run = if self.ensemble {
+            Run::Whole(Box::new(run))
+        } else {
+            Run::Trace(Box::new(run))
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run,
+        })
     }
 }
 
@@ -2040,19 +2463,37 @@ struct DecoBlock<'a> {
 impl RealOp for DecoBlock<'_> {
     fn apply<T: Real>(&self, v: &mut [T]) -> Result<()> {
         let DecoRun { deco, n1 } = self.run;
-        if self.ensemble { deco.ensemble(v, *n1) } else { deco.traces(v, *n1, self.first) }
+        if self.ensemble {
+            deco.ensemble(v, *n1)
+        } else {
+            deco.traces(v, *n1, self.first)
+        }
     }
 }
 
 impl TraceRun for DecoRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
-        b.apply_real("deco", &DecoBlock { run: self, first, ensemble: false })
+        b.apply_real(
+            "deco",
+            &DecoBlock {
+                run: self,
+                first,
+                ensemble: false,
+            },
+        )
     }
 }
 
 impl WholeRun for DecoRun {
     fn run(&self, b: Block) -> Result<Block> {
-        b.apply_real("deco", &DecoBlock { run: self, first: 0, ensemble: true })
+        b.apply_real(
+            "deco",
+            &DecoBlock {
+                run: self,
+                first: 0,
+                ensemble: true,
+            },
+        )
     }
 }
 
@@ -2072,15 +2513,33 @@ struct DipSpec {
 /// `p0` over boxes and triangles of half-widths `rect1 - 1` and `rect2 -
 /// 1`, held to |p| <= `pmax`, a few panels at a time. The input's samples
 /// that are not finite are said in `notes` once every panel has run.
-pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f64, pmax: Positive, notes: Notes) -> Result<Step> {
+pub fn dip(
+    rect1: NonZeroUsize,
+    rect2: NonZeroUsize,
+    niter: NonZeroUsize,
+    p0: f64,
+    pmax: Positive,
+    notes: Notes,
+) -> Result<Step> {
     let pmax = pmax.get();
     if !p0.is_finite() {
         bail!("--p0={} is not finite", token::double(p0));
     }
     if p0.abs() > pmax {
-        bail!("--p0={} starts outside |p| <= --pmax={}", token::double(p0), token::double(pmax));
+        bail!(
+            "--p0={} starts outside |p| <= --pmax={}",
+            token::double(p0),
+            token::double(pmax)
+        );
     }
-    Ok(Box::new(DipSpec { rect1: rect1.get(), rect2: rect2.get(), niter: niter.get(), p0, pmax, notes }))
+    Ok(Box::new(DipSpec {
+        rect1: rect1.get(),
+        rect2: rect2.get(),
+        niter: niter.get(),
+        p0,
+        pmax,
+        notes,
+    }))
 }
 
 impl StepSpec for DipSpec {
@@ -2116,9 +2575,21 @@ impl StepSpec for DipSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let dip = Dip::new(n1, n2, self.rect1, self.rect2, self.niter, self.p0, self.pmax);
-        let run = DipRun { dip, n1, np: n1 * n2, bad: NonFinite::default(), notes: self.notes.clone() };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Slab(2, Box::new(run)) })
+        let dip = Dip::new(
+            n1, n2, self.rect1, self.rect2, self.niter, self.p0, self.pmax,
+        );
+        let run = DipRun {
+            dip,
+            n1,
+            np: n1 * n2,
+            bad: NonFinite::default(),
+            notes: self.notes.clone(),
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Slab(2, Box::new(run)),
+        })
     }
 }
 
@@ -2154,11 +2625,11 @@ impl SlabRun for DipRun {
     /// The samples that are not finite among those it saw.
     fn abandon(&self) {
         if let Some((n, first)) = self.bad.take() {
-            self.notes.say(crate::kernels::dip::nonfinite_line(n, first, self.n1));
+            self.notes
+                .say(crate::kernels::dip::nonfinite_line(n, first, self.n1));
         }
     }
 }
-
 
 // ---- cp -----------------------------------------------------------------------
 
@@ -2171,7 +2642,11 @@ pub fn cp() -> Step {
 
 impl StepSpec for CpSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(CpRun)) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(CpRun)),
+        })
     }
 }
 
@@ -2211,7 +2686,11 @@ impl StepSpec for DdSpec {
                 crate::kernels::dd::type_name(to)
             ));
         }
-        Ok(Started { meta: m.clone(), dtype: to, run: Run::Trace(Box::new(DdRun { from: dtype, to })) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype: to,
+            run: Run::Trace(Box::new(DdRun { from: dtype, to })),
+        })
     }
 }
 
@@ -2237,12 +2716,16 @@ struct PutSpec(Put);
 /// own.
 pub fn put_check(p: &Put) -> Result<()> {
     for (key, val) in &p.keys {
-        let Some(val) = val.as_deref().filter(|_| key_ok(key)) else { continue };
+        let Some(val) = val.as_deref().filter(|_| key_ok(key)) else {
+            continue;
+        };
         if !value_ok(val) {
             bail!("--{key} holds a newline or the binary separator; a value is one line");
         }
         if !value_plain(val) {
-            bail!("--{key} holds a double quote, or a backslash before another or at its end; a value carries neither");
+            bail!(
+                "--{key} holds a double quote, or a backslash before another or at its end; a value carries neither"
+            );
         }
     }
     p.validate()
@@ -2260,7 +2743,11 @@ impl StepSpec for PutSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let meta = self.0.apply(m)?;
         let same_traces = meta.axes.first().map(|a| a.n) == m.axes.first().map(|a| a.n);
-        let run = if same_traces { Run::Trace(Box::new(CpRun)) } else { Run::Whole(Box::new(CpRun)) };
+        let run = if same_traces {
+            Run::Trace(Box::new(CpRun))
+        } else {
+            Run::Whole(Box::new(CpRun))
+        };
         Ok(Started { meta, dtype, run })
     }
 }
@@ -2290,7 +2777,12 @@ pub fn trace_axis_note(m: &Meta) -> Option<String> {
 pub enum MuteBy {
     /// the line t0 + slope |x - x0|, x the offset of each trace: o2 + j
     /// d2, or the `x` file's
-    Line { t0: f64, slope: f64, x0: f64, x: Option<PathBuf> },
+    Line {
+        t0: f64,
+        slope: f64,
+        x0: f64,
+        x: Option<PathBuf>,
+    },
     /// a file of one time per trace: every trace's, or one gather's
     Times(PathBuf),
 }
@@ -2320,7 +2812,11 @@ fn mute_times(path: &Path, ntr: usize, n2: usize) -> Result<Vec<f64>> {
         );
     }
     if let Some(k) = t.iter().position(|v| !v.is_finite()) {
-        bail!("--tmute holds {} at trace {}, not a time", token::double(t[k]), k + 1);
+        bail!(
+            "--tmute holds {} at trace {}, not a time",
+            token::double(t[k]),
+            k + 1
+        );
     }
     Ok(t)
 }
@@ -2351,8 +2847,19 @@ impl StepSpec for MutterSpec {
         {
             self.notes.say(note);
         }
-        let run = Mutter { n1: a1.n, o1: a1.o, d1: a1.d, n2: a2.n, times, w: self.w };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(MutterRun(run))) })
+        let run = Mutter {
+            n1: a1.n,
+            o1: a1.o,
+            d1: a1.d,
+            n2: a2.n,
+            times,
+            w: self.w,
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(MutterRun(run))),
+        })
     }
 }
 
@@ -2412,7 +2919,9 @@ pub fn slant(a: SlantArgs, notes: Notes) -> Result<Step> {
         bail!("the slope axis rides in on the input; --p0, --dp, and --np are the forward's");
     }
     if !a.inv && (a.x0.is_some() || a.dx.is_some() || a.nx.is_some()) {
-        bail!("--x0, --dx, and --nx are the adjoint's; the forward reads the offsets from the input");
+        bail!(
+            "--x0, --dx, and --nx are the adjoint's; the forward reads the offsets from the input"
+        );
     }
     if let Some(p0) = a.p0.filter(|p| !p.is_finite()) {
         bail!("--p0={} is not finite", token::double(p0));
@@ -2431,9 +2940,17 @@ fn header_finite(key: &str, v: f64) -> Result<()> {
 /// The value of an option checked against what the forward recorded
 /// under `key`: the record wins, the option fills in where there is
 /// none, and the two may not differ.
-fn recorded<V: Copy + PartialEq>(rec: Option<V>, opt: Option<V>, key: &str, name: &str, none: &str) -> Result<V> {
+fn recorded<V: Copy + PartialEq>(
+    rec: Option<V>,
+    opt: Option<V>,
+    key: &str,
+    name: &str,
+    none: &str,
+) -> Result<V> {
     match (rec, opt) {
-        (Some(r), Some(o)) if o != r => bail!("--{name} contradicts the {key} the forward recorded"),
+        (Some(r), Some(o)) if o != r => {
+            bail!("--{name} contradicts the {key} the forward recorded")
+        }
         (Some(r), _) => Ok(r),
         (None, Some(o)) => Ok(o),
         (None, None) => bail!("{none}"),
@@ -2466,9 +2983,27 @@ impl StepSpec for SlantSpec {
             let key_int = |k: &str| m.get(k).and_then(Value::as_int).map(i128::from);
             let key_f64 = |k: &str| m.get(k).and_then(Value::as_f64);
             let none = "--inv on a panel with no slant_ keys needs --x0, --dx, and --nx to say the offsets";
-            let nx = recorded(key_int("slant_n2"), a.nx.map(|n| n.get() as i128), "slant_n2", "nx", none)?;
-            let x0 = recorded(key_f64("slant_o2"), a.x0, "slant_o2", "x0", "--inv needs --x0 when the header does not record it")?;
-            let dx = recorded(key_f64("slant_d2"), a.dx, "slant_d2", "dx", "--inv needs --dx when the header does not record it")?;
+            let nx = recorded(
+                key_int("slant_n2"),
+                a.nx.map(|n| n.get() as i128),
+                "slant_n2",
+                "nx",
+                none,
+            )?;
+            let x0 = recorded(
+                key_f64("slant_o2"),
+                a.x0,
+                "slant_o2",
+                "x0",
+                "--inv needs --x0 when the header does not record it",
+            )?;
+            let dx = recorded(
+                key_f64("slant_d2"),
+                a.dx,
+                "slant_d2",
+                "dx",
+                "--inv needs --dx when the header does not record it",
+            )?;
             for (key, v) in [("x0", x0), ("dx", dx)] {
                 if !v.is_finite() {
                     bail!("--{key}={} is not finite", token::double(v));
@@ -2479,7 +3014,9 @@ impl StepSpec for SlantSpec {
             }
             // with --x each trace has its offset, and dx is only the header's
             if dx == 0.0 && a.x.is_none() {
-                bail!("the offsets to restore are x0 + j dx with dx 0, one offset for every trace; give --x with the offsets");
+                bail!(
+                    "the offsets to restore are x0 + j dx with dx 0, one offset for every trace; give --x with the offsets"
+                );
             }
             (nx as usize, x0, dx)
         } else {
@@ -2516,29 +3053,65 @@ impl StepSpec for SlantSpec {
         }
         // --np and --nx are counts of any size, and the panel they lay
         // out must be one memory can be asked for
-        let (nout, what) = if a.inv { (nx, "offsets to restore") } else { (a.np.map_or(0, NonZeroUsize::get), "slopes") };
+        let (nout, what) = if a.inv {
+            (nx, "offsets to restore")
+        } else {
+            (a.np.map_or(0, NonZeroUsize::get), "slopes")
+        };
         let gathers: usize = m.counts()[2..].iter().product();
-        let bytes = gathers.checked_mul(n1).and_then(|s| s.checked_mul(nout)).and_then(|s| s.checked_mul(dtype.size()));
+        let bytes = gathers
+            .checked_mul(n1)
+            .and_then(|s| s.checked_mul(nout))
+            .and_then(|s| s.checked_mul(dtype.size()));
         if bytes.is_none_or(|b| b > isize::MAX as usize) {
-            bail!("{nout} {what} of {n1} samples each, for a gather count of {gathers}, are more than memory can hold");
+            bail!(
+                "{nout} {what} of {n1} samples each, for a gather count of {gathers}, are more than memory can hold"
+            );
         }
 
-        let steps = |o: f64, d: f64, n: usize| (0..n).map(|k| o + k as f64 * d).collect::<Vec<f64>>();
+        let steps =
+            |o: f64, d: f64, n: usize| (0..n).map(|k| o + k as f64 * d).collect::<Vec<f64>>();
         let mut meta = m.clone();
         let run = if a.inv {
-            let label = m.get("slant_label2").map(Value::to_string).unwrap_or_else(|| "Offset".into());
+            let label = m
+                .get("slant_label2")
+                .map(Value::to_string)
+                .unwrap_or_else(|| "Offset".into());
             let unit = m.get("slant_unit2").map(Value::to_string);
             meta.remove_prefix("slant_");
-            meta.axes[1] = Axis { n: nx, d: dx, o: x0, label: Some(label), unit };
+            meta.axes[1] = Axis {
+                n: nx,
+                d: dx,
+                o: x0,
+                label: Some(label),
+                unit,
+            };
             let x = xoff.unwrap_or_else(|| steps(x0, dx, nx));
-            SlantRun { inv: true, n1, d1, nin: n2, p: steps(a2.o, a2.d, n2), x }
+            SlantRun {
+                inv: true,
+                n1,
+                d1,
+                nin: n2,
+                p: steps(a2.o, a2.d, n2),
+                x,
+            }
         } else {
-            let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.map_or(0.0, Positive::get), a.np.map_or(0, NonZeroUsize::get));
+            let (p0, dp, np) = (
+                a.p0.unwrap_or(0.0),
+                a.dp.map_or(0.0, Positive::get),
+                a.np.map_or(0, NonZeroUsize::get),
+            );
             let unit = match (a1.unit.as_deref(), xunit.as_deref()) {
                 (Some(t), Some(x)) if !t.is_empty() && !x.is_empty() => Some(format!("{t}/{x}")),
                 _ => None,
             };
-            meta.axes[1] = Axis { n: np, d: dp, o: p0, label: Some("Slope".into()), unit };
+            meta.axes[1] = Axis {
+                n: np,
+                d: dp,
+                o: p0,
+                label: Some("Slope".into()),
+                unit,
+            };
             meta.set("slant_n2", n2 as i64)?;
             meta.set("slant_o2", a2.o)?;
             meta.set("slant_d2", a2.d)?;
@@ -2552,7 +3125,14 @@ impl StepSpec for SlantSpec {
                 meta.set("slant_x", p.to_string_lossy().into_owned())?;
             }
             let x = xoff.unwrap_or_else(|| steps(a2.o, a2.d, n2));
-            SlantRun { inv: false, n1, d1, nin: n2, p: steps(p0, dp, np), x }
+            SlantRun {
+                inv: false,
+                n1,
+                d1,
+                nin: n2,
+                p: steps(p0, dp, np),
+                x,
+            }
         };
         // no samples in: none out, unless the panel would be made of none
         if holds_nothing(m) {
@@ -2561,7 +3141,11 @@ impl StepSpec for SlantSpec {
             }
             return Ok(nothing(meta, dtype));
         }
-        Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(run)) })
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Slab(2, Box::new(run)),
+        })
     }
 }
 
@@ -2582,13 +3166,15 @@ impl SlantRun {
         let nout = if self.inv { self.x.len() } else { self.p.len() };
         let (gin, gout) = (self.n1 * self.nin, self.n1 * nout);
         let mut out = vec![T::zero(); v.len() / gin * gout];
-        v.par_chunks(gin).zip(out.par_chunks_mut(gout)).for_each(|(g, o)| {
-            if self.inv {
-                slant::adjoint(g, &self.p, &self.x, self.n1, self.d1, o);
-            } else {
-                slant::forward(g, &self.x, &self.p, self.n1, self.d1, o);
-            }
-        });
+        v.par_chunks(gin)
+            .zip(out.par_chunks_mut(gout))
+            .for_each(|(g, o)| {
+                if self.inv {
+                    slant::adjoint(g, &self.p, &self.x, self.n1, self.d1, o);
+                } else {
+                    slant::forward(g, &self.x, &self.p, self.n1, self.d1, o);
+                }
+            });
         out
     }
 }
@@ -2638,7 +3224,10 @@ impl MoveoutArgs {
             bail!("--str={} is not finite", token::double(self.stretch));
         }
         if self.stretch != 0.0 && self.stretch <= 1.0 {
-            bail!("--str={} must be above 1 (0 mutes nothing)", token::double(self.stretch));
+            bail!(
+                "--str={} must be above 1 (0 mutes nothing)",
+                token::double(self.stretch)
+            );
         }
         Ok(())
     }
@@ -2693,10 +3282,16 @@ impl MoveoutArgs {
                     s.values.len() == a.n && a.n == n1 && a.d == a1.d && a.o == a1.o
                 });
                 if !one {
-                    bail!("--vel must hold a single trace on the input's exact time axis (same n1, d1, o1)");
+                    bail!(
+                        "--vel must hold a single trace on the input's exact time axis (same n1, d1, o1)"
+                    );
                 }
                 if let Some(i) = s.values.iter().position(|v| v.is_nan() || *v <= 0.0) {
-                    bail!("--vel holds {} at sample {}, not a velocity", token::double(s.values[i]), i + 1);
+                    bail!(
+                        "--vel holds {} at sample {}, not a velocity",
+                        token::double(s.values[i]),
+                        i + 1
+                    );
                 }
                 let dbl = s.is_double();
                 (s.values, dbl)
@@ -2704,7 +3299,19 @@ impl MoveoutArgs {
             (None, Some(v)) => (vec![v; n1], false),
             (None, None) => bail!("no --v or --vel names a velocity"),
         };
-        Ok((Moveout { n1, o1: a1.o, d1, vel, n2: a2.n, o2: a2.o, d2: a2.d, x }, dbl))
+        Ok((
+            Moveout {
+                n1,
+                o1: a1.o,
+                d1,
+                vel,
+                n2: a2.n,
+                o2: a2.o,
+                d2: a2.d,
+                x,
+            },
+            dbl,
+        ))
     }
 }
 
@@ -2719,16 +3326,27 @@ struct MoveoutSpec {
 /// says of its input go to `notes`.
 pub fn nmo(args: MoveoutArgs, notes: Notes) -> Result<Step> {
     args.check()?;
-    Ok(Box::new(MoveoutSpec { args, inverse: false, notes }))
+    Ok(Box::new(MoveoutSpec {
+        args,
+        inverse: false,
+        notes,
+    }))
 }
 
 /// `gb inmo`: each gather's moveout put back, the inverse of nmo under
 /// the same velocity, the whole input at once. `args.stretch` is not
 /// read. The lines the tool says of its input go to `notes`.
 pub fn inmo(args: MoveoutArgs, notes: Notes) -> Result<Step> {
-    let args = MoveoutArgs { stretch: 0.0, ..args };
+    let args = MoveoutArgs {
+        stretch: 0.0,
+        ..args
+    };
     args.check()?;
-    Ok(Box::new(MoveoutSpec { args, inverse: true, notes }))
+    Ok(Box::new(MoveoutSpec {
+        args,
+        inverse: true,
+        notes,
+    }))
 }
 
 impl StepSpec for MoveoutSpec {
@@ -2737,19 +3355,48 @@ impl StepSpec for MoveoutSpec {
         real_only(tool, dtype)?;
         let (mo, dbl) = self.args.moveout(m, !self.inverse)?;
         // the output is double when the gather or --vel is
-        let out = if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 };
+        let out = if dtype == Dtype::F64 || dbl {
+            Dtype::F64
+        } else {
+            Dtype::F32
+        };
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
         }
-        let trace = if self.args.x.is_none() { trace_axis_note(m) } else { None };
+        let trace = if self.args.x.is_none() {
+            trace_axis_note(m)
+        } else {
+            None
+        };
         let notes = self.notes.clone();
         let gathers = m.counts().iter().skip(2).product();
         let run: Box<dyn SlabRun> = if self.inverse {
-            Box::new(MoveoutRun { kern: Inmo { mo }, tool, notes, trace, out, gathers })
+            Box::new(MoveoutRun {
+                kern: Inmo { mo },
+                tool,
+                notes,
+                trace,
+                out,
+                gathers,
+            })
         } else {
-            Box::new(MoveoutRun { kern: Nmo { mo, stretch: self.args.stretch }, tool, notes, trace, out, gathers })
+            Box::new(MoveoutRun {
+                kern: Nmo {
+                    mo,
+                    stretch: self.args.stretch,
+                },
+                tool,
+                notes,
+                trace,
+                out,
+                gathers,
+            })
         };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Slab(2, run) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype: out,
+            run: Run::Slab(2, run),
+        })
     }
 }
 
@@ -2845,10 +3492,20 @@ impl StepSpec for VelanSpec {
                 let (x, unit) = side::offsets(p, a2.n)?;
                 (x, Some(unit), None)
             }
-            None => ((0..a2.n).map(|j| a2.o + j as f64 * a2.d).collect(), a2.unit.clone(), trace_axis_note(m)),
+            None => (
+                (0..a2.n).map(|j| a2.o + j as f64 * a2.d).collect(),
+                a2.unit.clone(),
+                trace_axis_note(m),
+            ),
         };
         let nv = self.v.nv.get();
-        if m.counts()[2..].iter().product::<usize>().checked_mul(a1.n).and_then(|s| s.checked_mul(nv)).is_none() {
+        if m.counts()[2..]
+            .iter()
+            .product::<usize>()
+            .checked_mul(a1.n)
+            .and_then(|s| s.checked_mul(nv))
+            .is_none()
+        {
             bail!("out of memory");
         }
         let mut meta = m.clone();
@@ -2861,9 +3518,23 @@ impl StepSpec for VelanSpec {
             }
             return Ok(nothing(meta, dtype));
         }
-        let scan = Scan { n1: a1.n, o1: a1.o, d1, offsets, v: self.v };
-        let run = VelanRun { scan, note, notes: self.notes.clone() };
-        Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(run)) })
+        let scan = Scan {
+            n1: a1.n,
+            o1: a1.o,
+            d1,
+            offsets,
+            v: self.v,
+        };
+        let run = VelanRun {
+            scan,
+            note,
+            notes: self.notes.clone(),
+        };
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Slab(2, Box::new(run)),
+        })
     }
 }
 
@@ -2913,7 +3584,11 @@ impl StepSpec for BeamsteerSpec {
             bail!("a window needs receivers on axis 2");
         }
         if let Some((i, a)) = m.axes.iter().enumerate().skip(3).find(|(_, a)| a.n > 1) {
-            bail!("axis {} has {} indices; windows live on axis 3, so put or transp first", i + 1, a.n);
+            bail!(
+                "axis {} has {} indices; windows live on axis 3, so put or transp first",
+                i + 1,
+                a.n
+            );
         }
         let (a1, n2) = (&m.axes[0], m.axes[1].n);
         if a1.n < 2 || n2 < 2 {
@@ -2937,19 +3612,33 @@ impl StepSpec for BeamsteerSpec {
         let npan = if self.stack { 1 } else { nwin };
         match meta.axes.get_mut(2) {
             Some(a) => a.n = npan,
-            None => meta.axes.push(Axis { n: npan, d: 1.0, o: 0.0, label: Some("Window".into()), unit: None }),
+            None => meta.axes.push(Axis {
+                n: npan,
+                d: 1.0,
+                o: 0.0,
+                label: Some("Window".into()),
+                unit: None,
+            }),
         }
         if self.stack {
             // one panel, whatever the axes past 3 held (an empty one too)
             for a in &mut meta.axes[3..] {
                 a.n = 1;
             }
-            return Ok(Started { meta, dtype, run: Run::Whole(Box::new(BeamsteerRun(steer))) });
+            return Ok(Started {
+                meta,
+                dtype,
+                run: Run::Whole(Box::new(BeamsteerRun(steer))),
+            });
         }
         if holds_nothing(m) {
             return Ok(nothing(meta, dtype));
         }
-        Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(BeamsteerRun(steer))) })
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Slab(2, Box::new(BeamsteerRun(steer))),
+        })
     }
 }
 
@@ -3019,7 +3708,10 @@ impl StepSpec for DispersionSpec {
         if n1 < 2 || n2 < 2 {
             bail!("a gather needs at least two samples and two traces");
         }
-        let Some(ng) = m.counts()[2..].iter().try_fold(1usize, |p, &n| p.checked_mul(n)) else {
+        let Some(ng) = m.counts()[2..]
+            .iter()
+            .try_fold(1usize, |p, &n| p.checked_mul(n))
+        else {
             bail!("the input holds more gathers than can be counted")
         };
         let d1 = a1.interval(1)?;
@@ -3085,10 +3777,14 @@ impl StepSpec for DispersionSpec {
         // panel in double, spectra and transform rows
         let nv = self.d.nv.get();
         let Some(out) = band.nk.checked_mul(nv).and_then(|p| p.checked_mul(ng)) else {
-            bail!("{ng} panels of {} frequencies by {nv} velocities are more samples than can be counted", band.nk)
+            bail!(
+                "{ng} panels of {} frequencies by {nv} velocities are more samples than can be counted",
+                band.nk
+            )
         };
         let threads = rayon::current_num_threads().min(ng.max(1));
-        let need = out as f64 * dtype.size() as f64 + self.d.working_bytes(band, offsets.widest(), threads);
+        let need = out as f64 * dtype.size() as f64
+            + self.d.working_bytes(band, offsets.widest(), threads);
         let room = budget.min(isize::MAX as u64) as f64;
         if need > room {
             bail!(
@@ -3109,8 +3805,16 @@ impl StepSpec for DispersionSpec {
         meta.set("dispersion_live", PENDING)?;
         meta.set("dispersion_norm", if self.d.norm { "y" } else { "n" })?;
         meta.set("dispersion_fnorm", if self.d.fnorm { "y" } else { "n" })?;
-        let run = DispersionRun { t: self.d.plan(n1, d1, n2, band, offsets), note, notes: self.notes.clone() };
-        Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
+        let run = DispersionRun {
+            t: self.d.plan(n1, d1, n2, band, offsets),
+            note,
+            notes: self.notes.clone(),
+        };
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Whole(Box::new(run)),
+        })
     }
 }
 
@@ -3143,7 +3847,10 @@ impl WholeRun for DispersionRun {
             _ => bail!("dispersion was handed samples of the wrong type"),
         };
         // a count of traces, which an axis bounds far below i64's range
-        Ok((out, vec![("dispersion_live".into(), Value::Int(live as i64))]))
+        Ok((
+            out,
+            vec![("dispersion_live".into(), Value::Int(live as i64))],
+        ))
     }
 }
 
@@ -3182,7 +3889,11 @@ impl StepSpec for CorrelateSpec {
             _ => bail!("the second input has no axis 1 to correlate along"),
         };
         if b1.d != a1.d {
-            bail!("the second input's d1={} is not the first's d1={}", token::double(b1.d), token::double(a1.d));
+            bail!(
+                "the second input's d1={} is not the first's d1={}",
+                token::double(b1.d),
+                token::double(a1.d)
+            );
         }
         let (na, nb) = (a1.n, b1.n);
         // pairwise: as many traces as the first, every axis but axis 1 the
@@ -3190,7 +3901,10 @@ impl StepSpec for CorrelateSpec {
         let one_b = b.values.len() == nb;
         if !one_b {
             for k in 1..m.axes.len().max(b.meta.axes.len()) {
-                let (ka, kb) = (m.axes.get(k).map_or(1, |x| x.n), b.meta.axes.get(k).map_or(1, |x| x.n));
+                let (ka, kb) = (
+                    m.axes.get(k).map_or(1, |x| x.n),
+                    b.meta.axes.get(k).map_or(1, |x| x.n),
+                );
                 if ka != kb {
                     bail!(
                         "the second input must be one trace, or as many traces as the first with every axis but \
@@ -3201,14 +3915,34 @@ impl StepSpec for CorrelateSpec {
             }
         }
         let lags = Lags::new(na, nb, self.0.maxlag, self.0.minlag)?;
-        let out = if dtype == Dtype::F64 || b.is_double() { Dtype::F64 } else { Dtype::F32 };
+        let out = if dtype == Dtype::F64 || b.is_double() {
+            Dtype::F64
+        } else {
+            Dtype::F32
+        };
         let mut meta = m.clone();
         let o = snap(a1.o - b1.o + lags.min() as f64 * d1);
-        meta.axes[0] = Axis { n: lags.len(), o, label: Some("Lag".into()), ..a1 };
+        meta.axes[0] = Axis {
+            n: lags.len(),
+            o,
+            label: Some("Lag".into()),
+            ..a1
+        };
         if holds_nothing(m) {
             return Ok(nothing(meta, out));
         }
-        Ok(Started { meta, dtype: out, run: Run::Trace(Box::new(CorrelateRun { b: b.values, nb, one_b, na, lags, wide: out == Dtype::F64 })) })
+        Ok(Started {
+            meta,
+            dtype: out,
+            run: Run::Trace(Box::new(CorrelateRun {
+                b: b.values,
+                nb,
+                one_b,
+                na,
+                lags,
+                wide: out == Dtype::F64,
+            })),
+        })
     }
 }
 
@@ -3232,10 +3966,17 @@ impl CorrelateRun {
         use rayon::prelude::*;
         let (na, nb, nl) = (self.na, self.nb, self.lags.len());
         let mut out = vec![U::zero(); v.len() / na * nl];
-        out.par_chunks_exact_mut(nl).zip(v.par_chunks_exact(na)).enumerate().for_each(|(j, (o, a))| {
-            let b = if self.one_b { &self.b[..] } else { &self.b[(first + j) * nb..][..nb] };
-            correlate::lags(a, b, self.lags.min(), o);
-        });
+        out.par_chunks_exact_mut(nl)
+            .zip(v.par_chunks_exact(na))
+            .enumerate()
+            .for_each(|(j, (o, a))| {
+                let b = if self.one_b {
+                    &self.b[..]
+                } else {
+                    &self.b[(first + j) * nb..][..nb]
+                };
+                correlate::lags(a, b, self.lags.min(), o);
+            });
         out
     }
 }
@@ -3281,15 +4022,32 @@ impl StepSpec for ConvolveSpec {
         let f1 = single(&f.meta)?;
         let d1 = a1.interval(1)?;
         if f1.d != a1.d {
-            bail!("the filter's d1={} is not the data's d1={}", token::double(f1.d), token::double(a1.d));
+            bail!(
+                "the filter's d1={} is not the data's d1={}",
+                token::double(f1.d),
+                token::double(a1.d)
+            );
         }
         let lag = convolve::first_lag(f1.o, d1, a1.n, f1.n)?;
-        let out = if dtype == Dtype::F64 || f.is_double() { Dtype::F64 } else { Dtype::F32 };
+        let out = if dtype == Dtype::F64 || f.is_double() {
+            Dtype::F64
+        } else {
+            Dtype::F32
+        };
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
         }
-        let run = ConvolveRun { fr: convolve::reversed(&f.values), lag, n: a1.n, wide: out == Dtype::F64 };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Trace(Box::new(run)) })
+        let run = ConvolveRun {
+            fr: convolve::reversed(&f.values),
+            lag,
+            n: a1.n,
+            wide: out == Dtype::F64,
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype: out,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -3365,7 +4123,9 @@ impl StepSpec for TimeshiftSpec {
         let table = side::read_real_if("shifts", &self.0.shifts, |t| {
             let held: usize = t.counts().iter().product();
             if held != ntr {
-                bail!("--shifts holds {held} values and the input {ntr} traces: one shift for each trace");
+                bail!(
+                    "--shifts holds {held} values and the input {ntr} traces: one shift for each trace"
+                );
             }
             Ok(())
         })?;
@@ -3379,7 +4139,11 @@ impl StepSpec for TimeshiftSpec {
             ));
         }
         let run = TimeshiftRun { shifter, n: a1.n };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(run)) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -3395,10 +4159,13 @@ impl TimeshiftRun {
     fn traces<T: Real>(&self, v: &[T], first: usize) -> Vec<T> {
         use rayon::prelude::*;
         let mut out = vec![T::zero(); v.len()];
-        out.par_chunks_exact_mut(self.n).zip(v.par_chunks_exact(self.n)).enumerate().for_each_init(
-            || self.shifter.work(),
-            |w, (j, (o, x))| self.shifter.trace(first + j, x, w, o),
-        );
+        out.par_chunks_exact_mut(self.n)
+            .zip(v.par_chunks_exact(self.n))
+            .enumerate()
+            .for_each_init(
+                || self.shifter.work(),
+                |w, (j, (o, x))| self.shifter.trace(first + j, x, w, o),
+            );
         out
     }
 }
@@ -3427,11 +4194,17 @@ type Held = (Meta, Vec<Complex<f32>>);
 impl Spectrum {
     /// W and its header, once a run has made them.
     pub fn take(&self) -> Option<Held> {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
     }
 
     fn put(&self, held: Held) {
-        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(held);
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(held);
     }
 }
 
@@ -3464,7 +4237,11 @@ impl StepSpec for MatchfilterSpec {
         real_only("matchfilter", dtype)?;
         let gtype = green.dtype();
         if Precision::of(gtype).is_none() {
-            bail!("--green must be float or double, and {} is {}", self.0.green.display(), gtype.name());
+            bail!(
+                "--green must be float or double, and {} is {}",
+                self.0.green.display(),
+                gtype.name()
+            );
         }
         let a1 = match m.axes.first() {
             Some(a) if a.n >= 2 => a.clone(),
@@ -3472,8 +4249,13 @@ impl StepSpec for MatchfilterSpec {
         };
         let d1 = a1.interval(1)?;
         let gm = green.meta();
-        let g1 = gm.axes.first().cloned().unwrap_or_else(|| Axis::new(1, 1.0, 0.0));
-        let (total, gtotal): (usize, usize) = (m.counts().iter().product(), gm.counts().iter().product());
+        let g1 = gm
+            .axes
+            .first()
+            .cloned()
+            .unwrap_or_else(|| Axis::new(1, 1.0, 0.0));
+        let (total, gtotal): (usize, usize) =
+            (m.counts().iter().product(), gm.counts().iter().product());
         if g1.n != a1.n || g1.d != a1.d || g1.o != a1.o || gtotal != total {
             bail!(
                 "--green must have the input's time axis and traces: it has n1={} d1={} o1={} and {gtotal} samples, \
@@ -3491,17 +4273,30 @@ impl StepSpec for MatchfilterSpec {
             bail!("no trace pair holds samples in both gathers, so there is nothing to match");
         }
         let mut meta = m.clone();
-        meta.axes[0] = Axis { n: plan.nlag(), o: snap(d1.get() * plan.jmin() as f64), label: Some("Lag".into()), ..a1.clone() };
+        meta.axes[0] = Axis {
+            n: plan.nlag(),
+            o: snap(d1.get() * plan.jmin() as f64),
+            label: Some("Lag".into()),
+            ..a1.clone()
+        };
         for ax in &mut meta.axes[1..] {
             *ax = Axis::new(1, 1.0, 0.0);
         }
         let (nc, df) = plan.bins();
         let mut spec = m.clone();
-        spec.axes[0] = Axis { label: Some("Frequency".into()), unit: Some("Hz".into()), ..Axis::new(nc, df, 0.0) };
+        spec.axes[0] = Axis {
+            label: Some("Frequency".into()),
+            unit: Some("Hz".into()),
+            ..Axis::new(nc, df, 0.0)
+        };
         for ax in &mut spec.axes[1..] {
             *ax = Axis::new(1, 1.0, 0.0);
         }
-        let state = MatchState { next: 0, green, sums: Some(plan.sums()) };
+        let state = MatchState {
+            next: 0,
+            green,
+            sums: Some(plan.sums()),
+        };
         let run = MatchfilterRun {
             plan,
             n1: a1.n,
@@ -3512,7 +4307,11 @@ impl StepSpec for MatchfilterSpec {
             spec,
             spectrum: self.1.clone(),
         };
-        Ok(Started { meta, dtype, run: Run::Trace(Box::new(run)) })
+        Ok(Started {
+            meta,
+            dtype,
+            run: Run::Trace(Box::new(run)),
+        })
     }
 }
 
@@ -3552,19 +4351,36 @@ impl TraceRun for MatchfilterRun {
     /// The files --green reads, which no output may overwrite while the
     /// trace pairs are taken from them.
     fn reads(&self) -> Vec<PathBuf> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner()).green.files()
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .green
+            .files()
     }
 
     fn block(&self, first: usize, b: Block) -> Result<Block> {
-        let mut st = self.state.lock().map_err(|_| Error::new("an earlier block failed"))?;
+        let mut st = self
+            .state
+            .lock()
+            .map_err(|_| Error::new("an earlier block failed"))?;
         let n = b.len() / self.n1;
         if first != st.next {
-            bail!("matchfilter was handed trace {first} where it expected trace {}", st.next);
+            bail!(
+                "matchfilter was handed trace {first} where it expected trace {}",
+                st.next
+            );
         }
         let g = Block::read(&mut st.green, self.gtype, n * self.n1).map_err(|e| {
-            if e.message() == "the input ended early" { Error::new("--green ended early") } else { e.from_step("--green") }
+            if e.message() == "the input ended early" {
+                Error::new("--green ended early")
+            } else {
+                e.from_step("--green")
+            }
         })?;
-        let mut sums = st.sums.take().ok_or_else(|| Error::new("matchfilter ran past its last trace"))?;
+        let mut sums = st
+            .sums
+            .take()
+            .ok_or_else(|| Error::new("matchfilter ran past its last trace"))?;
         match &b {
             Block::F32(d) => self.add(&mut sums, d, &g)?,
             Block::F64(d) => self.add(&mut sums, d, &g)?,
@@ -3577,7 +4393,13 @@ impl TraceRun for MatchfilterRun {
         }
         st.green.end().map_err(|e| e.from_step("--green"))?;
         let (w, spectrum) = self.plan.finish(sums)?;
-        self.spectrum.put((self.spec.clone(), spectrum.iter().map(|c| Complex::new(c.re as f32, c.im as f32)).collect()));
+        self.spectrum.put((
+            self.spec.clone(),
+            spectrum
+                .iter()
+                .map(|c| Complex::new(c.re as f32, c.im as f32))
+                .collect(),
+        ));
         Ok(match self.dtype {
             Dtype::F32 => Block::F32(w.iter().map(|&v| v as f32).collect()),
             _ => Block::F64(w),
@@ -3638,18 +4460,37 @@ impl SlopeBy {
             );
         }
         let path = match self {
-            SlopeBy::P(p) => return Ok(Panels { n1, n2, slope: SlopeSrc::Const(*p) }),
+            SlopeBy::P(p) => {
+                return Ok(Panels {
+                    n1,
+                    n2,
+                    slope: SlopeSrc::Const(*p),
+                });
+            }
             SlopeBy::Dip(path) => path,
         };
         let file = crate::io::Reader::open(Some(path))?;
         let dtype = file.dtype();
         if Precision::of(dtype).is_none() {
-            bail!("--dip must be float or double, and {} is {}", path.display(), dtype.name());
+            bail!(
+                "--dip must be float or double, and {} is {}",
+                path.display(),
+                dtype.name()
+            );
         }
         if !same_axes(m, &file.meta()) {
             bail!("--dip must have the input's exact shape and axes");
         }
-        Ok(Panels { n1, n2, slope: SlopeSrc::Dip { file: Box::new(Mutex::new(file)), dtype, n1, lim } })
+        Ok(Panels {
+            n1,
+            n2,
+            slope: SlopeSrc::Dip {
+                file: Box::new(Mutex::new(file)),
+                dtype,
+                n1,
+                lim,
+            },
+        })
     }
 }
 
@@ -3666,7 +4507,12 @@ struct Panels {
 /// is never held whole.
 enum SlopeSrc {
     Const(f64),
-    Dip { file: Box<Mutex<crate::io::Reader>>, dtype: Dtype, n1: usize, lim: f64 },
+    Dip {
+        file: Box<Mutex<crate::io::Reader>>,
+        dtype: Dtype,
+        n1: usize,
+        lim: f64,
+    },
 }
 
 impl SlopeSrc {
@@ -3676,10 +4522,17 @@ impl SlopeSrc {
     fn take(&self, at: usize, n: usize) -> Result<Slope> {
         let (file, dtype, n1, lim) = match self {
             SlopeSrc::Const(p) => return Ok(Slope::Const(*p)),
-            SlopeSrc::Dip { file, dtype, n1, lim } => (file, dtype, n1, lim),
+            SlopeSrc::Dip {
+                file,
+                dtype,
+                n1,
+                lim,
+            } => (file, dtype, n1, lim),
         };
         let mut bytes = vec![0u8; n * dtype.size()];
-        file.lock().map_err(|_| Error::new("--dip was left unreadable"))?.read(&mut bytes)?;
+        file.lock()
+            .map_err(|_| Error::new("--dip was left unreadable"))?
+            .read(&mut bytes)?;
         let values: Vec<f64> = match Block::decode(*dtype, &bytes) {
             Block::F32(v) => v.into_iter().map(f64::from).collect(),
             Block::F64(v) => v,
@@ -3695,14 +4548,23 @@ impl SlopeSrc {
                     n1 - 1
                 );
             }
-            bail!("--dip holds {} at sample {i} of trace {j}; a slope must be finite", token::double(v));
+            bail!(
+                "--dip holds {} at sample {i} of trace {j}; a slope must be finite",
+                token::double(v)
+            );
         }
         Ok(Slope::Field(values))
     }
 
     /// Whether the slopes are double, which makes the output double.
     fn double(&self) -> bool {
-        matches!(self, SlopeSrc::Dip { dtype: Dtype::F64, .. })
+        matches!(
+            self,
+            SlopeSrc::Dip {
+                dtype: Dtype::F64,
+                ..
+            }
+        )
     }
 
     /// Bytes held for each sample's slope as a block runs: --dip's own
@@ -3717,7 +4579,10 @@ impl SlopeSrc {
     /// Every slope has been taken: --dip must end there.
     fn end(&self) -> Result<()> {
         match self {
-            SlopeSrc::Dip { file, .. } => file.lock().map_err(|_| Error::new("--dip was left unreadable"))?.end(),
+            SlopeSrc::Dip { file, .. } => file
+                .lock()
+                .map_err(|_| Error::new("--dip was left unreadable"))?
+                .end(),
             SlopeSrc::Const(_) => Ok(()),
         }
     }
@@ -3746,7 +4611,11 @@ fn same_axes(a: &Meta, b: &Meta) -> bool {
 /// The output type of a plane-wave tool: double when the input or --dip
 /// is, and float when both are float.
 fn plane_out(dtype: Dtype, dbl: bool) -> Dtype {
-    if dtype == Dtype::F64 || dbl { Dtype::F64 } else { Dtype::F32 }
+    if dtype == Dtype::F64 || dbl {
+        Dtype::F64
+    } else {
+        Dtype::F32
+    }
 }
 
 // ---- eventmask ----------------------------------------------------------------
@@ -3765,8 +4634,13 @@ pub struct MaskOut {
 }
 
 impl MaskOut {
-    pub fn new(open: impl Fn(&Meta, Dtype) -> Result<Writer> + Send + Sync + 'static) -> Arc<MaskOut> {
-        Arc::new(MaskOut { open: Box::new(open), file: Mutex::new(None) })
+    pub fn new(
+        open: impl Fn(&Meta, Dtype) -> Result<Writer> + Send + Sync + 'static,
+    ) -> Arc<MaskOut> {
+        Arc::new(MaskOut {
+            open: Box::new(open),
+            file: Mutex::new(None),
+        })
     }
 
     /// The file once the run is done, for the tool to finish.
@@ -3804,7 +4678,9 @@ impl StepSpec for EventMaskSpec {
                  2 and windows last; run transp --plane=23 first"
             );
         }
-        let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to mask along") };
+        let Some(ax1) = m.axes.first() else {
+            bail!("the input has no axis 1 to mask along")
+        };
         let plan = self.op.plan(ax1.n)?;
         let window = m.counts().iter().take(2).product::<usize>();
         if let Some(masks) = &self.masks {
@@ -3812,10 +4688,20 @@ impl StepSpec for EventMaskSpec {
             // one of unit interval; none when a window holds no samples
             let mut axw = match m.axes.as_slice() {
                 [_, _, a3] => a3.clone(),
-                _ => Axis { label: Some("Window".into()), ..Axis::new(0, 1.0, 0.0) },
+                _ => Axis {
+                    label: Some("Window".into()),
+                    ..Axis::new(0, 1.0, 0.0)
+                },
             };
-            axw.n = if window == 0 { 0 } else { m.counts().iter().skip(2).product() };
-            let meta = Meta { axes: vec![ax1.clone(), axw], ..Meta::default() };
+            axw.n = if window == 0 {
+                0
+            } else {
+                m.counts().iter().skip(2).product()
+            };
+            let meta = Meta {
+                axes: vec![ax1.clone(), axw],
+                ..Meta::default()
+            };
             let mut file = (masks.open)(&meta, dtype)?;
             file.start(&meta, dtype)?;
             *masks.file.lock().unwrap_or_else(|p| p.into_inner()) = Some(file);
@@ -3823,8 +4709,16 @@ impl StepSpec for EventMaskSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = EventMaskRun { plan, window, masks: self.masks.clone() };
-        Ok(Started { meta: m.clone(), dtype, run: Run::Slab(2, Box::new(run)) })
+        let run = EventMaskRun {
+            plan,
+            window,
+            masks: self.masks.clone(),
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype,
+            run: Run::Slab(2, Box::new(run)),
+        })
     }
 }
 
@@ -3881,7 +4775,11 @@ impl StepSpec for PwdSpec {
             return Ok(nothing(m.clone(), out));
         }
         let run = PwdRun { n1, n2, slope, out };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Slab(2, Box::new(run)) })
+        Ok(Started {
+            meta: m.clone(),
+            dtype: out,
+            run: Run::Slab(2, Box::new(run)),
+        })
     }
 }
 
@@ -3909,7 +4807,11 @@ impl SlabRun for PwdRun {
     fn block(&self, first: usize, b: Block) -> Result<Block> {
         let n = b.len();
         let (n1, n2) = (self.n1, self.n2);
-        let kern = Pwd { n1, n2, slope: self.slope.take(first * n1 * n2, n)? };
+        let kern = Pwd {
+            n1,
+            n2,
+            slope: self.slope.take(first * n1 * n2, n)?,
+        };
         Ok(match (b, self.out) {
             (Block::F32(v), Dtype::F32) => {
                 let mut o = vec![0.0f32; n];
@@ -3950,7 +4852,11 @@ pub fn pwsmooth(args: SlopeBy, rect: NonZeroUsize, notes: Notes) -> Result<Step>
     if rect.get() < 2 {
         bail!("--rect={rect} reaches no neighbour and changes nothing");
     }
-    Ok(Box::new(PwsmoothSpec { args, rect: rect.get(), notes }))
+    Ok(Box::new(PwsmoothSpec {
+        args,
+        rect: rect.get(),
+        notes,
+    }))
 }
 
 impl StepSpec for PwsmoothSpec {
@@ -3961,8 +4867,20 @@ impl StepSpec for PwsmoothSpec {
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
         }
-        let run = PwsmoothRun { n1, n2, rect: self.rect, slope, out, notes: self.notes.clone(), bad: NonFinite::default() };
-        Ok(Started { meta: m.clone(), dtype: out, run: Run::Slab(2, Box::new(run)) })
+        let run = PwsmoothRun {
+            n1,
+            n2,
+            rect: self.rect,
+            slope,
+            out,
+            notes: self.notes.clone(),
+            bad: NonFinite::default(),
+        };
+        Ok(Started {
+            meta: m.clone(),
+            dtype: out,
+            run: Run::Slab(2, Box::new(run)),
+        })
     }
 }
 
@@ -3980,7 +4898,12 @@ impl PwsmoothRun {
     /// `x`, whole panels, smoothed along `slope` into a new block of type
     /// `U`; `bad` when it holds samples that are not finite.
     fn smooth<T: Real, U: Real>(&self, x: &[T], bad: bool, slope: Slope) -> Vec<U> {
-        let kern = Pwsmooth { n1: self.n1, n2: self.n2, rect: self.rect, slope };
+        let kern = Pwsmooth {
+            n1: self.n1,
+            n2: self.n2,
+            rect: self.rect,
+            slope,
+        };
         let mut o = vec![U::zero(); x.len()];
         kern.apply(x, &mut o, bad);
         o
@@ -4022,7 +4945,8 @@ impl SlabRun for PwsmoothRun {
     /// smoothed at once (one a thread).
     fn more(&self, n: usize) -> usize {
         let panel = self.n1 * self.n2;
-        n * panel * self.slope.bytes_per_sample() + n.min(rayon::current_num_threads()) * 4 * 8 * panel
+        n * panel * self.slope.bytes_per_sample()
+            + n.min(rayon::current_num_threads()) * 4 * 8 * panel
     }
 
     fn reads(&self) -> Vec<PathBuf> {
@@ -4054,14 +4978,21 @@ pub fn winselect_input(m: &Meta, dtype: Dtype, name: &str) -> Result<Windows> {
         );
     }
     if let Some((k, a)) = m.axes.iter().enumerate().skip(3).find(|(_, a)| a.n > 1) {
-        bail!("axis {} has {} indices; windows live on axis 3, so put or transp first", k + 1, a.n);
+        bail!(
+            "axis {} has {} indices; windows live on axis 3, so put or transp first",
+            k + 1,
+            a.n
+        );
     }
     let total: usize = m.counts().iter().product();
     if total == 0 {
         bail!("the input holds nothing to select from");
     }
     let nwin = m.axes.get(2).map_or(1, |a| a.n);
-    Ok(Windows { nwin, per: total / nwin })
+    Ok(Windows {
+        nwin,
+        per: total / nwin,
+    })
 }
 
 struct WinselectSpec;
@@ -4078,7 +5009,9 @@ pub fn winselect(sel: Select) -> Result<Step> {
 impl StepSpec for WinselectSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         winselect_input(m, dtype, "the input")?;
-        bail!("in a chain the windows kept are not known before the data is read, and the output's header needs their count; run winselect alone")
+        bail!(
+            "in a chain the windows kept are not known before the data is read, and the output's header needs their count; run winselect alone"
+        )
     }
 }
 
@@ -4134,7 +5067,9 @@ fn fm_table(key: &str, path: &Path, n: usize, cols: &str, layout: &str) -> Resul
     if pc.as_deref().is_some_and(|p| p != cols) || sc.is_some() {
         let which = if pc.is_some() { "pickphase" } else { "stalta" };
         let named = pc.or(sc).unwrap_or_default();
-        bail!("--{key} is a table of {which}_columns={named}, not the {key} pickphase writes, n1 = {n} ({layout})");
+        bail!(
+            "--{key} is a table of {which}_columns={named}, not the {key} pickphase writes, n1 = {n} ({layout})"
+        );
     }
     if t.values.len() / n > 2147483647 / n {
         bail!("a table holds more rows than this tool counts");
@@ -4149,14 +5084,21 @@ fn fm_table(key: &str, path: &Path, n: usize, cols: &str, layout: &str) -> Resul
 /// record (where it is not checked, a line in `notes` says so) and its
 /// rows checked. The tables carry the record's epoch1 and mseed_ids into
 /// the headers, or else those of whichever table binds them.
-pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Notes) -> Result<FirstmotionPlan> {
+pub fn firstmotion_plan(
+    a: &FirstmotionArgs,
+    m: &Meta,
+    dtype: Dtype,
+    notes: &Notes,
+) -> Result<FirstmotionPlan> {
     real_only("firstmotion", dtype)?;
     let epoch = firstmotion::text(m, "epoch1");
     let ids = firstmotion::text(m, "mseed_ids");
     let ax1 = m.axes.first().cloned().unwrap_or_default();
     let n1 = ax1.n;
     if let Some(u) = ax1.unit.as_deref().filter(|u| !u.is_empty() && *u != "s") {
-        bail!("axis 1 is in unit1=\"{u}\", not seconds; --before, --after and the picks need time in seconds, unit1=\"s\"");
+        bail!(
+            "axis 1 is in unit1=\"{u}\", not seconds; --before, --after and the picks need time in seconds, unit1=\"s\""
+        );
     }
     if let Some((k, ax)) = m.axes.iter().enumerate().skip(2).find(|(_, ax)| ax.n > 1) {
         bail!(
@@ -4186,23 +5128,72 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
             token::double(ax1.d)
         ));
     }
-    let ev = fm_table("events", &a.events, 3, "event,start,picks", "event, start, picks")?;
-    firstmotion::hold(&ev.meta, "events", epoch.as_deref(), ids.as_deref(), true, false, notes)?;
+    let ev = fm_table(
+        "events",
+        &a.events,
+        3,
+        "event,start,picks",
+        "event, start, picks",
+    )?;
+    firstmotion::hold(
+        &ev.meta,
+        "events",
+        epoch.as_deref(),
+        ids.as_deref(),
+        true,
+        false,
+        notes,
+    )?;
     firstmotion::check_events(&ev.values, ax1.o, d1.get(), n1)?;
-    let pk = fm_table("picks", &a.picks, 5, "event,station,phase,time,unc", "event, station, phase, time, unc")?;
-    firstmotion::hold(&pk.meta, "picks", epoch.as_deref(), ids.as_deref(), false, true, notes)?;
+    let pk = fm_table(
+        "picks",
+        &a.picks,
+        5,
+        "event,station,phase,time,unc",
+        "event, station, phase, time, unc",
+    )?;
+    firstmotion::hold(
+        &pk.meta,
+        "picks",
+        epoch.as_deref(),
+        ids.as_deref(),
+        false,
+        true,
+        notes,
+    )?;
     let bound = |key: &str, own: Option<String>| {
-        own.or_else(|| firstmotion::text(&ev.meta, key)).or_else(|| firstmotion::text(&pk.meta, key))
+        own.or_else(|| firstmotion::text(&ev.meta, key))
+            .or_else(|| firstmotion::text(&pk.meta, key))
     };
-    let (oepoch, oids) = (bound("record_epoch1", epoch), bound("record_mseed_ids", ids));
+    let (oepoch, oids) = (
+        bound("record_epoch1", epoch),
+        bound("record_mseed_ids", ids),
+    );
     let nev = ev.values.len() / 3;
     let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, d1, nb, na, p)?;
     let table = |n1: usize, n2: usize, key: &str, cols: &str| {
         firstmotion::table_meta(n1, n2, key, cols, oepoch.as_deref(), oids.as_deref())
     };
-    let meta = table(6, nev, "firstmotion_columns", "event,start,label,up,down,frac")?;
-    let pol_meta = table(4, picks.np0, "firstmotion_polcolumns", "event,station,motion,ratio")?;
-    Ok(FirstmotionPlan { picks, n1, meta, pol_meta, nmin: p.nmin, frac: p.frac })
+    let meta = table(
+        6,
+        nev,
+        "firstmotion_columns",
+        "event,start,label,up,down,frac",
+    )?;
+    let pol_meta = table(
+        4,
+        picks.np0,
+        "firstmotion_polcolumns",
+        "event,station,motion,ratio",
+    )?;
+    Ok(FirstmotionPlan {
+        picks,
+        n1,
+        meta,
+        pol_meta,
+        nmin: p.nmin,
+        frac: p.frac,
+    })
 }
 
 struct FirstmotionSpec {
@@ -4222,8 +5213,15 @@ impl StepSpec for FirstmotionSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let plan = firstmotion_plan(&self.args, m, dtype, &self.notes)?;
         let meta = plan.meta.clone();
-        let run = FirstmotionRun { plan, notes: self.notes.clone() };
-        Ok(Started { meta, dtype: Dtype::F64, run: Run::Whole(Box::new(run)) })
+        let run = FirstmotionRun {
+            plan,
+            notes: self.notes.clone(),
+        };
+        Ok(Started {
+            meta,
+            dtype: Dtype::F64,
+            run: Run::Whole(Box::new(run)),
+        })
     }
 }
 
@@ -4246,7 +5244,10 @@ impl WholeRun for FirstmotionRun {
         for tr in 0..self.plan.picks.ntr {
             let at = tr * n1;
             match &b {
-                Block::F32(v) => x.iter_mut().zip(&v[at..at + n1]).for_each(|(x, &s)| *x = f64::from(s)),
+                Block::F32(v) => x
+                    .iter_mut()
+                    .zip(&v[at..at + n1])
+                    .for_each(|(x, &s)| *x = f64::from(s)),
                 Block::F64(v) => x.copy_from_slice(&v[at..at + n1]),
                 _ => bail!("firstmotion was handed samples of the wrong type"),
             }
@@ -4303,15 +5304,36 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     }
     let nyq = 0.5 / d1.get();
     if z.fmax.is_nan() || z.fmax >= nyq {
-        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(nyq));
+        bail!(
+            "--fmax={} is not below the Nyquist frequency {} Hz",
+            token::double(z.fmax),
+            token::double(nyq)
+        );
     }
     let names = m.get("xcorr_blocks").map(|v| v.to_string());
     let nblk = m.axes[3..].iter().map(|a| a.n).product();
     let n4 = m.axes.get(3).map_or(1, |a| a.n);
     let (block, bname) = zerocross::block(name, names.as_deref(), z.block.as_deref(), nblk, n4)?;
-    let label = z.block.clone().unwrap_or_else(|| if names.is_some() { bname.clone() } else { "0".into() });
-    let (kernel, fold, note) = zerocross::kernel_of(names.is_some(), &label, &bname, z.kernel, z.fold)?;
-    Ok(Correlations { nt: a1.n, o1: a1.o, d1, nrec, block, label, kernel, fold, note })
+    let label = z.block.clone().unwrap_or_else(|| {
+        if names.is_some() {
+            bname.clone()
+        } else {
+            "0".into()
+        }
+    });
+    let (kernel, fold, note) =
+        zerocross::kernel_of(names.is_some(), &label, &bname, z.kernel, z.fold)?;
+    Ok(Correlations {
+        nt: a1.n,
+        o1: a1.o,
+        d1,
+        nrec,
+        block,
+        label,
+        kernel,
+        fold,
+        note,
+    })
 }
 
 /// zerocross's `--recs`, `path`: the x and y in metres of each of the
@@ -4322,7 +5344,9 @@ pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f6
     if s.meta.axes.first().map_or(1, |a| a.n) != 2 || s.values.len() != 2 * nrec {
         bail!("--recs must hold n1 = 2 and n2 = {nrec} stations");
     }
-    if let Some(k) = (0..nrec).find(|&k| !s.values[2 * k].is_finite() || !s.values[2 * k + 1].is_finite()) {
+    if let Some(k) =
+        (0..nrec).find(|&k| !s.values[2 * k].is_finite() || !s.values[2 * k + 1].is_finite())
+    {
         bail!("station {k} of --recs is not finite");
     }
     let pairs = Pairs::of(&s.values, z.dmin, z.dmax)?;
@@ -4350,7 +5374,9 @@ struct ZerocrossSpec {
 /// outputs are the command's alone. What the tool says on stderr goes to
 /// `notes`. The options are checked here, before any file is opened.
 pub fn zerocross(z: Zerocross, recs: Option<PathBuf>, notes: Notes) -> Result<Step> {
-    let Some(recs) = recs else { bail!("--recs must be given") };
+    let Some(recs) = recs else {
+        bail!("--recs must be given")
+    };
     z.check()?;
     Ok(Box::new(ZerocrossSpec { z, recs, notes }))
 }
@@ -4365,10 +5391,28 @@ impl StepSpec for ZerocrossSpec {
         if pairs.same > 0 {
             self.notes.say(zerocross::same_note(pairs.same));
         }
-        let scan = zerocross::Scan::new(&self.z, vol.kernel, vol.fold, vol.nt, vol.o1, vol.d1, Sides::default())?;
+        let scan = zerocross::Scan::new(
+            &self.z,
+            vol.kernel,
+            vol.fold,
+            vol.nt,
+            vol.o1,
+            vol.d1,
+            Sides::default(),
+        )?;
         let meta = scan.dots_meta(pairs.len());
-        let run = ZerocrossRun { scan, pairs, vol, smin: self.z.smin, notes: self.notes.clone() };
-        Ok(Started { meta, dtype: Dtype::C32, run: Run::Whole(Box::new(run)) })
+        let run = ZerocrossRun {
+            scan,
+            pairs,
+            vol,
+            smin: self.z.smin,
+            notes: self.notes.clone(),
+        };
+        Ok(Started {
+            meta,
+            dtype: Dtype::C32,
+            run: Run::Whole(Box::new(run)),
+        })
     }
 }
 
@@ -4413,7 +5457,8 @@ impl WholeRun for ZerocrossRun {
         if all.bad > 0 {
             self.notes.say(zerocross::bad_note(all.bad));
         }
-        self.notes.say(zerocross::summary(self.pairs.len(), &all, self.smin));
+        self.notes
+            .say(zerocross::summary(self.pairs.len(), &all, self.smin));
         Ok(Block::C32(all.dots))
     }
 }
@@ -4439,18 +5484,31 @@ mod tests {
     #[test]
     fn rows_are_named_as_the_header_spells_them() {
         let text = "n1=4\nn2=2\nkey1=0.50\nkey2=1.0\nkey3=7\nkey4=007\n";
-        let m = crate::io::rsf::Header::read(text.as_bytes()).unwrap().meta();
-        let rows = |m: &Meta, name: &str| window(Vec::new(), Some(vec![name.to_string()]), false).start(m, Dtype::F32);
+        let m = crate::io::rsf::Header::read(text.as_bytes())
+            .unwrap()
+            .meta();
+        let rows = |m: &Meta, name: &str| {
+            window(Vec::new(), Some(vec![name.to_string()]), false).start(m, Dtype::F32)
+        };
         for name in ["0.50", "1.0", "7", "007"] {
             let st = rows(&m, name).unwrap_or_else(|e| panic!("--rows={name}: {e}"));
             // the one row kept is key1 now, named as it was
             assert_eq!(st.meta.counts(), [1, 2], "--rows={name}");
-            assert_eq!(st.meta.get("key1").map(Value::to_string).as_deref(), Some(name));
+            assert_eq!(
+                st.meta.get("key1").map(Value::to_string).as_deref(),
+                Some(name)
+            );
         }
         // another spelling of the number names no row, as in C
         for name in ["0.5", "1", "7.0", "07"] {
-            let e = rows(&m, name).err().map(|e| e.to_string()).unwrap_or_default();
-            assert_eq!(e, format!("--rows names \"{name}\" but no key1=..key4= holds it"));
+            let e = rows(&m, name)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
+            assert_eq!(
+                e,
+                format!("--rows names \"{name}\" but no key1=..key4= holds it")
+            );
         }
         // a float a store or a caller holds is named as a header would write it
         let mut m = Meta::of_shape(&[2, 2]);
@@ -4461,10 +5519,27 @@ mod tests {
 
     #[test]
     fn bandpass_says_what_to_do_with_a_complex_input() {
-        let step = bandpass(Bandpass { flo: Some(pos(0.1)), ..Bandpass::default() }).unwrap();
-        let m = Meta { axes: vec![Axis::new(64, 1.0, 0.0)], ..Meta::default() };
-        let err = |d| step.start(&m, d).err().map(|e| e.to_string()).unwrap_or_default();
-        assert!(err(Dtype::C64).ends_with("is complex128 (a complex spectrum already has fft1's axis to window)"), "{}", err(Dtype::C64));
+        let step = bandpass(Bandpass {
+            flo: Some(pos(0.1)),
+            ..Bandpass::default()
+        })
+        .unwrap();
+        let m = Meta {
+            axes: vec![Axis::new(64, 1.0, 0.0)],
+            ..Meta::default()
+        };
+        let err = |d| {
+            step.start(&m, d)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default()
+        };
+        assert!(
+            err(Dtype::C64)
+                .ends_with("is complex128 (a complex spectrum already has fft1's axis to window)"),
+            "{}",
+            err(Dtype::C64)
+        );
         assert!(err(Dtype::I32).ends_with("is int32"), "{}", err(Dtype::I32));
     }
 
@@ -4472,32 +5547,66 @@ mod tests {
     fn bandpass_pad_is_held_to_the_pipelines_budget() {
         // flo=5 at d1=0.004 pads 1000 samples to a few hundred more: tens of
         // kilobytes, past a kilobyte budget and within a megabyte one
-        let meta = Meta { axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)], ..Meta::default() };
+        let meta = Meta {
+            axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)],
+            ..Meta::default()
+        };
         let plan = |budget: u64| {
             let mut p = crate::pipeline::Pipeline::new();
-            p.push("bandpass", bandpass(Bandpass { flo: Some(pos(5.0)), pad: true, ..Bandpass::default() }).unwrap(), "# bandpass");
+            p.push(
+                "bandpass",
+                bandpass(Bandpass {
+                    flo: Some(pos(5.0)),
+                    pad: true,
+                    ..Bandpass::default()
+                })
+                .unwrap(),
+                "# bandpass",
+            );
             p.budget(budget);
             p.plan(&meta, Dtype::F32).err().map(|e| e.to_string())
         };
         let e = plan(1 << 10).unwrap_or_default();
-        assert!(e.starts_with("--pad needs a transform of ") && e.contains("--mem"), "{e}");
+        assert!(
+            e.starts_with("--pad needs a transform of ") && e.contains("--mem"),
+            "{e}"
+        );
         assert_eq!(plan(1 << 20), None);
     }
 
     #[test]
     fn an_fft1_length_is_held_to_the_pipelines_budget_before_it_is_planned() {
-        let meta = Meta { axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)], ..Meta::default() };
+        let meta = Meta {
+            axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)],
+            ..Meta::default()
+        };
         let plan = |n1: usize, budget: u64| {
             let mut p = crate::pipeline::Pipeline::new();
-            p.push("fft1", fft1(Fft1::Forward { n1: NonZeroUsize::new(n1), opt: false }, Norm::Backward), "# fft1");
+            p.push(
+                "fft1",
+                fft1(
+                    Fft1::Forward {
+                        n1: NonZeroUsize::new(n1),
+                        opt: false,
+                    },
+                    Norm::Backward,
+                ),
+                "# fft1",
+            );
             p.budget(budget);
             p.plan(&meta, Dtype::F32).err().map(|e| e.to_string())
         };
         // a length that could not be addressed, let alone planned
         let e = plan(1 << 60, u64::MAX).unwrap_or_default();
-        assert!(e.contains("a transform of 1152921504606846976 samples") && e.contains("a shorter --n1 or a larger --mem"), "{e}");
+        assert!(
+            e.contains("a transform of 1152921504606846976 samples")
+                && e.contains("a shorter --n1 or a larger --mem"),
+            "{e}"
+        );
         // and one that could, past the budget but within a larger one
-        assert!(plan(1 << 24, 64 << 20).is_some_and(|e| e.contains("more than the 0.0625 GB budget")));
+        assert!(
+            plan(1 << 24, 64 << 20).is_some_and(|e| e.contains("more than the 0.0625 GB budget"))
+        );
         assert_eq!(plan(1 << 24, 1 << 34), None);
         assert_eq!(plan(4099, 1 << 30), None);
         // a budget that holds one thread's buffers runs on one thread,
@@ -4510,25 +5619,53 @@ mod tests {
     #[test]
     fn winselect_checks_its_input_and_is_refused_in_a_chain() {
         let mut m = Meta::of_shape(&[4, 2, 3]);
-        assert_eq!(winselect_input(&m, Dtype::F64, "in.rsf").unwrap(), Windows { nwin: 3, per: 8 });
-        assert_eq!(winselect_input(&Meta::of_shape(&[4, 2]), Dtype::F32, "in.rsf").unwrap(), Windows { nwin: 1, per: 8 });
+        assert_eq!(
+            winselect_input(&m, Dtype::F64, "in.rsf").unwrap(),
+            Windows { nwin: 3, per: 8 }
+        );
+        assert_eq!(
+            winselect_input(&Meta::of_shape(&[4, 2]), Dtype::F32, "in.rsf").unwrap(),
+            Windows { nwin: 1, per: 8 }
+        );
         let err = |m: &Meta, d| winselect_input(m, d, "in.rsf").unwrap_err().to_string();
         assert!(err(&m, Dtype::I32).ends_with("is int32"));
         m.axes[1].label = Some("Window".into());
-        assert!(err(&m, Dtype::F32).starts_with("in.rsf has axis 2 labelled Window, as segment writes it"));
-        assert_eq!(err(&Meta::of_shape(&[4, 2, 3, 1, 2]), Dtype::F32), "axis 5 has 2 indices; windows live on axis 3, so put or transp first");
-        assert_eq!(err(&Meta::of_shape(&[4, 0, 3]), Dtype::F32), "the input holds nothing to select from");
+        assert!(
+            err(&m, Dtype::F32)
+                .starts_with("in.rsf has axis 2 labelled Window, as segment writes it")
+        );
+        assert_eq!(
+            err(&Meta::of_shape(&[4, 2, 3, 1, 2]), Dtype::F32),
+            "axis 5 has 2 indices; windows live on axis 3, so put or transp first"
+        );
+        assert_eq!(
+            err(&Meta::of_shape(&[4, 0, 3]), Dtype::F32),
+            "the input holds nothing to select from"
+        );
         let step = winselect(Select::default()).unwrap();
-        let e = step.start(&Meta::of_shape(&[4, 2, 3]), Dtype::F32).err().map(|e| e.to_string()).unwrap_or_default();
-        assert!(e.starts_with("in a chain the windows kept are not known"), "{e}");
-        assert!(winselect(Select { keep: 0.0, ..Select::default() }).is_err());
+        let e = step
+            .start(&Meta::of_shape(&[4, 2, 3]), Dtype::F32)
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert!(
+            e.starts_with("in a chain the windows kept are not known"),
+            "{e}"
+        );
+        assert!(
+            winselect(Select {
+                keep: 0.0,
+                ..Select::default()
+            })
+            .is_err()
+        );
     }
 
     /// A table of `n1` columns written whole to `dir/name`, double, with
     /// the keys `keys`.
     fn fm_write(dir: &Path, name: &str, n1: usize, v: &[f64], keys: &[(&str, &str)]) -> PathBuf {
-        use crate::io::rsf::{Layout, RsfOut};
         use crate::io::Sink;
+        use crate::io::rsf::{Layout, RsfOut};
         let p = dir.join(name);
         let mut m = Meta::of_shape(&[n1, v.len() / n1]);
         for (k, x) in keys {
@@ -4542,19 +5679,47 @@ mod tests {
     }
 
     #[test]
-    fn matchfilter_refuses_a_header_interval_not_finite_and_above_zero_naming_the_axis_and_the_value() {
+    fn matchfilter_refuses_a_header_interval_not_finite_and_above_zero_naming_the_axis_and_the_value()
+     {
         let dir = std::env::temp_dir().join(format!("gb-matchfilter-d1-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let green = fm_write(&dir, "g.rsf", 8, &[0.0; 16], &[]);
         // the band and the lags given, so nothing but the interval is left to refuse
-        let params = MatchParams { fmax: Some(10.0), tmin: Some(0.0), tmax: Some(0.0), ..MatchParams::default() };
+        let params = MatchParams {
+            fmax: Some(10.0),
+            tmin: Some(0.0),
+            tmax: Some(0.0),
+            ..MatchParams::default()
+        };
         for params in [params, MatchParams::default()] {
-            let step = matchfilter(MatchfilterArgs { green: green.clone(), params }, Spectrum::default()).unwrap();
-            for (d, said) in [(0.0, "0"), (-0.004, "-0.004"), (f64::NAN, "nan"), (f64::INFINITY, "inf"), (f64::NEG_INFINITY, "-inf")] {
+            let step = matchfilter(
+                MatchfilterArgs {
+                    green: green.clone(),
+                    params,
+                },
+                Spectrum::default(),
+            )
+            .unwrap();
+            for (d, said) in [
+                (0.0, "0"),
+                (-0.004, "-0.004"),
+                (f64::NAN, "nan"),
+                (f64::INFINITY, "inf"),
+                (f64::NEG_INFINITY, "-inf"),
+            ] {
                 let mut m = Meta::of_shape(&[8, 2]);
                 m.axes[0].d = d;
-                let e = step.start(&m, Dtype::F64).err().map(|e| e.to_string()).unwrap_or_default();
-                assert_eq!(e, format!("axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"));
+                let e = step
+                    .start(&m, Dtype::F64)
+                    .err()
+                    .map(|e| e.to_string())
+                    .unwrap_or_default();
+                assert_eq!(
+                    e,
+                    format!(
+                        "axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"
+                    )
+                );
             }
         }
         std::fs::remove_dir_all(&dir).unwrap();
@@ -4567,51 +5732,127 @@ mod tests {
         let cols = [("pickphase_columns", "event,start,picks")];
         let ev = fm_write(&dir, "ev.rsf", 3, &[4.0, 1.0, 2.0], &cols);
         let pcols = [("pickphase_columns", "event,station,phase,time,unc")];
-        let pk = fm_write(&dir, "pk.rsf", 5, &[0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 1.0, 0.0, 0.0, 0.05], &pcols);
-        let params = firstmotion::Params { up: -1, before: pos(0.1), after: pos(0.02), snr: pos(3.0), nmin: 2, frac: 0.78 };
-        let args = FirstmotionArgs { params, picks: pk.clone(), events: ev.clone() };
+        let pk = fm_write(
+            &dir,
+            "pk.rsf",
+            5,
+            &[0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 1.0, 0.0, 0.0, 0.05],
+            &pcols,
+        );
+        let params = firstmotion::Params {
+            up: -1,
+            before: pos(0.1),
+            after: pos(0.02),
+            snr: pos(3.0),
+            nmin: 2,
+            frac: 0.78,
+        };
+        let args = FirstmotionArgs {
+            params,
+            picks: pk.clone(),
+            events: ev.clone(),
+        };
 
         // two stations at 0.01 s, a downward onset at 1 s on each, read with up=-1
         let mut m = Meta::of_shape(&[300, 2]);
         m.axes[0].d = 0.01;
         m.axes[0].unit = Some("s".into());
         m.set("epoch1", "2013-03-01T06:00:00Z").unwrap();
-        let mut x: Vec<f32> = (0..600).map(|k| if k % 2 == 0 { -1.0 } else { 1.0 }).collect();
+        let mut x: Vec<f32> = (0..600)
+            .map(|k| if k % 2 == 0 { -1.0 } else { 1.0 })
+            .collect();
         x[100] = -10.0;
         x[400] = -10.0;
         let notes = Notes::default();
         let step = firstmotion(args.clone(), notes.clone()).unwrap();
         let started = step.start(&m, Dtype::F32).unwrap();
-        assert_eq!((started.meta.counts(), started.dtype), (vec![6, 1], Dtype::F64));
-        assert_eq!(started.meta.get("record_epoch1").map(|v| v.to_string()).as_deref(), Some("2013-03-01T06:00:00Z"));
-        assert_eq!(notes.take(), ["the record has epoch1 and events= no record_epoch1, so whether events= was made on \
-                                   this record's times is not checked"]);
-        let Run::Whole(run) = started.run else { panic!("firstmotion is a whole step") };
-        let Block::F64(lab) = run.run(Block::F32(x.clone())).unwrap() else { panic!("the labels are double") };
+        assert_eq!(
+            (started.meta.counts(), started.dtype),
+            (vec![6, 1], Dtype::F64)
+        );
+        assert_eq!(
+            started
+                .meta
+                .get("record_epoch1")
+                .map(|v| v.to_string())
+                .as_deref(),
+            Some("2013-03-01T06:00:00Z")
+        );
+        assert_eq!(
+            notes.take(),
+            [
+                "the record has epoch1 and events= no record_epoch1, so whether events= was made on \
+                                   this record's times is not checked"
+            ]
+        );
+        let Run::Whole(run) = started.run else {
+            panic!("firstmotion is a whole step")
+        };
+        let Block::F64(lab) = run.run(Block::F32(x.clone())).unwrap() else {
+            panic!("the labels are double")
+        };
         assert_eq!(lab, [0.0, 1.0, 1.0, 2.0, 0.0, 1.0]);
-        assert!(notes.take()[0].starts_with("1 event labelled, 1 blast, 0 not blasts and 0 unknown; 2 of 2 P picks"));
+        assert!(
+            notes.take()[0].starts_with(
+                "1 event labelled, 1 blast, 0 not blasts and 0 unknown; 2 of 2 P picks"
+            )
+        );
         // a double record gives the float record's labels
         let xd: Vec<f64> = x.iter().map(|&v| f64::from(v)).collect();
-        let Run::Whole(run) = step.start(&m, Dtype::F64).unwrap().run else { panic!("firstmotion is a whole step") };
+        let Run::Whole(run) = step.start(&m, Dtype::F64).unwrap().run else {
+            panic!("firstmotion is a whole step")
+        };
         assert!(matches!(run.run(Block::F64(xd)).unwrap(), Block::F64(v) if v == lab));
 
         // the record's checks, then the tables'
-        let err = |a: &FirstmotionArgs, m: &Meta| firstmotion_plan(a, m, Dtype::F32, &Notes::default()).err().map(|e| e.to_string()).unwrap_or_default();
+        let err = |a: &FirstmotionArgs, m: &Meta| {
+            firstmotion_plan(a, m, Dtype::F32, &Notes::default())
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default()
+        };
         let mut ms = m.clone();
         ms.axes[0].unit = Some("ms".into());
         assert!(err(&args, &ms).starts_with("axis 1 is in unit1=\"ms\", not seconds"));
         let mut m3 = m.clone();
         m3.axes.push(Axis::new(2, 1.0, 0.0));
         assert!(err(&args, &m3).starts_with("axis 3 has 2 indices"));
-        let short = FirstmotionArgs { params: firstmotion::Params { after: pos(0.0099), ..params }, ..args.clone() };
+        let short = FirstmotionArgs {
+            params: firstmotion::Params {
+                after: pos(0.0099),
+                ..params
+            },
+            ..args.clone()
+        };
         assert!(err(&short, &m).starts_with("--after=0.0099 is shorter than one sample of 0.01"));
-        let swapped = FirstmotionArgs { picks: ev.clone(), events: pk.clone(), ..args.clone() };
-        assert_eq!(err(&swapped, &m), "--events must be n1 = 3 (event, start, picks), as pickphase writes it");
+        let swapped = FirstmotionArgs {
+            picks: ev.clone(),
+            events: pk.clone(),
+            ..args.clone()
+        };
+        assert_eq!(
+            err(&swapped, &m),
+            "--events must be n1 = 3 (event, start, picks), as pickphase writes it"
+        );
         let none = fm_write(&dir, "none.rsf", 3, &[], &cols);
-        let empty = FirstmotionArgs { events: none, ..args.clone() };
-        assert!(err(&empty, &m).starts_with("--events holds no rows, so there is no pick to label"));
-        let sev = fm_write(&dir, "sev.rsf", 3, &[2.0, 2.5, 4.0], &[("stalta_columns", "start,end,stations")]);
-        let stalta = FirstmotionArgs { events: sev, ..args.clone() };
+        let empty = FirstmotionArgs {
+            events: none,
+            ..args.clone()
+        };
+        assert!(
+            err(&empty, &m).starts_with("--events holds no rows, so there is no pick to label")
+        );
+        let sev = fm_write(
+            &dir,
+            "sev.rsf",
+            3,
+            &[2.0, 2.5, 4.0],
+            &[("stalta_columns", "start,end,stations")],
+        );
+        let stalta = FirstmotionArgs {
+            events: sev,
+            ..args.clone()
+        };
         assert_eq!(
             err(&stalta, &m),
             "--events is a table of stalta_columns=start,end,stations, not the events pickphase writes, n1 = 3 (event, \
@@ -4622,22 +5863,67 @@ mod tests {
 
     #[test]
     fn zerocross_checks_its_volume_and_gives_the_dots_as_a_step() {
-        use crate::io::rsf::{Layout, RsfOut};
         use crate::io::Sink;
-        let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 4, nbranch: 2, pad: Some(1024), ..Zerocross::default() };
+        use crate::io::rsf::{Layout, RsfOut};
+        let z = Zerocross {
+            fmin: 1.0,
+            fmax: 20.0,
+            smin: 0.0,
+            ncross: 4,
+            nbranch: 2,
+            pad: Some(1024),
+            ..Zerocross::default()
+        };
         let mut m = Meta::of_shape(&[201, 2, 2]);
         (m.axes[0].d, m.axes[0].o) = (0.01, -1.0);
-        let err = |m: &Meta, z: &Zerocross| zerocross_input(m, Dtype::F32, "v.rsf", z).unwrap_err().to_string();
-        assert_eq!(err(&Meta::of_shape(&[201, 2, 3]), &z), "every station must be a master: n3=3 but n2=2");
-        assert_eq!(err(&m, &Zerocross { fmax: 60.0, ..z.clone() }), "--fmax=60 is not below the Nyquist frequency 50 Hz");
+        let err = |m: &Meta, z: &Zerocross| {
+            zerocross_input(m, Dtype::F32, "v.rsf", z)
+                .unwrap_err()
+                .to_string()
+        };
+        assert_eq!(
+            err(&Meta::of_shape(&[201, 2, 3]), &z),
+            "every station must be a master: n3=3 but n2=2"
+        );
+        assert_eq!(
+            err(
+                &m,
+                &Zerocross {
+                    fmax: 60.0,
+                    ..z.clone()
+                }
+            ),
+            "--fmax=60 is not below the Nyquist frequency 50 Hz"
+        );
         assert!(zerocross_input(&m, Dtype::I32, "v.rsf", &z).is_err());
         let mut named = m.clone();
         named.axes.push(Axis::new(2, 1.0, 0.0));
         named.set("xcorr_blocks", "ZZ,RR").unwrap();
-        let vol = zerocross_input(&named, Dtype::F32, "v.rsf", &Zerocross { block: Some("1".into()), ..z.clone() }).unwrap();
-        assert_eq!((vol.block, vol.kernel, vol.fold, vol.label.as_str()), (1, Kernel::Dj1, Fold::Even, "1"));
-        assert!(err(&named, &Zerocross { kernel: Some(Kernel::J0), block: Some("RR".into()), ..z.clone() })
-            .ends_with("reads with --kernel=dj1, not --kernel=j0"));
+        let vol = zerocross_input(
+            &named,
+            Dtype::F32,
+            "v.rsf",
+            &Zerocross {
+                block: Some("1".into()),
+                ..z.clone()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            (vol.block, vol.kernel, vol.fold, vol.label.as_str()),
+            (1, Kernel::Dj1, Fold::Even, "1")
+        );
+        assert!(
+            err(
+                &named,
+                &Zerocross {
+                    kernel: Some(Kernel::J0),
+                    block: Some("RR".into()),
+                    ..z.clone()
+                }
+            )
+            .ends_with("reads with --kernel=dj1, not --kernel=j0")
+        );
 
         // two stations 1 km apart, the pair's trace two spikes 0.1 s either side of zero lag
         let dir = std::env::temp_dir().join(format!("gb-zerocross-step-{}", std::process::id()));
@@ -4646,7 +5932,8 @@ mod tests {
         let rm = Meta::of_shape(&[2, 2]);
         let mut out = RsfOut::create(Some(&recs), Layout::Packed).unwrap();
         out.start(&rm, Dtype::F32).unwrap();
-        out.write_block(Block::F32(vec![0.0, 0.0, 1000.0, 0.0])).unwrap();
+        out.write_block(Block::F32(vec![0.0, 0.0, 1000.0, 0.0]))
+            .unwrap();
         out.finish().unwrap();
         let mut v = vec![0.0f32; 2 * 2 * 201];
         // master 1, receiver 0
@@ -4655,17 +5942,40 @@ mod tests {
         let notes = Notes::default();
         let step = zerocross(z.clone(), Some(recs), notes.clone()).unwrap();
         let st = step.start(&m, Dtype::F32).unwrap();
-        assert_eq!((st.meta.counts(), st.dtype, st.meta.get("kernel")), (vec![4, 2, 1], Dtype::C32, Some(&"j0".into())));
-        let Run::Whole(run) = st.run else { panic!("zerocross runs on the whole volume") };
-        let Block::C32(d) = run.run(Block::F64(v.iter().map(|&x| f64::from(x)).collect())).unwrap() else {
+        assert_eq!(
+            (st.meta.counts(), st.dtype, st.meta.get("kernel")),
+            (vec![4, 2, 1], Dtype::C32, Some(&"j0".into()))
+        );
+        let Run::Whole(run) = st.run else {
+            panic!("zerocross runs on the whole volume")
+        };
+        let Block::C32(d) = run
+            .run(Block::F64(v.iter().map(|&x| f64::from(x)).collect()))
+            .unwrap()
+        else {
             panic!("the dots are complex float")
         };
         // the crossings of cos(2 pi f 0.1 s) between 1 and 20 Hz: 2.5, 7.5, 12.5 and 17.5 Hz
-        assert!(d[..4].iter().zip([2.5, 7.5, 12.5, 17.5]).all(|(c, f)| (c.re - f).abs() < 0.05), "{d:?}");
+        assert!(
+            d[..4]
+                .iter()
+                .zip([2.5, 7.5, 12.5, 17.5])
+                .all(|(c, f)| (c.re - f).abs() < 0.05),
+            "{d:?}"
+        );
         let said = notes.take();
-        assert!(said[0].starts_with("the input is double and is read as float"), "{said:?}");
+        assert!(
+            said[0].starts_with("the input is double and is read as float"),
+            "{said:?}"
+        );
         assert_eq!(said[1], "1 pair(s), 4 crossings, 4 kept (no ratio gate)");
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(zerocross(z, None, Notes::default()).err().map(|e| e.to_string()).unwrap_or_default(), "--recs must be given");
+        assert_eq!(
+            zerocross(z, None, Notes::default())
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default(),
+            "--recs must be given"
+        );
     }
 }

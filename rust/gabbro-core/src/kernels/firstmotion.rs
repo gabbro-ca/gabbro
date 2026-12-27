@@ -20,9 +20,9 @@
 
 use crate::axis::snap;
 use crate::kernels::quantile::Notes;
-use crate::meta::{parse_int64, Meta};
+use crate::meta::{Meta, parse_int64};
 use crate::token;
-use crate::{bail, Positive, Result};
+use crate::{Positive, Result, bail};
 
 /// The least noise window, in samples (sect. 2).
 pub const NNOISE: usize = 3;
@@ -69,7 +69,10 @@ impl Params {
     /// after and snr are positive by theirs).
     pub fn check(&self) -> Result<()> {
         if self.nmin < 1 {
-            bail!("--nmin={} must be 1 or more, the first motions an event needs", self.nmin);
+            bail!(
+                "--nmin={} must be 1 or more, the first motions an event needs",
+                self.nmin
+            );
         }
         let inside = self.frac > 0.5 && self.frac <= 1.0;
         if !inside {
@@ -228,7 +231,13 @@ pub fn parse_epoch(v: &str) -> Option<(i64, i64)> {
             rest = tail;
         }
     }
-    if rest != b"Z" || !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || se > 60 {
+    if rest != b"Z"
+        || !(1..=12).contains(&mo)
+        || !(1..=31).contains(&d)
+        || h > 23
+        || mi > 59
+        || se > 60
+    {
         return None;
     }
     for _ in nd..9 {
@@ -301,7 +310,15 @@ pub fn text(m: &Meta, key: &str) -> Option<String> {
 /// both named. Where only one of the two binds the instant (`times`) or
 /// names the stations (`stations`), a line in `notes` says it is not
 /// checked, in C's words.
-pub fn hold(t: &Meta, name: &str, epoch: Option<&str>, ids: Option<&str>, times: bool, stations: bool, notes: &Notes) -> Result<()> {
+pub fn hold(
+    t: &Meta,
+    name: &str,
+    epoch: Option<&str>,
+    ids: Option<&str>,
+    times: bool,
+    stations: bool,
+    notes: &Notes,
+) -> Result<()> {
     let tepoch = text(t, "record_epoch1");
     let tids = text(t, "record_mseed_ids");
     if let (Some(te), Some(e)) = (tepoch.as_deref(), epoch)
@@ -368,7 +385,10 @@ pub fn check_events(ev: &[f64], o1: f64, d1: f64, n1: usize) -> Result<()> {
             bail!("--events holds a value that is nan or inf, in row {r}");
         }
         if !whole(t[0], 2147483647.0) {
-            bail!("--events row {r} names event {}, not a whole number of 0 or more", token::double(t[0]));
+            bail!(
+                "--events row {r} names event {}, not a whole number of 0 or more",
+                token::double(t[0])
+            );
         }
         if t[1] < lo || t[1] > hi {
             bail!(
@@ -441,8 +461,20 @@ impl Picks {
     /// samples of noise and `na` searched. Every value of the picks is
     /// checked finite, every event a row of `ev` and every station a
     /// trace; the first row that fails is refused, named.
-    #[allow(clippy::too_many_arguments, reason = "the record's axis and the counts its samples give")]
-    pub fn new(ev: Vec<f64>, pk: Vec<f64>, ntr: usize, o1: f64, d1: Positive, nb: usize, na: usize, p: &Params) -> Result<Picks> {
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the record's axis and the counts its samples give"
+    )]
+    pub fn new(
+        ev: Vec<f64>,
+        pk: Vec<f64>,
+        ntr: usize,
+        o1: f64,
+        d1: Positive,
+        nb: usize,
+        na: usize,
+        p: &Params,
+    ) -> Result<Picks> {
         let nev = ev.len() / 3;
         let (mut np0, mut nother) = (0, 0);
         for (r, t) in pk.as_chunks::<5>().0.iter().enumerate() {
@@ -450,10 +482,16 @@ impl Picks {
                 bail!("--picks holds a value that is nan or inf, in row {r}");
             }
             if !whole(t[0], nev as f64) {
-                bail!("--picks row {r} names event {}, not a row of the {nev} of --events", token::double(t[0]));
+                bail!(
+                    "--picks row {r} names event {}, not a row of the {nev} of --events",
+                    token::double(t[0])
+                );
             }
             if !whole(t[1], ntr as f64) {
-                bail!("--picks row {r} names station {}, not a trace of the {ntr} of the record", token::double(t[1]));
+                bail!(
+                    "--picks row {r} names station {}, not a trace of the {ntr} of the record",
+                    token::double(t[1])
+                );
             }
             if t[2] == 0.0 {
                 np0 += 1;
@@ -473,12 +511,32 @@ impl Picks {
         }
         let mut at = first.clone();
         let mut bysta = vec![0usize; np0];
-        for (r, t) in pk.as_chunks::<5>().0.iter().enumerate().filter(|(_, t)| t[2] == 0.0) {
+        for (r, t) in pk
+            .as_chunks::<5>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t[2] == 0.0)
+        {
             let s = t[1] as usize;
             bysta[at[s]] = r;
             at[s] += 1;
         }
-        Ok(Picks { events: ev, picks: pk, first, bysta, np0, nother, ntr, o1, d1, nb, na, snr: p.snr.get(), up: p.up })
+        Ok(Picks {
+            events: ev,
+            picks: pk,
+            first,
+            bysta,
+            np0,
+            nother,
+            ntr,
+            o1,
+            d1,
+            nb,
+            na,
+            snr: p.snr.get(),
+            up: p.up,
+        })
     }
 
     /// The events.
@@ -489,7 +547,11 @@ impl Picks {
     /// Room for every pick's first motion, none found yet.
     pub fn motions(&self) -> Motions {
         let np = self.picks.len() / 5;
-        Motions { motion: vec![0; np], ratio: vec![0.0; np], why: vec![Why::Found; np] }
+        Motions {
+            motion: vec![0; np],
+            ratio: vec![0.0; np],
+            why: vec![Why::Found; np],
+        }
     }
 
     /// The first motion of every P pick on trace `tr`, whose samples are
@@ -519,9 +581,21 @@ impl Picks {
     pub fn labels(&self, m: &Motions, nmin: i32, frac: f64) -> Labels {
         let nev = self.nev();
         let (mut nup, mut ndown) = (vec![0i64; nev], vec![0i64; nev]);
-        let mut lab = Labels { nev, np0: self.np0, nother: self.nother, ..Labels::default() };
+        let mut lab = Labels {
+            nev,
+            np0: self.np0,
+            nother: self.nother,
+            ..Labels::default()
+        };
         lab.pol.reserve(4 * self.np0);
-        for (r, t) in self.picks.as_chunks::<5>().0.iter().enumerate().filter(|(_, t)| t[2] == 0.0) {
+        for (r, t) in self
+            .picks
+            .as_chunks::<5>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t[2] == 0.0)
+        {
             let k = t[0] as usize;
             match (m.motion[r], m.why[r]) {
                 (1, _) => nup[k] += 1,
@@ -532,7 +606,8 @@ impl Picks {
                 (_, Why::Nan) => lab.none[3] += 1,
                 (_, Why::Found) => {}
             }
-            lab.pol.extend([t[0], t[1], f64::from(m.motion[r]), m.ratio[r]]);
+            lab.pol
+                .extend([t[0], t[1], f64::from(m.motion[r]), m.ratio[r]]);
         }
         lab.rows.reserve(6 * nev);
         for (k, (&u, &d)) in nup.iter().zip(&ndown).enumerate() {
@@ -545,7 +620,14 @@ impl Picks {
             } else {
                 0.0
             };
-            lab.rows.extend([k as f64, self.events[3 * k + 1], label, u as f64, d as f64, f]);
+            lab.rows.extend([
+                k as f64,
+                self.events[3 * k + 1],
+                label,
+                u as f64,
+                d as f64,
+                f,
+            ]);
             lab.nup += u;
             lab.ndown += d;
             if label > 0.0 {
@@ -593,7 +675,14 @@ impl Labels {
 /// The header of a table of `n1` columns and `n2` rows, axes unit and
 /// without label, its columns named under `key`, with record_epoch1 and
 /// record_mseed_ids when an input binds them (pickphase's tables).
-pub fn table_meta(n1: usize, n2: usize, key: &str, cols: &str, epoch: Option<&str>, ids: Option<&str>) -> Result<Meta> {
+pub fn table_meta(
+    n1: usize,
+    n2: usize,
+    key: &str,
+    cols: &str,
+    epoch: Option<&str>,
+    ids: Option<&str>,
+) -> Result<Meta> {
     let mut m = Meta::of_shape(&[n1, n2]);
     m.set(key, cols)?;
     if let Some(e) = epoch {
@@ -610,12 +699,28 @@ mod tests {
     use super::*;
     use crate::positive::pos;
 
-    const P: Params = Params { up: 1, before: Params::BEFORE, after: Params::AFTER, snr: Params::SNR, nmin: 1, frac: 0.78 };
+    const P: Params = Params {
+        up: 1,
+        before: Params::BEFORE,
+        after: Params::AFTER,
+        snr: Params::SNR,
+        nmin: 1,
+        frac: 0.78,
+    };
 
     #[test]
     fn up_is_one_or_minus_one_and_nothing_else() {
         assert_eq!((up(Some("1")).unwrap(), up(Some("-1")).unwrap()), (1, -1));
-        for bad in [None, Some("2"), Some("0"), Some("-2"), Some("x"), Some("1.5"), Some("+1"), Some("")] {
+        for bad in [
+            None,
+            Some("2"),
+            Some("0"),
+            Some("-2"),
+            Some("x"),
+            Some("1.5"),
+            Some("+1"),
+            Some(""),
+        ] {
             assert_eq!(up(bad).unwrap_err().to_string(), UP_LINE, "{bad:?}");
         }
     }
@@ -626,7 +731,10 @@ mod tests {
         let e = |p: Params| p.check().unwrap_err().to_string();
         assert!(e(Params { nmin: 0, ..P }).starts_with("--nmin=0 must be 1 or more"));
         for frac in [0.5, 1.01, f64::NAN, 0.0] {
-            assert!(e(Params { frac, ..P }).contains("must be above 0.5 and at most 1"), "{frac}");
+            assert!(
+                e(Params { frac, ..P }).contains("must be above 0.5 and at most 1"),
+                "{frac}"
+            );
         }
         assert!(Params { frac: 1.0, ..P }.check().is_ok());
     }
@@ -664,16 +772,36 @@ mod tests {
 
     #[test]
     fn an_epoch_reads_as_c_reads_it() {
-        assert!(same_epoch("2013-03-01T06:00:00.12Z", "2013-03-01T06:00:00.120Z"));
-        assert!(!same_epoch("2013-03-01T06:00:00.12Z", "2013-03-01T07:00:00.12Z"));
+        assert!(same_epoch(
+            "2013-03-01T06:00:00.12Z",
+            "2013-03-01T06:00:00.120Z"
+        ));
+        assert!(!same_epoch(
+            "2013-03-01T06:00:00.12Z",
+            "2013-03-01T07:00:00.12Z"
+        ));
         assert_eq!(parse_epoch("1970-01-01T00:00:00Z"), Some((0, 0)));
-        assert_eq!(parse_epoch("1970-01-02T00:00:01.5Z"), Some((86401, 500_000_000)));
+        assert_eq!(
+            parse_epoch("1970-01-02T00:00:01.5Z"),
+            Some((86401, 500_000_000))
+        );
         assert_eq!(parse_epoch("1969-12-31T23:59:59Z"), Some((-1, 0)));
         assert_eq!(parse_epoch("2000-03-01T00:00:00Z"), Some((951868800, 0)));
         // the day past a month's end is the next month's, as C counts it
-        assert_eq!(parse_epoch("2013-02-31T00:00:00Z"), parse_epoch("2013-03-03T00:00:00Z"));
-        for bad in ["2013-03-01T06:00:00", "2013-03-01T06:00:00.1234567890Z", "2013-3-01T06:00:00Z", "2013-13-01T06:00:00Z",
-                    "2013-03-01T24:00:00Z", "2013-03-01 06:00:00Z", "2013-03-01T06:00:00ZZ", "t1"] {
+        assert_eq!(
+            parse_epoch("2013-02-31T00:00:00Z"),
+            parse_epoch("2013-03-03T00:00:00Z")
+        );
+        for bad in [
+            "2013-03-01T06:00:00",
+            "2013-03-01T06:00:00.1234567890Z",
+            "2013-3-01T06:00:00Z",
+            "2013-13-01T06:00:00Z",
+            "2013-03-01T24:00:00Z",
+            "2013-03-01 06:00:00Z",
+            "2013-03-01T06:00:00ZZ",
+            "t1",
+        ] {
             assert_eq!(parse_epoch(bad), None, "{bad}");
         }
         // texts not of the form are one when they are the same
@@ -683,8 +811,14 @@ mod tests {
     #[test]
     fn ids_differ_at_the_first_index_that_differs() {
         assert_eq!(ids_differ(Some("A,B,C"), Some("A,B,C")), None);
-        assert_eq!(ids_differ(Some("A,C,B"), Some("A,B,C")), Some((1, "C".into(), "B".into())));
-        assert_eq!(ids_differ(Some("A,B"), Some("A,B,C")), Some((2, String::new(), "C".into())));
+        assert_eq!(
+            ids_differ(Some("A,C,B"), Some("A,B,C")),
+            Some((1, "C".into(), "B".into()))
+        );
+        assert_eq!(
+            ids_differ(Some("A,B"), Some("A,B,C")),
+            Some((2, String::new(), "C".into()))
+        );
         assert_eq!(ids_differ(None, None), None);
     }
 
@@ -692,33 +826,97 @@ mod tests {
     fn a_table_is_held_to_its_record() {
         let notes = Notes::default();
         let mut t = Meta::of_shape(&[3, 1]);
-        hold(&t, "events", Some("2013-03-01T06:00:00Z"), None, true, false, &notes).unwrap();
-        assert_eq!(notes.take(), ["the record has epoch1 and events= no record_epoch1, so whether events= was made \
-                                   on this record's times is not checked"]);
+        hold(
+            &t,
+            "events",
+            Some("2013-03-01T06:00:00Z"),
+            None,
+            true,
+            false,
+            &notes,
+        )
+        .unwrap();
+        assert_eq!(
+            notes.take(),
+            [
+                "the record has epoch1 and events= no record_epoch1, so whether events= was made \
+                                   on this record's times is not checked"
+            ]
+        );
         t.set("record_epoch1", "2013-03-01T06:00:00.000Z").unwrap();
         t.set("record_mseed_ids", "X.A,X.C,X.B").unwrap();
-        hold(&t, "events", Some("2013-03-01T06:00:00Z"), None, true, false, &notes).unwrap();
+        hold(
+            &t,
+            "events",
+            Some("2013-03-01T06:00:00Z"),
+            None,
+            true,
+            false,
+            &notes,
+        )
+        .unwrap();
         assert!(notes.take().is_empty());
-        let e = hold(&t, "picks", None, Some("X.A,X.B,X.C"), false, true, &notes).unwrap_err().to_string();
-        assert_eq!(e, "--picks was made on stations in another order than this record's: trace 1 is X.C in its \
+        let e = hold(&t, "picks", None, Some("X.A,X.B,X.C"), false, true, &notes)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            e,
+            "--picks was made on stations in another order than this record's: trace 1 is X.C in its \
                        record_mseed_ids and X.B in the record's mseed_ids, so its first motions would be read at \
-                       the wrong stations");
-        let e = hold(&t, "events", Some("2013-03-01T07:00:00Z"), None, true, false, &notes).unwrap_err().to_string();
-        assert!(e.starts_with("--events was made on a record whose epoch1 is 2013-03-01T06:00:00.000Z"), "{e}");
+                       the wrong stations"
+        );
+        let e = hold(
+            &t,
+            "events",
+            Some("2013-03-01T07:00:00Z"),
+            None,
+            true,
+            false,
+            &notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            e.starts_with("--events was made on a record whose epoch1 is 2013-03-01T06:00:00.000Z"),
+            "{e}"
+        );
     }
 
     #[test]
     fn the_rows_of_the_tables_are_checked_and_the_labels_counted() {
         let ev = vec![0.0, 1.0, 2.0, 5.0, 1.5, 1.0];
         assert!(check_events(&ev, 0.0, 0.01, 300).is_ok());
-        let e = check_events(&[0.0, 9.0, 4.0], 0.0, 0.002, 2000).unwrap_err().to_string();
-        assert_eq!(e, "--events row 0 starts at 9, which the record does not hold: its axis 1 runs from 0 to 3.998");
-        let e = check_events(&[0.5, 1.0, 4.0], 0.0, 0.002, 2000).unwrap_err().to_string();
-        assert_eq!(e, "--events row 0 names event 0.5, not a whole number of 0 or more");
-        let bad = |pk: Vec<f64>| Picks::new(ev.clone(), pk, 2, 0.0, pos(0.01), 10, 2, &P).unwrap_err().to_string();
-        assert_eq!(bad(vec![2.0, 0.0, 0.0, 0.0, 0.05]), "--picks row 0 names event 2, not a row of the 2 of --events");
-        assert_eq!(bad(vec![0.0, 2.0, 0.0, 0.0, 0.05]), "--picks row 0 names station 2, not a trace of the 2 of the record");
-        assert_eq!(bad(vec![0.0, 0.0, 0.0, f64::NAN, 0.05]), "--picks holds a value that is nan or inf, in row 0");
+        let e = check_events(&[0.0, 9.0, 4.0], 0.0, 0.002, 2000)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            e,
+            "--events row 0 starts at 9, which the record does not hold: its axis 1 runs from 0 to 3.998"
+        );
+        let e = check_events(&[0.5, 1.0, 4.0], 0.0, 0.002, 2000)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            e,
+            "--events row 0 names event 0.5, not a whole number of 0 or more"
+        );
+        let bad = |pk: Vec<f64>| {
+            Picks::new(ev.clone(), pk, 2, 0.0, pos(0.01), 10, 2, &P)
+                .unwrap_err()
+                .to_string()
+        };
+        assert_eq!(
+            bad(vec![2.0, 0.0, 0.0, 0.0, 0.05]),
+            "--picks row 0 names event 2, not a row of the 2 of --events"
+        );
+        assert_eq!(
+            bad(vec![0.0, 2.0, 0.0, 0.0, 0.05]),
+            "--picks row 0 names station 2, not a trace of the 2 of the record"
+        );
+        assert_eq!(
+            bad(vec![0.0, 0.0, 0.0, f64::NAN, 0.05]),
+            "--picks holds a value that is nan or inf, in row 0"
+        );
 
         // two stations, a rise at sample 100 on station 0 and a dip on 1;
         // a pick of phase 1, and one past the record's end
@@ -739,7 +937,12 @@ mod tests {
         p.trace(0, &x0, &mut m);
         p.trace(1, &x1, &mut m);
         let lab = p.labels(&m, 2, 0.78);
-        assert_eq!(lab.pol, [0.0, 1.0, -1.0, 10.0, 0.0, 0.0, 1.0, 10.0, 1.0, 1.0, 0.0, 0.0]);
+        assert_eq!(
+            lab.pol,
+            [
+                0.0, 1.0, -1.0, 10.0, 0.0, 0.0, 1.0, 10.0, 1.0, 1.0, 0.0, 0.0
+            ]
+        );
         assert_eq!(lab.rows[..5], [0.0, 1.0, 0.0, 1.0, 1.0]);
         assert_eq!(lab.rows[5], 0.5);
         assert_eq!(lab.rows[6..11], [1.0, 1.5, -1.0, 0.0, 0.0]);
@@ -750,7 +953,22 @@ mod tests {
              samples or constant, 1 outside the record and 0 at a sample that is nan or inf; 1 pick of other phases \
              passed over, 0.0 s"
         ));
-        let m = table_meta(4, 3, "firstmotion_polcolumns", "event,station,motion,ratio", None, Some("X.A")).unwrap();
-        assert_eq!((m.counts(), text(&m, "record_mseed_ids"), text(&m, "record_epoch1")), (vec![4, 3], Some("X.A".into()), None));
+        let m = table_meta(
+            4,
+            3,
+            "firstmotion_polcolumns",
+            "event,station,motion,ratio",
+            None,
+            Some("X.A"),
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                m.counts(),
+                text(&m, "record_mseed_ids"),
+                text(&m, "record_epoch1")
+            ),
+            (vec![4, 3], Some("X.A".into()), None)
+        );
     }
 }

@@ -9,8 +9,8 @@ use std::num::NonZeroUsize;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::deburst::{Back, Clip, Deburst, Domain, Level};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -100,12 +100,19 @@ impl Args {
 
     /// The domain and what it takes, an option it would not use refused.
     fn domain(&self) -> Result<Domain> {
-        let Some(domain) = self.domain else { bail!("--domain must be time or freq") };
+        let Some(domain) = self.domain else {
+            bail!("--domain must be time or freq")
+        };
         let local = self.back == Some(Background::Local);
         if !local {
-            for (key, given) in [("rect", self.rect.is_some()), ("ratio", self.ratio.is_some())] {
+            for (key, given) in [
+                ("rect", self.rect.is_some()),
+                ("ratio", self.ratio.is_some()),
+            ] {
                 if given {
-                    bail!("--{key} sets the running median of --domain=freq --back=local, and the threshold here is one a trace");
+                    bail!(
+                        "--{key} sets the running median of --domain=freq --back=local, and the threshold here is one a trace"
+                    );
                 }
             }
         }
@@ -115,14 +122,25 @@ impl Args {
                     bail!("--back is --domain=freq's; the time domain has one threshold a trace");
                 }
                 if self.clip == Clip::Soft {
-                    for (key, given) in [("niter", self.niter.is_some()), ("tol", self.tol.is_some())] {
+                    for (key, given) in
+                        [("niter", self.niter.is_some()), ("tol", self.tol.is_some())]
+                    {
                         if given {
-                            bail!("--clip=soft makes one pass, since its gain is below one at every sample; --{key} is for --clip=hard");
+                            bail!(
+                                "--clip=soft makes one pass, since its gain is below one at every sample; --{key} is for --clip=hard"
+                            );
                         }
                     }
                 }
-                let (niter, tol) = (self.niter.unwrap_or(NonZeroUsize::MIN), self.tol.unwrap_or(1e-3));
-                Ok(Domain::Time { level: self.level()?, niter, tol })
+                let (niter, tol) = (
+                    self.niter.unwrap_or(NonZeroUsize::MIN),
+                    self.tol.unwrap_or(1e-3),
+                );
+                Ok(Domain::Time {
+                    level: self.level()?,
+                    niter,
+                    tol,
+                })
             }
             Amplitude::Freq => {
                 for (key, given) in [("niter", self.niter.is_some()), ("tol", self.tol.is_some())] {
@@ -133,15 +151,25 @@ impl Args {
                 if !local {
                     return Ok(Domain::Freq(Back::Global(self.level()?)));
                 }
-                for (key, given) in [("pct", self.pct.is_some()), ("thresh", self.thresh.is_some())] {
+                for (key, given) in [
+                    ("pct", self.pct.is_some()),
+                    ("thresh", self.thresh.is_some()),
+                ] {
                     if given {
-                        bail!("--{key} sets one threshold a trace, which --back=local replaces by one a bin");
+                        bail!(
+                            "--{key} sets one threshold a trace, which --back=local replaces by one a bin"
+                        );
                     }
                 }
                 let Some(rect) = self.rect else {
-                    bail!("--back=local needs --rect, the running median's half-width plus one in bins");
+                    bail!(
+                        "--back=local needs --rect, the running median's half-width plus one in bins"
+                    );
                 };
-                Ok(Domain::Freq(Back::Local { rect, ratio: self.ratio.unwrap_or(3.0) }))
+                Ok(Domain::Freq(Back::Local {
+                    rect,
+                    ratio: self.ratio.unwrap_or(3.0),
+                }))
             }
         }
     }
@@ -155,6 +183,9 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        steps::deburst(Deburst { domain: self.domain()?, clip: self.clip })
+        steps::deburst(Deburst {
+            domain: self.domain()?,
+            clip: self.clip,
+        })
     }
 }

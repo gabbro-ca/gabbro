@@ -20,7 +20,13 @@ pub struct Axis {
 
 impl Axis {
     pub fn new(n: usize, d: f64, o: f64) -> Self {
-        Axis { n, d, o, label: None, unit: None }
+        Axis {
+            n,
+            d,
+            o,
+            label: None,
+            unit: None,
+        }
     }
 
     /// The sampling interval of this axis, axis `k` (from 1) of its
@@ -71,7 +77,9 @@ pub fn snap_sum(a: f64, b: f64) -> f64 {
     if s != 0.0 && s.abs().log10().floor() as i32 - 14 >= em {
         return snap(s);
     }
-    let Ok(dec) = usize::try_from(-em) else { return snap(s) };
+    let Ok(dec) = usize::try_from(-em) else {
+        return snap(s);
+    };
     if dec > 340 {
         return snap(s);
     }
@@ -104,11 +112,21 @@ mod tests {
     #[test]
     fn an_interval_must_be_finite_and_positive() {
         for d in [0.004, 1e300] {
-            assert_eq!(Axis::new(8, d, 0.0).interval(1).map(Positive::get).ok(), Some(d), "{d}");
+            assert_eq!(
+                Axis::new(8, d, 0.0).interval(1).map(Positive::get).ok(),
+                Some(d),
+                "{d}"
+            );
         }
         for d in [0.0, -0.004, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            let e = Axis::new(8, d, 0.0).interval(3).expect_err("refused").to_string();
-            assert!(e.starts_with("axis 3 has no finite, positive sampling interval (d3="), "{d}: {e}");
+            let e = Axis::new(8, d, 0.0)
+                .interval(3)
+                .expect_err("refused")
+                .to_string();
+            assert!(
+                e.starts_with("axis 3 has no finite, positive sampling interval (d3="),
+                "{d}: {e}"
+            );
             assert!(e.ends_with("); put d3= first"), "{d}: {e}");
         }
     }

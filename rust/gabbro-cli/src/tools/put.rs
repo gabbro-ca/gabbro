@@ -8,9 +8,9 @@ use std::path::PathBuf;
 
 use clap::{ArgMatches, Args as _, Command, CommandFactory, FromArgMatches};
 use gabbro_core::io::{Reader, Sink, Source};
-use gabbro_core::kernels::put::{stamp_value, Put};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result, VERSION};
+use gabbro_core::kernels::put::{Put, stamp_value};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, VERSION, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -39,7 +39,11 @@ const CHUNK: usize = 1 << 20;
 )]
 struct Words {
     /// --KEY=VALUE header keys, the input and the output, and the options every tool takes
-    #[arg(value_name = "--KEY=VALUE | FILE", trailing_var_arg = true, allow_hyphen_values = true)]
+    #[arg(
+        value_name = "--KEY=VALUE | FILE",
+        trailing_var_arg = true,
+        allow_hyphen_values = true
+    )]
     words: Vec<String>,
 }
 
@@ -52,8 +56,13 @@ pub struct Args {
 /// The options every tool takes, parsed alone from the words that are
 /// not keys.
 fn routing() -> Command {
-    cli::Common::augment_args(Command::new("put").no_binary_name(true))
-        .mut_args(|a| if a.get_long().is_some() && a.get_action().takes_values() { a.require_equals(true) } else { a })
+    cli::Common::augment_args(Command::new("put").no_binary_name(true)).mut_args(|a| {
+        if a.get_long().is_some() && a.get_action().takes_values() {
+            a.require_equals(true)
+        } else {
+            a
+        }
+    })
 }
 
 impl CommandFactory for Args {
@@ -73,7 +82,10 @@ impl FromArgMatches for Args {
     fn from_arg_matches(m: &ArgMatches) -> std::result::Result<Self, clap::Error> {
         let words = Words::from_arg_matches(m)?.words;
         let cmd = routing();
-        let longs: Vec<String> = cmd.get_arguments().filter_map(|a| a.get_long().map(str::to_string)).collect();
+        let longs: Vec<String> = cmd
+            .get_arguments()
+            .filter_map(|a| a.get_long().map(str::to_string))
+            .collect();
         let (mut keys, mut rest) = (Vec::new(), Vec::new());
         let mut it = words.into_iter();
         while let Some(w) = it.next() {
@@ -105,7 +117,10 @@ impl FromArgMatches for Args {
             }
         }
         let common = cli::Common::from_arg_matches(&cmd.try_get_matches_from(rest)?)?;
-        Ok(Args { put: Put { keys }, common })
+        Ok(Args {
+            put: Put { keys },
+            common,
+        })
     }
 
     fn update_from_arg_matches(&mut self, m: &ArgMatches) -> std::result::Result<(), clap::Error> {
@@ -120,12 +135,20 @@ fn stamp(put: &Put, inputs: &[Option<PathBuf>]) -> String {
     let sane = |s: &str| s.replace('=', ":").replace(['\n', '\r', '\t', '\x0c'], " ");
     let mut s = format!("# put {VERSION}");
     for (k, v) in &put.keys {
-        s.push_str(&format!(" {}:{}", sane(k), sane(&stamp_value(k, v.as_deref().unwrap_or_default()))));
+        s.push_str(&format!(
+            " {}:{}",
+            sane(k),
+            sane(&stamp_value(k, v.as_deref().unwrap_or_default()))
+        ));
     }
     s.push_str(" <");
     for i in inputs {
         s.push(' ');
-        s.push_str(&i.as_ref().map(|p| sane(&p.to_string_lossy())).unwrap_or_else(|| "-".into()));
+        s.push_str(
+            &i.as_ref()
+                .map(|p| sane(&p.to_string_lossy()))
+                .unwrap_or_else(|| "-".into()),
+        );
     }
     s
 }
@@ -157,7 +180,9 @@ impl ToolArgs for Args {
         let (meta, dtype) = (inp.meta(), inp.dtype());
         let mut out_meta = self.put.apply(&meta)?;
         out_meta.history.push(stamp(&self.put, &inputs));
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("put: {note}");
         }

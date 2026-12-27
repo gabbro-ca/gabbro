@@ -77,7 +77,12 @@ pub fn normalize<T: Real>(v: &mut [T], block: usize, norm: BlockNorm) {
                 let ss = b.iter().fold(0.0f64, |s, x| s + x.as_() * x.as_());
                 let peak = b.iter().fold(0.0f64, |top, x| top.max(x.as_().abs()));
                 if (ss.is_infinite() || ss < f64::MIN_POSITIVE) && peak > 0.0 && peak.is_finite() {
-                    (peak, b.iter().fold(0.0f64, |s, x| s + (x.as_() / peak).powi(2)).sqrt())
+                    (
+                        peak,
+                        b.iter()
+                            .fold(0.0f64, |s, x| s + (x.as_() / peak).powi(2))
+                            .sqrt(),
+                    )
                 } else {
                     (ss.sqrt(), 1.0)
                 }
@@ -112,7 +117,10 @@ mod tests {
         for x in [1e200, 1e-170, 1.5e308, f64::MAX, 1e-320, 5e-324] {
             let mut d = [x, x];
             normalize(&mut d, 2, BlockNorm::L2);
-            assert!((d[0] - 0.5f64.sqrt()).abs() < 1e-15 && d[0] == d[1], "{x}: {d:?}");
+            assert!(
+                (d[0] - 0.5f64.sqrt()).abs() < 1e-15 && d[0] == d[1],
+                "{x}: {d:?}"
+            );
         }
     }
 

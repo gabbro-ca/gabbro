@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use clap::ArgMatches;
 use gabbro_core::pipeline::steps::{self, ConvolveArgs};
 use gabbro_core::pipeline::{Pipeline, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -52,18 +52,30 @@ impl ToolArgs for Args {
             bail!("as a step convolve needs its filter named by --filter=FILE");
         };
         if filter.as_os_str() == "-" {
-            bail!("as a step convolve reads its filter from a file, since standard input may be the data");
+            bail!(
+                "as a step convolve reads its filter from a file, since standard input may be the data"
+            );
         }
-        steps::convolve(ConvolveArgs { filter: filter.clone() })
+        steps::convolve(ConvolveArgs {
+            filter: filter.clone(),
+        })
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        let (common, filter, inputs) =
-            cli::second_input(&self.common, "filter", self.filter.as_deref(), "two inputs: the data and the filter")?;
+        let (common, filter, inputs) = cli::second_input(
+            &self.common,
+            "filter",
+            self.filter.as_deref(),
+            "two inputs: the data and the filter",
+        )?;
         let (_, output) = common.files(1)?;
         cli::side_clash(output.as_deref(), &[Some(filter.as_path())])?;
         let mut p = Pipeline::new();
-        p.push(Self::NAME, steps::convolve(ConvolveArgs { filter })?, cli::stamp(Self::NAME, m, &inputs));
+        p.push(
+            Self::NAME,
+            steps::convolve(ConvolveArgs { filter })?,
+            cli::stamp(Self::NAME, m, &inputs),
+        );
         cli::run_pipeline(Self::NAME, &common, None, p)
     }
 }

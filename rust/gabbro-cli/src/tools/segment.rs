@@ -9,8 +9,8 @@ use std::num::NonZeroUsize;
 use clap::ArgMatches;
 use gabbro_core::io::{Reader, Sink, Source};
 use gabbro_core::kernels::segment::Segment;
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -46,7 +46,9 @@ pub struct Args {
 
 impl Args {
     fn cut(&self) -> Result<Segment> {
-        let (Some(len), Some(hop)) = (self.len, self.hop) else { bail!("--len and --hop must both be given") };
+        let (Some(len), Some(hop)) = (self.len, self.hop) else {
+            bail!("--len and --hop must both be given")
+        };
         Ok(Segment { len, hop })
     }
 }
@@ -79,7 +81,9 @@ impl ToolArgs for Args {
         let nseg = out_meta.axes[1].n;
 
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("segment: {note}");
         }

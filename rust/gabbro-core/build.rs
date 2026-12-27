@@ -28,9 +28,16 @@ fn main() {
         Err(e) => panic!("GABBRO_SUM_LANES: {e}"),
     };
     let out = Path::new(&env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("lanes.rs");
-    fs::write(out, format!("pub const LANES: usize = {lanes};\npub const DEFAULT_LANES: usize = {DEFAULT};\n"))
-        .expect("write lanes.rs");
+    fs::write(
+        out,
+        format!("pub const LANES: usize = {lanes};\npub const DEFAULT_LANES: usize = {DEFAULT};\n"),
+    )
+    .expect("write lanes.rs");
     let version = env::var("CARGO_PKG_VERSION").expect("cargo sets CARGO_PKG_VERSION");
-    let version = if lanes == DEFAULT { version } else { format!("{version}+lanes{lanes}") };
+    let version = if lanes == DEFAULT {
+        version
+    } else {
+        format!("{version}+lanes{lanes}")
+    };
     println!("cargo:rustc-env=GABBRO_VERSION={version}");
 }

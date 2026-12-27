@@ -42,7 +42,9 @@ const KEYS: [&str; 22] = [
 
 /// A fresh, empty directory for one test, inside the target directory.
 fn workdir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join("header-keys").join(name);
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("header-keys")
+        .join(name);
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -63,12 +65,20 @@ fn gb(dir: &Path, args: &[&str]) -> Output {
 /// gb run to success.
 fn ok(dir: &Path, args: &[&str]) {
     let o = gb(dir, args);
-    assert!(o.status.success(), "gb {args:?} failed: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "gb {args:?} failed: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
 }
 
 /// `h.rsf` in `dir`: four float samples under the test header, packed.
 fn input(dir: &Path) {
-    let mut v = format!("n1=4\nd1=0.004\no1=0\n{}\nesize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n", KEYS.join("\n")).into_bytes();
+    let mut v = format!(
+        "n1=4\nd1=0.004\no1=0\n{}\nesize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n",
+        KEYS.join("\n")
+    )
+    .into_bytes();
     v.extend_from_slice(SEP);
     v.extend_from_slice(&[0u8; 16]);
     fs::write(dir.join("h.rsf"), v).unwrap();
@@ -77,14 +87,25 @@ fn input(dir: &Path) {
 /// The header text of an RSF file, line by line.
 fn header(path: &Path) -> Vec<String> {
     let raw = fs::read(path).unwrap();
-    let at = raw.windows(SEP.len()).position(|w| w == SEP).unwrap_or(raw.len());
-    String::from_utf8(raw[..at].to_vec()).unwrap().lines().map(str::to_string).collect()
+    let at = raw
+        .windows(SEP.len())
+        .position(|w| w == SEP)
+        .unwrap_or(raw.len());
+    String::from_utf8(raw[..at].to_vec())
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect()
 }
 
 /// The free keys' lines of an RSF file a tool wrote: what comes after the
 /// history lines and before the axes' keys.
 fn free_keys(path: &Path) -> Vec<String> {
-    header(path).into_iter().filter(|l| !l.starts_with('#')).take_while(|l| !l.starts_with("n1=")).collect()
+    header(path)
+        .into_iter()
+        .filter(|l| !l.starts_with('#'))
+        .take_while(|l| !l.starts_with("n1="))
+        .collect()
 }
 
 #[test]
@@ -133,7 +154,11 @@ fn a_header_goes_to_a_store_and_back_with_every_character() {
         .map(|kv| {
             let (k, v) = kv.split_once('=').unwrap();
             let number = ["z", "x", "m", "key2", "key3", "key4"].contains(&k);
-            if number || v.starts_with('"') { kv.to_string() } else { format!("{k}=\"{v}\"") }
+            if number || v.starts_with('"') {
+                kv.to_string()
+            } else {
+                format!("{k}=\"{v}\"")
+            }
         })
         .collect();
     assert_eq!(free_keys(&dir.join("back.rsf")), want);
@@ -147,13 +172,49 @@ fn a_header_goes_to_a_store_and_back_with_every_character() {
 fn put_writes_one_token_in_the_header_and_in_the_history_line() {
     let dir = workdir("put");
     input(&dir);
-    let given = ["--ka=007", "--kb=+5", "--kc=0.50", "--kd=2.0", "--ke=1e20", "--kf=-0.0", "--kg=1e999", "--kh=7"];
-    ok(&dir, &[&["put"][..], &given[..], &["h.rsf", "u.rsf"][..]].concat());
+    let given = [
+        "--ka=007",
+        "--kb=+5",
+        "--kc=0.50",
+        "--kd=2.0",
+        "--ke=1e20",
+        "--kf=-0.0",
+        "--kg=1e999",
+        "--kh=7",
+    ];
+    ok(
+        &dir,
+        &[&["put"][..], &given[..], &["h.rsf", "u.rsf"][..]].concat(),
+    );
     let lines = header(&dir.join("u.rsf"));
-    let stamp = lines.iter().rfind(|l| l.starts_with("# put ")).expect("a put line");
+    let stamp = lines
+        .iter()
+        .rfind(|l| l.starts_with("# put "))
+        .expect("a put line");
     let stamped: Vec<&str> = stamp.split(' ').skip(3).take(given.len()).collect();
-    assert_eq!(stamped, ["ka:007", "kb:5", "kc:0.5", "kd:2.0", "ke:100000000000000000000.0", "kf:-0.0", "kg:1e999", "kh:7"]);
-    let held = ["ka=007", "kb=5", "kc=0.5", "kd=2.0", "ke=100000000000000000000.0", "kf=-0.0", "kg=\"1e999\"", "kh=7"];
+    assert_eq!(
+        stamped,
+        [
+            "ka:007",
+            "kb:5",
+            "kc:0.5",
+            "kd:2.0",
+            "ke:100000000000000000000.0",
+            "kf:-0.0",
+            "kg:1e999",
+            "kh:7"
+        ]
+    );
+    let held = [
+        "ka=007",
+        "kb=5",
+        "kc=0.5",
+        "kd=2.0",
+        "ke=100000000000000000000.0",
+        "kf=-0.0",
+        "kg=\"1e999\"",
+        "kh=7",
+    ];
     for line in held {
         assert!(lines.iter().any(|l| l == line), "{line} in {lines:?}");
     }
@@ -171,12 +232,25 @@ fn rows_takes_a_name_as_the_header_spells_it() {
     input(&dir);
     for (name, out) in [("0.50", "a.rsf"), ("1.0", "b.rsf"), ("7", "c.rsf")] {
         ok(&dir, &["window", &format!("--rows={name}"), "h.rsf", out]);
-        assert!(header(&dir.join(out)).iter().any(|l| *l == format!("key1={name}")), "--rows={name}");
+        assert!(
+            header(&dir.join(out))
+                .iter()
+                .any(|l| *l == format!("key1={name}")),
+            "--rows={name}"
+        );
     }
     for name in ["0.5", "1"] {
-        let o = gb(&dir, &["window", &format!("--rows={name}"), "h.rsf", "no.rsf"]);
+        let o = gb(
+            &dir,
+            &["window", &format!("--rows={name}"), "h.rsf", "no.rsf"],
+        );
         assert!(!o.status.success(), "--rows={name} names no row");
         let said = String::from_utf8_lossy(&o.stderr);
-        assert!(said.contains(&format!("--rows names \"{name}\" but no key1=..key4= holds it")), "{said}");
+        assert!(
+            said.contains(&format!(
+                "--rows names \"{name}\" but no key1=..key4= holds it"
+            )),
+            "{said}"
+        );
     }
 }

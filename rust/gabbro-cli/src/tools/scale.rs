@@ -6,13 +6,13 @@
 
 use std::num::NonZeroUsize;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::scale::{BlockNorm, Scale};
-use gabbro_core::pipeline::steps::{self, ScaleRun};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::steps::{self, ScaleRun};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -64,10 +64,14 @@ impl Args {
         let factor = self.dscale.or(self.rscale);
         let axis = NonZeroUsize::new(self.axis.unwrap_or(0));
         if axis.is_none() && self.norm.is_some() {
-            bail!("--norm says how to normalize, and with --axis=0 there is no block to normalize; give --axis too");
+            bail!(
+                "--norm says how to normalize, and with --axis=0 there is no block to normalize; give --axis too"
+            );
         }
         match axis {
-            Some(_) if factor.is_some() => bail!("a constant and a normalization together; pick one"),
+            Some(_) if factor.is_some() => {
+                bail!("a constant and a normalization together; pick one")
+            }
             Some(axis) => Ok(Scale::Normalize(axis, self.norm.unwrap_or_default())),
             None => Ok(Scale::Factor(factor.unwrap_or(1.0))),
         }
@@ -116,7 +120,9 @@ impl ToolArgs for Args {
         let per = (HOLD_BYTES / (block * dtype.size())).clamp(1, nblocks.max(1));
 
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("scale: {note}");
         }
@@ -125,7 +131,10 @@ impl ToolArgs for Args {
         for done in (0..nblocks).step_by(per) {
             let bytes = &mut buf[..per.min(nblocks - done) * block * dtype.size()];
             inp.read(bytes)?;
-            out.write_block(Block::decode(dtype, bytes).apply_real("scale", &ScaleRun::Normalize(block, norm))?)?;
+            out.write_block(
+                Block::decode(dtype, bytes)
+                    .apply_real("scale", &ScaleRun::Normalize(block, norm))?,
+            )?;
         }
         inp.end()?;
         out.finish()

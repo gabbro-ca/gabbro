@@ -65,7 +65,11 @@ impl SlopeTrace<'_> {
         };
         let n1 = v.len();
         debug_assert!(n1 >= 2, "a slope trace of {n1} samples");
-        let q = if q.is_nan() || q < 0.0 { 0.0 } else { q.min((n1 - 1) as f64) };
+        let q = if q.is_nan() || q < 0.0 {
+            0.0
+        } else {
+            q.min((n1 - 1) as f64)
+        };
         let k = (q as usize).min(n1 - 2);
         let f = q - k as f64;
         (1.0 - f) * v[k] + f * v[k + 1]
@@ -74,7 +78,11 @@ impl SlopeTrace<'_> {
 
 /// The weights b_-1, b_0, b_1 of B_f at the fraction `f`.
 pub fn coef(f: f64) -> [f64; 3] {
-    [(1.0 - f) * (2.0 - f) / 12.0, (2.0 - f) * (2.0 + f) / 6.0, (1.0 + f) * (2.0 + f) / 12.0]
+    [
+        (1.0 - f) * (2.0 - f) / 12.0,
+        (2.0 - f) * (2.0 + f) / 6.0,
+        (1.0 + f) * (2.0 + f) / 12.0,
+    ]
 }
 
 /// Sample `m` of `trace` (at least 3 samples), widened; off either end,
@@ -86,7 +94,10 @@ pub fn tap<T: Real>(trace: &[T], m: i64) -> f64 {
     let msg = "a plane-wave trace has at least 3 samples";
     let wide = |v: &T| -> f64 { v.as_() };
     let (u, [a, b, c]) = if m < 0 {
-        (m as f64, trace.first_chunk::<3>().expect(msg).each_ref().map(wide))
+        (
+            m as f64,
+            trace.first_chunk::<3>().expect(msg).each_ref().map(wide),
+        )
     } else {
         let [c, b, a] = trace.last_chunk::<3>().expect(msg).each_ref().map(wide);
         ((trace.len() as i64 - 1 - m) as f64, [a, b, c])
@@ -157,7 +168,9 @@ pub fn move_trace(x: &[f64], sig: &[f64], y: &mut [f64], wk: &mut [f64]) {
     let (lo, rest) = wk[..4 * n1].split_at_mut(n1);
     let (di, rest) = rest.split_at_mut(n1);
     let (up, rh) = rest.split_at_mut(n1);
-    for (i, (lo, di, up, rh, &s)) in izip!(&mut *lo, &mut *di, &mut *up, &mut *rh, &sig[..n1]).enumerate() {
+    for (i, (lo, di, up, rh, &s)) in
+        izip!(&mut *lo, &mut *di, &mut *up, &mut *rh, &sig[..n1]).enumerate()
+    {
         let nf = (s + 0.5).floor();
         let f = s - nf;
         let c = i as i64 - nf as i64;
@@ -179,7 +192,9 @@ pub fn move_trace(x: &[f64], sig: &[f64], y: &mut [f64], wk: &mut [f64]) {
         (pu, pr) = (*up / p, (*rh - lo * pr) / p);
         (*up, *rh) = (pu, pr);
     }
-    let (last, head) = y[..n1].split_last_mut().expect("a trace of at least 1 sample");
+    let (last, head) = y[..n1]
+        .split_last_mut()
+        .expect("a trace of at least 1 sample");
     *last = pr;
     let mut py = pr;
     for (y, &rh, &up) in izip!(head, &rh[..n1 - 1], &up[..n1 - 1]).rev() {
@@ -220,7 +235,14 @@ impl Plan {
             pu = *up / p;
             (*up, *piv) = (pu, p);
         }
-        Plan { lo, up, piv, nf, f, b }
+        Plan {
+            lo,
+            up,
+            piv,
+            nf,
+            f,
+            b,
+        }
     }
 
     /// The trace `x` moved into `y`; `rh` is work of n1.
@@ -230,7 +252,11 @@ impl Plan {
         for (i, r) in rh[..n1].iter_mut().enumerate() {
             let c = i as i64 - self.nf as i64;
             let (xm, x0, xp) = (tap(x, c - 1), tap(x, c), tap(x, c + 1));
-            *r = if i == 0 || i == n1 - 1 { lagrange(self.f, xm, x0, xp) } else { b0 * xp + b1 * x0 + b2 * xm };
+            *r = if i == 0 || i == n1 - 1 {
+                lagrange(self.f, xm, x0, xp)
+            } else {
+                b0 * xp + b1 * x0 + b2 * xm
+            };
         }
         rh[0] /= self.piv[0];
         let mut pr = rh[0];
@@ -238,7 +264,9 @@ impl Plan {
             pr = (*r - lo * pr) / piv;
             *r = pr;
         }
-        let (last, head) = y[..n1].split_last_mut().expect("a trace of at least 1 sample");
+        let (last, head) = y[..n1]
+            .split_last_mut()
+            .expect("a trace of at least 1 sample");
         *last = pr;
         for (y, &rh, &up) in izip!(head, &rh[..n1 - 1], &self.up[..n1 - 1]).rev() {
             pr = rh - up * pr;
@@ -273,7 +301,9 @@ mod tests {
     fn a_ramp_leaves_its_slope_error_over_the_norm() {
         // two traces of the ramp i - 0.6 j: the residual at s is (s - 0.6) / N(f)
         let n1 = 12;
-        let x: Vec<f32> = (0..2).flat_map(|j| (0..n1).map(move |i| i as f32 - 0.6 * j as f32)).collect();
+        let x: Vec<f32> = (0..2)
+            .flat_map(|j| (0..n1).map(move |i| i as f32 - 0.6 * j as f32))
+            .collect();
         for s in [0.25, 0.6, -0.4, 1.3] {
             let f = s - (s + 0.5f64).floor();
             for i in 0..n1 {
@@ -288,7 +318,9 @@ mod tests {
     fn a_move_reads_a_quadratic_at_its_slope_and_a_plan_gives_the_same_bits() {
         // y(i) = x(i - s): the move of a quadratic is that quadratic shifted
         let n1 = 16;
-        let x: Vec<f64> = (0..n1).map(|i| 0.01 * (i * i) as f64 + 0.3 * i as f64).collect();
+        let x: Vec<f64> = (0..n1)
+            .map(|i| 0.01 * (i * i) as f64 + 0.3 * i as f64)
+            .collect();
         let mut wk = vec![0.0; 4 * n1];
         let mut rh = vec![0.0; n1];
         for s in [0.0, 0.3, -0.5, 0.5, 1.2, -2.75] {

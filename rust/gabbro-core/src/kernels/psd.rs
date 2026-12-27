@@ -21,8 +21,8 @@ use std::f64::consts::PI;
 
 use rayon::prelude::*;
 
-use crate::kernels::fft::{half_len, RealFft, RealScratch};
-use crate::{bail, Positive, Real, Result};
+use crate::kernels::fft::{RealFft, RealScratch, half_len};
+use crate::{Positive, Real, Result, bail};
 
 /// The taper each trace is multiplied by before its transform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -71,13 +71,20 @@ impl PsdPlan {
             bail!("axis 1 is empty, so there is no trace to transform");
         }
         let w: Vec<f64> = match taper {
-            Taper::Hann => (0..n1).map(|i| (PI * (i + 1) as f64 / (n1 + 1) as f64).sin().powi(2)).collect(),
+            Taper::Hann => (0..n1)
+                .map(|i| (PI * (i + 1) as f64 / (n1 + 1) as f64).sin().powi(2))
+                .collect(),
             Taper::None => vec![1.0; n1],
         };
         // Welch's normalisation, by the taper's mean square
         let u = w.iter().map(|x| x * x).sum::<f64>() / n1 as f64;
         let scale = 2.0 * d1 / (n1 as f64 * u);
-        Ok(PsdPlan { n1, w, scale, fft: RealFft::new(n1) })
+        Ok(PsdPlan {
+            n1,
+            w,
+            scale,
+            fft: RealFft::new(n1),
+        })
     }
 
     /// The samples a trace has.
@@ -98,7 +105,11 @@ impl PsdPlan {
         let nyquist = self.n1.is_multiple_of(2).then_some(self.n1 / 2);
         for (k, (o, c)) in out.iter_mut().zip(&s.spec).enumerate() {
             // the zero and Nyquist bins are their own mirror
-            let half = if k == 0 || Some(k) == nyquist { 0.5 } else { 1.0 };
+            let half = if k == 0 || Some(k) == nyquist {
+                0.5
+            } else {
+                1.0
+            };
             *o = T::of_f64(half * self.scale * c.norm_sqr());
         }
     }
@@ -110,7 +121,12 @@ impl PsdPlan {
     pub fn apply<T: Real>(&self, data: &[T], out: &mut [T]) -> Result<()> {
         let nf = self.bins();
         if !data.len().is_multiple_of(self.n1) || out.len() != data.len() / self.n1 * nf {
-            bail!("{} samples into {} densities are not whole traces of {} and {nf}", data.len(), out.len(), self.n1);
+            bail!(
+                "{} samples into {} densities are not whole traces of {} and {nf}",
+                data.len(),
+                out.len(),
+                self.n1
+            );
         }
         data.par_chunks(self.n1)
             .zip(out.par_chunks_mut(nf))
@@ -136,7 +152,9 @@ mod tests {
     #[test]
     fn a_bin_tone_puts_its_power_over_df_at_its_bin_and_nothing_else() {
         let (n, d) = (64usize, 0.01);
-        let x: Vec<f64> = (0..n).map(|i| 3.0 * (2.0 * PI * 5.0 * i as f64 / n as f64).cos()).collect();
+        let x: Vec<f64> = (0..n)
+            .map(|i| 3.0 * (2.0 * PI * 5.0 * i as f64 / n as f64).cos())
+            .collect();
         let p = psd(&x, n, pos(d), Taper::None).unwrap();
         let df = 1.0 / (n as f64 * d);
         assert!((p[5] * df - 4.5).abs() < 1e-12, "{}", p[5] * df);
@@ -155,8 +173,17 @@ mod tests {
                 plan.apply(&x, &mut p).unwrap();
                 let total: f64 = p.iter().map(|&v| v as f64).sum::<f64>() / (n as f64 * d);
                 let u = plan.w.iter().map(|w| w * w).sum::<f64>() / n as f64;
-                let msq = x.iter().zip(&plan.w).map(|(&v, w)| (w * v as f64).powi(2)).sum::<f64>() / n as f64 / u;
-                assert!((total - msq).abs() < 1e-5 * msq, "n={n} {taper:?}: {total} vs {msq}");
+                let msq = x
+                    .iter()
+                    .zip(&plan.w)
+                    .map(|(&v, w)| (w * v as f64).powi(2))
+                    .sum::<f64>()
+                    / n as f64
+                    / u;
+                assert!(
+                    (total - msq).abs() < 1e-5 * msq,
+                    "n={n} {taper:?}: {total} vs {msq}"
+                );
             }
         }
     }
@@ -172,12 +199,21 @@ mod tests {
 
     #[test]
     fn a_one_sample_trace_is_its_zero_bin() {
-        assert_eq!(psd(&[3.0f64, -2.0], 1, pos(0.5), Taper::Hann).unwrap(), [4.5, 2.0]);
+        assert_eq!(
+            psd(&[3.0f64, -2.0], 1, pos(0.5), Taper::Hann).unwrap(),
+            [4.5, 2.0]
+        );
     }
 
     #[test]
     fn refusals() {
         assert!(PsdPlan::new(0, pos(0.01), Taper::Hann).is_err());
-        assert!("tukey".parse::<Taper>().unwrap_err().to_string().contains("--taper=tukey is not hann or none"));
+        assert!(
+            "tukey"
+                .parse::<Taper>()
+                .unwrap_err()
+                .to_string()
+                .contains("--taper=tukey is not hann or none")
+        );
     }
 }

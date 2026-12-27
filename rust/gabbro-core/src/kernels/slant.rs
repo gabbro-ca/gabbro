@@ -167,14 +167,21 @@ mod tests {
     #[test]
     fn the_adjoint_passes_the_dot_product_test() {
         let (n1, x, p) = (7, [0.0, 0.7, 1.9, 3.1], [-0.6, 0.0, 0.45]);
-        let d: Vec<f64> = (0..n1 * x.len()).map(|k| ((k * 37 % 11) as f64 - 5.0) / 3.0).collect();
-        let m: Vec<f64> = (0..n1 * p.len()).map(|k| ((k * 13 % 7) as f64 - 3.0) / 2.0).collect();
+        let d: Vec<f64> = (0..n1 * x.len())
+            .map(|k| ((k * 37 % 11) as f64 - 5.0) / 3.0)
+            .collect();
+        let m: Vec<f64> = (0..n1 * p.len())
+            .map(|k| ((k * 13 % 7) as f64 - 3.0) / 2.0)
+            .collect();
         let (mut fd, mut am) = (vec![0.0; m.len()], vec![0.0; d.len()]);
         forward(&d, &x, &p, n1, pos(0.5), &mut fd);
         adjoint(&m, &p, &x, n1, pos(0.5), &mut am);
         let lhs: f64 = fd.iter().zip(&m).map(|(a, b)| a * b).sum();
         let rhs: f64 = d.iter().zip(&am).map(|(a, b)| a * b).sum();
-        assert!((lhs - rhs).abs() <= 1e-12 * lhs.abs().max(1.0), "{lhs} vs {rhs}");
+        assert!(
+            (lhs - rhs).abs() <= 1e-12 * lhs.abs().max(1.0),
+            "{lhs} vs {rhs}"
+        );
     }
 
     #[test]
@@ -202,7 +209,9 @@ mod tests {
         adjoint(&d, &p, &[0.0], n1, pos(1.0), &mut out);
         assert_eq!(out, vec![100000064.0f32; n1]);
         // and either way a float panel is the double one narrowed
-        let d: Vec<f32> = (0..7 * 4).map(|k| ((k * 37 % 11) as f32 - 5.0) / 3.0 + if k % 9 == 0 { 3e7 } else { 0.0 }).collect();
+        let d: Vec<f32> = (0..7 * 4)
+            .map(|k| ((k * 37 % 11) as f32 - 5.0) / 3.0 + if k % 9 == 0 { 3e7 } else { 0.0 })
+            .collect();
         let dd: Vec<f64> = d.iter().map(|&v| v as f64).collect();
         let (xs, ps) = ([0.0, 0.7, 1.9, 3.1], [-0.6, 0.0, 0.45]);
         let (mut f, mut g) = (vec![0.0f32; 21], vec![0.0f64; 21]);

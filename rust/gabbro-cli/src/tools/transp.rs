@@ -7,9 +7,9 @@
 
 use clap::ArgMatches;
 use gabbro_core::io::{Reader, Sink, Source};
-use gabbro_core::kernels::transp::{transp_meta, Plan, Plane};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::kernels::transp::{Plan, Plane, transp_meta};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -96,15 +96,23 @@ impl ToolArgs for Args {
         let plan = Plan::new(&shape, plane);
         let slab = (plan.run * plan.na * plan.mid * plan.nb) as u128 * esize as u128;
         if !mapped && slab > budget as u128 {
-            bail!("the input does not fit mem= and is read in order; name a file (an RSF file of native samples is mapped and read out of order)");
+            bail!(
+                "the input does not fit mem= and is read in order; name a file (an RSF file of native samples is mapped and read out of order)"
+            );
         }
         // the output piece: within the budget (less the slab), capped
-        let room = if mapped { budget as u128 } else { budget as u128 - slab };
+        let room = if mapped {
+            budget as u128
+        } else {
+            budget as u128 - slab
+        };
         let chunk = room.min(CHUNK_MAX as u128).max(1) as usize;
 
         let mut out_meta = transp_meta(&meta, plane);
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("transp: {note}");
         }
@@ -113,12 +121,15 @@ impl ToolArgs for Args {
 
         let sub = [plan.run, plan.na, plan.mid, plan.nb];
         match &mut inp {
-            Reader::Rsf(i) if mapped => plan.transpose_chunked(i.mapped().unwrap_or_default(), esize, chunk, &mut emit)?,
+            Reader::Rsf(i) if mapped => {
+                plan.transpose_chunked(i.mapped().unwrap_or_default(), esize, chunk, &mut emit)?
+            }
             _ => {
                 let mut buf = vec![0u8; slab as usize];
                 for _ in 0..plan.outer {
                     inp.read(&mut buf)?;
-                    Plan::new(&sub, Plane::new(2, 4)?).transpose_chunked(&buf, esize, chunk, &mut emit)?;
+                    Plan::new(&sub, Plane::new(2, 4)?)
+                        .transpose_chunked(&buf, esize, chunk, &mut emit)?;
                 }
             }
         }

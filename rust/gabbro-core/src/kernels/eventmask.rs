@@ -25,8 +25,8 @@ use crate::kernels::dip::box_line;
 use crate::kernels::envelope::envelope_into;
 use crate::kernels::fft::{ComplexFft, ComplexScratch};
 use crate::kernels::quantile::percentile;
-use crate::{bail, Real, Result};
 use crate::token;
+use crate::{Real, Result, bail};
 
 /// What is masked: the loudest `pct` percent of a window's samples,
 /// ramped over the `ramp` percent below them, the stack's ends tapered
@@ -45,10 +45,17 @@ impl EventMask {
     pub fn check(&self) -> Result<()> {
         let (pct, ramp) = (self.pct, self.ramp);
         if pct.is_nan() || pct <= 0.0 || pct >= 100.0 {
-            bail!("--pct={} must lie strictly between 0 and 100; 0 would mask nothing", token::double(pct));
+            bail!(
+                "--pct={} must lie strictly between 0 and 100; 0 would mask nothing",
+                token::double(pct)
+            );
         }
         if ramp.is_nan() || ramp < 0.0 || pct + ramp >= 100.0 {
-            bail!("--ramp={} must not be negative and --pct plus --ramp ({}) must stay below 100", token::double(ramp), token::double(pct + ramp));
+            bail!(
+                "--ramp={} must not be negative and --pct plus --ramp ({}) must stay below 100",
+                token::double(ramp),
+                token::double(pct + ramp)
+            );
         }
         Ok(())
     }
@@ -63,13 +70,23 @@ impl EventMask {
         // both counted wide: twice a --len or a --rect past half of what usize holds wraps in it to one that fits
         let tapered = 2 * self.len as u128;
         if tapered > n1 as u128 {
-            bail!("--len={} tapers {tapered} samples of a window of {n1}", self.len);
+            bail!(
+                "--len={} tapers {tapered} samples of a window of {n1}",
+                self.len
+            );
         }
         let boxed = 2 * self.rect.get() as u128 - 1;
         if boxed > n1 as u128 {
-            bail!("--rect={} puts a {boxed}-sample box on a window of {n1}", self.rect);
+            bail!(
+                "--rect={} puts a {boxed}-sample box on a window of {n1}",
+                self.rect
+            );
         }
-        Ok(MaskPlan { op: *self, fft: ComplexFft::new(n1), n1 })
+        Ok(MaskPlan {
+            op: *self,
+            fft: ComplexFft::new(n1),
+            n1,
+        })
     }
 }
 
@@ -104,7 +121,14 @@ impl MaskPlan {
 
     fn scratch(&self) -> Rows {
         let n1 = self.n1;
-        Rows { w: self.fft.scratch(), env: vec![0.0; n1], stk: vec![0.0; n1], pre: vec![0.0; n1], suf: vec![0.0; n1], sorted: Vec::with_capacity(n1) }
+        Rows {
+            w: self.fft.scratch(),
+            env: vec![0.0; n1],
+            stk: vec![0.0; n1],
+            pre: vec![0.0; n1],
+            suf: vec![0.0; n1],
+            sorted: Vec::with_capacity(n1),
+        }
     }
 
     /// The mask of one window of `n1`-sample traces, `w`, into `mask`:
@@ -113,7 +137,14 @@ impl MaskPlan {
     /// the window makes its stack, and so its mask, nan, as in C.
     fn mask<T: Real>(&self, w: &[T], r: &mut Rows, mask: &mut [T]) {
         let n1 = self.n1;
-        let Rows { w: scratch, env, stk, pre, suf, sorted } = r;
+        let Rows {
+            w: scratch,
+            env,
+            stk,
+            pre,
+            suf,
+            sorted,
+        } = r;
         // the stack, each sample summed over the traces in order
         stk.fill(0.0);
         for t in w.chunks(n1) {
@@ -132,8 +163,15 @@ impl MaskPlan {
         });
         let len = self.op.len;
         let (head, tail) = stk.split_at_mut(n1 - len);
-        for (i, (a, b)) in head.iter_mut().zip(tail.iter_mut().rev()).take(len).enumerate() {
-            let t = (PI * (i + 1) as f64 / (2.0 * (len + 1) as f64)).sin().powi(2);
+        for (i, (a, b)) in head
+            .iter_mut()
+            .zip(tail.iter_mut().rev())
+            .take(len)
+            .enumerate()
+        {
+            let t = (PI * (i + 1) as f64 / (2.0 * (len + 1) as f64))
+                .sin()
+                .powi(2);
             *a *= t;
             *b *= t;
         }
@@ -166,15 +204,19 @@ impl MaskPlan {
     /// not depend on the threads.
     pub fn apply<T: Real>(&self, v: &mut [T], window: usize) -> Vec<T> {
         let mut masks = vec![T::zero(); v.len() / window * self.n1];
-        v.par_chunks_mut(window).zip(masks.par_chunks_mut(self.n1)).for_each_init(
-            || self.scratch(),
-            |r, (w, mask)| {
-                self.mask(w, r, mask);
-                for t in w.chunks_mut(self.n1) {
-                    t.iter_mut().zip(mask.iter()).for_each(|(x, &m)| *x = T::of_f64(x.as_() * m.as_()));
-                }
-            },
-        );
+        v.par_chunks_mut(window)
+            .zip(masks.par_chunks_mut(self.n1))
+            .for_each_init(
+                || self.scratch(),
+                |r, (w, mask)| {
+                    self.mask(w, r, mask);
+                    for t in w.chunks_mut(self.n1) {
+                        t.iter_mut()
+                            .zip(mask.iter())
+                            .for_each(|(x, &m)| *x = T::of_f64(x.as_() * m.as_()));
+                    }
+                },
+            );
         masks
     }
 }
@@ -184,7 +226,12 @@ mod tests {
     use super::*;
 
     fn op(pct: f64, ramp: f64, len: usize, rect: usize) -> EventMask {
-        EventMask { pct, ramp, len, rect: NonZeroUsize::new(rect).unwrap() }
+        EventMask {
+            pct,
+            ramp,
+            len,
+            rect: NonZeroUsize::new(rect).unwrap(),
+        }
     }
 
     #[test]
@@ -194,13 +241,19 @@ mod tests {
         let masks = op(25.0, 0.0, 0, 1).plan(8).unwrap().apply(&mut v, 8);
         assert!(v.iter().all(|&x| x == 0.0), "{v:?}");
         assert_eq!(masks[3], 0.0);
-        assert_eq!(masks.iter().filter(|&&m| m == 1.0).count(), 7, "one everywhere but at the spike: {masks:?}");
+        assert_eq!(
+            masks.iter().filter(|&&m| m == 1.0).count(),
+            7,
+            "one everywhere but at the spike: {masks:?}"
+        );
     }
 
     #[test]
     fn every_trace_of_a_window_takes_its_one_mask() {
         // two windows of three traces of 32, an event in the first only
-        let mut v: Vec<f64> = (0..192).map(|i| ((i % 32) as f64 * 0.9).sin() * 0.1).collect();
+        let mut v: Vec<f64> = (0..192)
+            .map(|i| ((i % 32) as f64 * 0.9).sin() * 0.1)
+            .collect();
         for t in 0..3 {
             v[t * 32 + 16] = 5.0;
         }
@@ -227,8 +280,14 @@ mod tests {
         let msg = |o: EventMask, n1| o.plan(n1).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(msg(op(0.0, 10.0, 0, 1), 8).contains("would mask nothing"));
         assert!(msg(op(50.0, 50.0, 0, 1), 8).contains("below 100"));
-        assert_eq!(msg(op(20.0, 10.0, 150, 1), 8), "--len=150 tapers 300 samples of a window of 8");
-        assert_eq!(msg(op(20.0, 10.0, 0, 5), 8), "--rect=5 puts a 9-sample box on a window of 8");
+        assert_eq!(
+            msg(op(20.0, 10.0, 150, 1), 8),
+            "--len=150 tapers 300 samples of a window of 8"
+        );
+        assert_eq!(
+            msg(op(20.0, 10.0, 0, 5), 8),
+            "--rect=5 puts a 9-sample box on a window of 8"
+        );
         assert!(msg(op(20.0, 10.0, 0, 1), 0).contains("empty"));
     }
 
@@ -236,15 +295,35 @@ mod tests {
     fn a_len_whose_taper_is_past_what_a_count_holds_is_refused_as_any_too_long() {
         // 2 len wraps to 0 in usize, a taper that would fit any window
         let len = usize::MAX / 2 + 1;
-        let e = op(20.0, 10.0, len, 1).plan(64).err().map(|e| e.to_string()).unwrap_or_default();
-        assert_eq!(e, format!("--len={len} tapers {} samples of a window of 64", 2 * len as u128));
+        let e = op(20.0, 10.0, len, 1)
+            .plan(64)
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert_eq!(
+            e,
+            format!(
+                "--len={len} tapers {} samples of a window of 64",
+                2 * len as u128
+            )
+        );
     }
 
     #[test]
     fn a_rect_whose_box_is_past_what_a_count_holds_is_refused_as_any_too_wide() {
         // 2 rect - 1 wraps to 1 in usize, a box that would fit any window
         let rect = usize::MAX / 2 + 2;
-        let e = op(20.0, 10.0, 0, rect).plan(64).err().map(|e| e.to_string()).unwrap_or_default();
-        assert_eq!(e, format!("--rect={rect} puts a {}-sample box on a window of 64", 2 * rect as u128 - 1));
+        let e = op(20.0, 10.0, 0, rect)
+            .plan(64)
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert_eq!(
+            e,
+            format!(
+                "--rect={rect} puts a {}-sample box on a window of 64",
+                2 * rect as u128 - 1
+            )
+        );
     }
 }

@@ -7,10 +7,10 @@
 use std::path::{Path, PathBuf};
 
 use clap::ArgMatches;
-use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::steps::{self, MoveoutArgs};
-use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
+use gabbro_core::kernels::quantile::Notes;
+use gabbro_core::pipeline::Step;
+use gabbro_core::pipeline::steps::{self, MoveoutArgs};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -58,7 +58,12 @@ pub struct Args {
 
 impl Args {
     fn args(&self) -> MoveoutArgs {
-        MoveoutArgs { v: self.v, vel: self.vel.clone(), x: self.x.clone(), stretch: 0.0 }
+        MoveoutArgs {
+            v: self.v,
+            vel: self.vel.clone(),
+            x: self.x.clone(),
+            stretch: 0.0,
+        }
     }
 }
 
@@ -77,6 +82,8 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let sides = [self.vel.as_deref().map(Path::new), self.x.as_deref()];
-        cli::run_sided(Self::NAME, m, &self.common, &sides, |notes| steps::inmo(self.args(), notes))
+        cli::run_sided(Self::NAME, m, &self.common, &sides, |notes| {
+            steps::inmo(self.args(), notes)
+        })
     }
 }

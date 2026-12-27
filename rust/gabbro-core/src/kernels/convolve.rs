@@ -13,8 +13,8 @@
 
 use multiversion::multiversion;
 
-use crate::{bail, lanes::dot, Positive, Real, Result};
 use crate::token;
+use crate::{Positive, Real, Result, bail, lanes::dot};
 
 /// The first tap's lag in whole samples, from the filter's `o` and the
 /// data's `d`, refused when not finite or off the grid. On the grid is
@@ -30,7 +30,11 @@ pub fn first_lag(o: f64, d: Positive, n: usize, nf: usize) -> Result<i64> {
     let lag = o / d;
     let whole = lag.round();
     if lag.is_finite() && (lag - whole).abs() > 1e-6f64.max(2.0 * f64::EPSILON * lag.abs()) {
-        bail!("the filter's o1={} is not on the data's grid of d1={}", token::double(o), token::double(d));
+        bail!(
+            "the filter's o1={} is not on the data's grid of d1={}",
+            token::double(o),
+            token::double(d)
+        );
     }
     let (n, far) = (n as f64, n as f64 + nf as f64);
     Ok(whole.clamp(-far, n) as i64)
@@ -55,7 +59,10 @@ pub fn trace<T: Real, U: Real>(x: &[T], fr: &[f64], lag: i64, out: &mut [U]) {
             *o = U::zero();
             continue;
         }
-        let (f, x) = (&fr[lo as usize..hi as usize], &x[(base + lo) as usize..(base + hi) as usize]);
+        let (f, x) = (
+            &fr[lo as usize..hi as usize],
+            &x[(base + lo) as usize..(base + hi) as usize],
+        );
         *o = U::of_f64(dot(f, x));
     }
 }
@@ -85,7 +92,15 @@ mod tests {
     fn every_lag_is_the_sum_by_definition() {
         // small integers, so every sum is exact, in lanes or not; 17 and up
         // reach the lanes and their fold
-        for (n, nf) in [(9, 1), (9, 3), (9, 9), (9, 12), (50, 17), (50, 33), (50, 40)] {
+        for (n, nf) in [
+            (9, 1),
+            (9, 3),
+            (9, 9),
+            (9, 12),
+            (50, 17),
+            (50, 33),
+            (50, 40),
+        ] {
             let x: Vec<f64> = (0..n).map(|k| ((k * 37) % 11) as f64 - 5.0).collect();
             let f: Vec<f64> = (0..nf).map(|k| ((k * 13) % 7) as f64 - 3.0).collect();
             for lag in -60..12 {
@@ -104,7 +119,10 @@ mod tests {
         assert_eq!(first_lag(-1e300, pos(1.0), 100, 5).unwrap(), -105);
         assert_eq!(first_lag(1.0, pos(1e-320), 100, 5).unwrap(), 100);
         let e = |r: Result<i64>| r.unwrap_err().to_string();
-        assert_eq!(e(first_lag(0.5, pos(1.0), 5, 2)), "the filter's o1=0.5 is not on the data's grid of d1=1");
+        assert_eq!(
+            e(first_lag(0.5, pos(1.0), 5, 2)),
+            "the filter's o1=0.5 is not on the data's grid of d1=1"
+        );
         assert!(e(first_lag(f64::INFINITY, pos(1.0), 5, 2)).contains("is not finite"));
     }
 

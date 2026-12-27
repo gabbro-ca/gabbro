@@ -6,12 +6,12 @@
 
 use std::num::NonZeroUsize;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::{Block, Sink};
 use gabbro_core::kernels::wavelet::{Kind, Wavelet};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Positive, Result};
+use gabbro_core::{Dtype, Positive, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -87,7 +87,9 @@ impl ToolArgs for Args {
         let (_, output) = self.common.files(0)?;
         let mut meta = plan.meta();
         meta.history.push(cli::stamp(Self::NAME, m, &[]));
-        let mut out = self.common.writer(output.as_deref(), &meta, Dtype::F32, &[])?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &meta, Dtype::F32, &[])?;
         if let Some(note) = out.note() {
             eprintln!("wavelet: {note}");
         }

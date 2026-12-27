@@ -5,9 +5,9 @@
 // Provenance: port of tools/psd/main.c.
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
-use gabbro_core::kernels::psd::Taper;
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::kernels::psd::Taper;
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;

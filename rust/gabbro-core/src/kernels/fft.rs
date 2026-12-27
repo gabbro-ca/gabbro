@@ -22,7 +22,7 @@ use rustfft::{Fft, FftPlanner};
 
 use rayon::prelude::*;
 
-use crate::{bail, mem, Error, Real, Result};
+use crate::{Error, Real, Result, bail, mem};
 
 /// Rows of `n` doubles one worker's [`RealScratch`] holds at a length
 /// [`good_size`] gives: the samples and the half spectrum (`n/2+1`
@@ -47,11 +47,23 @@ pub const SHARED_ROWS: f64 = 3.5;
 /// --mem and leaving out --pad. bandpass calls it for --pad, and so can
 /// any tool that pads a transform by a filter's length.
 pub fn padded_len(asked: f64, per_worker: usize, budget: u64, shorter: &str) -> Result<usize> {
-    padded_len_on(asked, per_worker, rayon::current_num_threads(), budget, shorter)
+    padded_len_on(
+        asked,
+        per_worker,
+        rayon::current_num_threads(),
+        budget,
+        shorter,
+    )
 }
 
 /// [`padded_len`] for `workers` threads.
-fn padded_len_on(asked: f64, per_worker: usize, workers: usize, budget: u64, shorter: &str) -> Result<usize> {
+fn padded_len_on(
+    asked: f64,
+    per_worker: usize,
+    workers: usize,
+    budget: u64,
+    shorter: &str,
+) -> Result<usize> {
     let rows = (per_worker * workers) as f64 + SHARED_ROWS;
     let bytes = |n: f64| rows * n * size_of::<f64>() as f64;
     let refuse = |n: f64, over: String| {
@@ -101,13 +113,22 @@ impl Holds {
             // a long prime factor takes Bluestein's transform, padded past
             // 2n to a power of two: up to 7 rows of work (at 4099) and 34
             // shared (at primes just past a power of two)
-            Holds { work: 7.0, shared: 34.0 }
+            Holds {
+                work: 7.0,
+                shared: 34.0,
+            }
         } else if n.is_multiple_of(2) {
-            Holds { work: 0.0, shared: SHARED_ROWS }
+            Holds {
+                work: 0.0,
+                shared: SHARED_ROWS,
+            }
         } else {
             // an odd length is a full complex transform: 2 rows at 21 or
             // 3125, one at a prime such as 31
-            Holds { work: 2.0, shared: 4.0 }
+            Holds {
+                work: 2.0,
+                shared: 4.0,
+            }
         }
     }
 }
@@ -124,7 +145,8 @@ pub fn real_scratch_doubles(n: usize) -> f64 {
 /// The bytes a real transform of `n` holds at most on `workers` threads:
 /// each worker's [`RealScratch`], and the plans they share.
 pub fn real_transform_bytes(n: usize, workers: usize) -> f64 {
-    (workers as f64 * real_scratch_doubles(n) + Holds::of(n).shared * n as f64) * size_of::<f64>() as f64
+    (workers as f64 * real_scratch_doubles(n) + Holds::of(n).shared * n as f64)
+        * size_of::<f64>() as f64
 }
 
 /// Whether `n` has no prime factor beyond 31.
@@ -148,7 +170,9 @@ pub fn good_size(n: usize) -> usize {
     if n <= 1 {
         return 1;
     }
-    good_complex_size(n.div_ceil(2)).and_then(|k| k.checked_mul(2)).expect("an even length past usize")
+    good_complex_size(n.div_ceil(2))
+        .and_then(|k| k.checked_mul(2))
+        .expect("an even length past usize")
 }
 
 /// The next length at or above `n` with no prime factor beyond 31, for
@@ -263,7 +287,11 @@ impl RealFft {
     pub fn new(n: usize) -> RealFft {
         assert!(n >= 1, "a transform has at least one sample");
         let mut planner = RealFftPlanner::<f64>::new();
-        RealFft { n, r2c: planner.plan_fft_forward(n), c2r: planner.plan_fft_inverse(n) }
+        RealFft {
+            n,
+            r2c: planner.plan_fft_forward(n),
+            c2r: planner.plan_fft_inverse(n),
+        }
     }
 
     /// The real length.
@@ -285,7 +313,10 @@ impl RealFft {
         RealScratch {
             real: vec![0.0; self.n],
             spec: vec![Complex::new(0.0, 0.0); self.bins()],
-            work: vec![Complex::new(0.0, 0.0); self.r2c.get_scratch_len().max(self.c2r.get_scratch_len())],
+            work: vec![
+                Complex::new(0.0, 0.0);
+                self.r2c.get_scratch_len().max(self.c2r.get_scratch_len())
+            ],
         }
     }
 
@@ -340,7 +371,11 @@ impl ComplexFft {
     pub fn new(n: usize) -> ComplexFft {
         assert!(n >= 1, "a transform has at least one sample");
         let mut planner = FftPlanner::<f64>::new();
-        ComplexFft { n, fwd: planner.plan_fft_forward(n), inv: planner.plan_fft_inverse(n) }
+        ComplexFft {
+            n,
+            fwd: planner.plan_fft_forward(n),
+            inv: planner.plan_fft_inverse(n),
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -357,14 +392,24 @@ impl ComplexFft {
     /// to several times it otherwise (a long prime factor can take
     /// Bluestein's padded transform, three of a power of two past 2n).
     pub fn scratch_len(n: usize) -> usize {
-        let work = if small_factors(n) { n } else { n.saturating_mul(12) };
+        let work = if small_factors(n) {
+            n
+        } else {
+            n.saturating_mul(12)
+        };
         n.saturating_add(work)
     }
 
     /// A thread's rows, zeroed.
     pub fn scratch(&self) -> ComplexScratch {
-        let work = self.fwd.get_inplace_scratch_len().max(self.inv.get_inplace_scratch_len());
-        ComplexScratch { data: vec![Complex::new(0.0, 0.0); self.n], work: vec![Complex::new(0.0, 0.0); work] }
+        let work = self
+            .fwd
+            .get_inplace_scratch_len()
+            .max(self.inv.get_inplace_scratch_len());
+        ComplexScratch {
+            data: vec![Complex::new(0.0, 0.0); self.n],
+            work: vec![Complex::new(0.0, 0.0); work],
+        }
     }
 
     /// `w.data` to its transform, in place.
@@ -391,8 +436,14 @@ pub struct ZeroPhase {
 impl ZeroPhase {
     /// The response `at(f)` at each bin's frequency `k / (nfft d1)`.
     pub fn new(n1: usize, nfft: usize, d1: f64, at: impl Fn(f64) -> f64) -> ZeroPhase {
-        let h = (0..half_len(nfft)).map(|k| at(k as f64 / (nfft as f64 * d1))).collect();
-        ZeroPhase { n1, h, fft: RealFft::new(nfft) }
+        let h = (0..half_len(nfft))
+            .map(|k| at(k as f64 / (nfft as f64 * d1)))
+            .collect();
+        ZeroPhase {
+            n1,
+            h,
+            fft: RealFft::new(nfft),
+        }
     }
 
     /// The transform length: n1, or the padded length.
@@ -425,9 +476,14 @@ impl ZeroPhase {
     /// computed alone, so the result does not depend on the threads.
     pub fn apply<T: Real>(&self, data: &mut [T]) -> Result<()> {
         if !data.len().is_multiple_of(self.n1) {
-            crate::bail!("{} samples are not a whole number of traces of {}", data.len(), self.n1);
+            crate::bail!(
+                "{} samples are not a whole number of traces of {}",
+                data.len(),
+                self.n1
+            );
         }
-        data.par_chunks_mut(self.n1).for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
+        data.par_chunks_mut(self.n1)
+            .for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
         Ok(())
     }
 }
@@ -456,16 +512,29 @@ mod tests {
         }
         // past 1e18 at once: a scan there takes hours
         let far = good_complex_size(1_000_000_000_000_000_001).unwrap();
-        assert!(small_factors(far) && far > 1_000_000_000_000_000_000 && far < 1_000_100_000_000_000_000, "{far}");
+        assert!(
+            small_factors(far)
+                && far > 1_000_000_000_000_000_000
+                && far < 1_000_100_000_000_000_000,
+            "{far}"
+        );
         assert_eq!(good_complex_size(1 << 63), Some(1 << 63));
         // the even ones: the least as a scan by twos finds it, and far
         // ones at once
         for n in (2..3000).chain([1_000_000_007, 4_294_967_311]) {
-            let scan = (n + n % 2..).step_by(2).find(|&k| small_factors(k)).unwrap();
+            let scan = (n + n % 2..)
+                .step_by(2)
+                .find(|&k| small_factors(k))
+                .unwrap();
             assert_eq!(good_size(n), scan, "{n}");
         }
         let far = good_size(300_000_000_000_000_010);
-        assert!(far.is_multiple_of(2) && small_factors(far) && (300_000_000_000_000_010..300_100_000_000_000_000).contains(&far), "{far}");
+        assert!(
+            far.is_multiple_of(2)
+                && small_factors(far)
+                && (300_000_000_000_000_010..300_100_000_000_000_000).contains(&far),
+            "{far}"
+        );
         assert_eq!(good_size(usize::MAX / 2), 1 << 63);
         assert_eq!(half_len(8), 5);
         assert_eq!(half_len(7), 4);
@@ -473,7 +542,10 @@ mod tests {
 
     #[test]
     fn a_workers_scratch_is_never_more_than_counted() {
-        for n in [1, 2, 7, 21, 31, 37, 64, 101, 1009, 1013, 2018, 3125, 4099, 8198, 1517, 65537, 12288, 531_441, 1_000_003, 2_000_006] {
+        for n in [
+            1, 2, 7, 21, 31, 37, 64, 101, 1009, 1013, 2018, 3125, 4099, 8198, 1517, 65537, 12288,
+            531_441, 1_000_003, 2_000_006,
+        ] {
             let w = RealFft::new(n).scratch();
             let doubles = w.real.len() + 2 * (w.spec.len() + w.work.len());
             assert!(doubles as f64 <= real_scratch_doubles(n), "{n}: {doubles}");
@@ -495,21 +567,40 @@ mod tests {
         );
         // every worker counts: one fits where four do not
         assert!(padded_len_on(1e6, SCRATCH_ROWS, 1, 64 << 20, "x").is_ok());
-        assert!(padded_len_on(1e6, SCRATCH_ROWS, 1, 1 << 20, "x").unwrap_err().to_string().contains("on 1 thread,"));
+        assert!(
+            padded_len_on(1e6, SCRATCH_ROWS, 1, 1 << 20, "x")
+                .unwrap_err()
+                .to_string()
+                .contains("on 1 thread,")
+        );
         // the fast length is what is held: 37 fits 1650 bytes at 5.5 rows, 38 does not
         assert_eq!(padded_len_on(37.0, SCRATCH_ROWS, 1, 1672, "x"), Ok(38));
-        let e = padded_len_on(37.0, SCRATCH_ROWS, 1, 1650, "x").unwrap_err().to_string();
-        assert!(e.starts_with("--pad needs a transform of 38 samples"), "{e}");
+        let e = padded_len_on(37.0, SCRATCH_ROWS, 1, 1650, "x")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.starts_with("--pad needs a transform of 38 samples"),
+            "{e}"
+        );
         // a length past what memory can address, or not a number, never fits
         for asked in [1e18, f64::INFINITY, f64::NAN] {
-            assert!(padded_len_on(asked, SCRATCH_ROWS, 1, u64::MAX, "x").is_err(), "{asked}");
+            assert!(
+                padded_len_on(asked, SCRATCH_ROWS, 1, u64::MAX, "x").is_err(),
+                "{asked}"
+            );
         }
     }
 
     #[test]
     fn a_padded_transform_counts_the_pool_it_runs_on() {
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(3).build().unwrap();
-        let e = pool.install(|| padded_len(1e9, SCRATCH_ROWS, 1 << 30, "x")).unwrap_err().to_string();
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(3)
+            .build()
+            .unwrap();
+        let e = pool
+            .install(|| padded_len(1e9, SCRATCH_ROWS, 1 << 30, "x"))
+            .unwrap_err()
+            .to_string();
         assert!(e.contains("on 3 threads"), "{e}");
     }
 
@@ -520,7 +611,11 @@ mod tests {
             let n = good_size(n);
             let f = RealFft::new(n);
             let w = f.scratch();
-            assert!(w.work.is_empty(), "n={n}: {} bins of working space", w.work.len());
+            assert!(
+                w.work.is_empty(),
+                "n={n}: {} bins of working space",
+                w.work.len()
+            );
         }
     }
 
@@ -532,7 +627,10 @@ mod tests {
             let x: Vec<f32> = (0..n).map(|i| (i as f32 * 0.7).sin() + 0.25).collect();
             f.load(&mut w, &x);
             f.forward(&mut w);
-            assert!((w.spec[0].re - x.iter().map(|&v| v as f64).sum::<f64>()).abs() < 1e-9, "the zero bin is the sum");
+            assert!(
+                (w.spec[0].re - x.iter().map(|&v| v as f64).sum::<f64>()).abs() < 1e-9,
+                "the zero bin is the sum"
+            );
             f.inverse(&mut w);
             for (a, &b) in w.real.iter().zip(&x) {
                 assert!((a / n as f64 - b as f64).abs() < 1e-6, "n={n}");
@@ -551,9 +649,15 @@ mod tests {
 
     #[test]
     fn the_scratch_is_never_more_than_counted() {
-        for n in [1, 7, 31, 37, 64, 101, 1009, 1517, 4099, 12288, 65537, 1_000_003] {
+        for n in [
+            1, 7, 31, 37, 64, 101, 1009, 1517, 4099, 12288, 65537, 1_000_003,
+        ] {
             let w = ComplexFft::new(n).scratch();
-            assert!(w.data.len() + w.work.len() <= ComplexFft::scratch_len(n), "{n}: {}", w.work.len());
+            assert!(
+                w.data.len() + w.work.len() <= ComplexFft::scratch_len(n),
+                "{n}: {}",
+                w.work.len()
+            );
         }
     }
 
@@ -562,16 +666,26 @@ mod tests {
         let n = 12;
         let f = ComplexFft::new(n);
         let mut w = f.scratch();
-        let x: Vec<Complex<f64>> = (0..n).map(|i| Complex::new(i as f64, (i * i) as f64 * 0.1)).collect();
+        let x: Vec<Complex<f64>> = (0..n)
+            .map(|i| Complex::new(i as f64, (i * i) as f64 * 0.1))
+            .collect();
         w.data.copy_from_slice(&x);
         f.forward(&mut w);
         let k = 3;
         let direct: Complex<f64> = x
             .iter()
             .enumerate()
-            .map(|(t, v)| v * Complex::from_polar(1.0, -2.0 * std::f64::consts::PI * (k * t) as f64 / n as f64))
+            .map(|(t, v)| {
+                v * Complex::from_polar(
+                    1.0,
+                    -2.0 * std::f64::consts::PI * (k * t) as f64 / n as f64,
+                )
+            })
             .sum();
-        assert!((w.data[k] - direct).norm() < 1e-9, "the negative exponent forward");
+        assert!(
+            (w.data[k] - direct).norm() < 1e-9,
+            "the negative exponent forward"
+        );
         f.inverse(&mut w);
         for (a, b) in w.data.iter().zip(&x) {
             assert!((a / n as f64 - b).norm() < 1e-12);

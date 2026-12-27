@@ -77,7 +77,9 @@ pub(crate) mod testing {
         let mut s = seed;
         (0..n)
             .map(|_| {
-                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                s = s
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 (s >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
             })
             .collect()
@@ -85,7 +87,11 @@ pub(crate) mod testing {
 
     /// FNV-1a over the bytes of `v`.
     pub(crate) fn digest<T: bytemuck::Pod>(v: &[T]) -> u64 {
-        bytemuck::cast_slice::<T, u8>(v).iter().fold(0xcbf29ce484222325, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+        bytemuck::cast_slice::<T, u8>(v)
+            .iter()
+            .fold(0xcbf29ce484222325, |h, &b| {
+                (h ^ b as u64).wrapping_mul(0x100000001b3)
+            })
     }
 
     /// Whether this build's lanes are the default, which the pinned
@@ -94,7 +100,10 @@ pub(crate) mod testing {
     pub(crate) fn default_lanes() -> bool {
         let ok = super::LANES == super::DEFAULT_LANES;
         if !ok {
-            eprintln!("skipped: the digests are a build of {} lanes", super::DEFAULT_LANES);
+            eprintln!(
+                "skipped: the digests are a build of {} lanes",
+                super::DEFAULT_LANES
+            );
         }
         ok
     }
@@ -102,8 +111,8 @@ pub(crate) mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::testing::noise;
+    use super::*;
     use multiversion::multiversion;
 
     /// The same sum under multiversion, which takes an FMA where the cpu
@@ -135,15 +144,29 @@ mod tests {
         let (a, b) = (noise(10_000, 1), noise(10_000, 2));
         for (&x, &y) in a.iter().zip(&b) {
             let p = x * y;
-            assert_eq!(std::hint::black_box(x).mul_add(y, -p).to_bits(), product_error(x, y).to_bits(), "{x:e} {y:e}");
+            assert_eq!(
+                std::hint::black_box(x).mul_add(y, -p).to_bits(),
+                product_error(x, y).to_bits(),
+                "{x:e} {y:e}"
+            );
         }
         let (x, y) = (1.0 + 2f64.powi(-30), 1.0 - 2f64.powi(-30));
         assert_eq!(std::hint::black_box(x).mul_add(y, -1.0), -(2f64.powi(-60)));
         assert_eq!(x * y - 1.0, 0.0);
         // a subnormal result, and what nan and inf do
-        assert_eq!(std::hint::black_box(2f64.powi(-600)).mul_add(2f64.powi(-470), 0.0), f64::from_bits(16)); // 2^-1070
-        assert!(std::hint::black_box(f64::INFINITY).mul_add(0.0, 1.0).is_nan());
-        assert_eq!(std::hint::black_box(f64::INFINITY).mul_add(1.0, 1.0), f64::INFINITY);
+        assert_eq!(
+            std::hint::black_box(2f64.powi(-600)).mul_add(2f64.powi(-470), 0.0),
+            f64::from_bits(16)
+        ); // 2^-1070
+        assert!(
+            std::hint::black_box(f64::INFINITY)
+                .mul_add(0.0, 1.0)
+                .is_nan()
+        );
+        assert_eq!(
+            std::hint::black_box(f64::INFINITY).mul_add(1.0, 1.0),
+            f64::INFINITY
+        );
     }
 
     /// A plain multiply and add, compiled again for every target of the
@@ -170,9 +193,16 @@ mod tests {
         for (&x, &y) in a.iter().zip(&b) {
             let p = x * y;
             inexact += usize::from(product_error(x, y) != 0.0);
-            assert_eq!(plain(black_box(x), black_box(y), black_box(-p)), 0.0, "{x:e} {y:e}");
+            assert_eq!(
+                plain(black_box(x), black_box(y), black_box(-p)),
+                0.0,
+                "{x:e} {y:e}"
+            );
         }
-        assert!(inexact > 9_000, "the pairs must be ones a fused product would show on: {inexact}");
+        assert!(
+            inexact > 9_000,
+            "the pairs must be ones a fused product would show on: {inexact}"
+        );
     }
 
     #[test]
@@ -180,7 +210,11 @@ mod tests {
         // a build of other lanes writes other last bits, and --version,
         // every history line and the python module say which by this
         let v = crate::VERSION;
-        assert_eq!(v.ends_with(&format!("+lanes{LANES}")), LANES != DEFAULT_LANES, "{v}");
+        assert_eq!(
+            v.ends_with(&format!("+lanes{LANES}")),
+            LANES != DEFAULT_LANES,
+            "{v}"
+        );
         assert_eq!(v.contains("+lanes"), LANES != DEFAULT_LANES, "{v}");
         assert!(v.starts_with(env!("CARGO_PKG_VERSION")), "{v}");
     }
@@ -189,7 +223,11 @@ mod tests {
     fn the_dispatched_sum_is_the_plain_ones_bits() {
         for n in [0, 1, LANES - 1, LANES, LANES + 1, 3 * LANES + 5, 10_000] {
             let (a, b) = (noise(n, 3), noise(n, 4));
-            assert_eq!(dot(&a, &b).to_bits(), dot_dispatched(&a, &b).to_bits(), "n {n}");
+            assert_eq!(
+                dot(&a, &b).to_bits(),
+                dot_dispatched(&a, &b).to_bits(),
+                "n {n}"
+            );
         }
     }
 
@@ -215,7 +253,10 @@ mod tests {
         }
         assert_eq!(dot(&a, &b).to_bits(), s.to_bits());
         // and the shorter of two slices sets the length
-        assert_eq!(dot(&a, &b[..n - 1]).to_bits(), dot(&a[..n - 1], &b[..n - 1]).to_bits());
+        assert_eq!(
+            dot(&a, &b[..n - 1]).to_bits(),
+            dot(&a[..n - 1], &b[..n - 1]).to_bits()
+        );
     }
 
     #[test]

@@ -7,14 +7,14 @@
 use std::num::NonZeroUsize;
 
 use clap::ArgMatches;
-use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::steps;
-use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
+use gabbro_core::kernels::quantile::Notes;
+use gabbro_core::pipeline::Step;
+use gabbro_core::pipeline::steps;
 
 use crate::cli;
-use crate::tools::pwd::Slope;
 use crate::tools::ToolArgs;
+use crate::tools::pwd::Slope;
 
 /// Triangle smoothing along the local dip
 #[derive(clap::Parser)]
@@ -82,6 +82,12 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        cli::run_sided(Self::NAME, m, &self.common, &[self.slope.dip.as_deref()], |notes| self.step_with(notes))
+        cli::run_sided(
+            Self::NAME,
+            m,
+            &self.common,
+            &[self.slope.dip.as_deref()],
+            |notes| self.step_with(notes),
+        )
     }
 }

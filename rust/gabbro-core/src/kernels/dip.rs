@@ -12,8 +12,8 @@
 use itertools::izip;
 use rayon::prelude::*;
 
-use crate::kernels::plane::resid_d;
 use crate::Real;
+use crate::kernels::plane::resid_d;
 
 /// Whether every tap of the residual at sample `i` under slope `s` is
 /// on the trace.
@@ -28,7 +28,15 @@ fn taps_on(n1: usize, i: usize, s: f64) -> bool {
 /// holding the box's first sample plus the prefix of the next, or one
 /// of the two where the box is clipped at the line's end. Every sum adds
 /// the samples of its own box and no others. `pre` and `suf` hold n.
-pub(crate) fn box_line(v: &mut [f64], base: usize, stride: usize, n: usize, r: usize, pre: &mut [f64], suf: &mut [f64]) {
+pub(crate) fn box_line(
+    v: &mut [f64],
+    base: usize,
+    stride: usize,
+    n: usize,
+    r: usize,
+    pre: &mut [f64],
+    suf: &mut [f64],
+) {
     let w = 2 * r - 1;
     for b in (0..n).step_by(w) {
         let e = (b + w).min(n);
@@ -60,7 +68,15 @@ pub(crate) fn box_line(v: &mut [f64], base: usize, stride: usize, n: usize, r: u
 /// -(r-1)..r-1 with the samples off the line dropped: the r boxes of r
 /// samples ending at i..i+r-1, summed, by two prefix sums. `pfx` holds
 /// n+1 and `cum` n+r.
-fn tri_line(v: &mut [f64], base: usize, stride: usize, n: usize, r: usize, pfx: &mut [f64], cum: &mut [f64]) {
+fn tri_line(
+    v: &mut [f64],
+    base: usize,
+    stride: usize,
+    n: usize,
+    r: usize,
+    pfx: &mut [f64],
+    cum: &mut [f64],
+) {
     pfx[0] = 0.0;
     for i in 0..n {
         pfx[i + 1] = pfx[i] + v[base + i * stride];
@@ -140,10 +156,27 @@ impl Dip {
     /// The estimate for panels of `n1` by `n2` (n1 at least 3, n2 at
     /// least 2, boxes no wider than the panel, |p0| within n1-1 and
     /// pmax); `pmax` is held to n1-1, past which a slope reads nothing.
-    pub fn new(n1: usize, n2: usize, rect1: usize, rect2: usize, niter: usize, p0: f64, pmax: f64) -> Dip {
+    pub fn new(
+        n1: usize,
+        n2: usize,
+        rect1: usize,
+        rect2: usize,
+        niter: usize,
+        p0: f64,
+        pmax: f64,
+    ) -> Dip {
         let pmax = pmax.min((n1 - 1) as f64);
         let fb = (rect1 as f64) < (pmax + 0.5).floor() + 2.0;
-        Dip { n1, n2, rect1, rect2, niter, p0, pmax, fb }
+        Dip {
+            n1,
+            n2,
+            rect1,
+            rect2,
+            niter,
+            p0,
+            pmax,
+            fb,
+        }
     }
 
     /// Box-smooth (or with `tri` triangle-smooth) an n1 by w panel of
@@ -151,7 +184,11 @@ impl Dip {
     fn smooth2(&self, v: &mut [f64], tri: bool, a: &mut [f64], b: &mut [f64]) {
         let (n1, w) = (self.n1, self.n2 - 1);
         let line = |v: &mut [f64], base, stride, n, r, a: &mut [f64], b: &mut [f64]| {
-            if tri { tri_line(v, base, stride, n, r, a, b) } else { box_line(v, base, stride, n, r, a, b) }
+            if tri {
+                tri_line(v, base, stride, n, r, a, b)
+            } else {
+                box_line(v, base, stride, n, r, a, b)
+            }
         };
         if self.rect1 > 1 {
             for l in 0..w {
@@ -179,7 +216,15 @@ impl Dip {
         wk.b.resize(2 * m, 0.0);
         wk.sl.clear();
         wk.sl.resize(len, self.p0);
-        let Work { sl, num, den, nfb, dfb, a, b } = wk;
+        let Work {
+            sl,
+            num,
+            den,
+            nfb,
+            dfb,
+            a,
+            b,
+        } = wk;
         for _ in 0..self.niter {
             // the residual and its slope derivative per sample: the update
             // is the smoothed gauss-newton step. a residual that reads a
@@ -221,14 +266,22 @@ impl Dip {
                 if self.fb && (d.is_nan() || d <= 0.0) {
                     (d, nm) = (df, nf);
                 }
-                let ds = if d > 0.0 && d.is_finite() && nm.is_finite() { nm / d } else { 0.0 };
+                let ds = if d > 0.0 && d.is_finite() && nm.is_finite() {
+                    nm / d
+                } else {
+                    0.0
+                };
                 let sk = sv + ds.clamp(-1.0, 1.0);
                 *n = sk.clamp(-self.pmax, self.pmax);
             }
             // the slope field itself, averaged over a triangle of the same
             // half-widths, so the passes converge
             self.smooth2(num, true, a, b);
-            for (j, (sl_row, num_row)) in sl.chunks_exact_mut(n1).zip(num.chunks_exact(n1)).enumerate() {
+            for (j, (sl_row, num_row)) in sl
+                .chunks_exact_mut(n1)
+                .zip(num.chunks_exact(n1))
+                .enumerate()
+            {
                 let wj = tri_wsum(j, w, self.rect2);
                 for (i, (sv, &n)) in sl_row.iter_mut().zip(num_row).enumerate() {
                     *sv = n / (tri_wsum(i, n1, self.rect1) * wj);
@@ -262,13 +315,17 @@ mod tests {
     #[test]
     fn a_ramp_dipping_half_a_sample_reads_one_half() {
         // the manual's ramp: one pass gives the exact answer, and more keep it
-        let ramp: Vec<f32> = (0..3).flat_map(|j| (0..4).map(move |i| i as f32 - 0.5 * j as f32)).collect();
+        let ramp: Vec<f32> = (0..3)
+            .flat_map(|j| (0..4).map(move |i| i as f32 - 0.5 * j as f32))
+            .collect();
         for niter in [1, 100] {
             let s = Dip::new(4, 3, 2, 1, niter, 0.0, 2.0).field(&ramp);
             assert!(s.iter().all(|&v| v == 0.5), "{niter}: {s:?}");
         }
         // rect1=1 steps on the ends' own residuals
-        let ramp: Vec<f32> = (0..3).flat_map(|j| (0..8).map(move |i| i as f32 - 0.5 * j as f32)).collect();
+        let ramp: Vec<f32> = (0..3)
+            .flat_map(|j| (0..8).map(move |i| i as f32 - 0.5 * j as f32))
+            .collect();
         let s = Dip::new(8, 3, 1, 1, 5, 0.0, 2.0).field(&ramp);
         assert!(s.iter().all(|&v| v == 0.5), "{s:?}");
     }
@@ -279,14 +336,23 @@ mod tests {
         // field is its double twin's narrowed once, bit for bit
         let (n1, n2) = (50, 12);
         let x: Vec<f32> = (0..n2)
-            .flat_map(|j| (0..n1).map(move |i| ((0.3 * (i as f64 - 0.7 * j as f64)).sin() + 0.2 * (0.11 * (i * j) as f64).cos()) as f32))
+            .flat_map(|j| {
+                (0..n1).map(move |i| {
+                    ((0.3 * (i as f64 - 0.7 * j as f64)).sin()
+                        + 0.2 * (0.11 * (i * j) as f64).cos()) as f32
+                })
+            })
             .collect();
         let xd: Vec<f64> = x.iter().map(|&v| v as f64).collect();
         for (rect1, rect2, niter, p0) in [(3, 2, 5, 0.0), (5, 1, 8, 0.1), (2, 3, 3, -0.3)] {
             let d = Dip::new(n1, n2, rect1, rect2, niter, p0, 2.0);
             let (sf, sd) = (d.field(&x), d.field(&xd));
             for (k, (&f, &v)) in sf.iter().zip(&sd).enumerate() {
-                assert_eq!(f.to_bits(), (v as f32).to_bits(), "rect {rect1} {rect2} niter {niter} at {k}: {f} vs {v}");
+                assert_eq!(
+                    f.to_bits(),
+                    (v as f32).to_bits(),
+                    "rect {rect1} {rect2} niter {niter} at {k}: {f} vs {v}"
+                );
             }
         }
     }
@@ -297,7 +363,9 @@ mod tests {
             if r == 1 {
                 continue;
             }
-            let x: Vec<f64> = (0..n).map(|k| ((k * 37) % 11) as f64 - 5.0 + if k == 3 { 1e12 } else { 0.0 }).collect();
+            let x: Vec<f64> = (0..n)
+                .map(|k| ((k * 37) % 11) as f64 - 5.0 + if k == 3 { 1e12 } else { 0.0 })
+                .collect();
             let mut v = x.clone();
             let (mut a, mut b) = (vec![0.0; n], vec![0.0; n]);
             box_line(&mut v, 0, 1, n, r, &mut a, &mut b);
@@ -341,20 +409,34 @@ mod tests {
         // the boxes: of one sample, which step on the ends' own residuals,
         // the least along a trace of three, and wider ones; a start off zero
         let mut got = Vec::new();
-        for (n1, n2, np, rect1, rect2, niter, p0) in
-            [(3, 2, 2, 1, 1, 5, 0.0), (3, 2, 2, 2, 1, 5, 0.0), (41, 6, 3, 5, 1, 5, 0.0), (41, 6, 3, 3, 2, 8, 0.3), (41, 6, 3, 1, 1, 3, -0.3)]
-        {
+        for (n1, n2, np, rect1, rect2, niter, p0) in [
+            (3, 2, 2, 1, 1, 5, 0.0),
+            (3, 2, 2, 2, 1, 5, 0.0),
+            (41, 6, 3, 5, 1, 5, 0.0),
+            (41, 6, 3, 3, 2, 8, 0.3),
+            (41, 6, 3, 1, 1, 3, -0.3),
+        ] {
             let x = noise(n1 * n2 * np, 33);
             let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
             let k = Dip::new(n1, n2, rect1, rect2, niter, p0, 2.0);
             let (d, f) = (k.field(&x), k.field(&xf));
-            assert!(d.iter().all(|v| v.is_finite()) && f.iter().all(|v| v.is_finite()), "{n1} by {n2}, rect {rect1} {rect2}");
+            assert!(
+                d.iter().all(|v| v.is_finite()) && f.iter().all(|v| v.is_finite()),
+                "{n1} by {n2}, rect {rect1} {rect2}"
+            );
             got.extend([digest(&d), digest(&f)]);
         }
         let want: [u64; 10] = [
-            0x64a55100384d6bf9, 0x2b8ddfa8433c623d, 0x0599af755e7723e5, 0xb682902f0b6f974d,
-            0x6b1394681cdb8aef, 0xf9f25715a6873872, 0x2b784dab0be62d39, 0x60571348237dceb5,
-            0x9e0dbf99c18a8c98, 0xdcc3a4e6a524fa40,
+            0x64a55100384d6bf9,
+            0x2b8ddfa8433c623d,
+            0x0599af755e7723e5,
+            0xb682902f0b6f974d,
+            0x6b1394681cdb8aef,
+            0xf9f25715a6873872,
+            0x2b784dab0be62d39,
+            0x60571348237dceb5,
+            0x9e0dbf99c18a8c98,
+            0xdcc3a4e6a524fa40,
         ];
         assert_eq!(got, want, "{got:#x?}");
     }

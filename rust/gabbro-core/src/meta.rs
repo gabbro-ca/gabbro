@@ -8,7 +8,7 @@
 // and the number parsing is a port of src/libgb/fmt.c.
 
 use crate::axis::Axis;
-use crate::{bail, Result};
+use crate::{Result, bail};
 
 /// The value of a free key. A number is an `Int` or a `Float`: one a
 /// tool or caller set, or one an RSF header carries bare in the writer's
@@ -104,7 +104,10 @@ pub struct Kv {
 
 impl Kv {
     pub fn new(key: impl Into<String>, val: impl Into<Value>) -> Kv {
-        Kv { key: key.into(), val: val.into() }
+        Kv {
+            key: key.into(),
+            val: val.into(),
+        }
     }
 }
 
@@ -127,7 +130,10 @@ pub struct Meta {
 impl Meta {
     /// Unit axes (d=1, o=0) of the given counts, axis 1 first.
     pub fn of_shape(counts: &[usize]) -> Meta {
-        Meta { axes: counts.iter().map(|&n| Axis::new(n, 1.0, 0.0)).collect(), ..Meta::default() }
+        Meta {
+            axes: counts.iter().map(|&n| Axis::new(n, 1.0, 0.0)).collect(),
+            ..Meta::default()
+        }
     }
 
     /// The sample counts, axis 1 first.
@@ -151,7 +157,10 @@ impl Meta {
         }
         match self.keys.iter_mut().find(|kv| kv.key == key) {
             Some(kv) => kv.val = val,
-            None => self.keys.push(Kv { key: key.into(), val }),
+            None => self.keys.push(Kv {
+                key: key.into(),
+                val,
+            }),
         }
         Ok(())
     }
@@ -174,7 +183,8 @@ impl Meta {
         self.keys.retain(|kv| row_key(&kv.key).is_none());
         for (m, name) in names.iter().enumerate() {
             if let Some(val) = name {
-                self.keys.push(Kv::new(format!("key{}", m + 1), val.clone()));
+                self.keys
+                    .push(Kv::new(format!("key{}", m + 1), val.clone()));
             }
         }
     }
@@ -187,15 +197,26 @@ impl Meta {
     /// `coord_<name>` dropped only with its axis. A key naming no axis of
     /// `to` stays as it is, and the keys keep their order.
     pub fn move_axis_keys(&mut self, to: &[usize]) {
-        let axis = |v: &Value| v.as_int().filter(|&a| a >= 1 && a as usize <= to.len()).map(|a| a as usize);
+        let axis = |v: &Value| {
+            v.as_int()
+                .filter(|&a| a >= 1 && a as usize <= to.len())
+                .map(|a| a as usize)
+        };
         let bound: Vec<(String, Option<usize>)> = self
             .keys
             .iter()
-            .filter_map(|kv| kv.key.strip_suffix("_axis").filter(|k| k.len() > 6 && k.starts_with("coord_")).map(|k| (k.to_string(), axis(&kv.val))))
+            .filter_map(|kv| {
+                kv.key
+                    .strip_suffix("_axis")
+                    .filter(|k| k.len() > 6 && k.starts_with("coord_"))
+                    .map(|k| (k.to_string(), axis(&kv.val)))
+            })
             .collect();
         let mut out = Vec::with_capacity(self.keys.len());
         for mut kv in std::mem::take(&mut self.keys) {
-            let on_axis = ["epoch", "coord"].iter().find_map(|stem| Some((stem, numbered(&kv.key, stem)?)));
+            let on_axis = ["epoch", "coord"]
+                .iter()
+                .find_map(|stem| Some((stem, numbered(&kv.key, stem)?)));
             if let Some((stem, ax)) = on_axis {
                 if ax <= to.len() {
                     match to[ax - 1] {
@@ -203,18 +224,28 @@ impl Meta {
                         new => kv.key = format!("{stem}{new}"),
                     }
                 }
-            } else if kv.key.len() > 11 && kv.key.starts_with("coord_") && kv.key.ends_with("_axis") {
+            } else if kv.key.len() > 11 && kv.key.starts_with("coord_") && kv.key.ends_with("_axis")
+            {
                 if let Some(ax) = axis(&kv.val) {
                     match to[ax - 1] {
                         0 => continue,
                         // the axis keeps its number: the value stays as
                         // it is spelled (a bare 02 is not rewritten)
                         new if new == ax => {}
-                        new => kv.val = if matches!(kv.val, Value::Str(_)) { Value::Str(new.to_string()) } else { Value::Int(new as i64) },
+                        new => {
+                            kv.val = if matches!(kv.val, Value::Str(_)) {
+                                Value::Str(new.to_string())
+                            } else {
+                                Value::Int(new as i64)
+                            }
+                        }
                     }
                 }
             } else if kv.key.starts_with("coord_") {
-                let ax = bound.iter().rfind(|(name, _)| *name == kv.key).and_then(|(_, ax)| *ax);
+                let ax = bound
+                    .iter()
+                    .rfind(|(name, _)| *name == kv.key)
+                    .and_then(|(_, ax)| *ax);
                 if ax.is_some_and(|a| to[a - 1] == 0) {
                     continue;
                 }
@@ -227,7 +258,10 @@ impl Meta {
     /// Check the axes against an array's counts (axis 1 first).
     pub fn check_counts(&self, counts: &[usize]) -> Result<()> {
         if self.counts() != counts {
-            bail!("the axes count {:?} (axis 1 first) but the data has {counts:?}", self.counts());
+            bail!(
+                "the axes count {:?} (axis 1 first) but the data has {counts:?}",
+                self.counts()
+            );
         }
         Ok(())
     }
@@ -253,11 +287,19 @@ pub fn history_line_ok(line: &str) -> bool {
 pub fn typed(v: &str) -> Value {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     if let Ok(i) = t.parse::<i64>() {
-        return if zero_padded(v) { Value::Bare(v.to_string()) } else { Value::Int(i) };
+        return if zero_padded(v) {
+            Value::Bare(v.to_string())
+        } else {
+            Value::Int(i)
+        };
     }
     if long_int(t) {
         // after a blank it is text: a bare token holds no blank
-        return if t == v { Value::Bare(v.to_string()) } else { Value::Str(v.to_string()) };
+        return if t == v {
+            Value::Bare(v.to_string())
+        } else {
+            Value::Str(v.to_string())
+        };
     }
     // trailing blanks make it text, as they do an integer
     match parse_double(t).filter(|_| !t.ends_with(|c: char| c.is_ascii_whitespace())) {
@@ -318,7 +360,9 @@ pub fn row_key(key: &str) -> Option<usize> {
 /// decimal digits without a leading zero, so at least 1.
 pub fn numbered(key: &str, stem: &str) -> Option<usize> {
     let digits = key.strip_prefix(stem)?;
-    if !digits.starts_with(|c: char| ('1'..='9').contains(&c)) || !digits.bytes().all(|b| b.is_ascii_digit()) {
+    if !digits.starts_with(|c: char| ('1'..='9').contains(&c))
+        || !digits.bytes().all(|b| b.is_ascii_digit())
+    {
         return None;
     }
     digits.parse().ok()
@@ -329,16 +373,39 @@ mod tests {
     use super::*;
 
     fn listed(m: &Meta) -> Vec<String> {
-        m.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect()
+        m.keys
+            .iter()
+            .map(|kv| format!("{}={}", kv.key, kv.val))
+            .collect()
     }
 
     #[test]
     fn axis_keys_move_with_their_axes() {
-        let keys = [("epoch1", "t1"), ("x", "1"), ("coord2", "c.rsf"), ("coord_lat", "lat.rsf"), ("coord_lat_axis", "2"), ("epoch3", "t3")];
-        let mut m = Meta { keys: keys.iter().map(|(k, v)| Kv::new(*k, *v)).collect(), ..Meta::default() };
+        let keys = [
+            ("epoch1", "t1"),
+            ("x", "1"),
+            ("coord2", "c.rsf"),
+            ("coord_lat", "lat.rsf"),
+            ("coord_lat_axis", "2"),
+            ("epoch3", "t3"),
+        ];
+        let mut m = Meta {
+            keys: keys.iter().map(|(k, v)| Kv::new(*k, *v)).collect(),
+            ..Meta::default()
+        };
         // a swap of axes 1 and 2
         m.move_axis_keys(&[2, 1, 3]);
-        assert_eq!(listed(&m), ["epoch2=t1", "x=1", "coord1=c.rsf", "coord_lat=lat.rsf", "coord_lat_axis=1", "epoch3=t3"]);
+        assert_eq!(
+            listed(&m),
+            [
+                "epoch2=t1",
+                "x=1",
+                "coord1=c.rsf",
+                "coord_lat=lat.rsf",
+                "coord_lat_axis=1",
+                "epoch3=t3"
+            ]
+        );
         // axis 1 dropped: what is bound to it goes, the rest are renumbered
         m.move_axis_keys(&[0, 1, 2]);
         assert_eq!(listed(&m), ["epoch1=t1", "x=1", "epoch2=t3"]);
@@ -346,13 +413,27 @@ mod tests {
 
     #[test]
     fn axis_keys_naming_no_axis_stay_as_they_are() {
-        let keys = [("epoch5", "t"), ("epoch10", "t"), ("coord0", "c"), ("coord_a_axis", "7"), ("coord_a", "a"), ("coord__axis", "1"), ("epochs", "e")];
-        let mut m = Meta { keys: keys.iter().map(|(k, v)| Kv::new(*k, *v)).collect(), ..Meta::default() };
+        let keys = [
+            ("epoch5", "t"),
+            ("epoch10", "t"),
+            ("coord0", "c"),
+            ("coord_a_axis", "7"),
+            ("coord_a", "a"),
+            ("coord__axis", "1"),
+            ("epochs", "e"),
+        ];
+        let mut m = Meta {
+            keys: keys.iter().map(|(k, v)| Kv::new(*k, *v)).collect(),
+            ..Meta::default()
+        };
         let before = listed(&m);
         m.move_axis_keys(&[2, 1]);
         assert_eq!(listed(&m), before);
         // a number set by a caller is renumbered as a number
-        let mut m = Meta { keys: vec![Kv::new("coord_z_axis", 2i64)], ..Meta::default() };
+        let mut m = Meta {
+            keys: vec![Kv::new("coord_z_axis", 2i64)],
+            ..Meta::default()
+        };
         m.move_axis_keys(&[2, 1]);
         assert_eq!(m.keys[0].val, Value::Int(1));
     }
@@ -361,11 +442,17 @@ mod tests {
     fn an_axis_number_is_rewritten_only_when_its_axis_moves() {
         // axis 2 named by a bare 02, by a quoted "2" and by a number
         let keys = vec![
-            Kv { key: "coord_a_axis".into(), val: Value::Bare("02".into()) },
+            Kv {
+                key: "coord_a_axis".into(),
+                val: Value::Bare("02".into()),
+            },
             Kv::new("coord_b_axis", "2"),
             Kv::new("coord_c_axis", 2i64),
         ];
-        let mut m = Meta { keys: keys.clone(), ..Meta::default() };
+        let mut m = Meta {
+            keys: keys.clone(),
+            ..Meta::default()
+        };
         // axes 3 and 4 swap and axis 2 keeps its number: nothing to rewrite
         m.move_axis_keys(&[1, 2, 4, 3]);
         assert_eq!(m.keys, keys);
@@ -380,16 +467,30 @@ mod tests {
         assert_eq!(row_key("key1"), Some(1));
         assert_eq!(row_key("key12"), Some(12));
         assert_eq!(row_key("key99999999999"), Some(99999999999));
-        for not in ["key", "key0", "key01", "key-1", "key+1", "keyword", "key1a", "akey1"] {
+        for not in [
+            "key", "key0", "key01", "key-1", "key+1", "keyword", "key1a", "akey1",
+        ] {
             assert_eq!(row_key(not), None, "{not}");
         }
     }
 
     #[test]
     fn renaming_rows_keeps_the_other_keys_in_place_and_puts_the_rows_last() {
-        let mut m = Meta { keys: vec![Kv::new("key1", "a"), Kv::new("keyword", "w"), Kv::new("x", "1"), Kv::new("key2", "b")], ..Meta::default() };
+        let mut m = Meta {
+            keys: vec![
+                Kv::new("key1", "a"),
+                Kv::new("keyword", "w"),
+                Kv::new("x", "1"),
+                Kv::new("key2", "b"),
+            ],
+            ..Meta::default()
+        };
         m.rename_rows(&[Some("b".into()), None, Some("c".into())]);
-        let got: Vec<_> = m.keys.iter().map(|kv| format!("{}={}", kv.key, kv.val.as_str().unwrap())).collect();
+        let got: Vec<_> = m
+            .keys
+            .iter()
+            .map(|kv| format!("{}={}", kv.key, kv.val.as_str().unwrap()))
+            .collect();
         assert_eq!(got, ["keyword=w", "x=1", "key1=b", "key3=c"]);
         m.rename_rows(&[]);
         assert!(!m.has_row_names());
@@ -426,9 +527,19 @@ mod tests {
         assert_eq!(bare("1e5").as_f64(), Some(1e5));
         assert_eq!(bare("inf").as_f64(), Some(f64::INFINITY));
         assert_eq!(bare("y").as_f64(), None);
-        assert_eq!((bare("0.50").as_str(), bare("0.50").to_string()), (Some("0.50"), "0.50".to_string()));
+        assert_eq!(
+            (bare("0.50").as_str(), bare("0.50").to_string()),
+            (Some("0.50"), "0.50".to_string())
+        );
         // a float is shown as a header writes it, a whole number with .0
-        assert_eq!((Value::Float(2.0).to_string(), Value::Float(0.5).to_string(), Value::Int(2).to_string()), ("2.0".into(), "0.5".into(), "2".into()));
+        assert_eq!(
+            (
+                Value::Float(2.0).to_string(),
+                Value::Float(0.5).to_string(),
+                Value::Int(2).to_string()
+            ),
+            ("2.0".into(), "0.5".into(), "2".into())
+        );
     }
 
     #[test]

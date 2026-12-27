@@ -6,7 +6,7 @@
 // Provenance: port of tools/gain/main.c.
 
 use crate::token;
-use crate::{bail, Axis, Real, Result};
+use crate::{Axis, Real, Result, bail};
 
 /// The three exponents of a gain: out = sgn(v) |v|^gpow with
 /// v = x t^tpow exp(epow t), t the axis-1 coordinate.
@@ -19,7 +19,11 @@ pub struct Gain {
 
 impl Default for Gain {
     fn default() -> Self {
-        Gain { tpow: 0.0, epow: 0.0, gpow: 1.0 }
+        Gain {
+            tpow: 0.0,
+            epow: 0.0,
+            gpow: 1.0,
+        }
     }
 }
 
@@ -27,7 +31,11 @@ impl Gain {
     /// Refuses an exponent that is nan or inf, and a gain that changes
     /// nothing.
     pub fn validate(&self) -> Result<()> {
-        for (key, v) in [("tpow", self.tpow), ("epow", self.epow), ("gpow", self.gpow)] {
+        for (key, v) in [
+            ("tpow", self.tpow),
+            ("epow", self.epow),
+            ("gpow", self.gpow),
+        ] {
             if !v.is_finite() {
                 bail!("--{key}={} is not finite", token::double(v));
             }
@@ -82,19 +90,31 @@ mod tests {
 
     #[test]
     fn tpow_zeroes_where_t_is_not_positive() {
-        let g = Gain { tpow: 2.0, ..Gain::default() };
+        let g = Gain {
+            tpow: 2.0,
+            ..Gain::default()
+        };
         assert_eq!(g.factors(&Axis::new(4, 1.0, -1.0)), [0.0, 0.0, 1.0, 4.0]);
-        let g = Gain { epow: 1.0, ..Gain::default() };
+        let g = Gain {
+            epow: 1.0,
+            ..Gain::default()
+        };
         assert_eq!(g.factors(&Axis::new(2, 1.0, 0.0)), [1.0, 1.0f64.exp()]);
     }
 
     #[test]
     fn gpow_keeps_the_sign_and_a_nan_becomes_zero() {
-        let g = Gain { gpow: 0.5, ..Gain::default() };
+        let g = Gain {
+            gpow: 0.5,
+            ..Gain::default()
+        };
         let mut v = [4.0f32, -9.0, 0.0, f32::NAN];
         g.apply(&[1.0, 1.0], &mut v);
         assert_eq!(v, [2.0, -3.0, 0.0, 0.0]);
-        let g = Gain { tpow: 1.0, ..Gain::default() };
+        let g = Gain {
+            tpow: 1.0,
+            ..Gain::default()
+        };
         let mut v = [f64::NAN, 2.0];
         g.apply(&[1.0, 3.0], &mut v);
         assert!(v[0].is_nan());
@@ -104,7 +124,21 @@ mod tests {
     #[test]
     fn a_gain_of_nothing_or_of_nan_is_refused() {
         assert!(Gain::default().validate().is_err());
-        assert!(Gain { epow: f64::NAN, ..Gain::default() }.validate().is_err());
-        assert!(Gain { gpow: 2.0, ..Gain::default() }.validate().is_ok());
+        assert!(
+            Gain {
+                epow: f64::NAN,
+                ..Gain::default()
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Gain {
+                gpow: 2.0,
+                ..Gain::default()
+            }
+            .validate()
+            .is_ok()
+        );
     }
 }

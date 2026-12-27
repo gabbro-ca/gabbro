@@ -5,8 +5,8 @@
 // Provenance: original work.
 
 use clap::{ArgMatches, Command, CommandFactory, FromArgMatches};
-use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
+use gabbro_core::pipeline::Step;
 
 use crate::cli;
 
@@ -25,8 +25,8 @@ pub mod deburst;
 pub mod deco;
 pub mod detrend;
 pub mod dip;
-pub mod dispersion;
 pub mod disfil;
+pub mod dispersion;
 pub mod dix;
 pub mod envelope;
 pub mod eventmask;
@@ -36,6 +36,7 @@ pub mod filter;
 pub mod firstmotion;
 pub mod gain;
 pub mod histogram;
+pub mod r#in;
 pub mod inmo;
 pub mod mask;
 pub mod matchfilter;
@@ -48,7 +49,6 @@ pub mod put;
 pub mod pwd;
 pub mod pwsmooth;
 pub mod quantile;
-pub mod r#in;
 pub mod resamp;
 pub mod reverse;
 pub mod rotate;
@@ -107,7 +107,12 @@ fn step_of<T: ToolArgs>(m: &ArgMatches) -> Result<Step> {
 
 /// The registry's entry for a tool with `ToolArgs`.
 const fn tool<T: ToolArgs>() -> Tool {
-    Tool { name: T::NAME, command: T::command, run: run_of::<T>, step: Some(step_of::<T>) }
+    Tool {
+        name: T::NAME,
+        command: T::command,
+        run: run_of::<T>,
+        step: Some(step_of::<T>),
+    }
 }
 
 pub struct Tool {
@@ -124,7 +129,13 @@ impl Tool {
     /// word, as the C tools' `key=value` has it. A short one (`-o x.rsf`)
     /// takes either.
     pub fn cli(&self) -> Command {
-        (self.command)().mut_args(|a| if a.get_long().is_some() && a.get_action().takes_values() { a.require_equals(true) } else { a })
+        (self.command)().mut_args(|a| {
+            if a.get_long().is_some() && a.get_action().takes_values() {
+                a.require_equals(true)
+            } else {
+                a
+            }
+        })
     }
 }
 
@@ -134,7 +145,12 @@ pub fn find(name: &str) -> Option<&'static Tool> {
 }
 
 pub const TOOLS: &[Tool] = &[
-    Tool { name: "chain", command: chain::Args::command, run: chain::run, step: None },
+    Tool {
+        name: "chain",
+        command: chain::Args::command,
+        run: chain::run,
+        step: None,
+    },
     tool::<agc::Args>(),
     tool::<attr::Args>(),
     tool::<bandpass::Args>(),

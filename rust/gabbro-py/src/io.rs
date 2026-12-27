@@ -7,8 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
-use gabbro_core::io::{Reader, Sink, Source, Writer};
 use gabbro_core::io::rsf::Encoding;
+use gabbro_core::io::{Reader, Sink, Source, Writer};
 use gabbro_core::{Dtype, Layout, Meta};
 use numpy::{PyArrayDescr, PyArrayDescrMethods, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
@@ -17,8 +17,8 @@ use pyo3::types::PyDict;
 
 use crate::arrays::{mapped_files, raw_bytes};
 use crate::cube::Cube;
-use crate::slabs::{source_of, stream};
 use crate::err;
+use crate::slabs::{source_of, stream};
 
 /// The numpy dtype, in host order, of samples of `d`.
 pub(crate) fn numpy_dtype(d: Dtype) -> &'static str {
@@ -56,7 +56,7 @@ pub(crate) fn dtype_from(dt: &Bound<'_, PyArrayDescr>) -> PyResult<Dtype> {
         _ => {
             return Err(PyTypeError::new_err(format!(
                 "no gabbro sample type for dtype {dt}: a signed or unsigned integer, float32 or 64, or complex64 or 128"
-            )))
+            )));
         }
     })
 }
@@ -89,7 +89,10 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf, writable: bool) -> PyResult<Cu
     }
     let mut opened = Reader::open(Some(&path)).map_err(err)?;
     if writable {
-        return Err(PyValueError::new_err(format!("{}: only a zarr store opens writable", path.display())));
+        return Err(PyValueError::new_err(format!(
+            "{}: only a zarr store opens writable",
+            path.display()
+        )));
     }
     let meta = opened.meta();
     let shape: Vec<usize> = meta.counts().into_iter().rev().collect();
@@ -113,7 +116,11 @@ pub(crate) fn open(py: Python<'_>, path: PathBuf, writable: bool) -> PyResult<Cu
         }
     };
     // xdr is mapped as numpy's big-endian floats
-    let on_disk = if inp.header.encoding == Encoding::Xdr { ">f4" } else { dt };
+    let on_disk = if inp.header.encoding == Encoding::Xdr {
+        ">f4"
+    } else {
+        dt
+    };
     let data = match &inp.binary {
         Some((file, off)) if shape.iter().all(|&n| n > 0) => {
             let kw = PyDict::new(py);

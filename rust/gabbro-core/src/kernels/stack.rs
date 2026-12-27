@@ -7,7 +7,7 @@
 // Provenance: port of tools/stack/main.c.
 
 use crate::axis::snap;
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// What a stack makes of the samples along its axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,8 +24,20 @@ pub enum Op {
 }
 
 impl Op {
-    pub const NAMES: [&'static str; 9] = ["mean", "sum", "rms", "min", "max", "prod", "median", "argmax", "argmin"];
-    const ALL: [Op; 9] = [Op::Mean, Op::Sum, Op::Rms, Op::Min, Op::Max, Op::Prod, Op::Median, Op::Argmax, Op::Argmin];
+    pub const NAMES: [&'static str; 9] = [
+        "mean", "sum", "rms", "min", "max", "prod", "median", "argmax", "argmin",
+    ];
+    const ALL: [Op; 9] = [
+        Op::Mean,
+        Op::Sum,
+        Op::Rms,
+        Op::Min,
+        Op::Max,
+        Op::Prod,
+        Op::Median,
+        Op::Argmax,
+        Op::Argmin,
+    ];
 
     pub fn name(self) -> &'static str {
         Op::NAMES[Op::ALL.iter().position(|&o| o == self).unwrap_or(0)]
@@ -42,7 +54,9 @@ impl std::str::FromStr for Op {
     fn from_str(s: &str) -> Result<Op> {
         match Op::NAMES.iter().position(|&n| n == s) {
             Some(i) => Ok(Op::ALL[i]),
-            None => bail!("--op={s} is not one of mean, sum, rms, min, max, prod, median, argmax, or argmin"),
+            None => bail!(
+                "--op={s} is not one of mean, sum, rms, min, max, prod, median, argmax, or argmin"
+            ),
         }
     }
 }
@@ -59,7 +73,10 @@ impl Stack {
     /// Refuses --count=live with an op that divides by nothing.
     pub fn validate(&self) -> Result<()> {
         if self.live && !matches!(self.op, Op::Mean | Op::Rms | Op::Median) {
-            bail!("--count=live changes mean, rms, and median only; --op={} takes every sample", self.op.name());
+            bail!(
+                "--count=live changes mean, rms, and median only; --op={} takes every sample",
+                self.op.name()
+            );
         }
         Ok(())
     }
@@ -93,8 +110,16 @@ impl<T: Real> Acc<T> {
             d,
             acc: if median { Vec::new() } else { vec![0.0; inner] },
             cnt: if median { Vec::new() } else { vec![0; inner] },
-            arg: if median || !stack.op.is_arg() { Vec::new() } else { vec![0; inner] },
-            all: if median { vec![T::zero(); inner * na] } else { Vec::new() },
+            arg: if median || !stack.op.is_arg() {
+                Vec::new()
+            } else {
+                vec![0; inner]
+            },
+            all: if median {
+                vec![T::zero(); inner * na]
+            } else {
+                Vec::new()
+            },
             tmp: if median { vec![0.0; na] } else { Vec::new() },
         }
     }
@@ -158,10 +183,20 @@ impl<T: Real> Acc<T> {
         for (j, y) in out.iter_mut().enumerate() {
             let i = at + j;
             let v = if op == Op::Median {
-                median_at(&self.all[i..], inner, self.na, self.stack.live, &mut self.tmp)
+                median_at(
+                    &self.all[i..],
+                    inner,
+                    self.na,
+                    self.stack.live,
+                    &mut self.tmp,
+                )
             } else {
                 let v = self.acc[i];
-                let n = if self.stack.live { self.cnt[i] as f64 } else { self.na as f64 };
+                let n = if self.stack.live {
+                    self.cnt[i] as f64
+                } else {
+                    self.na as f64
+                };
                 match op {
                     Op::Argmax | Op::Argmin if v.is_nan() => v,
                     Op::Argmax | Op::Argmin => snap(self.o + self.arg[i] as f64 * self.d),
@@ -197,7 +232,11 @@ fn median_at<T: Real>(v: &[T], inner: usize, na: usize, live: bool, tmp: &mut Ve
     }
     // no nan is left, so the order is C's comparison of doubles
     tmp.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    if m % 2 == 1 { tmp[m / 2] } else { 0.5 * (tmp[m / 2 - 1] + tmp[m / 2]) }
+    if m % 2 == 1 {
+        tmp[m / 2]
+    } else {
+        0.5 * (tmp[m / 2 - 1] + tmp[m / 2])
+    }
 }
 
 #[cfg(test)]
@@ -247,8 +286,22 @@ mod tests {
 
     #[test]
     fn live_counts_with_the_ops_that_divide_only() {
-        assert!(Stack { op: Op::Sum, live: true }.validate().is_err());
-        assert!(Stack { op: Op::Median, live: true }.validate().is_ok());
+        assert!(
+            Stack {
+                op: Op::Sum,
+                live: true
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Stack {
+                op: Op::Median,
+                live: true
+            }
+            .validate()
+            .is_ok()
+        );
         assert_eq!("argmin".parse::<Op>().unwrap(), Op::Argmin);
         assert!("most".parse::<Op>().is_err());
     }

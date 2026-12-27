@@ -13,19 +13,21 @@ use std::path::{Path, PathBuf};
 use same_file::Handle;
 
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
-use super::stream::{refuse_terminal, same_file, std_is_file, stream_path, Std};
+use super::rsf::{Encoding, check_encoding, check_writable};
+use super::stream::{Std, refuse_terminal, same_file, std_is_file, stream_path};
 use super::zarr::{ZarrIn, ZarrOut};
-use super::rsf::{check_encoding, check_writable, Encoding};
-use super::{Block, Dtype, RsfIn, Layout, RsfOut, Sink, Source};
+use super::{Block, Dtype, Layout, RsfIn, RsfOut, Sink, Source};
 use crate::meta::Meta;
-use crate::{bail, Error, Result};
+use crate::{Error, Result, bail};
 
 /// Whether a named output is written as a store: any name but `.rsf` or
 /// an arrow stream's, unless it is an existing file (an old RSF header
 /// without the extension, or a device such as /dev/null), which keeps
 /// its format.
 pub fn writes_store(path: &Path) -> bool {
-    path.extension().is_none_or(|e| e != "rsf") && !is_stream_name(path) && (!path.exists() || path.is_dir())
+    path.extension().is_none_or(|e| e != "rsf")
+        && !is_stream_name(path)
+        && (!path.exists() || path.is_dir())
 }
 
 /// Whether a named input is a store (a directory with a zarr.json).
@@ -36,7 +38,8 @@ pub fn reads_store(path: &Path) -> bool {
 /// A name an arrow stream is written to: `.arrows` (the stream format's
 /// registered extension) or `.arrow`.
 fn is_stream_name(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e == "arrows" || e == "arrow")
+    path.extension()
+        .is_some_and(|e| e == "arrows" || e == "arrow")
 }
 
 /// What an output is written as, when the caller says so rather than
@@ -76,7 +79,8 @@ impl Reader {
                 // opened once, as stdin is: a named pipe gives its bytes
                 // once, so the first bytes are read again by a seek on a
                 // regular file and handed on otherwise
-                let mut f = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
+                let mut f = File::open(p)
+                    .map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
                 let mut head = Vec::with_capacity(4);
                 let _ = (&f).take(4).read_to_end(&mut head);
                 let arrow = head == MAGIC;
@@ -85,7 +89,8 @@ impl Reader {
                     head.clear();
                 }
                 if arrow {
-                    let r: Box<dyn Read + Send> = Box::new(io::Cursor::new(head).chain(io::BufReader::new(f)));
+                    let r: Box<dyn Read + Send> =
+                        Box::new(io::Cursor::new(head).chain(io::BufReader::new(f)));
                     let mut a = ArrowIn::new(r, &p.display().to_string())?;
                     a.path = Some(p.to_path_buf());
                     return Ok(Reader::Arrow(a));
@@ -105,7 +110,8 @@ impl Reader {
                     head.clear();
                 }
                 if arrow {
-                    let r: Box<dyn Read + Send> = Box::new(io::Cursor::new(head).chain(io::stdin()));
+                    let r: Box<dyn Read + Send> =
+                        Box::new(io::Cursor::new(head).chain(io::stdin()));
                     return Ok(Reader::Arrow(ArrowIn::new(r, "stdin")?));
                 }
                 Ok(Reader::Rsf(RsfIn::open_after(None, head)?))
@@ -153,7 +159,12 @@ impl Reader {
     /// The files this input reads, which an output must not overwrite.
     pub fn files(&self) -> Vec<PathBuf> {
         match self {
-            Reader::Rsf(i) => i.path.iter().cloned().chain(i.binary.iter().map(|(p, _)| p.clone())).collect(),
+            Reader::Rsf(i) => i
+                .path
+                .iter()
+                .cloned()
+                .chain(i.binary.iter().map(|(p, _)| p.clone()))
+                .collect(),
             Reader::Zarr(z) => vec![z.path.clone()],
             Reader::Arrow(a) => a.path.iter().cloned().collect(),
         }
@@ -191,7 +202,13 @@ impl Writer {
     /// with samples of `dtype`,
     /// refused when it would overwrite one of `inputs`, in the container
     /// its name gives: see [`Writer::create_as`].
-    pub fn create(path: Option<&Path>, meta: &Meta, dtype: Dtype, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+    pub fn create(
+        path: Option<&Path>,
+        meta: &Meta,
+        dtype: Dtype,
+        layout: Layout,
+        inputs: &[PathBuf],
+    ) -> Result<Writer> {
         Self::create_as(path, meta, dtype, None, layout, Encoding::Native, inputs)
     }
 
@@ -204,7 +221,10 @@ impl Writer {
     /// can't go to stdout. RSF also refuses a cube it can't hold (see
     /// [`check_writable`]) or samples its form can't spell (see
     /// [`check_encoding`]), before anything is created.
-    #[allow(clippy::too_many_arguments, reason = "each says where or how the output is written")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each says where or how the output is written"
+    )]
     pub fn create_as(
         path: Option<&Path>,
         meta: &Meta,
@@ -217,7 +237,10 @@ impl Writer {
         let kind = Self::kind(path, container, &layout, form)?;
         let refuse_input = |p: &Path| -> Result<()> {
             if inputs.iter().any(|i| same_file(i, p)) {
-                bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", p.display());
+                bail!(
+                    "'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv",
+                    p.display()
+                );
             }
             Ok(())
         };
@@ -225,30 +248,50 @@ impl Writer {
             (Container::Rsf, _) => {
                 check_writable(meta, dtype)?;
                 check_encoding(dtype, form)?;
-                Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, form, inputs)?))
+                Ok(Writer::Rsf(RsfOut::create_guarded(
+                    path, layout, form, inputs,
+                )?))
             }
             (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
             (Container::Zarr, None) => {
-                bail!("a zarr store is a directory, so it can't go to standard output; name the output")
+                bail!(
+                    "a zarr store is a directory, so it can't go to standard output; name the output"
+                )
             }
             (Container::Arrow, Some(p)) => {
                 refuse_input(p)?;
-                let f = File::create(p).map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
-                Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, f)), Some(p))))
+                let f = File::create(p)
+                    .map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
+                Ok(Writer::Arrow(ArrowOut::new(
+                    Box::new(BufWriter::with_capacity(1 << 20, f)),
+                    Some(p),
+                )))
             }
             (Container::Arrow, None) => {
                 refuse_terminal()?;
-                if let Some(r) = Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
+                if let Some(r) = Handle::stdout()
+                    .ok()
+                    .as_ref()
+                    .and_then(|h| stream_path(Std::Out, h))
+                {
                     refuse_input(&r)?;
                 }
-                Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, io::stdout())), None)))
+                Ok(Writer::Arrow(ArrowOut::new(
+                    Box::new(BufWriter::with_capacity(1 << 20, io::stdout())),
+                    None,
+                )))
             }
         }
     }
 
     /// The container the output at `path` (stdout for None) is written
     /// as, refused when it is given a layout or a form and is not RSF.
-    fn kind(path: Option<&Path>, container: Option<Container>, layout: &Layout, form: Encoding) -> Result<Container> {
+    fn kind(
+        path: Option<&Path>,
+        container: Option<Container>,
+        layout: &Layout,
+        form: Encoding,
+    ) -> Result<Container> {
         let kind = match (container, path) {
             (Some(c), _) => c,
             (None, Some(p)) if is_stream_name(p) => Container::Arrow,
@@ -260,12 +303,18 @@ impl Writer {
         if *layout != Layout::Auto && kind != Container::Rsf {
             let what = kind.what();
             match (container, path) {
-                (None, Some(p)) => bail!("{} is {what}, which has no RSF datapath; name it .rsf for one", p.display()),
+                (None, Some(p)) => bail!(
+                    "{} is {what}, which has no RSF datapath; name it .rsf for one",
+                    p.display()
+                ),
                 _ => bail!("{what} has no RSF datapath; only RSF does"),
             }
         }
         if form != Encoding::Native && kind != Container::Rsf {
-            bail!("{} has no RSF form (xdr or ascii); only RSF does", kind.what());
+            bail!(
+                "{} has no RSF form (xdr or ascii); only RSF does",
+                kind.what()
+            );
         }
         Ok(kind)
     }
