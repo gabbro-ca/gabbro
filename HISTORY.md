@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ea16c26e2` (2026-12-26) rust: a failed arrow run cleans up a regular file wherever its path leads, /dev/shm included
 - `f4d482c57` (2026-12-26) rust: an output named as one of gb's own descriptors is written through it, in every format
 - `34ddacf68` (2026-12-26) rust: the README says the /dev/stdout run was made on macOS only
 - `38805e17f` (2026-12-26) rust: the zarr budget test holds every case to its budget, and the 600 MiB row has a test of its own
