@@ -1236,18 +1236,21 @@ fn a_compressed_store_whose_row_of_chunks_is_past_mem_is_refused_before_any_outp
     let dir = workdir("store_row_of_chunks");
     zstd_store(&dir, "z.zarr", [8, 6, 5], [2, 3, 5]);
     fs::write(dir.join("out.rsf"), b"keep me").unwrap();
-    let refused = |o: Output, what: &str| {
+    // refused, an existing output left as it was, and --mem named where
+    // one was given
+    let refused = |o: Output, what: &str, mem: bool| {
         let err = String::from_utf8_lossy(&o.stderr);
         assert_eq!(o.status.code(), Some(1), "{what}: {err}");
         assert!(err.contains("the array is compressed, so a read decodes whole chunks, a row of them at the least"), "{what}: {err}");
-        assert!(err.contains("GB budget; give a larger --mem (gigabytes), or rewrite the store"), "{what}: {err}");
+        let advice = if mem { "GB budget; give a larger --mem (gigabytes), or rewrite the store" } else { "GB budget, the default (70 percent of the tightest memory limit); rewrite the store" };
+        assert!(err.contains(advice) && err.contains("--mem") == mem, "{what}: {err}");
         assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me", "{what}");
     };
     // every tool that takes --mem, however it opens its input
     for tool in [&["smooth", "--rect=1=2"][..], &["transp"], &["detrend", "--knot=2", "--trendout=t.rsf"], &["winselect", "--keep=0.5"]] {
         let o = gb(&dir, &[tool, &["--mem=2e-7", "z.zarr", "out.rsf"]].concat()).output().unwrap();
         assert!(String::from_utf8_lossy(&o.stderr).contains("(2 samples along axis 3, the slowest,"), "{tool:?}");
-        refused(o, tool[0]);
+        refused(o, tool[0], true);
     }
     assert!(!dir.join("t.rsf").exists());
     // a chain's --mem also holds the stores its steps read beside the
@@ -1258,7 +1261,7 @@ fn a_compressed_store_whose_row_of_chunks_is_past_mem_is_refused_before_any_outp
         let o = gb(&dir, &[&["chain", "--mem=2e-7", "in.rsf", "out.rsf", "--"][..], step].concat()).output().unwrap();
         let err = String::from_utf8_lossy(&o.stderr);
         assert!(err.contains(&format!("chain: {}: z.zarr:", step[0])) && err.contains("more than the 0.000000199 GB budget"), "{step:?}: {err}");
-        refused(o, step[0]);
+        refused(o, step[0], true);
     }
     // winselect opens a store a second time, for the windows it keeps
     ok(gb(&dir, &["winselect", "--keep=0.5", "--mem=1", "z.zarr", "w.rsf"]).output().unwrap());
@@ -1269,11 +1272,17 @@ fn a_compressed_store_whose_row_of_chunks_is_past_mem_is_refused_before_any_outp
     ok(gb(&dir, &["cp", "z.zarr", "c.rsf"]).output().unwrap());
     assert_eq!(read_rsf(&dir.join("c.rsf")).2, vec![0.0; 8 * 6 * 5]);
     // a row of chunks no machine holds (8e14 bytes) is past that budget
-    // too, and gb in, which reads no sample, still says what the store is
+    // too, which no option of cp raises, nor a tool's that was given none
     zstd_store(&dir, "huge.zarr", [8, 10_000_000, 10_000_000], [2, 5_000_000, 5_000_000]);
-    refused(gb(&dir, &["cp", "huge.zarr", "out.rsf"]).output().unwrap(), "cp");
+    refused(gb(&dir, &["cp", "huge.zarr", "out.rsf"]).output().unwrap(), "cp", false);
+    refused(gb(&dir, &["transp", "huge.zarr", "out.rsf"]).output().unwrap(), "transp with no --mem", false);
+    // gb in reads no sample, and says what any store is, however large
     let o = ok(gb(&dir, &["in", "huge.zarr"]).output().unwrap());
     assert!(String::from_utf8_lossy(&o.stdout).contains("n3=8"), "{}", String::from_utf8_lossy(&o.stdout));
+    // (one chunk of 9.6e18 bytes, past what a program can address)
+    zstd_store(&dir, "past.zarr", [2, 2_000_000_000, 600_000_000], [2, 2_000_000_000, 600_000_000]);
+    let o = ok(gb(&dir, &["in", "past.zarr"]).output().unwrap());
+    assert!(String::from_utf8_lossy(&o.stdout).contains("n3=2"), "{}", String::from_utf8_lossy(&o.stdout));
 }
 
 #[test]

@@ -266,27 +266,31 @@ impl Grid {
 
     /// Rows of chunks a read of the store at `path` takes: as many as
     /// `most` (what the store's own budget gives) that the `room` bytes
-    /// the tool may hold (`--mem`) have room for, and refused when they
-    /// have none for one.
-    fn fit(&self, path: &Path, most: u64, threads: usize, room: u64) -> Result<u64> {
+    /// the tool may hold have room for, and refused when they have none
+    /// for one. The refusal names `--mem` when one was `given`; the
+    /// default is most of what the machine allows, which a caller with no
+    /// such option (a tool that takes none, the python bindings) cannot
+    /// raise, so there it says to rewrite the store.
+    fn fit(&self, path: &Path, most: u64, threads: usize, room: u64, given: bool) -> Result<u64> {
         let room = room.min(isize::MAX as u64) as f64;
         if let Some(k) = (1..=most.max(1)).rev().find(|&k| self.held(k, threads) <= room) {
             return Ok(k);
         }
         let n = self.at_once(1, threads);
-        bail!(
+        let budget = if given { "; give a larger --mem (gigabytes), or" } else { ", the default (70 percent of the tightest memory limit);" };
+        Err(Error::out_of_memory(format!(
             "{}: the array is compressed, so a read decodes whole chunks, a row of them at the least ({} samples \
              along axis {axis}, the slowest, by the whole of every other axis) plus the {n} chunk{} being decoded, \
-             held compressed and decoded, about {} GB in all, more than the {} GB budget; give a larger --mem \
-             (gigabytes), or rewrite the store with a shorter chunk along axis {axis} or with no compressor \
-             (docs/specs/chunkstore-v1.md, Choosing chunks)",
+             held compressed and decoded, about {} GB in all, more than the {} GB budget{budget} rewrite the store \
+             with a shorter chunk along axis {axis} or with no compressor (docs/specs/chunkstore-v1.md, Choosing \
+             chunks)",
             path.display(),
             self.chunk_rows,
             if n == 1 { "" } else { "s" },
             mem::gigabytes(self.held(1, threads), true),
             mem::gigabytes(room, false),
             axis = self.axis
-        );
+        )))
     }
 }
 
@@ -495,7 +499,8 @@ impl ZarrIn {
     }
 
     /// [`ZarrIn::open`] for a tool that may hold `mem` bytes (`--mem`;
-    /// None is the default budget). A compressed store is refused here,
+    /// None is the default budget, and `u64::MAX` no budget at all, for a
+    /// caller that reads no sample). A compressed store is refused here,
     /// before any output exists, when the least a read of it holds
     /// ([`Grid::held`]: a row of its chunks, and the chunks being decoded
     /// beside it) is past that; within it, a read takes as many rows of
@@ -526,7 +531,8 @@ impl ZarrIn {
         let row_bytes = shape[1..].iter().product::<u64>() as usize * dtype.size();
         let whole = decodes_whole(&array);
         let mut rows = read_rows(chunk_rows, row_bytes, budget(), batch(), whole);
-        if whole {
+        // no budget at all for a caller that reads no sample (gb in)
+        if whole && mem != Some(u64::MAX) {
             let grid = Grid {
                 axis: shape.len(),
                 rows: shape[0],
@@ -535,8 +541,9 @@ impl ZarrIn {
                 across: shape[1..].iter().zip(&chunk[1..]).map(|(&n, c)| n.div_ceil(c.get())).product(),
                 chunk_bytes: chunk.iter().map(|c| c.get() as f64).product::<f64>() * dtype.size() as f64,
             };
-            let room = mem.unwrap_or_else(crate::mem::default_budget);
-            rows = grid.fit(path, rows / chunk_rows, rayon::current_num_threads(), room)? * chunk_rows;
+            let default = crate::mem::default_budget();
+            let room = mem.unwrap_or(default);
+            rows = grid.fit(path, rows / chunk_rows, rayon::current_num_threads(), room, room != default)? * chunk_rows;
         }
         Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, notes, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
@@ -1107,10 +1114,11 @@ mod tests {
         // a read takes as many rows of chunks as the store's own budget
         // gives and the tool's memory holds, and one at the least
         let p = Path::new("cube.zarr");
-        assert_eq!(g.fit(p, 4, 8, u64::MAX).unwrap(), 4);
-        assert_eq!(g.fit(p, 4, 8, g.held(2, 8) as u64).unwrap(), 2);
-        assert_eq!(g.fit(p, 4, 8, g.held(1, 8) as u64).unwrap(), 1);
-        let e = g.fit(p, 4, 8, g.held(1, 8) as u64 - 1).unwrap_err();
+        assert_eq!(g.fit(p, 4, 8, u64::MAX, true).unwrap(), 4);
+        assert_eq!(g.fit(p, 4, 8, g.held(2, 8) as u64, true).unwrap(), 2);
+        assert_eq!(g.fit(p, 4, 8, g.held(1, 8) as u64, true).unwrap(), 1);
+        let e = g.fit(p, 4, 8, g.held(1, 8) as u64 - 1, true).unwrap_err();
+        assert_eq!(e.kind(), crate::ErrorKind::OutOfMemory);
         assert_eq!(
             e.message(),
             "cube.zarr: the array is compressed, so a read decodes whole chunks, a row of them at the least (125 \
@@ -1119,9 +1127,21 @@ mod tests {
              --mem (gigabytes), or rewrite the store with a shorter chunk along axis 3 or with no compressor \
              (docs/specs/chunkstore-v1.md, Choosing chunks)"
         );
-        // on one thread one chunk is decoded at a time
-        let e = g.fit(p, 4, 1, 1 << 20).unwrap_err();
+        // on one thread one chunk is decoded at a time; and against the
+        // default budget, which no option of the caller's raises, the
+        // refusal says to rewrite the store and names no --mem
+        let e = g.fit(p, 4, 1, 1 << 20, false).unwrap_err();
         assert!(e.message().contains("plus the 1 chunk being decoded, held compressed and decoded, about 0.481 GB in all"), "{}", e.message());
+        assert!(
+            e.message().ends_with(
+                "more than the 0.000976 GB budget, the default (70 percent of the tightest memory limit); rewrite the \
+                 store with a shorter chunk along axis 3 or with no compressor (docs/specs/chunkstore-v1.md, Choosing \
+                 chunks)"
+            ),
+            "{}",
+            e.message()
+        );
+        assert!(!e.message().contains("--mem"), "{}", e.message());
     }
 
     #[test]
