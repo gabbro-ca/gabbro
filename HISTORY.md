@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `341efa49` (2026-12-26) Merge rust-iter: rust: the plane-wave kernels walk their traces as slices (#698)
 - `786aa8fb` (2026-12-26) Merge rust-positive: rust: a Positive type for intervals, checked by clap and Axis::interval (#697)
 - `9bb9431a` (2026-12-26) Merge rust-noalg: rust: the algebraic feature goes, convolve and correlate on lanes (#696)
 - `c3035e41` (2026-12-26) Merge rust-lanes: rust: deco's sums in fixed lanes, the same bytes on every cpu (#695)
