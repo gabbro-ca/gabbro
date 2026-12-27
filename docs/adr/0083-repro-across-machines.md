@@ -10,7 +10,7 @@ ADR 0018 (the thread count leaves the key), ADR 0076 (the per-tool
 build hash), ADR 0081 (a task on another host), `docs/specs/gabbro-prov-1.md`,
 `docs/guide/rebuild-model.md`, `docs/design/gpu-device-story.md`
 
-Updated 2026-12-24 11:57 MST
+Updated 2026-12-27 08:56 MST
 
 ## Context
 
@@ -113,3 +113,43 @@ The second way, with the planner's keys as they are.
   since those runs cost time.
 - An output of decisions whose value is on a boundary reproduces
   across machines only in the sense its comparison declares.
+
+## Amended 2026-12-27 08:56 MST: the CPU in the machine record (pull request #688)
+
+The maintainer's ruling on a note left on pull request #688. Point 2
+records "the CPU" and does not say what of it. Its name is not enough.
+Code compiled for several instruction sets picks one when it runs, so
+one build on two CPUs of one architecture can take two paths and write
+other bytes, and `build_hash`, which holds the target and the flags,
+does not move. The Rust core chooses this way in two places: its
+kernels under `multiversion` (the x86-64 levels v2, v3 and v4, and SVE
+on arm64), which in a default build are written to give the same
+bytes at every level, and rustfft's planner (AVX with FMA, SSE4.1,
+NEON, or none), whose paths round differently, the reason
+`matchfilter`'s spike example differs on x86-64. glibc's libm picks
+among builds of its functions in the same way, and numpy among its
+loops.
+
+1. **The CPU in the record is its name, the instruction set features
+   the build chooses a path by when it runs, and the path each chooser
+   took.** Only the features this build can dispatch on are listed,
+   not every feature the CPU has: they are what can decide the bytes,
+   and the record then does not move when an unrelated feature does.
+2. **The binary says them and the engine stores what it says.** `gb`
+   reports what its own dispatchers detect and choose, with the
+   detection of its language's standard library, on the machine that
+   runs the task (the host's own `gb` for a task of ADR 0081). The
+   engine reads no feature list from the operating system: python's
+   standard library has none, each system spells the features its own
+   way and Windows has no simple list, and only the binary knows which
+   features its code tests. No dependency is added.
+3. **The features are record, never key**, as point 2 keeps the
+   machine. One build on another CPU hits every key and reruns
+   nothing, under content keys and recipe keys alike, so point 5
+   stands. The record is then all that tells `gb repro` the path
+   changed, and its "parts that moved" names the feature or the path.
+   An entry left out is unknown, as every optional key of
+   `gabbro.prov/1` is.
+
+The key's spelling and its row in `gabbro.prov/1` come with the pull
+request that first writes the record.
