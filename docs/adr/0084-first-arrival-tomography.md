@@ -8,7 +8,7 @@
 gabbro-ca/gabbro-active#13 (statics from a velocity grid),
 `docs/specs/joint-vs-v1.md`
 
-Updated 2026-12-27 14:55 MST
+Updated 2026-12-27 15:32 MST
 
 ## Context
 
@@ -51,8 +51,8 @@ velocity only where the data support one.
    velocity. Sources and receivers are added at their exact positions.
    The solver runs from whichever of sources and receivers has fewer
    distinct positions, by reciprocity. The limited set of directions can
-   only lengthen a path: in a homogeneous medium the time is too long by
-   at most $1/\cos(\tfrac12\arctan(1/r)) - 1$ for star order $r$, which
+   only lengthen a path: in a homogeneous medium on square cells (the
+   default, `dz=` equal to `dx=`) the time is too long by at most $1/\cos(\tfrac12\arctan(1/r)) - 1$ for star order $r$, which
    is 0.49% at $r=5$ and 0.19% at $r=8$.
 
 4. **Topography.** Cells above the surface are air and no path crosses
@@ -90,17 +90,26 @@ velocity only where the data support one.
 
    - at least `minhit=` picks have a ray through it in the chosen model
      (default 3);
-   - its velocity, over an ensemble of inversions from perturbed start
-     models ($v_0$ and $k$ scaled up and down, and the `delaytime` model
-     when given) at the chosen $\lambda$ and at a factor of 3 either
-     side, has a relative standard deviation of at most `maxspread=`
-     (default 0.1).
+   - its velocity, over seven inversions, has a relative standard
+     deviation of at most `maxspread=` (default 0.1): the chosen one;
+     four at the chosen $\lambda$ from the start model multiplied by
+     0.75, by 1.33, by a factor rising from 0.7 to 1.3 with depth and by
+     one falling from 1.3 to 0.7; and two from the start model itself at
+     $\lambda/3$ and $3\lambda$.
 
    The main output holds $V_p$ in supported cells and 0, the family's
    "no data", elsewhere. Hit count, spread, predicted times and the
    L-curve are side outputs. The unmasked model is written only when
    `full=` names a file, and its header says that it is a start model
    rather than a result.
+
+   The ensemble varies one start model, so it cannot show what a
+   different kind of start would give. `agree=` takes the `full=`
+   section of a second run and blanks each supported cell where the two
+   differ by more than `maxdiff=` (default 0.2). On the synthetic
+   example this was needed: cells the ensemble passed were off by 30%
+   or more near the refractor, and a gradient start read the refractor
+   24% slow while a layered start read it 9% fast.
 
 8. **To `jointvs`.** Given the user's `cells=` table and a list of
    depths, `fbtomo` writes rows of type 4 (P refraction): the mean
