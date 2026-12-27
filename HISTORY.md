@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `79f6c7299` (2026-12-26) rust: a read of compressed chunks is counted with the chunks being decoded, and frees its last rows first
 - `ea16c26e2` (2026-12-26) rust: a failed arrow run cleans up a regular file wherever its path leads, /dev/shm included
 - `f4d482c57` (2026-12-26) rust: an output named as one of gb's own descriptors is written through it, in every format
 - `34ddacf68` (2026-12-26) rust: the README says the /dev/stdout run was made on macOS only
