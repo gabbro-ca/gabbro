@@ -257,6 +257,7 @@ impl Dip {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lanes::testing::{digest, noise};
 
     #[test]
     fn a_ramp_dipping_half_a_sample_reads_one_half() {
@@ -326,5 +327,35 @@ mod tests {
             nonfinite_line(2, 3, 2),
             "2 input samples are not finite, the first at sample 1 of trace 1; the residuals that read them are left out of the update"
         );
+    }
+
+    #[test]
+    fn the_output_bytes_are_pinned() {
+        // the kernel adds, multiplies, divides and takes a square root, each
+        // rounded as IEEE 754 defines it and none fused, so its bytes are
+        // the same on every cpu. the digests are the bytes the kernel wrote
+        // before its traces were walked as slices (#698), taken on macOS
+        // arm64 and held on every ci leg: the least panel the tool takes
+        // (3 samples by 2 traces) and a volume of three panels, float and
+        // double. a nan's bits are the cpu's, so no output may hold one.
+        // the boxes: of one sample, which step on the ends' own residuals,
+        // the least along a trace of three, and wider ones; a start off zero
+        let mut got = Vec::new();
+        for (n1, n2, np, rect1, rect2, niter, p0) in
+            [(3, 2, 2, 1, 1, 5, 0.0), (3, 2, 2, 2, 1, 5, 0.0), (41, 6, 3, 5, 1, 5, 0.0), (41, 6, 3, 3, 2, 8, 0.3), (41, 6, 3, 1, 1, 3, -0.3)]
+        {
+            let x = noise(n1 * n2 * np, 33);
+            let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+            let k = Dip::new(n1, n2, rect1, rect2, niter, p0, 2.0);
+            let (d, f) = (k.field(&x), k.field(&xf));
+            assert!(d.iter().all(|v| v.is_finite()) && f.iter().all(|v| v.is_finite()), "{n1} by {n2}, rect {rect1} {rect2}");
+            got.extend([digest(&d), digest(&f)]);
+        }
+        let want: [u64; 10] = [
+            0x64a55100384d6bf9, 0x2b8ddfa8433c623d, 0x0599af755e7723e5, 0xb682902f0b6f974d,
+            0x6b1394681cdb8aef, 0xf9f25715a6873872, 0x2b784dab0be62d39, 0x60571348237dceb5,
+            0x9e0dbf99c18a8c98, 0xdcc3a4e6a524fa40,
+        ];
+        assert_eq!(got, want, "{got:#x?}");
     }
 }

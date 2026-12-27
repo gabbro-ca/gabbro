@@ -178,6 +178,7 @@ impl Pwsmooth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lanes::testing::{digest, noise};
 
     #[test]
     fn a_ramp_at_its_own_dip_passes_through_unchanged() {
@@ -229,5 +230,41 @@ mod tests {
         );
         let two = nonfinite_line(2, 7, 5);
         assert!(two.starts_with("2 input samples are not finite, the first at sample 2 of trace 1;"), "{two}");
+    }
+
+    #[test]
+    fn the_output_bytes_are_pinned() {
+        // the kernel adds, multiplies, divides and takes a square root, each
+        // rounded as IEEE 754 defines it and none fused, so its bytes are
+        // the same on every cpu. the digests are the bytes the kernel wrote
+        // before its traces were walked as slices (#698), taken on macOS
+        // arm64 and held on every ci leg: the least panel the tool takes
+        // (3 samples by 2 traces) and a volume of three panels, float and
+        // double. a nan's bits are the cpu's, so no output may hold one.
+        // the slopes: one inside a sample, one that walks every trace off
+        // the panel, and a field; the triangles: the nearest traces, and one
+        // wider than the panel
+        let mut got = Vec::new();
+        for (n1, n2, np, rect) in [(3, 2, 2, 2), (41, 6, 3, 3), (41, 6, 3, 9)] {
+            let x = noise(n1 * n2 * np, 34);
+            let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+            let field: Vec<f64> = noise(x.len(), 35).iter().map(|&v| 1.75 * v).collect();
+            for slope in [Slope::Const(0.35), Slope::Const(-((n1 - 1) as f64)), Slope::Field(field)] {
+                let k = Pwsmooth { n1, n2, rect, slope };
+                let (mut d, mut f) = (vec![0.0f64; x.len()], vec![0.0f32; x.len()]);
+                k.apply(&x, &mut d, false);
+                k.apply(&xf, &mut f, false);
+                assert!(d.iter().all(|v| v.is_finite()) && f.iter().all(|v| v.is_finite()), "{n1} by {n2}, rect {rect}: {:?}", k.slope);
+                got.extend([digest(&d), digest(&f)]);
+            }
+        }
+        let want: [u64; 18] = [
+            0x587b25182ab843b3, 0x6b8642bdb9f890e6, 0x73468b3cfbe22e26, 0x1ebd3c58441e2286,
+            0x1e74d91b4c41047f, 0xc6b8e9ca85b7d472, 0x893eec39375a2b0b, 0xc16050976b472ee9,
+            0x8a2ec5a10a10b055, 0x04486c8217b559b7, 0x465a4f4492f652db, 0x81fdb3c1b5dafd66,
+            0xcc7f6910152727cb, 0x1b78efc05bd61899, 0x38d99f4d14647049, 0xb75556804ae7ff90,
+            0x6a58e513176de0a6, 0xdc25c3ba43803e49,
+        ];
+        assert_eq!(got, want, "{got:#x?}");
     }
 }

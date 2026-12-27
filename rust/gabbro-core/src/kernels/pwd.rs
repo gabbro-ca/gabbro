@@ -55,6 +55,7 @@ impl Pwd {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lanes::testing::{digest, noise};
 
     #[test]
     fn a_ramp_at_its_own_slope_is_destroyed_and_the_last_trace_is_zero() {
@@ -78,5 +79,38 @@ mod tests {
             assert_eq!(out[i], resid(&x[..n1], &x[n1..2 * n1], i, field[i]));
             assert_eq!(out[n1 + i], 0.0);
         }
+    }
+
+    #[test]
+    fn the_output_bytes_are_pinned() {
+        // the kernel adds, multiplies, divides and takes a square root, each
+        // rounded as IEEE 754 defines it and none fused, so its bytes are
+        // the same on every cpu. the digests are the bytes the kernel wrote
+        // before its traces were walked as slices (#698), taken on macOS
+        // arm64 and held on every ci leg: the least panel the tool takes
+        // (3 samples by 2 traces) and a volume of three panels, float and
+        // double. a nan's bits are the cpu's, so no output may hold one.
+        // the slopes: one inside a sample, one that puts every tap off the
+        // trace, and a field
+        let mut got = Vec::new();
+        for (n1, n2, np) in [(3, 2, 2), (41, 6, 3)] {
+            let x = noise(n1 * n2 * np, 31);
+            let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+            let field: Vec<f64> = noise(x.len(), 32).iter().map(|&v| 1.75 * v).collect();
+            for slope in [Slope::Const(0.35), Slope::Const(-((n1 - 1) as f64)), Slope::Field(field)] {
+                let k = Pwd { n1, n2, slope };
+                let (mut d, mut f) = (vec![0.0f64; x.len()], vec![0.0f32; x.len()]);
+                k.apply(&x, &mut d);
+                k.apply(&xf, &mut f);
+                assert!(d.iter().all(|v| v.is_finite()) && f.iter().all(|v| v.is_finite()), "{n1} by {n2}: {:?}", k.slope);
+                got.extend([digest(&d), digest(&f)]);
+            }
+        }
+        let want: [u64; 12] = [
+            0x1743b27c72504d13, 0xa24575a7678a9164, 0xfaa6fc45df38cb7d, 0x916d04c6785d29d1,
+            0x7acd41136d524e02, 0x6a7c3cb70e2818cc, 0x1dc83a3df2dc0b93, 0x385a5739f2084c07,
+            0x3d2726a51d831fa2, 0x1eca6157fa1387fa, 0x90e1a29dd96a987a, 0x13d9288394c13c9a,
+        ];
+        assert_eq!(got, want, "{got:#x?}");
     }
 }

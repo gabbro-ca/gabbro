@@ -1,6 +1,6 @@
 # Dependency policy
 
-Updated 2026-12-18 23:45 MST
+Updated 2026-12-26 22:48 MST
 
 Every new dependency requires an entry in this file with its SPDX
 identifier and a one-line justification. GPL, AGPL, and LGPL are
