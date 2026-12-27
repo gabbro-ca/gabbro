@@ -237,7 +237,10 @@ pub fn history_line_ok(line: &str) -> bool {
 /// converted on the way to the header (ADR 0006): an integer when the
 /// whole text reads as one that an int64 holds (a sign and leading blanks
 /// allowed, so `+5` is 5), else a float when it reads as one (`0.50` is
-/// 0.5), else the text. Two kinds of value are kept as typed:
+/// 0.5), else the text. Three kinds of value are kept as typed:
+/// - an integer written with leading zeros (`007`, `-007`), as a bare
+///   token, so a zero-padded ID keeps its zeros and the header agrees
+///   with the history line (C's put stores 7);
 /// - an integer past int64, as a bare token, since a double would drop
 ///   its digits past the 17th (#601);
 /// - a magnitude past a double's range (`1e999`), as text, since
@@ -245,7 +248,7 @@ pub fn history_line_ok(line: &str) -> bool {
 pub fn typed(v: &str) -> Value {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     if let Ok(i) = t.parse::<i64>() {
-        return Value::Int(i);
+        return if zero_padded(v) { Value::Bare(v.to_string()) } else { Value::Int(i) };
     }
     if long_int(t) {
         // after a blank it is text: a bare token holds no blank
@@ -256,6 +259,14 @@ pub fn typed(v: &str) -> Value {
         Some(x) => Value::Float(x),
         None => Value::Str(v.to_string()),
     }
+}
+
+/// An integer as typed with leading zeros: an optional minus sign, then
+/// two or more digits of which the first is 0. One with a plus sign or
+/// after a blank is a number like any other.
+fn zero_padded(s: &str) -> bool {
+    let body = s.strip_prefix('-').unwrap_or(s);
+    body.len() > 1 && body.starts_with('0') && body.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// An integer past int64 as typed: an optional sign and decimal digits,

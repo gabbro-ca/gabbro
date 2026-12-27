@@ -144,6 +144,28 @@ fn a_header_goes_to_a_store_and_back_with_every_character() {
 }
 
 #[test]
+fn put_writes_one_token_in_the_header_and_in_the_history_line() {
+    let dir = workdir("put");
+    input(&dir);
+    let given = ["--ka=007", "--kb=+5", "--kc=0.50", "--kd=2.0", "--ke=1e20", "--kf=-0.0", "--kg=1e999", "--kh=7"];
+    ok(&dir, &[&["put"][..], &given[..], &["h.rsf", "u.rsf"][..]].concat());
+    let lines = header(&dir.join("u.rsf"));
+    let stamp = lines.iter().rfind(|l| l.starts_with("# put ")).expect("a put line");
+    let stamped: Vec<&str> = stamp.split(' ').skip(3).take(given.len()).collect();
+    assert_eq!(stamped, ["ka:007", "kb:5", "kc:0.5", "kd:2.0", "ke:100000000000000000000.0", "kf:-0.0", "kg:1e999", "kh:7"]);
+    let held = ["ka=007", "kb=5", "kc=0.5", "kd=2.0", "ke=100000000000000000000.0", "kf=-0.0", "kg=\"1e999\"", "kh=7"];
+    for line in held {
+        assert!(lines.iter().any(|l| l == line), "{line} in {lines:?}");
+    }
+    // and a pass through a tool keeps them so
+    ok(&dir, &["cp", "u.rsf", "v.rsf"]);
+    let after = header(&dir.join("v.rsf"));
+    for line in held {
+        assert!(after.iter().any(|l| l == line), "{line} in {after:?}");
+    }
+}
+
+#[test]
 fn rows_takes_a_name_as_the_header_spells_it() {
     let dir = workdir("rows");
     input(&dir);

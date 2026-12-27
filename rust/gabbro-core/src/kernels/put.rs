@@ -34,8 +34,8 @@ fn axis_key(k: &str) -> Option<(&str, usize)> {
 /// A value as the history line carries it: as the header carries it,
 /// not as it was typed (rsf-v1.md). For a free key that is the token
 /// the header's writer gives the value [`typed`] makes of it, text
-/// without its quotes, so the two lines of one file agree: `+5` as `5`,
-/// `1e-3` as `0.001`, `2.0` as `2.0`, text as given. An axis's key
+/// without its quotes, so the two lines of one file agree: `007` as
+/// typed, `+5` as `5`, `1e-3` as `0.001`, `2.0` as `2.0`. An axis's key
 /// is written by the axis's own writer: a number that is not an integer
 /// as [`token::double`] gives it (`d1=2.0` as `2`), anything else as
 /// given.
@@ -166,6 +166,13 @@ mod tests {
         assert_eq!(typed("0.50"), Value::Float(0.5));
         assert_eq!(typed("7 "), text("7 "));
         assert_eq!(typed("field"), text("field"));
+        // a zero-padded integer is kept as typed, unless a plus sign or a
+        // leading blank says it is a number to convert
+        assert_eq!(typed("007"), bare("007"));
+        assert_eq!(typed("-007"), bare("-007"));
+        assert_eq!(typed("00"), bare("00"));
+        assert_eq!(typed("+007"), Value::Int(7));
+        assert_eq!(typed(" 007"), Value::Int(7));
         // past int64, every digit as typed (#601)
         assert_eq!(typed("12345678901234567891"), bare("12345678901234567891"));
         assert_eq!(typed(" 12345678901234567891"), text(" 12345678901234567891"));
@@ -189,6 +196,7 @@ mod tests {
         };
         // the value as typed, the header's line, and the history line's token
         for (given, line, stamp) in [
+            ("007", "x=007", "007"),
             ("+5", "x=5", "5"),
             (" 7", "x=7", "7"),
             ("0.50", "x=0.5", "0.5"),
