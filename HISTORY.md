@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `35a0842d6` (2026-12-26) rust: the comments on the bare case name gb put as its other maker
 - `ff3092d7f` (2026-12-26) rust: Cube.replace and a pickled cube keep a bare token bare
 - `3bb898801` (2026-12-26) rust: an axis number in coord_<name>_axis is rewritten only when its axis moves
 - `91eccca02` (2026-12-26) rust: a file object's keys are typed from the header text it carries, not from the file at its path
