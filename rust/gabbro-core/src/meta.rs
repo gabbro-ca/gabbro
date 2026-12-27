@@ -181,7 +181,8 @@ impl Meta {
     /// Move the free keys bound to an axis by number as the axes move
     /// (rsf-v1.md, issue #367): input axis `i` becomes output axis
     /// `to[i-1]`, or goes when that is 0. `epoch<i>` and `coord<i>` are
-    /// renamed, the value of `coord_<name>_axis` renumbered, and
+    /// renamed, the value of `coord_<name>_axis` renumbered when its axis
+    /// takes another number (else it stays as it is spelled), and
     /// `coord_<name>` dropped only with its axis. A key naming no axis of
     /// `to` stays as it is, and the keys keep their order.
     pub fn move_axis_keys(&mut self, to: &[usize]) {
@@ -205,6 +206,9 @@ impl Meta {
                 if let Some(ax) = axis(&kv.val) {
                     match to[ax - 1] {
                         0 => continue,
+                        // the axis keeps its number: the value stays as
+                        // it is spelled (a bare 02 is not rewritten)
+                        new if new == ax => {}
                         new => kv.val = if matches!(kv.val, Value::Str(_)) { Value::Str(new.to_string()) } else { Value::Int(new as i64) },
                     }
                 }
@@ -350,6 +354,24 @@ mod tests {
         let mut m = Meta { keys: vec![Kv::new("coord_z_axis", 2i64)], ..Meta::default() };
         m.move_axis_keys(&[2, 1]);
         assert_eq!(m.keys[0].val, Value::Int(1));
+    }
+
+    #[test]
+    fn an_axis_number_is_rewritten_only_when_its_axis_moves() {
+        // axis 2 named by a bare 02, by a quoted "2" and by a number
+        let keys = vec![
+            Kv { key: "coord_a_axis".into(), val: Value::Bare("02".into()) },
+            Kv::new("coord_b_axis", "2"),
+            Kv::new("coord_c_axis", 2i64),
+        ];
+        let mut m = Meta { keys: keys.clone(), ..Meta::default() };
+        // axes 3 and 4 swap and axis 2 keeps its number: nothing to rewrite
+        m.move_axis_keys(&[1, 2, 4, 3]);
+        assert_eq!(m.keys, keys);
+        // axis 2 becomes axis 1: text stays text, anything else is the number
+        m.move_axis_keys(&[2, 1]);
+        let vals: Vec<Value> = m.keys.into_iter().map(|kv| kv.val).collect();
+        assert_eq!(vals, [Value::Int(1), Value::Str("1".into()), Value::Int(1)]);
     }
 
     #[test]
