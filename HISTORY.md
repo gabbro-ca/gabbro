@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3bb898801` (2026-12-26) rust: an axis number in coord_<name>_axis is rewritten only when its axis moves
 - `91eccca02` (2026-12-26) rust: a file object's keys are typed from the header text it carries, not from the file at its path
 - `45d9456d2` (2026-12-26) docs: the chunk store spec says whose spelling a JSON number follows, and what crosses to main's writers
 - `e898c8e11` (2026-12-26) rust: the README states the rule for free keys and where it leaves the C tools
