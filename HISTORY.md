@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e898c8e11` (2026-12-26) rust: the README states the rule for free keys and where it leaves the C tools
 - `f8fe47485` (2026-12-26) docs: the chunk store spec says which keys of an RSF header are JSON numbers
 - `d1f7c0918` (2026-12-26) rust: a file handed over as a gabbro.io.rsf object gives the keys its path gives
 - `9b2877b39` (2026-12-26) rust: gb put keeps a zero-padded integer as typed
