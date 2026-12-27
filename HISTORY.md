@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a9ae5def9` (2026-12-26) rust: the README and lanes.rs say what the fixed-order sums changed, and a leftover of the feature goes
 - `955e2360f` (2026-12-26) rust: tests hold the version's lanes suffix and that a plain multiply-add is not fused
 - `0d8f499d1` (2026-12-26) rust: the README, firstmotion's help and four comments say what the Positive type changed
 - `05ba899b5` (2026-12-26) rust: tests hold the header's interval check in stretch, resamp and matchfilter
