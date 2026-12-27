@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `955e2360f` (2026-12-26) rust: tests hold the version's lanes suffix and that a plain multiply-add is not fused
 - `0d8f499d1` (2026-12-26) rust: the README, firstmotion's help and four comments say what the Positive type changed
 - `05ba899b5` (2026-12-26) rust: tests hold the header's interval check in stretch, resamp and matchfilter
 - `859ebf44c` (2026-12-26) rust: detrend ignores --knot under --type=gauss again, and deburst takes --ratio=inf
