@@ -7,7 +7,7 @@
 // Provenance: original work.
 
 use std::fs::File;
-use std::io::{self, BufWriter, Read, Seek, SeekFrom};
+use std::io::{self, BufWriter, IsTerminal, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use same_file::Handle;
@@ -238,6 +238,13 @@ impl Writer {
         // itself by another name, and any other is duplicated
         let own = path.map(own_descriptor).transpose()?.flatten();
         let held = match (path, own) {
+            // standard output by its name is held to its rule for a
+            // terminal, in words for a caller who did name an output
+            (Some(p), Some(1)) if io::stdout().is_terminal() => bail!(
+                "'{}' is standard output, which is a terminal and can't hold binary samples; name a file, or redirect \
+                 or pipe it",
+                p.display()
+            ),
             (Some(p), Some(n)) if n != 1 => Some(duplicate(n, p)?),
             _ => None,
         };

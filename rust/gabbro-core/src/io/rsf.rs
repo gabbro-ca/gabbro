@@ -1361,7 +1361,10 @@ impl RsfOut {
     /// does: removed when it held nothing, else cut back to its length.
     pub(crate) fn onto(out: File, layout: &Layout, form: Encoding) -> Result<RsfOut> {
         if matches!(layout, Layout::Relative(_) | Layout::Absolute(_)) {
-            bail!("a descriptor has no name to place a binary file by; name the output, or leave it packed");
+            bail!(
+                "an output on a descriptor other than standard output is packed, with no binary file of its own; \
+                 name the output, redirect standard output to it, or leave it packed"
+            );
         }
         let hdr_file = match file_path(&out) {
             Some(path) if is_stdin(&path) => bail!(

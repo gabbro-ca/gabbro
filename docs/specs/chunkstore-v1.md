@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-26 23:36 MST
+Updated 2026-12-27 00:42 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -114,9 +114,11 @@ slowest axis (the last in RSF order, the first of the Zarr shape)
 by the whole of every other axis, since a compressed chunk is
 decoded whole whatever part of it is wanted. Keep that row under
 the memory of the machine that reads it, with a short chunk along
-the slowest axis: a store whose row is past the tool's memory
-budget is refused as it opens. Or store the array with no
-compressor, which is read part of a chunk at a time.
+the slowest axis: a store is refused as it opens when the row,
+with the chunks being decoded beside it (one a thread, each held
+compressed and decoded), is past the tool's memory budget. Or
+store the array with no compressor, which is read part of a chunk
+at a time.
 
 ## Refusals
 

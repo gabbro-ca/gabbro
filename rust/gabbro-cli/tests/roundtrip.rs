@@ -426,6 +426,13 @@ fn a_side_output_is_not_the_redirected_stdout() {
     let o = gb(&dir, &["winselect", "in.rsf", "--rmsout=s.arrows"]).stdout(to).output().unwrap();
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains("--rmsout='s.arrows' is also an input or the output"));
+    // nor standard output by its own name, redirected or piped
+    #[cfg(unix)]
+    for to in [Stdio::from(File::create(dir.join("t.rsf")).unwrap()), Stdio::piped()] {
+        let o = gb(&dir, &["winselect", "in.rsf", "--format=rsf", "--keepout=/dev/stdout"]).stdout(to).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains("--keepout='/dev/stdout' is also an input or the output"), "{err}");
+    }
 }
 
 /// A side output whose samples are not float has no xdr or ascii form:
@@ -1860,6 +1867,22 @@ fn format_rsf_to_a_terminal_is_refused() {
     assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
     assert!(!shown_text.contains("n1="), "no header should reach a terminal:\n{shown_text}");
     assert!(shown_text.contains("name the output"), "the refusal should say what to do:\n{shown_text}");
+}
+
+/// Standard output named as a file (`-o /dev/stdout`) is standard output:
+/// refused on a terminal, in words for someone who did name an output.
+#[cfg(unix)]
+#[test]
+fn standard_output_by_its_name_is_refused_on_a_terminal() {
+    let dir = workdir("tty-named");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for format in ["--format=rsf", "--format=arrow"] {
+        let (ok, shown) = on_a_terminal(&dir, &["transp", format, "in.rsf", "-o", "/dev/stdout"]);
+        let shown_text = String::from_utf8_lossy(&shown);
+        assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
+        assert!(shown_text.contains("'/dev/stdout' is standard output, which is a terminal"), "{format}:\n{shown_text}");
+        assert!(!shown_text.contains("name the output") && !shown_text.contains("n1="), "{format}:\n{shown_text}");
+    }
 }
 
 #[cfg(unix)]

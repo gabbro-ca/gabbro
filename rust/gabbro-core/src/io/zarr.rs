@@ -260,6 +260,10 @@ impl Grid {
     /// samples do not compress and less is held when they do. Not counted:
     /// what the decompressor holds of its own while it works.
     fn held(&self, k: u64, threads: usize) -> f64 {
+        // a read of one chunk is that chunk decoded, with no rows beside it
+        if k == 1 && self.across == 1 {
+            return 2.0 * self.chunk_bytes;
+        }
         let rows = k.saturating_mul(self.chunk_rows).min(self.rows);
         rows as f64 * self.row_bytes as f64 + self.at_once(k, threads) as f64 * 2.0 * self.chunk_bytes
     }
@@ -1111,6 +1115,11 @@ mod tests {
         // chunks of 27.2 MB
         let edge = Grid { axis: 3, rows: 300, chunk_rows: 75, row_bytes: 301 * 301 * 4, across: 4, chunk_bytes: 27_000_000.0 };
         assert_eq!(edge.held(1, 4), 27_180_300.0 + 216_000_000.0);
+        // one chunk to a row, the usual layout of traces: a read of one is
+        // the chunk compressed and decoded, and of two, both and a chunk
+        // a thread
+        let one = Grid { axis: 3, rows: 300, chunk_rows: 75, row_bytes: 360_000, across: 1, chunk_bytes: 27_000_000.0 };
+        assert_eq!((one.held(1, 4), one.held(2, 4)), (54_000_000.0, 54_000_000.0 + 108_000_000.0));
         // a read takes as many rows of chunks as the store's own budget
         // gives and the tool's memory holds, and one at the least
         let p = Path::new("cube.zarr");
