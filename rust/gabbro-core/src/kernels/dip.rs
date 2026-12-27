@@ -9,6 +9,7 @@
 // field stays double through the passes, where C stores a float one as
 // float after each.
 
+use itertools::izip;
 use rayon::prelude::*;
 
 use crate::kernels::plane::resid_d;
@@ -178,55 +179,63 @@ impl Dip {
         wk.b.resize(2 * m, 0.0);
         wk.sl.clear();
         wk.sl.resize(len, self.p0);
+        let Work { sl, num, den, nfb, dfb, a, b } = wk;
         for _ in 0..self.niter {
             // the residual and its slope derivative per sample: the update
             // is the smoothed gauss-newton step. a residual that reads a
             // sample that is not finite is left out; so is one whose taps
-            // fall off the trace, unless its box holds no other
-            for j in 0..w {
-                let (left, right) = (j * n1, j * n1 + n1);
-                for i in 0..n1 {
-                    let k = j * n1 + i;
-                    let sv = wk.sl[k];
-                    let (r, g) = resid_d(x, left, right, n1, i, sv);
+            // fall off the trace, unless its box holds no other. trace j
+            // of the w rows pairs with trace j+1
+            let pairs = x.windows(2 * n1).step_by(n1);
+            let rows = izip!(
+                sl.chunks_exact(n1),
+                num.chunks_exact_mut(n1),
+                den.chunks_exact_mut(n1),
+                nfb.chunks_exact_mut(n1),
+                dfb.chunks_exact_mut(n1)
+            );
+            for (pair, (sl_row, num_row, den_row, nfb_row, dfb_row)) in pairs.zip(rows) {
+                let (left, right) = pair.split_at(n1);
+                let row = izip!(sl_row, num_row, den_row, nfb_row, dfb_row);
+                for (i, (&sv, n, d, nf, df)) in row.enumerate() {
+                    let (r, g) = resid_d(left, right, i, sv);
                     let (nm, dn) = (-r * g, g * g);
                     let ok = nm.is_finite() && dn.is_finite();
                     let on = taps_on(n1, i, sv);
-                    wk.num[k] = if ok && on { nm } else { 0.0 };
-                    wk.den[k] = if ok && on { dn } else { 0.0 };
+                    *n = if ok && on { nm } else { 0.0 };
+                    *d = if ok && on { dn } else { 0.0 };
                     if self.fb {
-                        wk.nfb[k] = if ok && !on { nm } else { 0.0 };
-                        wk.dfb[k] = if ok && !on { dn } else { 0.0 };
+                        *nf = if ok && !on { nm } else { 0.0 };
+                        *df = if ok && !on { dn } else { 0.0 };
                     }
                 }
             }
-            let Work { sl, num, den, nfb, dfb, a, b } = wk;
             self.smooth2(num, false, a, b);
             self.smooth2(den, false, a, b);
             if self.fb {
                 self.smooth2(nfb, false, a, b);
                 self.smooth2(dfb, false, a, b);
             }
-            for k in 0..len {
-                let (mut d, mut nm) = (den[k], num[k]);
+            for (n, &dn, &nf, &df, &sv) in izip!(&mut *num, &*den, &*nfb, &*dfb, &*sl) {
+                let (mut d, mut nm) = (dn, *n);
                 if self.fb && (d.is_nan() || d <= 0.0) {
-                    (d, nm) = (dfb[k], nfb[k]);
+                    (d, nm) = (df, nf);
                 }
                 let ds = if d > 0.0 && d.is_finite() && nm.is_finite() { nm / d } else { 0.0 };
-                let sk = sl[k] + ds.clamp(-1.0, 1.0);
-                num[k] = sk.clamp(-self.pmax, self.pmax);
+                let sk = sv + ds.clamp(-1.0, 1.0);
+                *n = sk.clamp(-self.pmax, self.pmax);
             }
             // the slope field itself, averaged over a triangle of the same
             // half-widths, so the passes converge
             self.smooth2(num, true, a, b);
-            for j in 0..w {
-                for i in 0..n1 {
-                    let k = j * n1 + i;
-                    sl[k] = num[k] / (tri_wsum(i, n1, self.rect1) * tri_wsum(j, w, self.rect2));
+            for (j, (sl_row, num_row)) in sl.chunks_exact_mut(n1).zip(num.chunks_exact(n1)).enumerate() {
+                let wj = tri_wsum(j, w, self.rect2);
+                for (i, (sv, &n)) in sl_row.iter_mut().zip(num_row).enumerate() {
+                    *sv = n / (tri_wsum(i, n1, self.rect1) * wj);
                 }
             }
         }
-        for (s, &v) in s.iter_mut().zip(&wk.sl) {
+        for (s, &v) in s.iter_mut().zip(&*sl) {
             *s = T::of_f64(v);
         }
         // the last trace has no residual of its own
