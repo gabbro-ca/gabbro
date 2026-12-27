@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d50f577d7` (2026-12-26) rust: AGENTS.md says what CI runs, what gb repro promises and the two binding rules
 - `bdc54d385` (2026-12-26) rust: CLAUDE.md is not kept in the tree
 - `a6071489` (2026-12-26) Merge rust-agents: rust: cargo fmt, a rustfmt check in CI, and AGENTS.md for the port (#699)
 - `941906cf2` (2026-12-26) rust: tests pin the output bytes of dip, pwd and pwsmooth
