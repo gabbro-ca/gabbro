@@ -48,17 +48,11 @@ def gb(*args):
     subprocess.run([GB, *args], check=True, capture_output=True)
 
 
-def as_read(keys):
-    """Free keys as an RSF reader gives them back: text, and a number as
-    the token gb writes for it."""
-    return {k: v if isinstance(v, str) else str(v if isinstance(v, int) or v != int(v) else int(v)) for k, v in keys.items()}
-
-
 def same(cube, path):
     """`cube` holds what gb wrote to `path`: axes, free keys, samples."""
     ref = gr.open(path)
     assert cube.axes == ref.axes
-    assert as_read(cube.keys) == ref.keys
+    assert cube.keys == ref.keys
     want = np.asarray(ref.data)
     got = cube.data.astype(want.dtype) if cube.dtype == np.complex128 else cube.data
     assert got.dtype == want.dtype

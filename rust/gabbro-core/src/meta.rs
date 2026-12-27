@@ -225,6 +225,28 @@ pub fn history_line_ok(line: &str) -> bool {
     !line.contains('\n')
 }
 
+/// A value as the header is to carry it: an integer when the whole text
+/// reads as one that an int64 holds (a sign and leading blanks allowed),
+/// else a number when it reads as one, else the text. An integer past
+/// int64 is kept as its text, since a double would drop its digits past
+/// the 17th (a long ID would not come back as given), and a magnitude
+/// past a double's range (1e999) as its text, as [`parse_double`] refuses
+/// it. `gb put` reads its values this way.
+pub fn typed(v: &str) -> Value {
+    let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
+    if let Ok(i) = t.parse::<i64>() {
+        return Value::Int(i);
+    }
+    if long_int(t) {
+        return Value::Str(v.to_string());
+    }
+    // trailing blanks make it text, as they do an integer
+    match parse_double(t).filter(|_| !t.ends_with(|c: char| c.is_ascii_whitespace())) {
+        Some(x) => Value::Float(x),
+        None => Value::Str(v.to_string()),
+    }
+}
+
 /// An integer past int64 as typed: an optional sign and decimal digits,
 /// nothing else, too many for an i64. Kept as its text, since a double
 /// would drop its digits past the 17th, and written bare (#601).
