@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-19 12:40 MST
+Updated 2026-12-26 23:36 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -107,6 +107,16 @@ chunking advisor (a `gb resources suggest` analog that reads a
 flow's declared access pattern and proposes a `chunk=`) is
 buildable future work; it would print advice to a human, never
 apply a default to data.
+
+Added 2026-12-26 23:36 MST: the Rust `gb` reads a compressed array
+a row of chunks at a time, which is the chunk's extent along the
+slowest axis (the last in RSF order, the first of the Zarr shape)
+by the whole of every other axis, since a compressed chunk is
+decoded whole whatever part of it is wanted. Keep that row under
+the memory of the machine that reads it, with a short chunk along
+the slowest axis: a store whose row is past the tool's memory
+budget is refused as it opens. Or store the array with no
+compressor, which is read part of a chunk at a time.
 
 ## Refusals
 

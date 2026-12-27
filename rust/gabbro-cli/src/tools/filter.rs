@@ -43,8 +43,9 @@ pub struct Args {
     /// zero-pad each trace past the filter's effective length and trim back: the linear convolution
     #[arg(long)]
     pub pad: bool,
-    /// gigabytes --pad's transform may hold, every thread's rows and the plans together [default: 70 percent of
-    /// the tightest of the cgroup, SLURM, and node limits]
+    /// gigabytes --pad's transform may hold, every thread's rows and the plans together; a read of a compressed
+    /// zarr input, a row of chunks, is held to it too [default: 70 percent of the tightest of the cgroup,
+    /// SLURM, and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]

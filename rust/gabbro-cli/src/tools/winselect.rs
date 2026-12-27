@@ -99,8 +99,9 @@ pub struct Args {
     #[arg(long, value_name = "FILE")]
     pub rmsout: Option<PathBuf>,
     /// gigabytes a piped input may be held in; past it the windows are spilled to a scratch file and the kept
-    /// windows read back from there. A file input is read twice and never held [default: 70 percent of the
-    /// tightest of the cgroup, SLURM, and node limits]
+    /// windows read back from there. A file input is read twice and never held; a read of a compressed zarr
+    /// input, a row of chunks, is held to it too [default: 70 percent of the tightest of the cgroup, SLURM,
+    /// and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]
