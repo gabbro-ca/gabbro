@@ -132,6 +132,11 @@ pub(crate) fn source_of(py: Python<'_>, storage: &Bound<'_, PyAny>, counts: &[us
                 return Ok(Samples { source: Box::new(z), dtype, store });
             }
             Ok(_) => {}
+            // a compressed store no read of fits in memory is refused as
+            // gb refuses it, a MemoryError that says to rewrite the store:
+            // zarr-python would read it, but would decode each row of
+            // chunks again for every slab
+            Err(e) if e.kind() == gabbro_core::ErrorKind::OutOfMemory => return Err(crate::err(e)),
             // a codec the core wasn't built with is read through zarr-python
             // instead, but a gb run that died is still refused
             Err(_) => {
