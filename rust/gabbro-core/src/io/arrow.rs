@@ -32,7 +32,6 @@ use serde_json::{Map, Value};
 
 use super::dtype::Dtype;
 use super::Block;
-use super::stream::through_dev;
 use super::zarr::{attribute, meta_of, ATTR, CHUNK_BYTES};
 use super::{Sink, Source};
 use crate::meta::Meta;
@@ -227,8 +226,10 @@ impl Read for Tail {
 
 /// A stream being written, to stdout or a named `.arrows` file. Dropped
 /// without `finish`, a named file this run made is removed and a regular
-/// file it overwrote is emptied; a pipe or a device is left alone, and so
-/// is anything reached through `/dev` or `/proc` (`-o /dev/stdout`).
+/// file it overwrote is emptied; a pipe or a device is left alone. (An
+/// output named as one of the process's descriptors, `-o /dev/stdout`,
+/// never comes here by that name: `Writer::create_as` writes it through
+/// the descriptor.)
 pub struct ArrowOut {
     /// The named file a failed run cleans up; None for stdout and for
     /// what is left alone.
@@ -280,11 +281,9 @@ impl ArrowOut {
         let existed = fs::metadata(path).is_ok();
         let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
         let f = File::create(path).map_err(fail)?;
-        // only a regular file the path itself names is this run's to
-        // clean up: not a pipe or a device, and not a file a descriptor
-        // of the caller's has open (/dev/stdout after `>> app.log`),
-        // which holds what the caller put there
-        let ours = f.metadata().is_ok_and(|m| m.is_file()) && !through_dev(path);
+        // only a regular file is this run's to clean up, not a pipe or a
+        // device: asked of the open file, wherever its path leads
+        let ours = f.metadata().is_ok_and(|m| m.is_file());
         let file = if ours {
             // the name a file this run made is removed by: through a link
             // to nothing, the link's target, which `File::create` made
@@ -614,30 +613,33 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_failed_run_empties_nothing_reached_through_dev_or_proc() {
-        use std::os::fd::AsRawFd;
-        let d = scratch("devfd");
-        let log = d.join("app.log");
-        fs::write(&log, b"precious\n").unwrap();
-        // the file as a shell's `>> app.log` holds it, named as
-        // `-o /dev/stdout` names it
-        let shell = fs::OpenOptions::new().append(true).open(&log).unwrap();
-        let mut out = ArrowOut::create(Path::new(&format!("/dev/fd/{}", shell.as_raw_fd()))).unwrap();
-        // macOS hands the descriptor back as it is; Linux opens the file
-        // anew through /proc, which empties it, as `> /dev/stdout` does
-        let before = fs::read(&log).unwrap();
-        begin(&mut out);
-        drop(out);
-        let after = fs::read(&log).unwrap();
-        assert!(
-            after.len() > before.len() && after.starts_with(&before),
-            "the file held {} bytes as the run began and {} after it failed",
-            before.len(),
-            after.len()
-        );
-        #[cfg(target_os = "macos")]
-        assert!(after.starts_with(b"precious\n"), "what the file held before the run is still there");
+    fn a_failed_run_cleans_up_an_ordinary_file_whatever_its_path_looks_like() {
+        // in a directory called dev, and reached through a link to a
+        // directory: neither is a descriptor's name
+        let d = scratch("ordinary");
+        fs::create_dir_all(d.join("dev").join("fd")).unwrap();
+        std::os::unix::fs::symlink("dev", d.join("linked")).unwrap();
+        for name in ["dev/new.arrows", "dev/fd/1", "linked/other.arrows"] {
+            fail_into(&d.join(name));
+            assert!(!d.join(name).exists(), "{name}: a file the run made is removed");
+            fs::write(d.join(name), b"the user's file").unwrap();
+            fail_into(&d.join(name));
+            assert_eq!(fs::metadata(d.join(name)).unwrap().len(), 0, "{name}: a file it overwrote is emptied");
+        }
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_failed_run_cleans_up_a_file_in_the_memory_file_system_under_dev() {
+        // /dev/shm holds ordinary files, widely used as scratch on a node
+        let p = PathBuf::from(format!("/dev/shm/gabbro-arrow-{}.arrows", std::process::id()));
+        if fs::write(&p, b"").is_err() {
+            return;
+        }
+        fs::remove_file(&p).unwrap();
+        fail_into(&p);
+        assert!(!p.exists(), "a file the run made under /dev/shm is removed");
     }
 
     #[test]
