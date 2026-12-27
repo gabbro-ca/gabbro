@@ -22,7 +22,7 @@ pub fn main() {
         .subcommand_required(true)
         .arg_required_else_help(true)
         .subcommands(tools::TOOLS.iter().map(|t| t.cli()));
-    let m = cmd.get_matches();
+    let m = cmd.try_get_matches().unwrap_or_else(|e| refuse(&e));
     let (name, sub) = m.subcommand().expect("subcommand_required");
     let tool = tools::TOOLS
         .iter()
@@ -32,4 +32,28 @@ pub fn main() {
         eprintln!("{name}: {e}");
         std::process::exit(1);
     }
+}
+
+/// Help and the version are shown as clap shows them. Any other refusal of
+/// clap's is one line that names the tool, at status 1, as the tool's own
+/// refusals are: `resamp: invalid value '0' for '--d1=<D1>': 0 is not a
+/// finite number above zero`. Without a tool's name (an unknown one, or
+/// none) the line names the program as it was called.
+fn refuse(e: &clap::Error) -> ! {
+    if cli::shows_text(e) {
+        e.exit();
+    }
+    let args: Vec<_> = std::env::args_os().take(2).collect();
+    let program = || {
+        args.first()
+            .and_then(|a| std::path::Path::new(a).file_name())
+            .map_or("gabbro".into(), |a| a.to_string_lossy().into_owned())
+    };
+    let who = args
+        .get(1)
+        .and_then(|a| a.to_str())
+        .filter(|a| tools::find(a).is_some())
+        .map_or_else(program, str::to_string);
+    eprintln!("{who}: {}", cli::clap_line(e));
+    std::process::exit(1);
 }

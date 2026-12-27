@@ -76,10 +76,15 @@ pub fn parse<S: AsRef<str>>(words: &[S], inputs: &[Option<PathBuf>]) -> Result<P
         let Some(step_of) = tool.step else {
             bail!("{name} cannot be a step")
         };
-        let m = tool
-            .cli()
-            .try_get_matches_from(seg)
-            .map_err(|e| Error::new(format!("{name}: {e}")))?;
+        let m = tool.cli().try_get_matches_from(seg).map_err(|e| {
+            if cli::shows_text(&e) {
+                Error::new(format!(
+                    "{name}: a step takes no --help or --version; run gb {name} --help"
+                ))
+            } else {
+                Error::new(format!("{name}: {}", cli::clap_line(&e)))
+            }
+        })?;
         let given = |id: &str| {
             m.try_contains_id(id).unwrap_or(false)
                 && m.value_source(id) == Some(ValueSource::CommandLine)
