@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `23f32d322` (2026-12-27) rust: a descriptor is an output only when the caller passed it in, for writing
 - `b8f27ba78` (2026-12-27) rust: a descriptor is told in every spelling of its number the system takes
 - `0e3df0b1a` (2026-12-26) rust: the arrow cleanup handle cannot fail a run, and the name is compared without opening it
 - `0e49c6cb7` (2026-12-26) rust: python refuses a compressed store no read of fits, as gb does, and does not read it through zarr-python
