@@ -27,6 +27,7 @@ use arrow_buffer::{Buffer, ScalarBuffer};
 use arrow_ipc::reader::StreamReader;
 use arrow_ipc::writer::StreamWriter;
 use arrow_schema::{DataType, Field, FieldRef, Schema, SchemaRef};
+use same_file::Handle;
 use serde_json::{Map, Value};
 
 use super::dtype::Dtype;
@@ -237,14 +238,17 @@ pub struct ArrowOut {
     done: bool,
 }
 
-/// The file a named stream is written to, by what a failed run does to it.
+/// The regular file a named stream is written to, by what a failed run
+/// does to it. Each holds a handle of its own on the open file, so the
+/// cleanup acts on the file the run wrote and never on another that has
+/// its name by then (the file renamed, or replaced, during a long run).
 enum OutFile {
-    /// This run made it: removed. Through a link to nothing, it is the
-    /// link's target, and the link is left.
-    Made(PathBuf),
-    /// It was there before: a regular file is emptied, a pipe or a device
-    /// left alone.
-    Overwrote(PathBuf),
+    /// This run made it: removed by its name while the name still leads
+    /// to it, and emptied otherwise. Through a link to nothing, the name
+    /// is the link's target, and the link is left.
+    Made(PathBuf, Handle),
+    /// It was there before: emptied.
+    Overwrote(File),
 }
 
 struct Writing {
@@ -272,18 +276,31 @@ impl ArrowOut {
 
     /// A stream to the file at `path`, created (or emptied) now.
     pub fn create(path: &Path) -> Result<ArrowOut> {
+        let fail = |e: std::io::Error| Error::io(format!("cannot create '{}': {e}", path.display()));
         let existed = fs::metadata(path).is_ok();
         let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
-        let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
-        let file = match (existed, link) {
-            // a file a descriptor of the caller's has open (/dev/stdout
-            // after `>> app.log`) holds what the caller put there, and is
-            // not this run's to empty
-            _ if through_dev(path) => None,
-            (true, _) => Some(OutFile::Overwrote(path.to_path_buf())),
-            // a link to nothing: `File::create` made its target
-            (false, true) => Some(fs::canonicalize(path).map_or_else(|_| OutFile::Overwrote(path.to_path_buf()), OutFile::Made)),
-            (false, false) => Some(OutFile::Made(path.to_path_buf())),
+        let f = File::create(path).map_err(fail)?;
+        // only a regular file the path itself names is this run's to
+        // clean up: not a pipe or a device, and not a file a descriptor
+        // of the caller's has open (/dev/stdout after `>> app.log`),
+        // which holds what the caller put there
+        let ours = f.metadata().is_ok_and(|m| m.is_file()) && !through_dev(path);
+        let file = if ours {
+            // the name a file this run made is removed by: through a link
+            // to nothing, the link's target, which `File::create` made
+            let made = match (existed, link) {
+                (true, _) => None,
+                (false, true) => fs::canonicalize(path).ok(),
+                (false, false) => Some(path.to_path_buf()),
+            };
+            // a second handle on the open file (C's dup), for the cleanup
+            let held = f.try_clone().map_err(fail)?;
+            Some(match made {
+                Some(p) => OutFile::Made(p, Handle::from_file(held).map_err(fail)?),
+                None => OutFile::Overwrote(held),
+            })
+        } else {
+            None
         };
         let out = Box::new(BufWriter::with_capacity(1 << 20, f));
         Ok(ArrowOut { file, out: Some(out), state: None, done: false })
@@ -443,14 +460,22 @@ impl Drop for ArrowOut {
         // the streams first, so nothing they buffered reaches the file after
         self.state = None;
         self.out = None;
-        let (OutFile::Made(p) | OutFile::Overwrote(p)) = &file;
-        if !fs::metadata(p).is_ok_and(|m| m.is_file()) {
-            return;
+        match file {
+            OutFile::Made(p, made) => {
+                // a removal is by name, so the name is asked first whether
+                // it still leads to the file this run made (a stat before
+                // the open, which would wait on a named pipe put there)
+                let named = fs::metadata(&p).is_ok_and(|m| m.is_file()) && Handle::from_path(&p).is_ok_and(|h| h == made);
+                let removed = named && fs::remove_file(&p).is_ok();
+                if !removed {
+                    let _ = made.as_file().set_len(0);
+                }
+            }
+            // through the handle, wherever the file's name went
+            OutFile::Overwrote(f) => {
+                let _ = f.set_len(0);
+            }
         }
-        if matches!(file, OutFile::Made(_)) && fs::remove_file(p).is_ok() {
-            return;
-        }
-        let _ = fs::OpenOptions::new().write(true).open(p).and_then(|f| f.set_len(0));
     }
 }
 
@@ -612,6 +637,36 @@ mod tests {
         );
         #[cfg(target_os = "macos")]
         assert!(after.starts_with(b"precious\n"), "what the file held before the run is still there");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_failed_run_empties_the_file_it_opened_and_not_the_one_at_its_name_by_then() {
+        let d = scratch("renamed");
+        let (old, moved) = (d.join("old.arrows"), d.join("moved.arrows"));
+        fs::write(&old, b"the user's file").unwrap();
+        let mut out = ArrowOut::create(&old).unwrap();
+        begin(&mut out);
+        // renamed, and another file put at its name, while the run goes on
+        fs::rename(&old, &moved).unwrap();
+        fs::write(&old, b"another file").unwrap();
+        drop(out);
+        assert_eq!(fs::read(&old).unwrap(), b"another file", "the file now at the name is not the run's");
+        assert_eq!(fs::metadata(&moved).unwrap().len(), 0, "the file the run opened is emptied");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_failed_run_removes_the_file_it_made_only_while_its_name_leads_to_it() {
+        let d = scratch("replaced");
+        let (new, moved) = (d.join("new.arrows"), d.join("moved.arrows"));
+        let mut out = ArrowOut::create(&new).unwrap();
+        begin(&mut out);
+        fs::rename(&new, &moved).unwrap();
+        fs::write(&new, b"another file").unwrap();
+        drop(out);
+        assert_eq!(fs::read(&new).unwrap(), b"another file", "the file now at the name is not the run's");
+        assert_eq!(fs::metadata(&moved).unwrap().len(), 0, "the file the run made is emptied where it went");
         let _ = fs::remove_dir_all(&d);
     }
 
