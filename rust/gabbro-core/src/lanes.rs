@@ -139,6 +139,45 @@ mod tests {
         assert_eq!(std::hint::black_box(f64::INFINITY).mul_add(1.0, 1.0), f64::INFINITY);
     }
 
+    /// A plain multiply and add, compiled again for every target of the
+    /// kernels' hot loops, the ones with an FMA among them.
+    #[multiversion(targets = "simd")]
+    fn plain(x: f64, y: f64, c: f64) -> f64 {
+        x * y + c
+    }
+
+    #[test]
+    fn a_plain_multiply_and_add_is_not_fused_where_the_target_has_an_fma() {
+        // only mul_add fuses: velan, slant, deco's recursion and the fold
+        // of dot write * and + inside clones that have an FMA, and their
+        // bytes are the same on every cpu because the product is rounded
+        // on its own there. the operands come through black_box and the
+        // dispatcher, so nothing is folded when the test is compiled
+        use std::hint::black_box;
+        let (x, y) = (1.0 + 2f64.powi(-30), 1.0 - 2f64.powi(-30));
+        // x y is 1 - 2^-60, which rounds to 1: 0 unfused, -2^-60 fused
+        assert_eq!(plain(black_box(x), black_box(y), black_box(-1.0)), 0.0);
+        // x y - round(x y) is 0 unfused and the product's error fused
+        let (a, b) = (noise(10_000, 8), noise(10_000, 9));
+        let mut inexact = 0;
+        for (&x, &y) in a.iter().zip(&b) {
+            let p = x * y;
+            inexact += usize::from(product_error(x, y) != 0.0);
+            assert_eq!(plain(black_box(x), black_box(y), black_box(-p)), 0.0, "{x:e} {y:e}");
+        }
+        assert!(inexact > 9_000, "the pairs must be ones a fused product would show on: {inexact}");
+    }
+
+    #[test]
+    fn the_version_names_the_lanes_exactly_when_they_are_not_the_default() {
+        // a build of other lanes writes other last bits, and --version,
+        // every history line and the python module say which by this
+        let v = crate::VERSION;
+        assert_eq!(v.ends_with(&format!("+lanes{LANES}")), LANES != DEFAULT_LANES, "{v}");
+        assert_eq!(v.contains("+lanes"), LANES != DEFAULT_LANES, "{v}");
+        assert!(v.starts_with(env!("CARGO_PKG_VERSION")), "{v}");
+    }
+
     #[test]
     fn the_dispatched_sum_is_the_plain_ones_bits() {
         for n in [0, 1, LANES - 1, LANES, LANES + 1, 3 * LANES + 5, 10_000] {
