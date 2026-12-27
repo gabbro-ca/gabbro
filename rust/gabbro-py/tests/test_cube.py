@@ -10,9 +10,11 @@
 # Provenance: original work.
 
 import os
+import pickle
 import re
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -209,6 +211,60 @@ def test_axes_must_match_the_data():
         gr.fft1(Cube(np.zeros((3, 4), "f4"), (Axis(4, 0.0), Axis(3))))
 
 
+# the free keys of a header written by hand: a bare number and the same
+# digits in quotes, a bare word and the same word in quotes, and bare
+# tokens that are no number in the writer's spelling
+LINES = ["z=42", 'num="42"', "flag=y", 'q="y"', "ver=1.10", "x=2.0", "id=007", "t0=1362117600.123456789", "w=inf", 'name="AB 01"']
+HEAD = "n1=3\nn2=2\n" + "\n".join(LINES) + '\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+SEP = b"\x0c\x0c\x04"
+
+
+def by_hand(path, head=HEAD):
+    """An RSF file of 3 by 2 float samples under `head`, packed."""
+    Path(path).write_bytes(head.encode() + SEP + np.arange(6, dtype="f4").tobytes())
+
+
+def written(path):
+    """The free keys' lines of the RSF file at `path`, in order."""
+    text = Path(path).read_bytes().split(SEP)[0].decode()
+    return [line for line in text.split("\n") if line.split("=")[0] in {ln.split("=")[0] for ln in LINES} | {"added"}]
+
+
+class FileObject:
+    """What the port reads of a `gabbro.io.rsf` file object: its axes,
+    its header's bindings with every value as text, the header text it
+    parsed, its history, its path and its samples."""
+
+    def __init__(self, path, text=True):
+        head, _, data = Path(path).read_bytes().partition(SEP)
+        self.path = Path(path)
+        if text:
+            self._text = head.decode()
+        self.header = {k: v.strip('"') for k, v in (ln.split("=", 1) for ln in head.decode().split("\n") if ln)}
+        self.axes = (Axis(3), Axis(2))
+        self.history = []
+        self._data = np.frombuffer(data, "f4").reshape(2, 3)
+
+    def __array__(self, dtype=None, copy=None):
+        return self._data
+
+
+def as_its_path(obj, path):
+    """`obj` gives the keys the file at `path` gives, each of the same
+    type, and a tool writes them as the header had them."""
+    c = gr.transp(obj, plane=12)
+    assert typed(c.keys) == typed(gr.transp(path, plane=12).keys)
+    # typing each value by its text would make the quoted 42 an int
+    assert type(c.keys["z"]) is int and type(c.keys["num"]) is str and type(c.keys["x"]) is float
+    c.write("out.rsf")
+    assert written("out.rsf") == LINES
+
+
+def test_a_file_object_gives_the_keys_its_path_gives(work):
+    by_hand("o.rsf")
+    as_its_path(FileObject("o.rsf"), "o.rsf")
+
+
 def test_gabbro_io_rsf_files_are_cubes(work):
     rsf = pytest.importorskip("gabbro.io.rsf")
     f = rsf.open("in.rsf")
@@ -218,6 +274,51 @@ def test_gabbro_io_rsf_files_are_cubes(work):
     # one file gives the same keys passed as this object or as its path
     assert typed(spec.keys) == typed(gr.fft1("in.rsf").keys)
     assert type(spec.keys["line"]) is int and type(spec.keys["gain"]) is float
+    by_hand("o.rsf")
+    as_its_path(rsf.open("o.rsf"), "o.rsf")
+
+
+def test_a_file_object_keeps_its_keys_whatever_becomes_of_its_file(work):
+    by_hand("o.rsf")
+    obj = FileObject("o.rsf")
+    want = typed(gr.transp(obj, plane=12).keys)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # nothing is lost, so nothing is said
+        # the file rewritten with the quotes the other way round
+        swapped = HEAD.replace("z=42", 'z="42"').replace('num="42"', "num=42").replace("flag=y", 'flag="y"').replace('q="y"', "q=y")
+        by_hand("o.rsf", swapped)
+        assert typed(gr.transp(obj, plane=12).keys) == want
+        # another file of that name where the call is made
+        os.mkdir("elsewhere")
+        by_hand("elsewhere/o.rsf", swapped)
+        os.chdir("elsewhere")
+        assert typed(gr.transp(obj, plane=12).keys) == want
+        os.chdir("..")
+        # the file gone
+        os.remove("o.rsf")
+        assert typed(gr.transp(obj, plane=12).keys) == want
+    # a key set on the object since it was read is the text it was set to
+    obj.header["z"] = "43"
+    obj.header["new"] = "5"
+    keys = gr.transp(obj, plane=12).keys
+    assert (keys["z"], keys["new"], keys["x"]) == ("43", "5", 2.0)
+
+
+def test_a_file_object_without_its_header_text_gives_text_keys_and_says_so(work):
+    by_hand("o.rsf")
+    obj = FileObject("o.rsf", text=False)
+    text = {ln.split("=")[0]: ln.split("=", 1)[1].strip('"') for ln in LINES}
+    # the same keys with the file there and with it gone, and one warning a call
+    for gone in (False, True):
+        if gone:
+            os.remove("o.rsf")
+        with pytest.warns(UserWarning, match=r"o\.rsf.*as text") as said:
+            keys = gr.transp(obj, plane=12).keys
+        assert len(said) == 1 and typed(keys) == typed(text)
+    # an object that names no file is named by its type
+    del obj.path
+    with pytest.warns(UserWarning, match="FileObject.*as text"):
+        assert typed(gr.transp(obj, plane=12).keys) == typed(text)
 
 
 def test_cube_and_axis_are_the_rust_types():
@@ -230,8 +331,6 @@ def test_cube_and_axis_are_the_rust_types():
 
 
 def test_pickle_round_trip(work):
-    import pickle
-
     c = gr.fft1("in.rsf")
     back = pickle.loads(pickle.dumps(c))
     assert back.axes == c.axes and back.keys == c.keys and back.history == c.history

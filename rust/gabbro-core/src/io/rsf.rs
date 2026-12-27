@@ -612,13 +612,7 @@ impl Header {
             ax.unit = dict.get(&format!("unit{i}")).map(str::to_string);
             axes.push(ax);
         }
-        // axis keys past the last axis (a stray d3= with no n3=) are dropped
-        let keys = dict
-            .iter()
-            .filter(|kv| !is_reserved(&kv.key))
-            .map(|kv| Kv::new(kv.key.as_str(), if kv.quoted { Value::Str(kv.val.clone()) } else { bare(&kv.val) }))
-            .collect();
-        let h = Header { axes, keys, history, dtype, encoding, data_in: dict.get("in").map(str::to_string), not_numbers };
+        let h = Header { axes, keys: keys_of(&dict), history, dtype, encoding, data_in: dict.get("in").map(str::to_string), not_numbers };
         if h.size().is_none() {
             bail!("the product of n1..n{} overflows int64", h.ndim());
         }
@@ -766,14 +760,25 @@ impl Header {
     }
 }
 
-/// The header of the RSF file at `path`: its text, read up to the
-/// separator, typed as every reader types it. The binary is neither
-/// located nor measured, so this serves a caller that has the samples
-/// already and wants the keys as a tool reads them.
-pub fn read_header(path: &Path) -> Result<Header> {
-    let mut f = File::open(path).map_err(|e| Error::io(format!("cannot open '{}': {e}", path.display())))?;
-    let (text, _) = slurp(&mut f)?;
-    Header::read(&text)
+/// The free keys of a header's bindings, typed as every reader types
+/// them: a quoted value is text, a bare one as [`bare`] takes it. The
+/// keys RSF uses for the shape and the binary are left out, an axis key
+/// past the last axis (a stray d3= with no n3=) among them.
+fn keys_of(dict: &Dict) -> Vec<Kv> {
+    dict.iter()
+        .filter(|kv| !is_reserved(&kv.key))
+        .map(|kv| Kv::new(kv.key.as_str(), if kv.quoted { Value::Str(kv.val.clone()) } else { bare(&kv.val) }))
+        .collect()
+}
+
+/// The free keys of header text, typed as [`Header::read`] types them.
+/// The shape is not looked at, so this serves a caller that holds a
+/// header's text and its samples already and wants the keys as a tool
+/// reads them.
+pub fn free_keys(text: &[u8]) -> Result<Vec<Kv>> {
+    let mut dict = Dict::new();
+    parse(&mut dict, text)?;
+    Ok(keys_of(&dict))
 }
 
 // ---- where a split binary goes under its scratch root ---------------------
@@ -1936,6 +1941,25 @@ mod tests {
         let mut m = Meta::of_shape(&[2]);
         m.keys.push(Kv { key: "k".into(), val: Value::Bare("a\nb".into()) });
         assert!(Header::default().set_meta(&m).is_err());
+    }
+
+    #[test]
+    fn the_free_keys_of_header_text_are_typed_as_a_reader_types_them() {
+        let text = "n1=2 d1=0.004\nz=42\nnum=\"42\"\nflag=y\nx=2.0\nid=007\nd3=5\n";
+        let keys = free_keys(text.as_bytes()).unwrap();
+        assert_eq!(keys, Header::read(text.as_bytes()).unwrap().keys);
+        let want = [
+            Kv::new("z", 42i64),
+            Kv::new("num", "42"),
+            Kv { key: "flag".into(), val: Value::Bare("y".into()) },
+            Kv::new("x", 2.0),
+            Kv { key: "id".into(), val: Value::Bare("007".into()) },
+        ];
+        assert_eq!(keys, want);
+        // the shape is not looked at, and a quote that never closes is
+        // refused as a reader refuses it
+        assert_eq!(free_keys(b"n1=x z=42").unwrap(), [Kv::new("z", 42i64)]);
+        assert!(free_keys(b"k=\"never closed").is_err());
     }
 
     #[test]

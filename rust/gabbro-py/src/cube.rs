@@ -8,12 +8,12 @@
 
 use std::path::{Path, PathBuf};
 
-use gabbro_core::io::rsf::{is_reserved, read_header};
+use gabbro_core::io::rsf::{free_keys, is_reserved};
 use gabbro_core::meta::history_line_ok;
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
 use gabbro_core::{Axis, Kv, Meta, Value};
 use numpy::{PyArray1, PyUntypedArray};
-use pyo3::exceptions::{PyImportError, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyImportError, PyTypeError, PyUserWarning, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
 
@@ -510,6 +510,47 @@ impl Cube {
     }
 }
 
+/// The free keys of a file object (a `gabbro.io.rsf` file, or one shaped
+/// like it). Its `header` holds every value as text, a bare 42 and a
+/// quoted "42" alike; what tells them apart is the header text the object
+/// parsed, which it carries as `_text`. The keys are typed from that
+/// text, as a reader types them, so the object gives the keys its file
+/// gave when it was read: nothing is read from its path, and what is
+/// there when the call is made (the file rewritten, moved or gone, or
+/// another of that name in another directory) changes nothing. A key
+/// whose text in `header` is not the text the object read, one set on it
+/// since, is the text the object gives. An object that carries no header
+/// text gives every key as text, the same on every call, and the caller
+/// is told so once, in a warning that names the file.
+fn object_keys(x: &Bound<'_, PyAny>, header: &Bound<'_, PyDict>) -> PyResult<Vec<Kv>> {
+    let text = x.getattr("_text").ok().and_then(|t| t.extract::<String>().ok());
+    let read = text.and_then(|t| free_keys(t.as_bytes()).ok());
+    let mut keys = Vec::new();
+    for (k, v) in header.iter() {
+        let k: String = k.extract()?;
+        if !is_reserved(&k) {
+            let text = v.str()?.to_string();
+            let own = read.iter().flatten().find(|kv| kv.key == k && kv.val.to_string() == text);
+            let val = own.map_or(Value::Str(text), |kv| kv.val.clone());
+            keys.push(Kv { key: k, val });
+        }
+    }
+    if read.is_none() && !keys.is_empty() {
+        let name = match x.getattr("path") {
+            Ok(p) => p.str()?.to_string(),
+            Err(_) => format!("a {} object", x.get_type().name()?),
+        };
+        let said = format!(
+            "{name}: this file object carries no header text (its _text), so nothing says which of its keys were \
+             bare and which were in quotes; each is taken as text and is written in quotes. Pass the file's path \
+             instead to keep every key as its header spells it."
+        );
+        let said = std::ffi::CString::new(said).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        PyErr::warn(x.py(), &x.py().get_type::<PyUserWarning>(), &said, 1)?;
+    }
+    Ok(keys)
+}
+
 /// `x` as a cube's data and header when it carries axes (a Cube, an RSF
 /// file object, a path), else None for a plain array.
 pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<Option<(Bound<'py, PyAny>, Meta)>> {
@@ -524,26 +565,13 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
     if x.hasattr("axes")? && x.hasattr("__array__")? && x.cast::<PyUntypedArray>().is_err() {
         // gabbro.io.rsf.RsfFile: its axes, header and history
         let axes = x.getattr("axes")?.try_iter()?.map(|a| axis_from(&a?)).collect::<PyResult<_>>()?;
-        // the object's header holds every value as text, a bare 42 and a
-        // quoted "42" alike. the file it names tells them apart, so its
-        // keys are typed by the reader a path is read with, and one file
-        // gives the same keys passed either way
-        let path = x.getattr("path").ok().and_then(|p| p.extract::<PathBuf>().ok());
-        let read = path.and_then(|p| read_header(&p).ok()).map(|h| h.keys).unwrap_or_default();
-        let mut keys = Vec::new();
-        if let Ok(h) = x.getattr("header") && let Ok(d) = h.cast::<PyDict>() {
-            for (k, v) in d.iter() {
-                let k: String = k.extract()?;
-                if !is_reserved(&k) {
-                    let text = v.str()?.to_string();
-                    // a key the file does not hold with this text (an
-                    // object that names no file, a file since rewritten)
-                    // stays the text the object gives
-                    let val = read.iter().find(|kv| kv.key == k && kv.val.to_string() == text).map_or(Value::Str(text), |kv| kv.val.clone());
-                    keys.push(Kv { key: k, val });
-                }
-            }
-        }
+        let keys = match x.getattr("header") {
+            Ok(h) => match h.cast::<PyDict>() {
+                Ok(d) => object_keys(x, d)?,
+                Err(_) => Vec::new(),
+            },
+            Err(_) => Vec::new(),
+        };
         let mut history = x.getattr("history").ok();
         if let Some(h) = &history && h.is_callable() {
             history = Some(h.call0()?);
