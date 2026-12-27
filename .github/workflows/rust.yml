@@ -1,5 +1,5 @@
 ## the rust spike under rust/: build, unit tests, the gb round trips
-## (gabbro-cli/tests/roundtrip.rs) and clippy, then the python wheel
+## (gabbro-cli/tests/roundtrip.rs), clippy and rustfmt, then the python wheel
 ## built with maturin and its tests (gabbro-py/tests, which also check
 ## each python function against the gb binary), on linux (x86-64 and
 ## arm64), macos arm64 and windows. the round trips are the
@@ -76,9 +76,14 @@ jobs:
 
       - name: the toolchain
         run: |
-          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
           rustup default "$RUST_VERSION"
           rustc --version
+
+      ## rustfmt's default formatting, checked once, before the build
+      - name: rustfmt
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all --check
 
       - name: build
         run: cargo build --release --locked
