@@ -96,3 +96,65 @@ fn a_header_goes_through_two_passes_as_it_came() {
     assert_eq!(free_keys(&dir.join("p1.rsf")), KEYS);
     assert_eq!(free_keys(&dir.join("p2.rsf")), KEYS);
 }
+
+#[test]
+fn a_header_goes_to_a_store_and_back_with_every_character() {
+    let dir = workdir("store");
+    input(&dir);
+    ok(&dir, &["cp", "h.rsf", "s.zarr"]);
+    let json = fs::read_to_string(dir.join("s.zarr").join("zarr.json")).unwrap();
+    // a number in the writer's own spelling is a JSON number, an int or a
+    // float as it was, and any other value is a string of its characters
+    for held in [
+        "\"z\":42,",
+        "\"x\":2.0,",
+        "\"m\":-0.0,",
+        "\"key2\":1.0,",
+        "\"key3\":7,",
+        "\"t0\":\"1362117600.123456789\"",
+        "\"date\":\"2013.10\"",
+        "\"sta\":\"NAN\"",
+        "\"y\":\"1e5\"",
+        "\"q\":\"inf\"",
+        "\"w\":\"nan\"",
+        "\"long\":\"12345678901234567891\"",
+        "\"id\":\"007\"",
+        "\"key1\":\"0.50\"",
+        "\"num\":\"42\"",
+    ] {
+        let flat: String = json.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(flat.contains(held), "{held} in {json}");
+    }
+    ok(&dir, &["cp", "s.zarr", "back.rsf"]);
+    // the store does not record that a value was bare: what is no number
+    // in the writer's spelling comes back in quotes, every character kept
+    let want: Vec<String> = KEYS
+        .iter()
+        .map(|kv| {
+            let (k, v) = kv.split_once('=').unwrap();
+            let number = ["z", "x", "m", "key2", "key3", "key4"].contains(&k);
+            if number || v.starts_with('"') { kv.to_string() } else { format!("{k}=\"{v}\"") }
+        })
+        .collect();
+    assert_eq!(free_keys(&dir.join("back.rsf")), want);
+    // and a second trip changes nothing more
+    ok(&dir, &["cp", "back.rsf", "s2.zarr"]);
+    ok(&dir, &["cp", "s2.zarr", "back2.rsf"]);
+    assert_eq!(free_keys(&dir.join("back2.rsf")), want);
+}
+
+#[test]
+fn rows_takes_a_name_as_the_header_spells_it() {
+    let dir = workdir("rows");
+    input(&dir);
+    for (name, out) in [("0.50", "a.rsf"), ("1.0", "b.rsf"), ("7", "c.rsf")] {
+        ok(&dir, &["window", &format!("--rows={name}"), "h.rsf", out]);
+        assert!(header(&dir.join(out)).iter().any(|l| *l == format!("key1={name}")), "--rows={name}");
+    }
+    for name in ["0.5", "1"] {
+        let o = gb(&dir, &["window", &format!("--rows={name}"), "h.rsf", "no.rsf"]);
+        assert!(!o.status.success(), "--rows={name} names no row");
+        let said = String::from_utf8_lossy(&o.stderr);
+        assert!(said.contains(&format!("--rows names \"{name}\" but no key1=..key4= holds it")), "{said}");
+    }
+}

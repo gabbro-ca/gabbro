@@ -12,7 +12,7 @@ use crate::{bail, Result};
 
 /// The value of a free key. A number is an `Int` or a `Float`: one a
 /// tool or caller set, or one an RSF header carries bare in the writer's
-/// own spelling (`42`, `0.5`). Text is a `Str`, written in quotes:
+/// own spelling (`42`, `0.5`, `2.0`). Text is a `Str`, written in quotes:
 /// what a caller set, and what a header carries in quotes. Any other bare
 /// token of a header (`0.50`, `1e5`, `007`, `inf`, `y`) is a `Bare`, the
 /// token as read: it is written back bare, character for character, and
@@ -56,13 +56,15 @@ impl Value {
     }
 }
 
-/// A value as text: an integer's digits, a float's shortest token that
-/// reads back, or the text itself.
+/// A value as a header carries it, text without its quotes: an integer's
+/// digits, a float's token ([`crate::token::key_double`]), or the text
+/// itself. The RSF writer, `gb put`'s history line, `gb window --rows`
+/// and `gb in` all take the token from here, so they agree.
 impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Value::Int(i) => write!(f, "{i}"),
-            Value::Float(x) => f.write_str(&crate::token::double(*x)),
+            Value::Float(x) => f.write_str(&crate::token::key_double(*x)),
             Value::Str(s) | Value::Bare(s) => f.write_str(s),
         }
     }
@@ -391,6 +393,8 @@ mod tests {
         assert_eq!(bare("inf").as_f64(), Some(f64::INFINITY));
         assert_eq!(bare("y").as_f64(), None);
         assert_eq!((bare("0.50").as_str(), bare("0.50").to_string()), (Some("0.50"), "0.50".to_string()));
+        // a float is shown as a header writes it, a whole number with .0
+        assert_eq!((Value::Float(2.0).to_string(), Value::Float(0.5).to_string(), Value::Int(2).to_string()), ("2.0".into(), "0.5".into(), "2".into()));
     }
 
     #[test]

@@ -824,6 +824,44 @@ mod tests {
     }
 
     #[test]
+    fn an_rsf_header_goes_to_a_store_and_back_with_every_character() {
+        use crate::io::rsf::Header;
+        let text = "n1=4\nz=42\nt0=1362117600.123456789\ndate=2013.10\nver=1.10\nrev=1234e56\nsta=NAN\nx=2.0\ny=1e5\nq=inf\n\
+                    w=nan\nbig=1e20\nlong=12345678901234567891\nkey1=0.50\nkey2=1.0\nid=007\ndt=0.004\nm=-0.0\n\
+                    name=\"AB 01\"\nnum=\"42\"\n";
+        let mut m = Header::read(text.as_bytes()).unwrap().meta();
+        for pass in 1..=2 {
+            // the attribute as a store's zarr.json holds it
+            let a: Value = serde_json::from_str(&attribute(&m).to_string()).unwrap();
+            // a number in the writer's own spelling is a number, an int or
+            // a float as it was; any other value is its text
+            let want = json!({
+                "z": 42, "t0": "1362117600.123456789", "date": "2013.10", "ver": "1.10", "rev": "1234e56", "sta": "NAN",
+                "x": 2.0, "y": "1e5", "q": "inf", "w": "nan", "big": "1e20", "long": "12345678901234567891",
+                "key1": "0.50", "key2": 1.0, "id": "007", "dt": 0.004, "m": -0.0, "name": "AB 01", "num": "42",
+            });
+            assert_eq!(a["keys"], want, "pass {pass}");
+            let k = &a["keys"];
+            assert!(k["z"].is_i64() && k["x"].is_f64() && k["key2"].is_f64() && k["m"].is_f64(), "pass {pass}: {k}");
+            assert!(k["m"].as_f64().is_some_and(|v| v.is_sign_negative()), "pass {pass}: the sign of -0.0");
+            let back = meta_of(Path::new("x"), &[4], &Map::from_iter([(ATTR.to_string(), a)])).unwrap();
+            let mut h = Header::default();
+            h.set_meta(&back).unwrap();
+            let out = String::from_utf8(h.compose(None)).unwrap();
+            // back in RSF: every character of every value, a number bare,
+            // and what was bare and is no such number in quotes
+            let got: Vec<&str> = out.lines().take_while(|l| !l.starts_with("n1=")).collect();
+            let lines = [
+                "z=42", "t0=\"1362117600.123456789\"", "date=\"2013.10\"", "ver=\"1.10\"", "rev=\"1234e56\"", "sta=\"NAN\"",
+                "x=2.0", "y=\"1e5\"", "q=\"inf\"", "w=\"nan\"", "big=\"1e20\"", "long=\"12345678901234567891\"",
+                "key1=\"0.50\"", "key2=1.0", "id=\"007\"", "dt=0.004", "m=-0.0", "name=\"AB 01\"", "num=\"42\"",
+            ];
+            assert_eq!(got, lines, "pass {pass}");
+            m = Header::read(out.as_bytes()).unwrap().meta();
+        }
+    }
+
+    #[test]
     fn a_store_with_decimal_strings_still_reads() {
         let a = json!({"axes": [{"d": "0.004", "o": "0"}], "keys": {"survey": "north"}});
         let attrs = Map::from_iter([(ATTR.to_string(), a)]);

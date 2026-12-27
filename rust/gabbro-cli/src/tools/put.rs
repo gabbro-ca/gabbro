@@ -120,7 +120,7 @@ fn stamp(put: &Put, inputs: &[Option<PathBuf>]) -> String {
     let sane = |s: &str| s.replace('=', ":").replace(['\n', '\r', '\t', '\x0c'], " ");
     let mut s = format!("# put {VERSION}");
     for (k, v) in &put.keys {
-        s.push_str(&format!(" {}:{}", sane(k), sane(&stamp_value(v.as_deref().unwrap_or_default()))));
+        s.push_str(&format!(" {}:{}", sane(k), sane(&stamp_value(k, v.as_deref().unwrap_or_default()))));
     }
     s.push_str(" <");
     for i in inputs {

@@ -22,7 +22,7 @@ use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int64};
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
-use crate::meta::{long_int, Kv, Meta, Value};
+use crate::meta::{Kv, Meta, Value};
 use crate::token;
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
@@ -476,8 +476,8 @@ pub fn value_plain(v: &str) -> bool {
 /// A bare value as a free key holds it, so that a header goes through a
 /// tool as it came. It is a number only when it is spelled as the writer
 /// spells that number: an int64 as its digits (`42`, `-5`; not `007`,
-/// `+5`, `-0`), and a finite double as [`float_token`] gives it
-/// (`0.5`, `0.004`; not `0.50`, `.5`, `1e5`). Any other token is
+/// `+5`, `-0`), and a finite double as [`token::key_double`] gives it
+/// (`0.5`, `2.0`; not `0.50`, `.5`, `5.`, `1e5`). Any other token is
 /// kept as it was read: a number in another spelling, one with more
 /// digits than a double holds, an integer past int64 (#601), `inf` and
 /// `nan` in any spelling, and every other word. What is read as a number
@@ -490,17 +490,9 @@ fn bare(v: &str) -> Value {
         return Value::Int(i);
     }
     match v.parse::<f64>() {
-        Ok(f) if f.is_finite() && float_token(f) == v => Value::Float(f),
+        Ok(f) if f.is_finite() && token::key_double(f) == v => Value::Float(f),
         _ => Value::Bare(v.to_string()),
     }
-}
-
-/// A float as a free key's bare token: the shortest positional token,
-/// except where that would read back as an integer that isn't this
-/// float (a magnitude past int64 and -0), which take the exponent form.
-fn float_token(f: f64) -> String {
-    let t = token::double(f);
-    if long_int(&t) || t == "-0" { format!("{f:e}") } else { t }
 }
 
 /// Whether `v` reads back as the bare token it is: not empty, no blank
@@ -724,11 +716,7 @@ impl Header {
                 Value::Bare(s) => !bare_ok(s),
                 Value::Int(_) | Value::Float(_) => false,
             };
-            let token = match &k.val {
-                Value::Float(f) => float_token(*f),
-                v => v.to_string(),
-            };
-            kv(&mut b, &k.key, &token, quoted);
+            kv(&mut b, &k.key, &k.val.to_string(), quoted);
         }
         for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
             kv(&mut b, &format!("n{i}"), &ax.n.to_string(), false);
@@ -758,10 +746,12 @@ impl Header {
     /// refused where RSF cannot hold them: more than nine axes, a count
     /// past the C tools' int, a free key with an axis key's name, or a
     /// label, unit, text value or history line holding a newline or the
-    /// binary separator. Text is written quoted, and a number bare, an
-    /// integer as its digits and a float as the shortest positional token
-    /// that reads back. A bare token kept from a header is written bare,
-    /// as it was read.
+    /// binary separator. Text is written quoted. A number is written
+    /// bare, an integer as its digits and a float as
+    /// [`token::key_double`] gives it: positional, the shortest token
+    /// that reads back, with `.0` on a whole number so that it reads back
+    /// as a float. A bare token kept from a header is written bare, as
+    /// it was read.
     pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
         check_meta(m)?;
         self.axes = m.axes.clone();
@@ -1821,9 +1811,13 @@ mod tests {
             ("0.50", bare("0.50"), "0.50"),
             (".5", bare(".5"), ".5"),
             ("5.", bare("5."), "5."),
+            ("2.0", Value::Float(2.0), "2.0"),
+            ("0.0", Value::Float(0.0), "0.0"),
+            ("-0.0", Value::Float(-0.0), "-0.0"),
             ("1e5", bare("1e5"), "1e5"),
             ("1E5", bare("1E5"), "1E5"),
             ("1e-5", bare("1e-5"), "1e-5"),
+            ("1e20", bare("1e20"), "1e20"),
             ("1e999", bare("1e999"), "1e999"),
             ("-1e999", bare("-1e999"), "-1e999"),
             ("inf", bare("inf"), "inf"),
@@ -1858,10 +1852,12 @@ mod tests {
             ("1362117600.123456789", bare("1362117600.123456789"), "1362117600.123456789"),
             ("2013.10", bare("2013.10"), "2013.10"),
             ("1234e56", bare("1234e56"), "1234e56"),
-            // C's token for the double 1e20
+            // C's token for the double 1e20, and the writer's own
             ("100000000000000000000", bare("100000000000000000000"), "100000000000000000000"),
+            ("100000000000000000000.0", Value::Float(1e20), "100000000000000000000.0"),
             // 2^62 to its last digit is not the writer's spelling of that double
             ("4611686018427387904.0", bare("4611686018427387904.0"), "4611686018427387904.0"),
+            ("4611686018427388000.0", Value::Float((1u64 << 62) as f64), "4611686018427388000.0"),
         ];
         for (tok, want, out) in &table {
             let mut line = format!("k={tok}");
@@ -1875,6 +1871,45 @@ mod tests {
         }
         // a key with no value binds nothing, so there is no key to write
         assert_eq!(rewritten("n1=2\nk=\n"), (None, None));
+    }
+
+    #[test]
+    fn a_float_set_in_memory_is_positional_and_reads_back_as_the_same_float() {
+        for (f, tok) in [
+            (2.0, "2.0"),
+            (-0.0, "-0.0"),
+            (0.0, "0.0"),
+            (1e5, "100000.0"),
+            (1e20, "100000000000000000000.0"),
+            ((1u64 << 62) as f64, "4611686018427388000.0"),
+            (0.5, "0.5"),
+            (1e-5, "0.00001"),
+            (0.1 + 0.2, "0.30000000000000004"),
+            (1362117600.1234567, "1362117600.1234567"),
+        ] {
+            let mut m = Meta::of_shape(&[2]);
+            m.set("k", f).unwrap();
+            assert_eq!(m.get("k").map(Value::to_string).as_deref(), Some(tok));
+            let mut h = Header::default();
+            h.set_meta(&m).unwrap();
+            let out = String::from_utf8(h.compose(None)).unwrap();
+            assert!(out.lines().any(|l| l == format!("k={tok}")), "k={tok} in {out}");
+            let back = Header::read(out.as_bytes()).unwrap().meta();
+            assert!(identical(back.get("k").unwrap(), &Value::Float(f)), "{tok} read back as {:?}", back.get("k"));
+        }
+        // one that is no number is written as its word, and read back it
+        // is that word, which still gives its number
+        for (f, word) in [(f64::INFINITY, "inf"), (f64::NEG_INFINITY, "-inf"), (f64::NAN, "nan")] {
+            let mut m = Meta::of_shape(&[2]);
+            m.set("k", f).unwrap();
+            let mut h = Header::default();
+            h.set_meta(&m).unwrap();
+            let out = String::from_utf8(h.compose(None)).unwrap();
+            assert!(out.lines().any(|l| l == format!("k={word}")), "k={word} in {out}");
+            let back = Header::read(out.as_bytes()).unwrap().meta();
+            assert_eq!(back.get("k"), Some(&Value::Bare(word.into())));
+            assert_eq!(back.get("k").and_then(Value::as_f64).map(f64::to_bits), Some(f.to_bits()));
+        }
     }
 
     #[test]
@@ -1905,6 +1940,10 @@ mod tests {
                 let t = token::double(d);
                 assert!(!t.contains(['e', 'E']), "{t} is in exponent form");
                 assert_eq!(parse_double(&t).map(f64::to_bits), Some(d.to_bits()), "{t}");
+                // a free key's token too, and it reads back as a float
+                let t = token::key_double(d);
+                assert!(!t.contains(['e', 'E']), "{t} is in exponent form");
+                assert!(matches!(bare(&t), Value::Float(f) if f.to_bits() == d.to_bits()), "{t}");
             }
         }
         assert_eq!((token::double(f64::NAN), token::double(f64::NEG_INFINITY)), ("nan".into(), "-inf".into()));
