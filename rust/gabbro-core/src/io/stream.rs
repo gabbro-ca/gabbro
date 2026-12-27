@@ -109,6 +109,26 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// `path` names the file `f` has open; false when nothing is there. On
+/// unix by device and inode from a stat, which opens nothing.
+pub(crate) fn names(path: &Path, f: &File) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::metadata(path), f.metadata()) {
+            (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        match (Handle::from_path(path), f.try_clone().and_then(Handle::from_file)) {
+            (Ok(x), Ok(y)) => x == y,
+            _ => false,
+        }
+    }
+}
+
 /// The number of the descriptor of this process that `path` names, by its
 /// own name or through a link: `/dev/fd/3`, `/dev/stdout` (a link to
 /// `fd/1`, or on Linux to `/proc/self/fd/1`), `/proc/self/fd/1`,

@@ -27,11 +27,11 @@ use arrow_buffer::{Buffer, ScalarBuffer};
 use arrow_ipc::reader::StreamReader;
 use arrow_ipc::writer::StreamWriter;
 use arrow_schema::{DataType, Field, FieldRef, Schema, SchemaRef};
-use same_file::Handle;
 use serde_json::{Map, Value};
 
 use super::dtype::Dtype;
 use super::Block;
+use super::stream::names;
 use super::zarr::{attribute, meta_of, ATTR, CHUNK_BYTES};
 use super::{Sink, Source};
 use crate::meta::Meta;
@@ -247,7 +247,7 @@ enum OutFile {
     /// This run made it: removed by its name while the name still leads
     /// to it, and emptied otherwise. Through a link to nothing, the name
     /// is the link's target, and the link is left.
-    Made(PathBuf, Handle),
+    Made(PathBuf, File),
     /// It was there before: emptied.
     Overwrote(File),
 }
@@ -277,14 +277,16 @@ impl ArrowOut {
 
     /// A stream to the file at `path`, created (or emptied) now.
     pub fn create(path: &Path) -> Result<ArrowOut> {
-        let fail = |e: std::io::Error| Error::io(format!("cannot create '{}': {e}", path.display()));
         let existed = fs::metadata(path).is_ok();
         let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
-        let f = File::create(path).map_err(fail)?;
+        let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
         // only a regular file is this run's to clean up, not a pipe or a
         // device: asked of the open file, wherever its path leads
         let ours = f.metadata().is_ok_and(|m| m.is_file());
-        let file = if ours {
+        // a second handle on the open file (C's dup), for the cleanup.
+        // without one (the process is out of descriptors) the run goes on
+        // and a failed one leaves the file as far as it got
+        let file = f.try_clone().ok().filter(|_| ours).map(|held| {
             // the name a file this run made is removed by: through a link
             // to nothing, the link's target, which `File::create` made
             let made = match (existed, link) {
@@ -292,15 +294,11 @@ impl ArrowOut {
                 (false, true) => fs::canonicalize(path).ok(),
                 (false, false) => Some(path.to_path_buf()),
             };
-            // a second handle on the open file (C's dup), for the cleanup
-            let held = f.try_clone().map_err(fail)?;
-            Some(match made {
-                Some(p) => OutFile::Made(p, Handle::from_file(held).map_err(fail)?),
+            match made {
+                Some(p) => OutFile::Made(p, held),
                 None => OutFile::Overwrote(held),
-            })
-        } else {
-            None
-        };
+            }
+        });
         let out = Box::new(BufWriter::with_capacity(1 << 20, f));
         Ok(ArrowOut { file, out: Some(out), state: None, done: false })
     }
@@ -462,12 +460,10 @@ impl Drop for ArrowOut {
         match file {
             OutFile::Made(p, made) => {
                 // a removal is by name, so the name is asked first whether
-                // it still leads to the file this run made (a stat before
-                // the open, which would wait on a named pipe put there)
-                let named = fs::metadata(&p).is_ok_and(|m| m.is_file()) && Handle::from_path(&p).is_ok_and(|h| h == made);
-                let removed = named && fs::remove_file(&p).is_ok();
+                // it still leads to the file this run made
+                let removed = names(&p, &made) && fs::remove_file(&p).is_ok();
                 if !removed {
-                    let _ = made.as_file().set_len(0);
+                    let _ = made.set_len(0);
                 }
             }
             // through the handle, wherever the file's name went
