@@ -94,7 +94,8 @@ impl Wavelet {
     /// The wavelet, every option checked: a count given, the options of
     /// the one type given, and its frequencies below the Nyquist 1/(2 d1),
     /// the Ormsby corners strictly ascending from zero or more (the
-    /// interval and the Ricker frequency are positive by their type). The peak is at the middle of the trace unless --t0 says.
+    /// interval and the Ricker frequency are positive by their type). The
+    /// peak is at the middle of the trace unless --t0 says.
     pub fn plan(&self) -> Result<WaveletPlan> {
         let kind = self.kind.unwrap_or_default();
         let Some(n1) = self.n1.map(NonZeroUsize::get) else { bail!("no --n1 says how many samples") };

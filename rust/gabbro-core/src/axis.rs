@@ -25,7 +25,9 @@ impl Axis {
 
     /// The sampling interval of this axis, axis `k` (from 1) of its
     /// header, refused where it is not finite and above zero: the one
-    /// check every tool that steps along an axis makes of its header.
+    /// check of the interval, for the tools that make one (rust/README.md
+    /// lists them). gain, mutter and window make none: they read `d` as
+    /// the header has it, as in C.
     pub fn interval(&self, k: usize) -> crate::Result<Positive> {
         match Positive::new(self.d) {
             Some(d) => Ok(d),

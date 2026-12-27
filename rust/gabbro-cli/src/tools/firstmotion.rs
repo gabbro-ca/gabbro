@@ -63,9 +63,11 @@ use crate::tools::ToolArgs;
                   start is that instant plus its start, and a row of --polout names its station's id at that index, \
                   from 0. Also refused, in one line each: a --picks or --events not of its layout (stalta's events \
                   among them), or that names an event, a station or a start the record does not hold, the row \
-                  named; a --before, --after or --snr not positive and finite, or an --after shorter than one \
-                  sample; an --nmin below 1; a --frac outside (0.5, 1]. One trace is held at a time; as a step of gb \
-                  chain the record is held whole, and --polout is refused.\n\n\
+                  named; an --after shorter than one sample; an --nmin below 1; a --frac outside (0.5, 1]. A \
+                  --before, --after or --snr that is not finite and above zero is refused as the command line is \
+                  read, before --up and the tables are looked at, in the lines every option's value is refused \
+                  in (error: invalid value ..., then a line pointing to --help) at status 2. One trace is held at a \
+                  time; as a step of gb chain the record is held whole, and --polout is refused.\n\n\
                   Which sign is up. A wrong --up turns every blast into one that is not, with frac near 0, so --up \
                   has no default: a run without it, or with a value other than 1 or -1, is refused with a line that \
                   points here. There are three ways to tell. The record's metadata: for FDSN data, the dip of the \
@@ -124,7 +126,9 @@ pub struct Args {
 
 impl Args {
     /// What the run is asked, checked in C's order: --up first, then the
-    /// two tables named, then the numbers.
+    /// two tables named, then --nmin and --frac. A --before, --after or
+    /// --snr that is not finite and above zero never comes this far:
+    /// its parser has refused it as the command line was read.
     fn args(&self) -> Result<FirstmotionArgs> {
         let up = firstmotion::up(self.up.as_deref())?;
         let Some(picks) = self.picks.clone() else { bail!("--picks must be given, the picks pickphase writes") };

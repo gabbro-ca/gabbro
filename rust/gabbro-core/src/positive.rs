@@ -21,6 +21,7 @@ impl Positive {
         if v.is_finite() && v > 0.0 { Some(Positive(v)) } else { None }
     }
 
+    /// The value as a plain `f64`, for the arithmetic.
     pub const fn get(self) -> f64 {
         self.0
     }

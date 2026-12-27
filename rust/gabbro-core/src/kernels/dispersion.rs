@@ -113,8 +113,9 @@ impl Dispersion {
         (self.vmax - self.vmin) / (self.nv.get() - 1) as f64
     }
 
-    /// The bins kept of a trace of `n1` samples `d1` apart. Refuses a --pad shorter than the trace, a --fmax that
-    /// is not finite or is below --fmin, and a band that holds no bin.
+    /// The bins kept of a trace of `n1` samples `d1` apart. Refuses a
+    /// --pad shorter than the trace, a --fmax that is not finite or is
+    /// below --fmin, and a band that holds no bin.
     pub fn band(&self, n1: usize, d1: Positive) -> Result<Band> {
         let d1 = d1.get();
         let nfft = self.pad.map_or(n1, NonZeroUsize::get);

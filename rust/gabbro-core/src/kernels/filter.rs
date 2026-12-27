@@ -109,13 +109,13 @@ pub struct FilterPlan(ZeroPhase);
 impl FilterPlan {
     /// Settle `resp` for traces of `n1` samples at interval `d1`, zero
     /// padded past the filter's effective length when `pad`. Refuses an
-    /// empty axis, a breakpoint past the Nyquist
-    /// 1/(2 d1), and a padded transform whose buffers, every worker's
-    /// scratch and the plans, do not fit `budget` bytes ([`padded_len`]),
-    /// before any of them is allocated. A one-sample trace is taken:
-    /// unpadded its one bin is the zero frequency, so it comes out scaled
-    /// by the response there; padded it is the zero lag of the filter's
-    /// impulse response, the linear convolution at its one sample.
+    /// empty axis, a breakpoint past the Nyquist 1/(2 d1), and a padded
+    /// transform whose buffers, every worker's scratch and the plans, do
+    /// not fit `budget` bytes ([`padded_len`]), before any of them is
+    /// allocated. A one-sample trace is taken: unpadded its one bin is the
+    /// zero frequency, so it comes out scaled by the response there;
+    /// padded it is the zero lag of the filter's impulse response, the
+    /// linear convolution at its one sample.
     pub fn new(n1: usize, d1: Positive, resp: &Response, pad: bool, budget: u64) -> Result<FilterPlan> {
         let d1 = d1.get();
         if n1 == 0 {
