@@ -3644,8 +3644,10 @@ impl SlopeBy {
     /// steps past the whole trace, then --dip's type and its every axis
     /// against the input's (its samples are held to the trace as each
     /// panel reads them). `words` end the refusals: what the tool does
-    /// along axis 2 and between two traces.
-    fn slope(&self, m: &Meta, words: [&str; 2]) -> Result<Panels> {
+    /// along axis 2 and between two traces. --dip is read beside the
+    /// input a block at a time, so a store is opened under the pipeline's
+    /// `budget` (--mem), as the input is.
+    fn slope(&self, m: &Meta, words: [&str; 2], budget: u64) -> Result<Panels> {
         let [along, between] = words;
         if m.axes.len() < 2 {
             bail!("the input has no axis 2 to {along}");
@@ -3673,7 +3675,7 @@ impl SlopeBy {
             SlopeBy::P(p) => return Ok(Panels { n1, n2, slope: SlopeSrc::Const(*p) }),
             SlopeBy::Dip(path) => path,
         };
-        let file = crate::io::Reader::open(Some(path))?;
+        let file = crate::io::Reader::open_within(Some(path), Some(budget))?;
         let dtype = file.dtype();
         if Precision::of(dtype).is_none() {
             bail!("--dip must be float or double, and {} is {}", path.display(), dtype.name());
@@ -3906,8 +3908,13 @@ pub fn pwd(args: SlopeBy) -> Result<Step> {
 
 impl StepSpec for PwdSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// --dip is opened under the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         real_only("pwd", dtype)?;
-        let Panels { n1, n2, slope } = self.0.slope(m, ["predict along", "predict"])?;
+        let Panels { n1, n2, slope } = self.0.slope(m, ["predict along", "predict"], budget)?;
         let out = plane_out(dtype, slope.double());
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
@@ -3987,8 +3994,13 @@ pub fn pwsmooth(args: SlopeBy, rect: NonZeroUsize, notes: Notes) -> Result<Step>
 
 impl StepSpec for PwsmoothSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        self.start_within(m, dtype, mem::default_budget())
+    }
+
+    /// --dip is opened under the pipeline's budget (--mem).
+    fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         real_only("pwsmooth", dtype)?;
-        let Panels { n1, n2, slope } = self.args.slope(m, ["smooth across", "smooth"])?;
+        let Panels { n1, n2, slope } = self.args.slope(m, ["smooth across", "smooth"], budget)?;
         let out = plane_out(dtype, slope.double());
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));

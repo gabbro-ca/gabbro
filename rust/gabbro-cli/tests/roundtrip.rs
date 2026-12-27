@@ -1250,6 +1250,20 @@ fn a_compressed_store_whose_row_of_chunks_is_past_mem_is_refused_before_any_outp
         refused(o, tool[0]);
     }
     assert!(!dir.join("t.rsf").exists());
+    // a chain's --mem also holds the stores its steps read beside the
+    // input, a block at a time: matchfilter's --green and the plane-wave
+    // tools' --dip
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for step in [&["matchfilter", "--green=z.zarr"][..], &["pwd", "--dip=z.zarr"], &["pwsmooth", "--dip=z.zarr"]] {
+        let o = gb(&dir, &[&["chain", "--mem=2e-7", "in.rsf", "out.rsf", "--"][..], step].concat()).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(err.contains(&format!("chain: {}: z.zarr:", step[0])) && err.contains("more than the 0.000000199 GB budget"), "{step:?}: {err}");
+        refused(o, step[0]);
+    }
+    // winselect opens a store a second time, for the windows it keeps
+    ok(gb(&dir, &["winselect", "--keep=0.5", "--mem=1", "z.zarr", "w.rsf"]).output().unwrap());
+    let kept = read_rsf(&dir.join("w.rsf")).2;
+    assert!(!kept.is_empty() && kept.len().is_multiple_of(6 * 5) && kept.iter().all(|&x| x == 0.0), "{} samples", kept.len());
     // enough --mem reads it, and a tool with none reads it on its default budget
     ok(gb(&dir, &["transp", "--mem=1", "z.zarr", "t.rsf"]).output().unwrap());
     ok(gb(&dir, &["cp", "z.zarr", "c.rsf"]).output().unwrap());
