@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eb8e5485` (2026-12-26) Merge macos-rerun-first-attempt: ci: the macos rerun starts on a run's first attempt only, and holds no concurrency group (#700)
 - `f52624f8e` (2026-12-26) ci: the macos rerun starts on a run's first attempt only, and holds no concurrency group
 - `412cf030` (2026-12-24) Merge wave-suite-w2-merged: wave-suite: the explosion, elastic2d's cuda backend and the five additions for the adjoints merged in gabbro-wave (#692)
 - `669e6827` (2026-12-24) Merge zerocross-nonfinite: zerocross: a trace holding a sample that is not finite is left out and counted (#691)
