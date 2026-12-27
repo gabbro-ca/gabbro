@@ -998,6 +998,48 @@ fn histogram_bins_past_memory_are_refused_before_counting() {
     }
 }
 
+/// Two calls that ran before the options were typed, and run in C, run
+/// still: --knot is the spline's, so the running mean never reads it,
+/// and an infinite --ratio brings no bin down. What each refuses it
+/// refuses in a line of its own, at status 1.
+#[test]
+fn a_knot_under_gauss_is_ignored_and_an_infinite_ratio_is_taken() {
+    let dir = workdir("knot-ratio");
+    let x: Vec<f32> = (0..3 * 64).map(|i| ((i * 37 % 29) as f32 - 14.0) * 0.25 + 0.01 * (i % 64) as f32).collect();
+    cube(&dir, "x.rsf", &[64, 3], &x);
+    let run = |args: &[&str], out: &str| gb(&dir, &[args, &["x.rsf", out][..]].concat()).output().unwrap();
+    let gauss = ["detrend", "--type=gauss", "--smooth=0.02"];
+    ok(run(&gauss, "plain.rsf"));
+    let plain = read_rsf(&dir.join("plain.rsf")).2;
+    for knot in ["0", "-1", "nan", "inf", "0.05"] {
+        let o = ok(run(&[&gauss[..], &[&format!("--knot={knot}")[..]]].concat(), "knot.rsf"));
+        assert!(o.stderr.is_empty(), "--knot={knot}: {}", String::from_utf8_lossy(&o.stderr));
+        let (hdr, _, data) = read_rsf(&dir.join("knot.rsf"));
+        assert_eq!(data, plain, "--knot={knot} under gauss changes nothing");
+        assert!(hdr.contains(&format!("# detrend {} type:gauss smooth:0.02 knot:", gabbro_core::VERSION)), "{hdr}");
+    }
+    let local = ["deburst", "--domain=freq", "--back=local", "--rect=3"];
+    ok(run(&[&local[..], &["--ratio=inf"]].concat(), "inf.rsf"));
+    let (hdr, _, data) = read_rsf(&dir.join("inf.rsf"));
+    assert!(hdr.contains("ratio:inf"), "{hdr}");
+    // no bin is past an infinite threshold: the trace comes back through its transform
+    assert!(data.iter().zip(&x).all(|(a, b)| (a - b).abs() < 1e-4), "an infinite --ratio brings nothing down");
+    for (args, line) in [
+        (&["detrend", "--knot=0"][..], "detrend: --knot=0 must be positive, the spline's knot spacing in axis-1 units\n"),
+        (&["detrend", "--knot=-0.1"][..], "detrend: --knot=-0.1 must be positive, the spline's knot spacing in axis-1 units\n"),
+        (&["detrend", "--knot=nan"][..], "detrend: --knot=nan is not finite\n"),
+        (&["detrend", "--knot=inf"][..], "detrend: --knot=inf is not finite\n"),
+        (&[&local[..], &["--ratio=0"]].concat()[..], "deburst: --ratio=0 must be positive\n"),
+        (&[&local[..], &["--ratio=-3"]].concat()[..], "deburst: --ratio=-3 must be positive\n"),
+        (&[&local[..], &["--ratio=nan"]].concat()[..], "deburst: --ratio=nan must be positive\n"),
+    ] {
+        let o = run(args, "no.rsf");
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert_eq!(String::from_utf8_lossy(&o.stderr), line, "{args:?}");
+        assert!(!dir.join("no.rsf").exists(), "{args:?} leaves no output");
+    }
+}
+
 #[test]
 fn a_one_sample_trace_is_resampled_stretched_and_filtered() {
     // three traces of one sample each at t=0.1: resamp and stretch keep the

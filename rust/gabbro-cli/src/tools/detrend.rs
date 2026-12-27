@@ -12,7 +12,7 @@ use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::detrend::{Kind, Params};
 use gabbro_core::pipeline::{side, steps, Step};
-use gabbro_core::{bail, Positive, Result};
+use gabbro_core::{bail, token, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -50,8 +50,8 @@ pub struct Args {
     #[arg(id = "type", long = "type", value_parser = PossibleValuesParser::new(Kind::NAMES).try_map(|s| s.parse::<Kind>()), default_value = "spline")]
     pub kind: Kind,
     /// --type=spline: the knot spacing in axis-1 units; must be given
-    #[arg(long, value_parser = cli::positive)]
-    pub knot: Option<Positive>,
+    #[arg(long)]
+    pub knot: Option<f64>,
     /// the Gaussian's standard deviation in axis-1 units; spline: for the knot values (0 takes the trace at the knot), default
     /// --knot/2; gauss: the running mean's, and must be given
     #[arg(long)]
@@ -81,16 +81,27 @@ pub struct Args {
 }
 
 impl Args {
-    fn params(&self) -> Params {
-        Params {
+    /// The options as the kernel takes them. --knot is the spline's: the
+    /// running mean never reads it, as in C, so whatever it holds under
+    /// --type=gauss is let by, and only a spline holds it to a spacing.
+    fn params(&self) -> Result<Params> {
+        let knot = match (self.kind, self.knot) {
+            (Kind::Spline, Some(k)) if !k.is_finite() => bail!("--knot={} is not finite", token::double(k)),
+            (Kind::Spline, Some(k)) => match Positive::new(k) {
+                Some(k) => Some(k),
+                None => bail!("--knot={} must be positive, the spline's knot spacing in axis-1 units", token::double(k)),
+            },
+            _ => None,
+        };
+        Ok(Params {
             kind: self.kind,
-            knot: self.knot,
+            knot,
             smooth: self.smooth,
             npass: self.npass,
             conv: self.conv,
             taper: self.taper,
             subtract: !self.no_subtract,
-        }
+        })
     }
 
     fn budget(&self) -> Result<u64> {
@@ -116,16 +127,16 @@ impl ToolArgs for Args {
         if self.trendout.is_some() {
             bail!("--trendout writes a second file, which a step of a chain cannot; run gb detrend alone for it");
         }
-        steps::detrend(self.params())
+        steps::detrend(self.params()?)
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let Some(tpath) = self.trendout.as_deref() else {
-            return cli::run_step(Self::NAME, m, &self.common, self.mem, steps::detrend(self.params())?);
+            return cli::run_step(Self::NAME, m, &self.common, self.mem, steps::detrend(self.params()?)?);
         };
         // the same-file rule first, as C's front end has it while it parses
         cli::side_outputs(&self.common, &[], &[("trendout", Some(tpath))])?;
-        let params = self.params();
+        let params = self.params()?;
         params.check()?;
         let budget = self.budget()?;
         let (inputs, output) = self.common.files(1)?;
