@@ -1789,8 +1789,8 @@ fn histogram_bins_past_memory_are_refused_before_counting() {
 
 /// Two calls that ran before the options were typed, and run in C, run
 /// still: --knot is the spline's, so the running mean never reads it,
-/// and an infinite --ratio brings no bin down. What each refuses it
-/// refuses in a line of its own, at status 1.
+/// and an infinite --ratio is taken. What each refuses it refuses in a
+/// line of its own, at status 1.
 #[test]
 fn a_knot_under_gauss_is_ignored_and_an_infinite_ratio_is_taken() {
     let dir = workdir("knot-ratio");
@@ -1835,6 +1835,14 @@ fn a_knot_under_gauss_is_ignored_and_an_infinite_ratio_is_taken() {
         data.iter().zip(&x).all(|(a, b)| (a - b).abs() < 1e-4),
         "an infinite --ratio brings nothing down"
     );
+    // where a running median is 0 the threshold is nan (inf times 0), and
+    // the hard clip leaves the bin: a constant trace comes back as it
+    // came, where C's hard clip writes it nan
+    cube(&dir, "ones.rsf", &[64, 1], &[1.0f32; 64]);
+    let args = [&local[..], &["--ratio=inf", "ones.rsf", "ones-out.rsf"]].concat();
+    ok(gb(&dir, &args).output().unwrap());
+    let ones = read_rsf(&dir.join("ones-out.rsf")).2;
+    assert!(ones.iter().all(|v| (v - 1.0).abs() < 1e-6), "{ones:?}");
     for (args, line) in [
         (
             &["detrend", "--knot=0"][..],

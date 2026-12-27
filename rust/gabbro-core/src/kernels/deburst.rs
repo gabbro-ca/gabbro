@@ -69,8 +69,11 @@ pub enum Back {
     Global(Level),
     /// `ratio` times the running median of the magnitude over the
     /// `2 rect - 1` bins around a bin, the box clipped at the ends. The
-    /// ratio only multiplies, so an infinite one is taken, as in C: no
-    /// bin is past it and none is brought down.
+    /// ratio only multiplies, so an infinite one is taken, as C takes
+    /// one: no bin is past an infinite threshold. Where a bin's running
+    /// median is exactly 0 the threshold is nan (inf times 0): the hard
+    /// clip leaves that bin, where C's writes the trace nan, and the
+    /// soft clip brings it to zero, as C's does.
     Local {
         rect: NonZeroUsize,
         ratio: f64,

@@ -5817,6 +5817,20 @@ mod tests {
         let mut m3 = m.clone();
         m3.axes.push(Axis::new(2, 1.0, 0.0));
         assert!(err(&args, &m3).starts_with("axis 3 has 2 indices"));
+        // a header interval that is not finite and above zero, the whole line
+        for (d, said) in [
+            (0.0, "0"),
+            (-0.01, "-0.01"),
+            (f64::NAN, "nan"),
+            (f64::INFINITY, "inf"),
+        ] {
+            let mut md = m.clone();
+            md.axes[0].d = d;
+            let want = format!(
+                "axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"
+            );
+            assert_eq!(err(&args, &md), want);
+        }
         let short = FirstmotionArgs {
             params: firstmotion::Params {
                 after: pos(0.0099),
@@ -5896,6 +5910,26 @@ mod tests {
             "--fmax=60 is not below the Nyquist frequency 50 Hz"
         );
         assert!(zerocross_input(&m, Dtype::I32, "v.rsf", &z).is_err());
+        // the lag axis: an interval that is not finite and above zero, then
+        // an origin that is not finite, each in its whole line
+        for (d, said) in [
+            (0.0, "0"),
+            (-0.01, "-0.01"),
+            (f64::NAN, "nan"),
+            (f64::INFINITY, "inf"),
+        ] {
+            let mut md = m.clone();
+            md.axes[0].d = d;
+            let want = format!(
+                "axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"
+            );
+            assert_eq!(err(&md, &z), want);
+        }
+        for o in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let mut mo = m.clone();
+            mo.axes[0].o = o;
+            assert_eq!(err(&mo, &z), "axis 1 must be lag, with a finite o1");
+        }
         let mut named = m.clone();
         named.axes.push(Axis::new(2, 1.0, 0.0));
         named.set("xcorr_blocks", "ZZ,RR").unwrap();

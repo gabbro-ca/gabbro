@@ -178,11 +178,13 @@ mod tests {
 
     #[test]
     fn a_plain_multiply_and_add_is_not_fused_where_the_target_has_an_fma() {
-        // only mul_add fuses: velan, slant, deco's recursion and the fold
-        // of dot write * and + inside clones that have an FMA, and their
-        // bytes are the same on every cpu because the product is rounded
-        // on its own there. the operands come through black_box and the
-        // dispatcher, so nothing is folded when the test is compiled
+        // only mul_add fuses: velan's and slant's sums and deco's
+        // `x[t] - dot(..)` are in clones that have an FMA, and deco's
+        // recursion is plain code, which has one on arm64. their bytes
+        // are the same on every cpu because a product written with * is
+        // rounded on its own there. the operands come through black_box
+        // and the dispatcher, so nothing is folded when the test is
+        // compiled
         use std::hint::black_box;
         let (x, y) = (1.0 + 2f64.powi(-30), 1.0 - 2f64.powi(-30));
         // x y is 1 - 2^-60, which rounds to 1: 0 unfused, -2^-60 fused

@@ -426,7 +426,18 @@ mod tests {
             );
             got.extend([digest(&d), digest(&f)]);
         }
-        let want: [u64; 10] = [
+        // a nan and an inf in the input: the field they leave is finite,
+        // so its bytes are pinned as the others are
+        let (n1, n2) = (41, 6);
+        let mut x = noise(n1 * n2 * 3, 33);
+        x[n1 + 7] = f64::NAN;
+        x[4 * n1 + 20] = f64::INFINITY;
+        let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+        let k = Dip::new(n1, n2, 5, 1, 5, 0.0, 2.0);
+        let (d, f) = (k.field(&x), k.field(&xf));
+        assert!(d.iter().all(|v| v.is_finite()) && f.iter().all(|v| v.is_finite()));
+        got.extend([digest(&d), digest(&f)]);
+        let want: [u64; 12] = [
             0x64a55100384d6bf9,
             0x2b8ddfa8433c623d,
             0x0599af755e7723e5,
@@ -437,6 +448,8 @@ mod tests {
             0x60571348237dceb5,
             0x9e0dbf99c18a8c98,
             0xdcc3a4e6a524fa40,
+            0xaf32fbb7648e73ba,
+            0xa448befddaf48268,
         ];
         assert_eq!(got, want, "{got:#x?}");
     }
