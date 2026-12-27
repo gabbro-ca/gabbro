@@ -39,7 +39,7 @@ pub struct Args {
     #[arg(long)]
     pub d: Option<f64>,
     /// origin of the new axis [default: 0]
-    #[arg(long)]
+    #[arg(id = "origin", long = "o", value_name = "O")]
     pub o: Option<f64>,
     /// label of the new axis
     #[arg(long)]

@@ -211,3 +211,18 @@ pub const TOOLS: &[Tool] = &[
     tool::<winselect::Args>(),
     tool::<zerocross::Args>(),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_command_line_passes_clap_s_own_checks() {
+        // clap checks a command (two arguments with one id, among them)
+        // only in a debug build and only when it is built, which the
+        // top-level parser does for every tool on any refusal
+        for t in TOOLS {
+            t.cli().debug_assert();
+        }
+    }
+}
