@@ -1,12 +1,19 @@
 # Working on the Rust core
 
+Updated 2026-12-26 23:07 MST
+
 For people and agents changing `rust/`. `CONTRIBUTING.md` still applies (sign-off, the clean-room statement, the PR checklist), and `rust/README.md` says how to build and test. This file is the practices the port has settled on.
+
+Two rules bind here that a coding agent breaks unless it is told:
+
+- The clean room (`CLEANROOM.md`, binding on every contributor and every agentic tool): never read or search Madagascar's source, wiki, selfdoc or manual. A contributor who has read its source in the last 12 months makes the statement of `CONTRIBUTING.md` sect. 2 and keeps to what it allows.
+- No commit names an AI tool as its author, committer or co-author: no `Co-Authored-By` trailer, whatever the tool suggests (`CONTRIBUTING.md` sect. 1a), and ci refuses a commit that has one. A PR's text carries no such line either.
 
 ## Output bytes
 
-The rebuild model and `gb repro` hold a tool to the same bytes on every CPU, and tests pin digests, so a change that moves a last bit is a change in behavior.
+On one machine and one build a tool writes the same bytes from the same inputs, whatever the thread count: the rebuild model and `gb repro` hold it to that (ADR 0018, and ADR 0083 on `main`). On another machine `gb repro` holds a tool to the comparison it declares (`exact`, a tolerance, or one of its own), and the FFT tools already differ in their last bits between CPUs. The kernels with fixed-order sums are still held to the same bytes on every CPU: their tests pin digests on every CI leg, as those of `dip`, `pwd` and `pwsmooth` do. So a change that moves a last bit is a change in behavior.
 
-- Don't reorder a floating-point sum, and don't swap `mul_add` for a separate multiply and add (or back), unless that is the point of the change and the PR says so. `iter().sum()` is a left fold today, but a parallel reduce is not.
+- Don't reorder a floating-point sum, and don't swap `mul_add` for a separate multiply and add (or back), unless that is the point of the change and the PR says so. `iter().sum()` on floats is a left fold today, from `-0.0`: an empty sum, or one of `-0.0` alone, is `-0.0` from `sum()` and `0.0` from a loop that starts at `0.0`. A parallel reduce is no left fold at all.
 - A long sum that should vectorize goes through the fixed-order lanes in `gabbro-core/src/lanes.rs`, not the compiler's choice of order.
 - Keep zero terms written out where they decide a sign or a NaN: `0.0 + x` turns `-0.0` into `0.0`, and `x * 0.0` is NaN for an infinite `x`.
 - A refactor of a kernel is checked against the previous build's output, on `f32` and `f64` input and on input with samples that are not finite, before it is called the same bytes.
@@ -32,13 +39,13 @@ Walk slices instead of indexing a whole buffer with offsets. The bounds checks d
 
 ## The command line
 
-- Options take `--key=value` only, through `Tool::cli()`.
-- A tool with two inputs takes the second as a positional argument and as a named option, so Python and `gb chain` can name it.
-- Renames of C's option names wait for the pass after parity, with no aliases.
+- Every long option takes its value after an `=`, which `Tool::cli()` sets for every tool; the one short option, `-o`, takes its file either way.
+- A tool whose C form reads a second input by position (`correlate`, `convolve`) takes it as the second positional or by a named option (`--with=`, `--filter=`), never both, so Python and `gb chain`, which name no positional, can give it.
+- C's option names stay until the one rename pass after parity (#534), and until then a tool takes no alias for an older name. Whether the C names come back as aliases after that pass has not been decided yet.
 
 ## Departures from C
 
-The port may improve on C and need not match it byte for byte. Each departure is listed in `rust/compat/departures.txt` (or `example-departures.txt`) under a comment saying why, with a dated entry in `rust/README.md` (`TZ=America/Denver date "+%Y-%m-%d %H:%M %Z"`).
+The port keeps C's behavior and drops C's idioms (ADR 0078, points 5 and 6): it may improve on C and need not match it byte for byte, and the reference suite's tolerances are the test. A bug found in the C tool is filed as an issue on `main` and fixed in the port. A departure a check reaches is listed in `rust/compat/departures.txt` (or `example-departures.txt`) under a comment saying why, and every departure, reached by a check or not, gets a dated entry in `rust/README.md` (`TZ=America/Denver date "+%Y-%m-%d %H:%M %Z"`).
 
 ## Dependencies
 
@@ -46,7 +53,9 @@ A new crate passes `cargo deny check` (`rust/deny.toml`) and gets its row in `do
 
 ## Before a PR
 
-- In `rust/`: `cargo fmt --all` (CI checks it), `cargo clippy --workspace --all-targets --release` with no warnings, and `cargo test --release --workspace`.
-- The reference suite and the examples against a mixed build, held to the departures: `python3 rust/compat/check_reference.py --build <mixed>` and `rust/compat/check_examples.py`. `--only <tool>` runs one tool's checks while working.
+- With the toolchain CI uses (`rustup toolchain install 1.98 --profile minimal --component clippy,rustfmt`; a newer rustfmt or clippy can disagree with it), in `rust/`, the lines of `.github/workflows/rust.yml`: `cargo +1.98 fmt --all` (CI runs it with `--check`), `cargo +1.98 build --release --locked`, `cargo +1.98 test --release --locked`, `cargo +1.98 clippy --release --locked --all-targets -- -D warnings` and `cargo +1.98 clippy --release --locked -p gabbro-py -- -D warnings`.
+- The wheel and its tests when a kernel, an option or `gabbro-py` changes, as the workflow's step runs them: `maturin build --release --locked -m gabbro-py/Cargo.toml -o wheels` (`uvx maturin`, as in `rust/README.md`), the wheel installed into a venv with numpy, pytest and `zarr>=3`, then `pytest -q -rs gabbro-py/tests`.
+- The reference suite and the examples against a mixed build (a folder holding a link to `rust/compat/gb` under every `build-make/gb*` name, as the workflow's "the mixed build" step makes it), held to the departures: `GB_C="$PWD/build-make/gb" python3 rust/compat/check_reference.py --build <mixed>`, and the same with `rust/compat/check_examples.py`. While working, `--only <tool>` runs one tool's checks (`check_reference.py` alone takes it), and `python3 -B scripts/test_examples.py --build <mixed> --tool <tool>` one tool's examples.
 - `rust/compat/check_params.py` when a tool's options change, and `uvx pre-commit run --all-files`.
+- A new `.rs` file starts with the header the others carry, written by hand: a comment saying what the file is for, then the two SPDX lines (the license and the copyright) and a `Provenance:` line, as in any file beside it. `make headers` does not stamp `.rs`, and `reuse lint` refuses a file without the SPDX lines.
 - PRs target the `rust` branch. Sign off every commit, merge commits too (`git merge --signoff`), and update a PR branch by merging, not by force-pushing.
