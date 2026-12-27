@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c16eef67f` (2026-12-26) rust: the README names the hex and Latin-1 cases and follows the Python changes
 - `c9d3498d6` (2026-12-26) rust: the warning on a file object without its header text is put on the caller's line
 - `35a0842d6` (2026-12-26) rust: the comments on the bare case name gb put as its other maker
 - `ff3092d7f` (2026-12-26) rust: Cube.replace and a pickled cube keep a bare token bare
