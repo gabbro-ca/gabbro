@@ -109,6 +109,41 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// `path` leads into `/dev` or `/proc`, by its own name or through a link
+/// (`/dev/stdout`, `/dev/fd/3`, `/proc/self/fd/1`, or a link to one): a
+/// device, or a file a descriptor of the caller's has open, which is not
+/// the run's to remove or empty. Links are followed a step at a time and
+/// each step's directory is asked for: `fs::canonicalize` on the whole
+/// path goes on through `/proc/self/fd/1` to the file behind it.
+pub(crate) fn through_dev(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        let mut p = path.to_path_buf();
+        // as many links as a system follows before it calls them a loop
+        for _ in 0..40 {
+            let dir = match p.parent() {
+                Some(d) if !d.as_os_str().is_empty() => d,
+                _ => Path::new("."),
+            };
+            let (Ok(dir), Some(name)) = (fs::canonicalize(dir), p.file_name()) else { return false };
+            if dir.starts_with("/dev") || dir.starts_with("/proc") {
+                return true;
+            }
+            match fs::read_link(dir.join(name)) {
+                // a relative target is from the link's own directory
+                Ok(to) => p = dir.join(to),
+                Err(_) => return false,
+            }
+        }
+        false
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        false
+    }
+}
+
 /// `p` in its ordinary form: on Windows, without the verbatim prefix that
 /// `fs::canonicalize` and the handle queries return (`\\?\D:\x` -> `D:\x`,
 /// `\\?\UNC\srv\share` -> `\\srv\share`), since these paths end up in `in=`
@@ -155,6 +190,38 @@ mod tests {
         assert_eq!(p(r"\\?\UNC\srv\share\x"), Path::new(r"\\srv\share\x"));
         assert_eq!(p(r"D:\data"), Path::new(r"D:\data"));
         assert_eq!(p(r"\\?\Volume{abc}\x"), Path::new(r"\\?\Volume{abc}\x"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_path_into_dev_or_proc_is_told_by_its_name_or_its_links() {
+        use std::os::unix::fs::symlink;
+        for p in ["/dev/stdout", "/dev/fd/1", "/dev/null"] {
+            assert!(through_dev(Path::new(p)), "{p}");
+        }
+        #[cfg(target_os = "linux")]
+        assert!(through_dev(Path::new("/proc/self/fd/1")));
+        let d = std::env::temp_dir().join(format!("gabbro-stream-{}-dev", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join("sub")).unwrap();
+        // a link, a link to that link by a relative name from another
+        // directory, and a name under a link to the directory
+        symlink("/dev/stdout", d.join("out")).unwrap();
+        symlink("../out", d.join("sub").join("chain")).unwrap();
+        symlink("/dev", d.join("devices")).unwrap();
+        for p in ["out", "sub/chain", "devices/null"] {
+            assert!(through_dev(&d.join(p)), "{p}");
+        }
+        // a file, a link to it, a link to nothing, a name nothing has and
+        // a directory
+        fs::write(d.join("file"), b"x").unwrap();
+        symlink("file", d.join("link")).unwrap();
+        symlink("nothing", d.join("dangling")).unwrap();
+        for p in ["file", "link", "dangling", "new", "sub"] {
+            assert!(!through_dev(&d.join(p)), "{p}");
+        }
+        assert!(!through_dev(Path::new("new.arrows")));
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

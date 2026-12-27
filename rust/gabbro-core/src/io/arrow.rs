@@ -31,6 +31,7 @@ use serde_json::{Map, Value};
 
 use super::dtype::Dtype;
 use super::Block;
+use super::stream::through_dev;
 use super::zarr::{attribute, meta_of, ATTR, CHUNK_BYTES};
 use super::{Sink, Source};
 use crate::meta::Meta;
@@ -225,8 +226,11 @@ impl Read for Tail {
 
 /// A stream being written, to stdout or a named `.arrows` file. Dropped
 /// without `finish`, a named file this run made is removed and a regular
-/// file it overwrote is emptied; a pipe or a device is left alone.
+/// file it overwrote is emptied; a pipe or a device is left alone, and so
+/// is anything reached through `/dev` or `/proc` (`-o /dev/stdout`).
 pub struct ArrowOut {
+    /// The named file a failed run cleans up; None for stdout and for
+    /// what is left alone.
     file: Option<OutFile>,
     out: Option<Box<dyn Write + Send>>,
     state: Option<Writing>,
@@ -272,13 +276,17 @@ impl ArrowOut {
         let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
         let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
         let file = match (existed, link) {
-            (true, _) => OutFile::Overwrote(path.to_path_buf()),
+            // a file a descriptor of the caller's has open (/dev/stdout
+            // after `>> app.log`) holds what the caller put there, and is
+            // not this run's to empty
+            _ if through_dev(path) => None,
+            (true, _) => Some(OutFile::Overwrote(path.to_path_buf())),
             // a link to nothing: `File::create` made its target
-            (false, true) => fs::canonicalize(path).map_or_else(|_| OutFile::Overwrote(path.to_path_buf()), OutFile::Made),
-            (false, false) => OutFile::Made(path.to_path_buf()),
+            (false, true) => Some(fs::canonicalize(path).map_or_else(|_| OutFile::Overwrote(path.to_path_buf()), OutFile::Made)),
+            (false, false) => Some(OutFile::Made(path.to_path_buf())),
         };
         let out = Box::new(BufWriter::with_capacity(1 << 20, f));
-        Ok(ArrowOut { file: Some(file), out: Some(out), state: None, done: false })
+        Ok(ArrowOut { file, out: Some(out), state: None, done: false })
     }
 
     /// The values array over `buf` (arrow's memory, shared, not copied).
@@ -543,11 +551,16 @@ mod tests {
         d
     }
 
-    /// A stream to `p` that fails part way: the header, then no traces.
-    fn fail_into(p: &Path) {
-        let mut out = ArrowOut::create(p).unwrap();
+    /// The start of a stream into `out`: the header, then less than its
+    /// traces.
+    fn begin(out: &mut ArrowOut) {
         out.start(&meta(3), Dtype::F32).unwrap();
         out.write(bytemuck::cast_slice(&[1.0f32; 4])).unwrap();
+    }
+
+    /// A stream to `p` that fails part way: the header, then no traces.
+    fn fail_into(p: &Path) {
+        begin(&mut ArrowOut::create(p).unwrap());
     }
 
     #[test]
@@ -571,6 +584,34 @@ mod tests {
         std::os::unix::fs::symlink("/dev/null", &link).unwrap();
         fail_into(&link);
         assert!(fs::symlink_metadata(&link).is_ok(), "the link to /dev/null is still there");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_run_empties_nothing_reached_through_dev_or_proc() {
+        use std::os::fd::AsRawFd;
+        let d = scratch("devfd");
+        let log = d.join("app.log");
+        fs::write(&log, b"precious\n").unwrap();
+        // the file as a shell's `>> app.log` holds it, named as
+        // `-o /dev/stdout` names it
+        let shell = fs::OpenOptions::new().append(true).open(&log).unwrap();
+        let mut out = ArrowOut::create(Path::new(&format!("/dev/fd/{}", shell.as_raw_fd()))).unwrap();
+        // macOS hands the descriptor back as it is; Linux opens the file
+        // anew through /proc, which empties it, as `> /dev/stdout` does
+        let before = fs::read(&log).unwrap();
+        begin(&mut out);
+        drop(out);
+        let after = fs::read(&log).unwrap();
+        assert!(
+            after.len() > before.len() && after.starts_with(&before),
+            "the file held {} bytes as the run began and {} after it failed",
+            before.len(),
+            after.len()
+        );
+        #[cfg(target_os = "macos")]
+        assert!(after.starts_with(b"precious\n"), "what the file held before the run is still there");
         let _ = fs::remove_dir_all(&d);
     }
 
