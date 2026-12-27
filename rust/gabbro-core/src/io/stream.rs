@@ -192,20 +192,68 @@ fn holds_descriptors(dir: &Path) -> bool {
     matches!(parts.as_slice(), [p, "fd"] | [p, "task", _, "fd"] if *p == pid)
 }
 
+// the C library's fcntl, which reads a descriptor's flags (std has no
+// call for them): whether it closes on exec, and how it was opened. the
+// numbers are the same on Linux, macOS and the BSDs.
+#[cfg(unix)]
+unsafe extern "C" {
+    fn fcntl(fd: std::ffi::c_int, cmd: std::ffi::c_int, ...) -> std::ffi::c_int;
+}
+#[cfg(unix)]
+const F_GETFD: std::ffi::c_int = 1;
+#[cfg(unix)]
+const FD_CLOEXEC: std::ffi::c_int = 1;
+#[cfg(unix)]
+const F_GETFL: std::ffi::c_int = 3;
+#[cfg(unix)]
+const O_ACCMODE: std::ffi::c_int = 3;
+#[cfg(unix)]
+const O_RDONLY: std::ffi::c_int = 0;
+
+/// `f`'s descriptor made as one a caller passed in is: without the
+/// close-on-exec flag, which every file this program opens carries.
+#[cfg(all(test, unix))]
+pub(crate) fn passed_in(f: &File) -> i32 {
+    use std::os::fd::AsRawFd;
+    let n = f.as_raw_fd();
+    // SAFETY: F_SETFD (2) sets the flags of a descriptor the test owns.
+    assert_eq!(unsafe { fcntl(n, 2, 0) }, 0);
+    n
+}
+
 /// Descriptor `n` of this process, which `path` names ([`descriptor`]),
 /// duplicated (C's `dup`): the same open file, so what is written goes
 /// where the descriptor stands (after what a `>>` kept) and nothing is
-/// opened or emptied.
+/// opened or emptied. Only a descriptor the caller passed in for writing
+/// is taken. A number nothing was redirected to may be a file this run
+/// opened itself (its own output, say), which closes on exec as every
+/// file this program opens does and as no descriptor that came through
+/// an exec can; and one passed for reading would fail at the first flush.
 pub(crate) fn duplicate(n: i32, path: &Path) -> Result<File> {
     #[cfg(unix)]
     {
         use std::os::fd::BorrowedFd;
-        // the name is there only while the descriptor is open
-        if fs::metadata(path).is_err() {
+        // SAFETY: these two commands only read the flags of a descriptor,
+        // and fail on a number that is not open.
+        let (closes, mode) = unsafe { (fcntl(n, F_GETFD), fcntl(n, F_GETFL)) };
+        if closes < 0 || mode < 0 {
             bail!("cannot create '{}': descriptor {n} is not open", path.display());
         }
-        // SAFETY: the descriptor is open (its name was just found) and is
-        // only duplicated here, never read, written or closed; a number
+        if closes & FD_CLOEXEC != 0 {
+            bail!(
+                "cannot create '{}': descriptor {n} is not one the caller passed in (this run opened it itself); pass \
+                 one with a redirection, as in {n}>file",
+                path.display()
+            );
+        }
+        if mode & O_ACCMODE == O_RDONLY {
+            bail!(
+                "cannot create '{}': descriptor {n} is not open for writing; pass it with {n}>file or {n}>>file",
+                path.display()
+            );
+        }
+        // SAFETY: the descriptor is open (fcntl just read its flags) and
+        // is only duplicated here, never read, written or closed; a number
         // closed since then fails the duplication and nothing else.
         let fd = unsafe { BorrowedFd::borrow_raw(n) };
         let own = fd.try_clone_to_owned().map_err(|e| crate::Error::io(format!("cannot create '{}': {e}", path.display())))?;
@@ -329,6 +377,48 @@ mod tests {
         for p in ["dev/1", "fd/1", "linked/1", "tofile", "dangling", "new", "sub"] {
             assert_eq!(descriptor(&d.join(p)), None, "{p}");
         }
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_descriptor_the_caller_passed_in_for_writing_is_duplicated() {
+        use std::io::Write;
+        use std::os::fd::AsRawFd;
+        let d = std::env::temp_dir().join(format!("gabbro-stream-{}-duplicate", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("x");
+        fs::write(&p, b"held").unwrap();
+        let name = |n: i32| PathBuf::from(format!("/dev/fd/{n}"));
+        // a file this program opened closes on exec, which a descriptor
+        // that came through an exec cannot: it is not the caller's
+        let own = fs::OpenOptions::new().append(true).open(&p).unwrap();
+        let n = own.as_raw_fd();
+        assert_eq!(
+            duplicate(n, &name(n)).unwrap_err().message(),
+            format!(
+                "cannot create '/dev/fd/{n}': descriptor {n} is not one the caller passed in (this run opened it \
+                 itself); pass one with a redirection, as in {n}>file"
+            )
+        );
+        // passed in for appending: what is written goes after what it held
+        passed_in(&own);
+        duplicate(n, &name(n)).unwrap().write_all(b" more").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"held more");
+        // passed in for reading only, and for reading and writing
+        let read = File::open(&p).unwrap();
+        let n = passed_in(&read);
+        assert_eq!(
+            duplicate(n, &name(n)).unwrap_err().message(),
+            format!("cannot create '/dev/fd/{n}': descriptor {n} is not open for writing; pass it with {n}>file or {n}>>file")
+        );
+        let both = fs::OpenOptions::new().read(true).write(true).open(&p).unwrap();
+        let n = passed_in(&both);
+        assert!(duplicate(n, &name(n)).is_ok());
+        // a number no descriptor has
+        let e = duplicate(9999, &name(9999)).unwrap_err();
+        assert_eq!(e.message(), "cannot create '/dev/fd/9999': descriptor 9999 is not open");
         let _ = fs::remove_dir_all(&d);
     }
 

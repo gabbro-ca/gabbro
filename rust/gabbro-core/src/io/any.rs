@@ -364,9 +364,9 @@ impl Sink for Writer {
 #[cfg(all(test, unix))]
 mod tests {
     use std::fs;
-    use std::os::fd::AsRawFd;
 
     use super::*;
+    use crate::io::stream::passed_in;
 
     #[test]
     fn an_output_named_as_a_descriptor_is_written_through_it_and_empties_nothing() {
@@ -384,7 +384,7 @@ mod tests {
             let log = d.join(format!("{name}.log"));
             fs::write(&log, b"precious\n").unwrap();
             let shell = fs::OpenOptions::new().append(true).open(&log).unwrap();
-            let via = PathBuf::from(format!("/dev/fd/{}", shell.as_raw_fd()));
+            let via = PathBuf::from(format!("/dev/fd/{}", passed_in(&shell)));
             // the name is not opened again, so making the output empties
             // nothing (on Linux an open of it is a new one of the file)
             let mut out = make(&via, kind, &[]).unwrap();
@@ -412,6 +412,23 @@ mod tests {
             assert!(e.message().contains("is also an input"), "{name}: {}", e.message());
             assert_eq!(fs::read(&log).unwrap(), after, "{name}: a refusal writes nothing");
         }
+        // a descriptor passed in for reading is refused as the output is
+        // made, and its file is not this run's to clean up: an empty one
+        // is not removed
+        let empty = d.join("empty.txt");
+        fs::write(&empty, b"").unwrap();
+        let read = File::open(&empty).unwrap();
+        let via = PathBuf::from(format!("/dev/fd/{}", passed_in(&read)));
+        for kind in [Container::Rsf, Container::Arrow] {
+            let e = make(&via, kind, &[]).err().expect("refused");
+            assert!(e.message().contains("is not open for writing"), "{}", e.message());
+            assert!(empty.exists(), "{kind:?}: the file is left");
+        }
+        // a file this run opened itself is no descriptor of the caller's
+        let own = File::create(d.join("own.rsf")).unwrap();
+        let via = PathBuf::from(format!("/dev/fd/{}", std::os::fd::AsRawFd::as_raw_fd(&own)));
+        let e = make(&via, Container::Rsf, &[]).err().expect("refused");
+        assert!(e.message().contains("is not one the caller passed in"), "{}", e.message());
         // a number no descriptor has, and standard input, which is read
         let e = make(Path::new("/dev/fd/9999"), Container::Rsf, &[]).err().expect("refused");
         assert!(e.message().contains("descriptor 9999 is not open"), "{}", e.message());

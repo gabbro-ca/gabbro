@@ -709,6 +709,60 @@ fn an_output_named_as_a_descriptor_is_written_through_it_and_empties_nothing() {
     assert_eq!(after("/dev/fd/3", "", "late.arrows").1, held);
 }
 
+/// gb `args` in `dir` with descriptor 3 as the shell's `redirect` gives
+/// it (`3>> log`, `3< file`, or `3>&-` for none).
+#[cfg(unix)]
+fn with_descriptor_3(dir: &Path, redirect: &str, args: &[&str]) -> Output {
+    let line = format!("exec \"$0\" \"$@\" {redirect}");
+    gb_as("sh", dir, &[&["-c", line.as_str(), GB][..], args].concat()).output().unwrap()
+}
+
+/// A descriptor is an output only when the caller passed it in for
+/// writing. A number nothing was redirected to is a file gb opened itself
+/// (or none), and one passed for reading cannot be written: both are
+/// refused as the output is made, in one line, and no file is damaged,
+/// removed or emptied.
+#[cfg(unix)]
+#[test]
+fn a_descriptor_not_passed_in_for_writing_is_refused_as_the_output_is_made() {
+    let dir = workdir("descriptor-refused");
+    ok(gb(&dir, &["spike", "--n=1=200", "--n=2=50", "--format=rsf", "-o", "d.rsf"]).output().unwrap());
+    // no `3>` on the line: the trend is not written into the output,
+    // which descriptor 3 happened to be
+    let o = with_descriptor_3(&dir, "3>&-", &["detrend", "--knot=0.2", "d.rsf", "dout.rsf", "--trendout=/dev/fd/3"]);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("cannot create '/dev/fd/3': descriptor 3 is not"), "{err}");
+    assert!(!dir.join("dout.rsf").exists(), "no output with the trend in it");
+    // nor is a file gb reads taken for one (an arrow stream is read
+    // through the descriptor gb opened it on)
+    ok(gb(&dir, &["cp", "d.rsf", "d.arrows"]).output().unwrap());
+    let o = with_descriptor_3(&dir, "3>&-", &["cp", "d.arrows", "--format=rsf", "-o", "/dev/fd/3"]);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        !o.status.success() && err.contains("descriptor 3 is not one the caller passed in") && err.contains("3>file"),
+        "{err}"
+    );
+    // passed for reading: refused before anything is read or written,
+    // and the file left as it was, an empty one too
+    fs::write(dir.join("empty.txt"), b"").unwrap();
+    fs::write(dir.join("full.txt"), b"keep\n").unwrap();
+    for (file, format) in [("empty.txt", "--format=rsf"), ("empty.txt", "--format=arrow"), ("full.txt", "--format=rsf")] {
+        let held = fs::read(dir.join(file)).unwrap();
+        let o = with_descriptor_3(&dir, &format!("3< {file}"), &["cp", "d.rsf", format, "-o", "/dev/fd/3"]);
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success(), "{file} {format}");
+        assert_eq!(
+            err.trim_end(),
+            "cp: cannot create '/dev/fd/3': descriptor 3 is not open for writing; pass it with 3>file or 3>>file",
+            "{file} {format}"
+        );
+        assert_eq!(fs::read(dir.join(file)).unwrap(), held, "{file} {format}");
+    }
+    // passed for reading and writing, it is written
+    ok(with_descriptor_3(&dir, "3<> rw.rsf", &["cp", "d.rsf", "--format=rsf", "-o", "/dev/fd/3"]));
+    assert_eq!(read_rsf(&dir.join("rw.rsf")).2.len(), 200 * 50);
+}
+
 #[test]
 fn smooth_and_bandpass_round_trip_through_files() {
     // the float tools through split files: smoothing a constant keeps it,
