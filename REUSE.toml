@@ -35,7 +35,6 @@ path = [
     "packaging/**/README.md",
     "rust/README.md",
     "rust/AGENTS.md",
-    "rust/CLAUDE.md",
     "tests/**/README.md",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
