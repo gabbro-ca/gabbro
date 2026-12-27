@@ -337,6 +337,21 @@ mod tests {
     }
 
     #[test]
+    fn a_header_interval_not_finite_and_above_zero_is_refused_naming_the_axis_and_the_value() {
+        let rules = [
+            StretchArgs::default(),
+            StretchArgs { rule: Some(Rule::Log), ..Default::default() },
+            StretchArgs { inverse: true, n1: NonZeroUsize::new(4), ..Default::default() },
+        ];
+        for (d, said) in [(0.0, "0"), (-0.004, "-0.004"), (f64::NAN, "nan"), (f64::INFINITY, "inf"), (f64::NEG_INFINITY, "-inf")] {
+            for a in &rules {
+                let e = a.plan(&ramp_meta(4, d, 1.0)).unwrap_err();
+                assert_eq!(e.message(), format!("axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"), "{a:?}");
+            }
+        }
+    }
+
+    #[test]
     fn refusals() {
         let e = |a: StretchArgs| a.validate().unwrap_err().message().to_string();
         assert_eq!(e(StretchArgs { rule: Some(Rule::Log), power: Some(pos(2.0)), ..Default::default() }), "--power means nothing under --rule=log");

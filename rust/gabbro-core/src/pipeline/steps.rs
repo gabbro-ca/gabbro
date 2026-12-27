@@ -4519,6 +4519,25 @@ mod tests {
     }
 
     #[test]
+    fn matchfilter_refuses_a_header_interval_not_finite_and_above_zero_naming_the_axis_and_the_value() {
+        let dir = std::env::temp_dir().join(format!("gb-matchfilter-d1-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let green = fm_write(&dir, "g.rsf", 8, &[0.0; 16], &[]);
+        // the band and the lags given, so nothing but the interval is left to refuse
+        let params = MatchParams { fmax: Some(10.0), tmin: Some(0.0), tmax: Some(0.0), ..MatchParams::default() };
+        for params in [params, MatchParams::default()] {
+            let step = matchfilter(MatchfilterArgs { green: green.clone(), params }, Spectrum::default()).unwrap();
+            for (d, said) in [(0.0, "0"), (-0.004, "-0.004"), (f64::NAN, "nan"), (f64::INFINITY, "inf"), (f64::NEG_INFINITY, "-inf")] {
+                let mut m = Meta::of_shape(&[8, 2]);
+                m.axes[0].d = d;
+                let e = step.start(&m, Dtype::F64).err().map(|e| e.to_string()).unwrap_or_default();
+                assert_eq!(e, format!("axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"));
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn firstmotion_labels_a_record_as_a_step_and_refuses_tables_not_pickphase_s() {
         let dir = std::env::temp_dir().join(format!("gb-firstmotion-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

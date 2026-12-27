@@ -145,6 +145,17 @@ mod tests {
     }
 
     #[test]
+    fn a_header_interval_not_finite_and_above_zero_is_refused_naming_the_axis_and_the_value() {
+        for (d, said) in [(0.0, "0"), (-0.004, "-0.004"), (f64::NAN, "nan"), (f64::INFINITY, "inf"), (f64::NEG_INFINITY, "-inf")] {
+            let e = grid(0.002, None, None, &Axis::new(8, d, 0.0)).unwrap_err().to_string();
+            assert_eq!(e, format!("axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"));
+            // one sample too: the grid is its one point, and the interval is still the header's
+            let e = grid(0.002, None, None, &Axis::new(1, d, 0.0)).unwrap_err().to_string();
+            assert_eq!(e, format!("axis 1 has no finite, positive sampling interval (d1={said}); put d1= first"));
+        }
+    }
+
+    #[test]
     fn a_one_sample_trace_is_its_own_value_at_its_one_point() {
         // the grid is the point o1, whatever --d1 says, and no aliasing note
         let a = Axis::new(1, 0.004, 0.1);
