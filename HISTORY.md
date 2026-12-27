@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `34ddacf68` (2026-12-26) rust: the README says the /dev/stdout run was made on macOS only
 - `38805e17f` (2026-12-26) rust: the zarr budget test holds every case to its budget, and the 600 MiB row has a test of its own
 - `bb1cf1031` (2026-12-26) rust: a compressed zarr store whose row of chunks is past --mem is refused as it opens
 - `bb4c44986` (2026-12-26) rust: a failed arrow run cleans up the file it opened, not whatever has its name by then
