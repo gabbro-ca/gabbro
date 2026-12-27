@@ -495,6 +495,9 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
             let at = m.index_of(id)?;
             let val = if let Ok(Some(vs)) = m.try_get_many::<f64>(id) {
                 vs.map(f64::to_string).collect::<Vec<_>>().join(",")
+            } else if let Ok(Some(vs)) = m.try_get_many::<Positive>(id) {
+                // a float still, whatever its type promises: the same token
+                vs.map(Positive::to_string).collect::<Vec<_>>().join(",")
             } else if let Ok(Some(v)) = m.try_get_one::<bool>(id) {
                 (if *v { "y" } else { "n" }).to_string()
             } else {
@@ -681,6 +684,21 @@ mod stamp_tests {
         assert_eq!(stamp("filter", &m, &[None]), format!("# filter {VERSION} f:0,0.25 a:1,0 pad:y < -"));
         let e = cmd.try_get_matches_from(["filter", "--f=0", "--f=0.5", "--a=1,0"]).unwrap_err();
         assert_eq!(e.kind(), clap::error::ErrorKind::ArgumentConflict, "{e}");
+    }
+
+    #[test]
+    fn a_positive_is_stamped_as_the_header_carries_a_number() {
+        let stamped = |tool: &str, words: &[&str]| {
+            let cmd = crate::tools::find(tool).unwrap().cli();
+            let m = cmd.try_get_matches_from(std::iter::once(tool).chain(words.iter().copied())).unwrap();
+            stamp(tool, &m, &[None])
+        };
+        assert_eq!(stamped("bandpass", &["--flo=1e-3", "--fhi=5.0"]), format!("# bandpass {VERSION} flo:0.001 fhi:5 < -"));
+        assert_eq!(stamped("bandpass", &["--fhi=5e1"]), format!("# bandpass {VERSION} fhi:50 < -"));
+        // the parser trims a blank, and the line's pairs are parted by blanks
+        assert_eq!(stamped("bandpass", &["--flo= 5"]), format!("# bandpass {VERSION} flo:5 < -"));
+        assert_eq!(stamped("resamp", &["--d1=2e-3"]), format!("# resamp {VERSION} d1:0.002 < -"));
+        assert_eq!(stamped("velan", &["--v0=1.50", "--dv=.1", "--nv=30"]), format!("# velan {VERSION} v0:1.5 dv:0.1 nv:30 < -"));
     }
 }
 
