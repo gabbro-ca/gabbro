@@ -766,6 +766,16 @@ impl Header {
     }
 }
 
+/// The header of the RSF file at `path`: its text, read up to the
+/// separator, typed as every reader types it. The binary is neither
+/// located nor measured, so this serves a caller that has the samples
+/// already and wants the keys as a tool reads them.
+pub fn read_header(path: &Path) -> Result<Header> {
+    let mut f = File::open(path).map_err(|e| Error::io(format!("cannot open '{}': {e}", path.display())))?;
+    let (text, _) = slurp(&mut f)?;
+    Header::read(&text)
+}
+
 // ---- where a split binary goes under its scratch root ---------------------
 pub(crate) const HOME_TAG: &str = "myhome";
 

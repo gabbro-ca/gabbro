@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use gabbro_core::io::rsf::is_reserved;
+use gabbro_core::io::rsf::{is_reserved, read_header};
 use gabbro_core::meta::history_line_ok;
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
 use gabbro_core::{Axis, Kv, Meta, Value};
@@ -524,12 +524,23 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
     if x.hasattr("axes")? && x.hasattr("__array__")? && x.cast::<PyUntypedArray>().is_err() {
         // gabbro.io.rsf.RsfFile: its axes, header and history
         let axes = x.getattr("axes")?.try_iter()?.map(|a| axis_from(&a?)).collect::<PyResult<_>>()?;
+        // the object's header holds every value as text, a bare 42 and a
+        // quoted "42" alike. the file it names tells them apart, so its
+        // keys are typed by the reader a path is read with, and one file
+        // gives the same keys passed either way
+        let path = x.getattr("path").ok().and_then(|p| p.extract::<PathBuf>().ok());
+        let read = path.and_then(|p| read_header(&p).ok()).map(|h| h.keys).unwrap_or_default();
         let mut keys = Vec::new();
         if let Ok(h) = x.getattr("header") && let Ok(d) = h.cast::<PyDict>() {
             for (k, v) in d.iter() {
                 let k: String = k.extract()?;
                 if !is_reserved(&k) {
-                    keys.push(Kv::new(k, v.str()?.to_string()));
+                    let text = v.str()?.to_string();
+                    // a key the file does not hold with this text (an
+                    // object that names no file, a file since rewritten)
+                    // stays the text the object gives
+                    let val = read.iter().find(|kv| kv.key == k && kv.val.to_string() == text).map_or(Value::Str(text), |kv| kv.val.clone());
+                    keys.push(Kv { key: k, val });
                 }
             }
         }

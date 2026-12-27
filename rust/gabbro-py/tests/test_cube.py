@@ -27,6 +27,8 @@ GB = os.environ.get(
 pytestmark = pytest.mark.skipif(not Path(GB).is_file(), reason=f"no gb binary at {GB} (cargo build --release)")
 
 AXES = (Axis(500, 0.004, 0.1, "Time", "s"), Axis(40, 25.0, 100.0, "Offset", "m"), Axis(3, 1.0, 1.0, "Shot", None))
+# text, an int and a float that holds a whole number
+KEYS = {"survey": "test", "line": 7, "gain": 2.0}
 
 
 @pytest.fixture
@@ -39,7 +41,7 @@ def work(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "appdata"))
     monkeypatch.chdir(tmp_path)
     rng = np.random.default_rng(1)
-    c = Cube(rng.standard_normal((3, 40, 500)).astype("f4"), AXES, {"survey": "test"}, ["# made by the test"])
+    c = Cube(rng.standard_normal((3, 40, 500)).astype("f4"), AXES, KEYS, ["# made by the test"])
     c.write("in.rsf")
     return tmp_path
 
@@ -48,11 +50,17 @@ def gb(*args):
     subprocess.run([GB, *args], check=True, capture_output=True)
 
 
+def typed(keys):
+    """Free keys with the type of each value: 2.0 == 2 in python, so two
+    dicts compare equal when an int has become a float or the reverse."""
+    return {k: (type(v), v) for k, v in keys.items()}
+
+
 def same(cube, path):
     """`cube` holds what gb wrote to `path`: axes, free keys, samples."""
     ref = gr.open(path)
     assert cube.axes == ref.axes
-    assert cube.keys == ref.keys
+    assert typed(cube.keys) == typed(ref.keys)
     want = np.asarray(ref.data)
     got = cube.data.astype(want.dtype) if cube.dtype == np.complex128 else cube.data
     assert got.dtype == want.dtype
@@ -61,7 +69,7 @@ def same(cube, path):
 
 def test_open_reads_what_was_written(work):
     c = gr.open("in.rsf")
-    assert c.axes == AXES and c.keys == {"survey": "test"}
+    assert c.axes == AXES and typed(c.keys) == typed(KEYS)
     assert c.history[0] == "# made by the test"
     assert isinstance(c.data, np.memmap) and not c.data.flags.writeable
     # packed, as a gb tool writes it, and GB_DATAPATH not read
@@ -205,7 +213,11 @@ def test_gabbro_io_rsf_files_are_cubes(work):
     rsf = pytest.importorskip("gabbro.io.rsf")
     f = rsf.open("in.rsf")
     gb("fft1", "in.rsf", "ref.rsf")
-    same(gr.fft1(f), "ref.rsf")
+    spec = gr.fft1(f)
+    same(spec, "ref.rsf")
+    # one file gives the same keys passed as this object or as its path
+    assert typed(spec.keys) == typed(gr.fft1("in.rsf").keys)
+    assert type(spec.keys["line"]) is int and type(spec.keys["gain"]) is float
 
 
 def test_cube_and_axis_are_the_rust_types():
@@ -240,9 +252,28 @@ def test_replace_and_copies():
 
 
 def test_keys_set_in_python_are_written_like_gb_writes_them(work):
-    Cube(np.zeros((2, 3), "f4"), keys={"line": 7, "survey": "north"}).write("k.rsf")
+    keys = {"line": 7, "gain": 2.0, "scale": 0.5, "survey": "north"}
+    Cube(np.zeros((2, 3), "f4"), keys=keys).write("k.rsf")
     text = Path("k.rsf").read_bytes().split(b"\x0c\x0c\x04")[0].decode()
-    assert "line=7\n" in text and 'survey="north"' in text
+    # a float that holds a whole number is written with .0, so it reads back a float
+    assert "line=7\n" in text and "gain=2.0\n" in text and "scale=0.5\n" in text and 'survey="north"' in text
+    assert typed(gr.open("k.rsf").keys) == typed(keys)
+
+
+def test_a_header_goes_through_python_as_it_came(work):
+    # numbers in the writer's spelling, bare tokens that are not, and quoted text
+    lines = ["z=42", "x=2.0", "dt=0.004", "ver=1.10", "t0=1362117600.123456789", "id=007", "q=inf", "flag=y", 'name="AB 01"', 'num="42"']
+    head = "n1=3\nn2=2\n" + "\n".join(lines) + '\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+    Path("h.rsf").write_bytes(head.encode() + b"\x0c\x0c\x04" + bytes(24))
+    c = gr.open("h.rsf")
+    # a bare token that is not a number in the writer's spelling is a str
+    want = {"z": 42, "x": 2.0, "dt": 0.004, "ver": "1.10", "t0": "1362117600.123456789", "id": "007", "q": "inf", "flag": "y"}
+    assert typed(c.keys) == typed({**want, "name": "AB 01", "num": "42"})
+    # as the cube was read, and through a tool
+    for path, cube in [("a.rsf", c), ("b.rsf", gr.transp(c, plane=12))]:
+        cube.write(path)
+        text = Path(path).read_bytes().split(b"\x0c\x0c\x04")[0].decode()
+        assert [line for line in text.split("\n") if line in lines] == lines, path
 
 
 CHAIN = ["bandpass --flo=5 --fhi=60", "window --n=1=256 --j=2=2", "fft1"]
