@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `25cf7c3c4` (2026-12-27) rust: the descriptor test takes linux's refusal too, where /dev/fd/3 is a link to the input
 - `4130cd41` (2026-12-27) Merge rust into rust-zarr-arrow-guards: rust at a17d6886 (#684, #695 to #699); the merged code is formatted
 - `0c4f0d87d` (2026-12-27) rust: small corrections around the descriptor rule and the row of chunks
 - `fcdc424d2` (2026-12-27) rust: a report named as one of gb's own descriptors is written through it too
