@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9b2877b39` (2026-12-26) rust: gb put keeps a zero-padded integer as typed
 - `36a9b0c0c` (2026-12-26) rust: a free key's float is written positionally, a whole number with .0, by one function
 - `807bed9de` (2026-12-26) rust: a bare free key that is not a number as the writer spells it is kept as read
 - `341efa49` (2026-12-26) Merge rust-iter: rust: the plane-wave kernels walk their traces as slices (#698)
