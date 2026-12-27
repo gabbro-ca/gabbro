@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a5b88ab39` (2026-12-27) rust: cargo fmt over the crates, after the merges
 - `8c3bf1fd` (2026-12-26) Merge fix-684-bare: rust: a bare free key goes through a tool as it came, and a float key keeps its type
 - `c16eef67f` (2026-12-26) rust: the README names the hex and Latin-1 cases and follows the Python changes
 - `c9d3498d6` (2026-12-26) rust: the warning on a file object without its header text is put on the caller's line
