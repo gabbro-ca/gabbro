@@ -13,7 +13,7 @@ use rayon::prelude::*;
 
 use crate::axis::{snap, Axis};
 use crate::kernels::fft::{half_len, Complex, RealFft};
-use crate::{bail, Real, Result};
+use crate::{bail, Positive, Real, Result};
 use crate::token;
 
 /// Which offsets of a gather whose offsets carry both signs are imaged.
@@ -113,10 +113,10 @@ impl Dispersion {
         (self.vmax - self.vmin) / (self.nv.get() - 1) as f64
     }
 
-    /// The bins kept of a trace of `n1` samples `d1` apart (d1 positive
-    /// and finite). Refuses a --pad shorter than the trace, a --fmax that
+    /// The bins kept of a trace of `n1` samples `d1` apart. Refuses a --pad shorter than the trace, a --fmax that
     /// is not finite or is below --fmin, and a band that holds no bin.
-    pub fn band(&self, n1: usize, d1: f64) -> Result<Band> {
+    pub fn band(&self, n1: usize, d1: Positive) -> Result<Band> {
+        let d1 = d1.get();
         let nfft = self.pad.map_or(n1, NonZeroUsize::get);
         if nfft < n1 {
             bail!("--pad={nfft} is shorter than n1={n1}");
@@ -235,8 +235,8 @@ impl Dispersion {
 
     /// The transform fitted to gathers of `n1` samples `d1` apart by `n2`
     /// traces, the band `band` and the traces each gather keeps.
-    pub fn plan(&self, n1: usize, d1: f64, n2: usize, band: Band, offsets: Offsets) -> Transform {
-        Transform { fft: RealFft::new(band.nfft), n1, d1, n2, band, offsets, d: *self }
+    pub fn plan(&self, n1: usize, d1: Positive, n2: usize, band: Band, offsets: Offsets) -> Transform {
+        Transform { fft: RealFft::new(band.nfft), n1, d1: d1.get(), n2, band, offsets, d: *self }
     }
 
     /// Bytes the transform holds past its input and output, `threads`
@@ -391,6 +391,7 @@ impl Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn disp(vmin: f64, vmax: f64, nv: usize) -> Dispersion {
         Dispersion {
@@ -411,10 +412,10 @@ mod tests {
         // the tool.toml example: n1=8, unit offsets 0 and 1, spikes at
         // samples 0 and 1, one bin at 0.125
         let d = Dispersion { fmin: 0.125, fmax: Some(0.125), ..disp(1.0, 2.0, 2) };
-        let band = d.band(8, 1.0).unwrap();
+        let band = d.band(8, pos(1.0)).unwrap();
         assert_eq!((band.kmin, band.nk), (1, 1));
         let rows = d.rows(&[0.0, 1.0], 2).unwrap();
-        let t = d.plan(8, 1.0, 2, band, rows);
+        let t = d.plan(8, pos(1.0), 2, band, rows);
         let mut g = vec![0.0f32; 16];
         g[0] = 1.0;
         g[9] = 1.0;
@@ -426,24 +427,24 @@ mod tests {
     #[test]
     fn a_gather_per_row_and_a_row_for_all_give_the_same_panels() {
         let d = Dispersion { fmin: 0.125, fmax: Some(0.125), ..disp(1.0, 2.0, 2) };
-        let band = d.band(8, 1.0).unwrap();
+        let band = d.band(8, pos(1.0)).unwrap();
         let mut g = vec![0.0f64; 32];
         g[0] = 1.0;
         g[9] = 1.0;
         g[16] = 1.0;
         g[25] = 1.0;
         // the second gather at twice the offsets aligns at c = 2
-        let per = d.plan(8, 1.0, 2, band, d.rows(&[0.0, 1.0, 0.0, 2.0], 2).unwrap()).panels(&g).0;
+        let per = d.plan(8, pos(1.0), 2, band, d.rows(&[0.0, 1.0, 0.0, 2.0], 2).unwrap()).panels(&g).0;
         assert!((per[0] - 1.0).abs() < 1e-12 && (per[3] - 1.0).abs() < 1e-12, "{per:?}");
-        let all = d.plan(8, 1.0, 2, band, d.rows(&[0.0, 1.0], 2).unwrap()).panels(&g).0;
+        let all = d.plan(8, pos(1.0), 2, band, d.rows(&[0.0, 1.0], 2).unwrap()).panels(&g).0;
         assert_eq!(all[..2], per[..2]);
     }
 
     #[test]
     fn a_dead_trace_is_not_counted() {
         let d = disp(1.0, 2.0, 3);
-        let band = d.band(16, 1.0).unwrap();
-        let t = d.plan(16, 1.0, 3, band, d.rows(&[0.0, 1.0, 2.0], 3).unwrap());
+        let band = d.band(16, pos(1.0)).unwrap();
+        let t = d.plan(16, pos(1.0), 3, band, d.rows(&[0.0, 1.0, 2.0], 3).unwrap());
         let mut g = vec![0.0f64; 48];
         g[0] = 1.0;
         g[17] = 1.0;
@@ -481,7 +482,7 @@ mod tests {
         assert!(msg(disp(1.0, 2.0, 1)).contains("--nv=1 must be at least 2"));
         assert!(msg(disp(f64::NAN, 2.0, 2)).contains("--vmin=nan is not finite"));
         assert!(msg(Dispersion { fmin: -1.0, ..disp(1.0, 2.0, 2) }).contains("--fmin=-1 must not be negative"));
-        let band = |d: Dispersion| d.band(8, 1.0).unwrap_err().to_string();
+        let band = |d: Dispersion| d.band(8, pos(1.0)).unwrap_err().to_string();
         assert!(band(Dispersion { pad: NonZeroUsize::new(4), ..disp(1.0, 2.0, 2) }).contains("--pad=4 is shorter"));
         assert!(band(Dispersion { fmin: 0.3, fmax: Some(0.2), ..disp(1.0, 2.0, 2) }).contains("is below --fmin"));
         assert!(band(Dispersion { fmin: 0.13, fmax: Some(0.2), ..disp(1.0, 2.0, 2) }).contains("no frequency bin"));

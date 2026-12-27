@@ -9,7 +9,7 @@ use std::num::NonZeroUsize;
 use clap::ArgMatches;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::Result;
+use gabbro_core::{Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -46,11 +46,14 @@ pub struct Args {
     pub p0: Option<f64>,
     /// the estimate is clipped to |p| <= pmax, in time samples per trace, and never past n1-1; must be positive
     /// [default: 2]
-    #[arg(long)]
-    pub pmax: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub pmax: Option<Positive>,
     #[command(flatten)]
     pub common: cli::Common,
 }
+
+/// --pmax when not given.
+const PMAX: Positive = Positive::new(2.0).unwrap();
 
 /// --rect1 and --niter when not given.
 const FIVE: NonZeroUsize = NonZeroUsize::new(5).unwrap();
@@ -62,7 +65,7 @@ impl Args {
             self.rect2.unwrap_or(NonZeroUsize::MIN),
             self.niter.unwrap_or(FIVE),
             self.p0.unwrap_or(0.0),
-            self.pmax.unwrap_or(2.0),
+            self.pmax.unwrap_or(PMAX),
             notes,
         )
     }

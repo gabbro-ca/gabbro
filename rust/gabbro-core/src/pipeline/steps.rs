@@ -42,7 +42,7 @@ use crate::kernels::window::{pick, window_meta, AxisSel, Win};
 use crate::axis::{snap, Axis};
 use crate::meta::Meta;
 use crate::token;
-use crate::{bail, mem, Error, Real, Result};
+use crate::{bail, mem, Error, Positive, Real, Result};
 use crate::kernels::gain::Gain;
 use crate::kernels::mask::Mask;
 use crate::kernels::noise::{Draws, Noise};
@@ -108,7 +108,7 @@ impl StepSpec for FilterSpec {
             return Ok(nothing(m.clone(), dtype));
         }
         // settles every refusal on the axis before the output exists
-        let plan = FilterPlan::new(ax1.n, ax1.d, &self.resp, self.pad, budget)?;
+        let plan = FilterPlan::new(ax1.n, ax1.interval(1)?, &self.resp, self.pad, budget)?;
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
@@ -147,7 +147,7 @@ impl StepSpec for PsdSpec {
         }
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to transform") };
         // settles every refusal on the axis before the output exists
-        let plan = PsdPlan::new(ax1.n, ax1.d, self.0)?;
+        let plan = PsdPlan::new(ax1.n, ax1.interval(1)?, self.0)?;
         let mut meta = m.clone();
         // the frequency axis fft1 gives the same trace: 0 by 1/(n d1), in
         // Hz for seconds and 1/unit for any other unit
@@ -268,7 +268,7 @@ pub fn detrend_plan(params: &Detrend, budget: u64, m: &Meta, dtype: Dtype) -> Re
     if ax1.n == 0 {
         return Ok(None);
     }
-    let plan = DetrendPlan::new(ax1.n, ax1.d, params, budget)?;
+    let plan = DetrendPlan::new(ax1.n, ax1.interval(1)?, params, budget)?;
     Ok((!holds_nothing(m)).then_some(plan))
 }
 
@@ -338,7 +338,7 @@ impl StepSpec for BandpassSpec {
             return Ok(nothing(m.clone(), dtype));
         }
         // settles every refusal on the axis before the output exists
-        let plan = BandpassPlan::new(ax1.n, ax1.d, &self.0, budget)?;
+        let plan = BandpassPlan::new(ax1.n, ax1.interval(1)?, &self.0, budget)?;
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
@@ -406,9 +406,7 @@ impl StepSpec for Fft1Spec {
         if nin == 0 {
             bail!("axis 1 is empty, so there is no trace to transform");
         }
-        if !(ax1.d.is_finite() && ax1.d > 0.0) {
-            bail!("axis 1 has no finite, positive sampling interval (d1), so the transformed axis cannot be derived; put d1= first");
-        }
+        ax1.interval(1)?;
         let (nfft, meta) = match self.dir {
             Fft1::Forward { n1, opt } => {
                 let mut nfft = n1.map_or(nin, NonZeroUsize::get);
@@ -790,14 +788,6 @@ impl WholeRun for TranspRun {
 fn real_only(tool: &str, dtype: Dtype) -> Result<()> {
     if Precision::of(dtype).is_none() {
         bail!("{tool} works on real samples (float or double), and this input is {}", dtype.name());
-    }
-    Ok(())
-}
-
-/// Refuses an axis 1 with no positive sampling interval.
-fn positive_d1(a1: &Axis) -> Result<()> {
-    if !(a1.d.is_finite() && a1.d > 0.0) {
-        bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
     }
     Ok(())
 }
@@ -1366,7 +1356,6 @@ struct ResampSpec {
 /// `gb resamp`: axis 1 of every trace interpolated onto a new grid; a
 /// grid coarser than the input is said in `notes`.
 pub fn resamp(r: Resamp, notes: Notes) -> Result<Step> {
-    r.check()?;
     Ok(Box::new(ResampSpec { r, notes }))
 }
 
@@ -1776,16 +1765,14 @@ impl StepSpec for DixSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("dix", dtype)?;
         let Some(ax1) = m.axes.first() else { bail!("the input has no axis 1 to invert along") };
-        if !(ax1.d.is_finite() && ax1.d > 0.0) {
-            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
-        }
+        let d = ax1.interval(1)?;
         if !(ax1.o.is_finite() && ax1.o >= 0.0) {
             bail!("the time axis starts at o1={}; Dix wants zero-offset time, at or after zero", token::double(ax1.o));
         }
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
-        let run = Dix { n1: ax1.n, o: ax1.o, d: ax1.d, inverse: self.inverse };
+        let run = Dix { n1: ax1.n, o: ax1.o, d, inverse: self.inverse };
         Ok(Started { meta: m.clone(), dtype, run: Run::Trace(Box::new(DixRun(run))) })
     }
 }
@@ -2085,14 +2072,10 @@ struct DipSpec {
 /// `p0` over boxes and triangles of half-widths `rect1 - 1` and `rect2 -
 /// 1`, held to |p| <= `pmax`, a few panels at a time. The input's samples
 /// that are not finite are said in `notes` once every panel has run.
-pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f64, pmax: f64, notes: Notes) -> Result<Step> {
-    for (key, v) in [("p0", p0), ("pmax", pmax)] {
-        if !v.is_finite() {
-            bail!("--{key}={} is not finite", token::double(v));
-        }
-    }
-    if pmax <= 0.0 {
-        bail!("--pmax must be positive");
+pub fn dip(rect1: NonZeroUsize, rect2: NonZeroUsize, niter: NonZeroUsize, p0: f64, pmax: Positive, notes: Notes) -> Result<Step> {
+    let pmax = pmax.get();
+    if !p0.is_finite() {
+        bail!("--p0={} is not finite", token::double(p0));
     }
     if p0.abs() > pmax {
         bail!("--p0={} starts outside |p| <= --pmax={}", token::double(p0), token::double(pmax));
@@ -2402,7 +2385,7 @@ impl TraceRun for MutterRun {
 pub struct SlantArgs {
     pub inv: bool,
     pub p0: Option<f64>,
-    pub dp: Option<f64>,
+    pub dp: Option<Positive>,
     pub np: Option<NonZeroUsize>,
     pub x0: Option<f64>,
     pub dx: Option<f64>,
@@ -2431,16 +2414,8 @@ pub fn slant(a: SlantArgs, notes: Notes) -> Result<Step> {
     if !a.inv && (a.x0.is_some() || a.dx.is_some() || a.nx.is_some()) {
         bail!("--x0, --dx, and --nx are the adjoint's; the forward reads the offsets from the input");
     }
-    if !a.inv {
-        for (key, v) in [("p0", a.p0), ("dp", a.dp)] {
-            let v = v.unwrap_or(0.0);
-            if !v.is_finite() {
-                bail!("--{key}={} is not finite", token::double(v));
-            }
-        }
-        if a.dp.unwrap_or(0.0) <= 0.0 {
-            bail!("--dp must be positive");
-        }
+    if let Some(p0) = a.p0.filter(|p| !p.is_finite()) {
+        bail!("--p0={} is not finite", token::double(p0));
     }
     Ok(Box::new(SlantSpec { a, notes }))
 }
@@ -2477,8 +2452,7 @@ impl StepSpec for SlantSpec {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to share a line between");
         }
-        positive_d1(a1)?;
-        header_finite("d1", a1.d)?;
+        let d1 = a1.interval(1)?;
         if a.inv || a.x.is_none() {
             header_finite("d2", a2.d)?;
             header_finite("o2", a2.o)?;
@@ -2557,9 +2531,9 @@ impl StepSpec for SlantSpec {
             meta.remove_prefix("slant_");
             meta.axes[1] = Axis { n: nx, d: dx, o: x0, label: Some(label), unit };
             let x = xoff.unwrap_or_else(|| steps(x0, dx, nx));
-            SlantRun { inv: true, n1, d1: a1.d, nin: n2, p: steps(a2.o, a2.d, n2), x }
+            SlantRun { inv: true, n1, d1, nin: n2, p: steps(a2.o, a2.d, n2), x }
         } else {
-            let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.unwrap_or(0.0), a.np.map_or(0, NonZeroUsize::get));
+            let (p0, dp, np) = (a.p0.unwrap_or(0.0), a.dp.map_or(0.0, Positive::get), a.np.map_or(0, NonZeroUsize::get));
             let unit = match (a1.unit.as_deref(), xunit.as_deref()) {
                 (Some(t), Some(x)) if !t.is_empty() && !x.is_empty() => Some(format!("{t}/{x}")),
                 _ => None,
@@ -2578,7 +2552,7 @@ impl StepSpec for SlantSpec {
                 meta.set("slant_x", p.to_string_lossy().into_owned())?;
             }
             let x = xoff.unwrap_or_else(|| steps(a2.o, a2.d, n2));
-            SlantRun { inv: false, n1, d1: a1.d, nin: n2, p: steps(p0, dp, np), x }
+            SlantRun { inv: false, n1, d1, nin: n2, p: steps(p0, dp, np), x }
         };
         // no samples in: none out, unless the panel would be made of none
         if holds_nothing(m) {
@@ -2596,7 +2570,7 @@ impl StepSpec for SlantSpec {
 struct SlantRun {
     inv: bool,
     n1: usize,
-    d1: f64,
+    d1: Positive,
     nin: usize,
     p: Vec<f64>,
     x: Vec<f64>,
@@ -2684,8 +2658,8 @@ impl MoveoutArgs {
         if n1 < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        positive_d1(a1)?;
-        let mut keys = vec![("d1", a1.d), ("o1", a1.o)];
+        let d1 = a1.interval(1)?;
+        let mut keys = vec![("o1", a1.o)];
         if self.x.is_none() {
             keys.extend([("d2", a2.d), ("o2", a2.o)]);
         }
@@ -2730,7 +2704,7 @@ impl MoveoutArgs {
             (None, Some(v)) => (vec![v; n1], false),
             (None, None) => bail!("no --v or --vel names a velocity"),
         };
-        Ok((Moveout { n1, o1: a1.o, d1: a1.d, vel, n2: a2.n, o2: a2.o, d2: a2.d, x }, dbl))
+        Ok((Moveout { n1, o1: a1.o, d1, vel, n2: a2.n, o2: a2.o, d2: a2.d, x }, dbl))
     }
 }
 
@@ -2836,7 +2810,6 @@ struct VelanSpec {
 /// once the input is read. The whole input is held, as the C tool holds
 /// it.
 pub fn velan(v: Velan, x: Option<PathBuf>, notes: Notes) -> Result<Step> {
-    v.validate()?;
     Ok(Box::new(VelanSpec { v, x, notes }))
 }
 
@@ -2850,8 +2823,8 @@ impl StepSpec for VelanSpec {
         if a1.n < 2 {
             bail!("axis 1 needs at least two samples to interpolate between");
         }
-        positive_d1(a1)?;
-        let mut header = vec![("d1", a1.d), ("o1", a1.o)];
+        let d1 = a1.interval(1)?;
+        let mut header = vec![("o1", a1.o)];
         if self.x.is_none() {
             header.extend([("d2", a2.d), ("o2", a2.o)]);
         }
@@ -2888,7 +2861,7 @@ impl StepSpec for VelanSpec {
             }
             return Ok(nothing(meta, dtype));
         }
-        let scan = Scan { n1: a1.n, o1: a1.o, d1: a1.d, offsets, v: self.v };
+        let scan = Scan { n1: a1.n, o1: a1.o, d1, offsets, v: self.v };
         let run = VelanRun { scan, note, notes: self.notes.clone() };
         Ok(Started { meta, dtype, run: Run::Slab(2, Box::new(run)) })
     }
@@ -2946,16 +2919,14 @@ impl StepSpec for BeamsteerSpec {
         if a1.n < 2 || n2 < 2 {
             bail!("a window needs at least two samples and two receivers");
         }
-        if !a1.d.is_finite() || a1.d <= 0.0 {
-            bail!("d1={} must be positive and finite", token::double(a1.d));
-        }
+        let d1 = a1.interval(1)?;
         // recs is a table of coordinates, not samples: its type does not
         // set the output's
         let recs = side::read_real("recs", &self.recs)?;
         if recs.meta.axes.first().is_none_or(|a| a.n != 2) || recs.values.len() != 2 * n2 {
             bail!("--recs must be n1=2 by n2={n2}");
         }
-        let steer = self.b.plan(a1.n, a1.d, recs.values.as_chunks::<2>().0)?;
+        let steer = self.b.plan(a1.n, d1, recs.values.as_chunks::<2>().0)?;
         let mut meta = m.clone();
         meta.axes[0] = self.b.axis();
         meta.axes[1] = self.b.axis();
@@ -3051,9 +3022,7 @@ impl StepSpec for DispersionSpec {
         let Some(ng) = m.counts()[2..].iter().try_fold(1usize, |p, &n| p.checked_mul(n)) else {
             bail!("the input holds more gathers than can be counted")
         };
-        if !a1.d.is_finite() || a1.d <= 0.0 {
-            bail!("d1={} must be positive and finite", token::double(a1.d));
-        }
+        let d1 = a1.interval(1)?;
         // time runs from the source: a two-sided lag gather starts before
         // zero, and its acausal lags would be taken for arrivals
         if a1.o < 0.0 {
@@ -3062,7 +3031,7 @@ impl StepSpec for DispersionSpec {
                 token::double(a1.o)
             );
         }
-        let band = self.d.band(n1, a1.d)?;
+        let band = self.d.band(n1, d1)?;
         // --x holds one row of n2 offsets for every gather, or a row per
         // gather; it is a table of offsets, so its type does not set the
         // output's
@@ -3140,7 +3109,7 @@ impl StepSpec for DispersionSpec {
         meta.set("dispersion_live", PENDING)?;
         meta.set("dispersion_norm", if self.d.norm { "y" } else { "n" })?;
         meta.set("dispersion_fnorm", if self.d.fnorm { "y" } else { "n" })?;
-        let run = DispersionRun { t: self.d.plan(n1, a1.d, n2, band, offsets), note, notes: self.notes.clone() };
+        let run = DispersionRun { t: self.d.plan(n1, d1, n2, band, offsets), note, notes: self.notes.clone() };
         Ok(Started { meta, dtype, run: Run::Whole(Box::new(run)) })
     }
 }
@@ -3206,7 +3175,7 @@ impl StepSpec for CorrelateSpec {
             Some(a) if a.n >= 1 => a.clone(),
             _ => bail!("the first input has no axis 1 to correlate along"),
         };
-        positive_d1(&a1)?;
+        let d1 = a1.interval(1)?.get();
         let b = side::read_real_or_stdin("with", &self.0.with)?;
         let b1 = match b.meta.axes.first() {
             Some(a) if a.n >= 1 => a.clone(),
@@ -3234,7 +3203,7 @@ impl StepSpec for CorrelateSpec {
         let lags = Lags::new(na, nb, self.0.maxlag, self.0.minlag)?;
         let out = if dtype == Dtype::F64 || b.is_double() { Dtype::F64 } else { Dtype::F32 };
         let mut meta = m.clone();
-        let o = snap(a1.o - b1.o + lags.min() as f64 * a1.d);
+        let o = snap(a1.o - b1.o + lags.min() as f64 * d1);
         meta.axes[0] = Axis { n: lags.len(), o, label: Some("Lag".into()), ..a1 };
         if holds_nothing(m) {
             return Ok(nothing(meta, out));
@@ -3310,11 +3279,11 @@ impl StepSpec for ConvolveSpec {
         };
         let f = side::read_real_or_stdin_if("filter", &self.0.filter, |m| single(m).map(drop))?;
         let f1 = single(&f.meta)?;
-        positive_d1(&a1)?;
+        let d1 = a1.interval(1)?;
         if f1.d != a1.d {
             bail!("the filter's d1={} is not the data's d1={}", token::double(f1.d), token::double(a1.d));
         }
-        let lag = convolve::first_lag(f1.o, a1.d, a1.n, f1.n)?;
+        let lag = convolve::first_lag(f1.o, d1, a1.n, f1.n)?;
         let out = if dtype == Dtype::F64 || f.is_double() { Dtype::F64 } else { Dtype::F32 };
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), out));
@@ -3388,9 +3357,7 @@ impl StepSpec for TimeshiftSpec {
             Some(a) if a.n >= 1 => a.clone(),
             _ => bail!("the input holds no samples on axis 1"),
         };
-        if !(a1.d > 0.0 && a1.d.is_finite()) {
-            bail!("axis 1 has no positive sampling interval (d1); put d1= first");
-        }
+        let d1 = a1.interval(1)?;
         if holds_nothing(m) {
             return Ok(nothing(m.clone(), dtype));
         }
@@ -3402,13 +3369,13 @@ impl StepSpec for TimeshiftSpec {
             }
             Ok(())
         })?;
-        let shifts = Shifts::new(&table.values, self.0.scale, a1.d, !table.is_double())?;
+        let shifts = Shifts::new(&table.values, self.0.scale, d1, !table.is_double())?;
         let shifter = Shifter::new(shifts, self.0.interp, a1.n)?;
         let gone = shifter.gone();
         if gone > 0 {
             self.1.say(format!(
                 "note: {gone} of {ntr} traces are shifted past their ends by more than {}, and are zero",
-                token::double(a1.n as f64 * a1.d)
+                token::double(a1.n as f64 * d1.get())
             ));
         }
         let run = TimeshiftRun { shifter, n: a1.n };
@@ -3500,9 +3467,10 @@ impl StepSpec for MatchfilterSpec {
             bail!("--green must be float or double, and {} is {}", self.0.green.display(), gtype.name());
         }
         let a1 = match m.axes.first() {
-            Some(a) if a.n >= 2 && !a.d.is_nan() && a.d > 0.0 => a.clone(),
-            _ => bail!("a gather needs time on axis 1, two samples or more at a positive interval"),
+            Some(a) if a.n >= 2 => a.clone(),
+            _ => bail!("a gather needs time on axis 1, two samples or more"),
         };
+        let d1 = a1.interval(1)?;
         let gm = green.meta();
         let g1 = gm.axes.first().cloned().unwrap_or_else(|| Axis::new(1, 1.0, 0.0));
         let (total, gtotal): (usize, usize) = (m.counts().iter().product(), gm.counts().iter().product());
@@ -3518,12 +3486,12 @@ impl StepSpec for MatchfilterSpec {
                 token::double(a1.o)
             );
         }
-        let plan = self.0.params.plan(a1.n, a1.d, budget)?;
+        let plan = self.0.params.plan(a1.n, d1, budget)?;
         if holds_nothing(m) {
             bail!("no trace pair holds samples in both gathers, so there is nothing to match");
         }
         let mut meta = m.clone();
-        meta.axes[0] = Axis { n: plan.nlag(), o: snap(a1.d * plan.jmin() as f64), label: Some("Lag".into()), ..a1.clone() };
+        meta.axes[0] = Axis { n: plan.nlag(), o: snap(d1.get() * plan.jmin() as f64), label: Some("Lag".into()), ..a1.clone() };
         for ax in &mut meta.axes[1..] {
             *ax = Axis::new(1, 1.0, 0.0);
         }
@@ -4198,17 +4166,15 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
         );
     }
     let ntr = m.axes.get(1).map_or(1, |ax| ax.n);
-    if !(ax1.d.is_finite() && ax1.d > 0.0) {
-        bail!("d1={} must be positive, the sampling of the record", token::double(ax1.d));
-    }
+    let d1 = ax1.interval(1)?;
     let p = &a.params;
-    let nb = firstmotion::span(p.before, ax1.d, n1 + 1);
-    let na = firstmotion::span(p.after, ax1.d, n1 + 1);
+    let nb = firstmotion::span(p.before, d1, n1 + 1);
+    let na = firstmotion::span(p.after, d1, n1 + 1);
     if na < 1 {
         bail!(
             "--after={} is shorter than one sample of {}; the first motion is searched for in the samples it spans \
              from each pick",
-            token::double(p.after),
+            p.after,
             token::double(ax1.d)
         );
     }
@@ -4216,13 +4182,13 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
         notes.say(format!(
             "--before={} spans fewer than three samples of {}, so no pick has a noise window and every event is \
              unknown",
-            token::double(p.before),
+            p.before,
             token::double(ax1.d)
         ));
     }
     let ev = fm_table("events", &a.events, 3, "event,start,picks", "event, start, picks")?;
     firstmotion::hold(&ev.meta, "events", epoch.as_deref(), ids.as_deref(), true, false, notes)?;
-    firstmotion::check_events(&ev.values, ax1.o, ax1.d, n1)?;
+    firstmotion::check_events(&ev.values, ax1.o, d1.get(), n1)?;
     let pk = fm_table("picks", &a.picks, 5, "event,station,phase,time,unc", "event, station, phase, time, unc")?;
     firstmotion::hold(&pk.meta, "picks", epoch.as_deref(), ids.as_deref(), false, true, notes)?;
     let bound = |key: &str, own: Option<String>| {
@@ -4230,7 +4196,7 @@ pub fn firstmotion_plan(a: &FirstmotionArgs, m: &Meta, dtype: Dtype, notes: &Not
     };
     let (oepoch, oids) = (bound("record_epoch1", epoch), bound("record_mseed_ids", ids));
     let nev = ev.values.len() / 3;
-    let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, ax1.d, nb, na, p)?;
+    let picks = firstmotion::Picks::new(ev.values, pk.values, ntr, ax1.o, d1, nb, na, p)?;
     let table = |n1: usize, n2: usize, key: &str, cols: &str| {
         firstmotion::table_meta(n1, n2, key, cols, oepoch.as_deref(), oids.as_deref())
     };
@@ -4302,7 +4268,7 @@ impl WholeRun for FirstmotionRun {
 pub struct Correlations {
     pub nt: usize,
     pub o1: f64,
-    pub d1: f64,
+    pub d1: Positive,
     pub nrec: usize,
     pub block: usize,
     /// the block as given, or its name (or 0) when not
@@ -4328,14 +4294,16 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     if n3 != nrec {
         bail!("every station must be a master: n3={n3} but n2={nrec}");
     }
-    if !(a1.d.is_finite() && a1.d > 0.0) || !a1.o.is_finite() {
-        bail!("axis 1 must be lag, d1 > 0");
+    let d1 = a1.interval(1)?;
+    if !a1.o.is_finite() {
+        bail!("axis 1 must be lag, with a finite o1");
     }
     if a1.n < 2 || a1.n > 1 << 26 {
         bail!("the lag axis is too short or too long");
     }
-    if z.fmax.is_nan() || z.fmax >= 0.5 / a1.d {
-        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(0.5 / a1.d));
+    let nyq = 0.5 / d1.get();
+    if z.fmax.is_nan() || z.fmax >= nyq {
+        bail!("--fmax={} is not below the Nyquist frequency {} Hz", token::double(z.fmax), token::double(nyq));
     }
     let names = m.get("xcorr_blocks").map(|v| v.to_string());
     let nblk = m.axes[3..].iter().map(|a| a.n).product();
@@ -4343,7 +4311,7 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     let (block, bname) = zerocross::block(name, names.as_deref(), z.block.as_deref(), nblk, n4)?;
     let label = z.block.clone().unwrap_or_else(|| if names.is_some() { bname.clone() } else { "0".into() });
     let (kernel, fold, note) = zerocross::kernel_of(names.is_some(), &label, &bname, z.kernel, z.fold)?;
-    Ok(Correlations { nt: a1.n, o1: a1.o, d1: a1.d, nrec, block, label, kernel, fold, note })
+    Ok(Correlations { nt: a1.n, o1: a1.o, d1, nrec, block, label, kernel, fold, note })
 }
 
 /// zerocross's `--recs`, `path`: the x and y in metres of each of the
@@ -4454,20 +4422,7 @@ impl WholeRun for ZerocrossRun {
 mod tests {
     use super::*;
     use crate::Axis;
-
-    #[test]
-    fn d1_must_be_finite_and_positive() {
-        let mut m = Meta::of_shape(&[8, 3]);
-        for d in [0.004, 1e300] {
-            m.axes[0].d = d;
-            assert!(positive_d1(&m.axes[0]).is_ok(), "{d}");
-        }
-        for d in [0.0, -0.004, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            m.axes[0].d = d;
-            let e = positive_d1(&m.axes[0]).expect_err("refused");
-            assert!(e.to_string().contains("no finite, positive sampling interval"), "{d}: {e}");
-        }
-    }
+    use crate::positive::pos;
 
     #[test]
     fn a_trace_number_axis_is_noted_and_an_offset_axis_is_not() {
@@ -4483,7 +4438,7 @@ mod tests {
 
     #[test]
     fn bandpass_says_what_to_do_with_a_complex_input() {
-        let step = bandpass(Bandpass { flo: Some(0.1), ..Bandpass::default() }).unwrap();
+        let step = bandpass(Bandpass { flo: Some(pos(0.1)), ..Bandpass::default() }).unwrap();
         let m = Meta { axes: vec![Axis::new(64, 1.0, 0.0)], ..Meta::default() };
         let err = |d| step.start(&m, d).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(err(Dtype::C64).ends_with("is complex128 (a complex spectrum already has fft1's axis to window)"), "{}", err(Dtype::C64));
@@ -4497,7 +4452,7 @@ mod tests {
         let meta = Meta { axes: vec![Axis::new(1000, 0.004, 0.0), Axis::new(3, 1.0, 0.0)], ..Meta::default() };
         let plan = |budget: u64| {
             let mut p = crate::pipeline::Pipeline::new();
-            p.push("bandpass", bandpass(Bandpass { flo: Some(5.0), pad: true, ..Bandpass::default() }).unwrap(), "# bandpass");
+            p.push("bandpass", bandpass(Bandpass { flo: Some(pos(5.0)), pad: true, ..Bandpass::default() }).unwrap(), "# bandpass");
             p.budget(budget);
             p.plan(&meta, Dtype::F32).err().map(|e| e.to_string())
         };
@@ -4571,7 +4526,7 @@ mod tests {
         let ev = fm_write(&dir, "ev.rsf", 3, &[4.0, 1.0, 2.0], &cols);
         let pcols = [("pickphase_columns", "event,station,phase,time,unc")];
         let pk = fm_write(&dir, "pk.rsf", 5, &[0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 1.0, 0.0, 0.0, 0.05], &pcols);
-        let params = firstmotion::Params { up: -1, before: 0.1, after: 0.02, snr: 3.0, nmin: 2, frac: 0.78 };
+        let params = firstmotion::Params { up: -1, before: pos(0.1), after: pos(0.02), snr: pos(3.0), nmin: 2, frac: 0.78 };
         let args = FirstmotionArgs { params, picks: pk.clone(), events: ev.clone() };
 
         // two stations at 0.01 s, a downward onset at 1 s on each, read with up=-1
@@ -4606,7 +4561,7 @@ mod tests {
         let mut m3 = m.clone();
         m3.axes.push(Axis::new(2, 1.0, 0.0));
         assert!(err(&args, &m3).starts_with("axis 3 has 2 indices"));
-        let short = FirstmotionArgs { params: firstmotion::Params { after: 0.0099, ..params }, ..args.clone() };
+        let short = FirstmotionArgs { params: firstmotion::Params { after: pos(0.0099), ..params }, ..args.clone() };
         assert!(err(&short, &m).starts_with("--after=0.0099 is shorter than one sample of 0.01"));
         let swapped = FirstmotionArgs { picks: ev.clone(), events: pk.clone(), ..args.clone() };
         assert_eq!(err(&swapped, &m), "--events must be n1 = 3 (event, start, picks), as pickphase writes it");

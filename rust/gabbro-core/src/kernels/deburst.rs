@@ -27,7 +27,7 @@ use rayon::prelude::*;
 use crate::kernels::envelope::envelope_into;
 use crate::kernels::fft::{ComplexFft, RealFft};
 use crate::kernels::quantile::{percentile, ranked};
-use crate::{bail, Error, Real, Result};
+use crate::{bail, Error, Positive, Real, Result};
 use crate::token;
 
 /// How an amplitude past the threshold is brought down.
@@ -69,7 +69,7 @@ pub enum Back {
     Global(Level),
     /// `ratio` times the running median of the magnitude over the
     /// `2 rect - 1` bins around a bin, the box clipped at the ends.
-    Local { rect: NonZeroUsize, ratio: f64 },
+    Local { rect: NonZeroUsize, ratio: Positive },
 }
 
 /// The domain the amplitude is taken in, and what that domain takes.
@@ -100,12 +100,7 @@ impl Deburst {
                 Some(level)
             }
             Domain::Freq(Back::Global(level)) => Some(level),
-            Domain::Freq(Back::Local { ratio, .. }) => {
-                if ratio.is_nan() || ratio <= 0.0 {
-                    bail!("--ratio={} must be positive", token::double(ratio));
-                }
-                None
-            }
+            Domain::Freq(Back::Local { .. }) => None,
         };
         match level {
             Some(Level::Percentile(p)) if !(p > 0.0 && p < 100.0) => {
@@ -241,7 +236,7 @@ impl DeburstPlan {
                             Back::Global(level) => thr.fill(threshold(level, mag, held)),
                             Back::Local { rect, ratio } => {
                                 running_median(mag, rect.get(), thr, held);
-                                thr.iter_mut().for_each(|r| *r *= ratio);
+                                thr.iter_mut().for_each(|r| *r *= ratio.get());
                             }
                         }
                         for (c, (&m, &r)) in w.spec.iter_mut().zip(mag.iter().zip(thr.iter())) {
@@ -263,6 +258,7 @@ impl DeburstPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn time(level: Level, clip: Clip) -> Deburst {
         Deburst { domain: Domain::Time { level, niter: NonZeroUsize::MIN, tol: 1e-3 }, clip }
@@ -298,7 +294,7 @@ mod tests {
     fn a_lone_tone_comes_down_to_its_empty_neighborhood() {
         let x: Vec<f32> = (0..16).map(|i| (2.0 * std::f32::consts::PI * i as f32 / 4.0).cos()).collect();
         let rect = NonZeroUsize::new(3).unwrap();
-        let op = Deburst { domain: Domain::Freq(Back::Local { rect, ratio: 2.0 }), clip: Clip::Hard };
+        let op = Deburst { domain: Domain::Freq(Back::Local { rect, ratio: pos(2.0) }), clip: Clip::Hard };
         assert!(run(op, &x).iter().all(|v| v.abs() < 1e-6));
     }
 
@@ -347,8 +343,6 @@ mod tests {
         let msg = |op: Deburst| op.check().unwrap_err().to_string();
         assert!(msg(time(Level::Percentile(100.0), Clip::Hard)).contains("strictly between"));
         assert!(msg(time(Level::Value(f64::NAN), Clip::Hard)).contains("negative"));
-        let local = Back::Local { rect: NonZeroUsize::MIN, ratio: 0.0 };
-        assert!(msg(Deburst { domain: Domain::Freq(local), clip: Clip::Hard }).contains("positive"));
         assert!(DeburstPlan::new(0, time(Level::Percentile(70.0), Clip::Hard)).is_err());
     }
 }

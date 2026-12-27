@@ -21,7 +21,7 @@ use gabbro_core::kernels::firstmotion::{self, Params};
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::steps::{self, FirstmotionArgs};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::{bail, Dtype, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -94,16 +94,16 @@ pub struct Args {
     pub up: Option<String>,
     /// the level is the mean, and the noise the root mean square about it, of this many seconds of samples ahead
     /// of each pick's sample, s; positive and finite; under three samples gives no first motion [default: 0.5]
-    #[arg(long)]
-    pub before: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub before: Option<Positive>,
     /// the first motion is searched for in this many seconds of samples from each pick's sample on, s; positive
     /// and finite, one sample or more [default: 0.02]
-    #[arg(long)]
-    pub after: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub after: Option<Positive>,
     /// the first sample from the pick whose departure from the level is at least this many times the noise decides
     /// the first motion; positive and finite [default: 3]
-    #[arg(long)]
-    pub snr: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub snr: Option<Positive>,
     /// an event with fewer picks with a first motion than this is unknown; 1 or more; 60 suits an array of
     /// hundreds of stations, as the Lalor check's 336: on another, twice the most first motions noise alone gives
     /// an event (the spec's D3), as examples/blast_labels sets it [default: 60]

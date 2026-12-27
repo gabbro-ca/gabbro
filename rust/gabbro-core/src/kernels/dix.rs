@@ -6,7 +6,7 @@
 // close velocities do not cancel, where C's t1 a^2 - t0 b^2 does.
 
 use crate::token;
-use crate::{bail, Real, Result};
+use crate::{bail, Positive, Real, Result};
 
 /// Dix's inversion along a time axis of `n1` samples from `o` in steps
 /// of `d`, forward (rms to interval) or, with `inverse`, back.
@@ -14,7 +14,7 @@ use crate::{bail, Real, Result};
 pub struct Dix {
     pub n1: usize,
     pub o: f64,
-    pub d: f64,
+    pub d: Positive,
     pub inverse: bool,
 }
 
@@ -27,7 +27,7 @@ impl Dix {
     /// rms profile that falls fast enough to make a squared interval
     /// velocity negative.
     pub fn apply<T: Real>(&self, v: &mut [T], first: usize) -> Result<()> {
-        let (n1, o, d) = (self.n1, self.o, self.d);
+        let (n1, o, d) = (self.n1, self.o, self.d.get());
         for (k, tr) in v.chunks_exact_mut(n1).enumerate() {
             let at = first + k + 1;
             if let Some(i) = tr.iter().position(|&x| x.is_nan() || x <= T::zero()) {
@@ -70,11 +70,12 @@ impl Dix {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     #[test]
     fn two_layers_by_hand_and_back() {
         // vrms 1 and sqrt(5/2) on t = 1, 2 are vint 1 and 2
-        let fwd = Dix { n1: 2, o: 1.0, d: 1.0, inverse: false };
+        let fwd = Dix { n1: 2, o: 1.0, d: pos(1.0), inverse: false };
         let mut v = [1.0f64, 2.5f64.sqrt()];
         fwd.apply(&mut v, 0).unwrap();
         assert!((v[0] - 1.0).abs() < 1e-15 && (v[1] - 2.0).abs() < 1e-15, "{v:?}");
@@ -87,12 +88,12 @@ mod tests {
     fn a_constant_rms_velocity_is_its_own_interval_velocity() {
         // 2001 samples of 1500 at 4 ms: every step is b^2 exactly, where
         // t1 a^2 - t0 b^2 left up to 3e-10 of rounding
-        let fwd = Dix { n1: 2001, o: 0.0, d: 0.004, inverse: false };
+        let fwd = Dix { n1: 2001, o: 0.0, d: pos(0.004), inverse: false };
         let mut v = vec![1500.0f64; 2001];
         fwd.apply(&mut v, 0).unwrap();
         assert!(v.iter().all(|&x| x == 1500.0), "{:?}", v.iter().copied().fold(f64::NAN, f64::min));
         // a rise of one part in 1e9 at 8 s: vint^2 = b^2 + 2000 (a - b)(a + b)
-        let fwd = Dix { n1: 2, o: 7.996, d: 0.004, inverse: false };
+        let fwd = Dix { n1: 2, o: 7.996, d: pos(0.004), inverse: false };
         let (a, b) = (1500.0f64 * (1.0 + 1e-9), 1500.0f64);
         let mut v = [b, a];
         fwd.apply(&mut v, 0).unwrap();
@@ -102,7 +103,7 @@ mod tests {
 
     #[test]
     fn a_float_sample_is_narrowed_once() {
-        let inv = Dix { n1: 3, o: 0.05, d: 0.05, inverse: true };
+        let inv = Dix { n1: 3, o: 0.05, d: pos(0.05), inverse: true };
         let x = [1500.0f32, 1700.25, 1900.5];
         let mut v = x;
         inv.apply(&mut v, 0).unwrap();
@@ -115,7 +116,7 @@ mod tests {
 
     #[test]
     fn refusals_name_the_trace_and_sample() {
-        let fwd = Dix { n1: 2, o: 1.0, d: 1.0, inverse: false };
+        let fwd = Dix { n1: 2, o: 1.0, d: pos(1.0), inverse: false };
         let e = fwd.apply(&mut [1.0f32, 1.0, 2.0, 1.0], 0).unwrap_err();
         assert_eq!(e.message(), "trace 2 falls too fast into sample 2: Dix gives a negative squared interval velocity there");
         let e = fwd.apply(&mut [1.0f64, f64::NAN], 4).unwrap_err();

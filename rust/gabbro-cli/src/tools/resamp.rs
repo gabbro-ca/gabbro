@@ -10,7 +10,7 @@ use clap::ArgMatches;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::resamp::Resamp;
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::{bail, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -35,8 +35,8 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// the output sampling interval, in axis-1 units; must be given and positive
-    #[arg(long)]
-    pub d1: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub d1: Option<Positive>,
     /// the output origin, in axis-1 units; must lie inside the input's span [default: the input's o1]
     #[arg(long)]
     pub o1: Option<f64>,

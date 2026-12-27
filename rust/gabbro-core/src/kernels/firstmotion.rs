@@ -22,7 +22,7 @@ use crate::axis::snap;
 use crate::kernels::quantile::Notes;
 use crate::meta::{parse_int64, Meta};
 use crate::token;
-use crate::{bail, Result};
+use crate::{bail, Positive, Result};
 
 /// The least noise window, in samples (sect. 2).
 pub const NNOISE: usize = 3;
@@ -47,11 +47,11 @@ pub struct Params {
     /// 1 when a positive sample is upward ground motion, -1 when downward
     pub up: i32,
     /// seconds of noise ahead of each pick
-    pub before: f64,
+    pub before: Positive,
     /// seconds searched from each pick on
-    pub after: f64,
+    pub after: Positive,
     /// the departure from the level, in noise, that decides a first motion
-    pub snr: f64,
+    pub snr: Positive,
     /// the first motions an event needs to be labelled
     pub nmin: i32,
     /// the fraction of upward first motions a blast needs
@@ -59,21 +59,15 @@ pub struct Params {
 }
 
 impl Params {
-    pub const BEFORE: f64 = 0.5;
-    pub const AFTER: f64 = 0.02;
-    pub const SNR: f64 = 3.0;
+    pub const BEFORE: Positive = Positive::new(0.5).unwrap();
+    pub const AFTER: Positive = Positive::new(0.02).unwrap();
+    pub const SNR: Positive = Positive::new(3.0).unwrap();
     pub const NMIN: i32 = 60;
     pub const FRAC: f64 = 0.78;
 
-    /// The checks of sect. 3, in C's order.
+    /// The checks of sect. 3 that the types leave, in C's order (before,
+    /// after and snr are positive by theirs).
     pub fn check(&self) -> Result<()> {
-        let positive = |v: f64| v > 0.0 && v.is_finite();
-        if !positive(self.before) || !positive(self.after) {
-            bail!("--before={} and --after={} must each be positive and finite", token::double(self.before), token::double(self.after));
-        }
-        if !positive(self.snr) {
-            bail!("--snr={} must be positive and finite", token::double(self.snr));
-        }
         if self.nmin < 1 {
             bail!("--nmin={} must be 1 or more, the first motions an event needs", self.nmin);
         }
@@ -91,8 +85,8 @@ impl Params {
 /// The samples `len` seconds span at `d1`, in whole samples: a millionth
 /// of a sample short counts whole, as stalta counts its window; at most
 /// `lim`.
-pub fn span(len: f64, d1: f64, lim: usize) -> usize {
-    let k = (len / d1 + 1e-6).min(lim as f64).floor();
+pub fn span(len: Positive, d1: Positive, lim: usize) -> usize {
+    let k = (len.get() / d1.get() + 1e-6).min(lim as f64).floor();
     if k > 0.0 { k as usize } else { 0 }
 }
 
@@ -404,7 +398,7 @@ pub struct Picks {
     /// the record's traces
     pub ntr: usize,
     o1: f64,
-    d1: f64,
+    d1: Positive,
     nb: usize,
     na: usize,
     snr: f64,
@@ -448,7 +442,7 @@ impl Picks {
     /// checked finite, every event a row of `ev` and every station a
     /// trace; the first row that fails is refused, named.
     #[allow(clippy::too_many_arguments, reason = "the record's axis and the counts its samples give")]
-    pub fn new(ev: Vec<f64>, pk: Vec<f64>, ntr: usize, o1: f64, d1: f64, nb: usize, na: usize, p: &Params) -> Result<Picks> {
+    pub fn new(ev: Vec<f64>, pk: Vec<f64>, ntr: usize, o1: f64, d1: Positive, nb: usize, na: usize, p: &Params) -> Result<Picks> {
         let nev = ev.len() / 3;
         let (mut np0, mut nother) = (0, 0);
         for (r, t) in pk.as_chunks::<5>().0.iter().enumerate() {
@@ -484,7 +478,7 @@ impl Picks {
             bysta[at[s]] = r;
             at[s] += 1;
         }
-        Ok(Picks { events: ev, picks: pk, first, bysta, np0, nother, ntr, o1, d1, nb, na, snr: p.snr, up: p.up })
+        Ok(Picks { events: ev, picks: pk, first, bysta, np0, nother, ntr, o1, d1, nb, na, snr: p.snr.get(), up: p.up })
     }
 
     /// The events.
@@ -505,7 +499,7 @@ impl Picks {
         for &row in &self.bysta[self.first[tr]..self.first[tr + 1]] {
             let p = &self.picks[5 * row..5 * row + 5];
             let tp = self.events[3 * p[0] as usize + 1] + p[3];
-            let at = (tp - self.o1) / self.d1;
+            let at = (tp - self.o1) / self.d1.get();
             let near = at > -(self.nb as f64) - 2.0 && at < x.len() as f64 + 2.0;
             if !near {
                 m.why[row] = Why::Outside;
@@ -614,8 +608,9 @@ pub fn table_meta(n1: usize, n2: usize, key: &str, cols: &str, epoch: Option<&st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
-    const P: Params = Params { up: 1, before: 0.5, after: 0.02, snr: 3.0, nmin: 1, frac: 0.78 };
+    const P: Params = Params { up: 1, before: Params::BEFORE, after: Params::AFTER, snr: Params::SNR, nmin: 1, frac: 0.78 };
 
     #[test]
     fn up_is_one_or_minus_one_and_nothing_else() {
@@ -629,9 +624,6 @@ mod tests {
     fn the_parameters_are_checked_in_c_order() {
         assert!(P.check().is_ok());
         let e = |p: Params| p.check().unwrap_err().to_string();
-        assert_eq!(e(Params { before: f64::NAN, ..P }), "--before=nan and --after=0.02 must each be positive and finite");
-        assert_eq!(e(Params { after: -0.05, snr: 0.0, ..P }), "--before=0.5 and --after=-0.05 must each be positive and finite");
-        assert_eq!(e(Params { snr: f64::INFINITY, ..P }), "--snr=inf must be positive and finite");
         assert!(e(Params { nmin: 0, ..P }).starts_with("--nmin=0 must be 1 or more"));
         for frac in [0.5, 1.01, f64::NAN, 0.0] {
             assert!(e(Params { frac, ..P }).contains("must be above 0.5 and at most 1"), "{frac}");
@@ -641,10 +633,10 @@ mod tests {
 
     #[test]
     fn a_span_counts_a_sample_a_millionth_short_and_stops_at_its_limit() {
-        assert_eq!(span(0.5, 0.002, 4001), 250);
-        assert_eq!(span(0.0019, 0.002, 4001), 0);
-        assert_eq!(span(0.006 - 1e-12, 0.002, 4001), 3);
-        assert_eq!(span(100.0, 0.002, 11), 11);
+        assert_eq!(span(pos(0.5), pos(0.002), 4001), 250);
+        assert_eq!(span(pos(0.0019), pos(0.002), 4001), 0);
+        assert_eq!(span(pos(0.006 - 1e-12), pos(0.002), 4001), 3);
+        assert_eq!(span(pos(100.0), pos(0.002), 11), 11);
     }
 
     #[test]
@@ -723,7 +715,7 @@ mod tests {
         assert_eq!(e, "--events row 0 starts at 9, which the record does not hold: its axis 1 runs from 0 to 3.998");
         let e = check_events(&[0.5, 1.0, 4.0], 0.0, 0.002, 2000).unwrap_err().to_string();
         assert_eq!(e, "--events row 0 names event 0.5, not a whole number of 0 or more");
-        let bad = |pk: Vec<f64>| Picks::new(ev.clone(), pk, 2, 0.0, 0.01, 10, 2, &P).unwrap_err().to_string();
+        let bad = |pk: Vec<f64>| Picks::new(ev.clone(), pk, 2, 0.0, pos(0.01), 10, 2, &P).unwrap_err().to_string();
         assert_eq!(bad(vec![2.0, 0.0, 0.0, 0.0, 0.05]), "--picks row 0 names event 2, not a row of the 2 of --events");
         assert_eq!(bad(vec![0.0, 2.0, 0.0, 0.0, 0.05]), "--picks row 0 names station 2, not a trace of the 2 of the record");
         assert_eq!(bad(vec![0.0, 0.0, 0.0, f64::NAN, 0.05]), "--picks holds a value that is nan or inf, in row 0");
@@ -741,7 +733,7 @@ mod tests {
             0.0, 0.0, 1.0, 0.1, 0.05, //
             1.0, 1.0, 0.0, 9.0, 0.05,
         ];
-        let p = Picks::new(ev, pk, 2, 0.0, 0.01, 10, 2, &P).unwrap();
+        let p = Picks::new(ev, pk, 2, 0.0, pos(0.01), 10, 2, &P).unwrap();
         assert_eq!((p.np0, p.nother, p.nev()), (3, 1, 2));
         let mut m = p.motions();
         p.trace(0, &x0, &mut m);

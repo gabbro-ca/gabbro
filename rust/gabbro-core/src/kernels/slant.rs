@@ -19,7 +19,7 @@
 
 use multiversion::multiversion;
 
-use crate::Real;
+use crate::{Positive, Real};
 
 /// Whether the line from sample `i`, shifted by `sh` samples, crosses
 /// the trace less than one sample outside it: -1 < i + sh < n1.
@@ -73,7 +73,8 @@ fn crossing(q: f64) -> (usize, f64) {
 /// over) takes at sample i of slope k the sum over the traces of each one
 /// read at i + p_k x_j / d1 samples.
 #[multiversion(targets = "simd")]
-pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: &mut [T]) {
+pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: Positive, out: &mut [T]) {
+    let d1 = d1.get();
     let w = n1 + 2;
     // each trace in double with a zero at each end
     let mut pad = vec![0.0f64; x.len() * w];
@@ -104,7 +105,8 @@ pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: 
 /// each slope of `p`, and `out` gets a trace for each offset of `x`,
 /// each panel value spread back along its line to the two samples
 /// around it by the weights the stack reads with.
-pub fn adjoint<T: Real>(m: &[T], p: &[f64], x: &[f64], n1: usize, d1: f64, out: &mut [T]) {
+pub fn adjoint<T: Real>(m: &[T], p: &[f64], x: &[f64], n1: usize, d1: Positive, out: &mut [T]) {
+    let d1 = d1.get();
     let w = n1 + 2;
     // each output trace in double with a sample beyond each end, dropped
     // after
@@ -131,6 +133,7 @@ pub fn adjoint<T: Real>(m: &[T], p: &[f64], x: &[f64], n1: usize, d1: f64, out: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     #[test]
     fn a_line_reaches_a_sample_past_either_end() {
@@ -156,7 +159,7 @@ mod tests {
             d[j * 6 + 2 + j] = 1.0;
         }
         let mut out = vec![0.0f32; 12];
-        forward(&d, &[0.0, 1.0, 2.0], &[0.0, 1.0], 6, 1.0, &mut out);
+        forward(&d, &[0.0, 1.0, 2.0], &[0.0, 1.0], 6, pos(1.0), &mut out);
         assert_eq!(out[6 + 2], 3.0);
         assert_eq!(&out[..6], &[0.0, 0.0, 1.0, 1.0, 1.0, 0.0]);
     }
@@ -167,8 +170,8 @@ mod tests {
         let d: Vec<f64> = (0..n1 * x.len()).map(|k| ((k * 37 % 11) as f64 - 5.0) / 3.0).collect();
         let m: Vec<f64> = (0..n1 * p.len()).map(|k| ((k * 13 % 7) as f64 - 3.0) / 2.0).collect();
         let (mut fd, mut am) = (vec![0.0; m.len()], vec![0.0; d.len()]);
-        forward(&d, &x, &p, n1, 0.5, &mut fd);
-        adjoint(&m, &p, &x, n1, 0.5, &mut am);
+        forward(&d, &x, &p, n1, pos(0.5), &mut fd);
+        adjoint(&m, &p, &x, n1, pos(0.5), &mut am);
         let lhs: f64 = fd.iter().zip(&m).map(|(a, b)| a * b).sum();
         let rhs: f64 = d.iter().zip(&am).map(|(a, b)| a * b).sum();
         assert!((lhs - rhs).abs() <= 1e-12 * lhs.abs().max(1.0), "{lhs} vs {rhs}");
@@ -180,7 +183,7 @@ mod tests {
         // samples in double, and the two lines add in double
         let d = [0.1f32, 0.7, 0.3, 0.2, 0.9, 0.4];
         let mut out = [0.0f32; 3];
-        forward(&d, &[1.0, 1.0], &[0.5], 3, 1.0, &mut out);
+        forward(&d, &[1.0, 1.0], &[0.5], 3, pos(1.0), &mut out);
         let line = |a: f32, b: f32| 0.5 * a as f64 + 0.5 * b as f64;
         assert_eq!(out[0], (0.0 + line(0.1, 0.7) + line(0.2, 0.9)) as f32);
         // a loud trace and 64 of ones: at slope 0 the ones add to the
@@ -192,23 +195,23 @@ mod tests {
         d[..n1].fill(1e8);
         let x: Vec<f64> = (0..65).map(|j| j as f64).collect();
         let mut out = vec![0.0f32; n1];
-        forward(&d, &x, &[0.0], n1, 1.0, &mut out);
+        forward(&d, &x, &[0.0], n1, pos(1.0), &mut out);
         assert_eq!(out, vec![100000064.0f32; n1]);
         let p = vec![0.0; 65];
         let mut out = vec![0.0f32; n1];
-        adjoint(&d, &p, &[0.0], n1, 1.0, &mut out);
+        adjoint(&d, &p, &[0.0], n1, pos(1.0), &mut out);
         assert_eq!(out, vec![100000064.0f32; n1]);
         // and either way a float panel is the double one narrowed
         let d: Vec<f32> = (0..7 * 4).map(|k| ((k * 37 % 11) as f32 - 5.0) / 3.0 + if k % 9 == 0 { 3e7 } else { 0.0 }).collect();
         let dd: Vec<f64> = d.iter().map(|&v| v as f64).collect();
         let (xs, ps) = ([0.0, 0.7, 1.9, 3.1], [-0.6, 0.0, 0.45]);
         let (mut f, mut g) = (vec![0.0f32; 21], vec![0.0f64; 21]);
-        forward(&d, &xs, &ps, 7, 0.5, &mut f);
-        forward(&dd, &xs, &ps, 7, 0.5, &mut g);
+        forward(&d, &xs, &ps, 7, pos(0.5), &mut f);
+        forward(&dd, &xs, &ps, 7, pos(0.5), &mut g);
         assert!(f.iter().zip(&g).all(|(&a, &b)| a == b as f32), "{f:?}");
         let (mut f, mut g) = (vec![0.0f32; 28], vec![0.0f64; 28]);
-        adjoint(&d[..21], &ps, &xs, 7, 0.5, &mut f);
-        adjoint(&dd[..21], &ps, &xs, 7, 0.5, &mut g);
+        adjoint(&d[..21], &ps, &xs, 7, pos(0.5), &mut f);
+        adjoint(&dd[..21], &ps, &xs, 7, pos(0.5), &mut g);
         assert!(f.iter().zip(&g).all(|(&a, &b)| a == b as f32), "{f:?}");
     }
 }

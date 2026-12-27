@@ -32,7 +32,7 @@ use std::str::FromStr;
 use rayon::prelude::*;
 
 use crate::kernels::fft::{good_size, Complex, RealFft, RealScratch};
-use crate::{bail, mem, Real, Result};
+use crate::{bail, mem, Positive, Real, Result};
 use crate::token;
 
 /// How a pass draws the trend.
@@ -65,7 +65,7 @@ impl FromStr for Kind {
 pub struct Params {
     pub kind: Kind,
     /// The knot spacing (spline only, and needed there).
-    pub knot: Option<f64>,
+    pub knot: Option<Positive>,
     /// The Gaussian's standard deviation; under spline the default is
     /// half the knot spacing, and 0 takes the sample at the knot.
     pub smooth: Option<f64>,
@@ -96,12 +96,11 @@ impl Params {
         finite("taper", self.taper)?;
         let (knot, smooth) = match self.kind {
             Kind::Spline => {
-                let Some(knot) = self.knot else { bail!("--type=spline needs --knot, the knot spacing") };
+                let Some(knot) = self.knot.map(Positive::get) else { bail!("--type=spline needs --knot, the knot spacing") };
                 let smooth = self.smooth.unwrap_or(0.5 * knot);
-                finite("knot", knot)?;
                 finite("smooth", smooth)?;
-                if knot <= 0.0 || smooth < 0.0 {
-                    bail!("--knot must be positive and --smooth not negative");
+                if smooth < 0.0 {
+                    bail!("--smooth must not be negative");
                 }
                 (knot, smooth)
             }
@@ -323,11 +322,9 @@ impl DetrendPlan {
     /// For traces of `n1` samples `d1` apart, with `budget` bytes to hold
     /// the knot table and a scratch set per thread (at least one thread,
     /// whatever the budget).
-    pub fn new(n1: usize, d1: f64, p: &Params, budget: u64) -> Result<DetrendPlan> {
+    pub fn new(n1: usize, d1: Positive, p: &Params, budget: u64) -> Result<DetrendPlan> {
+        let d1 = d1.get();
         let (knot, smooth) = p.check()?;
-        if !(d1.is_finite() && d1 > 0.0) {
-            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
-        }
         // a spline's knots need a span; a running mean takes a lone sample
         if n1 < 2 && p.kind == Kind::Spline {
             bail!("a spline trend needs at least two samples on axis 1; --type=gauss takes one");
@@ -600,9 +597,10 @@ fn natural_spline(x: &[f64], y: &[f64], out: &mut [f64], m: &mut [f64], rhs: &mu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn spline(knot: f64, smooth: Option<f64>) -> Params {
-        Params { knot: Some(knot), smooth, ..Params::default() }
+        Params { knot: Some(pos(knot)), smooth, ..Params::default() }
     }
 
     fn gauss(smooth: f64) -> Params {
@@ -617,7 +615,7 @@ mod tests {
         let line: Vec<f64> = (0..n).map(|i| 0.01 * i as f64 * 0.5 + 3.0).collect();
         for p in [spline(30.0, Some(15.0)), spline(7.0, None), spline(3.0, Some(0.0)), spline(8.65, Some(0.0)), gauss(15.0)] {
             let mut v = line.clone();
-            DetrendPlan::new(n, 0.5, &p, BIG).unwrap().apply(&mut v, None).unwrap();
+            DetrendPlan::new(n, pos(0.5), &p, BIG).unwrap().apply(&mut v, None).unwrap();
             let worst = v.iter().fold(0.0f64, |a, &b| a.max(b.abs()));
             assert!(worst < 1e-9, "{p:?}: {worst}");
         }
@@ -642,7 +640,7 @@ mod tests {
             })
             .collect();
         let mut v = x.clone();
-        DetrendPlan::new(n, 1.0, &gauss(4.0), BIG).unwrap().apply(&mut v, None).unwrap();
+        DetrendPlan::new(n, pos(1.0), &gauss(4.0), BIG).unwrap().apply(&mut v, None).unwrap();
         for (a, b) in v.iter().zip(&want) {
             assert!((a - b).abs() < 1e-12, "{a} {b}");
         }
@@ -655,11 +653,11 @@ mod tests {
         for p in [spline(10.0, None), gauss(6.0)] {
             let mut res = x.clone();
             let mut tr = vec![0.0f32; x.len()];
-            let plan = DetrendPlan::new(n, 1.0, &Params { npass: 3, ..p.clone() }, BIG).unwrap();
+            let plan = DetrendPlan::new(n, pos(1.0), &Params { npass: 3, ..p.clone() }, BIG).unwrap();
             plan.apply(&mut res, Some(&mut tr)).unwrap();
             let mut only = x.clone();
             let p2 = Params { npass: 3, subtract: false, ..p };
-            DetrendPlan::new(n, 1.0, &p2, BIG).unwrap().apply(&mut only, None).unwrap();
+            DetrendPlan::new(n, pos(1.0), &p2, BIG).unwrap().apply(&mut only, None).unwrap();
             assert_eq!(only, tr);
             for ((a, b), c) in res.iter().zip(&tr).zip(&x) {
                 assert!((a + b - c).abs() < 1e-5);
@@ -673,17 +671,17 @@ mod tests {
         let x: Vec<f64> = (0..5 * n).map(|i| ((i * 13 % 17) as f64) + 0.02 * (i % n) as f64).collect();
         let p = Params { npass: 2, ..spline(9.0, Some(3.3)) };
         let mut all = x.clone();
-        DetrendPlan::new(n, 1.0, &p, BIG).unwrap().apply(&mut all, None).unwrap();
+        DetrendPlan::new(n, pos(1.0), &p, BIG).unwrap().apply(&mut all, None).unwrap();
         // one thread: a budget of a single scratch set
         let mut one = x.clone();
-        let big = DetrendPlan::new(n, 1.0, &p, BIG).unwrap();
-        let plan = DetrendPlan::new(n, 1.0, &p, big.table_bytes() + big.scratch_bytes()).unwrap();
+        let big = DetrendPlan::new(n, pos(1.0), &p, BIG).unwrap();
+        let plan = DetrendPlan::new(n, pos(1.0), &p, big.table_bytes() + big.scratch_bytes()).unwrap();
         assert_eq!(plan.threads, 1);
         plan.apply(&mut one, None).unwrap();
         assert_eq!(all, one);
         for (k, row) in x.chunks(n).enumerate() {
             let mut r = row.to_vec();
-            DetrendPlan::new(n, 1.0, &p, BIG).unwrap().apply(&mut r, None).unwrap();
+            DetrendPlan::new(n, pos(1.0), &p, BIG).unwrap().apply(&mut r, None).unwrap();
             assert_eq!(r, all[k * n..][..n]);
         }
     }
@@ -696,8 +694,8 @@ mod tests {
         for knot in [20.0, 13.7] {
             let p = spline(knot, Some(6.0));
             let (mut a, mut b) = (x.clone(), x.clone());
-            DetrendPlan::new(n, 1.0, &p, BIG).unwrap().apply(&mut a, None).unwrap();
-            let mut plan = DetrendPlan::new(n, 1.0, &p, BIG).unwrap();
+            DetrendPlan::new(n, pos(1.0), &p, BIG).unwrap().apply(&mut a, None).unwrap();
+            let mut plan = DetrendPlan::new(n, pos(1.0), &p, BIG).unwrap();
             let Trend::Spline { tab, .. } = &mut plan.trend else { unreachable!() };
             assert!(tab.take().is_some());
             plan.apply(&mut b, None).unwrap();
@@ -727,7 +725,7 @@ mod tests {
         for n in 1..8 {
             for s in [0.5, 2.0] {
                 let mut v: Vec<f64> = (0..n).map(|i| 3.5 - 0.25 * i as f64).collect();
-                DetrendPlan::new(n, 1.0, &gauss(s), BIG).unwrap().apply(&mut v, None).unwrap();
+                DetrendPlan::new(n, pos(1.0), &gauss(s), BIG).unwrap().apply(&mut v, None).unwrap();
                 assert!(v.iter().all(|r| r.abs() < 1e-12), "n={n} s={s}: {v:?}");
             }
         }
@@ -735,28 +733,25 @@ mod tests {
 
     #[test]
     fn refusals() {
-        let e = |n: usize, d: f64, p: Params| DetrendPlan::new(n, d, &p, BIG).err().unwrap().to_string();
+        let e = |n: usize, d: f64, p: Params| DetrendPlan::new(n, pos(d), &p, BIG).err().unwrap().to_string();
         assert!(e(10, 1.0, spline(20.0, Some(0.0))).contains("a trace of 9 is shorter than two knots at --knot=20"));
         assert!(e(10, 1.0, Params::default()).contains("needs --knot"));
         assert!(e(10, 1.0, Params { kind: Kind::Gauss, ..Params::default() }).contains("needs --smooth positive"));
         assert!(e(10, 1.0, gauss(0.0)).contains("needs --smooth positive"));
-        assert!(e(10, 1.0, spline(f64::NAN, None)).contains("--knot=nan is not finite"));
         assert!(e(10, 1.0, Params { conv: f64::INFINITY, ..spline(2.0, None) }).contains("--conv=inf is not finite"));
         assert!(e(10, 1.0, Params { npass: 0, ..spline(2.0, None) }).contains("--npass must be at least 1"));
         assert!(e(10, 1.0, Params { taper: 6.0, ..spline(2.0, None) }).contains("--taper covers more"));
         assert!(e(1, 1.0, spline(2.0, None)).contains("at least two samples"));
-        assert!(e(10, 0.0, spline(2.0, None)).contains("finite, positive sampling interval"));
-        assert!(e(10, f64::INFINITY, gauss(2.0)).contains("finite, positive sampling interval"));
         assert!(e(10, 2.0, gauss(5e-324)).contains("is no width at d1=2"));
         assert!(e(10, 1.0, spline(0.5, None)).contains("closer than a sample"));
         assert!(e(10, 1.0, gauss(1e300)).contains("reaches further"));
         // a wide --smooth that memory could count but the budget can't hold
         for p in [gauss(1e9), spline(2.0, Some(1e9))] {
-            let m = DetrendPlan::new(10, 1.0, &p, 1 << 30).err().unwrap().to_string();
+            let m = DetrendPlan::new(10, pos(1.0), &p, 1 << 30).err().unwrap().to_string();
             assert!(m.contains("--smooth=1000000000 extends each trace to 6000000010 samples"), "{m}");
             assert!(m.contains("give a smaller --smooth or a larger --mem"), "{m}");
         }
         // a knot spacing of exactly d1 puts a knot on every sample
-        assert!(DetrendPlan::new(10, 1.0, &spline(1.0, None), BIG).is_ok());
+        assert!(DetrendPlan::new(10, pos(1.0), &spline(1.0, None), BIG).is_ok());
     }
 }

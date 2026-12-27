@@ -6,6 +6,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: original work.
 
+use crate::Positive;
+
 /// One axis: sample count, interval, origin, and optional label and unit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Axis {
@@ -19,6 +21,19 @@ pub struct Axis {
 impl Axis {
     pub fn new(n: usize, d: f64, o: f64) -> Self {
         Axis { n, d, o, label: None, unit: None }
+    }
+
+    /// The sampling interval of this axis, axis `k` (from 1) of its
+    /// header, refused where it is not finite and above zero: the one
+    /// check every tool that steps along an axis makes of its header.
+    pub fn interval(&self, k: usize) -> crate::Result<Positive> {
+        match Positive::new(self.d) {
+            Some(d) => Ok(d),
+            None => crate::bail!(
+                "axis {k} has no finite, positive sampling interval (d{k}={}); put d{k}= first",
+                crate::token::double(self.d)
+            ),
+        }
     }
 }
 
@@ -81,6 +96,18 @@ mod tests {
             let got = snap_sum(a, b);
             assert_eq!(got, want, "{a} + {b}");
             assert!(!got.is_sign_negative() || want < 0.0, "{a} + {b} is -0");
+        }
+    }
+
+    #[test]
+    fn an_interval_must_be_finite_and_positive() {
+        for d in [0.004, 1e300] {
+            assert_eq!(Axis::new(8, d, 0.0).interval(1).map(Positive::get).ok(), Some(d), "{d}");
+        }
+        for d in [0.0, -0.004, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let e = Axis::new(8, d, 0.0).interval(3).expect_err("refused").to_string();
+            assert!(e.starts_with("axis 3 has no finite, positive sampling interval (d3="), "{d}: {e}");
+            assert!(e.ends_with("); put d3= first"), "{d}: {e}");
         }
     }
 

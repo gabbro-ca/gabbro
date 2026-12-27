@@ -12,35 +12,19 @@ use multiversion::multiversion;
 use rayon::prelude::*;
 
 use crate::axis::Axis;
-use crate::token;
-use crate::{bail, Real, Result};
+use crate::{Positive, Real};
 
 /// The velocity axis of a scan, `nv` trial velocities from `v0` in steps
 /// of `dv`, and its window, `2 rect - 1` samples around each time.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Velan {
-    pub v0: f64,
-    pub dv: f64,
+    pub v0: Positive,
+    pub dv: Positive,
     pub nv: NonZeroUsize,
     pub rect: NonZeroUsize,
 }
 
 impl Velan {
-    /// Refuses a velocity that is not finite, and a velocity axis that is
-    /// not positive.
-    pub fn validate(&self) -> Result<()> {
-        for (key, v) in [("v0", self.v0), ("dv", self.dv)] {
-            if !v.is_finite() {
-                bail!("--{key}={} is not finite", token::double(v));
-            }
-        }
-        // both are finite here, so not positive is at or below zero
-        if self.v0 <= 0.0 || self.dv <= 0.0 {
-            bail!("--v0 and --dv must be positive");
-        }
-        Ok(())
-    }
-
     /// Axis 2 of the panel: the velocities, labeled Velocity, in the
     /// offsets' unit over the time unit when both are named, and with no
     /// unit otherwise.
@@ -49,7 +33,7 @@ impl Velan {
             (Some(x), Some(t)) if !x.is_empty() && !t.is_empty() => Some(format!("{x}/{t}")),
             _ => None,
         };
-        Axis { n: self.nv.get(), d: self.dv, o: self.v0, label: Some("Velocity".into()), unit }
+        Axis { n: self.nv.get(), d: self.dv.get(), o: self.v0.get(), label: Some("Velocity".into()), unit }
     }
 }
 
@@ -59,7 +43,7 @@ impl Velan {
 pub struct Scan {
     pub n1: usize,
     pub o1: f64,
-    pub d1: f64,
+    pub d1: Positive,
     pub offsets: Vec<f64>,
     pub v: Velan,
 }
@@ -86,7 +70,7 @@ impl Scan {
             |w, (panel, gather)| {
                 let scale = scale(gather);
                 for (k, row) in panel.chunks_exact_mut(n1).enumerate() {
-                    let v = self.v.v0 + k as f64 * self.v.dv;
+                    let v = self.v.v0.get() + k as f64 * self.v.dv.get();
                     moveout(self, gather, v, scale, w);
                     w.semblance(n2, rect, row);
                 }
@@ -101,7 +85,7 @@ impl Scan {
 /// (a free function, since a multiversioned one takes no `self`).
 #[multiversion(targets = "simd")]
 fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
-    let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1);
+    let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1.get());
     w.stk.fill(0.0);
     w.nrg.fill(0.0);
     for (trace, &x) in gather.chunks_exact(n1).zip(&scan.offsets) {
@@ -223,13 +207,14 @@ impl Work {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn nz(n: usize) -> NonZeroUsize {
         NonZeroUsize::new(n).unwrap()
     }
 
     fn scan(n1: usize, offsets: Vec<f64>, v0: f64, dv: f64, nv: usize, rect: usize) -> Scan {
-        Scan { n1, o1: 0.0, d1: 1.0, offsets, v: Velan { v0, dv, nv: nz(nv), rect: nz(rect) } }
+        Scan { n1, o1: 0.0, d1: pos(1.0), offsets, v: Velan { v0: pos(v0), dv: pos(dv), nv: nz(nv), rect: nz(rect) } }
     }
 
     #[test]
@@ -304,20 +289,11 @@ mod tests {
 
     #[test]
     fn the_velocity_axis_and_its_unit() {
-        let v = Velan { v0: 1400.0, dv: 25.0, nv: nz(60), rect: nz(5) };
+        let v = Velan { v0: pos(1400.0), dv: pos(25.0), nv: nz(60), rect: nz(5) };
         let a = v.axis(Some("m"), Some("s"));
         assert_eq!((a.n, a.d, a.o, a.label.as_deref(), a.unit.as_deref()), (60, 25.0, 1400.0, Some("Velocity"), Some("m/s")));
         assert_eq!(v.axis(Some(""), Some("s")).unit, None);
         assert_eq!(v.axis(Some("m"), None).unit, None);
-    }
-
-    #[test]
-    fn a_bad_velocity_axis_is_refused() {
-        let ok = Velan { v0: 1.0, dv: 1.0, nv: nz(1), rect: nz(1) };
-        assert!(ok.validate().is_ok());
-        let e = Velan { v0: f64::NAN, ..ok }.validate().unwrap_err().to_string();
-        assert!(e.contains("--v0=nan is not finite"), "{e}");
-        assert!(Velan { dv: 0.0, ..ok }.validate().is_err());
     }
 
     #[test]

@@ -24,7 +24,7 @@
 
 use crate::kernels::fft::{padded_len, ZeroPhase, SCRATCH_ROWS};
 use crate::token;
-use crate::{bail, Real, Result};
+use crate::{bail, Positive, Real, Result};
 
 /// A piecewise-linear amplitude response: breakpoint frequencies, strictly
 /// ascending from 0 or above, and their amplitudes, none negative and not
@@ -109,19 +109,17 @@ pub struct FilterPlan(ZeroPhase);
 impl FilterPlan {
     /// Settle `resp` for traces of `n1` samples at interval `d1`, zero
     /// padded past the filter's effective length when `pad`. Refuses an
-    /// empty axis, a non-positive d1, a breakpoint past the Nyquist
+    /// empty axis, a breakpoint past the Nyquist
     /// 1/(2 d1), and a padded transform whose buffers, every worker's
     /// scratch and the plans, do not fit `budget` bytes ([`padded_len`]),
     /// before any of them is allocated. A one-sample trace is taken:
     /// unpadded its one bin is the zero frequency, so it comes out scaled
     /// by the response there; padded it is the zero lag of the filter's
     /// impulse response, the linear convolution at its one sample.
-    pub fn new(n1: usize, d1: f64, resp: &Response, pad: bool, budget: u64) -> Result<FilterPlan> {
+    pub fn new(n1: usize, d1: Positive, resp: &Response, pad: bool, budget: u64) -> Result<FilterPlan> {
+        let d1 = d1.get();
         if n1 == 0 {
             bail!("axis 1 is empty, so there is no trace to filter");
-        }
-        if !(d1.is_finite() && d1 > 0.0) {
-            bail!("axis 1 has no finite, positive sampling interval (d1); put d1= first");
         }
         let nyq = 1.0 / (2.0 * d1);
         if resp.top() > nyq {
@@ -157,13 +155,14 @@ impl FilterPlan {
 /// Filter `data`, traces of `n1` samples at interval `d1` laid end to end
 /// (axis 1 fastest), along axis 1 in place: see [`FilterPlan`], a padded
 /// transform held to the node's default budget.
-pub fn filter<T: Real>(data: &mut [T], n1: usize, d1: f64, resp: &Response, pad: bool) -> Result<()> {
+pub fn filter<T: Real>(data: &mut [T], n1: usize, d1: Positive, resp: &Response, pad: bool) -> Result<()> {
     FilterPlan::new(n1, d1, resp, pad, crate::mem::default_budget())?.apply(data)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     fn resp(f: &[f64], a: &[f64]) -> Response {
         Response::new(f.to_vec(), a.to_vec()).unwrap()
@@ -189,7 +188,7 @@ mod tests {
             let f = k as f64 / (n as f64 * d);
             let x: Vec<f64> = (0..n).map(|i| (2.0 * std::f64::consts::PI * f * i as f64 * d).cos()).collect();
             let mut y = x.clone();
-            filter(&mut y, n, d, &r, false).unwrap();
+            filter(&mut y, n, pos(d), &r, false).unwrap();
             for (a, b) in y.iter().zip(&x) {
                 assert!((a - r.at(f) * b).abs() < 1e-12, "bin {k}");
             }
@@ -202,11 +201,11 @@ mod tests {
         let n1 = 37;
         let x: Vec<f32> = (0..3 * n1).map(|i| ((i * 7919) % 31) as f32 - 15.0).collect();
         let mut all = x.clone();
-        filter(&mut all, n1, 0.004, &r, true).unwrap();
+        filter(&mut all, n1, pos(0.004), &r, true).unwrap();
         let mut one = x[n1..2 * n1].to_vec();
-        filter(&mut one, n1, 0.004, &r, true).unwrap();
+        filter(&mut one, n1, pos(0.004), &r, true).unwrap();
         assert_eq!(&all[n1..2 * n1], &one[..]);
-        let plan = FilterPlan::new(n1, 0.004, &r, true, 1 << 30).unwrap();
+        let plan = FilterPlan::new(n1, pos(0.004), &r, true, 1 << 30).unwrap();
         assert!(plan.nfft() >= 2 * n1 && crate::kernels::fft::good_size(plan.nfft()) == plan.nfft());
     }
 
@@ -214,7 +213,7 @@ mod tests {
     fn a_one_sample_trace_is_scaled_by_the_zero_frequency_response() {
         let r = resp(&[0.0, 10.0], &[0.5, 1.0]);
         let mut v = [4.0f64, -2.0];
-        filter(&mut v, 1, 0.004, &r, false).unwrap();
+        filter(&mut v, 1, pos(0.004), &r, false).unwrap();
         assert_eq!(v, [2.0, -1.0]);
     }
 
@@ -228,16 +227,15 @@ mod tests {
         assert!(refused(&[1.0, 2.0], &[3.0, 3.0]).contains("a plain scale"));
         assert!(refused(&[1.0, f64::NAN], &[0.0, 1.0]).contains("--f holds nan"));
         let r = resp(&[0.0, 200.0], &[1.0, 0.0]);
-        let e = FilterPlan::new(64, 0.004, &r, false, 1 << 30).err().unwrap().to_string();
+        let e = FilterPlan::new(64, pos(0.004), &r, false, 1 << 30).err().unwrap().to_string();
         assert!(e.contains("--f=200 is past the Nyquist 1/(2 d1) = 125"), "{e}");
-        assert!(FilterPlan::new(0, 0.004, &resp(&[0.0, 1.0], &[1.0, 0.0]), false, 1 << 30).is_err());
-        assert!(FilterPlan::new(8, 0.0, &resp(&[0.0, 1.0], &[1.0, 0.0]), false, 1 << 30).is_err());
+        assert!(FilterPlan::new(0, pos(0.004), &resp(&[0.0, 1.0], &[1.0, 0.0]), false, 1 << 30).is_err());
         // a narrow interval pads to more than the budget holds, refused
         // before anything is allocated (C refused past an int)
         let narrow = resp(&[10.0, 10.000001], &[1.0, 0.0]);
-        let e = FilterPlan::new(1000, 0.001, &narrow, true, 1 << 30).err().unwrap().to_string();
+        let e = FilterPlan::new(1000, pos(0.001), &narrow, true, 1 << 30).err().unwrap().to_string();
         assert!(e.starts_with("--pad needs a transform of") && e.contains("widen the narrowest interval"), "{e}");
-        assert!(FilterPlan::new(1000, 0.001, &narrow, false, 1 << 30).is_ok());
+        assert!(FilterPlan::new(1000, pos(0.001), &narrow, false, 1 << 30).is_ok());
     }
 
     #[test]
@@ -246,7 +244,7 @@ mod tests {
         // not the zero-frequency scale (2), the linear convolution at lag 0
         let r = resp(&[0.0, 10.0], &[0.5, 1.0]);
         let mut v = [4.0f64];
-        filter(&mut v, 1, 0.004, &r, true).unwrap();
+        filter(&mut v, 1, pos(0.004), &r, true).unwrap();
         assert!((v[0] - 2.0).abs() > 1.0, "{v:?}");
     }
 }

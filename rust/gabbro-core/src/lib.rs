@@ -25,6 +25,7 @@ pub mod lanes;
 pub mod mem;
 pub mod meta;
 pub mod pipeline;
+pub mod positive;
 pub mod real;
 pub mod token;
 
@@ -32,6 +33,7 @@ pub use axis::Axis;
 pub use error::{Error, ErrorKind, Result};
 pub use io::{default_scratch, Dtype, Encoding, Layout, Precision, RsfIn, RsfOut};
 pub use meta::{Kv, Meta, Value, MAX_AXES};
+pub use positive::Positive;
 pub use real::Real;
 
 /// The version stamped into history lines and `--version`: the crate's,

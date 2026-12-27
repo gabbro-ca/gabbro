@@ -9,7 +9,7 @@ use std::num::NonZeroUsize;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::stretch::{Rule, StretchArgs};
 use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::Result;
+use gabbro_core::{Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -39,8 +39,8 @@ pub struct Args {
     #[arg(long, value_parser = PossibleValuesParser::new(Rule::NAMES).try_map(|s| s.parse::<Rule>()))]
     pub rule: Option<Rule>,
     /// the exponent of --rule=pow; must be positive [default: 2]
-    #[arg(long)]
-    pub power: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub power: Option<Positive>,
     /// forward: output samples across the stretched axis; inverse: the count to restore when the header does
     /// not say [default: the input's n1]
     #[arg(long, value_parser = cli::count)]

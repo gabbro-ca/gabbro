@@ -15,7 +15,7 @@ use clap::{ArgMatches, FromArgMatches};
 use gabbro_core::io::{Container, Reader, Writer};
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::pipeline::{self, Pipeline, Step};
-use gabbro_core::{bail, Dtype, Encoding, Error, Layout, Meta, Result, VERSION};
+use gabbro_core::{bail, token, Dtype, Encoding, Error, Layout, Meta, Positive, Result, VERSION};
 
 /// Arguments that route files or place bytes, never stamped.
 const ROUTING: &[&str] = &["files", "out", "o", "format", "rsf_reldatapath", "rsf_absdatapath", "rsf_form", "verbose"];
@@ -445,6 +445,20 @@ pub fn count(s: &str) -> std::result::Result<NonZeroUsize, String> {
         .ok_or_else(|| format!("{n} is not a count; it must be at least 1"))
 }
 
+/// A value that is finite and above zero (an interval, a frequency, a
+/// velocity): clap's value parser, as [`count`] is for a count.
+pub fn positive(s: &str) -> std::result::Result<Positive, String> {
+    let v: f64 = s.trim().parse().map_err(|_| format!("'{s}' is not a number"))?;
+    Positive::new(v).ok_or_else(|| format!("{} is not a finite number above zero", token::double(v)))
+}
+
+/// A per-axis positive value, `AXIS=V` (spike's `--d=1=0.004`): clap's
+/// value parser.
+pub fn axis_positive(s: &str) -> std::result::Result<(usize, Positive), String> {
+    let (ax, v) = axis_value::<String>(s)?;
+    Ok((ax, positive(&v).map_err(|e| format!("{e} (axis {ax})"))?))
+}
+
 /// A per-axis count, `AXIS=N` (window's `--n=1=256`): clap's value parser.
 pub fn axis_count(s: &str) -> std::result::Result<(usize, NonZeroUsize), String> {
     let (ax, v) = axis_value::<String>(s)?;
@@ -630,6 +644,27 @@ mod axis_tests {
         assert_eq!(axis_value::<String>("64=x").unwrap().0, 64);
         let e = axis_value::<String>("99999999999=x").unwrap_err();
         assert!(e.contains("past the 64 axes"), "{e}");
+    }
+
+    #[test]
+    fn a_positive_value_is_finite_and_above_zero() {
+        assert_eq!(positive(" 0.004").map(Positive::get), Ok(0.004));
+        assert_eq!(positive("1e-300").map(Positive::get), Ok(1e-300));
+        for bad in ["0", "-0", "-1", "nan", "inf", "-inf", "1e999"] {
+            let e = positive(bad).unwrap_err();
+            assert!(e.ends_with("is not a finite number above zero"), "{bad}: {e}");
+        }
+        assert_eq!(positive("x").unwrap_err(), "'x' is not a number");
+        assert_eq!(axis_positive("2=0.1").map(|(ax, d)| (ax, d.get())), Ok((2, 0.1)));
+        assert_eq!(axis_positive("2=0").unwrap_err(), "0 is not a finite number above zero (axis 2)");
+    }
+
+    #[test]
+    fn a_value_that_is_not_positive_is_refused_by_the_parser() {
+        let cmd = crate::tools::find("resamp").unwrap().cli();
+        let e = cmd.try_get_matches_from(["resamp", "--d1=0"]).unwrap_err();
+        assert_eq!(e.kind(), clap::error::ErrorKind::ValueValidation, "{e}");
+        assert!(e.to_string().contains("0 is not a finite number above zero"), "{e}");
     }
 }
 

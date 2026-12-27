@@ -8,7 +8,7 @@ use clap::ArgMatches;
 use gabbro_core::io::{Block, Sink};
 use gabbro_core::kernels::spike::Spike;
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::{bail, Dtype, Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -31,8 +31,8 @@ pub struct Args {
     #[arg(long, value_name = "AXIS=N", value_parser = cli::axis_value::<i64>)]
     pub n: Vec<(usize, i64)>,
     /// sampling interval on an axis, positive [default: 0.004 on axis 1, 0.1 on the others]
-    #[arg(long, value_name = "AXIS=D", value_parser = cli::axis_value::<f64>)]
-    pub d: Vec<(usize, f64)>,
+    #[arg(long, value_name = "AXIS=D", value_parser = cli::axis_positive)]
+    pub d: Vec<(usize, Positive)>,
     /// origin of an axis [default: 0]
     #[arg(id = "origin", long = "o", value_name = "AXIS=O", value_parser = cli::axis_value::<f64>)]
     pub o: Vec<(usize, f64)>,

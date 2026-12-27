@@ -31,7 +31,7 @@ use rayon::prelude::*;
 
 use crate::axis::Axis;
 use crate::meta::Meta;
-use crate::{bail, Error, Result};
+use crate::{bail, Error, Positive, Result};
 
 /// The most crossings per branch, and the most branches.
 pub const MAXZ: usize = 256;
@@ -519,11 +519,12 @@ fn next_pow2(n: usize) -> usize {
 
 impl Scan {
     /// The scan of a volume of `nt` lags from `o1` in steps of `d1`
-    /// (checked by the caller: d1 > 0, o1 finite, nt from 2 to 2^26),
+    /// (checked by the caller: o1 finite, nt from 2 to 2^26),
     /// under the options `z`, the kernel and the fold chosen, making the
     /// side outputs `sides`. The transform is four times nt rounded up to
     /// a power of 2, or pad rounded up; either past 2^26 is refused.
-    pub fn new(z: &Zerocross, kern: Kernel, fold: Fold, nt: usize, o1: f64, d1: f64, sides: Sides) -> Result<Scan> {
+    pub fn new(z: &Zerocross, kern: Kernel, fold: Fold, nt: usize, o1: f64, d1: Positive, sides: Sides) -> Result<Scan> {
+        let d1 = d1.get();
         let it0 = if o1 < 0.0 {
             let v = (-o1 / d1).round();
             if v >= nt as f64 { nt - 1 } else { v as usize }
@@ -1059,6 +1060,7 @@ pub fn threads() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     #[test]
     fn the_zeros_are_the_kernels_to_float() {
@@ -1164,7 +1166,7 @@ mod tests {
         x[nh + j] = 1.0;
         x[nh - j] = 1.0;
         let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 8, nbranch: 3, pad: Some(4096), ..Default::default() };
-        let s = Scan::new(&z, Kernel::J0, Fold::Even, x.len(), -(nh as f64) * dt, dt, Sides::default()).unwrap();
+        let s = Scan::new(&z, Kernel::J0, Fold::Even, x.len(), -(nh as f64) * dt, pos(dt), Sides::default()).unwrap();
         let r = 1000.0f32;
         let m = s.master(&x, &[(0, r)]);
         assert_eq!((m.dots.len(), m.crossings, m.kept, m.low), (24, 4, 4, 0));
@@ -1195,7 +1197,7 @@ mod tests {
         x[n + 3] = f32::NAN;
         x[2 * n + nh] = f32::INFINITY;
         let z = Zerocross { fmin: 1.0, fmax: 20.0, smin: 0.0, ncross: 8, nbranch: 3, pad: Some(4096), ..Default::default() };
-        let s = Scan::new(&z, Kernel::J0, Fold::Even, n, -(nh as f64) * dt, dt, Sides::default()).unwrap();
+        let s = Scan::new(&z, Kernel::J0, Fold::Even, n, -(nh as f64) * dt, pos(dt), Sides::default()).unwrap();
         let m = s.master(&x, &[(0, 1000.0), (1, 1000.0), (2, 1000.0)]);
         assert_eq!((m.dots.len(), m.crossings, m.kept, m.bad), (72, 4, 4, 2));
         assert!(m.dots[..24].iter().any(|d| d.re != 0.0));

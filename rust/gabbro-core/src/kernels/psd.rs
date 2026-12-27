@@ -22,7 +22,7 @@ use std::f64::consts::PI;
 use rayon::prelude::*;
 
 use crate::kernels::fft::{half_len, RealFft, RealScratch};
-use crate::{bail, Real, Result};
+use crate::{bail, Positive, Real, Result};
 
 /// The taper each trace is multiplied by before its transform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -63,15 +63,12 @@ pub struct PsdPlan {
 
 impl PsdPlan {
     /// Settle the density of traces of `n1` samples at interval `d1`
-    /// under `taper`. Refuses an empty axis and an interval that is not
-    /// finite and positive. A one-sample trace is taken: its one bin is
-    /// the zero frequency, and its density d1 x^2.
-    pub fn new(n1: usize, d1: f64, taper: Taper) -> Result<PsdPlan> {
+    /// under `taper`. Refuses an empty axis. A one-sample trace is taken:
+    /// its one bin is the zero frequency, and its density d1 x^2.
+    pub fn new(n1: usize, d1: Positive, taper: Taper) -> Result<PsdPlan> {
+        let d1 = d1.get();
         if n1 == 0 {
             bail!("axis 1 is empty, so there is no trace to transform");
-        }
-        if !(d1.is_finite() && d1 > 0.0) {
-            bail!("d1={} must be finite and positive to give a frequency axis", crate::token::double(d1));
         }
         let w: Vec<f64> = match taper {
             Taper::Hann => (0..n1).map(|i| (PI * (i + 1) as f64 / (n1 + 1) as f64).sin().powi(2)).collect(),
@@ -124,7 +121,7 @@ impl PsdPlan {
 
 /// The densities of `data`, traces of `n1` samples at interval `d1` laid
 /// end to end (axis 1 fastest): see [`PsdPlan`].
-pub fn psd<T: Real>(data: &[T], n1: usize, d1: f64, taper: Taper) -> Result<Vec<T>> {
+pub fn psd<T: Real>(data: &[T], n1: usize, d1: Positive, taper: Taper) -> Result<Vec<T>> {
     let plan = PsdPlan::new(n1, d1, taper)?;
     let mut out = vec![T::of_f64(0.0); data.len() / n1 * plan.bins()];
     plan.apply(data, &mut out)?;
@@ -134,12 +131,13 @@ pub fn psd<T: Real>(data: &[T], n1: usize, d1: f64, taper: Taper) -> Result<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positive::pos;
 
     #[test]
     fn a_bin_tone_puts_its_power_over_df_at_its_bin_and_nothing_else() {
         let (n, d) = (64usize, 0.01);
         let x: Vec<f64> = (0..n).map(|i| 3.0 * (2.0 * PI * 5.0 * i as f64 / n as f64).cos()).collect();
-        let p = psd(&x, n, d, Taper::None).unwrap();
+        let p = psd(&x, n, pos(d), Taper::None).unwrap();
         let df = 1.0 / (n as f64 * d);
         assert!((p[5] * df - 4.5).abs() < 1e-12, "{}", p[5] * df);
         assert!(p.iter().enumerate().all(|(k, &v)| k == 5 || v < 1e-20));
@@ -152,7 +150,7 @@ mod tests {
             for taper in [Taper::None, Taper::Hann] {
                 let d = 0.004;
                 let x: Vec<f32> = (0..n).map(|i| ((i * 7919) % 23) as f32 - 11.0).collect();
-                let plan = PsdPlan::new(n, d, taper).unwrap();
+                let plan = PsdPlan::new(n, pos(d), taper).unwrap();
                 let mut p = vec![0f32; plan.bins()];
                 plan.apply(&x, &mut p).unwrap();
                 let total: f64 = p.iter().map(|&v| v as f64).sum::<f64>() / (n as f64 * d);
@@ -167,21 +165,19 @@ mod tests {
     fn traces_are_computed_alone() {
         let n = 33;
         let x: Vec<f64> = (0..4 * n).map(|i| ((i * 31) % 17) as f64).collect();
-        let all = psd(&x, n, 0.002, Taper::Hann).unwrap();
-        let one = psd(&x[2 * n..3 * n], n, 0.002, Taper::Hann).unwrap();
+        let all = psd(&x, n, pos(0.002), Taper::Hann).unwrap();
+        let one = psd(&x[2 * n..3 * n], n, pos(0.002), Taper::Hann).unwrap();
         assert_eq!(&all[2 * one.len()..3 * one.len()], &one[..]);
     }
 
     #[test]
     fn a_one_sample_trace_is_its_zero_bin() {
-        assert_eq!(psd(&[3.0f64, -2.0], 1, 0.5, Taper::Hann).unwrap(), [4.5, 2.0]);
+        assert_eq!(psd(&[3.0f64, -2.0], 1, pos(0.5), Taper::Hann).unwrap(), [4.5, 2.0]);
     }
 
     #[test]
     fn refusals() {
-        assert!(PsdPlan::new(0, 0.01, Taper::Hann).is_err());
-        let e = PsdPlan::new(8, f64::INFINITY, Taper::Hann).err().unwrap().to_string();
-        assert!(e.contains("d1=inf must be finite and positive"), "{e}");
+        assert!(PsdPlan::new(0, pos(0.01), Taper::Hann).is_err());
         assert!("tukey".parse::<Taper>().unwrap_err().to_string().contains("--taper=tukey is not hann or none"));
     }
 }
