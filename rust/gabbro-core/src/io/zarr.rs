@@ -12,7 +12,8 @@
 //! history. Chunks are whole traces: the array is cut only along its
 //! slowest axis, so a pipeline's blocks read and write whole chunks.
 //! Written chunks are raw samples with no compressor, as RSF's are
-//! (compressed stores, zarr-python's zstd default among them, still read).
+//! (compressed stores, zarr-python's zstd default among them, still read,
+//! a row of chunks at a time).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,7 +36,7 @@ use crate::meta::{parse_double, Kv, Meta};
 use crate::Value as KeyValue;
 use crate::io::stream::same_file;
 use crate::io::{Sink, Source};
-use crate::{bail, Error, Result};
+use crate::{bail, mem, Error, Result};
 
 /// The attribute holding the header, and the spec version it follows.
 pub(crate) const ATTR: &str = "gabbro";
@@ -203,8 +204,11 @@ fn budget() -> usize {
 
 /// Rows of the slowest axis a read takes: a chunk per thread when that
 /// fits `budget` bytes, else as many whole chunks as fit, else as many
-/// rows as fit (at least one), which reads part of a chunk. A chunk that
-/// must be decoded `whole` for any part of it is read whole, one at least.
+/// rows as fit (at least one), which reads part of a chunk. Chunks that
+/// must be decoded `whole` for any part of them are read whole: a row of
+/// chunks at the least (the chunk's rows of the slowest axis, across
+/// every chunk of the other axes), however far past `budget` that is,
+/// which is why [`fits_row_of_chunks`] holds it to the tool's memory.
 fn read_rows(chunk_rows: u64, row_bytes: usize, budget: usize, batch: u64, whole: bool) -> u64 {
     let fit = (budget / row_bytes.max(1)).max(1) as u64;
     match chunk_rows * batch {
@@ -219,6 +223,30 @@ fn read_rows(chunk_rows: u64, row_bytes: usize, budget: usize, batch: u64, whole
 /// the chunk as one, so reading it a part at a time decodes it once a part.
 fn decodes_whole(array: &Array<Store>) -> bool {
     !array.codecs().bytes_to_bytes_codecs().is_empty()
+}
+
+/// Refuses the store at `path`, whose chunks are decoded whole, when the
+/// least a read of it takes is past the `room` bytes the tool may hold
+/// (`--mem`): a row of chunks, `chunk_rows` rows of the slowest axis
+/// (axis `axis`, counted from 1) of `row_bytes` each, decoded. A store
+/// chunked on every axis has many chunks to a row of them (a 1000^3
+/// float cube in 125^3 chunks reads 125 x 1000 x 1000 floats, 64 chunks,
+/// at a time).
+fn fits_row_of_chunks(path: &Path, axis: usize, chunk_rows: u64, row_bytes: usize, room: u64) -> Result<()> {
+    let need = chunk_rows as f64 * row_bytes as f64;
+    let room = room.min(isize::MAX as u64) as f64;
+    if need > room {
+        bail!(
+            "{}: the array is compressed, so a read decodes whole chunks, a row of them at the least ({chunk_rows} \
+             samples along axis {axis}, the slowest, by the whole of every other axis), about {} GB, more than the \
+             {} GB budget; give a larger --mem (gigabytes), or rewrite the store with a shorter chunk along axis \
+             {axis} or with no compressor (docs/specs/chunkstore-v1.md, Choosing chunks)",
+            path.display(),
+            mem::gigabytes(need, true),
+            mem::gigabytes(room, false)
+        );
+    }
+    Ok(())
 }
 
 /// Chunks of `chunk_bytes` a write stores per call: one per thread, or as
@@ -419,7 +447,17 @@ pub struct ZarrIn {
 }
 
 impl ZarrIn {
+    /// Open the store at `path` for a tool that may hold the default
+    /// budget (`mem::default_budget`).
     pub fn open(path: &Path) -> Result<ZarrIn> {
+        Self::open_within(path, None)
+    }
+
+    /// [`ZarrIn::open`] for a tool that may hold `mem` bytes (`--mem`;
+    /// None is the default budget). A compressed store is refused here,
+    /// before any output exists, when a row of its chunks, the least a
+    /// read of it decodes, is past that.
+    pub fn open_within(path: &Path, mem: Option<u64>) -> Result<ZarrIn> {
         if !path.join("zarr.json").is_file() {
             bail!("{} is not a zarr array (no zarr.json)", path.display());
         }
@@ -442,12 +480,17 @@ impl ZarrIn {
         };
         let chunk_rows = array.chunk_shape(&vec![0; shape.len()]).map_err(|e| zerr(path, e))?[0].get();
         let row_bytes = shape[1..].iter().product::<u64>() as usize * dtype.size();
-        let rows = read_rows(chunk_rows, row_bytes, budget(), batch(), decodes_whole(&array));
+        let whole = decodes_whole(&array);
+        if whole {
+            let room = mem.unwrap_or_else(crate::mem::default_budget);
+            fits_row_of_chunks(path, shape.len(), chunk_rows, row_bytes, room)?;
+        }
+        let rows = read_rows(chunk_rows, row_bytes, budget(), batch(), whole);
         Ok(ZarrIn { path: path.to_path_buf(), meta, dtype, notes, array, next: 0, rows, buf: Vec::new(), at: 0 })
     }
 
-    /// The next run of rows of the slowest axis (a batch of whole chunks
-    /// of it, which zarrs decodes in parallel, or part of one large chunk
+    /// The next run of rows of the slowest axis (a batch of whole rows of
+    /// chunks, which zarrs decodes in parallel, or part of one large chunk
     /// stored uncompressed), as the decoded bytes themselves, host order.
     fn fill(&mut self) -> Result<()> {
         let shape = self.array.shape();
@@ -906,7 +949,8 @@ mod tests {
     #[test]
     fn a_compressed_chunk_is_read_whole_however_large() {
         let mib = 1usize << 20;
-        // zarr-python's 125-row chunks of 12 MiB rows, zstd: one whole chunk
+        // zarr-python's 125-row chunks of 12 MiB rows, zstd: one whole row
+        // of chunks, 1500 MiB
         assert_eq!(read_rows(125, 12 * mib, 256 * mib, 32, true), 125);
         // one chunk of the whole cube (64 rows of 3.8 MiB): all of it
         assert_eq!(read_rows(64, 4_000_000, 8 * mib, 1, true), 64);
@@ -943,6 +987,58 @@ mod tests {
         out.write(bytemuck::cast_slice(&data)).unwrap();
         out.finish().unwrap();
         assert!(!decodes_whole(&ZarrIn::open(&q).unwrap().array));
+        let _ = fs::remove_dir_all(&p);
+        let _ = fs::remove_dir_all(&q);
+    }
+
+    /// A store of 8 x 6 x 5 floats in chunks of 2 x 3 x 5, as another
+    /// writer chunks one on every axis, compressed (zstd) or not, and its
+    /// samples.
+    fn chunked_on_every_axis(name: &str, zstd: bool) -> (PathBuf, Vec<f32>) {
+        let p = store_path(name);
+        fs::create_dir_all(&p).unwrap();
+        let data: Vec<f32> = (0..240).map(|i| i as f32).collect();
+        let mut attrs = Map::new();
+        attrs.insert(ATTR.into(), attribute(&Meta::of_shape(&[5, 6, 8])));
+        let mut b = ArrayBuilder::new(vec![8, 6, 5], vec![2, 3, 5], data_type(Dtype::F32), 0.0f32);
+        if zstd {
+            b.bytes_to_bytes_codecs(vec![Arc::new(zarrs::array::codec::ZstdCodec::new(3, false))]);
+        }
+        let array = b.attributes(attrs).build(Arc::new(LocalStore::new(&p).unwrap()), "/").unwrap();
+        array.store_metadata().unwrap();
+        let all: Vec<std::ops::Range<u64>> = vec![0..8, 0..6, 0..5];
+        array.store_array_subset(&all, ArrayBytes::new_flen(bytemuck::cast_slice::<f32, u8>(&data))).unwrap();
+        (p, data)
+    }
+
+    #[test]
+    fn a_compressed_store_whose_row_of_chunks_is_past_the_budget_is_refused() {
+        // a row of chunks is 2 of the 8 rows, each 6 x 5 floats across
+        // two chunks: 240 bytes, where one chunk is 120
+        let (p, data) = chunked_on_every_axis("zstd_rows", true);
+        let e = ZarrIn::open_within(&p, Some(239)).err().expect("a row of chunks past the budget is refused");
+        assert_eq!(
+            e.message(),
+            format!(
+                "{}: the array is compressed, so a read decodes whole chunks, a row of them at the least (2 samples \
+                 along axis 3, the slowest, by the whole of every other axis), about 0.000000224 GB, more than the \
+                 0.000000222 GB budget; give a larger --mem (gigabytes), or rewrite the store with a shorter chunk \
+                 along axis 3 or with no compressor (docs/specs/chunkstore-v1.md, Choosing chunks)",
+                p.display()
+            )
+        );
+        // within the budget it reads back, whole rows of chunks at a time
+        let mut zin = ZarrIn::open_within(&p, Some(240)).unwrap();
+        assert!(zin.rows.is_multiple_of(2), "{} rows a read", zin.rows);
+        let mut back = vec![0f32; 240];
+        zin.read(bytemuck::cast_slice_mut(&mut back)).unwrap();
+        assert_eq!(back, data);
+        // the same chunks with no compressor are read in part, so no
+        // budget refuses them
+        let (q, data) = chunked_on_every_axis("plain_rows", false);
+        let mut zin = ZarrIn::open_within(&q, Some(1)).unwrap();
+        zin.read(bytemuck::cast_slice_mut(&mut back)).unwrap();
+        assert_eq!(back, data);
         let _ = fs::remove_dir_all(&p);
         let _ = fs::remove_dir_all(&q);
     }

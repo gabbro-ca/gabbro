@@ -330,7 +330,7 @@ impl ToolArgs for Args {
         let budget = cli::mem_bytes(self.mem)?.unwrap_or_else(gabbro_core::mem::default_budget);
         sel.check()?;
 
-        let mut inp = Reader::open(inputs[0].as_deref())?;
+        let mut inp = Reader::open_within(inputs[0].as_deref(), Some(budget))?;
         for note in inp.notes() {
             eprintln!("winselect: {note}");
         }
@@ -434,7 +434,7 @@ impl ToolArgs for Args {
                 copy_kept(&mut inp, &kept, &mut buf, &mut out)?;
             }
             Again::Reopened(p, ranked) => {
-                let mut inp = Reader::open(Some(&p))?;
+                let mut inp = Reader::open_within(Some(&p), Some(budget))?;
                 copy_kept(&mut inp, &kept, &mut buf, &mut out)?;
                 // before the output is finished, so a refusal leaves none
                 if file_ids(&inp.files()) != ranked {

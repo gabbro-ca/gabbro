@@ -3493,7 +3493,7 @@ impl StepSpec for MatchfilterSpec {
 
     /// The transform's buffers are held to the pipeline's budget (--mem).
     fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
-        let green = crate::io::Reader::open(Some(&self.0.green))?;
+        let green = crate::io::Reader::open_within(Some(&self.0.green), Some(budget))?;
         real_only("matchfilter", dtype)?;
         let gtype = green.dtype();
         if Precision::of(gtype).is_none() {

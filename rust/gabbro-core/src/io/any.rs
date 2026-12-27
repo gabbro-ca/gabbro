@@ -70,8 +70,15 @@ impl Reader {
     /// Open `path` (stdin for None): a store when it is one, an arrow
     /// stream when it starts as one, else RSF.
     pub fn open(path: Option<&Path>) -> Result<Reader> {
+        Self::open_within(path, None)
+    }
+
+    /// [`Reader::open`] for a tool that may hold `mem` bytes (`--mem`;
+    /// None is the default budget), which a compressed store's reads are
+    /// held to as it opens ([`ZarrIn::open_within`]).
+    pub fn open_within(path: Option<&Path>, mem: Option<u64>) -> Result<Reader> {
         match path {
-            Some(p) if reads_store(p) => Ok(Reader::Zarr(ZarrIn::open(p)?)),
+            Some(p) if reads_store(p) => Ok(Reader::Zarr(ZarrIn::open_within(p, mem)?)),
             Some(p) => {
                 // opened once, as stdin is: a named pipe gives its bytes
                 // once, so the first bytes are read again by a seek on a

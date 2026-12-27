@@ -283,7 +283,8 @@ fn not_rsf(p: &Path) -> bool {
 /// with: every axis states its d and o, there is no in=, and the bytes
 /// are the samples' own, uncompressed.
 fn describe_meta(p: &Path) -> Result<Described> {
-    let r = Reader::open(Some(p))?;
+    // no sample is read, so no read of a store is held to a budget
+    let r = Reader::open_within(Some(p), Some(u64::MAX))?;
     let (m, dtype): (Meta, Dtype) = (r.meta(), r.dtype());
     let form = if matches!(r, Reader::Zarr(_)) { "zarr" } else { "arrow" };
     let Some(elements) = m.counts().iter().try_fold(1i64, |acc, &n| acc.checked_mul(i64::try_from(n).ok()?)) else {

@@ -129,7 +129,7 @@ impl ToolArgs for Args {
         params.check()?;
         let budget = self.budget()?;
         let (inputs, output) = self.common.files(1)?;
-        let mut inp = Reader::open(inputs[0].as_deref())?;
+        let mut inp = Reader::open_within(inputs[0].as_deref(), Some(budget))?;
         for note in inp.notes() {
             eprintln!("detrend: {note}");
         }

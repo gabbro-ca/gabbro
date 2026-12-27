@@ -516,10 +516,11 @@ pub fn mem_bytes(mem: Option<f64>) -> Result<Option<u64>> {
 
 /// Run `pipeline` from this call's input to its output: every step is
 /// started (and every refusal made) before the output exists. `mem` is
-/// --mem, for the tools that hold a whole cube (smooth, chain).
+/// --mem, for the tools that hold a whole cube (smooth, chain), and what
+/// a compressed store's reads are held to as the input opens.
 pub fn run_pipeline(tool: &str, common: &Common, mem: Option<f64>, pipeline: Pipeline) -> Result<()> {
     let (inputs, _) = common.files(1)?;
-    let inp = Reader::open(inputs[0].as_deref())?;
+    let inp = Reader::open_within(inputs[0].as_deref(), mem_bytes(mem)?)?;
     // said by the step that read it, which in a chain is the first
     let reader = pipeline.first_name().unwrap_or(tool);
     for note in inp.notes() {

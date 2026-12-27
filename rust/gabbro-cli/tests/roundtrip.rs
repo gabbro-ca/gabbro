@@ -1144,6 +1144,59 @@ fn a_store_of_zeros_keeps_every_chunk() {
     assert_eq!(store_samples(&dir, "z.zarr"), vec![0.0; N1 * N2]);
 }
 
+/// A store of float32 zstd chunks as zarr-python writes its metadata,
+/// with no chunk stored (they read as zeros): `shape` in `chunk`s,
+/// slowest axis first.
+fn zstd_store(dir: &Path, name: &str, shape: [u64; 3], chunk: [u64; 3]) {
+    fs::create_dir(dir.join(name)).unwrap();
+    let json = format!(
+        r#"{{"zarr_format": 3, "node_type": "array", "shape": {shape:?}, "data_type": "float32",
+            "chunk_grid": {{"name": "regular", "configuration": {{"chunk_shape": {chunk:?}}}}},
+            "chunk_key_encoding": {{"name": "default", "configuration": {{"separator": "/"}}}},
+            "fill_value": 0.0,
+            "codecs": [{{"name": "bytes", "configuration": {{"endian": "little"}}}},
+                       {{"name": "zstd", "configuration": {{"level": 0, "checksum": false}}}}],
+            "attributes": {{}}}}"#
+    );
+    fs::write(dir.join(name).join("zarr.json"), json).unwrap();
+}
+
+/// A compressed store is decoded a whole chunk at a time, so a read of
+/// it takes a row of chunks at the least, and a store whose row of
+/// chunks is past --mem is refused as it opens, before any output.
+#[test]
+fn a_compressed_store_whose_row_of_chunks_is_past_mem_is_refused_before_any_output() {
+    // 8 x 6 x 5 floats in chunks of 2 x 3 x 5: a row of chunks is
+    // 2 x 6 x 5 floats, 240 bytes, and --mem=2e-7 is 214
+    let dir = workdir("store_row_of_chunks");
+    zstd_store(&dir, "z.zarr", [8, 6, 5], [2, 3, 5]);
+    fs::write(dir.join("out.rsf"), b"keep me").unwrap();
+    let refused = |o: Output, what: &str| {
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(1), "{what}: {err}");
+        assert!(err.contains("the array is compressed, so a read decodes whole chunks, a row of them at the least"), "{what}: {err}");
+        assert!(err.contains("GB budget; give a larger --mem (gigabytes), or rewrite the store"), "{what}: {err}");
+        assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me", "{what}");
+    };
+    // every tool that takes --mem, however it opens its input
+    for tool in [&["smooth", "--rect=1=2"][..], &["transp"], &["detrend", "--knot=2", "--trendout=t.rsf"], &["winselect", "--keep=0.5"]] {
+        let o = gb(&dir, &[tool, &["--mem=2e-7", "z.zarr", "out.rsf"]].concat()).output().unwrap();
+        assert!(String::from_utf8_lossy(&o.stderr).contains("(2 samples along axis 3, the slowest,"), "{tool:?}");
+        refused(o, tool[0]);
+    }
+    assert!(!dir.join("t.rsf").exists());
+    // enough --mem reads it, and a tool with none reads it on its default budget
+    ok(gb(&dir, &["transp", "--mem=1", "z.zarr", "t.rsf"]).output().unwrap());
+    ok(gb(&dir, &["cp", "z.zarr", "c.rsf"]).output().unwrap());
+    assert_eq!(read_rsf(&dir.join("c.rsf")).2, vec![0.0; 8 * 6 * 5]);
+    // a row of chunks no machine holds (8e14 bytes) is past that budget
+    // too, and gb in, which reads no sample, still says what the store is
+    zstd_store(&dir, "huge.zarr", [8, 10_000_000, 10_000_000], [2, 5_000_000, 5_000_000]);
+    refused(gb(&dir, &["cp", "huge.zarr", "out.rsf"]).output().unwrap(), "cp");
+    let o = ok(gb(&dir, &["in", "huge.zarr"]).output().unwrap());
+    assert!(String::from_utf8_lossy(&o.stdout).contains("n3=8"), "{}", String::from_utf8_lossy(&o.stdout));
+}
+
 #[test]
 fn a_store_missing_a_chunk_its_writer_stored_is_read_with_a_note() {
     // a chunk never written holds the fill value, as zarr has it, but gb
